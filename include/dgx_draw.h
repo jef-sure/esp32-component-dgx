@@ -828,6 +828,12 @@ esp_err_t dgx_draw_texture_rect(dgx_screen_t *scr, int x, int y, int w, int h, d
  * display behind a bus, which cannot be read.
  */
 #define DGX_TEXTURE_PAPER 0x8u
+/**
+ * The pixels of an 8-bit screen, and of the 8-bit texture put on it, are amounts
+ * of ink, 0 to 255, not indices: soft edges, translucent texels and bilinear
+ * samples mix them as they are. Without it they are copied.
+ */
+#define DGX_TEXTURE_INK 0x10u
 
 /**
  * @brief A texture put on a quadrilateral, for dgx_draw_texture_quad_with().
@@ -851,9 +857,14 @@ typedef struct dgx_texture_quad_t {
      * the texel's place; NULL for none. With @c alpha the two are multiplied.
      */
     dgx_screen_t   *alpha_map;
-    uint32_t        key;           /**< With DGX_TEXTURE_KEY: the color of a 16-bit texture that is not drawn. */
-    uint32_t        paper;         /**< With DGX_TEXTURE_PAPER: what soft edges and translucent texels are mixed with. */
-    uint32_t        flags;         /**< DGX_TEXTURE_BILINEAR, DGX_TEXTURE_SOFT, DGX_TEXTURE_KEY, DGX_TEXTURE_PAPER. */
+    /** With DGX_TEXTURE_KEY: the color of a 16-bit texture that is not drawn; on an 8-bit screen the value of an 8-bit one. */
+    uint32_t        key;
+    uint32_t        paper;         /**< With DGX_TEXTURE_PAPER: what soft edges and translucent texels are mixed with, a pixel of the screen. */
+    uint32_t        flags;         /**< DGX_TEXTURE_BILINEAR, DGX_TEXTURE_SOFT, DGX_TEXTURE_KEY, DGX_TEXTURE_PAPER, DGX_TEXTURE_INK. */
+    /* an 8-bit screen, see dgx_draw_texture_quad_with() */
+    const uint8_t  *remap;         /**< What each of the 256 values of an 8-bit texture is on the screen; NULL for the same value. */
+    const uint16_t *screen_lut;    /**< The 256 colors of the indices of the screen, RGB565; NULL when they are those of @c lut. */
+    const uint8_t  *inverse;       /**< The index of the screen for each color of 12 bits, 4096 of them, as dgx_lut_inverse() makes; NULL: no mixing. */
 } dgx_texture_quad_t;
 
 /**
@@ -887,14 +898,30 @@ typedef struct dgx_texture_quad_t {
  * The quad moved by whole pixels has the same pixels, moved, so a picture
  * drawn into strips of rows, or under a clip, has no seams.
  *
- * @param scr  The screen to draw on, of 16 bits a pixel.
+ * On a screen of 8 bits a pixel is a value, and what a value means is the
+ * program's: an index into a table of colors, or an amount of ink.
+ *
+ * - An 8-bit texture is copied, value by value, through @c remap where it is
+ *   given, for a texture whose table is another one than the screen's. Its
+ *   edges are hard and its texels the nearest whatever the flags; a texel of an
+ *   opacity of 128 or more is drawn whole, one below it not, nor one of the
+ *   value @c key with DGX_TEXTURE_KEY. @c lut is not needed.
+ * - With DGX_TEXTURE_INK both are amounts of ink, and soft edges, opacities and
+ *   bilinear samples mix them.
+ * - With @c inverse both are indices, and what is to be mixed is mixed in
+ *   colors, those of @c lut and of @c screen_lut, and goes back to an index by
+ *   the table. The table of colors should have the colors between its colors,
+ *   or an edge jumps from one to another. A texel with nothing to mix is
+ *   copied. A 16-bit texture goes on an 8-bit screen this way only.
+ *
+ * @param scr  The screen to draw on, of 16 or 8 bits a pixel.
  * @param quad The quad, the texture and the choices.
  * @return ESP_OK, also when nothing of it falls on the screen; ESP_ERR_INVALID_ARG for a region outside the texture, an
- *         8-bit texture without @c lut, an @c alpha_map smaller than the texture, a quad wider than 32767 pixels, a
+ *         8-bit texture without @c lut where its colors are needed, an @c alpha_map smaller than the texture, a quad wider than 32767 pixels, a
  *         quad that is not convex: its sides cross or it bends inward, or a 16-bit texture whose pixels start at an
  *         odd address: they are read as 16-bit words;
- *         ESP_ERR_NOT_SUPPORTED for a screen of another depth or without windows, a texture that is not a virtual screen of
- *         16 or 8 bits and an @c alpha_map that is not one of 8 bits; ESP_ERR_NO_MEM when a screen without a buffer of its
+ *         ESP_ERR_NOT_SUPPORTED for a screen of another depth or without windows, a 16-bit texture on an 8-bit screen without
+ *         @c inverse, a texture that is not a virtual screen of 16 or 8 bits and an @c alpha_map that is not one of 8 bits; ESP_ERR_NO_MEM when a screen without a buffer of its
  *         bus gets no memory for a row.
  */
 esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t *quad);

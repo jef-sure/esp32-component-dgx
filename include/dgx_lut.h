@@ -89,6 +89,18 @@ void dgx_lut_mix(uint16_t *lut, int first, int count, const uint8_t (*a)[3], con
  */
 void dgx_lut_mix_color(uint16_t *lut, int first, int count, const uint8_t (*a)[3], uint32_t rgb, uint8_t t);
 
+/**
+ * The way back from a color to an index of a table: for each of the 4096 colors of 12 bits, its red in the four high
+ * ones, the index of the color of the table nearest to it, red, green and blue counted 2, 4 and 3 times as the eye
+ * weighs them. What dgx_draw_texture_quad_with() takes as `inverse`. A table of 4 KB, made once for a palette, not
+ * for a frame: 4096 searches of `count` colors.
+ *
+ * @param lut     The table, uint16_t[256] of RGB565.
+ * @param count   Colors of it that may be found, from the first on, 1 to 256.
+ * @param inverse Out: 4096 indices.
+ */
+void dgx_lut_inverse(const uint16_t *lut, int count, uint8_t *inverse);
+
 #ifdef __cplusplus
 // @formatter:off
 }

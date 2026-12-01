@@ -36,6 +36,16 @@ New:
 - `dgx_image_need()` and `tools/dgx_images.py` take `JPEG <file>...`, read by
   Pillow when the picture files are made; without Pillow they are refused
   with how to get it.
+- `dgx_draw_texture_quad_with()` draws on screens of 8 bits. An 8-bit texture
+  is copied value by value, through `remap` where it is given, with a value or
+  opacities left out, its edges hard. With `DGX_TEXTURE_INK` the values are
+  amounts of ink, and soft edges, opacities and bilinear samples mix them. With
+  `inverse`, a table of 4 KB made by the new `dgx_lut_inverse()`, they are
+  indices mixed in colors and brought back, and a 16-bit texture goes there as
+  well. `dgx_texture_quad_t` has three more members, `remap`, `screen_lut` and
+  `inverse`. A quad of 80x80 pixels turned takes 1.8 ms copied on a CYD, 7.2
+  as ink with soft edges and bilinear, 11 so in colors. A quad on a 16-bit
+  screen takes 1 to 2 % longer there than before.
 - examples/soft_shapes_demo sets `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, with
   which drawing in PSRAM is faster and no more memory is taken.
 

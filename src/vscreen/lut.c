@@ -64,3 +64,21 @@ void dgx_lut_mix_color(uint16_t *lut, int first, int count, const uint8_t (*a)[3
                                                  dgx_lut_mix_channel(a[k][2], b, t));
     }
 }
+
+void dgx_lut_inverse(const uint16_t *lut, int count, uint8_t *inverse)
+{
+    if (count > 256) count = 256;
+    for (uint32_t cell = 0; cell < 4096; ++cell) {
+        /* the color of 12 bits with 8 bits a channel, as 0xF is 255 */
+        const int r = (int)(cell >> 8) * 17, g = (int)(cell >> 4 & 15u) * 17, b = (int)(cell & 15u) * 17;
+        uint32_t  least = UINT32_MAX;
+        int       best  = 0;
+        for (int i = 0; i < count && least; ++i) {
+            const uint32_t c  = lut[i];
+            const int      dr = r - (int)((c >> 11) * 33u >> 2), dg = g - (int)((c >> 5 & 63u) * 65u >> 4), db = b - (int)((c & 31u) * 33u >> 2);
+            const uint32_t d  = (uint32_t)(2 * dr * dr + 4 * dg * dg + 3 * db * db);
+            if (d < least) least = d, best = i;
+        }
+        inverse[cell] = (uint8_t)best;
+    }
+}

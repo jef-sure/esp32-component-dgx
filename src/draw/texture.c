@@ -400,6 +400,7 @@ typedef struct {
     int                       run_x, run_n, y;
     const uint8_t            *alpha_map; /* the opacity of each texel, rows of `alpha_pitch` bytes; else NULL */
     int                       alpha_pitch;
+    uint8_t                   bits; /* a pixel of the screen: 16, or 8, where `row` holds bytes */
 } dgx_tq_t;
 
 /* an RGB565 value as the wire takes it, stored as 16 bits on a little-endian chip, and back */
@@ -467,7 +468,7 @@ static inline void dgx_tq_flush(dgx_tq_t *t)
     if (!t->run_n) return;
     dgx_screen_t *dst = t->dst;
     dst->set_area(dst, (uint16_t)t->run_x, (uint16_t)(t->run_x + t->run_n - 1), (uint16_t)t->y, (uint16_t)t->y);
-    dst->write_area(dst, (uint8_t *)t->row, (uint32_t)t->run_n * 16u);
+    dst->write_area(dst, (uint8_t *)t->row, (uint32_t)t->run_n * t->bits);
     t->run_n = 0;
 }
 
@@ -707,6 +708,151 @@ static void dgx_tq_inside_mapped(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_
 }
 
 /*
+ * ---- The same on a screen of 8 bits ----
+ *
+ * A pixel there is a value: an index, or an amount of ink. It is copied, or
+ * mixed as ink, or mixed in colors and brought back to an index by a table of
+ * the colors of 12 bits.
+ */
+
+/* the cell of q->inverse an RGB565 color is in */
+static inline uint32_t dgx_tq8_cell(uint16_t c)
+{
+    return (uint32_t)(c >> 12) << 8 | (uint32_t)(c >> 7 & 15u) << 4 | (uint32_t)(c >> 1 & 15u);
+}
+
+/* the value of an 8-bit texel as the screen has it, and its opacity */
+static inline uint8_t dgx_tq8_texel(const dgx_tq_t *t, int u, int v, uint32_t *alpha)
+{
+    const dgx_texture_quad_t *q = t->q;
+    const uint8_t             i = t->texels[(size_t)(q->ty + v) * (size_t)t->pitch + (size_t)(q->tx + u)];
+    *alpha                      = q->alpha ? q->alpha[i] : 255u;
+    if (t->alpha_map && *alpha) {
+        const uint32_t m = t->alpha_map[(size_t)(q->ty + v) * (size_t)t->alpha_pitch + (size_t)(q->tx + u)];
+        *alpha           = *alpha == 255u ? m : (*alpha * m + 127u) / 255u;
+    }
+    return q->remap ? q->remap[i] : i;
+}
+
+/* the ink of the texture at (s, v), and its opacity, as dgx_tq_sample() gives a color */
+static uint32_t dgx_tq8_ink(const dgx_tq_t *t, int32_t s, int32_t v, uint32_t *alpha)
+{
+    const dgx_texture_quad_t *q = t->q;
+    if (!(q->flags & DGX_TEXTURE_BILINEAR)) return dgx_tq8_texel(t, dgx_tq_clamp(s >> 16, q->tw - 1), dgx_tq_clamp(v >> 16, q->th - 1), alpha);
+    const int32_t  s0 = s - 32768, v0 = v - 32768;
+    const int      u0 = s0 >> 16, w0 = v0 >> 16;
+    const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
+    const int      ua = dgx_tq_clamp(u0, q->tw - 1), ub = dgx_tq_clamp(u0 + 1, q->tw - 1);
+    const int      va = dgx_tq_clamp(w0, q->th - 1), vb = dgx_tq_clamp(w0 + 1, q->th - 1);
+    uint32_t       a00, a10, a01, a11;
+    const uint32_t c00 = dgx_tq8_texel(t, ua, va, &a00), c10 = dgx_tq8_texel(t, ub, va, &a10);
+    const uint32_t c01 = dgx_tq8_texel(t, ua, vb, &a01), c11 = dgx_tq8_texel(t, ub, vb, &a11);
+    const uint32_t w00 = (32u - fu) * (32u - fv) * a00, w10 = fu * (32u - fv) * a10, w01 = (32u - fu) * fv * a01, w11 = fu * fv * a11;
+    const uint32_t sum = w00 + w10 + w01 + w11;
+    *alpha             = sum / 1024u;
+    return sum ? (c00 * w00 + c10 * w10 + c01 * w01 + c11 * w11 + sum / 2u) / sum : 0u;
+}
+
+/* the value that lies at x, when it can be told: the paper, the memory, the screen read; -1 when not */
+static int dgx_tq8_under(const dgx_tq_t *t, int x)
+{
+    if (t->q->flags & DGX_TEXTURE_PAPER) return (uint8_t)t->q->paper;
+    if (t->memory) return t->memory[t->y * t->memory_pitch + x];
+    return t->read ? (uint8_t)t->dst->get_pixel(t->dst, x, t->y) : -1;
+}
+
+/* the pixel x of the row, by the point of the texture at it and the share of it the quad covers, 1 to 32 */
+static void dgx_tq8_put(dgx_tq_t *t, int x, int32_t s, int32_t v, uint32_t cover)
+{
+    const dgx_texture_quad_t *q = t->q;
+    uint32_t                  alpha, value;
+    if (q->flags & DGX_TEXTURE_INK) {
+        value            = dgx_tq8_ink(t, s, v, &alpha);
+        const uint32_t w = alpha == 255u ? cover : (cover * alpha + 127u) / 255u;
+        if (w < 32u) {
+            const int under = w ? dgx_tq8_under(t, x) : -1;
+            if (under < 0 && w < 16u) {
+                dgx_tq_flush(t);
+                return;
+            }
+            if (under >= 0) value = ((uint32_t)under * (32u - w) + value * w + 16u) / 32u;
+        }
+    } else if (q->inverse) {
+        const bool nearest = t->indexed && !(q->flags & DGX_TEXTURE_BILINEAR);
+        /* a texel with nothing to mix is copied, when the two tables are one or there is a remap from one to the other */
+        const bool copied = nearest && (q->remap || !q->screen_lut);
+        value             = copied ? dgx_tq8_texel(t, dgx_tq_clamp(s >> 16, q->tw - 1), dgx_tq_clamp(v >> 16, q->th - 1), &alpha) : 0u;
+        const uint16_t  color  = dgx_tq_sample(t, s, v, &alpha);
+        const uint32_t  w      = alpha == 255u ? cover : (cover * alpha + 127u) / 255u;
+        const uint16_t *colors = q->screen_lut ? q->screen_lut : q->lut;
+        const int       under  = w && w < 32u && colors ? dgx_tq8_under(t, x) : -1;
+        if (under < 0 && w < 16u) {
+            dgx_tq_flush(t);
+            return;
+        }
+        if (under >= 0) value = q->inverse[dgx_tq8_cell(dgx_alpha_mix16(colors[under], color, w))];
+        else if (!copied) value = q->inverse[dgx_tq8_cell(color)];
+    } else {
+        value = dgx_tq8_texel(t, dgx_tq_clamp(s >> 16, q->tw - 1), dgx_tq_clamp(v >> 16, q->th - 1), &alpha);
+        if (alpha < 128u || cover < 16u) {
+            dgx_tq_flush(t);
+            return;
+        }
+    }
+    if (t->memory) {
+        t->memory[t->y * t->memory_pitch + x] = (uint8_t)value;
+        return;
+    }
+    if (t->run_n && t->run_x + t->run_n != x) dgx_tq_flush(t);
+    if (!t->run_n) {
+        if (t->dst->wait) t->dst->wait(t->dst);
+        t->run_x = x;
+    }
+    ((uint8_t *)t->row)[t->run_n++] = (uint8_t)value;
+}
+
+/* the value by the point (s, v) of a texture with nothing left out */
+static inline __attribute__((always_inline)) uint8_t dgx_tq8_nearest(const uint8_t *base, int pitch, int umax, int vmax, int32_t s, int32_t v)
+{
+    int u = s >> 16, w = v >> 16;
+    u = u < 0 ? 0 : u > umax ? umax : u;
+    w = w < 0 ? 0 : w > vmax ? vmax : w;
+    return base[w * pitch + u];
+}
+
+/* n pixels the quad covers whole, from x on; a texture that is copied with nothing left out, in memory, by loops of its own */
+static __attribute__((noinline, aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, int x, int n, dgx_tq_map_t *map, bool projective)
+{
+    const dgx_texture_quad_t *q = t->q;
+    int32_t                   s = map->s, v = map->v;
+    if (t->memory && !(q->flags & DGX_TEXTURE_INK) && !q->inverse && !q->alpha && !t->alpha_map) {
+        uint8_t       *out   = t->memory + t->y * t->memory_pitch + x;
+        const uint8_t *remap = q->remap, *base = t->texels + q->ty * t->pitch + q->tx;
+        const int      pitch = t->pitch, umax = q->tw - 1, vmax = q->th - 1;
+        const int32_t  ds = map->ds, dv = map->dv;
+        if (projective) {
+            for (int k = 0; k < n; ++k) {
+                dgx_tq_project(map, map->k + k, &s, &v);
+                const uint8_t i = dgx_tq8_nearest(base, pitch, umax, vmax, s, v);
+                out[k]          = remap ? remap[i] : i;
+            }
+        } else if (remap) {
+            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = remap[dgx_tq8_nearest(base, pitch, umax, vmax, s, v)];
+        } else {
+            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = dgx_tq8_nearest(base, pitch, umax, vmax, s, v);
+        }
+    } else {
+        for (int k = 0; k < n; ++k) {
+            if (projective) dgx_tq_project(map, map->k + k, &s, &v);
+            dgx_tq8_put(t, x + k, s, v, 32u);
+            if (!projective) s += map->ds, v += map->dv;
+        }
+    }
+    if (projective) map->k += n;
+    else map->s = s, map->v = v;
+}
+
+/*
  * The sides of a quad for its soft edges. A side cuts the square of a pixel
  * while the centre of the pixel is closer to it than half of |nx| + |ny|, the
  * farthest a corner of the square lies from the centre along the normal; the
@@ -808,16 +954,19 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         ESP_LOGE(TAG, "the quad is not convex: its sides cross or it bends inward");
         return ESP_ERR_INVALID_ARG;
     }
-    if (scr->color_bits != 16 || !scr->set_area || !scr->write_area) return ESP_ERR_NOT_SUPPORTED;
+    const bool eight = scr->color_bits == 8;
+    if ((scr->color_bits != 16 && !eight) || !scr->set_area || !scr->write_area) return ESP_ERR_NOT_SUPPORTED;
     dgx_screen_t *texture = q->texture;
     const bool    indexed = texture->color_bits == 8;
+    /* the color of a 16-bit texel on a screen of indices is found by the table; amounts of ink are of 8 bits */
+    if (eight && !indexed && (!q->inverse || (q->flags & DGX_TEXTURE_INK))) return ESP_ERR_NOT_SUPPORTED;
     if ((texture->color_bits != 16 && !indexed) || !dgx_vscreen_is_linear(texture)) return ESP_ERR_NOT_SUPPORTED;
     /* the texels of a 16-bit texture are read as 16-bit words, which an odd address does not take on every chip */
     if (!indexed && ((uintptr_t)((dgx_vscreen_t *)texture)->v_array & 1u)) {
         ESP_LOGE(TAG, "the pixels of a 16-bit texture start at an odd address, %p", (const void *)((dgx_vscreen_t *)texture)->v_array);
         return ESP_ERR_INVALID_ARG;
     }
-    if (indexed && !q->lut) {
+    if (indexed && !q->lut && (!eight || (q->inverse && !(q->flags & DGX_TEXTURE_INK)))) {
         ESP_LOGE(TAG, "an 8-bit texture takes the table of its colors, lut");
         return ESP_ERR_INVALID_ARG;
     }
@@ -910,6 +1059,17 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
     const float G = d * h - e * g, H = b * g - a * h, I = a * e - b * d;
     if (I > -1e-12f && I < 1e-12f && parallelogram) return ESP_OK;
 
+    /* on a screen of 8 bits the value that is left out is one of no opacity */
+    dgx_texture_quad_t keyed;
+    uint8_t            keyed_alpha[256];
+    if (eight && indexed && (q->flags & DGX_TEXTURE_KEY)) {
+        keyed = *q;
+        if (q->alpha) memcpy(keyed_alpha, q->alpha, sizeof(keyed_alpha));
+        else memset(keyed_alpha, 255, sizeof(keyed_alpha));
+        keyed_alpha[(uint8_t)q->key] = 0;
+        keyed.alpha                  = keyed_alpha;
+        q                            = &keyed;
+    }
     dgx_tq_t t = {
         .dst     = scr,
         .q       = q,
@@ -917,12 +1077,13 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         .pitch   = indexed ? texture->width : texture->width * 2,
         .indexed = indexed,
         .read    = dgx_screen_is_readable(scr),
+        .bits    = (uint8_t)scr->color_bits,
     };
     if (alpha_map) t.alpha_map = ((dgx_vscreen_t *)alpha_map)->v_array, t.alpha_pitch = alpha_map->width;
-    if (dgx_vscreen_is_linear(scr)) t.memory = ((dgx_vscreen_t *)scr)->v_array, t.memory_pitch = scr->width * 2;
-    const uint32_t row_bytes = (uint32_t)scr->width * 2u;
+    if (dgx_vscreen_is_linear(scr)) t.memory = ((dgx_vscreen_t *)scr)->v_array, t.memory_pitch = eight ? scr->width : scr->width * 2;
+    const uint32_t row_bytes = (uint32_t)scr->width * (eight ? 1u : 2u);
     /* a screen not in memory takes the runs from a row, written 16 bits at a time */
-    t.row = scr->draw_buffer && scr->draw_buffer_len >= row_bytes && !((uintptr_t)scr->draw_buffer & 1u) ? (uint16_t *)scr->draw_buffer : NULL;
+    t.row = scr->draw_buffer && scr->draw_buffer_len >= row_bytes && (eight || !((uintptr_t)scr->draw_buffer & 1u)) ? (uint16_t *)scr->draw_buffer : NULL;
     uint16_t *own_row = NULL;
     if (!t.row && !t.memory) {
         t.row = own_row = heap_caps_malloc(row_bytes, MALLOC_CAP_DMA);
@@ -983,7 +1144,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             map.s  = (int32_t)lroundf(map.ns / I * (float)tw16) + skip * map.ds, map.v = (int32_t)lroundf(map.nt / I * (float)th16) + skip * map.dv;
         }
         /* the pixels x0 + in_lo .. x0 + in_hi have every side at least `inside` away: the quad covers them whole */
-        int in_lo = 0, in_hi = opaque || t.memory ? x1 - x0 : -1;
+        int in_lo = 0, in_hi = opaque || eight || t.memory ? x1 - x0 : -1;
         for (int i = 0; i < 4 && in_lo <= in_hi; ++i) {
             if (dist[i] >= inside[i]) {
                 if (step[i] < 0) {
@@ -1000,6 +1161,12 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         for (int x = x0; x <= x1; ++x) {
             if (x == x0 + in_lo && in_lo <= in_hi) {
                 const int n   = in_hi - in_lo + 1;
+                if (eight) {
+                    dgx_tq8_inside(&t, x, n, &map, !parallelogram);
+                    for (int i = 0; i < 4; ++i) dist[i] += n * step[i];
+                    x += n - 1;
+                    continue;
+                }
                 uint16_t *mem = t.memory ? (uint16_t *)(t.memory + y * t.memory_pitch) + x : NULL;
                 if (t.alpha_map) {
                     dgx_tq_inside_mapped(&t, mem, n, &map, !parallelogram);
@@ -1026,6 +1193,10 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             }
             if (cover) {
                 if (!parallelogram) dgx_tq_project(&map, map.k, &map.s, &map.v);
+                if (eight) {
+                    dgx_tq8_put(&t, x, map.s, map.v, cover);
+                    goto next;
+                }
                 uint32_t       alpha;
                 const uint16_t color = dgx_tq_sample(&t, map.s, map.v, &alpha);
                 const uint32_t w     = alpha == 255u ? cover : (cover * alpha + 127u) / 255u;
@@ -1034,6 +1205,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             } else {
                 dgx_tq_flush(&t);
             }
+next:
             for (int i = 0; i < 4; ++i) dist[i] += step[i];
             if (parallelogram) map.s += map.ds, map.v += map.dv;
             else ++map.k;

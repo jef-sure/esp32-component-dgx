@@ -66,7 +66,7 @@ Declared in [include/dgx_draw.h](../include/dgx_draw.h):
 | `dgx_fill_polygon4(scr, x0..y3, color)` | Filled simple quadrilateral (convex or concave). |
 | `dgx_draw_texture_quad(scr, quad, texture, tx, ty, tw, th)` | Stretch a region of a virtual screen onto a convex quadrilateral (affine, nearest texel). Returns `ESP_OK`, or why nothing was drawn: a texture of another depth or a region outside it, a quad that is not convex, a screen without windows, no memory for a row. |
 | `dgx_draw_texture_rect(scr, x, y, w, h, texture, tx, ty, tw, th)` | Scale a region of a virtual screen into a rectangle; returns as the quad does. |
-| `dgx_draw_texture_quad_with(scr, &quad)` | Put a region of a virtual screen on a convex quadrilateral whose corners lie between pixels, as `dgx_texture_quad_t` describes it: a texture of 16 bits, or of 8 bits through a table of colors with an opacity for each index, and an opacity for each texel from `alpha_map`; the nearest texel or four mixed; hard or soft edges. For a screen of 16 bits; see below the table. |
+| `dgx_draw_texture_quad_with(scr, &quad)` | Put a region of a virtual screen on a convex quadrilateral whose corners lie between pixels, as `dgx_texture_quad_t` describes it: a texture of 16 bits, or of 8 bits through a table of colors with an opacity for each index, and an opacity for each texel from `alpha_map`; the nearest texel or four mixed; hard or soft edges. For a screen of 16 or 8 bits; see below the table. |
 | `dgx_fill_ring_with(scr, &ring)` | A ring between two radii, the part of it between two angles with ends cut along the rays or round, a sector, a disc, as `dgx_ring_t` describes it; its place and radii in sixteenths of a pixel. See [Shapes between pixels](#shapes-between-pixels) for this and the calls below. |
 | `dgx_draw_wedge_with(scr, &wedge)` | A straight line whose width goes from that at one end to that at the other, its ends cut straight or round: the needle of a dial, a segment of one width, a dot. |
 | `dgx_fill_ellipse_with(scr, &ellipse)` | A filled ellipse or circle whose centre and radii lie between pixels. |
@@ -226,6 +226,22 @@ drawn into the memory of the screen takes 0.18 µs a pixel with the nearest
 texel, where `dgx_draw_texture_quad()` takes 0.16, and 0.57 µs bilinear; soft
 edges add about 0.05 µs. An 8-bit texture with opacities takes 0.45 µs, and
 0.93 µs bilinear. In perspective a pixel costs a division of floats more.
+
+On a screen of 8 bits a pixel is a value, and the program knows what it
+means, an index into a table of colors or an amount of ink:
+
+- As it is, an 8-bit texture is copied, value by value, through `remap` where
+  the table of the texture is not that of the screen. The edges are hard and
+  the texel is the nearest one, whatever the flags; an opacity draws a texel
+  from 128 on, and `DGX_TEXTURE_KEY` leaves the value `key` out. No `lut` is
+  needed: turned and scaled sprites on an 8-bit screen.
+- With `DGX_TEXTURE_INK` both are amounts of ink, 0 to 255, and soft edges,
+  opacities and bilinear samples mix them.
+- With `inverse` both are indices, and what is mixed is mixed in the colors of
+  `lut` and `screen_lut` and goes back to an index by the table of
+  `dgx_lut_inverse()`. The palette should have the colors between its colors,
+  or an edge jumps from one to another. A 16-bit texture goes on an 8-bit
+  screen this way only.
 
 ### Shapes between pixels
 
@@ -590,6 +606,7 @@ step: [A palette, a fade and a flash](../README.md#a-palette-a-fade-and-a-flash)
 | `dgx_lut_gradient(lut, first, count, rgb_from, rgb_to)` | A ramp from one color to another; the first and the last entry exactly these colors. |
 | `dgx_lut_mix(lut, first, count, a, b, t)` | A mix of two RGB888 palettes: `t = 0` is `a`, `t = 255` is `b`. |
 | `dgx_lut_mix_color(lut, first, count, a, rgb, t)` | A mix of an RGB888 palette with one color: a fade to black, a flash to white. |
+| `dgx_lut_inverse(lut, count, inverse)` | The way back: for each of the 4096 colors of 12 bits the index of the nearest color of the table, for `dgx_draw_texture_quad_with()` on a screen of indices. 159 ms for 256 colors on an ESP32 at 240 MHz: once for a palette. |
 
 ### Virtual screens (API)
 
