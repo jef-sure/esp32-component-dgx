@@ -25,6 +25,17 @@ New:
 - examples/soft_shapes_demo sets `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, with
   which drawing in PSRAM is faster and no more memory is taken.
 
+Faster:
+
+- A 16-bit virtual screen put larger by `DGX_VSCREEN_SCALE` without smoothing,
+  or turned into the memory of another one, opaque, with no alpha and no
+  overlay layer over it: its pixels go as they lie, two bytes at once, instead
+  of each taken apart and put together. On a CYD (ESP32 at 240 MHz) 60x60
+  pixels made twice as large into memory take 0.29 ms instead of 4.0, turned
+  as well 0.28 instead of 4.1, turned alone 0.09 instead of 2.1; to the display,
+  where the wire takes most of it, 6.06 instead of 6.37. On an ESP32-S3 a
+  JPEG of 240x240 decoded and put twice as large on the CO5300 takes 32 ms.
+
 Fixed:
 
 - `tear_free` of the CO5300 reckoned with a scan that passes the rows in the

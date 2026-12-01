@@ -510,6 +510,36 @@ static void test_no_buffer(void)
     CHECK(DGX_VSCREEN_SCALE(4) == 0x400u && DGX_VSCREEN_SCALE(255) == 0xff00u && DGX_VSCREEN_SCALE(256) == 0xff00u && DGX_VSCREEN_SCALE(300) == 0xff00u);
 }
 
+/*
+ * 16-bit pixels at an odd address, of the source or of the destination, which
+ * a chip that has no such loads cannot take two bytes at once: made larger
+ * and turned as at an even one. The sanitizer tells of a load that is not
+ * aligned.
+ */
+static void test_odd_address(void)
+{
+    static uint8_t from_bytes[13 * 9 * 2 + 1], to_bytes[2][60 * 50 * 2 + 1];
+    for (int n = 1; n <= 3; ++n)
+        for (int turn = 0; turn < 8; ++turn)
+            for (int odd = 1; odd < 4; ++odd) {
+                dgx_screen_t *src = dgx_vscreen_from_array(from_bytes + (odd & 1), 13, 9, 16, DgxScreenRGB);
+                dgx_screen_t *dst = dgx_vscreen_from_array(to_bytes[0] + (odd >> 1), 60, 50, 16, DgxScreenRGB);
+                dgx_screen_t *even_src = dgx_vscreen_init(13, 9, 16, DgxScreenRGB), *even_dst = dgx_vscreen_init(60, 50, 16, DgxScreenRGB);
+                dgx_fill_rectangle(dst, 0, 0, 60, 50, 0x1357), dgx_fill_rectangle(even_dst, 0, 0, 60, 50, 0x1357);
+                for (int i = 0; i < 13 * 9; ++i) {
+                    const uint32_t c = (uint32_t)rnd(0, 0xffff);
+                    dgx_set_pixel(src, i % 13, i / 13, c), dgx_set_pixel(even_src, i % 13, i / 13, c);
+                }
+                const int      x = rnd(-5, 40), y = rnd(-5, 40);
+                const uint32_t flags = DGX_VSCREEN_SCALE(n) | DGX_VSCREEN_ORIENTED(turn);
+                dgx_vscreen_to_screen(dst, x, y, src, flags), dgx_vscreen_to_screen(even_dst, x, y, even_src, flags);
+                int wrong = 0;
+                for (int i = 0; i < 60 * 50; ++i) wrong += dgx_get_pixel(dst, i % 60, i / 60) != dgx_get_pixel(even_dst, i % 60, i / 60);
+                CHECK(wrong == 0);
+                dgx_screen_destroy(&src), dgx_screen_destroy(&dst), dgx_screen_destroy(&even_src), dgx_screen_destroy(&even_dst);
+            }
+}
+
 /* a screen of every depth, or of pages of eight rows, with values of 0 among the others */
 static dgx_screen_t *onto_screen(int kind, int width, int height, const dgx_screen_t *like)
 {
@@ -583,6 +613,7 @@ int main(void)
     test_old_calls();
     test_far();
     test_no_buffer();
+    test_odd_address();
     test_onto_itself();
     CHECK_DONE();
 }

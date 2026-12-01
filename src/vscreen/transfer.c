@@ -946,6 +946,102 @@ static void dgx_transfer_rows(dgx_screen_t *dst, const dgx_transfer_place_t *p, 
     }
 }
 
+/*
+ * Squares of a 16-bit picture: every pixel n times along a row, taken by a
+ * step of its own, a pixel of the source or a row of it, forth or back. Both
+ * the source and the destination keep the high byte of a pixel first, so the
+ * pixels go as they lie, two bytes at once. `run` is what is left of the
+ * square at `from`: a row goes on in the next call where it stopped.
+ */
+typedef uint32_t __attribute__((may_alias)) dgx_two_pixels_t;
+
+typedef struct {
+    const uint16_t *from;
+    ptrdiff_t       step;
+    uint32_t        n, run;
+} dgx_squares16_t;
+
+static __attribute__((noinline)) void dgx_squares16(dgx_squares16_t *s, uint16_t *to, uint32_t count)
+{
+    const uint16_t *from = s->from;
+    const ptrdiff_t step = s->step;
+    const uint32_t  n    = s->n;
+    uint32_t        run  = s->run;
+    if (n == 1) {
+        for (; count; --count, from += step) *to++ = *from;
+    } else if (n == 2) {
+        if (run == 1 && count) *to++ = *from, from += step, run = 2, --count;
+        if ((uintptr_t)to & 2u) {
+            for (; count >= 2; count -= 2, from += step, to += 2) to[0] = to[1] = *from;
+        } else {
+            for (; count >= 2; count -= 2, from += step, to += 2) *(dgx_two_pixels_t *)(void *)to = *from * 0x10001u;
+        }
+        if (count) *to = *from, run = 1;
+    } else {
+        while (count) {
+            const uint32_t k     = run < count ? run : count;
+            const uint16_t color = *from;
+            for (uint32_t i = 0; i < k; ++i) *to++ = color;
+            count -= k, run -= k;
+            if (!run) from += step, run = n;
+        }
+    }
+    s->from = from;
+    s->run  = run;
+}
+
+/*
+ * A 16-bit picture in memory, larger or turned, of squares, put whole: into
+ * the memory of a virtual screen or through the halves of a bus. A row equal
+ * to the one before is a copy of it in memory, and is made again for a bus.
+ * Returns false when it goes another way.
+ */
+static bool dgx_transfer16_squares(dgx_screen_t *dst, const dgx_transfer_place_t *p, dgx_screen_t *src)
+{
+    if (src->color_bits != 16 || !dgx_vscreen_is_linear(src)) return false;
+    const uint16_t *first = (const uint16_t *)(const void *)((dgx_vscreen_t *)src)->v_array;
+    const bool      bus   = dgx_transfer_bus_takes(dst, 2);
+    if ((uintptr_t)first & 1u) return false;
+    if (bus ? (uintptr_t)((dgx_screen_with_bus_t *)dst)->bus->buffer & 1u
+            : !dgx_vscreen_is_linear(dst) || (uintptr_t)((dgx_vscreen_t *)dst)->v_array & 1u)
+        return false;
+    const bool    swapped = p->turn & 4u, x_back = p->turn & 1u, y_back = p->turn & 2u;
+    const int32_t n = p->scale, pitch = src->width;
+    /* along a row of the destination, and from one row to the next: what the first point is, which way, and how far apart its pixels lie */
+    const bool    along_back = swapped ? y_back : x_back, across_back = swapped ? x_back : y_back;
+    const int32_t along  = along_back ? (swapped ? p->high : p->wide) - 1 - p->u : p->u;
+    const int32_t across = across_back ? (swapped ? p->wide : p->high) - 1 - p->v : p->v;
+    const int32_t along_pitch = swapped ? pitch : 1, across_pitch = swapped ? 1 : pitch;
+    const int32_t point = along / n, cut = along - point * n;
+    dgx_vscreen_halves_t halves = {0};
+    if (bus) dgx_vscreen_halves_window(&halves, dst, p->x, p->y, p->w, p->h, 2);
+    int32_t line = across / n, left = across_back ? across - line * n + 1 : (line + 1) * n - across;
+    bool    fresh = true;
+    for (int r = 0; r < p->h; ++r) {
+        dgx_squares16_t s = {.from = first + (size_t)line * (size_t)across_pitch + (size_t)point * (size_t)along_pitch,
+                             .step = along_back ? -(ptrdiff_t)along_pitch : (ptrdiff_t)along_pitch,
+                             .n    = (uint32_t)n,
+                             .run  = (uint32_t)(along_back ? cut + 1 : n - cut)};
+        if (bus) {
+            for (uint32_t count = (uint32_t)p->w; count;) {
+                const uint32_t room = dgx_vscreen_halves_room(&halves) / 2u, k = count < room ? count : room;
+                dgx_squares16(&s, (uint16_t *)(void *)halves.at, k);
+                halves.at += k * 2u;
+                count -= k;
+                if (k == room) dgx_vscreen_halves_send(&halves);
+            }
+        } else {
+            uint8_t *to = DGX_VSCR_PTR((dgx_vscreen_t *)dst, DGX_VSCR_OFFSET((dgx_vscreen_t *)dst, p->x, p->y + r));
+            if (fresh) dgx_squares16(&s, (uint16_t *)(void *)to, (uint32_t)p->w);
+            else memcpy(to, to - (size_t)dst->width * 2u, (size_t)p->w * 2u);
+        }
+        fresh = !--left;
+        if (fresh) line += across_back ? -1 : 1, left = n;
+    }
+    if (bus) dgx_vscreen_halves_end(&halves);
+    return true;
+}
+
 /* ------------------------------------------------------------------------- */
 /*  The calls                                                                */
 /* ------------------------------------------------------------------------- */
@@ -1028,6 +1124,8 @@ esp_err_t dgx_vscreen_region_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_
         /* as it lies in memory */
     } else if (p.scale == 1 && !asked.transparent && dgx_transfer_turned_to_bus(_scr_dst, &p, _scr_src, over, alpha)) {
         /* turned through one window */
+    } else if (!asked.smooth && !asked.transparent && !over && !alpha && dgx_transfer16_squares(_scr_dst, &p, _scr_src)) {
+        /* squares of 16-bit pixels, as they lie */
     } else {
         /* the values of the pixels, read from memory where the source is rows of whole bytes */
         dgx_scale_source_t source = {.screen = _scr_src};
