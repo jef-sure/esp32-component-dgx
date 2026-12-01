@@ -99,6 +99,24 @@ typedef struct {
      * less than that).
      */
     size_t buffer_max;
+    /*!
+     * The clock in Hz the panel is set up at: the tables of dgx_lcd_init() go
+     * at it, pixels and the commands after them at clock_speed_hz. For a panel
+     * that takes pixels at a clock its set-up is not sure at. 0, or no less
+     * than clock_speed_hz, for one clock. Rounded as every SPI clock, to what
+     * the host can make. The drivers of monochrome panels and of the SSD1322
+     * and SSD1680 send their set-up without dgx_lcd_init(), at clock_speed_hz.
+     */
+    int init_hz;
+    /*!
+     * With init_hz: every command and its parameters go at init_hz, also after
+     * the set-up: the windows, the turns of the panel, its brightness. Only
+     * pixels go at clock_speed_hz. On QSPI the command that comes with pixels,
+     * 0x2C or 0x3C, is a part of their transfer and goes at their clock. The
+     * drivers init_hz leaves out send their pixels as parameters, so on them
+     * those are slow as well.
+     */
+    bool commands_at_init_hz;
 } dgx_spi_options_t;
 
 /**

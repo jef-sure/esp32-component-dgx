@@ -33,6 +33,12 @@
  * host set for it (one line, no phases, no DMA) after the last transfer of the
  * driver, with nothing of the device queued; neither a new transfer, nor one
  * of the driver, nor a change of the D/C line comes while one is under way.
+ *
+ * The clock register is set as the driver sets it, when the host goes over to
+ * another device, and is left alone otherwise, so a clock left behind by a
+ * transfer by the registers is the clock of the next one of the driver too.
+ * The clock every byte goes at is checked: pixels at that of the device,
+ * commands and parameters at the one the test expects.
  */
 #define CONFIG_DGX_ENABLE_SPI 1
 #define CONFIG_SPIRAM         1
@@ -61,6 +67,10 @@
 #include "dgx_screen_with_bus.h"
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
+
+/* the tables that set a panel up; nothing here waits */
+#define dgx_delay(ms) ((void)(ms))
+#include "drivers/dgx_lcd_init.c"
 
 #define PW 64
 #define PH 48
@@ -236,6 +246,7 @@ typedef struct {
     uint32_t            flags; /* of spi_bus_config_t */
     int                 devices;
     spi_device_handle_t holder; /* the device that has acquired the bus */
+    spi_device_handle_t set_up; /* the device the host was last set for */
 } model_host_t;
 
 static model_host_t model_hosts[SOC_SPI_PERIPH_NUM];
@@ -311,6 +322,7 @@ esp_err_t spi_bus_remove_device(spi_device_handle_t handle)
     CHECK(handle->queued == 0); /* the driver refuses a device with transfers on their way */
     CHECK(model_hosts[handle->host].holder != handle);
     --model_hosts[handle->host].devices;
+    if (model_hosts[handle->host].set_up == handle) model_hosts[handle->host].set_up = NULL;
     free(handle);
     return ESP_OK;
 }
@@ -326,6 +338,34 @@ esp_err_t spi_device_get_actual_freq(spi_device_handle_t handle, int *freq_khz)
 {
     *freq_khz = handle->cfg.clock_speed_hz / 1000;
     return ESP_OK;
+}
+
+/* the source of the clock behind a divider of the chip, as a P4 has one: the driver alone knows of it */
+static int model_apb = 80 * 1000 * 1000;
+static int expected_command_hz; /* what commands and parameters go at, 0 for the clock of the device */
+static long at_expected_hz;
+
+/* the host goes over to a device: only then the driver sets its clock */
+static void model_touch(spi_device_handle_t dev)
+{
+    if (model_hosts[dev->host].set_up == dev) return;
+    model_hosts[dev->host].set_up = dev;
+    uint32_t clock;
+    spi_ll_master_cal_clock(model_apb, dev->cfg.clock_speed_hz, 128, &clock);
+    model_spi_hw[dev->host].clock.val = clock;
+}
+
+/* what is sent goes at the clock it is to go at */
+static void model_clock(spi_device_handle_t dev, bool pixels)
+{
+    const int hz = spi_ll_model_clock(&model_spi_hw[dev->host], model_apb);
+    if (pixels || dev == model_other || !expected_command_hz) {
+        uint32_t own;
+        CHECK(hz == spi_ll_master_cal_clock(model_apb, dev->cfg.clock_speed_hz, 128, &own));
+    } else {
+        CHECK(hz == expected_command_hz);
+        ++at_expected_hz;
+    }
 }
 
 /* what the driver checks before it takes a transfer */
@@ -372,6 +412,7 @@ static void model_driver_sets(spi_device_handle_t dev, const spi_transaction_t *
 {
     spi_dev_t *hw = &model_spi_hw[dev->host];
     CHECK(!hw->running);
+    model_touch(dev);
     const uint8_t data_lines = (t->flags & SPI_TRANS_MODE_QIO) ? 4 : 1;
     hw->lines                = (spi_line_mode_t){1, 1, data_lines};
     hw->user.fwrite_quad     = data_lines == 4;
@@ -391,6 +432,7 @@ static void model_wire(spi_device_handle_t dev, spi_transaction_t *t, bool late)
     uint8_t       *wrong = NULL;
     model_driver_sets(dev, t);
     if (dev == model_other) {
+        model_clock(dev, false);
         ++other_transfers;
         return;
     }
@@ -404,6 +446,7 @@ static void model_wire(spi_device_handle_t dev, spi_transaction_t *t, bool late)
     if (dev->cfg.command_bits) {
         /* QSPI: the command of the panel in the middle byte of the address */
         const uint8_t command = (uint8_t)(t->addr >> 8);
+        model_clock(dev, t->cmd != 0x02);
         if (t->cmd == 0x02) {
             CHECK(!(t->flags & SPI_TRANS_MODE_QIO));
             if (command == 0x2C && !n) ++bare_memory_writes;
@@ -418,6 +461,7 @@ static void model_wire(spi_device_handle_t dev, spi_transaction_t *t, bool late)
         }
     } else {
         if (dev->cfg.pre_cb) dev->cfg.pre_cb(t);
+        model_clock(dev, ((gpio_levels >> dc_pin) & 1u) && panel_command == 0x2C);
         if ((gpio_levels >> dc_pin) & 1u) {
             panel_take_data(bytes, n);
         } else {
@@ -444,6 +488,7 @@ esp_err_t spi_device_acquire_bus(spi_device_handle_t device, TickType_t wait)
     CHECK(model_hosts[device->host].holder == NULL); /* the driver refuses a device that holds it already */
     CHECK(device->queued == 0);                      /* DGX waits for its pixels first */
     model_hosts[device->host].holder = device;
+    model_touch(device);
     ++acquires;
     return ESP_OK;
 }
@@ -474,6 +519,7 @@ void spi_ll_user_start(spi_dev_t *hw)
         /* QSPI: the opcode and the command in the middle byte of the address, as model_wire() takes them */
         CHECK(hw->command_bits == 8 && hw->addr_bits == 24);
         const uint8_t command = (uint8_t)(hw->address >> 8);
+        model_clock(holder, hw->command != 0x02);
         if (hw->command == 0x02) {
             CHECK(data_lines == 1);
             if (command == 0x2C && !n) ++bare_memory_writes;
@@ -488,6 +534,7 @@ void spi_ll_user_start(spi_dev_t *hw)
         }
     } else {
         CHECK(data_lines == 1 && hw->command_bits == 0 && hw->addr_bits == 0 && hw->mosi);
+        if (holder) model_clock(holder, ((gpio_levels >> dc_pin) & 1u) && panel_command == 0x2C);
         if ((gpio_levels >> dc_pin) & 1u) {
             panel_take_data(bytes, n);
         } else {
@@ -498,6 +545,14 @@ void spi_ll_user_start(spi_dev_t *hw)
     if ((long)n > longest_transfer) longest_transfer = (long)n;
     hw->applied = false;
     hw->running = true;
+}
+
+/* the clock is not changed under a transfer, nor under those that are queued, and only on a held bus */
+void spi_ll_master_set_clock_by_reg(spi_dev_t *hw, const spi_ll_clock_val_t *val)
+{
+    const spi_device_handle_t holder = model_hosts[hw - model_spi_hw].holder;
+    CHECK(holder != NULL && holder->queued == 0 && !hw->running);
+    hw->clock.val = *val;
 }
 
 /* a transfer under way is done the first time it is asked about */
@@ -1231,8 +1286,108 @@ static void test_quad_host_flags(void)
     CHECK(!model_hosts[SPI2_HOST].initialized);
 }
 
+/*
+ * A panel set up at one clock, its pixels sent at another. The table of
+ * dgx_lcd_init() goes at init_hz; after it the commands go at the clock of
+ * pixels, or at init_hz still with commands_at_init_hz. On a host DGX has set
+ * up the display keeps the bus, a second table, after something was drawn, is
+ * sent as it is kept; on a host of the program another device sends between
+ * the drawings, and finds its own clock.
+ */
+static void test_two_clocks(bool qspi, bool programs_host, bool always, int apb)
+{
+    static const dgx_lcd_init_cmd_t table[] = {
+        {0x36, 0, 1,    0, {0x48}},
+        {0x3A, 0, 1,    0, {0x55}},
+        {0x36, 0, 20,   0, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}}, /* longer than the driver polls */
+        {0x3C, 0, 0,    0, {0}   },
+        {0,    0, 0xff, 0, {0}   }
+    };
+    const int               init = apb / 8, fast = apb;
+    const dgx_spi_options_t options = {.init_hz = init, .commands_at_init_hz = always};
+    panel_reset(2);
+    dc_pin    = 2;
+    model_apb = apb;
+    dgx_bus_protocols_t *bus;
+    if (programs_host) {
+        const spi_bus_config_t hcfg = {.mosi_io_num = 21, .miso_io_num = 48, .sclk_io_num = 47, .quadwp_io_num = 40, .quadhd_io_num = 39};
+        CHECK(spi_bus_initialize(SPI2_HOST, &hcfg, SPI_DMA_CH_AUTO) == ESP_OK);
+        bus = qspi ? dgx_qspi_init_on_bus_with(SPI2_HOST, 45, fast, 0, &options) : dgx_spi_init_on_bus_with(SPI2_HOST, 15, 2, fast, 0, &options);
+        const spi_device_interface_config_t cfg = {.clock_speed_hz = 1000 * 1000, .spics_io_num = 5, .queue_size = 2};
+        CHECK(spi_bus_add_device(SPI2_HOST, &cfg, &model_other) == ESP_OK);
+    } else {
+        bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, fast, 0, &options)
+                   : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, fast, 0, &options);
+    }
+    CHECK(bus && bus->init_clock);
+    if (!bus) return;
+    static dgx_screen_with_bus_t s;
+    screen_on(&s, bus, 16);
+    spi_transaction_t ping = {.length = 8, .flags = SPI_TRANS_USE_TXDATA};
+    for (int round = 0; round < 3; ++round) {
+        at_expected_hz      = 0;
+        expected_command_hz = init;
+        dgx_lcd_init(&s, table);
+        CHECK(at_expected_hz >= 4);
+        expected_command_hz = always ? init : 0;
+        if (programs_host) CHECK(model_hosts[SPI2_HOST].holder == NULL && spi_device_polling_transmit(model_other, &ping) == ESP_OK);
+        /* a command of the panel between drawings, on a bus let go of or kept */
+        bus->write_command(bus, 0x3A); /* held back on QSPI, it goes at the clock of its time, not of the set-up after it */
+        bus->init_clock(bus, true);
+        CHECK(panel_command == 0x3A); /* it is out */
+        expected_command_hz = init;
+        bus->write_command(bus, 0x3A);
+        bus->init_clock(bus, false);
+        expected_command_hz = always ? init : 0;
+        const uint8_t madctl = 0x48;
+        bus->write_command(bus, 0x36);
+        bus->write_data(bus, &madctl, 8);
+        if (programs_host) CHECK(model_hosts[SPI2_HOST].holder == NULL && spi_device_polling_transmit(model_other, &ping) == ESP_OK);
+        at_expected_hz = 0;
+        draw_and_compare(&s.scr, 16, 300);
+        CHECK((at_expected_hz > 0) == always);
+        /* a wait with nothing to send takes no bus */
+        const long waited = acquires;
+        s.scr.wait(&s.scr);
+        CHECK(acquires == waited);
+        if (programs_host) CHECK(spi_device_polling_transmit(model_other, &ping) == ESP_OK);
+        /* pixels on their way when the next table comes: they are out first, at their clock */
+        static uint8_t frame[PW * PH * 2];
+        s.scr.set_area(&s.scr, 0, PW - 1, 0, PH - 1);
+        s.scr.write_area(&s.scr, frame, sizeof(frame) * 8u);
+    }
+    expected_command_hz = 0;
+    CHECK(stray_bytes == 0 && unknown_commands == 0);
+    if (programs_host) {
+        s.scr.wait(&s.scr);
+        CHECK(spi_bus_remove_device(model_other) == ESP_OK);
+        model_other = NULL;
+    }
+    bus->dispose_bus(bus);
+    if (programs_host) CHECK(spi_bus_free(SPI2_HOST) == ESP_OK);
+    CHECK(!model_hosts[SPI2_HOST].initialized);
+    model_apb = 80 * 1000 * 1000;
+}
+
+/* no init_hz, or one no slower than the pixels: one clock, and no call to change it */
+static void test_one_clock(void)
+{
+    const dgx_spi_options_t none[] = {{.commands_at_init_hz = true}, {.init_hz = 40 * 1000 * 1000, .commands_at_init_hz = true}, {.init_hz = 80 * 1000 * 1000}};
+    for (unsigned i = 0; i < sizeof(none) / sizeof(none[0]); ++i) {
+        dgx_bus_protocols_t *bus = dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &none[i]);
+        CHECK(bus && bus->init_clock == NULL);
+        if (bus) bus->dispose_bus(bus);
+        bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0, &none[i]);
+        CHECK(bus && bus->init_clock == NULL);
+        if (bus) bus->dispose_bus(bus);
+    }
+}
+
 int main(void)
 {
+    for (int i = 0; i < 8; ++i) test_two_clocks(i & 1, i & 2, i & 4, 80 * 1000 * 1000);
+    test_two_clocks(true, false, true, 60 * 1000 * 1000); /* the source divided by the chip before the host divides it */
+    test_one_clock();
     test_spi(16, 0, 2);
     test_spi(24, 0, 2);
     test_spi(16, 1000, 2);

@@ -592,7 +592,9 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
             dgx_co5300_destroy((dgx_screen_t **)&scr);
             return NULL;
         }
+        if (bus->init_clock) bus->init_clock(bus, true); /* a part of the set-up, as its table is */
         dgx_co5300_scan_order(scr);
+        if (bus->init_clock) bus->init_clock(bus, false);
     }
     return (dgx_screen_t *)scr;
 }

@@ -16,6 +16,7 @@
 
 void dgx_lcd_init(dgx_screen_with_bus_t *scr, const dgx_lcd_init_cmd_t *lcd_init_cmds) {
     dgx_bus_protocols_t *bus = scr->bus;
+    if (bus->init_clock) bus->init_clock(bus, true);
     for (size_t cidx = 0; lcd_init_cmds[cidx].databytes != 0xff; ++cidx) {
         uint8_t cmd = lcd_init_cmds[cidx].cmd;
         bus->write_command(bus, cmd);
@@ -40,5 +41,6 @@ void dgx_lcd_init(dgx_screen_with_bus_t *scr, const dgx_lcd_init_cmd_t *lcd_init
             dgx_delay(ms);
         }
     }
+    if (bus->init_clock) bus->init_clock(bus, false);
 }
 

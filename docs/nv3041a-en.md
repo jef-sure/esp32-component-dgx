@@ -144,6 +144,11 @@ Table 3. The clocks tried on the JC4827W543 with ESP-IDF 6.1 and DGX 0.8.2 to
 | 40 MHz | 40 MHz | at its limit | right |
 | 80 MHz | 80 MHz | no | garbled |
 
+At 80 MHz it is the pixels that fail, not the commands. With the panel set
+up at 40 MHz (`init_hz`), and with all its commands at 40 or at 20 MHz
+(`commands_at_init_hz`), pixels at 80 MHz leave the picture rippling as they
+do with everything at 80. With pixels at 40 MHz the same picture is right.
+
 A fill of the whole screen took 13.45 ms at 40 MHz with DGX 0.8.3, where the
 wire alone needs 13.06 ms. What a whole frame from a virtual screen takes at
 each clock is in the next section. A lower clock does nothing against the

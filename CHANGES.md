@@ -1,5 +1,30 @@
 # Changes
 
+## Unreleased
+
+New:
+
+- **A clock of their own for the commands of an SPI or QSPI display**, for a
+  panel that takes pixels at a faster clock than its datasheet allows for
+  setting it up. `dgx_spi_options_t` has two more members, for
+  `dgx_spi_init_with()`, `dgx_qspi_init_with()` and their `_on_bus` forms:
+  `init_hz`, the clock the panel is set up at, with everything after that at
+  `clock_speed_hz`; and `commands_at_init_hz`, with which windows, turns and
+  brightness go at `init_hz` as well, and only pixels at `clock_speed_hz`.
+  See [Bus backends](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md#bus-backends).
+  `dgx_bus_protocols_t` has a new last member, `init_clock`, which
+  `dgx_lcd_init()` calls around its table; a bus without it leaves it NULL.
+  A bus of one clock is as fast as before: a pixel on a CYD (ESP32, ILI9341
+  on SPI at 40 MHz) takes 11.7 us with and without the change.
+- The CO5300 of the Waveshare ESP32-S3-Touch-AMOLED-1.32 draws right at 80 MHz,
+  the whole picture in 11.7 ms instead of 22.4 and 60 frames a second with
+  `tear_free`. [panels-en.md](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md)
+  names the settings of ESP-IDF that keep that rate while Wi-Fi sends. The
+  NV3041A of the JC4827W543 and the AXS15231B of the JC3248W535 do not take
+  80 MHz, not even with their commands at 40 or 20 MHz.
+- examples/soft_shapes_demo sets `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, with
+  which drawing in PSRAM is faster and no more memory is taken.
+
 ## 0.12.13 - 2026-11-27
 
 An example of GIF animations on a CYD, faster sprites of 1 or 4 bits drawn

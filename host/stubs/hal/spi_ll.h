@@ -23,6 +23,15 @@ typedef struct spi_dev_t {
     struct {
         bool fwrite_quad; /* the data written on four lines: the field every chip sets for it */
     } user;
+    union { /* the clock: the source as it is, or divided by (clkdiv_pre + 1) * (clkcnt_n + 1) */
+        struct {
+            uint32_t clkcnt_n       : 6;
+            uint32_t clkdiv_pre     : 13;
+            uint32_t reserved       : 12;
+            uint32_t clk_equ_sysclk : 1;
+        };
+        uint32_t val;
+    } clock;
     int             command_bits, addr_bits, dummy;
     uint16_t        command; /* the opcode of a command phase, as given */
     uint64_t        address; /* the address of an address phase, as given */
@@ -35,6 +44,29 @@ typedef struct spi_dev_t {
 
 extern spi_dev_t model_spi_hw[SOC_SPI_PERIPH_NUM];
 #define SPI_LL_GET_HW(ID) (&model_spi_hw[(ID)])
+
+typedef uint32_t spi_ll_clock_val_t;
+
+/* the clock the register gives from a source of fapb */
+static inline int spi_ll_model_clock(const spi_dev_t *hw, int fapb)
+{
+    return hw->clock.clk_equ_sysclk ? fapb : fapb / (int)((hw->clock.clkdiv_pre + 1u) * (hw->clock.clkcnt_n + 1u));
+}
+
+/* the register for the clock asked for or the next lower one, by the two dividers where one does not reach */
+static inline int spi_ll_master_cal_clock(int fapb, int hz, int duty_cycle, spi_ll_clock_val_t *out_reg)
+{
+    (void)duty_cycle;
+    spi_dev_t d = {0};
+    if (hz >= fapb) d.clock.clk_equ_sysclk = 1;
+    else {
+        uint32_t ratio = ((uint32_t)fapb + (uint32_t)hz - 1u) / (uint32_t)hz, pre = (ratio + 63u) / 64u;
+        d.clock.clkdiv_pre = pre - 1u;
+        d.clock.clkcnt_n   = (ratio + pre - 1u) / pre - 1u;
+    }
+    *out_reg = d.clock.val;
+    return spi_ll_model_clock(&d, fapb);
+}
 
 static inline void spi_ll_master_set_line_mode(spi_dev_t *hw, spi_line_mode_t line_mode)
 {
@@ -101,4 +133,5 @@ static inline void spi_ll_apply_config(spi_dev_t *hw)
 }
 
 void     spi_ll_user_start(spi_dev_t *hw);
+void     spi_ll_master_set_clock_by_reg(spi_dev_t *hw, const spi_ll_clock_val_t *val);
 uint32_t spi_ll_get_running_cmd(spi_dev_t *hw);

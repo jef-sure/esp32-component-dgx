@@ -753,7 +753,7 @@ Declared under [include/bus/](../include/bus):
 | `dgx_spi_init_on_bus(host_id, cs, dc, clock_speed_hz, cpolpha_mode)` | A display on an SPI host the program has initialized. |
 | `dgx_qspi_init(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz, cpolpha_mode)` | QSPI bus on an SPI host: commands on one line, pixels on four, no D/C line. |
 | `dgx_qspi_init_on_bus(host_id, cs, clock_speed_hz, cpolpha_mode)` | A QSPI display on an SPI host the program has initialized with four data lines. |
-| `dgx_spi_init_with(..., options)`, `dgx_spi_init_on_bus_with(..., options)`, `dgx_qspi_init_with(..., options)`, `dgx_qspi_init_on_bus_with(..., options)` | The same four with choices of the program in a `dgx_spi_options_t`, such as the longest buffer; NULL for the defaults. |
+| `dgx_spi_init_with(..., options)`, `dgx_spi_init_on_bus_with(..., options)`, `dgx_qspi_init_with(..., options)`, `dgx_qspi_init_on_bus_with(..., options)` | The same four with choices of the program in a `dgx_spi_options_t`: the longest buffer, a slower clock for setting the panel up or for all commands; NULL for the defaults. |
 | `dgx_i2c_init(i2c_num, i2c_address, sda, sclk, clock_speed_hz)` | I2C master bus. |
 | `dgx_i2c_init_on_bus(i2c_bus, i2c_address, clock_speed_hz)` | A display on an I2C master bus the program owns. |
 | `dgx_p8_init(d0..d7, wr, rd, cs, dc, pclk_hz)` | 8-bit parallel (I80) bus of ESP32, ESP32-S2, ESP32-S3 and ESP32-P4. |
@@ -840,6 +840,36 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 A shorter buffer sends pixels in more pieces. The buffer is never longer
 than the limit, which may go below the 4000 bytes DGX takes at least; DGX
 cuts it down to a multiple of 16 bytes.
+
+A panel may take pixels at a clock its datasheet does not allow for setting
+it up. Two more options of `dgx_spi_options_t` give the commands a clock of
+their own, on SPI and QSPI alike; `clock_speed_hz` is then the clock of the
+pixels:
+
+```c
+// a CO5300 set up at 40 MHz, its pixels sent at 80
+const dgx_spi_options_t options = {.init_hz = 40 * 1000 * 1000};
+dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
+                                              GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 80 * 1000 * 1000, 0, &options);
+```
+
+- `init_hz`: the commands that set the panel up go at this clock, whatever
+  comes after them at `clock_speed_hz`. It holds for the drivers that set
+  their panel up with a table for `dgx_lcd_init()`: all color panels on SPI
+  and QSPI. The drivers of monochrome panels, the SSD1322 and the SSD1680
+  do not, and go at `clock_speed_hz`.
+- `commands_at_init_hz`, with `init_hz`: the commands after the set-up go at
+  it too, the windows, the turns and the brightness; only pixels go at
+  `clock_speed_hz`. A window then takes as much longer as its commands take
+  on the wire. On QSPI the command that comes with pixels is a part of their
+  transfer and goes at their clock.
+
+Both are rounded to a clock the host can make, and the log tells which; an
+`init_hz` no lower than `clock_speed_hz` changes nothing. A bus of one clock
+takes no time for the choice. A driver of a program's own that sets its panel
+up without `dgx_lcd_init()` puts `bus->init_clock(bus, true)` and
+`bus->init_clock(bus, false)` around its commands where the bus has that
+member.
 
 A virtual screen of the depth of the display, sent unturned with no overlay
 layer, whose rows lie one after another in memory (its whole width, or a

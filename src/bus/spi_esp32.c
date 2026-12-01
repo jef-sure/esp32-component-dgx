@@ -111,6 +111,8 @@ static inline gpio_num_t get_dc_pin(void *user_ptr)
 /* below, with the hosts */
 static bool     dgx_spi_keeps(dgx_spi_dev_t *dev);
 static void     dgx_spi_let_go(dgx_spi_dev_t *dev);
+static void     dgx_spi_two_clocks(dgx_spi_dev_t *dev, const dgx_spi_options_t *options);
+static void     dgx_spi_set_clock(dgx_spi_dev_t *dev, bool slow);
 static unsigned dgx_spi_psram_align(void);
 static bool     dgx_spi_dma_reaches(spi_host_device_t host_id, const void *pixels);
 static void     dgx_spi_check_result(dgx_spi_dev_t *dev, esp_err_t rc, const spi_transaction_t *trans, const char *what);
@@ -658,6 +660,7 @@ DGX_HOT static void dgx_spi_let_go(dgx_spi_dev_t *dev)
     if (!dev->held) return;
     dgx_spi_dev_direct_end(dev);
     dgx_spi_dev_wait(dev);
+    if (dev->slow_now) dgx_spi_set_clock(dev, false);
     spi_device_release_bus(dev->spi);
     dev->held = false;
     if (dgx_spi_hosts[dev->host_id].keeper == dev) dgx_spi_hosts[dev->host_id].keeper = NULL;
@@ -728,7 +731,135 @@ dgx_bus_protocols_t *dgx_spi_dev_attach(dgx_spi_dev_t *dev, spi_host_device_t ho
         heap_caps_free(dev);
         return NULL;
     }
+    dgx_spi_two_clocks(dev, options);
     return &dev->protocols;
+}
+
+/*
+ * Two clocks on one device, see dgx_spi_options_t::init_hz. The driver sets
+ * the clock of a device when the host goes over to it and leaves it alone
+ * while the device stays the same, so on a held bus the clock register may be
+ * written between transfers, those by the registers and those of the driver,
+ * as long as nothing is on its way then; before the bus is let go of it gets
+ * the device's own clock back. A bus of two clocks has the functions below in
+ * front of its own, and a bus of one clock has its own alone: the choice
+ * costs it nothing. On a CYD a check of it in the transfers themselves made a
+ * pixel 3 % slower.
+ */
+
+/*
+ * The clock register for init_hz is reckoned from the one the driver has set
+ * for the device and the clock the device has got: their product is what the
+ * host divides, behind the dividers of its source some chips have, so those
+ * stay as they are.
+ */
+static void dgx_spi_learn_clocks(dgx_spi_dev_t *dev)
+{
+    spi_dev_t     *hw    = (spi_dev_t *)dev->hw;
+    const uint32_t pre   = hw->clock.clkdiv_pre, n = hw->clock.clkcnt_n;
+    const uint32_t ratio = hw->clock.clk_equ_sysclk ? 1u : (pre + 1u) * (n + 1u);
+    int            khz   = 0;
+    if (spi_device_get_actual_freq(dev->spi, &khz) != ESP_OK) khz = 0;
+    spi_ll_clock_val_t slow = 0;
+    const int          hz   = spi_ll_master_cal_clock((int)((uint32_t)khz * 1000u * ratio), dev->init_hz, 128, &slow);
+    (void)hz; /* for a log that is off */
+    dev->clock_fast = hw->clock.val;
+    dev->clock_slow = (uint32_t)slow;
+    ESP_LOGI(TAG, "%s: %s at %d kHz, pixels at %d kHz", dev->protocols.bus_name, dev->commands_at_init_hz ? "commands" : "the set-up of the panel",
+             hz / 1000, khz);
+}
+
+/* on a held bus, once nothing is on its way */
+static void dgx_spi_set_clock(dgx_spi_dev_t *dev, bool slow)
+{
+    dgx_spi_dev_wait(dev);
+    dgx_spi_direct_wait(dev);
+    if (!dev->clock_slow) dgx_spi_learn_clocks(dev);
+    const spi_ll_clock_val_t clock = slow ? dev->clock_slow : dev->clock_fast;
+    spi_ll_master_set_clock_by_reg((spi_dev_t *)dev->hw, &clock);
+    dev->slow_now = slow;
+}
+
+/* the clock of what is sent next; returns whether the bus is to be let go of after it, as it was taken for it */
+static bool dgx_spi_two_begin(dgx_spi_dev_t *dev, bool slow)
+{
+    const bool taken = slow && !dev->held;
+    if (taken) dgx_spi_dev_hold(&dev->protocols);
+    /* not held although asked for: the log has told why, and it goes at the clock of the device */
+    if (dev->held && dev->slow_now != slow) dgx_spi_set_clock(dev, slow);
+    return taken;
+}
+
+static void dgx_spi_two_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+{
+    dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
+    const bool     taken = dgx_spi_two_begin(dev, dev->slow);
+    dev->write_command(bus, cmd);
+    if (taken) dgx_spi_dev_release(bus);
+}
+
+static void dgx_spi_two_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+{
+    dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
+    const bool     taken = dgx_spi_two_begin(dev, dev->slow);
+    dev->write_commands(bus, data, len);
+    if (taken) dgx_spi_dev_release(bus);
+}
+
+static void dgx_spi_two_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+{
+    dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
+    const bool     taken = dgx_spi_two_begin(dev, dev->slow);
+    dev->write_data(bus, data, len);
+    if (taken) dgx_spi_dev_release(bus);
+}
+
+static void dgx_spi_two_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+{
+    dgx_spi_dev_t *dev = (dgx_spi_dev_t *)bus;
+    dgx_spi_two_begin(dev, false);
+    dev->write_data_async(bus, data, len);
+}
+
+/* a command held back, as QSPI holds them, goes with it; most of the time there is none, and nothing to choose a clock for */
+static void dgx_spi_two_sync(struct _dgx_bus_protocols_t *bus)
+{
+    dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
+    const bool     sends = dev->sync_sends && dev->sync_sends(bus);
+    const bool     taken = sends && dgx_spi_two_begin(dev, dev->slow);
+    dev->sync_write(bus);
+    if (taken) dgx_spi_dev_release(bus);
+}
+
+/* what is held back belongs to what was sent before: it goes at the clock of that */
+static void dgx_spi_two_init_clock(struct _dgx_bus_protocols_t *bus, bool on)
+{
+    dgx_spi_dev_t *dev = (dgx_spi_dev_t *)bus;
+    dgx_spi_two_sync(bus);
+    dev->slow = on || dev->commands_at_init_hz;
+}
+
+/* one clock when the panel is to be set up no slower than its pixels go */
+static void dgx_spi_two_clocks(dgx_spi_dev_t *dev, const dgx_spi_options_t *options)
+{
+    int khz = 0;
+    if (!options || options->init_hz <= 0) return;
+    if (spi_device_get_actual_freq(dev->spi, &khz) != ESP_OK || options->init_hz / 1000 >= khz) return;
+    dgx_bus_protocols_t *p      = &dev->protocols;
+    dev->init_hz                = options->init_hz;
+    dev->commands_at_init_hz    = options->commands_at_init_hz;
+    dev->slow                   = options->commands_at_init_hz;
+    dev->write_command          = p->write_command;
+    dev->write_commands         = p->write_commands;
+    dev->write_data             = p->write_data;
+    dev->write_data_async       = p->write_data_async;
+    dev->sync_write             = p->sync_write;
+    p->write_command            = dgx_spi_two_command;
+    p->write_commands           = dgx_spi_two_commands;
+    p->write_data               = dgx_spi_two_data;
+    p->write_data_async         = dgx_spi_two_data_async;
+    p->sync_write               = dgx_spi_two_sync;
+    p->init_clock               = dgx_spi_two_init_clock;
 }
 
 /* the display's device added to an initialized host: the part both constructors share */

@@ -214,6 +214,12 @@ DGX_HOT static void dgx_qspi_sync_write(struct _dgx_bus_protocols_t *_bus)
     dgx_spi_dev_sync(&bus->dev);
 }
 
+static bool dgx_qspi_sync_sends(struct _dgx_bus_protocols_t *_bus)
+{
+    const dgx_qspi_bus_t *bus = (const dgx_qspi_bus_t *)_bus;
+    return bus->command_pending && bus->command != DGX_QSPI_RAMWR;
+}
+
 static void dgx_qspi_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
 {
     dgx_qspi_sync_write(_bus); // a command held back goes first, but for 0x2C, which has nothing to go with
@@ -241,6 +247,7 @@ static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns
     protocols->memory_allocator    = dgx_spi_dev_memory;
     protocols->hold                = dgx_spi_dev_hold;
     protocols->release             = dgx_spi_dev_release;
+    bus->dev.sync_sends            = dgx_qspi_sync_sends;
     spi_device_interface_config_t devcfg;
     memset(&devcfg, 0, sizeof(devcfg));
     devcfg.command_bits   = 8;

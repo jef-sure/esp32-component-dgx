@@ -25,6 +25,18 @@ typedef struct _dgx_spi_dev_t
     spi_device_handle_t spi;
     spi_transaction_t   trans_data[2]; /* pixels, queued in turn: one may be under way when a call returns */
     spi_transaction_t   trans_sync;    /* commands and parameters, waited for */
+    /* two clocks, see dgx_spi_two_clocks(); a bus of one clock has none of it set */
+    bool                          slow;     /* commands and parameters go at init_hz now: the panel is being set up, or they always do */
+    bool                          slow_now; /* the host is set to init_hz; only while the bus is held */
+    bool                          commands_at_init_hz;
+    int                           init_hz;
+    uint32_t                      clock_fast, clock_slow; /* the clock register of the host for pixels and for init_hz; clock_slow is 0 until they are known */
+    dgx_bus_send_command_func     write_command;          /* what the bus sends by, behind the functions that choose the clock */
+    dgx_bus_write_commands_func   write_commands;
+    dgx_bus_write_data_func       write_data;
+    dgx_bus_write_data_async_func write_data_async;
+    dgx_bus_sync_write_func       sync_write;
+    bool (*sync_sends)(struct _dgx_bus_protocols_t *bus); /* whether sync_write() would send a command held back; NULL for a bus that holds none */
 } dgx_spi_dev_t;
 
 /* what a transfer of pixels carries before them: the D/C line of SPI in `user`; the lines, the opcode and the command of QSPI */

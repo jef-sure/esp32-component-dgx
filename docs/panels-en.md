@@ -178,7 +178,7 @@ dgx_screen_t *scr = dgx_nv3041a_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreen
 panel of that board works there. To stay within the datasheet, ask for
 26666667, which runs at 26.7 MHz: the SPI clock is 80 MHz divided by a whole
 number, and one that does not divide evenly is rounded down. 80 MHz garbles
-the picture. At 18 bits a frame takes 1.5 times as long as at 16, longer
+the picture, also with the commands left at 40 or 20 MHz. At 18 bits a frame takes 1.5 times as long as at 16, longer
 than the panel takes to show one: 18 bits are for a picture that changes
 seldom.
 
@@ -243,6 +243,53 @@ dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12
 dgx_screen_t *scr = dgx_co5300_init(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466);
 ```
 
+The panel of that board drew right at 80 MHz too, its set-up and commands
+included: the whole picture goes in 11.7 ms then, and with `tear_free` the
+whole screen at 60 frames a second. 40 MHz is what the code of its vendor
+uses; to keep the set-up at it and send the rest at 80, see `init_hz` in
+[Bus backends](api-en.md#bus-backends).
+
+With Wi-Fi traffic the DMA kept up with the wire: not one of 42,000 pieces of
+pixels was late in 12 s. Yet a program that sent much over Wi-Fi drew slower,
+though the drawing ran on core 1 and Wi-Fi on core 0. The flash and the
+octal PSRAM of an ESP32-S3 share one bus, so the code of Wi-Fi fetched from
+flash makes the picture in PSRAM wait. Settings of ESP-IDF mend it; another
+core or a higher priority does not.
+
+The whole screen frame after frame at 80 MHz with `tear_free`, on the
+ESP32-S3-Touch-AMOLED-1.32 (ESP32-S3 revision 0.2 at 240 MHz, octal PSRAM at
+80 MHz) with ESP-IDF 6.1: an access point that sends UDP at 12 to 26 Mbit/s
+and receives 1 to 4 meanwhile, in the default configuration and with one
+setting changed. Without Wi-Fi it is 60 frames a second with each of them.
+
+| Setting | Draws a frame | Sends it | Frames a second |
+| --- | --- | --- | --- |
+| default: flash in DIO mode, 16 KB of instruction cache, 32 KB of data cache | 4.6 ms | 26.7 ms | 30 |
+| the TCP/IP task on core 0 (`CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0`) | 4.5 ms | 25.4 ms | 30 |
+| flash in QIO mode (`CONFIG_ESPTOOLPY_FLASHMODE_QIO`) | 3.0 to 3.3 ms | 17 to 18 ms | 46 to 49 |
+| `CONFIG_SPIRAM_XIP_FROM_PSRAM` | 2.3 ms | 13.6 ms | 60 |
+| `CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB` and `CONFIG_ESP32S3_DATA_CACHE_64KB` | 1.6 ms | 13.5 ms | 60 |
+| QIO, XIP and the caches together | 1.4 ms | 12.8 ms | 60 |
+
+The caches take 48 KB more of internal memory; XIP takes PSRAM instead, as
+much as the program has code and constants.
+
+`CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, a data cache of lines of 64 bytes
+instead of 32, takes no memory and draws faster in PSRAM, most of all what
+touches few pixels of a row.
+
+A frame of the whole screen on that board at 80 MHz with `tear_free`, without
+Wi-Fi, with the two lines of cache: 14 bars that move by 2 pixels a frame.
+
+| What is drawn | 32 bytes, the default | 64 bytes |
+| --- | --- | --- |
+| everything anew, upright bars | 22.8 ms, 28 frames a second | 20.6 ms, 30 |
+| only what changed, upright bars | 11.6 ms, 40 | 9.1 ms, 45 |
+| only what changed, bars lying down | 1.1 ms, 60 | 0.8 ms, 60 |
+
+64 KB of data cache, for 32 KB of internal memory, add little to that: 45
+frames a second on the second row and 30 on the first.
+
 Sent as they are, frames can tear. The panel shows its memory 60 times a
 second, scanning its rows, and a frame written while the scan crosses it
 shows partly old and partly new. `dgx_co5300_init_with()` with `tear_free`
@@ -285,7 +332,9 @@ batch goes out once, at its end. Outside a batch every call sends the
 rectangle around what it drew, and a line across the screen sends nearly the
 whole screen, so draw many figures in a batch or in memory. A fill of whole
 blocks goes to the panel by its color: on that board at 40 MHz a fill of the
-whole screen takes 16.2 ms, as long as its pixels take on the wire.
+whole screen takes 16.2 ms, as long as its pixels take on the wire. 80 MHz
+garbles the picture on that board, also with the commands left at 40 or
+20 MHz, though the datasheet allows writes that fast.
 
 On QSPI the controller mirrors its axes but does not swap them: with the
 axes swapped by MADCTL the panel shows a strip at its top and nothing else.

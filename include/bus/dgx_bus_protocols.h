@@ -44,6 +44,7 @@ typedef void (*dgx_bus_write_data_async_func)(struct _dgx_bus_protocols_t *bus, 
 typedef void (*dgx_bus_sync_write_func)(struct _dgx_bus_protocols_t *bus);
 typedef bool (*dgx_bus_sends_from_func)(struct _dgx_bus_protocols_t *bus, const void *pixels);
 typedef void (*dgx_bus_hold_func)(struct _dgx_bus_protocols_t *bus);
+typedef void (*dgx_bus_init_clock_func)(struct _dgx_bus_protocols_t *bus, bool on);
 
 /*
  * Special protocol functions
@@ -248,6 +249,13 @@ typedef struct _dgx_bus_protocols_t {
      * it is let go of. NULL for a bus that shares nothing.
      */
     const void *wire;
+    /*!
+     * Whether the commands and parameters from here on are those that set the
+     * panel up: the bus sends them at the clock the program gave for that,
+     * see dgx_spi_options_t::init_hz. dgx_lcd_init() calls it with true before
+     * its table and with false after it. NULL for a bus with one clock.
+     */
+    dgx_bus_init_clock_func init_clock;
 } dgx_bus_protocols_t;
 
 /**
