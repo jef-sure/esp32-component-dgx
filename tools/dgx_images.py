@@ -12,6 +12,7 @@
 The words of a picture are those dgx_image_need() takes in CMake and a line of a file of needs takes:
 
     PNG <file>...        the pictures of the set, in this order
+    JPEG <file>...       or of JPEG pictures, read by Pillow, which the Python that runs the build must have then
     GIF <file>           or the frames of one GIF, each whole, with their delays and how many times it is played
     DELAY <ms>           a set of PNG pictures as an animation, every picture shown so long
     LOOPS <n>            how many times an animation is played, 0 for ever; the GIF's own, or 0, if not given
@@ -38,7 +39,8 @@ As a module, for a program that has the PNG pictures itself:
 
 A refusal is a DgxiError with the words the build prints. Nothing is read but the PNG pictures given.
 
-The format of a file is told in src/vscreen/image_file.c, the reader of DGX. Python 3.8 or later, its own library.
+The format of a file is told in src/vscreen/image_file.c, the reader of DGX. Python 3.8 or later, its own library;
+JPEG pictures need Pillow besides.
 """
 import hashlib
 import os
@@ -335,6 +337,22 @@ def _deinterlace(indices, w, h):
     return bytes(out)
 
 
+def read_jpeg(data):
+    """width, height and the pixels of a JPEG as RGBA bytes, the way up its EXIF tells, by Pillow"""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        raise DgxiError("a JPEG is read by Pillow, which this Python does not have: %s -m pip install pillow" % sys.executable)
+    import io
+    try:
+        im = Image.open(io.BytesIO(bytes(data)), formats=("JPEG",))
+        im = ImageOps.exif_transpose(im)
+        im = im.convert("RGBA")
+    except Exception as e:  # Pillow raises what its parts raise
+        raise DgxiError("the JPEG is spoiled, or of a kind Pillow does not read: %s" % e)
+    return im.width, im.height, bytearray(im.tobytes())
+
+
 def read_gif(data):
     """width, height, its frames whole as RGBA bytes, the delay of every frame in milliseconds, and how many times it is
     played, 0 for ever. A frame is drawn over the one before as GIF says, the disposal of each frame applied; the
@@ -577,7 +595,10 @@ def make(pngs=(), bits=16, kind=None, reduce=False, dither=False, ink=None, back
             except OSError as e:
                 raise DgxiError("%s: %s" % (png, e.strerror or e))
         try:
-            w, h, rgba, t = read_png(data)
+            if bytes(data[:3]) == b"\xff\xd8\xff":
+                w, h, rgba, t = read_jpeg(data) + ({},)
+            else:
+                w, h, rgba, t = read_png(data)
         except DgxiError as e:
             raise DgxiError("%s: %s" % (label, e))
         for key, values in t.items():
@@ -970,7 +991,7 @@ def to_png(data, index=0):
 
 # ---- needs ----
 
-KEYWORDS = ("PNG", "GIF", "BITS", "INDEXED", "PIXELS", "MASK", "REDUCE", "DITHER", "INK", "ALPHA", "BACKGROUND", "ORIGIN", "DELAY",
+KEYWORDS = ("PNG", "JPEG", "GIF", "BITS", "INDEXED", "PIXELS", "MASK", "REDUCE", "DITHER", "INK", "ALPHA", "BACKGROUND", "ORIGIN", "DELAY",
             "LOOPS", "FROM")
 
 
@@ -999,7 +1020,9 @@ def parse_words(words, base):
             i += 1
             return words[i - 1]
 
-        if w == "PNG":
+        if w in ("PNG", "JPEG"):
+            if "PNG" in seen and "JPEG" in seen:
+                raise DgxiError("PNG and JPEG: a set is of pictures of one kind")
             while i < len(words) and words[i] not in KEYWORDS:
                 path = os.path.normpath(os.path.join(base, words[i]))
                 if words[i].isalpha() and words[i].isupper() and not os.path.exists(path):
@@ -1007,7 +1030,7 @@ def parse_words(words, base):
                 args["pngs"].append(path)
                 i += 1
             if not args["pngs"]:
-                raise DgxiError("PNG without a file")
+                raise DgxiError("%s without a file" % w)
         elif w == "GIF":
             args["gif"] = os.path.normpath(os.path.join(base, value("a file")))
         elif w in ("DELAY", "LOOPS"):
@@ -1042,7 +1065,7 @@ def parse_words(words, base):
         elif w == "FROM":
             args["where"] = value("a place")
     if not args["pngs"] and "gif" not in args:
-        raise DgxiError("no picture: PNG <file>... or GIF <file>")
+        raise DgxiError("no picture: PNG <file>..., JPEG <file>... or GIF <file>")
     return args
 
 

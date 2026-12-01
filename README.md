@@ -1627,6 +1627,8 @@ libraries: [docs/benchmarks-en.md](https://github.com/jef-sure/esp32-component-d
   virtual screen, with their colors reduced and dithered if asked, embedded
   aligned and read in place, or read from a file system or the network;
   icons and pictures drawn with soft edges; animations of GIF files.
+- JPEG pictures drawn on any screen by the decoder the program has, on an
+  ESP32 by blocks with no picture in memory, on an ESP32-P4 by its hardware.
 - Snapshots of a screen taken off the device over its console, made into
   `.dgxi` files and PNG pictures on the computer by `tools/dgx_snapshot.py`.
 - Color tables for 8-bit virtual screens: from a palette, a ramp between two

@@ -22,6 +22,20 @@ New:
   names the settings of ESP-IDF that keep that rate while Wi-Fi sends. The
   NV3041A of the JC4827W543 and the AXS15231B of the JC3248W535 do not take
   80 MHz, not even with their commands at 40 or 20 MHz.
+- **JPEG pictures**, [include/dgx_jpeg.h](https://github.com/jef-sure/esp32-component-dgx/blob/main/include/dgx_jpeg.h):
+  `dgx_jpeg_draw()` draws one on any screen, from memory or read piece by
+  piece, larger and turned as virtual screens are, or made 2, 4 or 8 times
+  smaller as it is decoded; `dgx_jpeg_size()` tells its size. The decoder is
+  the program's: espressif/esp_jpeg, espressif/esp_new_jpeg, or that of an
+  ESP32-P4, the fastest of those it has. DGX depends on none, and a program
+  without one has no such call. A picture of 320x240 takes 81 ms on a CYD
+  with esp_jpeg and 5.4 KB for the time of the call, shown as it is decoded;
+  22 ms on the ESP32-S3-Touch-AMOLED-1.32 with esp_new_jpeg; 1280x720 takes
+  12 ms on an ESP32-P4 into a virtual screen that has the rows for it. See
+  [JPEG pictures](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md#jpeg-pictures).
+- `dgx_image_need()` and `tools/dgx_images.py` take `JPEG <file>...`, read by
+  Pillow when the picture files are made; without Pillow they are refused
+  with how to get it.
 - examples/soft_shapes_demo sets `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, with
   which drawing in PSRAM is faster and no more memory is taken.
 

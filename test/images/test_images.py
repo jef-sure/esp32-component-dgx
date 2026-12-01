@@ -587,6 +587,54 @@ def test_refusals():
     refused(lambda: d.make([os.path.join(HERE, "no-such.png")]), ["no-such.png"])
 
 
+# ---- JPEG ----
+
+def test_jpeg():
+    """a JPEG is what Pillow reads of it, the way up its EXIF tells; without Pillow it is refused with how to get it"""
+    tiny = b"\xff\xd8\xff\xe0 not much of a JPEG"
+    had = {k: v for k, v in sys.modules.items() if k == "PIL" or k.startswith("PIL.")}
+    for k in had:
+        del sys.modules[k]
+    sys.modules["PIL"] = None  # what an import finds where Pillow is not installed
+    try:
+        refused(lambda: d.make([tiny]), ["Pillow", "pip install pillow"])
+    finally:
+        del sys.modules["PIL"]
+        sys.modules.update(had)
+    try:
+        from PIL import Image
+    except ImportError:
+        print("no Pillow: JPEG pictures are not checked")
+        return
+    import io
+    refused(lambda: d.make([tiny]), ["JPEG is spoiled"])
+    im = Image.new("RGB", (33, 20))
+    im.putdata([(x * 7, y * 12, (x + y) * 4) for y in range(20) for x in range(33)])
+    for mode, options in (("RGB", {}), ("L", {}), ("RGB", {"progressive": True}), ("CMYK", {})):
+        b = io.BytesIO()
+        im.convert(mode).save(b, "JPEG", quality=90, **options)
+        back = Image.open(io.BytesIO(b.getvalue())).convert("RGBA")
+        check(d.read_jpeg(b.getvalue()) == (33, 20, bytearray(back.tobytes())), "a JPEG of %s %s" % (mode, options))
+        raw = [p for p in back.getdata()] if not hasattr(back, "get_flattened_data") else list(back.get_flattened_data())
+        check(d.make([b.getvalue()], bits=24) == d.make([png(33, 20, raw)], bits=24), "a JPEG is made as the PNG of its pixels")
+    b = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    im.save(b, "JPEG", exif=exif)
+    check(d.read_jpeg(b.getvalue())[:2] == (20, 33), "a JPEG the EXIF of which turns it")
+    work = tempfile.mkdtemp(prefix="dgxi-")
+    try:
+        open(os.path.join(work, "a.jpg"), "wb").write(b.getvalue())
+        open(os.path.join(work, "n.txt"), "w").write("photo JPEG a.jpg BITS 16\n")
+        run = subprocess.run([sys.executable, os.path.join(DGX, "tools", "dgx_images.py"), "build", os.path.join(work, "n.txt"), os.path.join(work, "out")], capture_output=True, text=True)
+        check(run.returncode == 0 and os.path.isfile(os.path.join(work, "out", "photo.dgxi")), "a need of a JPEG: %s" % run.stderr)
+        open(os.path.join(work, "n.txt"), "w").write("photo JPEG a.jpg PNG a.jpg\n")
+        run = subprocess.run([sys.executable, os.path.join(DGX, "tools", "dgx_images.py"), "check", os.path.join(work, "n.txt")], capture_output=True, text=True)
+        check(run.returncode != 0 and "one kind" in run.stderr, "PNG and JPEG in one set are refused")
+    finally:
+        shutil.rmtree(work)
+
+
 # ---- needs ----
 
 def tool(*args, cwd=None):
@@ -713,6 +761,7 @@ def main():
     test_back_to_png()
     test_snapshots()
     test_refusals()
+    test_jpeg()
     test_needs()
     if failures:
         print("%d check(s) failed" % failures)

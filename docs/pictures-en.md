@@ -32,6 +32,7 @@ Paths are resolved from the `CMakeLists.txt` that gives them. The words:
 | Word | What it does |
 | --- | --- |
 | `PNG <file>...` | the pictures of the set, in this order |
+| `JPEG <file>...` | or of JPEG pictures, for which the Python of the build needs Pillow: see below the table |
 | `GIF <file>` | or the frames of one GIF, each whole, with their delays: an animation, see [Animations](#animations) |
 | `BITS <n>` | 1, 4, 8, 12, 16, 18, 24 or 32 bits a pixel, every depth of a virtual screen; 16 if not given |
 | `INDEXED`, `PIXELS` or `MASK` | the kind of the set, see below; 1, 4 and 8 bits are `INDEXED` unless another is given, the deeper ones are `PIXELS` |
@@ -43,6 +44,12 @@ Paths are resolved from the `CMakeLists.txt` that gives them. The words:
 | `ORIGIN <x> <y>` | the origin of every picture of the set; 0 0 if not given |
 | `DELAY <ms>` | a set of PNG pictures as an animation, every picture shown so long |
 | `LOOPS <n>` | how many times an animation is played, 0 for ever; a GIF's own, or 0, if not given |
+
+PNG and GIF files are read by the tool itself. A JPEG is read by Pillow, and
+without it the build stops and tells how to install it into the Python of
+ESP-IDF. Such a picture is kept as pixels, 150 KB for 320x240 at 16 bits. A
+photo that should stay a JPEG in flash, about a tenth of that, is drawn by
+`dgx_jpeg_draw()` instead: [JPEG pictures](api-en.md#jpeg-pictures).
 
 The pictures of a set share one depth and one palette, and may differ in
 size: the states of an icon, the frames of a sprite. A picture is at most

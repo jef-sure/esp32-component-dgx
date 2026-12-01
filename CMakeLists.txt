@@ -195,6 +195,11 @@ if(NOT dgx_linux)
 	if(IDF_VERSION_MAJOR GREATER 5 OR (IDF_VERSION_MAJOR EQUAL 5 AND IDF_VERSION_MINOR GREATER_EQUAL 3))
 		list(APPEND dgx_priv_requires esp_driver_ppa)
 	endif()
+	# the JPEG decoder of the chip, a component since IDF 5.3: dgx_jpeg_draw() is there on every ESP32-P4
+	idf_build_get_property(dgx_jpeg_target IDF_TARGET)
+	if(dgx_jpeg_target STREQUAL "esp32p4" AND (IDF_VERSION_MAJOR GREATER 5 OR (IDF_VERSION_MAJOR EQUAL 5 AND IDF_VERSION_MINOR GREATER_EQUAL 3)))
+		list(APPEND dgx_priv_requires esp_driver_jpeg)
+	endif()
 endif()
 
 # The linker fragment. It has to name the archive, and the archive is named after the component, that is after
@@ -233,6 +238,36 @@ if(dgx_ldfragments)
 	# and those of DGX_HOT in its piece.
 	if(CONFIG_IDF_TARGET_ARCH_XTENSA)
 		target_compile_options(${COMPONENT_LIB} PRIVATE -mtext-section-literals)
+	endif()
+endif()
+
+# JPEG pictures, include/dgx_jpeg.h: by the decoders the program has. A component is one of its own in the build,
+# asked for by the program; DGX depends on none of them and takes the ones that are there, under the name the
+# component manager gives them or that of their directory. What is not called is not linked.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
+	idf_build_get_property(dgx_build_components BUILD_COMPONENTS)
+	set(dgx_jpeg_srcs "")
+	foreach(dgx_jpeg_component espressif__esp_jpeg esp_jpeg espressif__esp_new_jpeg esp_new_jpeg esp_driver_jpeg)
+		if(dgx_jpeg_component IN_LIST dgx_build_components)
+			set(dgx_jpeg_name "")
+			if(dgx_jpeg_component MATCHES "esp_new_jpeg$")
+				set(dgx_jpeg_name "new")
+			elseif(dgx_jpeg_component MATCHES "esp_jpeg$")
+				set(dgx_jpeg_name "tjpgd")
+			elseif("esp_driver_jpeg" IN_LIST dgx_priv_requires)
+				set(dgx_jpeg_name "p4")
+			endif()
+			if(dgx_jpeg_name)
+				string(TOUPPER "${dgx_jpeg_name}" dgx_jpeg_upper)
+				list(APPEND dgx_jpeg_srcs "src/jpeg/jpeg_${dgx_jpeg_name}.c")
+				target_compile_definitions(${COMPONENT_LIB} PRIVATE "DGX_JPEG_${dgx_jpeg_upper}=1")
+				idf_component_optional_requires(PRIVATE ${dgx_jpeg_component})
+			endif()
+		endif()
+	endforeach()
+	if(dgx_jpeg_srcs)
+		list(REMOVE_DUPLICATES dgx_jpeg_srcs)
+		target_sources(${COMPONENT_LIB} PRIVATE "src/jpeg/jpeg.c" ${dgx_jpeg_srcs})
 	endif()
 endif()
 

@@ -11,6 +11,7 @@
 static inline void *heap_caps_malloc(size_t size, unsigned caps) { (void)caps; return malloc(size); }
 static inline void *heap_caps_calloc(size_t n, size_t size, unsigned caps) { (void)caps; return calloc(n, size); }
 static inline void *heap_caps_realloc(void *p, size_t size, unsigned caps) { (void)caps; return realloc(p, size); }
+static inline void *heap_caps_aligned_alloc(size_t alignment, size_t size, unsigned caps) { (void)caps; return aligned_alloc(alignment, (size + alignment - 1) / alignment * alignment); }
 static inline void heap_caps_free(void *p) { free(p); }
 #ifdef DGX_HOST_WINDOW
 /* the memory left as the limits of the window have it: host/window/host_screen.c */

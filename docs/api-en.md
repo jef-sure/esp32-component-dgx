@@ -715,6 +715,82 @@ Never draw on such a screen or give it as a destination. A `uint16_t` array
 written as numbers has the low byte of a pixel first on these chips: write
 the picture as bytes.
 
+### JPEG pictures
+
+Declared in [include/dgx_jpeg.h](../include/dgx_jpeg.h):
+
+| Function | Description |
+| --- | --- |
+| `dgx_jpeg_draw(scr, x, y, &jpeg, flags)` | Draw a JPEG, its top left corner at (x, y), on a screen of any depth. `flags` as `dgx_vscreen_to_screen()` takes them: `DGX_VSCREEN_SCALE(n)`, `DGX_VSCREEN_ORIENTED(turn)`, `DGX_VSCREEN_ALPHA(a)`, `DGX_VSCREEN_EXACT`. |
+| `dgx_jpeg_size(&jpeg, &width, &height)` | Its size, from its header. |
+
+DGX has no decoder of its own and depends on none. It takes what the program
+has, and a program that has none has no `dgx_jpeg_draw()`, as the linker
+tells:
+
+```
+idf.py add-dependency "espressif/esp_jpeg"
+```
+
+| Decoder | Takes | Memory for the time of the call |
+| --- | --- | --- |
+| `espressif/esp_jpeg`, its TJpgDec by blocks | pictures of any size, smaller 2, 4 and 8 times; grayscale not from the ROM of the chip, with `CONFIG_JD_USE_ROM` | 3.5 KB and two pieces of 1 KB |
+| `espressif/esp_new_jpeg`, fast on an ESP32-S3 | any size; by strips when both sides are divisible by 8, else the whole picture in memory | 9.5 KB and one or two strips, 10 KB each for 320 pixels of 4:2:0 |
+| the decoder of an ESP32-P4, always there from ESP-IDF 5.3 on | sides divisible by 8, not reduced | the whole picture, or none when it goes straight into a virtual screen |
+
+Of several the fastest that takes the picture is used: that of the chip, then
+esp_new_jpeg, then esp_jpeg. None takes a progressive picture, which is
+refused with `ESP_ERR_NOT_SUPPORTED`.
+
+```c
+extern const uint8_t photo[] asm("_binary_photo_jpg_start"), photo_end[] asm("_binary_photo_jpg_end");
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.data = photo, .size = (size_t)(photo_end - photo)}, 0);
+
+// a photo of 1280x960 on a card, a quarter as large, on a display of 320x240: never whole in memory
+static size_t read_file(void *file, void *to, size_t len)
+{
+    if (to) return fread(to, 1, len, file);
+    return fseek(file, (long)len, SEEK_CUR) == 0 ? len : 0; // what is skipped
+}
+FILE *f = fopen("/sd/photo.jpg", "rb");
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .arg = f, .reduce = 4}, 0);
+fclose(f);
+```
+
+A picture is made smaller by `reduce` as it is decoded, larger by
+`DGX_VSCREEN_SCALE(n)`, as any virtual screen is. Reducing 2 and 4 times
+saves memory, not time; 8 times it is decoded in less than half of it.
+
+It is drawn in a batch: a screen that shows its memory shows the picture when
+it is whole. On a 16-bit display behind a bus, as it is and inside the clip,
+the pieces go to the display while the next ones are decoded.
+
+A picture of 320x240 and 1280x720, quality 85, 4:2:0, with ESP-IDF 6.1:
+
+| Where | 320x240, drawn | 1280x720 |
+| --- | --- | --- |
+| CYD, ESP32 at 240 MHz, esp_jpeg from the ROM, to the display | 81 ms | 806 ms, decoded only |
+| the same, esp_jpeg from its source | not measured | 677 ms, decoded only |
+| ESP32-S3-Touch-AMOLED-1.32, esp_new_jpeg, to the display at 80 MHz | 22 ms | 151 ms, decoded only, quality 80, 4:2:2 |
+| ESP32-P4 at 400 MHz, PSRAM at 200 MHz, its decoder, into a virtual screen | 6 ms | 40 ms; 12 ms straight |
+
+Straight is into the memory of a 16-bit virtual screen in PSRAM as wide as
+the picture, when the sides of the picture are whole blocks of the JPEG (16
+pixels, 8 without chroma subsampling) and its rows start and end on a line of
+the cache:
+
+```c
+uint8_t *pixels = heap_caps_aligned_calloc(128, 1, 1280 * 720 * 2, MALLOC_CAP_SPIRAM);
+dgx_screen_t *frame = dgx_vscreen_from_array(pixels, 1280, 720, 16, DgxScreenRGB);
+dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
+```
+
+The decoder of the ESP32-P4 turns brightness into colors as video does, 16
+for black and 235 for white, where a JPEG has 0 and 255: a picture comes out
+with more contrast, its channels 9 of 255 off on average, and its darkest and
+lightest places are black and white. With `DGX_VSCREEN_EXACT` esp_jpeg
+decodes it, if the program has it.
+
 ### Arc gauge
 
 Declared in [include/dgx_gauge.h](../include/dgx_gauge.h):
