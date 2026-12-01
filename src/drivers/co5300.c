@@ -46,6 +46,8 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/gpio_ll.h"
+#include "soc/gpio_struct.h"
 #endif
 
 #define CO5300_SLPOUT 0x11 // Sleep out
@@ -136,11 +138,13 @@ typedef struct {
     uint32_t         ns_per_byte; /* what the wire takes, measured on what was sent */
     volatile int64_t te_end_us;   /* the last end of a TE pulse: the panel starts a scan */
     volatile int32_t te_period_us;
+    volatile int64_t te_start_us; /* the last start of a pulse */
+    volatile int32_t te_pulse_us; /* how long a pulse is, the pause between two scans; 0 until one has been seen */
 } dgx_co5300_t;
 
 /*
- * The TE line: the end of each of its pulses with its time, from an
- * interrupt, and waits until a time. On the computer there is no line: the
+ * The TE line: the start and the end of each of its pulses with their times,
+ * from an interrupt, and waits until a time. On the computer there is no line: the
  * order of the rows is kept, nothing waits.
  */
 #ifdef ESP_PLATFORM
@@ -148,9 +152,16 @@ static void IRAM_ATTR dgx_co5300_te_isr(void *arg)
 {
     dgx_co5300_t *scr    = (dgx_co5300_t *)arg;
     const int64_t now    = esp_timer_get_time();
+    if (gpio_ll_get_level(&GPIO, (uint32_t)scr->te)) {
+        scr->te_start_us = now;
+        return;
+    }
     const int64_t period = now - scr->te_end_us;
     if (period > 5000 && period < 50000) scr->te_period_us = (int32_t)period;
     scr->te_end_us = now;
+    /* no pulse takes a quarter of the period: such a one has lost an edge, as one read late has */
+    const int64_t pulse = now - scr->te_start_us;
+    if (pulse > 0 && pulse < scr->te_period_us / 4) scr->te_pulse_us = scr->te_pulse_us ? (int32_t)((scr->te_pulse_us * 7 + pulse) / 8) : (int32_t)pulse;
 }
 
 static int64_t dgx_co5300_now(void)
@@ -162,7 +173,7 @@ static bool dgx_co5300_te_start(dgx_co5300_t *scr)
 {
     /* the service of GPIO interrupts is installed once: IDF logs an error at a second install, which serves the same */
     static bool         service_up;
-    const gpio_config_t io = {.pin_bit_mask = 1ull << scr->te, .mode = GPIO_MODE_INPUT, .intr_type = GPIO_INTR_NEGEDGE};
+    const gpio_config_t io = {.pin_bit_mask = 1ull << scr->te, .mode = GPIO_MODE_INPUT, .intr_type = GPIO_INTR_ANYEDGE};
     if (gpio_config(&io) != ESP_OK) return false;
     if (!service_up) {
         const esp_err_t service = gpio_install_isr_service(0);
@@ -242,31 +253,37 @@ static void dgx_co5300_scan_order(dgx_co5300_t *scr)
 }
 
 /*
- * When rows g0..g1 of the memory, in the order of the scan, can be written
- * in duration_us without meeting the scan: all the time behind the scan that
- * passes them, and each row written before the next scan comes to it. In rows
- * of the scan s from the end of the last pulse, the write starts at s0 with
- * s0 >= g0 and s0 + d >= g1, and s0 < g0 + H and s0 + d < g1 + H, d the rows
- * the scan passes while the write lasts; both are straight lines, so their
- * ends are enough. A margin of 8 rows, 0.3 ms, on each side. Without pulses,
- * or for a write too long for any time, it starts now.
+ * When rows g0..g1 of the memory, in the order of the scan, can be written in
+ * duration_us without meeting the scan: all the time behind the scan that
+ * passes them, and each row written before the next scan comes to it. The
+ * times are those from the end of a pulse, when a scan starts. It passes the
+ * rows in what is left of the period without the pulse, the pause between two
+ * scans, and is at row r then at r * line; the write, which starts at t, is at
+ * g0 at t and at g1 at t + duration. Behind the scan: t >= g0 * line and
+ * t + duration >= g1 * line. Ahead of the next one, a period later:
+ * t <= period + g0 * line and t + duration <= period + g1 * line. Both are
+ * straight lines, so their ends are enough. A margin of 8 rows, 0.3 ms, on
+ * each side. False for a write too long for any time.
  */
+static bool dgx_co5300_start_span(int rows, int g0, int g1, int32_t period, int32_t pulse, int64_t duration_us, int64_t *first, int64_t *last)
+{
+    const int64_t passing = period - pulse; /* the time of a scan over all the rows */
+    const int64_t at0 = g0 * passing / rows, at1 = g1 * passing / rows, margin = 8 * passing / rows;
+    *first = (at0 > at1 - duration_us ? at0 : at1 - duration_us) + margin;
+    *last  = period + (at0 < at1 - duration_us ? at0 : at1 - duration_us) - margin;
+    return *first <= *last;
+}
+
+/* the next time such a write may start; without pulses, or when there is no such time, it is now */
 static int64_t dgx_co5300_start_time(const dgx_co5300_t *scr, int g0, int g1, int64_t duration_us)
 {
     const int64_t te = scr->te_end_us, now = dgx_co5300_now();
     const int32_t period = scr->te_period_us;
     if (!te || period <= 0 || now - te > 4 * (int64_t)period) return now;
-    const int64_t H = scr->scan_rows, margin = 8;
-    /* in rows times the period, to stay in integers */
-    const int64_t d     = duration_us * H;
-    const int64_t s_min = (g0 * (int64_t)period > g1 * (int64_t)period - d ? g0 * (int64_t)period : g1 * (int64_t)period - d) + margin * period;
-    const int64_t s_max = ((g0 + H) * (int64_t)period < (g1 + H) * (int64_t)period - d ? (g0 + H) * (int64_t)period : (g1 + H) * (int64_t)period - d) -
-                          margin * period;
-    if (s_max < s_min) return now;
-    /* rows times the period over H is microseconds */
-    const int64_t u_min = s_min / H, u_max = s_max / H;
+    int64_t first, last;
+    if (!dgx_co5300_start_span(scr->scan_rows, g0, g1, period, scr->te_pulse_us, duration_us, &first, &last)) return now;
     for (int k = 0; k < 4; ++k) {
-        const int64_t a = te + k * (int64_t)period + u_min, b = te + k * (int64_t)period + u_max;
+        const int64_t a = te + k * (int64_t)period + first, b = te + k * (int64_t)period + last;
         if (now <= b) return now > a ? now : a;
     }
     return now;

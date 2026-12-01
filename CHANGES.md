@@ -25,6 +25,16 @@ New:
 - examples/soft_shapes_demo sets `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, with
   which drawing in PSRAM is faster and no more memory is taken.
 
+Fixed:
+
+- `tear_free` of the CO5300 reckoned with a scan that passes the rows in the
+  whole period. It passes them in the period without the pause between two
+  scans, the length of the TE pulse: 0.55 ms of 16.7 on that board. A write
+  started late ahead of the scan could meet it on the last rows of the scan,
+  up to 0.27 ms too late by the numbers, and show a tear there. The pulse is
+  measured now. A window as tall as the glass and a few pixels wide, which had
+  no time without a tear by the old reckoning and was sent at once, has one.
+
 ## 0.12.13 - 2026-11-27
 
 An example of GIF animations on a CYD, faster sprites of 1 or 4 bits drawn

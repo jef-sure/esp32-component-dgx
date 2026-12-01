@@ -11,6 +11,9 @@
  * columns of memory whatever the glass, the rows of the glass, MADCTL as the
  * window on the computer has it (MV exchanges the counters, MX turns the
  * columns of the memory, MY its rows).
+ *
+ * The times tear_free lets a write start at are held against a scan that
+ * stands still for the length of the pulse between two passes.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -111,8 +114,50 @@ static const struct {
     {DgxScreenRightLeft, DgxScreenBottomTop, true },
 };
 
+/*
+ * A scan passes the rows in the period without its pause, and the write
+ * starts at the first or the last time it is let. Row by row, the write must
+ * come to a row when the scan has left it and be done with it before the next
+ * scan comes: 466 rows, 60 Hz and a pause of 553 us, as measured on the glass.
+ */
+static void test_start_span(void)
+{
+    const int     rows   = 466;
+    const int32_t period = 16675, pulse = 553;
+    const double  line   = (double)(period - pulse) / rows;
+    long          windows = 0, met = 0, nowhere = 0;
+    for (int g0 = 0; g0 < rows; g0 += 14)
+        for (int g1 = g0 + 1; g1 < rows; g1 += 14)
+            for (int width = 2; width <= 466; width += 58) {
+                const double  byte_us  = width & 4 ? 0.051 : 0.026; /* 40 and 80 MHz */
+                const int64_t duration = (int64_t)((g1 - g0 + 1) * width * 2 * byte_us);
+                int64_t       at[2];
+                ++windows;
+                if (!dgx_co5300_start_span(rows, g0, g1, period, pulse, duration, &at[0], &at[1])) {
+                    ++nowhere;
+                    continue;
+                }
+                for (int k = 0; k < 2; ++k)
+                    for (int r = g0; r <= g1; ++r) {
+                        const double row = (double)duration / (g1 - g0 + 1), from = at[k] + (r - g0) * row, to = from + row;
+                        if (from < (r + 1) * line || to > period + r * line) {
+                            ++met;
+                            break;
+                        }
+                    }
+            }
+    CHECK(windows > 4000 && met == 0 && nowhere == 0);
+    int64_t first, last;
+    /* the whole glass in the time it takes at 40 MHz starts well behind the scan; in more than two periods it has no time */
+    CHECK(dgx_co5300_start_span(rows, 0, rows - 1, period, pulse, 22200, &first, &last) && first > 0 && last < period);
+    CHECK(!dgx_co5300_start_span(rows, 0, rows - 1, period, pulse, 2 * period, &first, &last));
+    /* a glass whose pulse has not been seen yet is reckoned with no pause */
+    CHECK(dgx_co5300_start_span(rows, 0, 99, period, 0, 5000, &first, &last));
+}
+
 int main(void)
 {
+    test_start_span();
     static uint8_t      buffer[16000];
     dgx_bus_protocols_t bus = {.bus_type         = DGX_BUS_QSPI,
                                .write_command    = bus_command,
