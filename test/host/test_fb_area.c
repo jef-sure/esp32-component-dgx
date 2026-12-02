@@ -401,6 +401,37 @@ static void test_pictures(bool mirror_x, bool mirror_y, bool swap_xy)
                     mirror_x, mirror_y, swap_xy, turn, width, height, left, top, px, py, scale);
             ++check_failures;
         }
+        if (scale != 1) continue;
+        /* the same by blocks of the picture, each turned and mirrored as hardware that turns a block would, the bytes of a pixel exchanged */
+        memcpy(fb, model, FW * FH * 2);
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) fb[(y * FW + x) * 2] ^= 0xff;
+        for (int r = 0; r < rows;) {
+            const int           n = rnd(1, rows - r);
+            dgx_fb_area_block_t b;
+            dgx_fb_area_picture_block(&area, (uint16_t)left, (uint16_t)top, (uint16_t)width, (uint16_t)height, &wide_picture, (uint16_t)r,
+                                      (uint16_t)n, &b);
+            CHECK(b.u + b.w <= IW && b.v + b.h <= IH);
+            const int tw_b = b.quarters ? b.h : b.w, th_b = b.quarters ? b.w : b.h;
+            CHECK(tw_b == columns && th_b == n && b.x0 == x0 && b.y0 == y0 + r);
+            for (int j = 0; j < b.h; ++j) {
+                for (int i = 0; i < b.w; ++i) {
+                    /* a quarter counter-clockwise: the column i goes to the row w - 1 - i, the row j to the column j */
+                    int X = b.quarters ? j : i, Y = b.quarters ? b.w - 1 - i : j;
+                    if (b.mirror_x) X = tw_b - 1 - X;
+                    if (b.mirror_y) Y = th_b - 1 - Y;
+                    const uint8_t *c  = colors + ((b.v + j) * IW + b.u + i) * 2;
+                    uint8_t       *to = fb + ((b.y0 + Y) * FW + b.x0 + X) * 2;
+                    to[0] = c[1], to[1] = c[0];
+                }
+            }
+            r += n;
+        }
+        if (memcmp(fb, model, FW * FH * 2) != 0) {
+            fprintf(stderr, "turned blocks: screen mirror %d %d swap %d, picture turned %u, %dx%d at %d,%d from %d,%d differ\n", mirror_x,
+                    mirror_y, swap_xy, turn, width, height, left, top, px, py);
+            ++check_failures;
+        }
     }
 }
 

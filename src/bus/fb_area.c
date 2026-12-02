@@ -465,6 +465,40 @@ void dgx_fb_area_indexed_lines(const dgx_fb_area_t *area, dgx_scale_lines_t *lin
     dgx_scale_lines_begin(lines, picture, runs.along_y, from, columns, scratch);
 }
 
+void dgx_fb_area_picture_block(const dgx_fb_area_t *area, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+                               const dgx_bus_indexed_t *picture, uint16_t first, uint16_t rows, dgx_fb_area_block_t *block)
+{
+    dgx_fb_area_runs_t runs;
+    dgx_fb_area_runs(area, left, top, width, height, picture, &runs);
+    const uint32_t columns = (uint32_t)runs.x1 - runs.x0 + 1u;
+    /* the points the columns of the rows take along a line, and the lines the rows are, each from the lowest */
+    const int32_t along  = runs.dir > 0 ? runs.runs_at : runs.runs_at - (int32_t)columns + 1;
+    const int32_t line_a = runs.line_at + (int32_t)first * runs.across;
+    const int32_t line_b = line_a + (int32_t)(rows - 1u) * runs.across;
+    const int32_t line   = line_a < line_b ? line_a : line_b;
+    block->x0            = runs.x0;
+    block->y0            = (uint16_t)(runs.y0 + first);
+    /*
+     * Turned a quarter counter-clockwise, the first row of a block becomes
+     * its first column and its first column its last row: the columns of the
+     * panel run down the rows of the block, the rows of the panel up its
+     * columns. Mirrors come after the turn, on the panel.
+     */
+    if (!runs.along_y) {
+        block->u = (uint16_t)along, block->w = (uint16_t)columns;
+        block->v = (uint16_t)line, block->h = rows;
+        block->quarters = 0;
+        block->mirror_x = runs.dir < 0;
+        block->mirror_y = runs.across < 0;
+    } else {
+        block->u = (uint16_t)line, block->w = rows;
+        block->v = (uint16_t)along, block->h = (uint16_t)columns;
+        block->quarters = 1;
+        block->mirror_x = runs.dir < 0;
+        block->mirror_y = runs.across > 0;
+    }
+}
+
 /*
  * A smoothed picture: every row of the panel is a line of the larger
  * picture, a row of it or a column, made by dgx_scale_colors() in the

@@ -8,14 +8,18 @@
  * DGX decodes a picture itself, on every chip, with its own copy of TJpgDec, the Tiny JPEG Decompressor of ChaN
  * (src/jpeg/tjpgd.c): pictures of any size, grayscale as well, frames of MJPEG without Huffman tables, by blocks of 8 to
  * 16 pixels, with the least memory, made smaller as they are decoded; only the part of the picture the clip lets through
- * is decoded. Where the program has a faster decoder, the fastest that takes the picture is used; DGX depends on none:
+ * is decoded. On a chip of two processors a picture of 32 MCUs seen or more is decoded by both, see
+ * CONFIG_DGX_JPEG_TWO_CORES. On an ESP32-S3 the IDCT and the colors of the pixels go by its vector instructions: the pixels are those of TJpgDec R0.03 within a step of RGB565, now and then one step off, and
+ * DGX_VSCREEN_EXACT asks for the IDCT of R0.03, whose pixels are those of R0.03 to the bit, as on every other chip.
+ * Two more decoders are taken before it, where they are there and take the picture; DGX depends on none:
  *
  * - the JPEG decoder of an ESP32-P4, which is always there: baseline pictures in memory whose sides are divisible by 8,
  *   not made smaller. The picture is decoded whole, into a buffer in PSRAM. Its colors are those of video: what it makes
  *   of the brightness takes 16 for black and 235 for white, where a JPEG has 0 and 255, so a picture comes out with more
  *   contrast, and its darkest and lightest places are black and white. DGX_VSCREEN_EXACT asks for TJpgDec.
- * - the component espressif/esp_new_jpeg, written for the vector instructions of an ESP32-S3: pictures in memory, by
- *   strips of 8 or 16 rows where both sides are divisible by 8, whole into a buffer otherwise.
+ * - the component espressif/esp_new_jpeg, only with CONFIG_DGX_JPEG_ESP_NEW_JPEG: pictures in memory, by strips of 8
+ *   or 16 rows where both sides are divisible by 8, whole into a buffer otherwise. TJpgDec of DGX is faster on an
+ *   ESP32-S3, so it is off by default.
  *
  * Progressive pictures are refused by all of them.
  */
@@ -34,6 +38,10 @@ extern "C" {
 
 /**
  * @brief The next bytes of a JPEG that is not in memory: of a file on a card, of a connection.
+ *
+ * With CONFIG_DGX_JPEG_TWO_CORES it is called by a task of DGX on the other processor, while the task that called
+ * dgx_jpeg_draw() waits there: in a stack of 4 KB, and not at the same time as anything else of that call.
+ *
  * @param arg What dgx_jpeg_t::arg is.
  * @param to  Where the bytes go; NULL to skip them.
  * @param len How many are wanted.
@@ -72,13 +80,16 @@ esp_err_t dgx_jpeg_size(const dgx_jpeg_t *jpeg, int *width, int *height);
  * On any screen: a virtual one, a display behind a bus, a DSI or an RGB one. It is drawn in a batch, so a display that
  * shows its memory shows it when it is whole. On a display of 16 bits behind a bus a picture not made larger or turned
  * goes there by pieces while the next ones are decoded, with no picture in memory; with esp_new_jpeg only one that lies
- * inside the clip. A 16-bit virtual screen in PSRAM
+ * inside the clip. TJpgDec writes a picture as it is, with no overlay layer over it, straight into the memory of a 16-bit
+ * virtual screen or of a display that keeps its picture in memory. A 16-bit virtual screen in PSRAM
  * gets the picture straight from the decoder of an ESP32-P4 when its rows are those of the picture, as wide and from
  * its first column, the picture's sides are whole blocks of the JPEG (16 pixels, or 8 without chroma subsampling) and
  * the memory of the rows starts and ends on a line of the cache: heap_caps_aligned_calloc(128, ...) and
  * dgx_vscreen_from_array() make such a screen.
  *
- * The memory is taken for the time of the call: about 3.5 KB and two pieces of 1 KB with TJpgDec; 9.5 KB and one or two
+ * The memory is taken for the time of the call: about 7.6 KB with TJpgDec, and two pieces of 1 KB where the picture does
+ * not go straight into the memory of the screen, and 7 to 16 KB more of
+ * internal RAM when it decodes on two processors, the stack of its task with it; 9.5 KB and one or two
  * strips of the width of the picture with esp_new_jpeg; the whole picture, 2 or 3 bytes a pixel, with the decoder of an
  * ESP32-P4.
  *
@@ -87,7 +98,8 @@ esp_err_t dgx_jpeg_size(const dgx_jpeg_t *jpeg, int *width, int *height);
  * @param jpeg  The picture.
  * @param flags DGX_VSCREEN_SCALE(n), DGX_VSCREEN_ORIENTED(turn), DGX_VSCREEN_ALPHA(a), DGX_VSCREEN_EXACT as
  *              dgx_vscreen_to_screen() takes them; 0 for the picture as it is. With DGX_VSCREEN_EXACT TJpgDec decodes
- *              it, as the one whose colors are exact to a rounding. Not DGX_VSCREEN_SMOOTH, which
+ *              it, as the one whose colors are exact to a rounding, by the IDCT of R0.03 on an ESP32-S3 too. Not
+ *              DGX_VSCREEN_SMOOTH, which
  *              looks at pixels that are not decoded yet, and not DGX_VSCREEN_TRANSPARENT.
  * @return ESP_OK; ESP_ERR_INVALID_ARG for what is not a JPEG or a flag it does not take; ESP_ERR_NOT_SUPPORTED for a
  *         picture no decoder takes, a progressive one; ESP_ERR_NO_MEM; ESP_FAIL for one that is cut or spoiled: what has

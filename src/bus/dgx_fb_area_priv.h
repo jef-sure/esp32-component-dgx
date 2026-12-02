@@ -184,6 +184,31 @@ void dgx_fb_area_indexed_lines(const dgx_fb_area_t *area, dgx_scale_lines_t *lin
                                const dgx_bus_indexed_t *picture, uint8_t *scratch);
 
 /**
+ * @brief A block of a picture as it lies in memory and how it lies on the panel: for hardware that turns a block as it copies it.
+ *
+ * The block, `w` by `h` pixels from (`u`, `v`) of the picture, is turned
+ * counter-clockwise by `quarters` quarters, then mirrored across the panel
+ * as told, and its top left pixel goes to (`x0`, `y0`) of the panel.
+ */
+typedef struct {
+    uint16_t x0, y0;
+    uint16_t u, v, w, h;
+    uint8_t  quarters; /*!< 0 or 1 */
+    bool     mirror_x; /*!< the columns of the turned block from the right */
+    bool     mirror_y; /*!< its rows from the bottom */
+} dgx_fb_area_block_t;
+
+/**
+ * @brief The block of a picture, not made larger, that the panel rows `first`..`first + rows - 1` of a rectangle show.
+ *
+ * The rectangle and the picture are those of dgx_fb_area_indexed_rows(),
+ * with `scale` 1 and no smoothing; the rows are counted from the top of the
+ * rectangle on the panel.
+ */
+void dgx_fb_area_picture_block(const dgx_fb_area_t *area, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+                               const dgx_bus_indexed_t *picture, uint16_t first, uint16_t rows, dgx_fb_area_block_t *block);
+
+/**
  * @brief Mix an overlay layer into rows of the panel dgx_fb_area_indexed_rows() has made, in the frame buffer's byte order.
  *
  * The same rectangle, the same rows: `rows` of them from its row `first`

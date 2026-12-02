@@ -100,8 +100,8 @@ config DGX_DSI_PRIVATE_DMA2D
     help
         An escape hatch, not a setting. The bus moves large pieces of pixels
         by the 2D DMA of the chip: a part of a 16-bit virtual screen put to
-        the display and, with two frame buffers, what one of them lacks of
-        the other. The 2D DMA can exchange the two bytes of a pixel on the
+        the display, a rectangle scrolled on it and, with two frame buffers,
+        what one of them lacks of the other. The 2D DMA can exchange the two bytes of a pixel on the
         way, which only the private interface of IDF, esp_private/dma2d.h,
         gives; the bus also sets one field of a register directly, since IDF
         6.0.3 and later do not set it for 16-bit pixels. A private interface
@@ -111,7 +111,9 @@ config DGX_DSI_PRIVATE_DMA2D
         the processor then moves the pieces, several times slower, and
         everything else works as before. The fill of a rectangle and the mix
         of two colors by the pixel processing accelerator use a public
-        interface and do not depend on this option.
+        interface and do not depend on this option. A 16-bit picture the
+        accelerator turns, mixes or keys goes the way of the 2D DMA and
+        does: with the option off the processor puts it.
 
 config DGX_DSI_INDEXED_BAND_KB
     int "Band of an 8-bit screen on its way to a DSI display, KB"
@@ -127,6 +129,11 @@ config DGX_DSI_INDEXED_BAND_KB
         KB, 9.9 with 64 and 9.3 with 100, and an overlay layer is mixed in
         faster too. Where internal RAM has no room for two bands of this
         size, smaller ones are tried, down to a quarter of it.
+
+        Bands of the same size are taken for a 16-bit picture the pixel
+        processing accelerator turns and then mixes with the display, two of
+        them, and for a rectangle scrolled where its old and new places
+        overlap, one.
 
 config DGX_ENABLE_SPI_ST7735
     bool "Enable ST7735 panel driver"
@@ -324,5 +331,33 @@ config DGX_BEZIER_IN_IRAM
         drawing a handwritten text does not depend on the place of the font
         then, within 2%. With DGX_HW_FONT_IN_IRAM too, neither the drawing
         nor the going through does. See docs/pen-en.md.
+
+config DGX_JPEG_TWO_CORES
+    bool "Decode a JPEG picture on both processors"
+    depends on !FREERTOS_UNICORE
+    default y
+    help
+        On a chip of two processors dgx_jpeg_draw() decodes a picture by its
+        own decoder on both, when 32 MCUs of it or more are seen: a task on
+        the other processor reads the Huffman codes of the picture and lists
+        what they give, the task that called makes the blocks of the lists,
+        the pixels, and sends them; when that task falls behind, the other
+        makes the chroma blocks itself, or the blocks of a grayscale
+        picture. The task lives for the call, with the priority of the
+        caller and a stack of 4 KB, in which a read function of the program
+        runs. With the MCUs between the two it takes 7 to 16 KB of internal
+        RAM for that time. Turn it off where the other processor is to be
+        left to something else, as the radio.
+
+config DGX_JPEG_ESP_NEW_JPEG
+    bool "Decode a JPEG picture by esp_new_jpeg when the program has it"
+    default n
+    help
+        Where the program has the component espressif/esp_new_jpeg,
+        dgx_jpeg_draw() takes it before DGX's own TJpgDec for a picture in
+        memory. Off, esp_new_jpeg is not taken and not linked by DGX:
+        TJpgDec of DGX is faster on an ESP32-S3, on one processor as well,
+        and takes less memory. The decoder of an ESP32-P4 is taken first
+        either way.
 
 endmenu

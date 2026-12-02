@@ -53,6 +53,17 @@ void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height, bool parts);
  */
 esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind);
 
+/*
+ * The memory of the screen, when the decoder may write the seen part of the
+ * picture straight into it, as the screen keeps 16 bits: a virtual screen, or
+ * the copy in memory a display keeps of its picture, the picture as it is,
+ * no overlay layer over the part. *pitch is the bytes of a row. NULL when it
+ * may not: the pieces go by dgx_jpeg_put() then. What is written there is
+ * told to the screen by dgx_jpeg_memory_written().
+ */
+uint8_t *dgx_jpeg_memory(const dgx_jpeg_sink_t *s, size_t *pitch);
+void     dgx_jpeg_memory_written(dgx_jpeg_sink_t *s);
+
 /* memory for a piece: what the bus of the display sends from, when it goes straight there */
 uint8_t *dgx_jpeg_piece(const dgx_jpeg_sink_t *s, size_t bytes);
 void     dgx_jpeg_piece_free(uint8_t *piece);

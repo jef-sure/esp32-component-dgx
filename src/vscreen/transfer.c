@@ -491,16 +491,16 @@ static bool dgx_transfer_turned_to_bus(dgx_screen_t *dst, const dgx_transfer_pla
 /*
  * A 16-bit picture to a display whose bus puts pictures itself, a DSI one:
  * as colors of 16 bits, made larger, turned, mixed with an overlay layer and
- * with what the display has, by bands of its own instead of through the
- * window. Not smoothed and not transparent; mixed only where the display is
- * read, as black under the picture is mixed in the halves. Returns false
- * when the bus has not done it.
+ * with what the display has, transparent, by ways of its own instead of
+ * through the window. Not smoothed; mixed only where the display is read,
+ * as black under the picture is mixed in the halves. Returns false when the
+ * bus has not done it.
  */
 static bool dgx_transfer16_by_bus(dgx_screen_t *dst, const dgx_transfer_place_t *p, dgx_screen_t *src, const dgx_bus_overlay_t *over,
                                   const dgx_alpha_t *alpha, const dgx_transfer_asked_t *asked)
 {
     if (dst->screen_subtype != DgxPhysicalScreenWithBus || dst->color_bits != 16 || src->color_bits != 16) return false;
-    if (asked->transparent || asked->smooth || !dgx_vscreen_is_linear(src) || (alpha && !alpha->read)) return false;
+    if (asked->smooth || !dgx_vscreen_is_linear(src) || (alpha && !alpha->read)) return false;
     dgx_bus_protocols_t *bus = ((dgx_screen_with_bus_t *)dst)->bus;
     if (!bus->write_indexed) return false;
     const dgx_bus_indexed_t picture = {
@@ -516,6 +516,7 @@ static bool dgx_transfer16_by_bus(dgx_screen_t *dst, const dgx_transfer_place_t 
         .overlay     = over,
         .under       = alpha ? (uint8_t)(32u - alpha->weight) : 0u,
         .exact       = asked->exact,
+        .transparent = asked->transparent,
     };
     return bus->write_indexed(bus, (uint16_t)p->x, (uint16_t)p->y, (uint16_t)p->w, (uint16_t)p->h, &picture);
 }

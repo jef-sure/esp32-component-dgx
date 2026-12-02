@@ -592,46 +592,57 @@ are photos saved by Pillow at quality 85, 4:2:0 where the table says nothing
 else. Both libraries decode with TJpgDec, the Tiny JPEG Decompressor of
 ChaN: LovyanGFX with a copy of an older release changed for it, DGX with
 R0.03 changed for it in [src/jpeg/tjpgd.c](../src/jpeg/tjpgd.c). Both are
-built as [The boards](#the-boards) says.
+built as [The boards](#the-boards) says. DGX decodes on both processors of
+the ESP32, as it does by default, and on one with
+`CONFIG_DGX_JPEG_TWO_CORES` off.
 
 Milliseconds from the call to its return, the last pixel on the wire; each
 picture drawn over and over, the runs within 3 % of each other:
 
-| Picture | DGX | LovyanGFX |
-| --- | ---: | ---: |
-| 320x240 | 53 | 76 |
-| 320x240, 4:2:2 | 62 | 78 |
-| 320x240, 4:4:4 | 76 | 108 |
-| 320x240, grayscale | 43 | 81 |
-| 101x77 | 7.7 | 9.5 |
-| 101x77, twice as large | 22.1, turned as well | 22.8 |
-| 320x240, half as large | 55 | 70 |
-| 464x464, its middle | 77 | 168 |
-| 240x240, twice as large, its middle | 57 | 82 |
-| 1280x720, a quarter as large | 505 | 697 |
-| 1280x960, a quarter as large | 667 | 921 |
-| 1280x720, an eighth as large | 187 | 283 |
+| Picture | DGX | DGX, one processor | LovyanGFX |
+| --- | ---: | ---: | ---: |
+| 320x240 | 39 | 47 | 76 |
+| 320x240, 4:2:2 | 39 | 56 | 78 |
+| 320x240, 4:4:4 | 42 | 70 | 108 |
+| 320x240, grayscale | 38 | 40 | 81 |
+| 101x77 | 6.0 | 7.3 | 9.5 |
+| 101x77, twice as large | 19.5, turned as well | 24.1, turned as well | 22.8 |
+| 320x240, half as large | 28 | 55 | 70 |
+| 464x464, its middle | 51 | 68 | 168 |
+| 240x240, twice as large, its middle | 47 | 61 | 82 |
+| 1280x720, a quarter as large | 242 | 502 | 697 |
+| 1280x960, a quarter as large | 320 | 664 | 921 |
+| 1280x720, an eighth as large | 129 | 138 | 283 |
 
-For the time of the call DGX took 5.8 KB of the heap, LovyanGFX 4.4 KB.
+For the time of the call DGX took 25.6 KB of the heap on both processors,
+the stack of its task included, 9.8 KB on one; LovyanGFX 4.4 KB.
 Through the same `dgx_jpeg_draw()` the TJpgDec of espressif/esp_jpeg drew
 the first picture in 81 ms from the ROM of the ESP32, which takes no
 grayscale picture, and in 72 ms built from its source.
 
-Of the 53 ms of DGX, reading the Huffman codes alone takes 14 ms: the
+Of the 39 ms of DGX, reading the Huffman codes alone takes 9.5 ms: the
 picture drawn with one pixel of it on the screen. Into a 16-bit virtual
-screen the picture takes 49 ms. The wire alone would take 30.7 ms; it sends
-a piece while the next one is decoded. What makes the difference:
+screen the picture takes 29 ms, 43 on one processor. The wire alone would
+take 30.7 ms; it sends a piece while the next one is decoded, so on both
+processors the picture waits mostly for the wire. What makes the
+difference:
 
+- **Two processors.** A task on the other processor reads the Huffman codes
+  and lists what they give, while the one that called makes the pixels of
+  the lists and sends them.
 - **The colors.** A pixel is written once, in the 16 bits the display
   takes, and the chroma is reckoned once for the pixels that share it.
   LovyanGFX's TJpgDec gives 24-bit colors, which are converted again for the
   panel.
-- **The Huffman codes.** A code is found by the largest code of each length,
-  as libjpeg does, not by a search through every code of the table.
+- **The Huffman codes.** A code of up to 8 bits is found at once by a
+  table, as libjpeg does, a longer one by the largest code of each length,
+  and an AC element whose code and value take 9 bits or fewer is read
+  whole by a table, as stb_image does; not by a search through every code
+  of the table.
 - **The IDCT.** A column of a block with no AC element is skipped, and more
   than half of the columns of a photo are so.
 - **What is not seen.** The blocks outside the screen are read and not
-  decoded further, and the decoding stops below the screen: 77 ms for the
+  decoded further, and the decoding stops below the screen: 51 ms for the
   middle of 464x464 against 168.
 
 Both send pieces by DMA while the next ones are decoded: DGX gathers blocks

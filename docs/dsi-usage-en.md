@@ -115,12 +115,22 @@ at 24 bits.
   by the 2D DMA of the chip, which also swaps the bytes of the pixels: a
   full 1024x600 screen takes 8 ms instead of 34. The screen must not be
   mirrored or rotated, and the picture has to go at its own size, not turned,
-  with no overlay layer and no transparency. Otherwise it goes in bands the
-  processor makes and the 2D DMA moves, as an 8-bit screen through a table
-  does; smoothed or with holes, the processor moves the pixels. A 24-bit
-  part goes by the 2D DMA by the same rule, red and blue exchanged on the
-  way: a 480x200 part, 281 KB, in 2.6 ms on the 4.3-inch JC4880P443C.
-  Otherwise the processor moves it.
+  with no overlay layer, no alpha and no transparency. A 24-bit part goes by
+  the 2D DMA by the same rule, red and blue exchanged on the way: a 480x200
+  part, 281 KB, in 2.6 ms on the 4.3-inch JC4880P443C. Otherwise the
+  processor moves it.
+- A 16-bit part at its own size on a screen mirrored or rotated, turned by
+  `DGX_VSCREEN_ORIENTED`, put with `DGX_VSCREEN_ALPHA` or with
+  `DGX_VSCREEN_TRANSPARENT`, is put by the pixel processing accelerator
+  (PPA) straight from the virtual screen: it turns, mixes with the frame
+  buffer and leaves out the pixels of value 0 itself. On the 10.1-inch
+  JC8012P4A1C the whole screen in landscape, 1280x800 on a panel of
+  800x1280, takes 20.4 ms instead of 68.6, mixed 31.1 instead of 89.5,
+  transparent 31.1 instead of 636. A mix can be a step off in red, green or
+  blue, as below; `DGX_VSCREEN_EXACT` has the processor mix. Made larger or
+  under an overlay layer, the part goes in bands the processor makes and the
+  2D DMA moves, as an 8-bit screen through a table does; smoothed, the
+  processor moves the pixels.
 - A large rectangle is filled by the pixel processing accelerator (PPA): the
   full screen in 3.5 ms instead of 16, in any orientation and color depth.
 - An 8-bit virtual screen whose table is a ramp between two colors, like the
@@ -143,11 +153,13 @@ accelerator do not depend on it.
 
 ## Scrolling
 
-`dgx_scroll()` on a DSI display moves rows of the frame buffer; the panel
-has no scroll of its own. The full screen scrolled by 28 rows takes 24 ms,
-a 320x240 rectangle 2.7 ms. A scroll that is a batch of its own first
-brings the back buffer up to date and costs more: 15.5 ms for a 400x480
-chart. See "A picture scrolled" in [dsi-display-en.md](dsi-display-en.md)
+`dgx_scroll()` on a DSI display moves a rectangle of the frame buffer; the
+panel has no scroll of its own. A large one goes by the 2D DMA, through a
+band of internal RAM where its old and new places overlap: on the 10.1-inch
+JC8012P4A1C the full screen scrolled by 24 rows takes 14.4 ms, a 320x240
+rectangle 1.2 ms. A small one the processor moves row by row. A scroll that
+is a batch of its own first brings the back buffer up to date and costs
+more. See "A picture scrolled" in [dsi-display-en.md](dsi-display-en.md)
 and [examples/figures_scroll_demo](../examples/figures_scroll_demo).
 
 ## Settings that depend on the board
@@ -286,6 +298,10 @@ What is seen whole this way:
   on a screen neither mirrored nor rotated, at its own size and not turned,
   with no overlay layer over it, put without transparency, and with
   `CONFIG_DGX_DSI_PRIVATE_DMA2D` on, as it is by default;
+- a part of a 16-bit virtual screen the PPA turns, mixes or keys, with the
+  same option on: it goes in bands of rows, each started by the same rule,
+  and is whole as long as the PPA keeps ahead of the display, which on the
+  10.1-inch board it does not over the whole height, turning or mixing;
 - a part of a 16-bit virtual screen put another way, and of an 8-bit one
   through a table of colors, 16 KB or more, put without transparency, in any
   orientation, with the same option on: the 2D DMA puts it in bands, each by
@@ -299,8 +315,8 @@ picture, a 24-bit one put another way, a part under 16 KB. Such a window
 waits for the scan only when it can be written before the scan is back,
 about 160 rows of 1024 pixels; a larger one goes at once and may tear, as
 with `DgxDsiOneFrame`. Where such a picture must not tear, take
-`DgxDsiTwoFrames`. A transparent put goes pixel by pixel, not through the
-window, and is not held back as it is written.
+`DgxDsiTwoFrames`. A transparent put under 32x32 pixels goes pixel by pixel,
+not through the window, and is not held back as it is written.
 
 This mode is a compromise:
 

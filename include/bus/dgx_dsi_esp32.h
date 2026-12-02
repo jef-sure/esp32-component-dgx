@@ -170,6 +170,7 @@ typedef struct _dgx_dsi_counters_t {
     uint32_t copy_ram_kb_a_ms;
     uint32_t fill_kb_a_ms; /*!< not a count: behind the scan, KB the accelerator fills in a millisecond, measured so */
     uint32_t mix_kb_a_ms;  /*!< not a count: behind the scan, KB of the frame buffer the accelerator mixes in a millisecond, measured so */
+    uint32_t turn_kb_a_ms; /*!< not a count: behind the scan, KB the accelerator turns into the frame buffer in a millisecond, measured so */
 } dgx_dsi_counters_t;
 
 /**

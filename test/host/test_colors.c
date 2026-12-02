@@ -1,6 +1,7 @@
 /*
  * The names of colors of dgx_colors.h against the colors of CSS (CSS Color Module Level 4, its 148 names written out
- * here): every name of CSS is DGX_<NAME> with the value of CSS; COPPER is DGX's own. Every packer takes them, the 16 bits
+ * here): every name of CSS is DGX_<NAME> with the value of CSS, but green, which is DGX_WEBGREEN; DGX_GREEN is full,
+ * as red and blue are, and COPPER is DGX's own. Every packer takes them, the 16 bits
  * of dgx_rgb_to_16 as the 24 of DGX_RGB_24.
  */
 #include <stdint.h>
@@ -70,7 +71,7 @@ static const struct {
     {"gold", RGB(255, 215, 0), DGX_GOLD(RGB)},
     {"goldenrod", RGB(218, 165, 32), DGX_GOLDENROD(RGB)},
     {"gray", RGB(128, 128, 128), DGX_GRAY(RGB)},
-    {"green", RGB(0, 128, 0), DGX_GREEN(RGB)},
+    {"green", RGB(0, 128, 0), DGX_WEBGREEN(RGB)},
     {"greenyellow", RGB(173, 255, 47), DGX_GREENYELLOW(RGB)},
     {"grey", RGB(128, 128, 128), DGX_GREY(RGB)},
     {"honeydew", RGB(240, 255, 240), DGX_HONEYDEW(RGB)},
@@ -177,8 +178,8 @@ int main(void)
         }
     }
     CHECK(DGX_COPPER(RGB) == RGB(184, 115, 51));
-    /* the bright green is LIME; the grays from dark to light */
-    CHECK(DGX_LIME(RGB) == RGB(0, 255, 0) && DGX_GREEN(RGB) == RGB(0, 128, 0));
+    /* the green is full, as red and blue are, the same as LIME; the grays from dark to light */
+    CHECK(DGX_GREEN(RGB) == RGB(0, 255, 0) && DGX_LIME(RGB) == DGX_GREEN(RGB) && DGX_RED(RGB) == RGB(255, 0, 0) && DGX_BLUE(RGB) == RGB(0, 0, 255));
     CHECK(DGX_DIMGRAY(RGB) < DGX_GRAY(RGB) && DGX_GRAY(RGB) < DGX_DARKGRAY(RGB) && DGX_DARKGRAY(RGB) == DGX_DARKGREY(RGB) &&
           DGX_DARKGRAY(RGB) < DGX_SILVER(RGB) && DGX_SILVER(RGB) < DGX_LIGHTGREY(RGB) && DGX_LIGHTGREY(RGB) < DGX_GAINSBORO(RGB));
     /* any packer: the packing macros and the inline wrappers */

@@ -164,6 +164,11 @@ typedef struct {
      */
     const uint8_t *unders;
     uint16_t       ink; /*!< the color of a mask, RGB565 */
+    /*!
+     * Colors of 16 bits only: a pixel of value 0 leaves what the display has there. A bus that cannot read what it
+     * has refuses such a picture.
+     */
+    bool transparent;
 } dgx_bus_indexed_t;
 
 /**

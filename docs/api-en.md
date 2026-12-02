@@ -100,8 +100,9 @@ for (int i = 1; i <= 3; ++i) {
 `dgx_scroll()` reads the picture from the screen where pixels are memory: on
 a virtual screen, on a display drawn through a virtual back screen and on a
 DSI display. A virtual screen of whole bytes a pixel is moved in its memory a
-row at a time, and so is a DSI display in its frame buffer, by its bus; any
-other such screen is moved pixel by pixel.
+row at a time, and a DSI display in its frame buffer by its bus, a large
+rectangle by the 2D DMA of the chip; any other such screen is moved pixel by
+pixel.
 [examples/figures_scroll_demo](../examples/figures_scroll_demo) shows the
 figures and every kind of scroll on a CYD and on a 7-inch DSI display.
 
@@ -543,9 +544,11 @@ indirect call or runtime format switch.
 The names are those of the colors of CSS, all 148 of CSS Color Module Level
 4 with the values of CSS: `DGX_MIDNIGHTBLUE`, `DGX_CORNFLOWERBLUE`,
 `DGX_GAINSBORO`, the grays spelled both ways as CSS spells them
-(`DGX_DIMGRAY` and `DGX_DIMGREY`), and `DGX_COPPER` of DGX's own. As in
-CSS, `DGX_GREEN` is 0,128,0 and the bright green is `DGX_LIME`, and
-`DGX_DARKGRAY` (169) is lighter than `DGX_GRAY` (128).
+(`DGX_DIMGRAY` and `DGX_DIMGREY`), and `DGX_COPPER` of DGX's own. One name
+differs from CSS: `DGX_GREEN` is 0,255,0, full as `DGX_RED` and `DGX_BLUE`
+are, the same as `DGX_LIME`; the green of CSS, 0,128,0, is `DGX_WEBGREEN`, as
+X11 calls it. As in CSS, `DGX_DARKGRAY` (169) is lighter than `DGX_GRAY`
+(128).
 
 That keeps the color's meaning separate from its binary representation: one
 palette of names works for 12-, 16-, 18- and 24-bit screens. Switching a
@@ -743,19 +746,41 @@ Declared in [include/dgx_jpeg.h](../include/dgx_jpeg.h):
 
 DGX decodes a picture itself, on every chip, with its own copy of TJpgDec,
 the Tiny JPEG Decompressor of ChaN, in
-[src/jpeg/tjpgd.c](../src/jpeg/tjpgd.c). Where the program has a faster
-decoder, DGX takes it; it depends on none.
+[src/jpeg/tjpgd.c](../src/jpeg/tjpgd.c). The decoder of an ESP32-P4 is taken
+before it, and so is esp_new_jpeg where the program has it and
+`CONFIG_DGX_JPEG_ESP_NEW_JPEG` asks for it; DGX depends on neither.
+
+On a chip of two processors a picture of 32 MCUs seen or more, 128x64
+pixels of 4:2:0, is decoded by both. A task of DGX on the other processor
+reads the Huffman codes of the picture and lists what they give; the task
+that called makes the blocks of the lists, the pixels, and sends them, as
+the screen is its own. When that task falls behind, the other makes the
+chroma blocks itself, or the blocks of a grayscale picture, so both are busy
+all the time. The task lives for the time of the call, with the priority of the
+caller and a stack of 4 KB, and the `read` function of a picture read piece
+by piece runs in it. The pixels are the same as on one processor.
+`CONFIG_DGX_JPEG_TWO_CORES` turns it off.
+
+On an ESP32-S3 the IDCT of a block and the colors of the pixels go by the
+vector instructions of the chip, in
+[src/jpeg/tjpgd_pie.S](../src/jpeg/tjpgd_pie.S): the IDCT is that of TJpgDec
+on 16 bits, eight columns at a time. Its pixels are those of R0.03 within a
+step: of the channels of RGB565, 98 to 99 % are the same in a photo, the
+rest one step off. With `DGX_VSCREEN_EXACT` the IDCT of R0.03 is used, and
+the pixels are those of R0.03 to the bit, as on every other chip.
 
 The decoders, what each takes and the memory it takes for the time of the call:
 
 | Decoder | Takes | Memory for the time of the call |
 | --- | --- | --- |
-| TJpgDec of DGX, by blocks | pictures of any size, grayscale as well, frames of MJPEG without Huffman tables, smaller 2, 4 and 8 times, in memory or read piece by piece | 3.5 KB and two pieces of 1 KB |
-| `espressif/esp_new_jpeg`, fast on an ESP32-S3 | pictures in memory, any size; by strips when both sides are divisible by 8, else the whole picture in memory | 9.5 KB and one or two strips, 10 KB each for 320 pixels of 4:2:0 |
+| TJpgDec of DGX, by blocks | pictures of any size, grayscale as well, frames of MJPEG without Huffman tables, smaller 2, 4 and 8 times, in memory or read piece by piece | 7.6 KB, and two pieces of 1 KB where the picture does not go straight into the memory of the screen; on two processors 7 to 16 KB more of internal RAM, the stack of the task with it |
+| `espressif/esp_new_jpeg`, with `CONFIG_DGX_JPEG_ESP_NEW_JPEG` | pictures in memory, any size; by strips when both sides are divisible by 8, else the whole picture in memory | 9.5 KB and one or two strips, 10 KB each for 320 pixels of 4:2:0 |
 | the decoder of an ESP32-P4, always there from ESP-IDF 5.3 on | pictures in memory, sides divisible by 8, not reduced | the whole picture, or none when it goes straight into a virtual screen |
 
-Of several the fastest that takes the picture is used: that of the chip, then
-esp_new_jpeg, then TJpgDec. None takes a progressive picture, which is
+Of several the first that takes the picture is used: that of the chip, then
+esp_new_jpeg where it is asked for, then TJpgDec. On an ESP32-S3 TJpgDec of
+DGX is faster than esp_new_jpeg, on one processor as well, which is why
+esp_new_jpeg is off by default. None takes a progressive picture, which is
 refused with `ESP_ERR_NOT_SUPPORTED`.
 
 ```c
@@ -778,18 +803,27 @@ A picture is made smaller by `reduce` as it is decoded, larger by
 saves memory, not time; 8 times it is decoded in less than half of it.
 
 It is drawn in a batch: a screen that shows its memory shows the picture when
-it is whole. On a 16-bit display behind a bus, not made larger or turned, the
+it is whole. TJpgDec writes the pixels straight into the memory of a 16-bit
+virtual screen, or of a display that keeps its picture in memory, as the
+CO5300 and the AXS15231B do, when the picture goes there as it is, with no
+overlay layer over it. On an ESP32-S3 such memory in PSRAM is written faster
+with `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, which takes no more RAM: a frame
+of a camera, 320x240, in the middle of a screen of 466x466, 13.7 ms instead
+of 14.3. On a 16-bit display behind a bus, not made larger or turned, the
 pieces go to the display while the next ones are decoded; with esp_new_jpeg
 only a picture that lies inside the clip. TJpgDec puts only the part of the
 picture that the clip lets through: the blocks outside it are read and not
 decoded further, and the decoding stops below it.
 
 A picture of 320x240 and 1280x720, quality 85, 4:2:0, with ESP-IDF 6.1, the
-CYD with 5.5.4:
+CYD and the JC3248W535 with 5.5.4:
 
 | Where | 320x240, drawn | 1280x720 |
 | --- | --- | --- |
-| CYD, ESP32 at 240 MHz, TJpgDec, to the display | 53 ms | 505 ms, a quarter as large on the display |
+| CYD, ESP32 at 240 MHz, TJpgDec on both processors, to the display at 40 MHz | 39 ms; 47 on one | 242 ms, a quarter as large on the display; 502 on one |
+| JC3248W535, ESP32-S3 at 240 MHz, TJpgDec on both processors, into a virtual screen in PSRAM | 12.1 ms; 16.6 on one; 18.9 with `DGX_VSCREEN_EXACT` | 151 ms; 202 on one; 231 exact; quality 80, 4:2:2 |
+| The same, esp_new_jpeg | 17.3 ms | 203 ms |
+| ESP32-S3-Touch-AMOLED-1.32, TJpgDec on both processors, to the display at 80 MHz | 17.8 ms | 208 ms, a quarter as large on the display |
 | ESP32-S3-Touch-AMOLED-1.32, esp_new_jpeg, to the display at 80 MHz | 22 ms | 151 ms, decoded only, quality 80, 4:2:2 |
 | ESP32-P4 at 400 MHz, PSRAM at 200 MHz, its decoder, into a virtual screen | 6 ms | 40 ms; 12 ms straight |
 
@@ -1357,9 +1391,10 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_VSCREEN_2H` | `vscreen/vscreen_2h.c` | needs `VSCREEN` |
 | `CONFIG_DGX_ENABLE_MORPH` | `morph/*.c` | dot morphing; selects `VSCREEN` |
 | `CONFIG_DGX_DSI_PRIVATE_DMA2D` | nothing | DSI on chips with a 2D DMA: large pieces are moved past the processor through the private 2D DMA interface of IDF; on by default, an escape hatch for an IDF that no longer builds it |
-| `CONFIG_DGX_DSI_INDEXED_BAND_KB` | nothing | DSI: the size of each of the two bands of internal RAM an 8-bit screen is made into on its way to the frame buffer, 64 KB by default; larger is faster, smaller ones are tried where there is no room |
+| `CONFIG_DGX_DSI_INDEXED_BAND_KB` | nothing | DSI: the size of each of the two bands of internal RAM an 8-bit screen is made into on its way to the frame buffer, 64 KB by default; larger is faster, smaller ones are tried where there is no room. Bands of this size also carry a 16-bit picture turned and then mixed, and a scroll whose two places overlap |
 | `CONFIG_DGX_HW_FONT_IN_IRAM` | nothing | ESP32 only: the code that lays out a handwritten text is kept in IRAM, 4.1 KB |
 | `CONFIG_DGX_BEZIER_IN_IRAM` | nothing | ESP32 only: the code of the pen of Bezier curves is kept in IRAM, 10.3 KB, and 10.5 KB more for straight segments |
+| `CONFIG_DGX_JPEG_TWO_CORES` | nothing | chips of two processors: `dgx_jpeg_draw()` decodes a picture of 32 MCUs seen or more on both, by a task of its own on the other processor for the time of the call; on by default. Off leaves the other processor to something else, as the radio |
 
 The two `IN_IRAM` options are for a handwritten text on an ESP32. There code
 and the tables of a font are read from flash through one cache of two ways,

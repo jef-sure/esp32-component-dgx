@@ -1,5 +1,119 @@
 # Changes
 
+## 0.12.15 - 2026-12-03
+
+JPEG pictures decoded faster: on both processors of a chip that has two, by
+the vector instructions of an ESP32-S3, the Huffman codes by tables, straight
+into the memory of the screen; DGX's own decoder now before esp_new_jpeg. On
+an ESP32-P4 16-bit pictures turned, mixed and transparent by the PPA, and the
+scroll by the 2D DMA. `DGX_GREEN` is full again. The JPEG pictures were drawn
+on a CYD and on an ESP32-S3-Touch-AMOLED-1.32 and timed on a JC3248W535; the
+PPA and the 2D DMA ran on a JC8012P4A1C.
+
+Faster:
+
+- **16-bit pictures on a DSI display turned, mixed and transparent by the
+  pixel processing accelerator (PPA)** of the ESP32-P4, read straight from
+  the virtual screen: on a screen turned on its panel, as the landscape
+  1280x800 of a panel that is 800x1280; turned by `DGX_VSCREEN_ORIENTED`; put
+  with `DGX_VSCREEN_ALPHA`; put with `DGX_VSCREEN_TRANSPARENT`; or several of
+  these at once. Before, the processor made such a picture into bands, or put
+  a transparent one pixel by pixel. A whole screen on a Guition JC8012P4A1C
+  (ESP32-P4 at 400 MHz, PSRAM at 250 MHz, two frame buffers) takes, in
+  landscape, 20.4 ms instead of 68.6 as it is, 31.1 instead of 89.5 mixed,
+  31.1 instead of 636 transparent; in the panel's own portrait, 20.7 instead
+  of 43.6 turned half round, 21.4 instead of 58.7 mixed, 21.3 instead of 577
+  transparent. A crossfade in landscape, one picture and another mixed over
+  it, takes 52 ms a frame with one frame buffer instead of 157. The PPA
+  mixes as it does for 8-bit screens, a channel one step off the processor
+  at most, and `DGX_VSCREEN_EXACT` keeps the processor's mix; a picture
+  turned or transparent is the same to the bit. A transparent picture under
+  32x32 pixels stays with the processor, and so does a turned one under flash
+  encryption, which keeps the PPA from turning pictures in PSRAM. The bus
+  takes 224 bytes more of internal RAM for it.
+- **JPEG pictures decoded on both processors** of a chip that has two: for a
+  picture of 32 MCUs seen or more, `dgx_jpeg_draw()` starts a task on the
+  other processor for the time of the call, which reads the Huffman codes of
+  the picture and lists what they give, while the task that called makes the
+  blocks of the lists, the pixels, and sends them; when that task falls
+  behind, the other makes the chroma blocks itself, or the blocks of a
+  grayscale picture. The pixels are the same as on one. The task has the
+  priority of the caller and a stack of 4 KB; with the MCUs between the two
+  it takes 7 to 16 KB of internal RAM.
+  `CONFIG_DGX_JPEG_TWO_CORES`, on by default, turns it off.
+- **JPEG pictures on an ESP32-S3 by its vector instructions**: the IDCT of a
+  block, TJpgDec's on 16 bits eight columns at a time, what the chroma gives
+  the colors and the colors of the pixels, in `src/jpeg/tjpgd_pie.S`.
+- **TJpgDec of DGX reads the Huffman codes faster**: a code of up to 8 bits
+  is found at once, by a table of 256 entries for each Huffman table, as
+  libjpeg does; an AC element whose code and value bits are 9 or fewer, by a
+  table of 512 entries for each AC table, as stb_image and libjpeg-turbo do;
+  and two bytes of the picture are taken at once where neither is 0xFF. The
+  pixels are the same; the decoder takes 4 KB more for the time of the call,
+  7.6 KB.
+- **TJpgDec of DGX writes into the memory of the screen** a picture put as it
+  is, with no overlay layer over it, on a 16-bit virtual screen and on a
+  display that keeps its picture in memory, as the CO5300 and the AXS15231B
+  do: no pieces, no copy of them.
+- Together, on a JC3248W535 (ESP32-S3 at 240 MHz): a picture of 320x240,
+  4:2:0, takes into a virtual screen in PSRAM 12.1 ms on both processors and
+  16.6 on one, where it took 44, and esp_new_jpeg takes 17.3; one of
+  1280x720, 4:2:2, 151 and 202 ms, where it took 566, and esp_new_jpeg 203.
+  With `DGX_VSCREEN_EXACT`, by the IDCT of R0.03, they take 18.9 and 231 ms
+  on both processors. A frame of a camera, 320x240 4:2:2, put in the middle
+  of a screen of 466x466 in memory takes 14.3 ms, 13.7 with
+  `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`. A picture of 320x240, 4:4:4, takes
+  19.4 ms on both processors and 26.9 on one, a grayscale one 11.6 and 15.9.
+  On the display of an ESP32-S3-Touch-AMOLED-1.32, at 80 MHz, a picture of
+  320x240 takes 17.7 ms at 4:2:0, 25.0 at 4:4:4 and 17.1 in grayscale, where
+  esp_new_jpeg takes 21.9, 28.6 and 18.8. On a CYD (ESP32 at 240 MHz, SPI at
+  40 MHz) a picture of 320x240, 4:2:0, takes on the display 39 ms on both
+  processors and 47 on one, where it took 53; 4:4:4, 42 and 70 ms, where it
+  took 76; into a virtual screen 29 and 43 ms, where it took 49. On both
+  processors the decoder takes 25.6 KB of internal RAM for the time of the
+  call there, the stack of its task included; 9.8 KB on one.
+- **`dgx_scroll()` and `dgx_scroll_no_fill()` on a DSI display move by the 2D
+  DMA**, through a band of internal memory where the two places overlap. On
+  the JC8012P4A1C the whole screen shifted by 24 rows or columns takes 14.4
+  ms instead of 25 to 26, in either orientation, and a rectangle of 320x240
+  1.1 to 1.3 ms instead of 1.7 to 2.1.
+
+New:
+
+- `dgx_dsi_counters_t` has a new last member, `turn_kb_a_ms`: behind the
+  scan, how fast the PPA turns pictures into the frame buffer, as the bus has
+  measured it.
+- `dgx_bus_indexed_t` has a new last member, `transparent`, for a bus that
+  puts a transparent 16-bit picture itself.
+- `DGX_WEBGREEN`, the green of CSS, 0,128,0, under the name X11 gives it.
+- `CONFIG_DGX_JPEG_ESP_NEW_JPEG`, off by default: `dgx_jpeg_draw()` takes
+  espressif/esp_new_jpeg, where the program has it, before DGX's TJpgDec.
+
+Changes a program may see:
+
+- **`DGX_GREEN` is 0,255,0 again**, full as `DGX_RED` and `DGX_BLUE` are,
+  as it was before 0.12.3, the same as `DGX_LIME`. The green of CSS that it
+  was since, 0,128,0, is `DGX_WEBGREEN`.
+- **A program that has esp_new_jpeg gets its JPEG pictures from DGX's
+  TJpgDec**, faster on an ESP32-S3: esp_new_jpeg is taken, and linked by
+  DGX, only with `CONFIG_DGX_JPEG_ESP_NEW_JPEG`. The decoder of an ESP32-P4
+  is taken first, as before.
+- On an ESP32-S3 the pixels of a JPEG decoded by DGX's TJpgDec are those of
+  TJpgDec R0.03 within a step of RGB565: of the channels of a photo 98 to 99
+  % are the same, the rest one step off. `DGX_VSCREEN_EXACT` gives the pixels
+  of R0.03 to the bit, as before.
+- The `read` function of a JPEG read piece by piece runs in the task of DGX
+  on the other processor when the picture is decoded on both, in its stack
+  of 4 KB, while the task that called `dgx_jpeg_draw()` waits.
+- The JPEG decoder is no longer in the piece of flash kept together for the
+  code a display runs for every window (`DGX_HOT`), which has 4.9 KB more
+  room now, 11.4 of 16 KB in a program that draws JPEG pictures.
+
+Fixed:
+
+- With `CONFIG_DGX_DSI_PRIVATE_DMA2D` off the DSI bus was built with
+  warnings of functions not used.
+
 ## 0.12.14 - 2026-12-02
 
 JPEG pictures on every chip, by a decoder of DGX's own or a faster one the

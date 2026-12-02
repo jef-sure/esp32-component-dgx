@@ -24,7 +24,8 @@
 /                     Some performance improvement.
 /-----------------------------------------------------------------------------/
 / Changed for DGX by Anton Petrusevich, 2026. The pixels are the same as R0.03
-/ gives with JD_FASTDECODE 1, JD_USE_SCALE 1 and JD_FORMAT 0, to the bit:
+/ gives with JD_FASTDECODE 1, JD_USE_SCALE 1 and JD_FORMAT 0, to the bit,
+/ but for the vector instructions of an ESP32-S3 below:
 / - the bits of the input are kept in local variables while an MCU is read;
 / - a Huffman code is found by the largest code of each length, as libjpeg
 /   does, in place of a search through every code; the tables are smaller;
@@ -36,15 +37,59 @@
 /   read and not transformed, and the decoding ends below it;
 / - a picture without Huffman tables of its own, as a frame of MJPEG, takes
 /   those of Annex K.3 of the JPEG standard;
-/ - only the 32-bit way of R0.03 is here, without its table of Huffman codes.
+/ - only the 32-bit way of R0.03 is here, without its table of Huffman codes;
+/ - the decoding may be done in two halves by two processors, the reading of
+/   the MCUs and the putting of them, see dgx_jd_decomp_load();
+/ - on an ESP32-S3, unless jd->exact asks for the IDCT of R0.03, the IDCT and
+/   the colors of a row of an MCU go by vector instructions, tjpgd_pie.S:
+/   the pixels within a step of those of R0.03.
 / Built with -fwrapv: the numbers of a spoiled file wrap around, as on the chip.
 /----------------------------------------------------------------------------*/
 
 #include "tjpgd.h"
 
+#include <stdint.h>
 #include <string.h>
 
-#include "../dgx_hot_priv.h"
+/*
+ * On an ESP32-S3 the pixels of whole rows of an MCU go by its vector
+ * instructions, in tjpgd_pie.S, eight at a time and the same to the bit. They load and store 16 bytes on a 16-byte boundary: the
+ * blocks of an MCU lie so, and a row whose place does not is made here.
+ */
+#ifdef ESP_PLATFORM
+#include "sdkconfig.h"
+#if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(__XTENSA__)
+#define DGX_JD_PIE 1
+void dgx_jd_pie565_rows(uint8_t *to, size_t pitch, const int16_t *y, const int16_t *add, unsigned how, const uint16_t *k);
+/* the same of an MCU of one block, 4:4:4 or gray (`add` NULL) */
+void dgx_jd_pie565_rows8(uint8_t *to, size_t pitch, const int16_t *y, const int16_t *add, unsigned rows, const uint16_t *k);
+/* what the chroma gives the colors, as dgx_jd_chroma() reckons it, to the bit */
+void dgx_jd_pie_chroma(const int16_t *cb, int16_t *add, unsigned rows, const int16_t *k);
+static const int16_t dgx_jd_pie_chroma_k[5] __attribute__((aligned(16))) = {128, 1435, 1814, 352, 731};
+static const uint16_t dgx_jd_pie_k[6] __attribute__((aligned(16))) = {32, 2048, 255, 0xF8, 0x1C, 1};
+/*
+ * The inverse DCT of a block by the same steps on 16 bits, eight at a time:
+ * its input transposed and 8 times smaller, see tjpgd_pie.S. Its pixels
+ * are those of dgx_jd_idct() within a step, now and then two.
+ */
+void dgx_jd_pie_idct(const int16_t *in, int16_t *out, const int16_t *k);
+static const int16_t dgx_jd_pie_idct_k[6] __attribute__((aligned(16))) = {
+    (int16_t)(1.41421 * 4096), (int16_t)(1.08239 * 4096), (int16_t)(2.61313 * 4096), (int16_t)(1.84776 * 4096), 128 * 32, 1,
+};
+#endif
+#endif
+
+/*
+ * The coefficients of a block on their way to the IDCT: of 32 bits in the
+ * order of the block; for the vector instructions, unless the IDCT of R0.03
+ * is asked for, of 16 bits, 8 times smaller, the block transposed, in the
+ * same room.
+ */
+#if DGX_JD_PIE
+#define DGX_JD_FAST(jd) (!(jd)->exact)
+#else
+#define DGX_JD_FAST(jd) 0
+#endif
 
 /* zigzag order to raster order */
 static const uint8_t dgx_jd_zig[64] = {
@@ -154,14 +199,43 @@ static dgx_jd_result_t dgx_jd_ht(dgx_jdec_t *jd, const uint8_t *data, size_t n)
         data += np;
         /* canonical codes: those of a length count up from one more than the last of the length before, shifted */
         int32_t code = 0, k = 0;
+        memset(h->look, 0, sizeof(h->look));
         for (unsigned l = 1; l <= 16; l++) {
             const int32_t c = bits[l - 1];
             h->maxcode[l]   = c ? code + c - 1 : -1;
             h->valofs[l]    = k - code;
-            code            = (code + c) << 1;
+            /* a code no longer than the look up: every entry whose first bits it is; a spoiled table has codes too many for their length */
+            for (int32_t i = 0; l <= DGX_JD_LOOK && i < c && (uint32_t)(code + i) < 1u << l; i++) {
+                const unsigned first = (unsigned)(code + i) << (DGX_JD_LOOK - l), many = 1u << (DGX_JD_LOOK - l);
+                for (unsigned e = 0; e < many; e++) h->look[first + e] = (uint16_t)(l << 8 | val[k + i]);
+            }
+            code = (code + c) << 1;
             k += c;
         }
-        h->val                 = val;
+        h->val  = val;
+        h->fast = NULL;
+        if (cls) {
+            /* an AC element whose code and value bits are DGX_JD_FAST_AC or fewer, at once */
+            h->fast = (int16_t *)dgx_jd_alloc(jd, (1u << DGX_JD_FAST_AC) * sizeof(int16_t));
+            if (!h->fast) return DGX_JDR_MEM1;
+            for (unsigned i = 0; i < 1u << DGX_JD_FAST_AC; i++) {
+                h->fast[i] = 0;
+                for (unsigned l = 1; l <= DGX_JD_FAST_AC; l++) {
+                    const int32_t c = (int32_t)(i >> (DGX_JD_FAST_AC - l));
+                    if (c > h->maxcode[l]) continue;
+                    const int32_t at = c + h->valofs[l];
+                    if (at < 0 || (size_t)at >= np) break; /* a spoiled table */
+                    const unsigned rs = val[at], size = rs & 15u;
+                    if (size && l + size <= DGX_JD_FAST_AC) {
+                        int            v  = (int)((i >> (DGX_JD_FAST_AC - l - size)) & ((1u << size) - 1u));
+                        const unsigned bc = 1u << (size - 1);
+                        if (!(v & (int)bc)) v -= (int)(bc << 1) - 1;
+                        if (v >= -128 && v <= 127) h->fast[i] = (int16_t)(v * 256 + (int)((rs >> 4) << 4) + (int)(l + size));
+                    }
+                    break;
+                }
+            }
+        }
         jd->huff[num & 1][cls] = h;
     }
     return DGX_JDR_OK;
@@ -187,6 +261,12 @@ static int dgx_jd_more(dgx_jdec_t *jd, dgx_jd_bits_t *b)
 static inline __attribute__((always_inline)) int dgx_jd_fill(dgx_jdec_t *jd, dgx_jd_bits_t *b, unsigned need)
 {
     while (b->n < need) {
+        /* two bytes at once where neither is 0xFF, the stuffing or a marker; the word has room for them */
+        if (b->left >= 2 && b->n <= 16 && b->p[0] != 0xFF && b->p[1] != 0xFF && !jd->marker) {
+            b->w = b->w << 16 | (uint32_t)b->p[0] << 8 | b->p[1], b->n += 16;
+            b->p += 2, b->left -= 2;
+            continue;
+        }
         unsigned d = 0xFF;
         if (!jd->marker) {
             if (!b->left && !dgx_jd_more(jd, b)) return 0;
@@ -208,7 +288,14 @@ static inline __attribute__((always_inline)) int dgx_jd_fill(dgx_jdec_t *jd, dgx
 static inline __attribute__((always_inline)) int dgx_jd_huff(dgx_jdec_t *jd, dgx_jd_bits_t *b, const dgx_jd_huff_t *h)
 {
     if (b->n < 16 && !dgx_jd_fill(jd, b, 16)) return 0 - (int)DGX_JDR_INP;
-    for (unsigned l = 1; l <= 16; l++) {
+    /* a short code at once */
+    const unsigned e = h->look[(b->w >> (b->n - DGX_JD_LOOK)) & ((1u << DGX_JD_LOOK) - 1u)];
+    if (e) {
+        b->n -= e >> 8;
+        b->w &= (1u << b->n) - 1u;
+        return (int)(e & 0xFFu);
+    }
+    for (unsigned l = DGX_JD_LOOK + 1; l <= 16; l++) {
         const int32_t code = (int32_t)(b->w >> (b->n - l));
         if (code <= h->maxcode[l]) {
             b->n -= l;
@@ -227,6 +314,37 @@ static inline __attribute__((always_inline)) int dgx_jd_take(dgx_jdec_t *jd, dgx
     const int v = (int)(b->w >> b->n);
     b->w &= (1u << b->n) - 1u;
     return v;
+}
+
+/*
+ * The next AC element: the run of zeros before it in *run and its value in
+ * *e, 0 for a run of 16 zeros; 1, or 0 at the end of the block, or 0 - the
+ * error. A short one at once, by the fast table.
+ */
+static inline __attribute__((always_inline)) int dgx_jd_ac(dgx_jdec_t *jd, dgx_jd_bits_t *b, const dgx_jd_huff_t *h, unsigned *run, int *e)
+{
+    if (b->n < 16 && !dgx_jd_fill(jd, b, 16)) return 0 - (int)DGX_JDR_INP;
+    const int f = h->fast[(b->w >> (b->n - DGX_JD_FAST_AC)) & ((1u << DGX_JD_FAST_AC) - 1u)];
+    if (f) {
+        b->n -= (unsigned)f & 15u;
+        b->w &= (1u << b->n) - 1u;
+        *run = ((unsigned)f >> 4) & 15u;
+        *e   = f >> 8;
+        return 1;
+    }
+    const int s = dgx_jd_huff(jd, b, h);
+    if (s <= 0) return s;
+    *run = (unsigned)s >> 4;
+    *e   = 0;
+    if (s & 15) {
+        const unsigned size = (unsigned)s & 15u;
+        int            v    = dgx_jd_take(jd, b, size);
+        if (v < 0) return v;
+        const unsigned bc = 1u << (size - 1);
+        if (!(v & (int)bc)) v -= (int)(bc << 1) - 1;
+        *e = v;
+    }
+    return 1;
 }
 
 /* a restart marker: the DC values begin anew */
@@ -263,7 +381,7 @@ static dgx_jd_result_t dgx_jd_restart(dgx_jdec_t *jd, uint16_t rstn)
  * column with no AC element is that value all along: more than half of the
  * columns of a photo. A row so is rare after the columns, and not looked for.
  */
-DGX_HOT static __attribute__((noinline)) void dgx_jd_idct(int32_t *src, int16_t *dst)
+static __attribute__((noinline)) void dgx_jd_idct(int32_t *src, int16_t *dst)
 {
     const int32_t M13 = (int32_t)(1.41421 * 4096), M2 = (int32_t)(1.08239 * 4096), M4 = (int32_t)(2.61313 * 4096), M5 = (int32_t)(1.84776 * 4096);
     int32_t       v0, v1, v2, v3, v4, v5, v6, v7, t10, t11, t12, t13;
@@ -353,20 +471,36 @@ DGX_HOT static __attribute__((noinline)) void dgx_jd_idct(int32_t *src, int16_t 
     }
 }
 
-/* the blocks of an MCU; one not wanted is only read */
-DGX_HOT static __attribute__((noinline)) dgx_jd_result_t dgx_jd_mcu_load(dgx_jdec_t *jd, int want)
+/* the IDCT of a block, of R0.03, or of the vector instructions when they are there and not the exact one is asked for */
+static inline void dgx_jd_block(const dgx_jdec_t *jd, int32_t *tmp, int16_t *bp)
 {
-    int32_t        *tmp = jd->workbuf;
-    int16_t        *bp  = jd->mcubuf;
-    const unsigned  nby = (unsigned)jd->msx * jd->msy; /* Y blocks: 1, 2 or 4 */
+#if DGX_JD_PIE
+    if (DGX_JD_FAST(jd)) {
+        dgx_jd_pie_idct((int16_t *)(void *)tmp, bp, dgx_jd_pie_idct_k);
+        return;
+    }
+#endif
+    dgx_jd_idct(tmp, bp);
+}
+
+/*
+ * The blocks of an MCU; one not wanted is only read. With `list` they are
+ * only listed, as dgx_jd_mcu_t tells, and dgx_jd_mcu_finish() makes them;
+ * with `make` too the chroma blocks, or the block of a grayscale picture, are
+ * made here, into their lists.
+ */
+static __attribute__((noinline)) dgx_jd_result_t dgx_jd_mcu_load(dgx_jdec_t *jd, int want, int16_t *bp, uint8_t *list, int make)
+{
+    const unsigned  nby  = (unsigned)jd->msx * jd->msy; /* Y blocks: 1, 2 or 4 */
+    const int       fast = DGX_JD_FAST(jd);
     dgx_jd_bits_t   b   = {jd->wreg, jd->dbit, jd->dptr, jd->dctr};
     dgx_jd_result_t rc  = DGX_JDR_OK;
 
     for (unsigned blk = 0; blk < nby + 2; blk++, bp += 64) {
         const unsigned cmp = blk < nby ? 0 : blk - nby + 1; /* Y, Cb, Cr */
         if (cmp && jd->ncomp != 3) {
-            /* gray: no chroma */
-            if (want)
+            /* gray: no chroma; blocks of 128, which add nothing, for the pictures made smaller, which read them */
+            if (want && !list && jd->scale)
                 for (unsigned i = 0; i < 64; i++) bp[i] = 128;
             continue;
         }
@@ -392,61 +526,89 @@ DGX_HOT static __attribute__((noinline)) dgx_jd_result_t dgx_jd_mcu_load(dgx_jde
         }
         if (!want) {
             for (unsigned z = 1; z < 64; z++) {
-                const int s = dgx_jd_huff(jd, &b, ac);
+                unsigned  run = 0;
+                int       e   = 0;
+                const int s = dgx_jd_ac(jd, &b, ac, &run, &e);
                 if (!s) break;
                 if (s < 0) {
                     rc = (dgx_jd_result_t)(0 - s);
                     goto out;
                 }
-                z += (unsigned)s >> 4;
+                z += run;
                 if (z >= 64) {
                     rc = DGX_JDR_FMT1;
                     goto out;
                 }
-                if (s & 15) {
-                    const int e = dgx_jd_take(jd, &b, (unsigned)s & 15);
-                    if (e < 0) {
-                        rc = (dgx_jd_result_t)(0 - e);
-                        goto out;
-                    }
-                }
             }
             continue;
         }
+        uint8_t *const region = list ? list + blk * DGX_JD_LIST_BLOCK : NULL;
+        if (region && !(make && (cmp || jd->ncomp == 1))) {
+            /* only listed: the DC, how many coefficients, the place of each in the block and its value */
+            uint8_t *head = region, *at = region + DGX_JD_LIST_AT;
+            int16_t *val  = (int16_t *)(void *)(region + DGX_JD_LIST_VALUES);
+            unsigned n    = 0, z = 1;
+            head[0] = (uint8_t)d, head[1] = (uint8_t)((unsigned)d >> 8);
+            do {
+                unsigned  run = 0;
+                int       e   = 0;
+                const int s = dgx_jd_ac(jd, &b, ac, &run, &e);
+                if (!s) break;
+                if (s < 0) {
+                    rc = (dgx_jd_result_t)(0 - s);
+                    goto out;
+                }
+                z += run;
+                if (z >= 64) {
+                    rc = DGX_JDR_FMT1;
+                    goto out;
+                }
+                if (e) at[n] = dgx_jd_zig[z], val[n++] = (int16_t)e;
+            } while (++z < 64);
+            head[2] = (uint8_t)(n | (z == 1 ? 0x80u : 0u));
+            continue;
+        }
+        /* made here: into the list of the block, 16 bytes on, marked */
+        int16_t *const out = region ? (int16_t *)(void *)(region + 16) : bp;
+        if (region) region[2] = 0xFF;
         const int32_t *dqf = jd->qttbl[jd->qtid[cmp]];
-        tmp[0]             = d * dqf[0] >> 8;
-        memset(&tmp[1], 0, 63 * sizeof(int32_t));
+        int32_t       *tmp = jd->workbuf;
+        int16_t       *t16 = (int16_t *)(void *)jd->workbuf;
+        const int32_t  dc0 = d * dqf[0] >> 8;
+        if (fast) {
+            memset(t16, 0, 64 * sizeof(int16_t));
+            t16[0] = (int16_t)(dc0 >> 3);
+        } else {
+            memset(tmp, 0, 64 * sizeof(int32_t));
+            tmp[0] = dc0;
+        }
         unsigned z = 1;
         do {
-            const int s = dgx_jd_huff(jd, &b, ac);
+            unsigned  run = 0;
+            int       e   = 0;
+            const int s = dgx_jd_ac(jd, &b, ac, &run, &e);
             if (!s) break;
             if (s < 0) {
                 rc = (dgx_jd_result_t)(0 - s);
                 goto out;
             }
-            z += (unsigned)s >> 4;
+            z += run;
             if (z >= 64) {
                 rc = DGX_JDR_FMT1;
                 goto out;
             }
-            if ((bc = (unsigned)s & 15) != 0) {
-                int e = dgx_jd_take(jd, &b, bc);
-                if (e < 0) {
-                    rc = (dgx_jd_result_t)(0 - e);
-                    goto out;
-                }
-                bc = 1u << (bc - 1);
-                if (!(e & (int)bc)) e -= (int)(bc << 1) - 1;
+            if (e) {
                 const unsigned i = dgx_jd_zig[z];
-                tmp[i]           = e * dqf[i] >> 8;
+                if (fast) t16[(i & 7u) << 3 | i >> 3] = (int16_t)((e * dqf[i] >> 8) >> 3);
+                else tmp[i] = e * dqf[i] >> 8;
             }
         } while (++z < 64);
         if (z == 1 || jd->scale == 3) {
             /* no AC element, or only the DC is wanted */
-            const int16_t v = (int16_t)((*tmp / 256) + 128);
-            for (unsigned i = 0; i < 64; i++) bp[i] = v;
+            const int16_t v = (int16_t)((dc0 / 256) + 128);
+            for (unsigned i = 0; i < 64; i++) out[i] = v;
         } else {
-            dgx_jd_idct(tmp, bp);
+            dgx_jd_block(jd, tmp, out);
         }
     }
 out:
@@ -483,15 +645,21 @@ static inline __attribute__((always_inline)) uint8_t *dgx_jd_rgb(uint8_t *o, int
 }
 
 /* what the chroma samples of rows first..last of the chroma blocks give red, take from green and give blue, as R0.03 reckons it */
-static inline __attribute__((always_inline)) void dgx_jd_chroma(const dgx_jdec_t *jd, int16_t add[3][64], unsigned first, unsigned last)
+static inline __attribute__((always_inline)) void dgx_jd_chroma(const dgx_jdec_t *jd, const int16_t *mcu, int16_t add[3][64], unsigned first,
+                                                               unsigned last)
 {
-    const int16_t *cb = jd->mcubuf + jd->msx * jd->msy * 64;
+    const int16_t *cb = mcu + jd->msx * jd->msy * 64;
+#if DGX_JD_PIE
+    /* the blocks and the room lie on 16 bytes */
+    dgx_jd_pie_chroma(cb + first * 8, add[0] + first * 8, last - first + 1, dgx_jd_pie_chroma_k);
+#else
     for (unsigned i = first * 8; i < (last + 1) * 8; i++) {
         const int b = cb[i] - 128, r = cb[i + 64] - 128;
         add[0][i]   = (int16_t)(((int)(1.402 * DGX_JD_CV) * r) / DGX_JD_CV);
         add[1][i]   = (int16_t)(((int)(0.344 * DGX_JD_CV) * b + (int)(0.714 * DGX_JD_CV) * r) / DGX_JD_CV);
         add[2][i]   = (int16_t)(((int)(1.772 * DGX_JD_CV) * b) / DGX_JD_CV);
     }
+#endif
 }
 
 /*
@@ -500,14 +668,28 @@ static inline __attribute__((always_inline)) void dgx_jd_chroma(const dgx_jdec_t
  * of the rows that are put; then each pixel takes it, a Y block of 8 pixels
  * at a time.
  */
-static inline __attribute__((always_inline)) void dgx_jd_put1(const dgx_jdec_t *jd, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1, int fmt)
+static inline __attribute__((always_inline)) void dgx_jd_put1(const dgx_jdec_t *jd, const int16_t *mcu, uint8_t *to, size_t pitch, unsigned lx0,
+                                                             unsigned lx1, unsigned ly0, unsigned ly1, int fmt)
 {
     const unsigned msx = jd->msx, hs = msx == 2, vs = jd->msy == 2;
-    int16_t        add[3][64]; /* red, green taken, blue; by the chroma sample, where two pixels or more share it */
+    /* red, green taken, blue; by the chroma sample, where two pixels or more share it */
+    int16_t add[3][64] __attribute__((aligned(16)));
+#if DGX_JD_PIE
+    /* whole rows of an MCU of one block, 4:4:4 or gray, the same way */
+    if (fmt == DGX_JD_565 && msx == 1 && lx0 == 0 && lx1 == 7) {
+        const int16_t *a = NULL;
+        if (jd->ncomp != 1) {
+            dgx_jd_chroma(jd, mcu, add, ly0, ly1);
+            a = add[0] + ly0 * 8;
+        }
+        dgx_jd_pie565_rows8(to, pitch, mcu + ly0 * 8, a, ly1 - ly0 + 1, dgx_jd_pie_k);
+        return;
+    }
+#endif
     if (jd->ncomp == 1) {
         /* gray: the brightness alone */
         for (unsigned iy = ly0; iy <= ly1; iy++, to += pitch) {
-            const int16_t *yrow = jd->mcubuf + (iy >> 3) * msx * 64 + (iy & 7) * 8;
+            const int16_t *yrow = mcu + (iy >> 3) * msx * 64 + (iy & 7) * 8;
             uint8_t       *o    = to;
             for (unsigned ix = lx0; ix <= lx1; ix++) {
                 const int v = dgx_jd_clip(yrow[(ix >> 3) * 64 + (ix & 7)]);
@@ -516,9 +698,17 @@ static inline __attribute__((always_inline)) void dgx_jd_put1(const dgx_jdec_t *
         }
         return;
     }
-    if (hs) dgx_jd_chroma(jd, add, ly0 >> vs, ly1 >> vs);
+    if (hs) dgx_jd_chroma(jd, mcu, add, ly0 >> vs, ly1 >> vs);
+#if DGX_JD_PIE
+    /* whole rows of the MCU in 16 bits by the vector instructions, all of them at once; the blocks lie on 16 bytes */
+    if (fmt == DGX_JD_565 && hs && lx0 == 0 && lx1 == 15) {
+        dgx_jd_pie565_rows(to, pitch, mcu + (ly0 >> 3) * 128 + (ly0 & 7) * 8, add[0] + (ly0 >> vs) * 8, (ly1 - ly0 + 1) | ly0 << 8 | vs << 16,
+                           dgx_jd_pie_k);
+        return;
+    }
+#endif
     for (unsigned iy = ly0; iy <= ly1; iy++, to += pitch) {
-        const int16_t *yrow = jd->mcubuf + (iy >> 3) * msx * 64 + (iy & 7) * 8;
+        const int16_t *yrow = mcu + (iy >> 3) * msx * 64 + (iy & 7) * 8;
         const unsigned c    = (iy >> vs) * 8;
         uint8_t       *o    = to;
         for (unsigned bx = lx0 >> 3; bx <= lx1 >> 3; bx++) {
@@ -528,7 +718,7 @@ static inline __attribute__((always_inline)) void dgx_jd_put1(const dgx_jdec_t *
             unsigned       i = bx == lx0 >> 3 ? lx0 & 7 : 0, end = bx == lx1 >> 3 ? lx1 & 7 : 7;
             if (!hs) {
                 /* 4:4:4, one block across: a chroma sample to each pixel, reckoned here, not loaded thrice */
-                const int16_t *pc = jd->mcubuf + 64 + c;
+                const int16_t *pc = mcu + 64 + c;
                 for (; i <= end; i++) {
                     const int b = pc[i] - 128, r = pc[i + 64] - 128;
                     o           = dgx_jd_pixel(o, fmt, py[i], ((int)(1.402 * DGX_JD_CV) * r) / DGX_JD_CV,
@@ -548,28 +738,28 @@ static inline __attribute__((always_inline)) void dgx_jd_put1(const dgx_jdec_t *
     }
 }
 
-DGX_HOT static __attribute__((noinline)) void dgx_jd_put565(const dgx_jdec_t *jd, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
+static __attribute__((noinline)) void dgx_jd_put565(const dgx_jdec_t *jd, const int16_t *mcu, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
 {
-    dgx_jd_put1(jd, to, pitch, lx0, lx1, ly0, ly1, DGX_JD_565);
+    dgx_jd_put1(jd, mcu, to, pitch, lx0, lx1, ly0, ly1, DGX_JD_565);
 }
 
-static __attribute__((noinline)) void dgx_jd_put888(const dgx_jdec_t *jd, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
+static __attribute__((noinline)) void dgx_jd_put888(const dgx_jdec_t *jd, const int16_t *mcu, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
 {
-    dgx_jd_put1(jd, to, pitch, lx0, lx1, ly0, ly1, DGX_JD_888);
+    dgx_jd_put1(jd, mcu, to, pitch, lx0, lx1, ly0, ly1, DGX_JD_888);
 }
 
 /* smaller 2 or 4 times: the mean of the colors of a square, as R0.03 reckons it */
-static __attribute__((noinline)) void dgx_jd_put_mean(const dgx_jdec_t *jd, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
+static __attribute__((noinline)) void dgx_jd_put_mean(const dgx_jdec_t *jd, const int16_t *mcu, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
 {
     const unsigned msx = jd->msx, hs = msx == 2, vs = jd->msy == 2, sc = jd->scale, w = 1u << sc;
-    int16_t        add[3][64];
-    dgx_jd_chroma(jd, add, (ly0 << sc) >> vs, (((ly1 + 1) << sc) - 1) >> vs);
+    int16_t        add[3][64] __attribute__((aligned(16)));
+    dgx_jd_chroma(jd, mcu, add, (ly0 << sc) >> vs, (((ly1 + 1) << sc) - 1) >> vs);
     for (unsigned oy = ly0; oy <= ly1; oy++, to += pitch) {
         uint8_t *o = to;
         for (unsigned ox = lx0; ox <= lx1; ox++) {
             unsigned r = 0, g = 0, b = 0;
             for (unsigned sy = oy << sc; sy < (oy + 1) << sc; sy++) {
-                const int16_t *yrow = jd->mcubuf + (sy >> 3) * msx * 64 + (sy & 7) * 8;
+                const int16_t *yrow = mcu + (sy >> 3) * msx * 64 + (sy & 7) * 8;
                 const unsigned c    = (sy >> vs) * 8;
                 for (unsigned sx = ox << sc; sx < (ox << sc) + w; sx++) {
                     const unsigned k  = c + (sx >> hs);
@@ -585,39 +775,90 @@ static __attribute__((noinline)) void dgx_jd_put_mean(const dgx_jdec_t *jd, uint
 }
 
 /* smaller 8 times: the DC of each Y block, the chroma of the MCU */
-static __attribute__((noinline)) void dgx_jd_put_dc(const dgx_jdec_t *jd, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
+static __attribute__((noinline)) void dgx_jd_put_dc(const dgx_jdec_t *jd, const int16_t *mcu, uint8_t *to, size_t pitch, unsigned lx0, unsigned lx1, unsigned ly0, unsigned ly1)
 {
     const unsigned msx = jd->msx;
-    const int16_t *pc  = jd->mcubuf + msx * jd->msy * 64;
+    const int16_t *pc  = mcu + msx * jd->msy * 64;
     const int      cb = pc[0] - 128, cr = pc[64] - 128;
     for (unsigned iy = ly0; iy <= ly1; iy++, to += pitch) {
         uint8_t *o = to;
         for (unsigned ix = lx0; ix <= lx1; ix++) {
-            const int yy = jd->mcubuf[(iy * msx + ix) * 64];
+            const int yy = mcu[(iy * msx + ix) * 64];
             o            = dgx_jd_pixel(o, jd->format, yy, (int)(1.402 * DGX_JD_CV) * cr / DGX_JD_CV,
                                         ((int)(0.344 * DGX_JD_CV) * cb + (int)(0.714 * DGX_JD_CV) * cr) / DGX_JD_CV, (int)(1.772 * DGX_JD_CV) * cb / DGX_JD_CV);
         }
     }
 }
 
-/* the part `v` of the MCU whose left top output pixel is at (ox, oy) */
-DGX_HOT static dgx_jd_result_t dgx_jd_mcu_output(dgx_jdec_t *jd, dgx_jd_place_t place, dgx_jd_done_t done, const dgx_jd_rect_t *v, unsigned ox, unsigned oy)
+/* the blocks of what the loading half has listed, as dgx_jd_mcu_load() makes them */
+static void dgx_jd_mcu_finish(const dgx_jdec_t *jd, dgx_jd_mcu_t *m)
 {
+    const unsigned nby  = (unsigned)jd->msx * jd->msy;
+    const int      fast = DGX_JD_FAST(jd);
+    int16_t       *bp   = m->blocks;
+    int32_t        tmp[64] __attribute__((aligned(16)));
+    int16_t       *t16 = (int16_t *)(void *)tmp;
+    for (unsigned blk = 0; blk < nby + 2; blk++, bp += 64) {
+        const unsigned cmp = blk < nby ? 0 : blk - nby + 1;
+        if (cmp && jd->ncomp != 3) {
+            if (jd->scale)
+                for (unsigned i = 0; i < 64; i++) bp[i] = 128;
+            continue;
+        }
+        const uint8_t *p = m->list + blk * DGX_JD_LIST_BLOCK;
+        if (p[2] == 0xFF) {
+            /* the loading half has made it */
+            memcpy(bp, p + 16, 64 * sizeof(int16_t));
+            continue;
+        }
+        const int      d   = (int16_t)(p[0] | p[1] << 8);
+        const unsigned n   = p[2] & 0x7Fu;
+        const int32_t *dqf = jd->qttbl[jd->qtid[cmp]];
+        const int32_t  dc0 = d * dqf[0] >> 8;
+        if ((p[2] & 0x80u) || jd->scale == 3) {
+            const int16_t v = (int16_t)((dc0 / 256) + 128);
+            for (unsigned i = 0; i < 64; i++) bp[i] = v;
+            continue;
+        }
+        if (fast) {
+            memset(t16, 0, 64 * sizeof(int16_t));
+            t16[0] = (int16_t)(dc0 >> 3);
+        } else {
+            memset(tmp, 0, 64 * sizeof(int32_t));
+            tmp[0] = dc0;
+        }
+        const uint8_t *at  = p + DGX_JD_LIST_AT;
+        const int16_t *val = (const int16_t *)(const void *)(p + DGX_JD_LIST_VALUES);
+        if (fast) {
+            for (unsigned k = 0; k < n; k++) {
+                const unsigned i = at[k];
+                t16[(i & 7u) << 3 | i >> 3] = (int16_t)((val[k] * dqf[i] >> 8) >> 3);
+            }
+        } else {
+            for (unsigned k = 0; k < n; k++) tmp[at[k]] = val[k] * dqf[at[k]] >> 8;
+        }
+        dgx_jd_block(jd, tmp, bp);
+    }
+}
+
+dgx_jd_result_t dgx_jd_mcu_put(dgx_jdec_t *jd, dgx_jd_place_t place, dgx_jd_done_t done, dgx_jd_mcu_t *m)
+{
+    if (m->list) dgx_jd_mcu_finish(jd, m);
     size_t   pitch = 0;
-    uint8_t *to    = place(jd, v, &pitch);
+    uint8_t *to    = place(jd, &m->v, &pitch);
     if (!to) return DGX_JDR_INTR;
-    const unsigned lx0 = v->left - ox, lx1 = v->right - ox, ly0 = v->top - oy, ly1 = v->bottom - oy;
+    const unsigned lx0 = m->v.left - m->ox, lx1 = m->v.right - m->ox, ly0 = m->v.top - m->oy, ly1 = m->v.bottom - m->oy;
     if (!jd->scale) {
         if (jd->format == DGX_JD_565)
-            dgx_jd_put565(jd, to, pitch, lx0, lx1, ly0, ly1);
+            dgx_jd_put565(jd, m->blocks, to, pitch, lx0, lx1, ly0, ly1);
         else
-            dgx_jd_put888(jd, to, pitch, lx0, lx1, ly0, ly1);
+            dgx_jd_put888(jd, m->blocks, to, pitch, lx0, lx1, ly0, ly1);
     } else if (jd->scale == 3) {
-        dgx_jd_put_dc(jd, to, pitch, lx0, lx1, ly0, ly1);
+        dgx_jd_put_dc(jd, m->blocks, to, pitch, lx0, lx1, ly0, ly1);
     } else {
-        dgx_jd_put_mean(jd, to, pitch, lx0, lx1, ly0, ly1);
+        dgx_jd_put_mean(jd, m->blocks, to, pitch, lx0, lx1, ly0, ly1);
     }
-    return done(jd, v) ? DGX_JDR_OK : DGX_JDR_INTR;
+    return done(jd, &m->v) ? DGX_JDR_OK : DGX_JDR_INTR;
 }
 
 /* ---- the calls ---- */
@@ -724,10 +965,14 @@ dgx_jd_result_t dgx_jd_prepare(dgx_jdec_t *jd, size_t (*infunc)(dgx_jdec_t *, ui
             }
             n = (unsigned)jd->msy * jd->msx;
             if (!n) return DGX_JDR_FMT1; /* no SOF0 */
-            jd->workbuf = (int32_t *)dgx_jd_alloc(jd, 64 * sizeof(int32_t));
-            if (!jd->workbuf) return DGX_JDR_MEM1;
-            jd->mcubuf = (int16_t *)dgx_jd_alloc(jd, (n + 2) * 64 * sizeof(int16_t));
-            if (!jd->mcubuf) return DGX_JDR_MEM1;
+            /* on 16 bytes as well */
+            uint8_t *work = (uint8_t *)dgx_jd_alloc(jd, 64 * sizeof(int32_t) + 15u);
+            if (!work) return DGX_JDR_MEM1;
+            jd->workbuf = (int32_t *)(void *)(work + (-(uintptr_t)work & 15u));
+            /* on 16 bytes, which vector instructions load at once */
+            uint8_t *blocks = (uint8_t *)dgx_jd_alloc(jd, (n + 2) * 64 * sizeof(int16_t) + 15u);
+            if (!blocks) return DGX_JDR_MEM1;
+            jd->mcubuf = (int16_t *)(void *)(blocks + (-(uintptr_t)blocks & 15u));
             /* the reads that follow are aligned to the input buffer in the stream */
             if ((ofs %= DGX_JD_SZBUF) != 0) jd->dctr = jd->infunc(jd, seg + ofs, (size_t)(DGX_JD_SZBUF - ofs));
             jd->dptr = seg + ofs;
@@ -754,7 +999,8 @@ dgx_jd_result_t dgx_jd_prepare(dgx_jdec_t *jd, size_t (*infunc)(dgx_jdec_t *, ui
     }
 }
 
-DGX_HOT dgx_jd_result_t dgx_jd_decomp(dgx_jdec_t *jd, dgx_jd_place_t place, dgx_jd_done_t done, uint8_t scale)
+dgx_jd_result_t dgx_jd_decomp_load(dgx_jdec_t *jd, uint8_t scale, dgx_jd_mcu_t *(*take)(void *ctx),
+                                           void (*loaded)(void *ctx, dgx_jd_mcu_t *mcu), void *ctx)
 {
     if (scale > 3) return DGX_JDR_PAR;
     jd->scale         = scale;
@@ -776,15 +1022,49 @@ DGX_HOT dgx_jd_result_t dgx_jd_decomp(dgx_jdec_t *jd, dgx_jd_place_t place, dgx_
             }
             const int ox = (int)(x >> scale), rx = (int)((x + mx <= jd->width ? mx : jd->width - x) >> scale);
             const int l = ox > wl ? ox : wl, r = ox + rx - 1 < wr ? ox + rx - 1 : wr;
-            const int want = rx > 0 && ry > 0 && l <= r && t <= bt;
-            dgx_jd_result_t rc = dgx_jd_mcu_load(jd, want);
-            if (rc != DGX_JDR_OK) return rc;
-            if (want) {
-                const dgx_jd_rect_t v = {(uint16_t)l, (uint16_t)r, (uint16_t)t, (uint16_t)bt};
-                rc                    = dgx_jd_mcu_output(jd, place, done, &v, (unsigned)ox, (unsigned)oy);
+            if (rx <= 0 || ry <= 0 || l > r || t > bt) {
+                /* only read: the decoder's own blocks, which nothing else reads */
+                const dgx_jd_result_t rc = dgx_jd_mcu_load(jd, 0, jd->mcubuf, NULL, 0);
                 if (rc != DGX_JDR_OK) return rc;
+                continue;
             }
+            dgx_jd_mcu_t *m = take(ctx);
+            if (!m) return DGX_JDR_INTR;
+            /* listed, the blocks are those of the putting half, which makes them */
+            const dgx_jd_result_t rc = dgx_jd_mcu_load(jd, 1, m->list ? jd->mcubuf : m->blocks, m->list, m->make);
+            if (rc != DGX_JDR_OK) return rc;
+            m->v  = (dgx_jd_rect_t){(uint16_t)l, (uint16_t)r, (uint16_t)t, (uint16_t)bt};
+            m->ox = (uint16_t)ox, m->oy = (uint16_t)oy;
+            loaded(ctx, m);
         }
     }
     return DGX_JDR_OK;
+}
+
+/* the decoding on one processor: every MCU is put as soon as it is loaded, from the decoder's own blocks */
+typedef struct {
+    dgx_jdec_t     *jd;
+    dgx_jd_place_t  place;
+    dgx_jd_done_t   done;
+    dgx_jd_mcu_t    one;
+    dgx_jd_result_t rc;
+} dgx_jd_now_t;
+
+static dgx_jd_mcu_t *dgx_jd_now_take(void *ctx)
+{
+    dgx_jd_now_t *n = (dgx_jd_now_t *)ctx;
+    return n->rc == DGX_JDR_OK ? &n->one : NULL;
+}
+
+static void dgx_jd_now_loaded(void *ctx, dgx_jd_mcu_t *m)
+{
+    dgx_jd_now_t *n = (dgx_jd_now_t *)ctx;
+    n->rc           = dgx_jd_mcu_put(n->jd, n->place, n->done, m);
+}
+
+dgx_jd_result_t dgx_jd_decomp(dgx_jdec_t *jd, dgx_jd_place_t place, dgx_jd_done_t done, uint8_t scale)
+{
+    dgx_jd_now_t          n  = {.jd = jd, .place = place, .done = done, .one = {.blocks = jd->mcubuf}, .rc = DGX_JDR_OK};
+    const dgx_jd_result_t rc = dgx_jd_decomp_load(jd, scale, dgx_jd_now_take, dgx_jd_now_loaded, &n);
+    return n.rc != DGX_JDR_OK ? n.rc : rc;
 }

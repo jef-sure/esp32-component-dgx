@@ -11,6 +11,7 @@
  * never read past their end.
  */
 
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -147,7 +148,99 @@ static int own_done(dgx_jdec_t *d, const dgx_jd_rect_t *r)
     return o->blocks != o->stop_at;
 }
 
-/* the pixels of the original R0.03 to the bit, of the whole picture and of any part of it; the memory it takes */
+/*
+ * dgx_jd_decomp() in its two halves, the loading one in a thread of its own,
+ * as two processors do it, and a ring of 1 to 3 MCUs between them.
+ */
+typedef struct {
+    dgx_jdec_t     *d;
+    uint8_t         shift;
+    unsigned        n; /* MCUs in the ring */
+    dgx_jd_mcu_t    mcu[3];
+    int16_t         blocks[3][6 * 64];
+    uint8_t         list[3][6 * DGX_JD_LIST_BLOCK] __attribute__((aligned(16)));
+    int16_t         putting[6 * 64]; /* the blocks the putting half makes of a list */
+    unsigned        loaded, put;
+    int             stop, finished;
+    dgx_jd_result_t rc;
+    pthread_mutex_t m;
+    pthread_cond_t  c;
+} two_t;
+
+static dgx_jd_mcu_t *two_take(void *ctx)
+{
+    two_t *t = ctx;
+    pthread_mutex_lock(&t->m);
+    while (t->loaded - t->put == t->n && !t->stop) pthread_cond_wait(&t->c, &t->m);
+    dgx_jd_mcu_t *m = t->stop ? NULL : &t->mcu[t->loaded % t->n];
+    /* the chroma made by the loading half now and then, as the ring of DGX does when the putting half is behind */
+    if (m) m->make = t->loaded % 3 == 1;
+    pthread_mutex_unlock(&t->m);
+    return m;
+}
+
+static void two_loaded(void *ctx, dgx_jd_mcu_t *m)
+{
+    two_t *t = ctx;
+    pthread_mutex_lock(&t->m);
+    CHECK(m == &t->mcu[t->loaded % t->n]);
+    ++t->loaded;
+    pthread_cond_broadcast(&t->c);
+    pthread_mutex_unlock(&t->m);
+}
+
+static void *two_loader(void *arg)
+{
+    two_t                *t  = arg;
+    const dgx_jd_result_t rc = dgx_jd_decomp_load(t->d, t->shift, two_take, two_loaded, t);
+    pthread_mutex_lock(&t->m);
+    t->rc = rc, t->finished = 1;
+    pthread_cond_broadcast(&t->c);
+    pthread_mutex_unlock(&t->m);
+    return NULL;
+}
+
+/* with `later` the loading half only lists, the putting half makes the blocks */
+static dgx_jd_result_t two_decomp(dgx_jdec_t *d, dgx_jd_place_t place, dgx_jd_done_t done, uint8_t shift, unsigned n, bool later)
+{
+    static two_t t;
+    memset(&t, 0, sizeof(t));
+    t.d = d, t.shift = shift, t.n = n;
+    for (unsigned i = 0; i < n; ++i) t.mcu[i].blocks = later ? t.putting : t.blocks[i], t.mcu[i].list = later ? t.list[i] : NULL;
+    CHECK(dgx_jd_mcu_bytes(d) <= sizeof(t.blocks[0]) && dgx_jd_list_bytes(d) <= sizeof(t.list[0]));
+    pthread_mutex_init(&t.m, NULL);
+    pthread_cond_init(&t.c, NULL);
+    d->scale = shift;
+    pthread_t loader;
+    CHECK(pthread_create(&loader, NULL, two_loader, &t) == 0);
+    dgx_jd_result_t put = DGX_JDR_OK;
+    for (;;) {
+        pthread_mutex_lock(&t.m);
+        while (t.put == t.loaded && !t.finished) pthread_cond_wait(&t.c, &t.m);
+        if (t.put == t.loaded) {
+            pthread_mutex_unlock(&t.m);
+            break;
+        }
+        dgx_jd_mcu_t *m = &t.mcu[t.put % n];
+        pthread_mutex_unlock(&t.m);
+        put = dgx_jd_mcu_put(d, place, done, m);
+        pthread_mutex_lock(&t.m);
+        if (put != DGX_JDR_OK) t.stop = 1;
+        else ++t.put;
+        pthread_cond_broadcast(&t.c);
+        pthread_mutex_unlock(&t.m);
+        if (put != DGX_JDR_OK) break;
+    }
+    pthread_join(loader, NULL);
+    pthread_mutex_destroy(&t.m);
+    pthread_cond_destroy(&t.c);
+    return put != DGX_JDR_OK ? put : t.rc;
+}
+
+/*
+ * The pixels of the original R0.03 to the bit, of the whole picture and of
+ * any part of it, decoded at once or in two halves; the memory it takes.
+ */
 static void test_decoder(void)
 {
     static uint8_t out[W * H * 3] __attribute__((aligned(2)));
@@ -170,7 +263,9 @@ static void test_decoder(void)
                 d.format = (uint8_t)o.fmt, o.want = d.want;
                 memset(out, 0xA5, sizeof(out));
                 o.stop_at = round % 7 == 3 ? rnd(1, 6) : 0;
-                const dgx_jd_result_t rc = dgx_jd_decomp(&d, own_place, own_done, (uint8_t)shift);
+                const int             halves = rnd(0, 1);
+                const dgx_jd_result_t rc =
+                    halves ? two_decomp(&d, own_place, own_done, (uint8_t)shift, (unsigned)rnd(1, 3), rnd(0, 1)) : dgx_jd_decomp(&d, own_place, own_done, (uint8_t)shift);
                 if (o.stop_at && o.blocks >= o.stop_at) {
                     CHECK(rc == DGX_JDR_INTR && o.blocks == o.stop_at);
                     continue;
@@ -189,8 +284,8 @@ static void test_decoder(void)
                     }
                 CHECK(wrong == 0);
                 if (wrong) {
-                    fprintf(stderr, "%s 1/%d, %d bits, part %d-%d x %d-%d: %d wrong\n", files[f].name, 1 << shift, o.fmt * 8, d.want.left,
-                            d.want.right, d.want.top, d.want.bottom, wrong);
+                    fprintf(stderr, "%s 1/%d, %d bits, part %d-%d x %d-%d, %s: %d wrong\n", files[f].name, 1 << shift, o.fmt * 8, d.want.left,
+                            d.want.right, d.want.top, d.want.bottom, halves ? "in halves" : "at once", wrong);
                     return;
                 }
             }
@@ -365,7 +460,12 @@ static void test_draw(void)
         dgx_jpeg_t j  = {.data = files[f].data, .size = files[f].size, .reduce = (uint8_t)(rnd(0, 1) && !shift ? 0 : 1 << shift)};
         if (rnd(0, 2) == 0) j = (dgx_jpeg_t){.read = stream_read, .arg = &st, .reduce = (uint8_t)(1 << shift)};
         pieces = 0, longest = 0;
+        /* in a batch of the test's own, which keeps what the screen was told is drawn */
+        dgx_screen_batch_begin(scr);
+        scr->dirty_left = scr->dirty_top = scr->dirty_right = scr->dirty_bottom = 0;
         CHECK(dgx_jpeg_draw(scr, x, y, &j, DGX_VSCREEN_SCALE(n) | DGX_VSCREEN_ORIENTED(turn)) == ESP_OK);
+        const int dl = scr->dirty_left, dt = scr->dirty_top, dr = scr->dirty_right, db = scr->dirty_bottom;
+        dgx_screen_batch_end(scr);
         if (on_panel) {
             CHECK(on_its_way_len == 0); /* all of it has gone when the call returns: the pieces are no more */
             if (n == 1 && !turn && x >= cx && y >= cy && x + whole_w <= cx + cw && y + whole_h <= cy + ch && whole_w) {
@@ -374,14 +474,16 @@ static void test_draw(void)
             }
         }
         const int tw = (turn & 4 ? whole_h : whole_w) * n, th = (turn & 4 ? whole_w : whole_h) * n;
-        int       wrong = 0;
+        int       wrong = 0, untold = 0;
         for (int py = 0; py < PH; ++py)
             for (int px = 0; px < PW; ++px) {
                 const bool     in  = px >= x && px < x + tw && py >= y && py < y + th && px >= cx && px < cx + cw && py >= cy && py < cy + ch;
                 const uint32_t has = on_panel ? panel[px + py * PW] : dgx_get_pixel(scr, px, py);
                 wrong += has != (in ? ref_turned(scr, px - x, py - y, n, turn) : mark);
+                /* a screen in memory is told of every pixel drawn, as a display that keeps its picture there sends what it is told */
+                untold += !on_panel && has != mark && !(px >= dl && px < dr && py >= dt && py < db);
             }
-        CHECK(wrong == 0);
+        CHECK(wrong == 0 && untold == 0);
         if (wrong) {
             fprintf(stderr, "%s at %d,%d 1/%d x%d turn %d, %s: %d wrong\n", files[f].name, x, y, 1 << shift, n, turn, on_panel ? "panel" : "memory", wrong);
             break;

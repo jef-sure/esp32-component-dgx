@@ -6,8 +6,9 @@
  *
  * Every name of the colors of CSS (CSS Color Module Level 4) is here as
  * DGX_<NAME> with the value of CSS, the grays spelled both ways as CSS spells
- * them; COPPER is DGX's own. The bright green, 0,255,0, is DGX_LIME, as in
- * CSS, where green is 0,128,0. The grays from dark to light: DIMGRAY 105,
+ * them, but one: DGX_GREEN is 0,255,0, full as DGX_RED and DGX_BLUE are, the
+ * same as DGX_LIME. The green of CSS, 0,128,0, is DGX_WEBGREEN, as X11 calls
+ * it. COPPER is DGX's own. The grays from dark to light: DIMGRAY 105,
  * GRAY 128, DARKGRAY 169, SILVER 192, LIGHTGRAY 211, GAINSBORO 220: in CSS
  * darkgray is lighter than gray.
  *
@@ -27,7 +28,7 @@
 #define DGX_LIGHTGREY(rgb_func) rgb_func(211, 211, 211)
 #define DGX_DARKGREY(rgb_func) rgb_func(169, 169, 169)
 #define DGX_BLUE(rgb_func) rgb_func(0, 0, 255)
-#define DGX_GREEN(rgb_func) rgb_func(0, 128, 0)
+#define DGX_GREEN(rgb_func) rgb_func(0, 255, 0)
 #define DGX_CYAN(rgb_func) rgb_func(0, 255, 255)
 #define DGX_RED(rgb_func) rgb_func(255, 0, 0)
 #define DGX_MAGENTA(rgb_func) rgb_func(255, 0, 255)
@@ -42,6 +43,8 @@
 #define DGX_SKYBLUE(rgb_func) rgb_func(135, 206, 235)
 #define DGX_VIOLET(rgb_func) rgb_func(238, 130, 238)
 #define DGX_COPPER(rgb_func) rgb_func(184, 115, 51)
+/* the green of CSS, 0,128,0: DGX_GREEN is full */
+#define DGX_WEBGREEN(rgb_func) rgb_func(0, 128, 0)
 
 /* the other names of CSS */
 #define DGX_ALICEBLUE(rgb_func) rgb_func(240, 248, 255)

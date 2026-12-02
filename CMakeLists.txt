@@ -241,9 +241,10 @@ if(dgx_ldfragments)
 	endif()
 endif()
 
-# JPEG pictures, include/dgx_jpeg.h: by DGX's own TJpgDec, and by the faster decoders the program has. A component is
-# one of its own in the build, asked for by the program; DGX depends on none of them and takes the ones that are there,
-# under the name the component manager gives them or that of their directory. What is not called is not linked.
+# JPEG pictures, include/dgx_jpeg.h: by DGX's own TJpgDec, by the decoder of an ESP32-P4, and by esp_new_jpeg where
+# CONFIG_DGX_JPEG_ESP_NEW_JPEG asks for it. A component is one of its own in the build, asked for by the program; DGX
+# depends on none of them and takes the ones that are there, under the name the component manager gives them or that
+# of their directory. What is not called is not linked.
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	idf_build_get_property(dgx_build_components BUILD_COMPONENTS)
 	set(dgx_jpeg_srcs "src/jpeg/jpeg.c" "src/jpeg/jpeg_tjpgd.c" "src/jpeg/tjpgd.c")
@@ -251,7 +252,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 		if(dgx_jpeg_component IN_LIST dgx_build_components)
 			set(dgx_jpeg_name "")
 			if(dgx_jpeg_component MATCHES "esp_new_jpeg$")
-				set(dgx_jpeg_name "new")
+				if(CONFIG_DGX_JPEG_ESP_NEW_JPEG)
+					set(dgx_jpeg_name "new")
+				endif()
 			elseif("esp_driver_jpeg" IN_LIST dgx_priv_requires)
 				set(dgx_jpeg_name "p4")
 			endif()
@@ -263,6 +266,11 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 			endif()
 		endif()
 	endforeach()
+	# the pixels of TJpgDec by the vector instructions of an ESP32-S3
+	idf_build_get_property(dgx_jpeg_target IDF_TARGET)
+	if(dgx_jpeg_target STREQUAL "esp32s3")
+		list(APPEND dgx_jpeg_srcs "src/jpeg/tjpgd_pie.S")
+	endif()
 	list(REMOVE_DUPLICATES dgx_jpeg_srcs)
 	target_sources(${COMPONENT_LIB} PRIVATE ${dgx_jpeg_srcs})
 	# the arithmetic of a spoiled file wraps around, as the chip does it, and is not left undefined

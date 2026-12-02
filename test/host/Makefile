@@ -43,7 +43,8 @@ $(SPI_TESTS): test_spi.c
 # TJpgDec R0.03 as ChaN wrote it, the pixels DGX's own copy is held against; the copy is built as on the chip, overflows
 # of spoiled data wrapping around
 $(BUILD)/test_jpeg: CPPFLAGS += -Itjpgd
-$(BUILD)/test_jpeg: CFLAGS += -fwrapv
+$(BUILD)/test_jpeg: CFLAGS += -fwrapv -pthread
+$(BUILD)/test_jpeg: LDLIBS += -pthread
 $(BUILD)/test_jpeg: $(wildcard tjpgd/*.[ch]) $(wildcard $(ROOT)/src/jpeg/*.[ch]) test_jpeg_files.h
 
 # the rows of the soft bar of a segment against its whole box: segment.c is built into the test itself

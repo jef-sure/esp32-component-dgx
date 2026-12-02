@@ -173,12 +173,14 @@ static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left,
 {
     (void)bus;
     if (picture->smooth || picture->orientation) return false; /* those come the other way */
+    if (picture->transparent && picture->overlay) return false; /* as a DSI bus, which keys only pictures it does not make itself */
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
             /* an index through the table, or a color of 16 bits kept the high byte first */
             const uint8_t *at = picture->pixels + (picture->y + y) / picture->scale * picture->pitch +
                                 (picture->x + x) / picture->scale * (picture->bytes == 2 ? 2u : 1u);
             uint16_t color = picture->bytes == 2 ? (uint16_t)(at[0] << 8 | at[1]) : picture->lut[*at];
+            if (picture->transparent && !color) continue; /* the display keeps its pixel */
             /* mixed with what the display has, as a DSI bus mixes, before the layer; a mask puts its ink by the index */
             if (picture->under) color = (uint16_t)model_mix(16, panel[left + x + (top + y) * DW], color, 32u - picture->under);
             if (picture->unders) color = (uint16_t)model_mix(16, panel[left + x + (top + y) * DW], picture->ink, 32u - picture->unders[color & 0xffu]);

@@ -173,18 +173,33 @@
 #define DGX_DSI_ENCRYPTED_ALIGN 16u
 #endif
 
+/*
+ * bytes of a band of internal memory: a picture of indices is made into two
+ * of them on its way to the frame buffer, a turned picture is turned into
+ * one before it is mixed, a move goes through one
+ */
+#ifndef DGX_DSI_INDEXED_BAND_BYTES
+#ifdef CONFIG_DGX_DSI_INDEXED_BAND_KB
+#define DGX_DSI_INDEXED_BAND_BYTES (CONFIG_DGX_DSI_INDEXED_BAND_KB * 1024u)
+#else
+#define DGX_DSI_INDEXED_BAND_BYTES 65536u
+#endif
+#endif
+
 typedef struct _dgx_dsi_bus_t dgx_dsi_bus_t;
 /*
  * What writes behind the scan of the display, each at a speed of its own,
  * which the bus measures as it goes: the 2D DMA copying from PSRAM and from
  * internal memory, which on a JC8012P4A1C differ threefold, the accelerator
- * filling, the accelerator mixing a band into the frame buffer.
+ * filling, the accelerator mixing a band into the frame buffer, the
+ * accelerator turning a picture into it.
  */
 typedef enum {
     DGX_DSI_SCAN_COPY,
     DGX_DSI_SCAN_COPY_RAM,
     DGX_DSI_SCAN_FILL,
     DGX_DSI_SCAN_MIX,
+    DGX_DSI_SCAN_TURN,
     DGX_DSI_SCAN_KINDS,
 } dgx_dsi_scan_kind_t;
 #if DGX_DSI_DMA2D || DGX_DSI_PPA_FILL
@@ -287,6 +302,8 @@ static bool dgx_dsi_ppa_blend_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint
                                    uint32_t under);
 static bool dgx_dsi_ppa_mask_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint8_t *opacity, uint32_t x0, uint32_t y0, uint32_t columns,
                                   uint32_t rows, const uint8_t *unders, uint16_t ink);
+static bool dgx_dsi_ppa_picture(dgx_dsi_bus_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const dgx_bus_indexed_t *picture);
+static bool dgx_dsi_ppa_turned(ppa_client_handle_t client, ppa_event_data_t *event, void *user);
 #endif
 #endif
 
@@ -346,6 +363,9 @@ struct _dgx_dsi_bus_t {
 #if DGX_DSI_PPA_MIX
     /* the same accelerator mixing two colors by an amount of ink; NULL when there is none */
     ppa_client_handle_t mixer;
+    /* and turning and mirroring a picture as it copies it; NULL when there is none */
+    ppa_client_handle_t turner;
+    SemaphoreHandle_t   turn_done; /* given when it has turned one */
 #endif
 #endif
     /* pixels were put into the frame buffer past the processor: there is something to show */
@@ -842,9 +862,9 @@ static inline void dgx_dsi_fifo_look(dgx_dsi_fifo_watch_t *watch)
  * Start moving a rectangle of `width` by `rows` pixels by the 2D DMA;
  * dgx_dsi_dma_wait() waits until it is there, and nothing else may be moved
  * by the DMA of the bus before that. `from` and `to` are the first rows of
- * the rectangle in their pictures, rows of `from_stride` pixels and of the
- * width of the panel, and the rectangle starts at the columns `from_x` and
- * `to_x` of them.
+ * the rectangle in their pictures, rows of `from_stride` and `to_stride`
+ * pixels, and the rectangle starts at the columns `from_x` and `to_x` of
+ * them. Behind the scan `to` is in the frame buffer.
  *
  * The DMA reads and writes memory itself, so what the cache holds of the
  * source is brought out first, and what it holds of the place written is
@@ -854,11 +874,11 @@ static inline void dgx_dsi_fifo_look(dgx_dsi_fifo_watch_t *watch)
  * `behind_scan` makes it start when the display is not reading the rows:
  * the DMA writes faster than the display reads and stays ahead of it.
  */
-static bool dgx_dsi_dma_start(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t from_stride, uint32_t from_x, uint8_t *to, uint32_t to_x,
-                              uint32_t width, uint32_t rows, bool exchange, bool behind_scan)
+static bool dgx_dsi_dma_start_to(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t from_stride, uint32_t from_x, uint8_t *to, uint32_t to_stride,
+                                 uint32_t to_x, uint32_t width, uint32_t rows, bool exchange, bool behind_scan)
 {
     const uint32_t bytes      = bus->area.pixel_bytes;
-    const size_t   to_pitch   = (size_t)bus->area.fb_width * bytes;
+    const size_t   to_pitch   = (size_t)to_stride * bytes;
     const size_t   from_pitch = (size_t)from_stride * bytes;
     const size_t   row_bytes  = (size_t)width * bytes;
     /* memory the DMA cannot take as it lies, the processor moves */
@@ -876,7 +896,7 @@ static bool dgx_dsi_dma_start(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t 
     esp_cache_msync(to + (size_t)to_x * bytes, (size_t)(rows - 1u) * to_pitch + row_bytes,
                     ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
     dgx_dsi_dma_describe(&bus->dma_desc[0], from, from_stride, from_x, width, rows, (uint8_t)bytes);
-    dgx_dsi_dma_describe(&bus->dma_desc[1], to, bus->area.fb_width, to_x, width, rows, (uint8_t)bytes);
+    dgx_dsi_dma_describe(&bus->dma_desc[1], to, to_stride, to_x, width, rows, (uint8_t)bytes);
     esp_cache_msync(bus->dma_desc, 2u * sizeof(dma2d_descriptor_t),
                     ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
     bus->dma_exchange = exchange;
@@ -899,6 +919,13 @@ static bool dgx_dsi_dma_start(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t 
     bus->dma_bytes       = width * rows * bytes;
     bus->dma_started_us  = (uint32_t)esp_timer_get_time();
     return dma2d_enqueue(bus->dma_pool, &bus->dma_config, bus->dma_trans) == ESP_OK;
+}
+
+/* the same into the frame buffer, or into a picture as wide as the panel */
+static inline bool dgx_dsi_dma_start(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t from_stride, uint32_t from_x, uint8_t *to, uint32_t to_x,
+                                     uint32_t width, uint32_t rows, bool exchange, bool behind_scan)
+{
+    return dgx_dsi_dma_start_to(bus, from, from_stride, from_x, to, bus->area.fb_width, to_x, width, rows, exchange, behind_scan);
 }
 
 /* wait until what dgx_dsi_dma_start() has started is there */
@@ -927,6 +954,62 @@ static bool dgx_dsi_dma(dgx_dsi_bus_t *bus, const uint8_t *from, uint32_t from_s
 {
     if (!dgx_dsi_dma_start(bus, from, from_stride, from_x, to, to_x, width, rows, exchange, behind_scan)) return false;
     dgx_dsi_dma_wait(bus);
+    return true;
+}
+
+/*
+ * The rectangle `columns` by `rows` of the panel at (fx, fy) moved by the 2D
+ * DMA to (tx, ty), when it is large enough to be worth it. Where the two
+ * places do not overlap it goes in one transfer. Where they do, it goes in
+ * bands of rows through internal memory, each read out whole before it is
+ * written back, the bands taken from the side the picture moves towards: no
+ * pixel is written before it is read, and the PSRAM is read and written
+ * once as in a plain copy. Returns false when it has not been done and
+ * nothing was moved: the processor moves it then.
+ */
+static bool dgx_dsi_dma_move(dgx_dsi_bus_t *bus, uint32_t fx, uint32_t fy, uint32_t tx, uint32_t ty, uint32_t columns, uint32_t rows)
+{
+    if (rows * (columns + bus->tuning.copy_row_px) < bus->tuning.copy_from) return false;
+    const uint32_t bytes = bus->area.pixel_bytes, stride = bus->area.fb_width;
+    const size_t   pitch = (size_t)stride * bytes, row_bytes = (size_t)columns * bytes;
+    uint8_t       *fb = bus->area.fb;
+    if (fx + columns <= tx || tx + columns <= fx || fy + rows <= ty || ty + rows <= fy) {
+        if (!dgx_dsi_dma(bus, fb + (size_t)fy * pitch, stride, fx, fb + (size_t)ty * pitch, tx, columns, rows, false, bus->after_scan)) return false;
+        bus->rows_written = true;
+        return true;
+    }
+    if (!dgx_dsi_dma_takes(bus, fb + (size_t)fy * pitch, pitch, fx, columns, rows, bytes)) return false;
+    if (!dgx_dsi_dma_takes(bus, fb + (size_t)ty * pitch, pitch, tx, columns, rows, bytes)) return false;
+    uint32_t band_rows = (uint32_t)(DGX_DSI_INDEXED_BAND_BYTES / row_bytes);
+    if (!band_rows) return false;
+    if (band_rows > rows) band_rows = rows;
+    uint8_t *band = heap_caps_malloc((size_t)band_rows * row_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (!band) return false;
+    if (!dgx_dsi_dma_takes(bus, band, row_bytes, 0, columns, band_rows, bytes)) {
+        free(band);
+        return false;
+    }
+    /* moved down, the bands go from the bottom up: a band is written only over rows that have been read */
+    const bool up = ty > fy;
+    for (uint32_t i = 0, n; i < rows; i += n) {
+        n                   = rows - i < band_rows ? rows - i : band_rows;
+        const uint32_t r    = up ? rows - i - n : i;
+        bool           done = dgx_dsi_dma_start_to(bus, fb + (size_t)(fy + r) * pitch, stride, fx, band, columns, 0, columns, n, false, false);
+        if (done) {
+            dgx_dsi_dma_wait(bus);
+            done = dgx_dsi_dma(bus, band, columns, 0, fb + (size_t)(ty + r) * pitch, tx, columns, n, false, bus->after_scan);
+        }
+        if (!done) {
+            free(band);
+            if (!i) return false;
+            /* the memory was checked: only the driver of the 2D DMA refuses so, and part of the picture has moved already */
+            ESP_LOGE(TAG, "the 2D DMA stopped at row %u of %u of a move", (unsigned)i, (unsigned)rows);
+            bus->rows_written = true;
+            return true;
+        }
+    }
+    free(band);
+    bus->rows_written = true;
     return true;
 }
 
@@ -985,13 +1068,14 @@ static void dgx_dsi_dma_init(dgx_dsi_bus_t *bus)
 #define DGX_DSI_DMA_START_US 400u
 /*
  * Behind the scan, before a write of the kind has been timed: KB the 2D DMA
- * copies, the accelerator fills and the accelerator mixes in a millisecond,
+ * copies, the accelerator fills, mixes and turns in a millisecond,
  * taken lower than any measured. A write is timed from this size on.
  */
 #define DGX_DSI_SCAN_COPY_KB_A_MS     100u
 #define DGX_DSI_SCAN_COPY_RAM_KB_A_MS 200u
 #define DGX_DSI_SCAN_FILL_KB_A_MS     150u
 #define DGX_DSI_SCAN_MIX_KB_A_MS      60u
+#define DGX_DSI_SCAN_TURN_KB_A_MS     60u
 #define DGX_DSI_SCAN_TIMED_FROM       32768u
 
 /* where the scan of the display is, dgx_dsi_scan_t, and when a write behind it may start: dgx_dsi_scan_priv.h */
@@ -1604,15 +1688,6 @@ static bool dgx_dsi_write_rows(struct _dgx_bus_protocols_t *_bus, uint16_t left,
     return true;
 }
 
-/* bytes of a band a picture of indices is made into on its way to the frame buffer; there are two of them */
-#ifndef DGX_DSI_INDEXED_BAND_BYTES
-#ifdef CONFIG_DGX_DSI_INDEXED_BAND_KB
-#define DGX_DSI_INDEXED_BAND_BYTES (CONFIG_DGX_DSI_INDEXED_BAND_KB * 1024u)
-#else
-#define DGX_DSI_INDEXED_BAND_BYTES 65536u
-#endif
-#endif
-
 /*
  * Two bands of internal RAM for `rows` rows of `row_bytes` each, as large
  * as DGX_DSI_INDEXED_BAND_BYTES, else half and a quarter of it; only when
@@ -1705,8 +1780,14 @@ static bool dgx_dsi_write_indexed(struct _dgx_bus_protocols_t *_bus, uint16_t le
     if (!bus->area.fb || bus->area.pixel_bytes != 2 || bus->area.swap_rb || !picture->scale || picture->under > 32u) return false;
     /* colors of 16 bits come in squares; smoothed they go the other way; a mask is of indices */
     if (picture->bytes > 2 || (picture->bytes == 2 && (picture->smooth || picture->unders))) return false;
-    if (!picture->under && !picture->unders && (uint32_t)width * height * 2u < bus->tuning.rows_from) return false;
     if ((uint32_t)left + width > dgx_fb_area_width(&bus->area) || (uint32_t)top + height > dgx_fb_area_height(&bus->area)) return false;
+#if DGX_DSI_PPA_MIX
+    /* colors of 16 bits as they are, turned, mixed or transparent: the accelerator takes them from where they lie */
+    if (dgx_dsi_ppa_picture(bus, left, top, width, height, picture)) return true;
+#endif
+    /* the bands do not leave pixels as they were */
+    if (picture->transparent) return false;
+    if (!picture->under && !picture->unders && (uint32_t)width * height * 2u < bus->tuning.rows_from) return false;
     const uint32_t under = picture->under;
     const bool     reads = under || picture->unders; /* what the frame buffer has is mixed in */
 #if DGX_DSI_PPA_MIX
@@ -1920,6 +2001,10 @@ static void dgx_dsi_video_drop(dgx_dsi_bus_t *bus)
 #if DGX_DSI_PPA_MIX
     if (bus->mixer) ppa_unregister_client(bus->mixer);
     bus->mixer = NULL;
+    if (bus->turner) ppa_unregister_client(bus->turner);
+    bus->turner = NULL;
+    if (bus->turn_done) vSemaphoreDelete(bus->turn_done);
+    bus->turn_done = NULL;
 #endif
 #endif
     bus->panel                   = NULL;
@@ -2109,6 +2194,7 @@ dgx_bus_protocols_t *dgx_dsi_init(int bus_id, uint8_t data_lanes, uint32_t lane_
     bus->scan_mb_us[DGX_DSI_SCAN_COPY_RAM] = 1024000u / DGX_DSI_SCAN_COPY_RAM_KB_A_MS;
     bus->scan_mb_us[DGX_DSI_SCAN_FILL] = 1024000u / DGX_DSI_SCAN_FILL_KB_A_MS;
     bus->scan_mb_us[DGX_DSI_SCAN_MIX]  = 1024000u / DGX_DSI_SCAN_MIX_KB_A_MS;
+    bus->scan_mb_us[DGX_DSI_SCAN_TURN] = 1024000u / DGX_DSI_SCAN_TURN_KB_A_MS;
     {
         /* a fact about the board for whoever reads the numbers, dgx_dsi_tuning_text() */
         esp_chip_info_t chip;
@@ -2265,6 +2351,20 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
         } else {
             bus->mixer = NULL;
         }
+#if DGX_DSI_DMA2D
+        /* it turns pictures for dgx_dsi_write_indexed(), which is there with the 2D DMA */
+        const ppa_client_config_t   turner_config = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 1};
+        const ppa_event_callbacks_t turner_events = {.on_trans_done = dgx_dsi_ppa_turned};
+        if (bus->filler && color_bits == 16 && ppa_register_client(&turner_config, &bus->turner) == ESP_OK) {
+            bus->turn_done = xSemaphoreCreateBinary();
+            if (!bus->turn_done || ppa_client_register_event_callbacks(bus->turner, &turner_events) != ESP_OK) {
+                ppa_unregister_client(bus->turner);
+                if (bus->turn_done) vSemaphoreDelete(bus->turn_done);
+                bus->turner    = NULL;
+                bus->turn_done = NULL;
+            }
+        }
+#endif
 #endif
     }
 #endif
@@ -2376,6 +2476,7 @@ void dgx_dsi_counters(dgx_bus_protocols_t *_bus, dgx_dsi_counters_t *counters)
     counters->copy_ram_kb_a_ms = kb[DGX_DSI_SCAN_COPY_RAM];
     counters->fill_kb_a_ms = kb[DGX_DSI_SCAN_FILL];
     counters->mix_kb_a_ms  = kb[DGX_DSI_SCAN_MIX];
+    counters->turn_kb_a_ms = kb[DGX_DSI_SCAN_TURN];
 #if DGX_DSI_DMA2D
     if (bus->late) {
         counters->copied_bytes += bus->late->bytes;
@@ -2543,7 +2644,8 @@ static bool dgx_dsi_write_ink(struct _dgx_bus_protocols_t *_bus, uint16_t left, 
 }
 #endif /* DGX_DSI_PPA_MIX */
 
-#if DGX_DSI_PPA_MIX
+/* what follows mixes and turns for dgx_dsi_write_indexed(), which is there with the 2D DMA */
+#if DGX_DSI_PPA_MIX && DGX_DSI_DMA2D
 /* the accelerator mixes as `mix` tells, `bytes` of the frame buffer; behind the scan the time is taken */
 static bool dgx_dsi_ppa_mix_timed(dgx_dsi_bus_t *bus, const ppa_blend_oper_config_t *mix, uint32_t bytes)
 {
@@ -2554,18 +2656,21 @@ static bool dgx_dsi_ppa_mix_timed(dgx_dsi_bus_t *bus, const ppa_blend_oper_confi
 }
 
 /*
- * A band of rows of the panel mixed into the frame buffer by the
+ * A rectangle of a 16-bit picture mixed into the frame buffer by the
  * accelerator, `under` of 32 of what the frame buffer has, at the columns
- * x0.. of the rows y0..: it reads the band and the frame buffer and writes
- * the result back in one pass. It rounds in its own way, so a channel may
- * differ from the processor's mix by a step. Returns false when it has not
- * been done.
+ * x0.. of the rows y0..: it reads the picture and the frame buffer and
+ * writes the result back in one pass. The rectangle starts at (fg_x, fg_y)
+ * of the picture, which is `fg_width` pixels wide and `fg_height` high, its
+ * pixels the high byte first, as DGX keeps them, or the low one, as the
+ * frame buffer does. `keyed`: a pixel of value 0 leaves the frame buffer as
+ * it is. It rounds in its own way, so a channel may differ from the
+ * processor's mix by a step. Returns false when it has not been done.
  */
-static bool dgx_dsi_ppa_blend_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint32_t x0, uint32_t y0, uint32_t columns, uint32_t rows,
-                                   uint32_t under)
+static bool dgx_dsi_ppa_over(dgx_dsi_bus_t *bus, const uint8_t *fg, uint32_t fg_width, uint32_t fg_height, uint32_t fg_x, uint32_t fg_y,
+                             bool high_first, uint32_t x0, uint32_t y0, uint32_t columns, uint32_t rows, uint32_t under, bool keyed)
 {
     const size_t pitch = (size_t)bus->area.fb_width * 2u;
-    if (!dgx_dsi_dma_takes(bus, band, (size_t)columns * 2u, 0, columns, rows, 2u)) return false;
+    if (!dgx_dsi_dma_takes(bus, fg + (size_t)fg_y * fg_width * 2u, (size_t)fg_width * 2u, fg_x, columns, rows, 2u)) return false;
     if (!dgx_dsi_dma_takes(bus, bus->area.fb + (size_t)y0 * pitch, pitch, x0, columns, rows, 2u)) return false;
     dgx_dsi_late_shares(bus);
     if (bus->after_scan) dgx_dsi_wait_scan_outside(bus, y0, y0 + rows - 1u, DGX_DSI_SCAN_MIX, columns * rows * 2u);
@@ -2582,12 +2687,14 @@ static bool dgx_dsi_ppa_blend_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint
             .blend_cm       = PPA_BLEND_COLOR_MODE_RGB565,
         },
          .in_fg = {
-            .buffer   = band,
-            .pic_w    = columns,
-            .pic_h    = rows,
-            .block_w  = columns,
-            .block_h  = rows,
-            .blend_cm = PPA_BLEND_COLOR_MODE_RGB565,
+            .buffer         = fg,
+            .pic_w          = fg_width,
+            .pic_h          = fg_height,
+            .block_w        = columns,
+            .block_h        = rows,
+            .block_offset_x = fg_x,
+            .block_offset_y = fg_y,
+            .blend_cm       = PPA_BLEND_COLOR_MODE_RGB565,
         },
          .out = {
             .buffer         = bus->area.fb,
@@ -2598,13 +2705,97 @@ static bool dgx_dsi_ppa_blend_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint
             .block_offset_y = y0,
             .blend_cm       = PPA_BLEND_COLOR_MODE_RGB565,
         },
+         .fg_byte_swap         = high_first,
          .bg_alpha_update_mode = PPA_ALPHA_FIX_VALUE,
          .bg_alpha_fix_val     = 255,
          .fg_alpha_update_mode = PPA_ALPHA_FIX_VALUE,
          .fg_alpha_fix_val     = ((32u - under) * 255u + 16u) / 32u,
-         .mode                 = PPA_TRANS_MODE_BLOCKING,
+         /* a pixel of the picture in the range 0..0 takes that of the frame buffer */
+         .fg_ck_en = keyed,
+         .mode     = PPA_TRANS_MODE_BLOCKING,
     };
     return dgx_dsi_ppa_mix_timed(bus, &mix, columns * rows * 2u);
+}
+
+/* a band of rows of the panel, made by the processor, mixed into the frame buffer by the accelerator: see dgx_dsi_ppa_over() */
+static bool dgx_dsi_ppa_blend_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint32_t x0, uint32_t y0, uint32_t columns, uint32_t rows,
+                                   uint32_t under)
+{
+    return dgx_dsi_ppa_over(bus, band, columns, rows, 0, 0, false, x0, y0, columns, rows, under, false);
+}
+
+/*
+ * A block of a 16-bit picture kept the high byte first, turned and mirrored
+ * as `block` tells, put by the accelerator into `out`, a picture of
+ * `out_width` by `out_height` pixels in the byte order of the frame buffer:
+ * the frame buffer, or a band of rows of the panel. The block goes to the
+ * pixel (out_x, out_y) of it. The accelerator reads and writes it by
+ * squares of 16 or 32 pixels, not row after row. `behind_scan` makes it
+ * start when the display is not reading the rows. With `wait` it is there
+ * when this returns; without, bus->turn_done is given when it is, and the
+ * processor and the mixing part of the accelerator may do something else
+ * meanwhile. Returns false when it has not been started.
+ */
+static bool dgx_dsi_ppa_turn(dgx_dsi_bus_t *bus, const dgx_bus_indexed_t *picture, const dgx_fb_area_block_t *block, uint8_t *out,
+                             uint32_t out_width, uint32_t out_height, uint32_t out_x, uint32_t out_y, bool behind_scan, bool wait)
+{
+    const uint32_t columns = block->quarters ? block->h : block->w, rows = block->quarters ? block->w : block->h;
+    const size_t   out_pitch = (size_t)out_width * 2u;
+    if (!dgx_dsi_dma_takes(bus, picture->pixels + (size_t)block->v * picture->pitch, picture->pitch, block->u, block->w, block->h, 2u)) return false;
+    if (!dgx_dsi_dma_takes(bus, out + (size_t)out_y * out_pitch, out_pitch, out_x, columns, rows, 2u)) return false;
+    /*
+     * The driver forgets what the cache holds of the lines the block is
+     * written into, the pixels beside the block in them too: written out
+     * first, they are not lost.
+     */
+    uint8_t *first = out + (size_t)out_y * out_pitch + (size_t)out_x * 2u;
+    esp_cache_msync(first, (size_t)(rows - 1u) * out_pitch + (size_t)columns * 2u,
+                    ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    if (behind_scan) dgx_dsi_wait_scan_outside(bus, out_y, out_y + rows - 1u, DGX_DSI_SCAN_TURN, columns * rows * 2u);
+    const ppa_srm_oper_config_t srm = {
+        .in = {
+            .buffer         = picture->pixels,
+            .pic_w          = picture->pitch / 2u,
+            .pic_h          = picture->height,
+            .block_w        = block->w,
+            .block_h        = block->h,
+            .block_offset_x = block->u,
+            .block_offset_y = block->v,
+            .srm_cm         = PPA_SRM_COLOR_MODE_RGB565,
+        },
+        .out = {
+            .buffer         = out,
+            .buffer_size    = dgx_dsi_ppa_size(out_pitch * out_height),
+            .pic_w          = out_width,
+            .pic_h          = out_height,
+            .block_offset_x = out_x,
+            .block_offset_y = out_y,
+            .srm_cm         = PPA_SRM_COLOR_MODE_RGB565,
+        },
+        .rotation_angle = block->quarters ? PPA_SRM_ROTATION_ANGLE_90 : PPA_SRM_ROTATION_ANGLE_0,
+        .scale_x        = 1.0f,
+        .scale_y        = 1.0f,
+        .mirror_x       = block->mirror_x,
+        .mirror_y       = block->mirror_y,
+        .byte_swap      = true,
+        .mode           = PPA_TRANS_MODE_NON_BLOCKING,
+        .user_data      = bus->turn_done,
+    };
+    xSemaphoreTake(bus->turn_done, 0); /* nothing is left over from a turn that was given up */
+    const uint32_t asked_us = (uint32_t)esp_timer_get_time();
+    if (ppa_do_scale_rotate_mirror(bus->turner, &srm) != ESP_OK) return false;
+    if (!wait) return true;
+    xSemaphoreTake(bus->turn_done, portMAX_DELAY);
+    if (behind_scan) dgx_dsi_scan_timed(bus, DGX_DSI_SCAN_TURN, columns * rows * 2u, (uint32_t)esp_timer_get_time() - asked_us);
+    return true;
+}
+
+/* the accelerator has turned a picture: from its interrupt */
+static IRAM_ATTR bool dgx_dsi_ppa_turned(ppa_client_handle_t client, ppa_event_data_t *event, void *user)
+{
+    BaseType_t woken = pdFALSE;
+    xSemaphoreGiveFromISR((SemaphoreHandle_t)user, &woken);
+    return woken == pdTRUE;
 }
 
 /*
@@ -2664,7 +2855,119 @@ static bool dgx_dsi_ppa_mask_band(dgx_dsi_bus_t *bus, const uint8_t *band, uint8
     };
     return dgx_dsi_ppa_mix_timed(bus, &mix, columns * rows * 2u);
 }
-#endif /* DGX_DSI_PPA_MIX */
+
+/* rows of the panel a write behind the scan is cut into: a band of indices as large, whole squares of the accelerator */
+static uint32_t dgx_dsi_ppa_band_rows(uint32_t columns)
+{
+    uint32_t rows = DGX_DSI_INDEXED_BAND_BYTES / (columns * 2u);
+    if (rows > 32u) rows &= ~31u;
+    return rows ? rows : 1u;
+}
+
+/*
+ * A 16-bit picture, not made larger, put by the accelerator straight from
+ * the memory it lies in, where the processor would otherwise carry every
+ * pixel: turned or mirrored on the panel, by the screen or by the transfer;
+ * mixed with what the frame buffer has; transparent. Turned and mixed, it is
+ * turned into a band of internal memory first and mixed from there. Behind
+ * the scan it goes in bands of rows, for the accelerator turns by squares
+ * and would write the whole height of the rectangle at once. Returns false
+ * when it has not been done and nothing was written: the bus does it
+ * another way then.
+ */
+static bool dgx_dsi_ppa_picture(dgx_dsi_bus_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const dgx_bus_indexed_t *picture)
+{
+    if (picture->bytes != 2 || picture->scale != 1 || picture->smooth || picture->overlay || picture->unders) return false;
+    /* what the frame buffer has is read: the picture is mixed with it, or leaves some of it */
+    const bool reads  = picture->under || picture->transparent;
+    const bool turned = bus->turned || picture->orientation;
+    if (reads ? !bus->mixer || (picture->under && picture->exact) : !turned) return false;
+    /* the accelerator turns by squares, which flash encryption of the PSRAM does not let it */
+    if (turned && (!bus->turner || bus->encrypted)) return false;
+    /* a small one costs more to ask for than to carry: as for rows of memory; transparent, 32 by 32 is worth it */
+    if (!reads && (uint32_t)width * height * 2u < bus->tuning.rows_from) return false;
+    if (picture->transparent && !picture->under && (uint32_t)width * height < 1024u) return false;
+    uint16_t x0, y0, x1, y1;
+    dgx_fb_area_to_panel(&bus->area, left, left + width - 1, top, top + height - 1, &x0, &y0, &x1, &y1);
+    const uint32_t      columns = (uint32_t)x1 - x0 + 1u, rows = (uint32_t)y1 - y0 + 1u;
+    const size_t        pitch   = (size_t)bus->area.fb_width * 2u;
+    dgx_fb_area_block_t whole;
+    dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, 0, (uint16_t)rows, &whole);
+    /* the memory has to be what the accelerator reaches, all of it, before anything is written */
+    if (!dgx_dsi_dma_takes(bus, picture->pixels + (size_t)whole.v * picture->pitch, picture->pitch, whole.u, whole.w, whole.h, 2u)) return false;
+    if (!dgx_dsi_dma_takes(bus, bus->area.fb + (size_t)y0 * pitch, pitch, x0, columns, rows, 2u)) return false;
+    uint32_t band_rows = bus->after_scan ? dgx_dsi_ppa_band_rows(columns) : rows;
+    /*
+     * Turned and mixed: two bands, so that the next one is turned while this
+     * one is mixed; with room for only one, the two take turns.
+     */
+    uint8_t *band[2] = {NULL, NULL};
+    uint32_t bands   = 0;
+    if (turned && reads) {
+        band_rows = dgx_dsi_ppa_band_rows(columns);
+        if (band_rows > rows) band_rows = rows;
+        /* the accelerator writes into them whole lines of the cache */
+        const size_t band_bytes = dgx_dsi_ppa_size((size_t)band_rows * columns * 2u);
+        for (; bands < (band_rows < rows ? 2u : 1u); ++bands) {
+            band[bands] = heap_caps_aligned_alloc(DGX_DSI_CACHE_LINE, band_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+            if (!band[bands]) break;
+        }
+        if (!bands) return false;
+    }
+    if (bus->frames == 2) {
+        dgx_dsi_draw_ready(bus);
+        if (dgx_dsi_late_busy(bus)) dgx_dsi_late_clear(bus, x0, y0, x1, y1);
+        /* every pixel of the rectangle is written: of its tiles only what lies outside it is brought up to date; read, the inside too */
+        dgx_dsi_tiles_ready(bus, left, left + width - 1, top, top + height - 1, !reads, true);
+    }
+    dgx_dsi_late_shares(bus);
+    dgx_fb_area_block_t block;
+    bool                done = true, turning = false;
+    if (bands) {
+        dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, 0, (uint16_t)band_rows, &block);
+        done = turning = dgx_dsi_ppa_turn(bus, picture, &block, band[0], columns, band_rows, 0, 0, false, false);
+    }
+    for (uint32_t r = 0, k = 0, n; r < rows && done; r += n, k ^= bands - 1u) {
+        n = rows - r < band_rows ? rows - r : band_rows;
+        if (!reads) {
+            dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, (uint16_t)r, (uint16_t)n, &block);
+            done = dgx_dsi_ppa_turn(bus, picture, &block, bus->area.fb, bus->area.fb_width, bus->area.fb_height, x0, y0 + r, bus->after_scan, true);
+        } else if (!bands) {
+            dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, (uint16_t)r, (uint16_t)n, &block);
+            done = dgx_dsi_ppa_over(bus, picture->pixels, picture->pitch / 2u, picture->height, block.u, block.v, true, x0, y0 + r, columns, n,
+                                    picture->under, picture->transparent);
+        } else {
+            /* this band is turned; the next one is turned into the other band while this one is mixed */
+            xSemaphoreTake(bus->turn_done, portMAX_DELAY);
+            turning                    = false;
+            const uint32_t next        = r + n, next_n = rows - next < band_rows ? rows - next : band_rows;
+            uint8_t       *next_band   = band[k ^ (bands - 1u)];
+            const bool     turn_next   = next < rows;
+            if (turn_next && bands == 2u) {
+                dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, (uint16_t)next, (uint16_t)next_n, &block);
+                done = turning = dgx_dsi_ppa_turn(bus, picture, &block, next_band, columns, next_n, 0, 0, false, false);
+            }
+            done = dgx_dsi_ppa_over(bus, band[k], columns, n, 0, 0, false, x0, y0 + r, columns, n, picture->under, picture->transparent) && done;
+            if (done && turn_next && bands == 1u) {
+                dgx_fb_area_picture_block(&bus->area, left, top, width, height, picture, (uint16_t)next, (uint16_t)next_n, &block);
+                done = turning = dgx_dsi_ppa_turn(bus, picture, &block, next_band, columns, next_n, 0, 0, false, false);
+            }
+        }
+        if (!done && (r || bands)) {
+            /* the memory was checked: only the driver of the accelerator refuses so, and part of the picture may be there already */
+            ESP_LOGE(TAG, "the accelerator stopped at row %u of %u of a picture", (unsigned)r, (unsigned)rows);
+            done = true;
+            break;
+        }
+    }
+    /* nothing is freed under the accelerator */
+    if (turning) xSemaphoreTake(bus->turn_done, portMAX_DELAY);
+    free(band[0]);
+    free(band[1]);
+    if (done) bus->rows_written = true;
+    return done;
+}
+#endif /* DGX_DSI_PPA_MIX && DGX_DSI_DMA2D */
 
 /*
  * Fill a rectangle of the screen, which lies inside it, by the accelerator.
@@ -3440,6 +3743,14 @@ static bool dgx_dsi_move(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint1
         }
         dgx_dsi_tiles_ready(bus, x0, x1, y0, y1, false, true);
     }
+#if DGX_DSI_DMA2D
+    if (bus->dma_pool) {
+        uint16_t fx, fy, tx, ty, x1, y1;
+        dgx_fb_area_to_panel(&bus->area, left, left + width - 1, top, top + height - 1, &fx, &fy, &x1, &y1);
+        dgx_fb_area_to_panel(&bus->area, to_left, to_left + width - 1, to_top, to_top + height - 1, &tx, &ty, &x1, &y1);
+        if (dgx_dsi_dma_move(bus, fx, fy, tx, ty, (uint32_t)x1 - tx + 1u, (uint32_t)y1 - ty + 1u)) return true;
+    }
+#endif
     dgx_fb_area_move(&bus->area, left, top, width, height, to_left, to_top);
     dgx_dsi_written(bus);
     return true;

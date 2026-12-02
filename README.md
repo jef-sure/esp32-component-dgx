@@ -76,14 +76,14 @@ which: [Chips](#chips).
 Add it to a project:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.12.14"
+idf.py add-dependency "jef-sure/dgx^0.12.15"
 ```
 
 or put it into `main/idf_component.yml` yourself:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.12.14"
+  jef-sure/dgx: "^0.12.15"
 ```
 
 Then enable the drivers you need in `menuconfig`, under the **DGX** menu. A
@@ -1628,8 +1628,8 @@ libraries: [docs/benchmarks-en.md](https://github.com/jef-sure/esp32-component-d
   aligned and read in place, or read from a file system or the network;
   icons and pictures drawn with soft edges; animations of GIF files.
 - JPEG pictures drawn on any screen by DGX's own decoder, by blocks with no
-  picture in memory, or by a faster one the program has: on an ESP32-S3
-  esp_new_jpeg, on an ESP32-P4 its hardware.
+  picture in memory, on two processors where the chip has them and by the
+  vector instructions of an ESP32-S3; on an ESP32-P4 by its hardware.
 - Snapshots of a screen taken off the device over its console, made into
   `.dgxi` files and PNG pictures on the computer by `tools/dgx_snapshot.py`.
 - Color tables for 8-bit virtual screens: from a palette, a ramp between two

@@ -17,7 +17,6 @@
 #include "esp_log.h"
 
 #include "../dgx_clip_priv.h"
-#include "../dgx_hot_priv.h"
 #include "../vscreen/dgx_halves_priv.h"
 #include "../vscreen/dgx_overlay_priv.h"
 #include "dgx_jpeg_priv.h"
@@ -145,6 +144,21 @@ void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height, bool parts)
                 s->y + pb < dgx_clip_bottom(dst) && !dgx_overlay_over(dst, s->x + pl, s->y + pt, s->x + pr, s->y + pb);
 }
 
+uint8_t *dgx_jpeg_memory(const dgx_jpeg_sink_t *s, size_t *pitch)
+{
+    dgx_screen_t *dst = s->dst;
+    if (s->flags || dst->color_bits != 16 || !dgx_vscreen_is_linear(dst)) return NULL;
+    if (dst->screen_subtype != DgxVirtualScreen && dst->screen_subtype != DgxVirtualBackScreen) return NULL;
+    if (s->vl > s->vr || s->vt > s->vb || dgx_overlay_over(dst, s->x + s->vl, s->y + s->vt, s->x + s->vr, s->y + s->vb)) return NULL;
+    *pitch = (size_t)dst->width * 2u;
+    return ((dgx_vscreen_t *)dst)->v_array;
+}
+
+void dgx_jpeg_memory_written(dgx_jpeg_sink_t *s)
+{
+    dgx_screen_touch(s->dst, s->x + s->vl, s->x + s->vr, s->y + s->vt, s->y + s->vb);
+}
+
 uint8_t *dgx_jpeg_piece(const dgx_jpeg_sink_t *s, size_t bytes)
 {
     /* 16: what the vector instructions of esp_new_jpeg ask of where they write */
@@ -174,8 +188,7 @@ static inline void dgx_jpeg_rgb(const uint8_t *p, int kind, uint8_t *r, uint8_t 
 }
 
 /* a piece that does not go straight to the bus: through a virtual screen of its depth */
-static __attribute__((noinline)) esp_err_t dgx_jpeg_put_screen(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch,
-                                                               int kind)
+static esp_err_t dgx_jpeg_put_screen(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind)
 {
     dgx_screen_t *dst = s->dst;
     /* the corner of the piece in the picture made larger and turned */
@@ -217,8 +230,8 @@ static __attribute__((noinline)) esp_err_t dgx_jpeg_put_screen(dgx_jpeg_sink_t *
     return ESP_OK;
 }
 
-/* the one way of a piece that is taken for every piece of a picture on a display: kept short, among the hot code */
-DGX_HOT esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind)
+/* a piece of the picture: straight to the bus where it can, through a virtual screen elsewhere */
+esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind)
 {
     dgx_screen_t *dst = s->dst;
     if (w <= 0 || h <= 0) return ESP_OK;
@@ -233,7 +246,7 @@ DGX_HOT esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int
 
 /* ---- the call ---- */
 
-/* the decoders the program has, the fastest first, then TJpgDec of DGX; that one alone where its colors are asked for */
+/* the decoder of the chip, esp_new_jpeg where it is asked for, then TJpgDec of DGX; that one alone where its colors are asked for */
 static esp_err_t dgx_jpeg_decode(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, dgx_jpeg_sink_t *s)
 {
     esp_err_t rc = ESP_ERR_NOT_FOUND;

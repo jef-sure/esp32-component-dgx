@@ -967,7 +967,7 @@ program takes the difference over a second.
 | `copy_waits`, `copy_wait_us` | how many times drawing waited for such a piece and how many microseconds in all |
 | `copy_kb_a_ms` | not a counter: the speed of the 2D DMA copy in KB/ms as the bus measured it, behind the scan the copy from PSRAM. 0 until measured |
 | `scan_late` | behind the scan: writes by the 2D DMA or the PPA that had no moment to stay ahead of the scan, as tall as the screen or too slow, and were started when the scan left their rows |
-| `copy_ram_kb_a_ms`, `fill_kb_a_ms`, `mix_kb_a_ms` | not counters: behind the scan, the speeds the bus measured for copies from internal memory, fills and mixing by the PPA. 0 until measured |
+| `copy_ram_kb_a_ms`, `fill_kb_a_ms`, `mix_kb_a_ms`, `turn_kb_a_ms` | not counters: behind the scan, the speeds the bus measured for copies from internal memory, fills, mixing by the PPA and pictures the PPA turns. 0 until measured |
 
 All counters are 32-bit and wrap. Bytes written by the processor, the DMA
 and the PPA are not counted.
@@ -1881,9 +1881,9 @@ them through a window.
 
 A put offers the rows only at the picture's own size, not turned, with no
 overlay layer over it, no transparency and no `DGX_VSCREEN_ALPHA`; a 16-bit
-picture scaled, turned, under a layer or mixed goes by `write_indexed` as
-colours of 16 bits, see below, and a smoothed or transparent one through a
-window. The DSI bus takes the rows when all of this holds:
+picture scaled, turned, under a layer, mixed or transparent goes by
+`write_indexed` as colours of 16 bits, see below, and a smoothed one through
+a window. The DSI bus takes the rows when all of this holds:
 
 - the pixels are of 16 or 24 bits, and the panel does not take red and blue
   the other way round;
@@ -2167,6 +2167,84 @@ strips, see "How it changed".
 In the `hw_soft_pen_demo` example with two buffers the sending took 13.5 ms
 instead of 20.7, and the lines move at 31.2 frames a second. The accelerator
 client for blending took no internal RAM by the heap counter.
+
+### A 16-bit picture turned, mixed or transparent
+
+Before it makes bands, `write_indexed` gives a 16-bit picture at its own
+size, not smoothed and with no overlay layer over it, to the PPA where the
+picture is turned, mixed or transparent. The PPA reads it from the virtual
+screen where it lies and exchanges the two bytes of every pixel itself, so
+the processor carries no pixel.
+
+- **Turned**, the screen mirrored or rotated on the panel or the picture
+  turned by `DGX_VSCREEN_ORIENTED`: the part of the PPA that scales, rotates
+  and mirrors, `ppa_do_scale_rotate_mirror()` (SRM), writes it into the
+  frame buffer, with `byte_swap` on.
+- **Mixed** by `DGX_VSCREEN_ALPHA`, or **transparent**: the blending part,
+  `ppa_do_blend()`, the frame buffer as the background and the virtual
+  screen as the foreground with `fg_byte_swap` and a fixed alpha. For a
+  transparent picture the foreground has a colour key, the range 0..0: a
+  pixel of value 0 takes the background, as the processor leaves it.
+- **Turned and mixed**: the SRM turns a band of rows of the panel into
+  internal RAM, the blending part mixes the band into the frame buffer. The
+  two parts are separate engines, so the next band is turned while this one
+  is mixed, in a second band; a whole screen in landscape took 41 ms one
+  after the other and takes 31 so.
+
+How the SRM turns. Its header says "rotation (counter-clockwise)" and
+"mirror", not in which order. On a block of 4x2 the board showed a quarter
+turn counter-clockwise first and the mirrors on the turned block.
+`dgx_fb_area_picture_block()` works out which block of the picture the rows
+of the panel show and how it lies there: a quarter turn or none, and the
+mirrors for the rest. `test_fb_area` checks it against the model for every
+turn of the screen and of the picture.
+
+Limits:
+
+- the SRM reads and writes by squares of 16 or 32 pixels, and its driver
+  refuses buffers in PSRAM under flash encryption: there the processor makes
+  bands, as before;
+- it writes square by square, not row after row from the top: behind the
+  scan such a picture goes in bands of rows, each started as a copy is;
+- its driver drops what the cache holds of the lines it writes, the pixels
+  beside the block in them too, so the bus writes those lines out first, as
+  for a fill;
+- the PPA mixes in its own rounding, a channel one step off the processor at
+  most, as for 8-bit screens; `DGX_VSCREEN_EXACT` leaves the mix to the
+  processor. Turned or transparent, a picture is the same to the bit;
+- a transparent picture under 32x32 pixels, and a turned opaque one under
+  the `rows_from` bytes of "Measuring the board", goes as before: asking the
+  PPA costs more than the pixels.
+
+JC8012P4A1C (10"), ESP32-P4 rev 3.2 at 400 MHz, PSRAM at 250 MHz, two
+buffers, IDF 6.1; the cells hold the time of the call, after another picture
+in the same batch. "Before" is the processor making bands, or putting a
+transparent picture pixel by pixel; portrait is the panel's own orientation,
+landscape is it turned a quarter round.
+
+| What is put | Before | With the PPA |
+| --- | --- | --- |
+| The whole screen, landscape | 68.6 ms | 20.4 ms |
+| The whole screen, portrait, turned half round | 43.6 ms | 20.7 ms |
+| The whole screen mixed, portrait | 58.7 ms | 21.4 ms |
+| The whole screen mixed, landscape | 89.5 ms | 31.1 ms |
+| The whole screen transparent, portrait | 577 ms | 21.3 ms |
+| The whole screen transparent, landscape | 636 ms | 31.1 ms |
+| 320x240 turned a quarter round, portrait | 2.69 ms | 1.72 ms |
+| 320x240 mixed, landscape | 6.26 ms | 2.68 ms |
+| 320x240 transparent, landscape | 47.6 ms | 2.68 ms |
+
+A crossfade in landscape, a picture put and another mixed over it, takes 52
+ms a frame with one frame buffer, 157 before. The SRM client and its
+semaphore take 224 bytes of internal RAM.
+
+Checked on the board in all eight orientations, with one buffer, two and
+behind the scan, under IDF 6.1 and 5.5.4: 60 random puts an orientation,
+plain, turned, mixed, transparent, transparent and mixed, transparent and
+turned, mixed exactly, and moves, were done alike on the display and on a
+virtual screen, and the pixels of the rectangle and 8 around it compared
+through `dgx_get_pixel()`. None differed but the mixed ones, by one step at
+most, and nothing outside the rectangle changed.
 
 ### The catch-up copy by the DMA
 
@@ -2709,7 +2787,34 @@ A shift that is a batch of its own costs more than the memory it moves: after
 the swap the buffer being drawn into lacks the rectangle, and it receives it
 from the other before the shift. The picture could be taken from the other
 buffer straight to its new place, one pass instead of two; this is not done.
-The 2D DMA is not used for the shift.
+
+### By the 2D DMA
+
+The table above is of the processor. Now a rectangle as large as a piece of
+the catch-up copy the 2D DMA takes, by the same threshold (see "The catch-up
+copy by the DMA"), is moved by it. Where the old place and the new one do not overlap, in one transfer.
+Where they do, the DMA would read pixels it has already written over, so the
+rectangle goes in bands of rows through a band of internal RAM, 64 KB by
+default (`CONFIG_DGX_DSI_INDEXED_BAND_KB`): each band is read out whole and
+then written to its new place, and the bands are taken from the side the
+picture moves towards. The PSRAM is still read and written once, as in a
+plain copy, and the band in internal RAM costs little: the whole screen
+moves at the speed of a copy by the 2D DMA.
+
+JC8012P4A1C (10"), ESP32-P4 rev 3.2 at 400 MHz, PSRAM at 250 MHz, two
+buffers, IDF 6.1; the time of the call.
+
+| What is shifted | By rows of the frame buffer, processor | By the 2D DMA |
+| --- | --- | --- |
+| The whole screen, portrait, up by 24 rows | 24.9 ms | 14.4 ms |
+| The whole screen, landscape, up by 24 rows | 26.3 ms | 14.3 ms |
+| 320x240 up by 14 rows, portrait | 1.67 ms | 1.14 ms |
+| 320x240 left by 4 columns, portrait | 1.70 ms | 1.21 ms |
+| 320x240 diagonally by 3 and 2, portrait | 1.81 ms | 1.26 ms |
+| 320x240 up by 14 rows, landscape | 2.14 ms | 1.22 ms |
+
+In landscape the shift up is a shift along the rows of the panel, within
+each row: the band takes it as it takes any other.
 
 Checked on the board in three orientations, landscape, portrait and landscape
 turned half round: rectangles, sectors and 296 shifts in any direction, some
@@ -2824,7 +2929,7 @@ With the current code scenes 1–6 with two buffers give 42.3, 60.9, 34.8,
 ## What is not done
 
 - **Scroll.** A picture scrolled in a batch of its own moves in two passes,
-  by the catch-up copy and the shift; the 2D DMA is not used for the shift.
+  by the catch-up copy and the shift.
 - **The copy after the swap** works only through the 2D DMA. Without it, and
   with `CONFIG_DGX_DSI_PRIVATE_DMA2D` off, the hidden buffer receives
   everything at the end of the first batch of a frame. At 24 bits it is off,
@@ -2866,9 +2971,9 @@ With the current code scenes 1–6 with two buffers give 42.3, 60.9, 34.8,
   way to wait for the next frame there: a program that refreshes more often
   than the display holds itself back. The condition for writing by the
   processor is twice as strict as needed; after the DMA that changes little.
-- **A 16-bit screen on a mirrored or rotated display, and a 24-bit one
-  there,** are put by the processor: 34 ms a screen. An 8-bit screen goes by the 2D DMA there, and
-  the fill by the PPA works too.
+- **A 24-bit screen on a mirrored or rotated display** is put by the
+  processor. A 16-bit one the PPA turns there, an 8-bit one goes by the 2D
+  DMA, and the fill by the PPA works too.
 - **Revision 3.** On the JD9365 (10") the branch with `on_refresh_done` was
   checked under IDF 6.0.1 and the branch with `on_frame_buf_complete` under
   6.1. Of the timing tables only those of `write_indexed` were taken on it.

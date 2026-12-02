@@ -503,7 +503,7 @@ int main(void)
     CHECK(DGX_MAROON(dgx_rgb_to_bwr) == DGX_BWR_RED);
     CHECK(DGX_ORANGE(dgx_rgb_to_bwr) == DGX_BWR_RED);
     CHECK(DGX_NAVY(dgx_rgb_to_bwr) == DGX_BWR_BLACK);
-    CHECK(DGX_GREEN(dgx_rgb_to_bwr) == DGX_BWR_BLACK);
+    CHECK(DGX_WEBGREEN(dgx_rgb_to_bwr) == DGX_BWR_BLACK);
     CHECK(DGX_CYAN(dgx_rgb_to_bwr) == DGX_BWR_WHITE);
     CHECK(DGX_LIGHTGREY(dgx_rgb_to_bwr) == DGX_BWR_WHITE);
     CHECK(DGX_PINK(dgx_rgb_to_bwr) == DGX_BWR_WHITE);
