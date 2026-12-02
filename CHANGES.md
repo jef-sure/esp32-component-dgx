@@ -1,6 +1,15 @@
 # Changes
 
-## Unreleased
+## 0.12.14 - 2026-12-02
+
+JPEG pictures on every chip, by a decoder of DGX's own or a faster one the
+program has; a clock of their own for the set-up and the commands of SPI and
+QSPI panels, with which the CO5300 runs at 80 MHz; 16-bit virtual screens
+made larger and turned faster; the texture quad on 8-bit screens. JPEG
+pictures were drawn on a CYD by the new decoder, on the
+ESP32-S3-Touch-AMOLED-1.32 by esp_new_jpeg and on a Guition JC8012P4A1C by
+the decoder of the ESP32-P4; the clocks tried on that AMOLED, a JC4827W543
+and a JC3248W535; the quad and the larger screens timed on a CYD.
 
 New:
 
@@ -29,13 +38,13 @@ New:
   on every chip with its own copy of TJpgDec, the Tiny JPEG Decompressor of
   ChaN, R0.03, in `src/jpeg/tjpgd.c`: its pixels are those of the original to
   the bit, it takes grayscale pictures and frames of MJPEG without Huffman
-  tables, it puts only the part the clip lets through, and it is faster. Where the program has espressif/esp_new_jpeg, or
-  on an ESP32-P4 with its decoder, the faster one is used; DGX depends on
-  none. A picture of 320x240 takes 53 ms on a CYD and 5.8 KB for the time of
-  the call, shown as it is decoded, where LovyanGFX 1.2.7 takes 76 ms on the
-  same board; 22 ms on the ESP32-S3-Touch-AMOLED-1.32 with esp_new_jpeg;
-  1280x720 takes 12 ms on an ESP32-P4 into a virtual screen that has the rows
-  for it. See
+  tables, it puts only the part the clip lets through, and it is faster.
+  Where the program has espressif/esp_new_jpeg, or on an ESP32-P4 with its
+  decoder, the faster one is used; DGX depends on none. A picture of 320x240
+  takes 53 ms on a CYD and 5.8 KB for the time of the call, shown as it is
+  decoded, where LovyanGFX 1.2.7 takes 76 ms on the same board; 22 ms on the
+  ESP32-S3-Touch-AMOLED-1.32 with esp_new_jpeg; 1280x720 takes 12 ms on an
+  ESP32-P4 into a virtual screen that has the rows for it. See
   [JPEG pictures](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md#jpeg-pictures)
   and [JPEG pictures on a CYD](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#jpeg-pictures-on-a-cyd).
 - `dgx_image_need()` and `tools/dgx_images.py` take `JPEG <file>...`, read by
