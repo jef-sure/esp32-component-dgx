@@ -52,7 +52,7 @@ esp_err_t dgx_jpeg_by_p4(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, dg
     const int    kind  = head->components == 1 ? DGX_JPEG_GRAY : s->dst->color_bits == 16 ? DGX_JPEG_565 : DGX_JPEG_888;
     const size_t bytes = (size_t)aw * (size_t)ah * (size_t)kind;
     size_t       room  = bytes;
-    dgx_jpeg_sink_size(s, w, h);
+    dgx_jpeg_sink_size(s, w, h, false);
     s->direct = false; /* the picture is whole when it goes: by the halves of the bus */
     uint8_t *straight = kind == DGX_JPEG_565 && aw == w && ah == h ? dgx_p4_straight(s, w, h, bytes) : NULL, *own = NULL;
     if (!straight) {

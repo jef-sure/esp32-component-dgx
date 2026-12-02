@@ -1,21 +1,15 @@
 /*
- * JPEG pictures, src/jpeg/, with TJpgDec as the decoder, built from its
- * source in test/host/tjpgd. What dgx_jpeg_draw() puts is held against the
- * picture as TJpgDec alone gives it whole: on a virtual screen and on a
- * display behind a bus, at any place, under a clip, larger, turned, smaller,
- * in memory and read in short pieces, on screens of every depth. The bus of
- * the display sends a piece only when it has to, as DMA does: a piece written
- * over while it is on its way comes out wrong. Files cut or spoiled anywhere
- * are refused or drawn in part, never read past their end.
+ * JPEG pictures, src/jpeg/, with DGX's own TJpgDec, src/jpeg/tjpgd.c. Its
+ * pixels are held against those of TJpgDec R0.03 as ChaN wrote it, in
+ * test/host/tjpgd: the whole picture and any part of it, smaller 1 to 8
+ * times, in 24 and 16 bits. What dgx_jpeg_draw() puts is held against the
+ * same: on a virtual screen and on a display behind a bus, at any place,
+ * under a clip, larger, turned, smaller, in memory and read in short pieces,
+ * on screens of every depth. The bus of the display sends a piece only when
+ * it has to, as DMA does: a piece written over while it is on its way comes
+ * out wrong. Files cut or spoiled anywhere are refused or drawn in part,
+ * never read past their end.
  */
-#define CONFIG_JD_SZBUF     512
-#define CONFIG_JD_FORMAT    0
-#define CONFIG_JD_USE_SCALE 1
-#define CONFIG_JD_TBLCLIP   1
-#ifndef CONFIG_JD_FASTDECODE
-#define CONFIG_JD_FASTDECODE 1
-#endif
-#define DGX_JPEG_TJPGD 1
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,6 +20,7 @@
 
 #include "tjpgd/tjpgd.c"
 #undef BYTECLIP
+#include "jpeg/tjpgd.c"
 
 /* the files name their log tag TAG */
 #define TAG TAG_JPEG
@@ -57,7 +52,7 @@ static const struct {
     size_t         size;
 } files[] = {
     {"420", jpeg_420, sizeof(jpeg_420)},       {"422", jpeg_422, sizeof(jpeg_422)},                {"444", jpeg_444, sizeof(jpeg_444)},
-    {"gray", jpeg_gray, sizeof(jpeg_gray)},    {"restarts", jpeg_restarts, sizeof(jpeg_restarts)},
+    {"gray", jpeg_gray, sizeof(jpeg_gray)},    {"restarts", jpeg_restarts, sizeof(jpeg_restarts)}, {"best", jpeg_best, sizeof(jpeg_best)},
 };
 #define FILES (int)(sizeof(files) / sizeof(files[0]))
 
@@ -112,6 +107,149 @@ static uint32_t ref_turned(dgx_screen_t *scr, int u, int v, int n, int turn)
     if (turn & 1) c = whole_w * n - 1 - c;
     if (turn & 2) r = whole_h * n - 1 - r;
     return ref_color(scr, c / n, r / n);
+}
+
+/* ---- DGX's TJpgDec alone ---- */
+
+typedef struct {
+    const uint8_t *data;
+    size_t         size, at;
+    int            fmt, width; /* of the output */
+    uint8_t       *out;
+    dgx_jd_rect_t  want;
+    long           blocks;
+    int            stop_at; /* the block whose place or done stops the decoding; 0: none */
+} own_t;
+
+static size_t own_in(dgx_jdec_t *d, uint8_t *to, size_t len)
+{
+    own_t       *o = d->device;
+    const size_t n = len < o->size - o->at ? len : o->size - o->at;
+    if (to) memcpy(to, o->data + o->at, n);
+    o->at += n;
+    return n;
+}
+
+static uint8_t *own_place(dgx_jdec_t *d, const dgx_jd_rect_t *r, size_t *pitch)
+{
+    own_t *o = d->device;
+    /* only what is asked for, and inside the picture */
+    CHECK(r->left <= r->right && r->top <= r->bottom && r->left >= o->want.left && r->right <= o->want.right && r->top >= o->want.top &&
+          r->bottom <= o->want.bottom && r->right < whole_w && r->bottom < whole_h);
+    if (++o->blocks == o->stop_at && rnd(0, 1)) return NULL;
+    *pitch = (size_t)o->width * (size_t)o->fmt;
+    return o->out + ((size_t)r->top * (size_t)o->width + r->left) * (size_t)o->fmt;
+}
+
+static int own_done(dgx_jdec_t *d, const dgx_jd_rect_t *r)
+{
+    own_t *o = d->device;
+    return o->blocks != o->stop_at;
+}
+
+/* the pixels of the original R0.03 to the bit, of the whole picture and of any part of it; the memory it takes */
+static void test_decoder(void)
+{
+    static uint8_t out[W * H * 3] __attribute__((aligned(2)));
+    static uint8_t pool[DGX_TJPGD_WORK] __attribute__((aligned(8)));
+    size_t         most = 0;
+    for (int f = 0; f < FILES; ++f)
+        for (int shift = 0; shift <= 3; ++shift) {
+            reference(files[f].data, files[f].size, shift);
+            for (int round = 0; round < 60; ++round) {
+                own_t      o = {.data = files[f].data, .size = files[f].size, .fmt = rnd(0, 1) ? DGX_JD_565 : DGX_JD_888, .width = whole_w, .out = out};
+                dgx_jdec_t d;
+                CHECK(dgx_jd_prepare(&d, own_in, pool, sizeof(pool), &o) == DGX_JDR_OK);
+                if (sizeof(pool) - d.sz_pool > most) most = sizeof(pool) - d.sz_pool;
+                CHECK((d.width >> shift) == whole_w && (d.height >> shift) == whole_h);
+                if (round) {
+                    /* a part, maybe past the sides of the picture */
+                    const int l = rnd(0, whole_w + 2), t = rnd(0, whole_h + 2);
+                    d.want = (dgx_jd_rect_t){(uint16_t)l, (uint16_t)rnd(l, whole_w + 9), (uint16_t)t, (uint16_t)rnd(t, whole_h + 9)};
+                }
+                d.format = (uint8_t)o.fmt, o.want = d.want;
+                memset(out, 0xA5, sizeof(out));
+                o.stop_at = round % 7 == 3 ? rnd(1, 6) : 0;
+                const dgx_jd_result_t rc = dgx_jd_decomp(&d, own_place, own_done, (uint8_t)shift);
+                if (o.stop_at && o.blocks >= o.stop_at) {
+                    CHECK(rc == DGX_JDR_INTR && o.blocks == o.stop_at);
+                    continue;
+                }
+                CHECK(rc == DGX_JDR_OK);
+                int wrong = 0;
+                for (int y = 0; y < whole_h; ++y)
+                    for (int x = 0; x < whole_w; ++x) {
+                        const uint8_t *p = out + (y * whole_w + x) * o.fmt, *q = whole + (y * whole_w + x) * 3;
+                        if (x < d.want.left || x > d.want.right || y < d.want.top || y > d.want.bottom)
+                            wrong += p[0] != 0xA5 || p[1] != 0xA5 || (o.fmt == 3 && p[2] != 0xA5);
+                        else if (o.fmt == DGX_JD_888)
+                            wrong += memcmp(p, q, 3) != 0;
+                        else
+                            wrong += p[0] != ((q[0] & 0xF8) | q[1] >> 5) || p[1] != ((q[1] << 3 & 0xE0) | q[2] >> 3);
+                    }
+                CHECK(wrong == 0);
+                if (wrong) {
+                    fprintf(stderr, "%s 1/%d, %d bits, part %d-%d x %d-%d: %d wrong\n", files[f].name, 1 << shift, o.fmt * 8, d.want.left,
+                            d.want.right, d.want.top, d.want.bottom, wrong);
+                    return;
+                }
+            }
+        }
+    printf("TJpgDec of DGX: %u bytes of its pool taken at most\n", (unsigned)most);
+}
+
+/* without its DHT segments a picture of the standard tables, as a frame of MJPEG, is the same */
+static void test_no_tables(void)
+{
+    static uint8_t out[W * H * 3] __attribute__((aligned(2)));
+    static uint8_t pool[DGX_TJPGD_WORK] __attribute__((aligned(8)));
+    int            tried = 0;
+    /* the four standard tables, each of the 12 or 162 values its counts tell, and nothing past them */
+    size_t at = 0, tables = 0;
+    while (at < sizeof(dgx_jd_std_dht)) {
+        size_t values = 0;
+        for (int i = 1; i <= 16; ++i) values += dgx_jd_std_dht[at + i];
+        CHECK(values == (dgx_jd_std_dht[at] >> 4 ? 162u : 12u));
+        at += 17 + values, ++tables;
+    }
+    CHECK(at == sizeof(dgx_jd_std_dht) && tables == 4);
+    for (int f = 0; f < FILES; ++f) {
+        if (!strcmp(files[f].name, "best")) continue; /* tables of its own */
+        uint8_t *cut = malloc(files[f].size);
+        size_t   n   = 0;
+        for (size_t i = 0; i < files[f].size;) {
+            const uint8_t *p = files[f].data + i;
+            if (p[0] == 0xFF && p[1] == 0xC4) {
+                i += 2 + (size_t)(p[2] << 8 | p[3]);
+                continue;
+            }
+            if (p[0] == 0xFF && p[1] == 0xDA) {
+                /* the rest is the scan */
+                memcpy(cut + n, p, files[f].size - i);
+                n += files[f].size - i;
+                break;
+            }
+            cut[n++] = *p, ++i;
+        }
+        CHECK(n < files[f].size - 200); /* two tables at least, those of Y */
+        reference(files[f].data, files[f].size, 0);
+        own_t      o = {.data = cut, .size = n, .fmt = DGX_JD_888, .width = whole_w, .out = out};
+        dgx_jdec_t d;
+        CHECK(dgx_jd_prepare(&d, own_in, pool, sizeof(pool), &o) == DGX_JDR_OK);
+        o.want = d.want;
+        CHECK(dgx_jd_decomp(&d, own_place, own_done, 0) == DGX_JDR_OK);
+        CHECK(memcmp(out, whole, (size_t)(whole_w * whole_h * 3)) == 0);
+        dgx_screen_t *scr = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
+        CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = cut, .size = n}, 0) == ESP_OK);
+        int wrong = 0;
+        for (int y = 0; y < whole_h; ++y)
+            for (int x = 0; x < whole_w; ++x) wrong += dgx_get_pixel(scr, x, y) != ref_color(scr, x, y);
+        CHECK(wrong == 0);
+        dgx_screen_destroy(&scr);
+        free(cut);
+        ++tried;
+    }
+    CHECK(tried == FILES - 1);
 }
 
 /* ---- a display behind a bus that sends a piece when it has to ---- */
@@ -308,8 +446,9 @@ static void test_refused(void)
         for (int k = rnd(1, 4); k; --k) bad[rnd(0, (int)files[f].size - 1)] = (uint8_t)rnd(0, 255);
         dgx_jpeg_head_t head;
         const dgx_jpeg_t j = {.data = bad, .size = files[f].size};
-        /* only the header of DGX's own is spoiled here: TJpgDec is not what is tested */
         dgx_jpeg_head(&j, &head);
+        dgx_jpeg_draw(scr, rnd(-50, 50), rnd(-30, 30), &j, rnd(0, 1) ? 0 : DGX_VSCREEN_SCALE(2));
+        CHECK(scr->in_progress == 0);
         free(bad);
     }
     dgx_screen_destroy(&scr);
@@ -317,6 +456,8 @@ static void test_refused(void)
 
 int main(void)
 {
+    test_decoder();
+    test_no_tables();
     test_draw();
     test_depths();
     test_refused();

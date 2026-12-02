@@ -741,22 +741,21 @@ Declared in [include/dgx_jpeg.h](../include/dgx_jpeg.h):
 | `dgx_jpeg_draw(scr, x, y, &jpeg, flags)` | Draw a JPEG, its top left corner at (x, y), on a screen of any depth. `flags` as `dgx_vscreen_to_screen()` takes them: `DGX_VSCREEN_SCALE(n)`, `DGX_VSCREEN_ORIENTED(turn)`, `DGX_VSCREEN_ALPHA(a)`, `DGX_VSCREEN_EXACT`. |
 | `dgx_jpeg_size(&jpeg, &width, &height)` | Its size, from its header. |
 
-DGX has no decoder of its own and depends on none. It takes what the program
-has, and a program that has none has no `dgx_jpeg_draw()`, as the linker
-tells:
+DGX decodes a picture itself, on every chip, with its own copy of TJpgDec,
+the Tiny JPEG Decompressor of ChaN, in
+[src/jpeg/tjpgd.c](../src/jpeg/tjpgd.c). Where the program has a faster
+decoder, DGX takes it; it depends on none.
 
-```
-idf.py add-dependency "espressif/esp_jpeg"
-```
+The decoders, what each takes and the memory it takes for the time of the call:
 
 | Decoder | Takes | Memory for the time of the call |
 | --- | --- | --- |
-| `espressif/esp_jpeg`, its TJpgDec by blocks | pictures of any size, smaller 2, 4 and 8 times; grayscale not from the ROM of the chip, with `CONFIG_JD_USE_ROM` | 3.5 KB and two pieces of 1 KB |
-| `espressif/esp_new_jpeg`, fast on an ESP32-S3 | any size; by strips when both sides are divisible by 8, else the whole picture in memory | 9.5 KB and one or two strips, 10 KB each for 320 pixels of 4:2:0 |
-| the decoder of an ESP32-P4, always there from ESP-IDF 5.3 on | sides divisible by 8, not reduced | the whole picture, or none when it goes straight into a virtual screen |
+| TJpgDec of DGX, by blocks | pictures of any size, grayscale as well, frames of MJPEG without Huffman tables, smaller 2, 4 and 8 times, in memory or read piece by piece | 3.5 KB and two pieces of 1 KB |
+| `espressif/esp_new_jpeg`, fast on an ESP32-S3 | pictures in memory, any size; by strips when both sides are divisible by 8, else the whole picture in memory | 9.5 KB and one or two strips, 10 KB each for 320 pixels of 4:2:0 |
+| the decoder of an ESP32-P4, always there from ESP-IDF 5.3 on | pictures in memory, sides divisible by 8, not reduced | the whole picture, or none when it goes straight into a virtual screen |
 
 Of several the fastest that takes the picture is used: that of the chip, then
-esp_new_jpeg, then esp_jpeg. None takes a progressive picture, which is
+esp_new_jpeg, then TJpgDec. None takes a progressive picture, which is
 refused with `ESP_ERR_NOT_SUPPORTED`.
 
 ```c
@@ -779,15 +778,18 @@ A picture is made smaller by `reduce` as it is decoded, larger by
 saves memory, not time; 8 times it is decoded in less than half of it.
 
 It is drawn in a batch: a screen that shows its memory shows the picture when
-it is whole. On a 16-bit display behind a bus, as it is and inside the clip,
-the pieces go to the display while the next ones are decoded.
+it is whole. On a 16-bit display behind a bus, not made larger or turned, the
+pieces go to the display while the next ones are decoded; with esp_new_jpeg
+only a picture that lies inside the clip. TJpgDec puts only the part of the
+picture that the clip lets through: the blocks outside it are read and not
+decoded further, and the decoding stops below it.
 
-A picture of 320x240 and 1280x720, quality 85, 4:2:0, with ESP-IDF 6.1:
+A picture of 320x240 and 1280x720, quality 85, 4:2:0, with ESP-IDF 6.1, the
+CYD with 5.5.4:
 
 | Where | 320x240, drawn | 1280x720 |
 | --- | --- | --- |
-| CYD, ESP32 at 240 MHz, esp_jpeg from the ROM, to the display | 81 ms | 806 ms, decoded only |
-| the same, esp_jpeg from its source | not measured | 677 ms, decoded only |
+| CYD, ESP32 at 240 MHz, TJpgDec, to the display | 53 ms | 505 ms, a quarter as large on the display |
 | ESP32-S3-Touch-AMOLED-1.32, esp_new_jpeg, to the display at 80 MHz | 22 ms | 151 ms, decoded only, quality 80, 4:2:2 |
 | ESP32-P4 at 400 MHz, PSRAM at 200 MHz, its decoder, into a virtual screen | 6 ms | 40 ms; 12 ms straight |
 
@@ -805,8 +807,11 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
 The decoder of the ESP32-P4 turns brightness into colors as video does, 16
 for black and 235 for white, where a JPEG has 0 and 255: a picture comes out
 with more contrast, its channels 9 of 255 off on average, and its darkest and
-lightest places are black and white. With `DGX_VSCREEN_EXACT` esp_jpeg
-decodes it, if the program has it.
+lightest places are black and white. With `DGX_VSCREEN_EXACT` TJpgDec
+decodes it.
+
+The same pictures on the CYD beside LovyanGFX:
+[JPEG pictures on a CYD](benchmarks-en.md#jpeg-pictures-on-a-cyd).
 
 ### Arc gauge
 

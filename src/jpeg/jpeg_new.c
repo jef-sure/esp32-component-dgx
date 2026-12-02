@@ -47,7 +47,7 @@ esp_err_t dgx_jpeg_by_new(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, d
     if (e == JPEG_ERR_OK) e = jpeg_dec_get_process_count(dec, &count);
     esp_err_t rc = dgx_new_error(e);
     if (rc == ESP_OK) {
-        dgx_jpeg_sink_size(s, w, h);
+        dgx_jpeg_sink_size(s, w, h, false);
         if (strips) {
             piece[0] = dgx_jpeg_piece(s, (size_t)size);
             /* a second strip is decoded while the first is on its way, where there is memory for it */

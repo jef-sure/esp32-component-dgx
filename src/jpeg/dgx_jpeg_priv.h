@@ -6,8 +6,8 @@
  *      Author: Anton Petrusevich
  *
  *  What the decoders of JPEG pictures put their pixels through, one file a
- *  decoder: jpeg_tjpgd.c, jpeg_new.c, jpeg_p4.c. Each is built when the
- *  program has the decoder, DGX_JPEG_TJPGD, DGX_JPEG_NEW, DGX_JPEG_P4.
+ *  decoder: jpeg_tjpgd.c, DGX's own, always; jpeg_new.c and jpeg_p4.c when
+ *  the program has the decoder, DGX_JPEG_NEW, DGX_JPEG_P4.
  */
 
 #include <stdbool.h>
@@ -34,11 +34,16 @@ typedef struct {
     int           scale, turn;
     bool          exact;  /* the colors of the JPEG to a rounding, whatever the time */
     bool          direct; /* a window and its pixels straight to the bus */
+    int           vl, vt, vr, vb; /* the part of the picture that is seen, its sides included; vr < vl: none */
     dgx_screen_t *block;  /* the piece put last as a virtual screen of the depth of the destination */
 } dgx_jpeg_sink_t;
 
-/* the size and the place of the picture are known now: whether it goes straight to the bus is chosen */
-void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height);
+/*
+ * The size of the picture is known now: the part of it that is seen is
+ * found, and whether it goes straight to the bus is chosen. `parts`: the
+ * decoder puts only the part that is seen, otherwise the whole picture.
+ */
+void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height, bool parts);
 
 /*
  * A piece of the picture, rows one after another of `pitch` bytes. Straight
@@ -53,9 +58,7 @@ uint8_t *dgx_jpeg_piece(const dgx_jpeg_sink_t *s, size_t bytes);
 void     dgx_jpeg_piece_free(uint8_t *piece);
 
 /* each gives ESP_ERR_NOT_FOUND when the picture is none of its own, and nothing has been put then */
-#if DGX_JPEG_TJPGD
 esp_err_t dgx_jpeg_by_tjpgd(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, dgx_jpeg_sink_t *s);
-#endif
 #if DGX_JPEG_NEW
 esp_err_t dgx_jpeg_by_new(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, dgx_jpeg_sink_t *s);
 #endif

@@ -17,6 +17,7 @@
 #include "esp_log.h"
 
 #include "../dgx_clip_priv.h"
+#include "../dgx_hot_priv.h"
 #include "../vscreen/dgx_halves_priv.h"
 #include "../vscreen/dgx_overlay_priv.h"
 #include "dgx_jpeg_priv.h"
@@ -115,14 +116,33 @@ esp_err_t dgx_jpeg_size(const dgx_jpeg_t *jpeg, int *width, int *height)
 
 /* ---- the pieces ---- */
 
-void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height)
+void dgx_jpeg_sink_size(dgx_jpeg_sink_t *s, int width, int height, bool parts)
 {
     dgx_screen_t *dst = s->dst;
-    s->width  = width;
-    s->height = height;
-    s->direct = !s->flags && dst->color_bits == 16 && dgx_transfer_bus_takes(dst, 2) && dst->set_area && dst->write_area && dst->wait &&
-                s->x >= dgx_clip_left(dst) && s->y >= dgx_clip_top(dst) && s->x + width <= dgx_clip_right(dst) &&
-                s->y + height <= dgx_clip_bottom(dst) && !dgx_overlay_over(dst, s->x, s->y, s->x + width - 1, s->y + height - 1);
+    s->width          = width;
+    s->height         = height;
+    /* the part of the screen the picture covers, made larger and turned, under the clip */
+    const int n = s->scale, sw = (s->turn & 4 ? height : width) * n, sh = (s->turn & 4 ? width : height) * n;
+    const int l = s->x > dgx_clip_left(dst) ? s->x : dgx_clip_left(dst), t = s->y > dgx_clip_top(dst) ? s->y : dgx_clip_top(dst);
+    const int r = s->x + sw < dgx_clip_right(dst) ? s->x + sw : dgx_clip_right(dst), b = s->y + sh < dgx_clip_bottom(dst) ? s->y + sh : dgx_clip_bottom(dst);
+    s->vl = s->vt = 0, s->vr = s->vb = -1;
+    if (l < r && t < b) {
+        /* its corners in the picture, as the pixels of the larger one are taken */
+        int c0 = l - s->x, c1 = r - 1 - s->x, r0 = t - s->y, r1 = b - 1 - s->y;
+        if (s->turn & 4) {
+            int k = c0;
+            c0 = r0, r0 = k, k = c1, c1 = r1, r1 = k;
+        }
+        if (s->turn & 1) c0 = width * n - 1 - c0, c1 = width * n - 1 - c1;
+        if (s->turn & 2) r0 = height * n - 1 - r0, r1 = height * n - 1 - r1;
+        s->vl = (c0 < c1 ? c0 : c1) / n, s->vr = (c0 < c1 ? c1 : c0) / n;
+        s->vt = (r0 < r1 ? r0 : r1) / n, s->vb = (r0 < r1 ? r1 : r0) / n;
+    }
+    /* straight to the bus: the picture as it is, the part that is put inside the clip and under no overlay */
+    const int pl = parts ? s->vl : 0, pt = parts ? s->vt : 0, pr = parts ? s->vr : width - 1, pb = parts ? s->vb : height - 1;
+    s->direct = !s->flags && dst->color_bits == 16 && dgx_transfer_bus_takes(dst, 2) && dst->set_area && dst->write_area && dst->wait && pl <= pr &&
+                pt <= pb && s->x + pl >= dgx_clip_left(dst) && s->y + pt >= dgx_clip_top(dst) && s->x + pr < dgx_clip_right(dst) &&
+                s->y + pb < dgx_clip_bottom(dst) && !dgx_overlay_over(dst, s->x + pl, s->y + pt, s->x + pr, s->y + pb);
 }
 
 uint8_t *dgx_jpeg_piece(const dgx_jpeg_sink_t *s, size_t bytes)
@@ -153,16 +173,11 @@ static inline void dgx_jpeg_rgb(const uint8_t *p, int kind, uint8_t *r, uint8_t 
     else *r = p[0], *g = p[1], *b = p[2];
 }
 
-esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind)
+/* a piece that does not go straight to the bus: through a virtual screen of its depth */
+static __attribute__((noinline)) esp_err_t dgx_jpeg_put_screen(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch,
+                                                               int kind)
 {
     dgx_screen_t *dst = s->dst;
-    if (w <= 0 || h <= 0) return ESP_OK;
-    if (s->direct && kind == DGX_JPEG_565 && pitch == (size_t)w * 2u) {
-        dst->wait(dst); /* the piece before is out, and the window is not told ahead of it */
-        dst->set_area(dst, (uint16_t)(s->x + left), (uint16_t)(s->x + left + w - 1), (uint16_t)(s->y + top), (uint16_t)(s->y + top + h - 1));
-        dst->write_area(dst, (uint8_t *)pixels, (uint32_t)(w * h) * 16u);
-        return ESP_OK;
-    }
     /* the corner of the piece in the picture made larger and turned */
     const int  n = s->scale, wide = s->width * n, high = s->height * n;
     const int  cl = s->turn & 1 ? wide - (left + w) * n : left * n, rl = s->turn & 2 ? high - (top + h) * n : top * n;
@@ -202,24 +217,34 @@ esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, cons
     return ESP_OK;
 }
 
+/* the one way of a piece that is taken for every piece of a picture on a display: kept short, among the hot code */
+DGX_HOT esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, const uint8_t *pixels, size_t pitch, int kind)
+{
+    dgx_screen_t *dst = s->dst;
+    if (w <= 0 || h <= 0) return ESP_OK;
+    if (s->direct && kind == DGX_JPEG_565 && pitch == (size_t)w * 2u) {
+        dst->wait(dst); /* the piece before is out, and the window is not told ahead of it */
+        dst->set_area(dst, (uint16_t)(s->x + left), (uint16_t)(s->x + left + w - 1), (uint16_t)(s->y + top), (uint16_t)(s->y + top + h - 1));
+        dst->write_area(dst, (uint8_t *)pixels, (uint32_t)(w * h) * 16u);
+        return ESP_OK;
+    }
+    return dgx_jpeg_put_screen(s, left, top, w, h, pixels, pitch, kind);
+}
+
 /* ---- the call ---- */
 
-/* the decoders the program has, the fastest first; TJpgDec before them where its colors are asked for */
+/* the decoders the program has, the fastest first, then TJpgDec of DGX; that one alone where its colors are asked for */
 static esp_err_t dgx_jpeg_decode(const dgx_jpeg_t *jpeg, const dgx_jpeg_head_t *head, dgx_jpeg_sink_t *s)
 {
     esp_err_t rc = ESP_ERR_NOT_FOUND;
-#if DGX_JPEG_TJPGD
     if (s->exact) return dgx_jpeg_by_tjpgd(jpeg, head, s);
-#endif
 #if DGX_JPEG_P4
     if (rc == ESP_ERR_NOT_FOUND && jpeg->data) rc = dgx_jpeg_by_p4(jpeg, head, s);
 #endif
 #if DGX_JPEG_NEW
     if (rc == ESP_ERR_NOT_FOUND && jpeg->data) rc = dgx_jpeg_by_new(jpeg, head, s);
 #endif
-#if DGX_JPEG_TJPGD
     if (rc == ESP_ERR_NOT_FOUND) rc = dgx_jpeg_by_tjpgd(jpeg, head, s);
-#endif
     return rc;
 }
 
@@ -231,28 +256,9 @@ esp_err_t dgx_jpeg_draw(dgx_screen_t *scr, int x, int y, const dgx_jpeg_t *jpeg,
         ESP_LOGE(TAG, "a JPEG is drawn neither smoothed nor transparent");
         return ESP_ERR_INVALID_ARG;
     }
-    dgx_jpeg_t      whole = *jpeg;
-    uint8_t        *loaded = NULL;
     dgx_jpeg_head_t head = {0};
-#if !DGX_JPEG_TJPGD
-    /* the decoders the program has take whole files */
-    if (!whole.data) {
-        if (!whole.size) {
-            ESP_LOGE(TAG, "without esp_jpeg a picture that is read is loaded whole: its size is wanted");
-            return ESP_ERR_INVALID_ARG;
-        }
-        loaded = (uint8_t *)malloc(whole.size);
-        if (!loaded) {
-            ESP_LOGE(TAG, "no memory for a file of %u bytes", (unsigned)whole.size);
-            return ESP_ERR_NO_MEM;
-        }
-        dgx_jpeg_bytes_t b = {.jpeg = jpeg};
-        whole.size         = dgx_jpeg_take(&b, loaded, whole.size);
-        whole.data         = loaded;
-    }
-#endif
-    if (whole.data) rc = dgx_jpeg_head(&whole, &head);
-    if (rc == ESP_OK && whole.data && !head.baseline) {
+    if (jpeg->data) rc = dgx_jpeg_head(jpeg, &head);
+    if (rc == ESP_OK && jpeg->data && !head.baseline) {
         ESP_LOGE(TAG, "a progressive JPEG, or of more than 8 bits a sample, is decoded by none of the decoders");
         rc = ESP_ERR_NOT_SUPPORTED;
     }
@@ -263,15 +269,9 @@ esp_err_t dgx_jpeg_draw(dgx_screen_t *scr, int x, int y, const dgx_jpeg_t *jpeg,
         /* no flag left but one that changes nothing: the picture as it is */
         if (s.scale == 1 && !s.turn && !(flags & ~(0xFF00u | DGX_VSCREEN_EXACT))) s.flags = 0;
         dgx_screen_batch_begin(scr);
-        rc = dgx_jpeg_decode(&whole, &head, &s);
+        rc = dgx_jpeg_decode(jpeg, &head, &s);
         dgx_screen_destroy(&s.block);
         dgx_screen_batch_end(scr);
-        if (rc == ESP_ERR_NOT_FOUND) {
-            ESP_LOGE(TAG, "no decoder of the program takes this JPEG: %dx%d, %d components, reduced %d times", head.width, head.height,
-                     head.components, dgx_jpeg_reduce(jpeg));
-            rc = ESP_ERR_NOT_SUPPORTED;
-        }
     }
-    free(loaded);
     return rc;
 }

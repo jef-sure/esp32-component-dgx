@@ -19,6 +19,7 @@ Contents:
 - [DGX before and after, on SPI and QSPI](#dgx-before-and-after-on-spi-and-qspi)
 - [Where the code lies in flash](#where-the-code-lies-in-flash)
 - [A MIPI-DSI display](#a-mipi-dsi-display)
+- [JPEG pictures on a CYD](#jpeg-pictures-on-a-cyd)
 - [Where DGX is still slower](#where-dgx-is-still-slower)
 
 ## The test
@@ -582,6 +583,61 @@ to 6% from one round to the next in every version: 5 379 and 5 087 us with
 interrupts kept in the instruction cache, `CONFIG_DGX_DSI_LOCK_INTERRUPT_CODE`
 of 0.10.16, it is 5% slower, 5 648 and 5 293 us; since 0.11.0 that option is
 off by default in a build for revisions below 3, as for this board.
+
+## JPEG pictures on a CYD
+
+`dgx_jpeg_draw()` beside `drawJpg()` of LovyanGFX 1.2.7 on the CYD, SPI at
+40 MHz, the screen 320x240 across, each picture in its middle. The pictures
+are photos saved by Pillow at quality 85, 4:2:0 where the table says nothing
+else. Both libraries decode with TJpgDec, the Tiny JPEG Decompressor of
+ChaN: LovyanGFX with a copy of an older release changed for it, DGX with
+R0.03 changed for it in [src/jpeg/tjpgd.c](../src/jpeg/tjpgd.c). Both are
+built as [The boards](#the-boards) says.
+
+Milliseconds from the call to its return, the last pixel on the wire; each
+picture drawn over and over, the runs within 3 % of each other:
+
+| Picture | DGX | LovyanGFX |
+| --- | ---: | ---: |
+| 320x240 | 53 | 76 |
+| 320x240, 4:2:2 | 62 | 78 |
+| 320x240, 4:4:4 | 76 | 108 |
+| 320x240, grayscale | 43 | 81 |
+| 101x77 | 7.7 | 9.5 |
+| 101x77, twice as large | 22.1, turned as well | 22.8 |
+| 320x240, half as large | 55 | 70 |
+| 464x464, its middle | 77 | 168 |
+| 240x240, twice as large, its middle | 57 | 82 |
+| 1280x720, a quarter as large | 505 | 697 |
+| 1280x960, a quarter as large | 667 | 921 |
+| 1280x720, an eighth as large | 187 | 283 |
+
+For the time of the call DGX took 5.8 KB of the heap, LovyanGFX 4.4 KB.
+Through the same `dgx_jpeg_draw()` the TJpgDec of espressif/esp_jpeg drew
+the first picture in 81 ms from the ROM of the ESP32, which takes no
+grayscale picture, and in 72 ms built from its source.
+
+Of the 53 ms of DGX, reading the Huffman codes alone takes 14 ms: the
+picture drawn with one pixel of it on the screen. Into a 16-bit virtual
+screen the picture takes 49 ms. The wire alone would take 30.7 ms; it sends
+a piece while the next one is decoded. What makes the difference:
+
+- **The colors.** A pixel is written once, in the 16 bits the display
+  takes, and the chroma is reckoned once for the pixels that share it.
+  LovyanGFX's TJpgDec gives 24-bit colors, which are converted again for the
+  panel.
+- **The Huffman codes.** A code is found by the largest code of each length,
+  as libjpeg does, not by a search through every code of the table.
+- **The IDCT.** A column of a block with no AC element is skipped, and more
+  than half of the columns of a photo are so.
+- **What is not seen.** The blocks outside the screen are read and not
+  decoded further, and the decoding stops below the screen: 77 ms for the
+  middle of 464x464 against 168.
+
+Both send pieces by DMA while the next ones are decoded: DGX gathers blocks
+into pieces of about 1 KB, LovyanGFX sends each block with a window of its
+own. LovyanGFX also adds a 4x4 Bayer pattern to the brightness; DGX gives the
+pixels of TJpgDec R0.03 to the bit.
 
 ## Where DGX is still slower
 
