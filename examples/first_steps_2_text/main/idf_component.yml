@@ -4,6 +4,6 @@ dependencies:
   # the board: its display and its touch set up by its own pins and drivers, the same program on every board of jef-sure/boards
   jef-sure/boards: "^0.2.5"
   # DGX from the ESP Component Registry, as boards takes it: boards finds it by that name
-  jef-sure/dgx: "^0.12.15"
+  jef-sure/dgx: "^0.12.16"
   # the fingers on the display, which boards gives when the board has a touch panel
   jef-sure/dgx-di: ">=0.1.5,<0.3.0"

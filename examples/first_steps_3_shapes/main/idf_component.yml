@@ -4,4 +4,4 @@ dependencies:
   # the board: its display set up by its own pins and driver, the same program on every board of jef-sure/boards
   jef-sure/boards: "^0.2.5"
   # DGX from the ESP Component Registry, as boards takes it: boards finds it by that name
-  jef-sure/dgx: "^0.12.15"
+  jef-sure/dgx: "^0.12.16"

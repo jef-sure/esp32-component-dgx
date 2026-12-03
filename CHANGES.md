@@ -1,6 +1,15 @@
 # Changes
 
-## Unreleased
+## 0.12.16 - 2026-12-04
+
+First steps for one who has not used ESP-IDF: a guide and five examples on
+jef-sure/boards, each first in a window on the computer, then on a board.
+The README and the main documents in Russian, the API reference naming
+every call, checked by a test of its own. JPEG pictures decoded a sixth
+faster on both processors of an ESP32-S3, the decoder kept in IRAM, and
+drawn in the window on the computer as well. The JPEG pictures were timed on
+a JC3248W535 and an ESP32-S3-Touch-AMOLED-1.32; the first steps ran on a
+CYD and in the window.
 
 New:
 
