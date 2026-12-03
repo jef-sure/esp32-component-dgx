@@ -349,6 +349,28 @@ config DGX_JPEG_TWO_CORES
         RAM for that time. Turn it off where the other processor is to be
         left to something else, as the radio.
 
+config DGX_JPEG_IN_IRAM
+    bool "Keep DGX's JPEG decoder in IRAM"
+    depends on IDF_TARGET_ESP32S3 && DGX_JPEG_TWO_CORES
+    default y
+    help
+        The two processors of an ESP32-S3 read their code from flash through
+        one instruction cache of 16 KB. Decoding on both, they run different
+        code, the one reading the Huffman codes, the other making the blocks
+        and the pixels, and each pushes the other's lines out of the cache. A
+        picture takes a sixth longer so: 320x240 of 4:2:0 12.1 ms against 10.2
+        with the decoder in IRAM, 1280x720 150 against 128 ms, on a Guition
+        JC3248W535 into a virtual screen in PSRAM. On one processor it makes
+        no difference.
+
+        This takes 11.5 KB of internal RAM for src/jpeg/tjpgd.c, and on an
+        ESP32-S3 IRAM is taken from the heap. An instruction cache of 32 KB,
+        CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB, gives back two thirds of it for
+        16 KB and for all the code of a program.
+
+        On by default; turn it off where those 11.5 KB of the heap are
+        wanted more than the time.
+
 config DGX_JPEG_ESP_NEW_JPEG
     bool "Decode a JPEG picture by esp_new_jpeg when the program has it"
     default n

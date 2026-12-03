@@ -802,18 +802,23 @@ A picture is made smaller by `reduce` as it is decoded, larger by
 `DGX_VSCREEN_SCALE(n)`, as any virtual screen is. Reducing 2 and 4 times
 saves memory, not time; 8 times it is decoded in less than half of it.
 
-It is drawn in a batch: a screen that shows its memory shows the picture when
-it is whole. TJpgDec writes the pixels straight into the memory of a 16-bit
-virtual screen, or of a display that keeps its picture in memory, as the
-CO5300 and the AXS15231B do, when the picture goes there as it is, with no
-overlay layer over it. On an ESP32-S3 such memory in PSRAM is written faster
-with `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, which takes no more RAM: a frame
-of a camera, 320x240, in the middle of a screen of 466x466, 13.7 ms instead
-of 14.3. On a 16-bit display behind a bus, not made larger or turned, the
-pieces go to the display while the next ones are decoded; with esp_new_jpeg
-only a picture that lies inside the clip. TJpgDec puts only the part of the
-picture that the clip lets through: the blocks outside it are read and not
-decoded further, and the decoding stops below it.
+It is drawn in a batch: a screen that shows its memory shows the picture
+when it is whole. TJpgDec writes the pixels straight into the memory of a
+16-bit virtual screen, or of a display that keeps its picture in memory, as
+the CO5300 and the AXS15231B do, when the picture goes there as it is, with
+no overlay layer over it. On an ESP32-S3 such memory in PSRAM is written
+faster with `CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, which takes no more RAM: a
+frame of a camera, 320x240, in the middle of a screen of 466x466, 13.7 ms
+instead of 14.3. On both processors of an ESP32-S3 the decoder is faster
+again by a sixth in IRAM, `CONFIG_DGX_JPEG_IN_IRAM`, on by default, for 11.5
+KB of internal RAM: the two processors run different code through one
+instruction cache of 16 KB and push each other's lines out of it. The table
+below is timed with it; without it 320x240 takes 12.1 ms, 1280x720 151. On a
+16-bit display behind a bus, not made larger or turned, the pieces go to the
+display while the next ones are decoded; with esp_new_jpeg only a picture
+that lies inside the clip. TJpgDec puts only the part of the picture that
+the clip lets through: the blocks outside it are read and not decoded
+further, and the decoding stops below it.
 
 A picture of 320x240 and 1280x720, quality 85, 4:2:0, with ESP-IDF 6.1, the
 CYD and the JC3248W535 with 5.5.4:
@@ -821,9 +826,9 @@ CYD and the JC3248W535 with 5.5.4:
 | Where | 320x240, drawn | 1280x720 |
 | --- | --- | --- |
 | CYD, ESP32 at 240 MHz, TJpgDec on both processors, to the display at 40 MHz | 39 ms; 47 on one | 242 ms, a quarter as large on the display; 502 on one |
-| JC3248W535, ESP32-S3 at 240 MHz, TJpgDec on both processors, into a virtual screen in PSRAM | 12.1 ms; 16.6 on one; 18.9 with `DGX_VSCREEN_EXACT` | 151 ms; 202 on one; 231 exact; quality 80, 4:2:2 |
+| JC3248W535, ESP32-S3 at 240 MHz, TJpgDec on both processors, into a virtual screen in PSRAM | 10.2 ms; 16.6 on one; 16.1 with `DGX_VSCREEN_EXACT` | 128 ms; 202 on one; 196 exact; quality 80, 4:2:2 |
 | The same, esp_new_jpeg | 17.3 ms | 203 ms |
-| ESP32-S3-Touch-AMOLED-1.32, TJpgDec on both processors, to the display at 80 MHz | 17.8 ms | 208 ms, a quarter as large on the display |
+| ESP32-S3-Touch-AMOLED-1.32, TJpgDec on both processors, to the display at 80 MHz | 15.1 ms | 187 ms, a quarter as large on the display |
 | ESP32-S3-Touch-AMOLED-1.32, esp_new_jpeg, to the display at 80 MHz | 22 ms | 151 ms, decoded only, quality 80, 4:2:2 |
 | ESP32-P4 at 400 MHz, PSRAM at 200 MHz, its decoder, into a virtual screen | 6 ms | 40 ms; 12 ms straight |
 
@@ -1395,8 +1400,9 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_HW_FONT_IN_IRAM` | nothing | ESP32 only: the code that lays out a handwritten text is kept in IRAM, 4.1 KB |
 | `CONFIG_DGX_BEZIER_IN_IRAM` | nothing | ESP32 only: the code of the pen of Bezier curves is kept in IRAM, 10.3 KB, and 10.5 KB more for straight segments |
 | `CONFIG_DGX_JPEG_TWO_CORES` | nothing | chips of two processors: `dgx_jpeg_draw()` decodes a picture of 32 MCUs seen or more on both, by a task of its own on the other processor for the time of the call; on by default. Off leaves the other processor to something else, as the radio |
+| `CONFIG_DGX_JPEG_IN_IRAM` | nothing | ESP32-S3 with `DGX_JPEG_TWO_CORES`: the JPEG decoder is kept in IRAM, 11.5 KB of internal RAM; a picture decoded on both processors takes a sixth less time; on by default |
 
-The two `IN_IRAM` options are for a handwritten text on an ESP32. There code
+`CONFIG_DGX_HW_FONT_IN_IRAM` and `CONFIG_DGX_BEZIER_IN_IRAM` are for a handwritten text on an ESP32. There code
 and the tables of a font are read from flash through one cache of two ways,
 and the time of the same text changes from build to build with where the
 linker has put the font. With the code in IRAM it does not. Text in bitmap

@@ -206,7 +206,7 @@ endif()
 # its directory or by the component manager; so the fragment is written here.
 # - The code marked DGX_HOT, what a display behind a bus runs for every window and the shapes made of such
 #   windows, goes into flash in one piece: see src/dgx_hot_priv.h.
-# - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md.
+# - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md and DGX_JPEG_IN_IRAM in Kconfig.
 set(dgx_ldfragments "")
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	set(dgx_lf_entries "    * (dgx_hot_flash)\n")
@@ -218,6 +218,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	if(CONFIG_DGX_BEZIER_IN_IRAM)
 		string(APPEND dgx_lf_entries "    bezier (noflash_text)\n")
 		string(APPEND dgx_lf_entries "    segment (noflash_text)\n")
+	endif()
+	if(CONFIG_DGX_JPEG_IN_IRAM)
+		string(APPEND dgx_lf_entries "    tjpgd (noflash_text)\n")
 	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
 	file(WRITE "${dgx_ldfragments}" "[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")

@@ -4,8 +4,24 @@
 
 New:
 
+- **`CONFIG_DGX_JPEG_IN_IRAM`**, ESP32-S3 with `CONFIG_DGX_JPEG_TWO_CORES`:
+  DGX's JPEG decoder kept in IRAM, for 11.5 KB of internal RAM. Decoding on
+  both processors, they run different code through one instruction cache of
+  16 KB and push each other's lines out of it; in IRAM a picture takes a
+  sixth less time. On a JC3248W535 into a virtual screen in PSRAM: 320x240 of
+  4:2:0 10.2 ms instead of 12.1, of 4:4:4 16.2 instead of 19.4, 1280x720
+  128 ms instead of 150; with `DGX_VSCREEN_EXACT` 16.1 instead of 18.9 and
+  196 instead of 231. On an ESP32-S3-Touch-AMOLED-1.32, to the display at
+  80 MHz: 4:2:0 15.1 ms instead of 17.7, 4:4:4 21.1 instead of 25.0, gray
+  14.5 instead of 17.1. On by default; see "Changes a program may see".
 - **[Changes planned for DGX 1.0](docs/changes-1.0-en.md)**: what 1.0 takes
   away and changes for a program, and what stays, kept up to date.
+
+Changes a program may see:
+
+- On an ESP32-S3 with `CONFIG_DGX_JPEG_TWO_CORES` a program that draws JPEG
+  pictures has 11.5 KB less of the heap: the decoder is in IRAM.
+  `CONFIG_DGX_JPEG_IN_IRAM` off gives them back.
 
 Fixed:
 
