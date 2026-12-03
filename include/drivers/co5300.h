@@ -47,7 +47,7 @@ typedef enum dgx_co5300_resolution_t {
  *
  * @param bus        Bus returned by dgx_qspi_init().
  * @param rst        Reset GPIO, GPIO_NUM_NC for none.
- * @param color_bits 16; other depths are not supported yet.
+ * @param color_bits 16, the one depth it takes.
  * @param cbo        Color order: DgxScreenRGB on the Waveshare ESP32-S3-Touch-AMOLED-1.32.
  * @param resolution The panel (see dgx_co5300_resolution_t).
  * @return The screen, or NULL for another depth, an unknown resolution or no memory. Free with dgx_screen_destroy().

@@ -10,13 +10,14 @@ extern "C"
 #endif
 
 #define DGX_ABS(a)    ((a) < 0 ? -(a) : (a))
-#define DGX_MIN(a, b) ((a) < (b) ? a : b)
-#define DGX_MAX(a, b) ((a) < (b) ? b : a)
-#define DGX_INT_SWAP(a, b) \
-    do {                   \
-        (a) ^= (b);        \
-        (b) ^= (a);        \
-        (a) ^= (b);        \
+#define DGX_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define DGX_MAX(a, b) ((a) < (b) ? (b) : (a))
+/* through a third, so that a variable swapped with itself keeps its value */
+#define DGX_INT_SWAP(a, b)                 \
+    do {                                   \
+        __typeof__(a) dgx_int_swap_ = (a); \
+        (a) = (b);                         \
+        (b) = dgx_int_swap_;               \
     } while (0)
 
 /**

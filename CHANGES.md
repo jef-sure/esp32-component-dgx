@@ -1,5 +1,29 @@
 # Changes
 
+## Unreleased
+
+New:
+
+- **[Changes planned for DGX 1.0](docs/changes-1.0-en.md)**: what 1.0 takes
+  away and changes for a program, and what stays, kept up to date.
+
+Fixed:
+
+- `DGX_INT_SWAP` swaps through a third: a variable swapped with itself became
+  0 before. `DGX_MIN` and `DGX_MAX` put their result in parentheses.
+- `dgx_screen_destroy()` takes NULL, and a pointer to NULL, and sets the
+  pointer to NULL always, as it says.
+- Comments and messages that named old forms: the deprecation messages of
+  the dot function say `dot_func`, the member it is; and the headers of the
+  ST7789, ST7735, ST7920 and the window on the computer name the calls of
+  now.
+
+Tests:
+
+- `test_screen` gives `dgx_screen_destroy()` NULL, a pointer to NULL and a
+  screen without a destroy function of its own, swaps a variable with
+  itself, and takes an assignment as a result of `DGX_MIN` and `DGX_MAX`.
+
 ## 0.12.15 - 2026-12-03
 
 JPEG pictures decoded faster: on both processors of a chip that has two, by

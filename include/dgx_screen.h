@@ -235,14 +235,14 @@ void dgx_overlay_forget(dgx_screen_t *scr);
 
 /**
  * @brief Destroy a screen allocated by a driver or virtual-screen constructor.
- * @param _pscr In/out pointer to the screen pointer. Set to NULL on return.
+ * @param _pscr In/out pointer to the screen pointer. Set to NULL on return. NULL, or a pointer to NULL, does nothing.
  */
 static inline void dgx_screen_destroy(dgx_screen_t **_pscr)
 {
-    if (*_pscr && (*_pscr)->overlay) dgx_overlay_forget(*_pscr);
-    if (*_pscr && (*_pscr)->destroy) {
-        (*_pscr)->destroy(_pscr);
-    }
+    if (!_pscr || !*_pscr) return;
+    if ((*_pscr)->overlay) dgx_overlay_forget(*_pscr);
+    if ((*_pscr)->destroy) (*_pscr)->destroy(_pscr);
+    *_pscr = NULL;
 }
 
 /**

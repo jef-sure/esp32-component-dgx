@@ -340,7 +340,7 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_font_char_to_screen(scr, x, y, codePoint, color, orientation, scale, font, draw_func, param)` | Deprecated: the earlier form of `dgx_font_draw_char()`. |
 | `dgx_font_string_bounds(str, font, ycorner, height)` | Deprecated: the earlier form of `dgx_font_bounds()`, at scale 1: returns the width, fills the top offset and the height. |
 | `dgx_bw_bitmap_foreach_set(bmap, func, user_data)` | From [include/dgx_bitmap.h](../include/dgx_bitmap.h): iterate set pixels of a 1-bpp bitmap; zero bytes skip 8 pixels at once (LINES format). |
-| `dgx_font_<need>()` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). |
+| `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). |
 
 `orientation` is a `dgx_output_orientation_t`: `DgxOutputNormal`,
 `DgxOutputMirrorX`, `DgxOutputMirrorY`, `DgxOutputRotate180`,
@@ -1482,6 +1482,9 @@ turns most warnings into errors, leaves these warnings. DGX 1.0 takes them
 all away. test/host/test_deprecated.c uses each of them and checks its
 warning, in C and in C++.
 
+What else 1.0 changes, and what stays, is in
+[Changes planned for DGX 1.0](changes-1.0-en.md).
+
 Table 6. Deprecated names and what to use instead.
 
 | Deprecated | Use instead |
@@ -1493,7 +1496,7 @@ Table 6. Deprecated names and what to use instead.
 | `scr->wait_buffer(scr)` | `dgx_screen_wait(scr)` |
 | `bus->dispose(bus)` | `dgx_bus_dispose(&bus)` |
 | `dgx_ili9341_orientation()`, `dgx_st7789_backlight()` and the others named after a driver, `dgx_panel_orientation()` and `dgx_panel_backlight()` too; `dgx_gc9a01_display_off()`, `dgx_gc9a01_display_on()` | `dgx_screen_orientation()`, `dgx_screen_backlight()`, `dgx_screen_display()` |
-| `dgx_font_string_utf8_screen()`, `dgx_font_char_to_screen()`, `dgx_font_string_bounds()`, with their `dgx_font_draw_sym_func_t`, `dgx_font_dot_func_t` and `dgx_font_sym8_params_t` | `dgx_font_draw()`, `dgx_font_draw_char()`, `dgx_font_bounds()` with a `dgx_font_context_t`, its `dot` for a dot font |
+| `dgx_font_string_utf8_screen()`, `dgx_font_char_to_screen()`, `dgx_font_string_bounds()`, with their `dgx_font_draw_sym_func_t`, `dgx_font_dot_func_t` and `dgx_font_sym8_params_t` | `dgx_font_draw()`, `dgx_font_draw_char()`, `dgx_font_bounds()` with a `dgx_font_context_t`, its `dot_func` for a dot font |
 | `dgx_hw_draw_text()`, `dgx_hw_writing_begin()`, `dgx_hw_morph_draw()` and their `_xy` twins | `dgx_hw_draw()`, `dgx_hw_writing_begin_with()`, `dgx_hw_morph_draw_with()` with a `dgx_hw_context_t` |
 | `decodeUTF8next()`, `dgx_morph_text_length()` | `dgx_utf8_next()`, `dgx_utf8_length()` |
 | `dgx_font_make_morph_struct()`, `dgx_font_make_morph_struct_destroy()` | `dgx_font_morph_create()`, `dgx_font_morph_destroy()` |

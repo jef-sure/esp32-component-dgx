@@ -22,7 +22,7 @@ extern "C" {
  */
 typedef enum dgx_st7735_resolution_t {
     DGX_ST7735_128X160 = 1,
-    DGX_ST7735_160X128 = 2, /**< 128x160 turned by dgx_st7735_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
+    DGX_ST7735_160X128 = 2, /**< 128x160 turned by dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
     DGX_ST7735_80X160  = 3, /**< the 0.96" glass, upright */
     DGX_ST7735_160X80  = 4, /**< the 0.96" glass turned as 160x128 is */
     /* deprecated: the names of before, the same values */

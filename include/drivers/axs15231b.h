@@ -45,7 +45,7 @@ typedef enum dgx_axs15231b_resolution_t {
  * @param bus        Bus returned by dgx_qspi_init().
  * @param rst        Reset GPIO, GPIO_NUM_NC for none (the Guition JC3248W535 has none).
  * @param backlight  Backlight GPIO, high for on, GPIO_NUM_NC for none: GPIO 1 on the Guition JC3248W535.
- * @param color_bits 16; other depths are not supported yet.
+ * @param color_bits 16, the one depth it takes.
  * @param cbo        Color order: DgxScreenRGB on the Guition JC3248W535.
  * @param resolution The panel (see dgx_axs15231b_resolution_t).
  * @return The screen, or NULL for another depth, an unknown resolution or no memory. Free with dgx_screen_destroy().

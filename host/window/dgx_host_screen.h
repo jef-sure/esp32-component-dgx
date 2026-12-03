@@ -70,7 +70,7 @@ typedef struct {
  * along the rows of the glass upright, as the ILI9341 does. Each window
  * counts what its own bus sends: two displays on one SPI host of the board
  * share its wire, and their times add up there. A closed window ends the
- * program. bus->dispose_bus() of the screen's bus closes the window.
+ * program. dgx_bus_dispose(&bus) of the screen's bus closes the window.
  *
  * @param width,height The glass, upright; dgx_screen_orientation() turns the screen on it as on a board.
  * @param color_bits   16 or 18, as a panel on SPI takes them; with no_bus 24 too.

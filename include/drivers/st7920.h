@@ -22,7 +22,7 @@ extern "C" {
  * @param bus       Bus backend returned by dgx_spi_init().
  * @param rst       Reset GPIO (use GPIO_NUM_NC if the panel has no reset line).
  * @param backlight Backlight GPIO, high for on (use GPIO_NUM_NC if the module has no backlight control). It is on once the
- *                  panel is set up; dgx_st7920_backlight() turns it off and on.
+ *                  panel is set up; dgx_screen_backlight() turns it off and on.
  * @param cs        Chip-select GPIO, driven by the driver: high for a transfer (use GPIO_NUM_NC if CS is tied high).
  * @return Newly allocated screen, or NULL on failure. Free with dgx_screen_destroy().
  */

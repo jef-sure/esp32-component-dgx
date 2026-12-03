@@ -21,7 +21,7 @@ extern "C" {
 typedef enum dgx_st7789_resolution_t {
     DGX_ST7789_240X240 = 1,
     DGX_ST7789_240X320 = 2,
-    DGX_ST7789_320X240 = 3, /**< 240x320 turned by dgx_st7789_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
+    DGX_ST7789_320X240 = 3, /**< 240x320 turned by dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
     DGX_ST7789_76X284  = 4, /**< the 2.25" bar, upright */
     DGX_ST7789_284X76  = 5, /**< the 2.25" bar turned as 320x240 is */
     DGX_ST7789_135X240 = 6, /**< the 1.14" glass, upright */

@@ -38,13 +38,13 @@ struct dgx_font_sym8_params_;
 
 /* The dot function and its parameters of the calls before dgx_font_context_t; deprecated with them. */
 typedef void (*dgx_font_dot_func_t)(dgx_screen_t *_scr_dst, int x_dst, int y_dst, struct dgx_font_sym8_params_ *params)
-    DGX_DEPRECATED("use dgx_font_context_t.dot");
+    DGX_DEPRECATED("use dgx_font_context_t.dot_func");
 
 typedef struct dgx_font_sym8_params_ {
     dgx_screen_t *vpoint;
     uint16_t *lut;
     dgx_font_dot_func_t dot_func;
-} dgx_font_sym8_params_t DGX_DEPRECATED("use dgx_font_context_t.dot");
+} dgx_font_sym8_params_t DGX_DEPRECATED("use dgx_font_context_t.dot_func");
 DGX_DEPRECATED_USE_END
 
 typedef enum {                   //
@@ -313,7 +313,7 @@ DGX_DEPRECATED_USE_END
  * edges mixed with it; implies DGX_FONT_BG. For text drawn again over itself,
  * a clock, a counter: the old text goes in the same call, and everything else
  * in the cell with it. The cell is as high as the font,
- * yOffsetLowest to yBottomMax, whatever the letters, and runs from x to the
+ * y_offset_lowest to y_bottom_max, whatever the letters, and runs from x to the
  * end of the text, wider where a letter sticks out: a number drawn again over
  * itself leaves nothing of the one before when it is as long. On a display
  * of 16 bits a pixel behind a bus, which cannot be read, the cell is made by

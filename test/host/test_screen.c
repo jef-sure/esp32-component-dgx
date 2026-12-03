@@ -145,6 +145,29 @@ int main(void)
         CHECK(disposed == 1 && bus == NULL);
     }
 
+    /* a screen given up: NULL and a pointer to NULL left alone; the pointer cleared even where the screen has no destroy */
+    {
+        dgx_screen_destroy(NULL);
+        dgx_screen_t *none = NULL;
+        dgx_screen_destroy(&none);
+        CHECK(none == NULL);
+        dgx_screen_t bare = {0}, *p = &bare;
+        dgx_screen_destroy(&p);
+        CHECK(p == NULL);
+    }
+
+    /* dgx_bits.h: a variable swapped with itself keeps its value; MIN and MAX take any expression as a result */
+    {
+        int xs[2] = {3, 7}, i = 1, j = 1;
+        DGX_INT_SWAP(xs[i], xs[j]);
+        CHECK(xs[0] == 3 && xs[1] == 7);
+        DGX_INT_SWAP(xs[0], xs[1]);
+        CHECK(xs[0] == 7 && xs[1] == 3);
+        int v = 0, w = 0;
+        CHECK(DGX_MAX(1, v = 2) == 2 && v == 2);
+        CHECK(DGX_MIN(5, w = 4) == 4 && w == 4);
+    }
+
     /* empty batch does not flush */
     calls = 0;
     dgx_screen_batch_begin(s);

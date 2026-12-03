@@ -22,7 +22,7 @@ extern "C" {
  * of https://github.com/jef-sure/hw-fonts.
  *
  * Such a font is a dgx_font_t of type DGX_FONT_HW. Its symbols are found as
- * the glyphs of any font, dgx_font_find_glyph(); a glyph points to its
+ * the glyphs of any font, dgx_font_glyph(); a glyph points to its
  * elements and to its dgx_hw_symbol_t, the font to its dgx_hw_font_t. The
  * drawing is another matter: letters are joined, the size and the pen are
  * chosen at drawing, so dgx_font_draw() and the like do not draw it. A text
@@ -157,9 +157,9 @@ void dgx_hw_line_begin(dgx_hw_line_t *line, const dgx_font_t *font);
  * @brief Gives the next symbol of a line its place and moves the line on.
  *
  * Symbols are placed by their width; handwritten fonts are never of fixed
- * width. It takes xOffset and xAdvance of the glyph only: a symbol stands
- * xOffset from where the line has come to, the first one of a line stands
- * there itself, and the line moves on by xAdvance. Besides, two symbols with
+ * width. It takes x_offset and x_advance of the glyph only: a symbol stands
+ * x_offset from where the line has come to, the first one of a line stands
+ * there itself, and the line moves on by x_advance. Besides, two symbols with
  * parts above the lowercase band are kept apart by those parts. A space takes
  * space_width, a code point the font has not symbol_size_x; neither gives a
  * glyph.
