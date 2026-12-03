@@ -1,5 +1,7 @@
 # The Guition JC4827W543 and its NV3041A panel
 
+[Русская версия](nv3041a-ru.md)
+
 The Guition JC4827W543 is a 4.3-inch board with an ESP32-S3 and a 480x272
 IPS panel, driven by an NV3041A controller over QSPI. DGX drives it with
 `dgx_qspi_init()` and `dgx_nv3041a_init()`. This panel took more work than

@@ -1,5 +1,7 @@
 # Benchmarks
 
+[Русская версия](benchmarks-ru.md)
+
 How fast DGX draws on five boards, and beside TFT_eSPI, LovyanGFX and
 Adafruit_ILI9341 on one of them. The test is the PDQ graphics test those
 libraries ship; DGX runs it as [examples/graphicstest](../examples/graphicstest).
@@ -208,7 +210,7 @@ into an 8-bit virtual screen, which is then sent once:
 | Rounded rects (filled) | 346 428 | 35 479 | 154 621 | 17 923 | 637 672 | 189 094 |
 | Total | 2 881 373 | 594 087 | 2 857 303 | 383 871 | 7 314 411 | 1 233 483 |
 
-The memory rows that draw least show what sending the whole screen takes:
+The memory columns that draw least show what sending the whole screen takes:
 about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times the pixels,
 and 33 ms on the JC1060P470 with eight times the pixels. The long rows of
 the JC1060P470 on the display are the writes of the cache of its processor

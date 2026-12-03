@@ -171,14 +171,21 @@ are not kept stable between versions:
   `dgx_bw_set_area()`, `dgx_bw_wait_data()`, `dgx_bw_write_data()`,
   `dgx_bw_write_value()`;
 - of `dgx_screen.h`: `dgx_overlay_forget()`;
-- of `bus/dgx_dsi_esp32.h` and `bus/dgx_rgb_esp32.h`: the calls under "the
-  rest is for panel drivers", `dgx_dsi_video_setup()`,
-  `dgx_dsi_video_start()`, `dgx_dsi_show()`, `dgx_dsi_screen_functions()`,
-  `dgx_rgb_video_setup()`, `dgx_rgb_screen_functions()` and the others
-  there;
+- of `bus/dgx_dsi_esp32.h`: `dgx_dsi_video_setup()`, `dgx_dsi_video_start()`,
+  `dgx_dsi_screen_functions()`, `dgx_dsi_orientation()`,
+  `dgx_dsi_data_lanes()`;
+- of `bus/dgx_rgb_esp32.h`: `dgx_rgb_video_setup()`,
+  `dgx_rgb_screen_functions()`, `dgx_rgb_orientation()`,
+  `dgx_rgb_pixel_clock()`, `dgx_rgb_clock_range()`;
 - of `drivers/dgx_panel.h`: `dgx_panel_adj_madctl()` and
   `dgx_panel_adj_colmod()`;
-- of `dgx_hw_font.h`: `dgx_hw_pixel()`.
+- of `dgx_hw_font.h`: `dgx_hw_pixel()`;
+- of `dgx_bits.h`: what reads and writes pixels in the memory of a screen,
+  `dgx_read_buf_value()`, `dgx_fill_buf_value()` and their forms by the
+  depth, `dgx_read_buf_value_16()` and the like, `dgx_fill_pixels()`,
+  `dgx_fill_pixels_16()`, `dgx_fill_rows_16()`, and what packs bits into
+  rows of one bit a pixel, `dgx_pack_bits_msb()`, `dgx_or_bits_msb()`,
+  `dgx_andnot_bits_msb()`, `dgx_fill_bits_msb()`, `dgx_bit_reverse()`.
 
 The structure of the I2C bus, `dgx_i2c_bus_t`, leaves
 `bus/dgx_i2c_esp32.h` too, as those of the other buses are not in theirs: a
@@ -243,8 +250,14 @@ are not kept stable either.
 
 ## What stays as it is
 
-- `dgx_bits.h` stays a header for a program, its macros and calls kept as
-  the other calls are.
+- `dgx_bits.h` stays a header for a program, with what a program has use
+  for: `DGX_MIN()`, `DGX_MAX()`, `DGX_ABS()`, `DGX_INT_SWAP()`; the colors,
+  `DGX_RGB_16()`, `dgx_rgb_to_16()`, `DGX_R_FROM_16()` and the like; the
+  turns of the bits of a mask of a dashed line, `dgx_rol_bits()`,
+  `dgx_ror_bits()`, `dgx_rol_nbits()`, `dgx_ror_nbits()`; and the bytes of
+  pixels, `dgx_color_points_to_bytes()`, `dgx_bytes_to_color_points()`,
+  `dgx_color_bits_to_bytes()`. What it has besides goes, see
+  [above](#calls-for-drivers-leave-the-headers-of-a-program).
 - The enumerators named in the old way, `DgxScreenRGB`, `DgxOutputNormal`,
   `DgxDsiOneFrame` and the others, keep their names.
 - The calls named after a driver that set its own scale of brightness or

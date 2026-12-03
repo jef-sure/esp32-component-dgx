@@ -1,5 +1,7 @@
 # A shorter first piece of pixels
 
+[Русская версия](first-piece-ru.md)
+
 When DGX sends a picture to an SPI or QSPI display, the pixels go through
 the bus buffer in pieces. While the CPU fills the first piece, the bus sits
 idle. After that both work at once: one piece goes out by DMA while the CPU

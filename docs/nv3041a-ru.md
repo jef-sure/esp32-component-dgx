@@ -1,5 +1,7 @@
 # Guition JC4827W543 и его панель NV3041A
 
+[English version](nv3041a-en.md)
+
 Guition JC4827W543 — плата 4,3 дюйма с ESP32-S3 и IPS-панелью 480x272 на
 контроллере NV3041A, подключённом по QSPI. DGX работает с ней через
 `dgx_qspi_init()` и `dgx_nv3041a_init()`. Ни один другой дисплей DGX не

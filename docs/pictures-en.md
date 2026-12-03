@@ -1,5 +1,7 @@
 # Pictures from PNG files
 
+[Русская версия](pictures-ru.md)
+
 A program keeps its pictures as PNG files beside its sources, and the build
 makes each set of them into a file of bytes, `.dgxi`, embedded in the
 firmware. At run time DGX reads the pictures where they lie: the pixels stay

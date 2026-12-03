@@ -1,5 +1,7 @@
 # The window on the computer
 
+[Русская версия](host-window-ru.md)
+
 What the window of `host/window` does beyond the recipe [An effect on the
 computer](../README.md#an-effect-on-the-computer) of the README, which shows
 how a program makes it and how it is built: several windows, the mouse and
@@ -99,7 +101,7 @@ by its time.
 
 `heap_caps_get_free_size()`, `heap_caps_get_largest_free_block()`,
 `esp_get_free_heap_size()` and their minimums tell the program what these
-limits leave, and of a gigabyte without them. With `SDL_VIDEODRIVER=dummy`
+limits leave; without the limits they count down from a gigabyte. With `SDL_VIDEODRIVER=dummy`
 no window opens. The panel of the window takes 16 and 18 bits, as a panel
 on SPI does, and is not read: `dgx_screen_is_readable()` is false, soft
 text without a paper is cut to one bit, as on such a panel. A window with
@@ -140,8 +142,9 @@ idf.py build
 The task that makes the first window shows them all, in its `vTaskDelay()`
 and while it sends pixels; it makes the other windows too, and
 `dgx_host_screen_init()` refuses a task with less than 48 KB of stack left.
-A `vTaskDelay()` of another task ends the passes of the buses that task has
-sent to. The memory counted is that of the program, DGX and the components
+A `vTaskDelay()` of another task also closes, for every bus that task has
+sent to, the stretch from one wait to the next that the `bus` time of the
+title counts. The memory counted is that of the program, DGX and the components
 of ESP-IDF; what FreeRTOS takes for tasks and queues is not, as a stack
 there is 8 times that of the board. The linux target has no
 `esp_timer_get_time()` of its own, and the window gives it.

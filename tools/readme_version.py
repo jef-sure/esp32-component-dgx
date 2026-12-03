@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Put the version of idf_component.yml into the install lines of README.md.
+"""Put the version of idf_component.yml into the install lines of README.md and README-ru.md.
 
     tools/readme_version.py           rewrite the lines that give another version
     tools/readme_version.py --check   change nothing; exit 1 if a line gives another version
 
 The README installs DGX in two lines, `idf.py add-dependency "jef-sure/dgx^X.Y.Z"` and
 `jef-sure/dgx: "^X.Y.Z"` in a manifest; both get the version of the manifest of this
-repository. A README in which either line is missing is an error, so a line reworded
+repository, in both READMEs. A README in which either line is missing is an error, so a line reworded
 by hand is not left behind unnoticed. Runs on any Python 3, from any directory.
 """
 import pathlib
@@ -15,7 +15,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "idf_component.yml"
-README = ROOT / "README.md"
+READMES = (ROOT / "README.md", ROOT / "README-ru.md")
 
 VERSION = re.compile(r'^version:\s*"?(\d+\.\d+\.\d+)"?\s*$', re.MULTILINE)
 LINES = (
@@ -34,23 +34,33 @@ def main(argv):
         print(f"{MANIFEST.name}: {len(found)} version lines, not one", file=sys.stderr)
         return 2
     version = found[0]
-    text = README.read_text(encoding="utf-8")
+    status = 0
+    for readme in READMES:
+        status = max(status, one(readme, version, check))
+    return status
+
+
+def one(readme, version, check):
+    if not readme.exists():
+        print(f"{readme.name}: there is none", file=sys.stderr)
+        return 2
+    text = readme.read_text(encoding="utf-8")
     old = set()
     for name, pattern in LINES:
         given = pattern.findall(text)
         if not given:
-            print(f"{README.name}: no install line of {name}", file=sys.stderr)
+            print(f"{readme.name}: no install line of {name}", file=sys.stderr)
             return 2
         old.update(g[1] for g in given if g[1] != version)
         text = pattern.sub(lambda m: m.group(1) + version + m.group(3), text)
     if not old:
-        print(f"{README.name} installs ^{version}")
+        print(f"{readme.name} installs ^{version}")
         return 0
     if check:
-        print(f"{README.name} installs ^{', ^'.join(sorted(old))}, the manifest is {version}: run {sys.argv[0]}", file=sys.stderr)
+        print(f"{readme.name} installs ^{', ^'.join(sorted(old))}, the manifest is {version}: run {sys.argv[0]}", file=sys.stderr)
         return 1
-    README.write_text(text, encoding="utf-8")
-    print(f"{README.name}: ^{', ^'.join(sorted(old))} -> ^{version}")
+    readme.write_text(text, encoding="utf-8")
+    print(f"{readme.name}: ^{', ^'.join(sorted(old))} -> ^{version}")
     return 0
 
 

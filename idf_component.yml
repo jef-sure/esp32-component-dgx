@@ -79,6 +79,7 @@ files:
     - "project_include.cmake"
     - "Kconfig"
     - "README.md"
+    - "README-ru.md"
     - "CHANGES.md"
     - "LICENSE"
     - "src/**/*.c"
@@ -121,10 +122,11 @@ files:
     - "docs/dsi-usage-??.md"
     - "docs/development-??.md"
     - "docs/first-piece-??.md"
+    - "docs/first-steps-??.md"
     - "docs/fonts-??.md"
     - "docs/handwriting-??.md"
     - "docs/host-window-??.md"
-    - "docs/hw-font-ru.md"
+    - "docs/hw-font-??.md"
     - "docs/morphing-??.md"
     - "docs/nv3041a-??.md"
     - "docs/panels-??.md"
@@ -138,6 +140,8 @@ files:
     - "examples/*/README.md"
     - "examples/*/fonts.rules"
     - "examples/*/sdkconfig.defaults*"
+    # the boards chosen in a project of the first steps, made by board_select.py of jef-sure/boards
+    - "examples/*/CMakePresets.json"
     - "examples/*/*.py"
     - "examples/*/main/idf_component.yml"
     - "examples/*/main/Kconfig.projbuild"
@@ -147,6 +151,12 @@ files:
     - "examples/*/main/*.txt"
     # the animations of gif_demo, which its build makes into files of pictures
     - "examples/*/main/*.gif"
+    # the pictures of jpeg_demo, which it embeds as they are
+    - "examples/*/main/*.jpg"
+    # the pictures examples make at build time from their PNG files
+    - "examples/*/main/*.png"
+    - "test/docs/Makefile"
+    - "test/docs/test_docs.py"
     - "test/fonts/Makefile"
     - "test/fonts/fonts.rules"
     - "test/fonts/keys.json"

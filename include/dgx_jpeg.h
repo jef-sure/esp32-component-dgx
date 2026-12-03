@@ -21,7 +21,8 @@
  *   or 16 rows where both sides are divisible by 8, whole into a buffer otherwise. TJpgDec of DGX is faster on an
  *   ESP32-S3, so it is off by default.
  *
- * Progressive pictures are refused by all of them.
+ * Progressive pictures are refused by all of them. The calls need CONFIG_DGX_ENABLE_VSCREEN: the pieces of a picture
+ * are virtual screens on their way to the screen, and without it the program does not link.
  */
 #include <stddef.h>
 #include <stdint.h>

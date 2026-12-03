@@ -278,6 +278,10 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	target_sources(${COMPONENT_LIB} PRIVATE ${dgx_jpeg_srcs})
 	# the arithmetic of a spoiled file wraps around, as the chip does it, and is not left undefined
 	set_source_files_properties(src/jpeg/tjpgd.c PROPERTIES COMPILE_OPTIONS "-fwrapv")
+elseif(NOT CMAKE_BUILD_EARLY_EXPANSION)
+	# the window on the computer: DGX's TJpgDec alone, on one processor, as the chip has it
+	target_sources(${COMPONENT_LIB} PRIVATE "src/jpeg/jpeg.c" "src/jpeg/jpeg_tjpgd.c" "src/jpeg/tjpgd.c")
+	set_source_files_properties(src/jpeg/tjpgd.c PROPERTIES COMPILE_OPTIONS "-fwrapv")
 endif()
 
 # The window on the linux target: SDL2 from pkg-config; DGX_HOST_WINDOW for the program, which makes its screens

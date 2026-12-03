@@ -24,6 +24,7 @@ PC, by [docs/images/cookbook.c](https://github.com/jef-sure/esp32-component-dgx/
   - [A battery icon](#a-battery-icon)
   - [An icon of a PNG, in states](#an-icon-of-a-png-in-states)
   - [A picture turned by any angle](#a-picture-turned-by-any-angle)
+  - [A photo fitted to the screen](#a-photo-fitted-to-the-screen)
 - [The display](#the-display)
   - [Dim the backlight, turn it off when idle](#dim-the-backlight-turn-it-off-when-idle)
   - [Draw only inside a rectangle](#draw-only-inside-a-rectangle)
@@ -426,6 +427,42 @@ mixed with `paper`, which is enough over a plain background. Over a picture,
 draw into a virtual screen and send it, as above. On a CYD a frame of
 200x200 takes 22.5 ms, most of it the wire at 40 MHz; to go faster, send only
 the box the needle sweeps.
+
+### A photo fitted to the screen
+
+```c
+#include "dgx_jpeg.h"
+
+/*
+ * A JPEG in memory as large as the screen takes it, in its middle: made 1, 2, 4 or 8 times smaller as it is
+ * decoded, the rest of the screen painted. In one batch, so a display that shows its memory shows it whole.
+ */
+esp_err_t photo_fitted(dgx_screen_t *scr, const void *data, size_t size, uint32_t paper)
+{
+    dgx_jpeg_t jpeg = {.data = data, .size = size, .reduce = 1};
+    int        w = 0, h = 0;
+    esp_err_t  rc = dgx_jpeg_size(&jpeg, &w, &h);
+    if (rc != ESP_OK) return rc; /* not a JPEG, or a progressive one */
+    while (jpeg.reduce < 8 && (w / jpeg.reduce > scr->width || h / jpeg.reduce > scr->height)) jpeg.reduce *= 2;
+    const int pw = w / jpeg.reduce, ph = h / jpeg.reduce;
+    const int x = (scr->width - pw) / 2, y = (scr->height - ph) / 2;
+    dgx_screen_batch_begin(scr);
+    dgx_fill_rectangle(scr, 0, 0, scr->width, y, paper);                                /* above */
+    dgx_fill_rectangle(scr, 0, y + ph, scr->width, scr->height - y - ph, paper);        /* below */
+    dgx_fill_rectangle(scr, 0, y, x, ph, paper);                                        /* left */
+    dgx_fill_rectangle(scr, x + pw, y, scr->width - x - pw, ph, paper);                 /* right */
+    rc = dgx_jpeg_draw(scr, x, y, &jpeg, 0);
+    dgx_screen_batch_end(scr);
+    return rc;
+}
+```
+
+A picture larger than the screen even eight times smaller has its middle
+on the screen, the rest cut off. A picture read from a file is measured the
+same way, by a `dgx_jpeg_t` with `read`; the file is then read again from
+its start, `rewind()`, before it is drawn, as measuring has read its
+header. JPEG pictures need `CONFIG_DGX_ENABLE_VSCREEN`; the rest about
+them: [JPEG pictures](api-en.md#jpeg-pictures).
 
 ## The display
 

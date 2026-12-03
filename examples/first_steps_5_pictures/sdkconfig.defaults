@@ -1,0 +1,2 @@
+# dgx_jpeg_draw() and the pieces of a frame are virtual screens
+CONFIG_DGX_ENABLE_VSCREEN=y

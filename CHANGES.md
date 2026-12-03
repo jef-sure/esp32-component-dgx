@@ -4,6 +4,15 @@
 
 New:
 
+- **First steps**, [docs/first-steps-en.md](docs/first-steps-en.md) and
+  `-ru.md`: from nothing to programs of your own, for one who has not used
+  ESP-IDF. Step 0 installs ESP-IDF and builds the first program; five
+  examples follow, `first_steps_1_hello` to `first_steps_5_pictures`: a
+  greeting, text that changes, shapes and colors, motion without flicker and
+  a tap, a photo and an icon. Each runs first in a window on the computer,
+  then on the CYD or any other board of jef-sure/boards, which sets the
+  display and the touch panel up: the programs name no pin and no driver.
+  The README points to it at the top of "Getting started".
 - **`CONFIG_DGX_JPEG_IN_IRAM`**, ESP32-S3 with `CONFIG_DGX_JPEG_TWO_CORES`:
   DGX's JPEG decoder kept in IRAM, for 11.5 KB of internal RAM. Decoding on
   both processors, they run different code through one instruction cache of
@@ -16,6 +25,30 @@ New:
   14.5 instead of 17.1. On by default; see "Changes a program may see".
 - **[Changes planned for DGX 1.0](docs/changes-1.0-en.md)**: what 1.0 takes
   away and changes for a program, and what stays, kept up to date.
+- **examples/jpeg_demo**: JPEG pictures on a CYD, one scene after another,
+  each timed: a picture of the screen from flash; one of 1280x960 read piece
+  by piece and drawn a quarter as large; the same at its own size moving
+  under the screen, only its seen part decoded; one half as large shown
+  twice as large; one an eighth as large, turned. Also on the computer, by
+  `make run`. Its pictures are a landscape drawn by its `make_photos.py`.
+- A recipe "A JPEG picture" in the README, and "A photo fitted to the
+  screen" in the cookbook: the picture made smaller as far as the screen
+  needs, in its middle.
+- `DGX_HOST_SRCS_JPEG` and `DGX_HOST_CFLAGS_JPEG` in `host/dgx_host.mk`: JPEG
+  pictures in a program built for the computer. Not in `DGX_HOST_SRCS`, so a
+  program that builds from it now takes no more.
+- The API reference names every call of the headers of a program: the
+  calls one by one of the dot morphs and their renderers, the matrices, the
+  1-bit bitmaps, the efforts of handwriting, the helpers of `dgx_bits.h` a
+  program may use, the turns of `dgx_output_orientation_t`, and the calls of
+  the DSI and RGB buses for drivers.
+- The README, the API reference, the supported panels, the window on the
+  computer and the Arduino sketch in Russian: `README-ru.md`,
+  `docs/api-ru.md`, `docs/panels-ru.md`, `docs/host-window-ru.md`,
+  `docs/arduino-ru.md`; the converter of handwritten fonts and its tables in
+  English, `docs/hw-font-en.md`. Every document of two languages links the
+  other at its top, and `tools/readme_version.py` keeps the install lines of
+  both READMEs.
 
 Changes a program may see:
 
@@ -25,6 +58,24 @@ Changes a program may see:
 
 Fixed:
 
+- JPEG pictures in a program built by ESP-IDF for its `linux` target, the
+  window on the computer: `dgx_jpeg_draw()` and `dgx_jpeg_size()` were not
+  built for it and the program did not link. DGX's TJpgDec is built there
+  now, on one processor.
+- The documents did not say that JPEG pictures need
+  `CONFIG_DGX_ENABLE_VSCREEN`; without it a program that draws them does not
+  link. The API reference, `dgx_jpeg.h` and the table of build options say
+  it now.
+- The API reference called `dgx_bus_dispose(&bus)` the earlier way to give
+  up a bus; the earlier way is `bus->dispose(bus)`.
+- Documents that said what the code no longer does: the SSD1322 in the
+  supported panels was made by `dgx_ssd1322_init(bus, resolution, rst)`, the
+  order before 0.12, and is `(bus, rst, resolution)`; the README gave every
+  font need a function, where it is the constant `dgx_font_<need>`, and the
+  pictures two kinds, where there are three; the benchmarks called columns
+  of the table rows. Passages hard to follow are written plainly: the scroll
+  of a panel, the window of a program that never waits, the screens
+  `dgx_vscreen_array_set()` takes.
 - `DGX_INT_SWAP` swaps through a third: a variable swapped with itself became
   0 before. `DGX_MIN` and `DGX_MAX` put their result in parentheses.
 - `dgx_screen_destroy()` takes NULL, and a pointer to NULL, and sets the
@@ -36,6 +87,11 @@ Fixed:
 
 Tests:
 
+- `make -C test/docs` checks the documents against the code: every function
+  of the headers of a program is named in the API reference, or for a panel
+  or a bus in `docs/panels-en.md`, but for deprecated ones and those that
+  1.0 takes out of those headers; and in a checkout of git every link of the
+  documents to a file of the repository finds the file and the heading.
 - `test_screen` gives `dgx_screen_destroy()` NULL, a pointer to NULL and a
   screen without a destroy function of its own, swaps a variable with
   itself, and takes an assignment as a result of `DGX_MIN` and `DGX_MAX`.

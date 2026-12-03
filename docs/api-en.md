@@ -1,5 +1,7 @@
 # API reference
 
+[Русская версия](api-ru.md)
+
 The calls of DGX by header, how screens are shared by tasks, how a screen is
 turned, what Kconfig switches on, and what DGX does not do. How to put them
 together: the recipes of the [README](../README.md#recipes).
@@ -125,8 +127,9 @@ where it is shown; every window is led to where its rows lie, and a picture
 is drawn where it is seen whatever has been scrolled. A window that crosses
 the place where the rows turn round goes in pieces: two when the screen is
 upright, two for every row of it when the screen lies. The panel has one
-such area at a time: a rectangle that has been moved is filled, by a move as
-large as it, before another is moved. Before the move the strip that leaves
+such area at a time: once a rectangle has been moved, another one can be moved
+only after the first is filled whole, by a move as large as itself, which
+gives the area back. Before the move the strip that leaves
 is filled with the color, and that fill is what the move costs besides the
 commands of the panel. `dgx_scroll_no_fill()` skips the fill for a caller that draws the strip that
 comes in anyway; the strip then arrives holding what has just left at the
@@ -340,6 +343,11 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_font_char_to_screen(scr, x, y, codePoint, color, orientation, scale, font, draw_func, param)` | Deprecated: the earlier form of `dgx_font_draw_char()`. |
 | `dgx_font_string_bounds(str, font, ycorner, height)` | Deprecated: the earlier form of `dgx_font_bounds()`, at scale 1: returns the width, fills the top offset and the height. |
 | `dgx_bw_bitmap_foreach_set(bmap, func, user_data)` | From [include/dgx_bitmap.h](../include/dgx_bitmap.h): iterate set pixels of a 1-bpp bitmap; zero bytes skip 8 pixels at once (LINES format). |
+| `dgx_bw_bitmap_make_of(bytes, width, height, is_stream)` | A `dgx_bw_bitmap_t` over bytes of one bit a pixel, the high bit first: rows each starting at a byte, or with `is_stream` the pixels one after another with no gap at the end of a row, as the bitmaps of Arduino have them. |
+| `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | One pixel of a bitmap; `x` and `y` lie within it, they are not checked. |
+| `dgx_bw_bitmap_blit_or(dst, x, y, src)` | The set pixels of `src` set in `dst` at `x`, `y`, cut by the sides of `dst`; the others leave it as it is. Both of rows, not `is_stream`: with one of them so it does nothing. |
+| `dgx_font_dot_new(x, y)` | A `dgx_font_dot_t`, one dot of a glyph of a dot font. |
+| `dgx_font_make_point8(vpoint)` | Paint a round soft dot as large as a square virtual screen of 8 bits, brightness 255 in the middle and less outward, to be put by the sprites of [the dot morphs](#dot-morphing-framework) or by a dot function of your own. |
 | `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). |
 
 `orientation` is a `dgx_output_orientation_t`: `DgxOutputNormal`,
@@ -448,6 +456,8 @@ thickness of the pen are chosen at drawing, and letters are joined.
 | `dgx_hw_morph_shift(morph, from_x, from_y, to_x, to_y)` / `dgx_hw_morph_text_shift(...)` | Move the two texts, each by its own shift in cells: to centre both, say. |
 | `dgx_hw_text_box(font, text, left, top, right, bottom)`, `dgx_hw_morph_box(morph, left, top, right, bottom)` | The same boxes in cells of the grid, before any size is chosen: for laying out in cells. |
 | `dgx_hw_writer_begin(writer, font, text, joined)` / `dgx_hw_writer_next(writer, stroke)` | The strokes of a text one by one in the order of writing, in cells: for a drawing of your own. |
+| `dgx_hw_element_effort(element, &pace)`, `dgx_hw_stroke_effort(stroke, &pace)` | The effort of writing an element or a stroke, in cells: its way and more for a curve that bends more. A writing gives each element the time of its share of the whole effort. |
+| `dgx_hw_morph_text_duration_us(text, duration_us, stagger_us)` | How long a morph of a text letter by letter lasts when letter `i` starts at `i * stagger_us` and each takes `duration_us`: until the last letter that changes has ended; 0 when none changes. |
 | `dgx_hw_line_begin(line, font)` / `dgx_hw_line_place(line, code_point, shift)` | Where each next symbol of a line stands. |
 | `dgx_hw_glyph_symbol(font, glyph)`, `dgx_hw_glyph_elements(font, glyph)` | The symbol of a glyph, its segments and measures, `font->hw->symbols` of the same number as the glyph; and its pen path, `glyph->count` elements. |
 | `dgx_hw_draw_text(scr, x, y, font, text, scale, width, color, joined)`, `dgx_hw_writing_begin(writing, scr, x, y, font, text, scale, width, color, joined, pace)`, `dgx_hw_morph_draw(morph, t, scr, x, y, scale, width, color)` and their `_xy` twins with `scale_x, scale_y` | Deprecated: the earlier form of the three drawing calls, with every setting as an argument; they draw the same. A scale or a width of 0 draws nothing there. |
@@ -486,13 +496,13 @@ are welcome. A font comes from the
 Sizing, the thick Bezier curves underneath, writing at the pace of a pen and
 both morphs are described in detail in
 [docs/handwriting-en.md](handwriting-en.md)
-([Russian](handwriting-ru.md)), with two recipes above:
+([Russian](handwriting-ru.md)), with two recipes in the README:
 [Handwritten text](../README.md#handwritten-text) and
 [Morph handwritten text](../README.md#morph-handwritten-text). The format of a font
 and the rules of placing and joining letters are described with the editor,
-[font-format-ru.md](https://github.com/jef-sure/hw-fonts/blob/main/font-format-ru.md); how a font is converted and
-how it lies in the tables of DGX is in
-[docs/hw-font-ru.md](hw-font-ru.md) (both in Russian).
+[font-format-ru.md](https://github.com/jef-sure/hw-fonts/blob/main/font-format-ru.md)
+(in Russian); how a font is converted and how it lies in the tables of DGX
+is in [docs/hw-font-en.md](hw-font-en.md).
 
 ### Dot morphing framework
 
@@ -513,6 +523,26 @@ another; declared in [include/dgx_matrix_morph.h](../include/dgx_matrix_morph.h)
 | Dot by dot | `dgx_morph_symbol_draw(morph, t, dot, user_data)` | Emits the dots of a `dgx_font_morph_create()` plan, where dot i of one glyph flies to dot i of the other, through the same `dgx_morph_dot_func_t`. A glyph out of nothing lights up, one into nothing goes out; dots that meet in one pixel are emitted once, so the glow does not make them fat. |
 | Renderers | `dgx_morph_glow_*` / `dgx_morph_sprite_*` | Additive glow with phosphor persistence, two bytes a pixel at any color depth, or an intensity-scaled dot sprite put over what is there. Both map brightness to colors through a replaceable 256-entry LUT, `uint32_t lut[256]` in the pixel format of the screen (16, 18 or 24 bits), filled entry by entry with `dgx_screen_rgb()` or `dgx_rgb_to_16()` and the like; it is not the `uint16_t` table of [Tables for 8-bit screens](#tables-for-8-bit-screens); the sprite also draws into an 8-bit screen, where it puts the brightness itself, or the value of its LUT for it. |
 | Filter | `dgx_morph_glow_set_filter(glow, filter, user_data)`, `dgx_morph_glow_blur` | One more pass over a copy of every finished glow frame right before it is shown; it does not get into the phosphor. The ready blur smooths the steps of glyphs turned into dots; in one pass it works row by row and needs no copy. |
+
+The calls one by one:
+
+| Function | Description |
+| --- | --- |
+| `dgx_matrix_create(width, height)`, `dgx_matrix_destroy(&matrix)` | A matrix of cells all clear, and letting it go. |
+| `dgx_matrix_get_point(matrix, x, y)`, `dgx_matrix_set_point(matrix, x, y, on)` | One cell, inline; outside the matrix get gives false and set does nothing and gives false. |
+| `dgx_matrix_clear(matrix)`, `dgx_matrix_clone(src)`, `dgx_matrix_copy(dst, src)`, `dgx_matrix_equals(a, b)` | Every cell cleared; a new copy; the cells of one copied into another of the same size, false for another size; true when both are of one size with the same cells, or both NULL. |
+| `dgx_matrix_foreach_set(matrix, func, user_data)` | `func(user_data, x, y)` for every set cell, row by row. |
+| `dgx_morph_destroy(&morph)`, `dgx_morph_text_destroy(&text)` | Letting a plan go. |
+| `dgx_morph_was_set(ctx, x, y)`, `dgx_morph_is_used(ctx, x, y)`, `dgx_morph_ctx_width(ctx)`, `dgx_morph_ctx_height(ctx)` | For a sources function of your own: whether a cell is set in `from`, whether it already feeds a new cell, and the size of the grid. |
+| `dgx_morph_scan_vector(pass, &dx, &dy)` | The vector `dgx_morph_sources_cells` looks by on a pass: ring by ring, the axes first, then toward the corners. |
+| `dgx_morph_ring_at(ctx, x, y, radius, out)`, `dgx_morph_ring_find(ctx, x, y, min_radius, out)` | The first free cell of `from` on the square ring of that radius around a cell, or on the rings from that radius out; 1 when found, in `out[0]`. |
+| `dgx_morph_glow_create(width, height, cell_width, color_bits)`, `dgx_morph_glow_destroy(&glow)` | The glow of a picture of that size for a screen of 16, 18 or 24 bits, its colors gray until set. |
+| `dgx_morph_glow_set_lut(glow, lut)`, `dgx_morph_glow_reset(glow)` | Its 256 colors, copied; the phosphor forgotten, so the next frame is shown as it is. |
+| `dgx_morph_glow_dot` | The dot function of the glow, for `dgx_morph_draw()` with the glow as `user_data`: a soft disc added to the brightness. |
+| `dgx_morph_glow_present(glow, t, screen, x, y)` | The dots of the frame mixed into the phosphor by `t` and sent to the screen at `x`, `y`. |
+| `dgx_morph_sprite_create(diameter)`, `dgx_morph_sprite_destroy(&sprite)` | A soft dot of that diameter, gray until its colors are set. |
+| `dgx_morph_sprite_set_lut(sprite, lut)`, `dgx_morph_sprite_set_target(sprite, vscreen)` | Its 256 colors, or values for an 8-bit target; the virtual screen of 8, 16, 18 or 24 bits it draws into. |
+| `dgx_morph_sprite_dot` | The dot function of the sprite, for `dgx_morph_draw()` with the sprite as `user_data`: the dot put over what is there, its black transparent. |
 
 [Morph one glyph into another](../README.md#morph-one-glyph-into-another) is a short
 example, and [docs/morphing-en.md](morphing-en.md) walks through all of
@@ -611,6 +641,15 @@ step: [A palette, a fade and a flash](../README.md#a-palette-a-fade-and-a-flash)
 | `dgx_lut_mix_color(lut, first, count, a, rgb, t)` | A mix of an RGB888 palette with one color: a fade to black, a flash to white. |
 | `dgx_lut_inverse(lut, count, inverse)` | The way back: for each of the 4096 colors of 12 bits the index of the nearest color of the table, for `dgx_draw_texture_quad_with()` on a screen of indices. 159 ms for 256 colors on an ESP32 at 240 MHz: once for a palette. |
 
+[include/dgx_bits.h](../include/dgx_bits.h), the header of the packers of
+[Colors](#colors), has a few small helpers a program may use:
+
+| Helper | Description |
+| --- | --- |
+| `DGX_MIN(a, b)`, `DGX_MAX(a, b)`, `DGX_ABS(a)`, `DGX_INT_SWAP(a, b)` | The smaller, the larger, the absolute value, two variables swapped. The first three take their arguments twice: no side effects in them. |
+| `dgx_ror_bits(mask, bits)`, `dgx_rol_bits(mask, bits)`, `dgx_ror_nbits(mask, bits, n)`, `dgx_rol_nbits(mask, bits, n)` | A pattern of `bits` bits, the lowest of `mask`, turned round by one or by `n`: to the right, bit 0 coming to the top, or to the left, back. The mask of a dashed line, `dgx_draw_line_mask()`, turns so from pixel to pixel: to start a line somewhere along a pattern, turn the pattern there. |
+| `dgx_color_points_to_bytes(color_bits, pixels)`, `dgx_bytes_to_color_points(color_bits, bytes)`, `dgx_color_bits_to_bytes(color_bits)` | The bytes of so many pixels of a depth, a byte begun counted whole; the pixels in so many bytes; the bytes one pixel takes, a byte begun counted whole. Memory for `dgx_vscreen_from_array()` is `dgx_color_points_to_bytes(bits, width * height)`. |
+
 ### Virtual screens (API)
 
 Virtual screens let you draw into RAM first and decide later when and where to
@@ -619,13 +658,14 @@ shadow buffers behind monochrome controllers, region copies, and LUT-expanded
 8-bit assets. Declared in
 [include/dgx_vscreen.h](../include/dgx_vscreen.h) (color) and
 [include/dgx_bw_screen.h](../include/dgx_bw_screen.h) (1-bit);
-`dgx_vscreen.h`, where the first one was before, includes it:
+the 1-bit screen was declared in `dgx_vscreen.h` before, and `dgx_vscreen.h`
+still includes `dgx_bw_screen.h`:
 
 | Function | Description |
 | --- | --- |
 | `dgx_vscreen_init(width, height, color_bits, cbo)` | Allocate a color RAM screen. |
 | `dgx_vscreen_from_array(v_array, width, height, color_bits, cbo)` | Make a RAM screen over memory the program owns: a camera frame, a decoded picture, a buffer of another library. Nothing is copied, and `dgx_screen_destroy()` leaves the memory alone. Rows lie one right after another, the high byte of a pixel first; when the rows of the memory are longer than the picture, `width` is their length and the picture goes by `dgx_vscreen_region_to_screen()`. The memory may be read-only, a `const` array in flash given as `(void *)logo`, when the screen is only read: put on a display or copied, never drawn on. See [A picture from flash](#a-picture-from-flash). |
-| `dgx_vscreen_array_set(scr, pixels, width, height)` | Point such a screen at other memory of any size. It costs a few assignments, so one screen can serve every band a renderer gives. `ESP_ERR_INVALID_ARG`, with the screen as it was, for another screen, no pixels or a size of none. |
+| `dgx_vscreen_array_set(scr, pixels, width, height)` | Point such a screen at other memory of any size. It costs a few assignments, so one screen can serve every band a renderer gives. `ESP_ERR_INVALID_ARG`, with the screen as it was, for a screen not made by `dgx_vscreen_from_array()`, no pixels or a size of none. |
 | `dgx_vscreen_clone(src)` | Allocate a copy with the same geometry and pixels. |
 | `dgx_vscreen_copy(dst, src)` | Copy a whole same-sized screen. |
 | `dgx_vscreen_to_screen(dst, x, y, src, flags)` | Put a RAM screen on a screen of the same depth: a display or another RAM screen. Returns `ESP_OK`, also when nothing of it falls on the destination; `ESP_ERR_INVALID_ARG` for another depth or a source that is not a RAM screen; `ESP_ERR_NO_MEM` when a transfer that needs lines of its own gets no memory. |
@@ -737,7 +777,11 @@ the picture as bytes.
 
 ### JPEG pictures
 
-Declared in [include/dgx_jpeg.h](../include/dgx_jpeg.h):
+Declared in [include/dgx_jpeg.h](../include/dgx_jpeg.h); they need
+`CONFIG_DGX_ENABLE_VSCREEN`, as the pieces of a picture are virtual screens on
+their way: without it the program does not link, for `dgx_vscreen_init()`
+and the like. [examples/jpeg_demo](../examples/jpeg_demo) draws the pictures
+of every kind below on a CYD.
 
 | Function | Description |
 | --- | --- |
@@ -902,10 +946,16 @@ Declared under [include/bus/](../include/bus):
 | `dgx_rgb_advise(&bench)` | The pixel clock to give `dgx_rgb_init()`: the highest that held in the bench; 0 when none did. |
 | `dgx_rgb_bench_text(&bench, text, size)` | What the bench found, in words, and what to mend: the core of the display, the other core's work in PSRAM, XIP off, a restart that keeps on counting. |
 
+For a driver of an RGB panel `bus/dgx_rgb_esp32.h` has `dgx_rgb_video_setup()`,
+`dgx_rgb_screen_functions()`, `dgx_rgb_orientation()`, `dgx_rgb_pixel_clock()`,
+the pixel clock the bus was made with, and `dgx_rgb_clock_range()`, the clocks
+the sheet of the panel allows, which the bench starts from; DGX 1.0 moves them
+to a header of drivers, see [Changes planned for DGX 1.0](changes-1.0-en.md).
+
 Each returns a `dgx_bus_protocols_t *` to hand to a driver constructor. The
 program gives up a backend with `dgx_bus_dispose(&bus)` after the screens on
 it are destroyed; the call clears the pointer, as `dgx_screen_destroy(&scr)`
-clears that of a screen. `dgx_bus_dispose(&bus)`, the member the call goes
+clears that of a screen. `bus->dispose(bus)`, the member the call goes
 through, is the earlier way to write it.
 
 A display often shares its bus with other devices: a touch controller or a
@@ -993,7 +1043,7 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 - `init_hz`: the commands that set the panel up go at this clock, whatever
   comes after them at `clock_speed_hz`. It holds for the drivers that set
   their panel up with a table for `dgx_lcd_init()`: all color panels on SPI
-  and QSPI. The drivers of monochrome panels, the SSD1322 and the SSD1680
+  and QSPI. Those of monochrome panels, of the SSD1322 and of the SSD1680
   do not, and go at `clock_speed_hz`.
 - `commands_at_init_hz`, with `init_hz`: the commands after the set-up go at
   it too, the windows, the turns and the brightness; only pixels go at
@@ -1047,10 +1097,15 @@ the MIPI display command set. The bus answers those itself from
 controller that has registers of its own under those numbers gets them.
 [src/drivers/jd9165.c](../src/drivers/jd9165.c) is such a driver in full.
 
-For a program the same header has `dgx_dsi_show()`, `dgx_dsi_counters()`,
-`dgx_dsi_frame_us()`, `dgx_dsi_frame_ended()`, `dgx_dsi_tiles()`, and
-`dgx_dsi_bench()`, `dgx_dsi_tune()`, `dgx_dsi_tuning()`, `dgx_dsi_advise()`
-and `dgx_dsi_tuning_text()` with the structure `dgx_dsi_tuning_t`.
+For a driver the header has `dgx_dsi_video_setup()`,
+`dgx_dsi_video_start()`, `dgx_dsi_screen_functions()`,
+`dgx_dsi_orientation()` and `dgx_dsi_data_lanes()`, the number of data lanes
+the bus was made with; DGX 1.0 moves them to a header of drivers, see
+[Changes planned for DGX 1.0](changes-1.0-en.md). For a program the same
+header has `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
+`dgx_dsi_frame_ended()`, `dgx_dsi_tiles()`, and `dgx_dsi_bench()`,
+`dgx_dsi_tune()`, `dgx_dsi_tuning()`, `dgx_dsi_advise()` and
+`dgx_dsi_tuning_text()` with the structure `dgx_dsi_tuning_t`.
 
 ### Controlling a display
 
@@ -1348,7 +1403,11 @@ Text rendering takes an explicit
 `dgx_output_orientation_t`, which means you can draw rotated or mirrored text
 on any screen without touching the framebuffer layout. Turned text is the
 upright text turned around the top left corner of the pixel `x`, `y` it is
-drawn at, so its letters keep their places along the line. Handwritten text is
+drawn at, so its letters keep their places along the line.
+`dgx_output_orientation_make(dir_x, dir_y, swap_xy)` gives the turn of the
+way a screen lies on a panel, and `dgx_output_orientation_xdir()`,
+`dgx_output_orientation_ydir()` and `dgx_output_orientation_swap_xy()` give
+the three back from a turn. Handwritten text is
 the exception: it has no orientation parameter and is always written left to
 right, see [Known gaps](#known-gaps).
 
@@ -1392,7 +1451,7 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_JD9365` | `drivers/jd9365.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_ST7701` | `drivers/st7701.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_V_BW_SCREEN` | `vscreen/bw_screen.c` | 1-bit virtual screen |
-| `CONFIG_DGX_ENABLE_VSCREEN` | `vscreen/vscreen.c`, `vscreen/transfer.c`, `vscreen/image.c` | color RAM-backed screen and the transfers |
+| `CONFIG_DGX_ENABLE_VSCREEN` | `vscreen/vscreen.c`, `vscreen/transfer.c`, `vscreen/image.c` | color RAM-backed screen and the transfers; JPEG pictures need it |
 | `CONFIG_DGX_ENABLE_VSCREEN_2H` | `vscreen/vscreen_2h.c` | needs `VSCREEN` |
 | `CONFIG_DGX_ENABLE_MORPH` | `morph/*.c` | dot morphing; selects `VSCREEN` |
 | `CONFIG_DGX_DSI_PRIVATE_DMA2D` | nothing | DSI on chips with a 2D DMA: large pieces are moved past the processor through the private 2D DMA interface of IDF; on by default, an escape hatch for an IDF that no longer builds it |

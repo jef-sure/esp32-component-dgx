@@ -1,5 +1,7 @@
 # 18-bit color on SPI and parallel panels
 
+[Русская версия](18-bit-pixels-ru.md)
+
 Every color panel that DGX drives over SPI or the 8-bit parallel bus (P8)
 can take 18 bits per pixel (RGB666) instead of the usual 16 (RGB565):
 ST7735, ST7789, ILI9341, GC9A01, SSD1351 and ST77916, the last on QSPI too,

@@ -1,5 +1,7 @@
 # Supported panels
 
+[Русская версия](panels-ru.md)
+
 The display controllers DGX drives, their constructors and options, and how
 to make the screen of a module DGX has no driver for. Getting a display
 going: the [README](../README.md#getting-started).
@@ -109,7 +111,8 @@ send it to the panel, and with `swap_xy` the screen of a 128x64 panel is
 drivers add extras beside `dgx_screen_backlight()` and `dgx_screen_display()`:
 SSD1351 has `dgx_ssd1351_brightness()`, SSD1306
 has `dgx_ssd1306_contrast()`, SSD1309 has `dgx_ssd1309_contrast()` and
-`dgx_ssd1309_column_offset()`, and SH1106 the same two under its own name.
+`dgx_ssd1309_column_offset()`, and SH1106 the same two under its own name,
+`dgx_sh1106_contrast()` and `dgx_sh1106_column_offset()`.
 ST7565R has `dgx_st7565r_contrast(scr, resistor_ratio, volume)` for the
 voltage of its glass, which modules differ in: with too low a voltage the
 pixels that are on hardly differ from the rest, with too high a voltage the
@@ -258,8 +261,8 @@ core or a higher priority does not.
 
 The whole screen frame after frame at 80 MHz with `tear_free`, on the
 ESP32-S3-Touch-AMOLED-1.32 (ESP32-S3 revision 0.2 at 240 MHz, octal PSRAM at
-80 MHz) with ESP-IDF 6.1: an access point that sends UDP at 12 to 26 Mbit/s
-and receives 1 to 4 meanwhile, in the default configuration and with one
+80 MHz) with ESP-IDF 6.1, the board an access point that sends UDP at 12 to
+26 Mbit/s and receives 1 to 4 meanwhile, in the default configuration and with one
 setting changed. Without Wi-Fi it is 60 frames a second with each of them.
 
 | Setting | Draws a frame | Sends it | Frames a second |
@@ -458,8 +461,8 @@ and show the picture shifted right by two pixels: tell the driver with
 `dgx_ssd1309_column_offset(scr, 2)`.
 
 SSD1322 is the 16-gray OLED controller of the 256x64 modules (Newhaven
-NHD-3.12-25664 and the 3.12" clones): `dgx_ssd1322_init(bus, DGX_SSD1322_256X64,
-rst)`. Other modules wire their glass to other parts of its memory:
+NHD-3.12-25664 and the 3.12" clones): `dgx_ssd1322_init(bus, rst,
+DGX_SSD1322_256X64)`. Other modules wire their glass to other parts of its memory:
 `DGX_SSD1322_256X64_ZJY`, `DGX_SSD1322_240X128`, `DGX_SSD1322_240X128_TOPWIN` and
 `DGX_SSD1322_128X64` (Newhaven NHD-2.7-12864WDW3); their settings come from u8g2
 and have not been tried on a module. The controller writes its memory in

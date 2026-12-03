@@ -34,6 +34,11 @@ DGX_HOST_SRCS_FONTS   := $(wildcard $(DGX_ROOT)/src/fonts/*.c)
 DGX_HOST_SRCS := $(DGX_HOST_SRCS_SCREEN) $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) \
                  $(DGX_HOST_SRCS_MORPH) $(DGX_HOST_SRCS_FB) $(DGX_HOST_SRCS_FONTS)
 
+# JPEG pictures, include/dgx_jpeg.h: DGX's TJpgDec on one processor. Not in DGX_HOST_SRCS: add it where a program
+# draws JPEG pictures, with DGX_HOST_CFLAGS_JPEG: the arithmetic of a spoiled file wraps around, as on the chip.
+DGX_HOST_SRCS_JPEG  := $(addprefix $(DGX_ROOT)/src/jpeg/, jpeg.c jpeg_tjpgd.c tjpgd.c)
+DGX_HOST_CFLAGS_JPEG := -fwrapv
+
 DGX_HOST_CPPFLAGS := -I$(DGX_HOST_DIR)/stubs -I$(DGX_ROOT)/include -include $(DGX_HOST_DIR)/stubs/esp_log.h
 DGX_HOST_CFLAGS   := -std=gnu11
 DGX_HOST_LDLIBS   := -lm

@@ -14,10 +14,18 @@ sdkconfig
 sdkconfig.old
 dependencies.lock
 managed_components/
+# what jef-sure/boards makes in a project of the first steps for each board: its sdkconfig and lock of
+# components; the files of defaults and the presets it makes are kept
+sdkconfig.*
+!sdkconfig.defaults*
+!sdkconfig.h
+dependencies.lock.*
+.boards/
 
 # IDE
 .vscode/
 .clangd
+.cache/
 .idea/
 *.swp
 *.swo

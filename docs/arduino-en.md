@@ -1,5 +1,7 @@
 # DGX in an Arduino sketch
 
+[Русская версия](arduino-ru.md)
+
 What the recipe [An Arduino sketch](../README.md#an-arduino-sketch) of the
 README leaves out: the Arduino libraries that share a bus with a display,
 and the same project built by PlatformIO.

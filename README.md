@@ -1,5 +1,7 @@
 # DGX
 
+[Русская версия](https://github.com/jef-sure/esp32-component-dgx/blob/main/README-ru.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/banner-dark.png">
   <img src="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/banner-light.png" width="800" alt="DGX: display graphics for microcontrollers, drawn by DGX itself">
@@ -43,6 +45,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
   - [A sprite or an icon from flash](#a-sprite-or-an-icon-from-flash)
   - [An icon or a logo straight on the display](#an-icon-or-a-logo-straight-on-the-display)
   - [Pictures from PNG files](#pictures-from-png-files)
+  - [A JPEG picture](#a-jpeg-picture)
   - [A palette, a fade and a flash](#a-palette-a-fade-and-a-flash)
   - [Crossfade between two pictures](#crossfade-between-two-pictures)
   - [A soft shape stamped anywhere](#a-soft-shape-stamped-anywhere)
@@ -66,6 +69,10 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
 - [License](#license)
 
 ## Getting started
+
+New to ESP32 and ESP-IDF? [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md)
+goes from nothing to programs of your own in five small steps, each one
+first in a window on the computer, then on a board.
 
 DGX is an ESP-IDF component, published in the
 [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx)
@@ -289,7 +296,8 @@ itself, see "Glyphs fixed by hand" in [docs/fonts-en.md](https://github.com/jef-
 A program, and the components it uses, declare the fonts they need in
 their CMakeLists files: the characters, the size and the face of each one.
 DGX renders all of them while the program is built, one font per face and
-size, and gives every need a function. Nothing is run by hand.
+size, and gives every need a font of its own, the constant
+`dgx_font_<need>`. Nothing is run by hand.
 
 ```cmake
 # main/CMakeLists.txt, after idf_component_register()
@@ -598,7 +606,7 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 
 Some displays can be scrolled directly, without a virtual screen: an ILI9341
 scrolls by its own hardware along the long side of the panel, an ST77916 along
-y of a screen upright, and a MIPI-DSI display is scrolled in its frame buffer. The call is the same; it returns
+the y axis of the screen when it is upright, and a MIPI-DSI display is scrolled in its frame buffer. The call is the same; it returns
 `ESP_OK`, or `ESP_ERR_NOT_SUPPORTED` when the display cannot do that scroll:
 
 ```c
@@ -611,7 +619,7 @@ leaves. When the new line or column is drawn right after the
 move anyway, use `dgx_scroll_no_fill()`: the same move without the fill, and
 on the panel it is the commands alone.
 
-In that case a virtual screen always works: scroll the virtual screen as
+Where the display cannot scroll, a virtual screen always works: scroll the virtual screen as
 above and send it to the display. It can be sent in any
 orientation, so the text scrolls the way you need whatever way the panel is
 mounted:
@@ -835,6 +843,41 @@ PNG in a plane of opacity. Soft edges are mixed with what lies under them
 where the screen can be read, and with a paper on a display behind a bus. Colors, needs kept in a file, fonts embedded the same way, a
 file from a file system:
 [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md).
+
+### A JPEG picture
+
+A JPEG is drawn as it is, from memory or read piece by piece, decoded by
+blocks straight onto the screen: a photo larger than the memory of the chip
+goes on the display, made smaller as it is decoded. Only the part of the
+picture the screen shows is decoded. The calls need
+`CONFIG_DGX_ENABLE_VSCREEN`.
+
+```c
+#include "dgx_jpeg.h"
+
+/* embedded by EMBED_FILES photo.jpg in main/CMakeLists.txt */
+extern const uint8_t photo[] asm("_binary_photo_jpg_start"), photo_end[] asm("_binary_photo_jpg_end");
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.data = photo, .size = (size_t)(photo_end - photo)}, 0);
+
+/* a photo of 1280x960 on a card, a quarter as large: never whole in memory */
+static size_t read_file(void *file, void *to, size_t len)
+{
+    if (to) return fread(to, 1, len, file);
+    return fseek(file, (long)len, SEEK_CUR) == 0 ? len : 0; /* what is skipped */
+}
+FILE *f = fopen("/sd/photo.jpg", "rb");
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .arg = f, .reduce = 4}, 0);
+fclose(f);
+
+/* half as large and shown twice as large, or turned, as any virtual screen */
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.data = photo, .size = (size_t)(photo_end - photo), .reduce = 2}, DGX_VSCREEN_SCALE(2));
+```
+
+An ESP32-P4 decodes a picture by its hardware, a chip of two processors on
+both. The decoders, the memory they take, the times:
+[JPEG pictures](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md#jpeg-pictures).
+[examples/jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo)
+draws them on a CYD.
 
 ### A palette, a fade and a flash
 
@@ -1387,7 +1430,8 @@ It needs SDL2 (`sdl2-config`) and a shell without ESP-IDF activated. The
 program's `app_main()` runs as on the board, and `esp_timer_get_time()`,
 `vTaskDelay()` and `dgx_delay()` keep real time; the window is shown and
 its events are read during the waits, and while pixels go. A program that
-never waits gets its window once it has made no window for 50 ms. Closing
+never waits still has its window shown, at least every 50 ms while it sends
+pixels. Closing
 the window ends the program. Ticks are 1000 a second: a board with the 100
 of ESP-IDF builds with `-DCONFIG_FREERTOS_HZ=100`, and `vTaskDelay(1)`
 waits 10 ms then. Tasks, queues and the rest of ESP-IDF are not there.
@@ -1416,6 +1460,11 @@ idf.py flash monitor
 
 | Example | Board | What it shows |
 | --- | --- | --- |
+| [first_steps_1_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/first_steps_1_hello) | CYD, or any board of boards | a greeting in the middle of the screen, your name and colors; [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) |
+| [first_steps_2_text](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/first_steps_2_text) | CYD, or any board of boards | the time since the start and the taps on the display, changing in place; [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) |
+| [first_steps_3_shapes](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/first_steps_3_shapes) | CYD, or any board of boards | a picture of rectangles, circles, triangles and lines, colors by name; [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) |
+| [first_steps_4_motion](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/first_steps_4_motion) | CYD, or any board of boards | a ball that bounces and goes where you tap, drawn without flicker; [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) |
+| [first_steps_5_pictures](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/first_steps_5_pictures) | CYD, or any board of boards | a JPEG photo made to fit the screen, an icon of a PNG with soft edges; [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) |
 | [screen_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/screen_demo) | ESP32 with an ILI9341 | a graphics test: fills, text, lines, rectangles, circles, triangles |
 | [arduino_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/arduino_demo) | CYD | DGX in an Arduino sketch: `setup()`, `loop()` and Arduino as an ESP-IDF component |
 | [fonts_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/fonts_demo) | CYD | fonts made at build time: a title in millimeters, a paragraph in a face picked by rules, a clock in a bundled font |
@@ -1427,6 +1476,7 @@ idf.py flash monitor
 | [soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo) | Waveshare ESP32-S3-Touch-AMOLED-1.32 (CO5300, round 466x466) | a dial, shapes, a chart, a textured card and a gauge, each drawn in whole pixels with hard edges beside the same placed between pixels with soft edges; gradients, translucent paint, an alpha map; each timed |
 | [sprite_palette_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/sprite_palette_demo) | CYD | sprites of 1, 4 and 8 bits in maps of colors, mirrored, turned and clipped; day, night, lightning and a fade by the color table alone |
 | [gif_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/gif_demo) | CYD | three GIF animations made into files of pictures at build time, each frame drawn when its time comes: a spinner, a bouncing ball, a bar played three times; also on the computer, by `make run` |
+| [jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo) | CYD | JPEG pictures from flash and read piece by piece, a large one made smaller, moving under the screen with only its seen part decoded, made larger and turned; each timed; also on the computer, by `make run` |
 | [pixel_scale_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/pixel_scale_demo) | CYD, JC1060P470 or JC8012P4A1C | a small picture two, three and four times as large by squares, Scale2x and Scale3x, Scale2xSFX and Scale3xSFX, each timed |
 | [alpha_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/alpha_demo) | CYD, JC1060P470 or JC8012P4A1C | two pictures fading into each other, a soft shape put by a mask many times over a picture, a translucent layer of buttons with a faint shadow over a picture that scrolls; each timed |
 | [flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo) | CYD | a split-flap clock built on textured quads |
@@ -1588,7 +1638,7 @@ columns each test draws into an 8-bit virtual screen, which is then sent once:
 
 Each board draws at the size of its own screen, so a row shows what that
 board does, not one picture drawn three times; only the logo is 240x320
-everywhere. The memory rows that draw least show what sending the whole
+everywhere. The memory columns that draw least show what sending the whole
 screen takes: about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times
 the pixels, and 33 ms on the JC1060P470 with eight times the pixels.
 
@@ -1596,7 +1646,8 @@ The display of the JC1060P470 is memory in PSRAM, and outside a batch every
 drawing writes the cache of the processor back over the rows it changed.
 Its panel is 1024x600 and the test runs it upright, so a row of the screen
 runs down a column of the frame buffer, its pixels 2 KB apart; the rows a call
-brings are written side by side, which is what the 0.41 s of the logo cost.
+changes are written back one by one, across the whole frame buffer, which is
+what the 0.41 s of the logo cost.
 Figures drawn straight on it take long, and a program there draws in memory:
 the test takes 7.3 s on the display and 1.2 s in memory.
 
@@ -1707,18 +1758,19 @@ Beyond the recipes:
 
 | Document | What is in it |
 | --- | --- |
-| [API reference](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md) | every call by header, the flags, colors and tables, buses, batches, several tasks, orientation, Kconfig options, known gaps |
+| [First steps](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-steps-ru.md)) | from nothing to programs of your own: ESP-IDF, a board, five small programs |
+| [API reference](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-ru.md)) | every call by header, the flags, colors and tables, buses, batches, several tasks, orientation, Kconfig options, known gaps |
 | [Cookbook](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-ru.md)) | small tasks of every program: text set right or centered, a value that changes in place, text wrapped to a width, the degree sign, a button, a progress bar, a battery icon, the backlight dimmed, a clip, two displays, a picture that looks wrong |
-| [Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md) | the controllers, their constructors and options, a panel of your own module |
+| [Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-ru.md)) | the controllers, their constructors and options, a panel of your own module |
 | [Fonts made at build time](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md)) | needs, sizes, characters, rules, licenses, soft edges, patches |
-| [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-ru.md)) | needs of pictures, the two kinds, colors, the files the build makes and embeds, the format |
+| [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-ru.md)) | needs of pictures, the three kinds, colors, the files the build makes and embeds, the format |
 | [font2c](https://github.com/jef-sure/esp32-component-dgx/blob/main/font2c/README.md), [the font editor](https://github.com/jef-sure/esp32-component-dgx/blob/main/font-editor/README.md) | converting fonts by hand, fixing glyphs |
 | [Handwriting](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md)), [the pen](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md)) | handwritten fonts, writing at the pace of a pen, the soft pen and what it costs |
 | [Morphing](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md)) | the dot morphs and their renderers |
 | [A MIPI-DSI display](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-ru.md)), [how it is built](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-ru.md)) | using the DSI displays of an ESP32-P4, and the measurements behind it |
 | [A parallel RGB display](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-ru.md)) | the RGB displays of an ESP32-S3: how the bus sends the frame, the Sunton ESP32-8048S070, what it costs the processor |
-| [The window on the computer](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-en.md) | several windows, mouse and keyboard, the figures of the title, scripts, the linux target of ESP-IDF |
-| [An Arduino sketch](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-en.md) | Arduino libraries sharing a bus with a display, PlatformIO |
+| [The window on the computer](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-ru.md)) | several windows, mouse and keyboard, the figures of the title, scripts, the linux target of ESP-IDF |
+| [An Arduino sketch](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-ru.md)) | Arduino libraries sharing a bus with a display, PlatformIO |
 | [Benchmarks](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-ru.md)) | the numbers behind [How fast](#how-fast) |
 | [18-bit color](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-ru.md)), [a shorter first piece](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-ru.md)), [the NV3041A of a JC4827W543](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-ru.md)) | RGB666 on SPI and parallel panels, how a picture starts on the wire sooner, a hard QSPI panel and how it was tamed |
 | [How DGX is built and tested](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/development-en.md) | how the parts fit together, the host tests, the layout of the repository |
