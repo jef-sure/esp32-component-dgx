@@ -1175,22 +1175,27 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
     dgx_alpha_t        alpha_of = {.weight = asked.weight, .read = dgx_screen_is_readable(_scr_dst)};
     const bool         mask     = (flags & DGX_VSCREEN_MASK) && alpha_of.read;
     const dgx_alpha_t *alpha    = (asked.weight < 32u && alpha_of.read) || mask ? &alpha_of : NULL;
-    uint16_t           faded[256];
-    uint8_t            unders[256];
+    /* the tables a transfer makes for itself lie on the heap while it goes, not on the stack of the task */
+    uint8_t  *unders = NULL;
+    uint16_t *faded  = NULL;
     if (mask) {
         /*
          * A mask: an index is how much of lut[255] goes over what lies under
          * it, times the alpha of the transfer, in 32 steps. The picture goes
          * through the table of indices, and its indices are mixed as weights.
+         * The weight grows with the index, so index 255 has the most of it.
          */
         const uint32_t alpha_255 = 255u - (flags >> 24);
-        uint32_t       any       = 0;
+        if (!((alpha_255 * 32u + 127u) / 255u)) return ESP_OK; /* nothing of the ink, and what lies under stays */
+        unders = malloc(256u);
+        if (!unders) {
+            ESP_LOGE(TAG, "vscreen8_to_screen16: no memory for the weights of a mask");
+            return ESP_ERR_NO_MEM;
+        }
         for (uint32_t i = 0; i < 256u; ++i) {
             const uint32_t share = (i * alpha_255 + 127u) / 255u, w = (share * 32u + 127u) / 255u;
             unders[i] = (uint8_t)(32u - w);
-            any |= w;
         }
-        if (!any) return ESP_OK; /* nothing of the ink, and what lies under stays */
         alpha_of.unders = unders;
         alpha_of.ink    = lut[255];
         lut             = dgx_alpha_indices();
@@ -1198,6 +1203,12 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
         return ESP_OK; /* nothing of the picture, and what lies under stays */
     }
     if (asked.weight < 32u && !alpha_of.read) {
+        /* a mask needs a display that is read, so the two tables are never made together */
+        faded = malloc(256u * sizeof *faded);
+        if (!faded) {
+            ESP_LOGE(TAG, "vscreen8_to_screen16: no memory for the faded colors of a table");
+            return ESP_ERR_NO_MEM;
+        }
         dgx_alpha_lut(faded, lut, asked.weight);
         lut = faded;
     }
@@ -1261,6 +1272,8 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
     }
     dgx_screen_touch(_scr_dst, p.x, p.x + p.w - 1, p.y, p.y + p.h - 1);
     dgx_screen_batch_end(_scr_dst);
+    free(faded);
+    free(unders);
     return err;
 }
 
