@@ -549,7 +549,12 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
         return false;
     }
     /* the bytes of a pixel exchanged by the peripheral from the next frame on; the frame buffer is black either way */
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
     lcd_ll_swap_dma_data_byte_order(&LCD_CAM, true);
+#else
+    /* IDF 5.2 sets the same bit, the order of the two bytes of a 16-bit pixel, by the call of the i80 bus */
+    lcd_ll_swap_byte_order(&LCD_CAM, 16, true);
+#endif
     esp_lcd_rgb_panel_restart(bus->panel);
     dgx_fb_area_high_first(&bus->area, true);
     bus->protocols.write_rows = dgx_rgb_write_rows;
