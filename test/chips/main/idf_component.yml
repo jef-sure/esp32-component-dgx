@@ -1,0 +1,6 @@
+dependencies:
+  # dgx_jpeg_draw() by esp_new_jpeg, CONFIG_DGX_JPEG_ESP_NEW_JPEG, on the chips it is made for
+  espressif/esp_new_jpeg:
+    version: "^1.0.2"
+    rules:
+      - if: "target not in [esp32h2, esp32h21]"

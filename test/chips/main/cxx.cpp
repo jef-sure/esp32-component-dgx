@@ -1,0 +1,75 @@
+// every header of DGX and its inline calls, as C++ takes them (an Arduino sketch)
+#include "all.h"
+
+extern "C" void cxx_check(dgx_screen_t *scr)
+{
+    dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
+    dgx_screen_backlight(scr, true);
+    dgx_screen_display(scr, false);
+    dgx_screen_brightness(scr, 10);
+    dgx_screen_batch_begin(scr);
+    dgx_fill_rectangle(scr, 0, 0, 4, 4, dgx_screen_rgb(scr, 255, 0, 0));
+    dgx_screen_batch_end(scr);
+    dgx_screen_wait(scr);
+    dgx_texture_quad_t q = {};
+    q.x[1] = q.x[2] = 16 * DGX_SUBPIXEL, q.y[2] = q.y[3] = 8 * DGX_SUBPIXEL;
+    q.texture = scr, q.tw = 4, q.th = 4, q.flags = DGX_TEXTURE_BILINEAR | DGX_TEXTURE_KEY | DGX_TEXTURE_PAPER;
+    (void)dgx_draw_texture_quad_with(scr, &q);
+    dgx_gauge_t gauge;
+    dgx_gauge_init_soft(&gauge, scr, 16, 8, 3, 3, 225.0f, 270, 0, 100, 0, 0xffff, nullptr, nullptr);
+    q.alpha_map = nullptr;
+    dgx_paint_t paint = {};
+    paint.color = 0xffff, paint.flags = DGX_PAINT_SOFT | DGX_PAINT_RADIAL, paint.gx[1] = 100;
+    dgx_ring_t ring = {};
+    ring.x = ring.y = 8 * DGX_SUBPIXEL, ring.r_outer = 6 * DGX_SUBPIXEL, ring.to = 360, ring.paint = paint;
+    (void)dgx_fill_ring_with(scr, &ring);
+    dgx_wedge_t wedge = {};
+    wedge.x[1] = 100, wedge.y[1] = 60, wedge.width[0] = 30, wedge.round = true, wedge.paint = paint;
+    (void)dgx_draw_wedge_with(scr, &wedge);
+    dgx_ellipse_t ellipse = {};
+    ellipse.x = ellipse.y = 100, ellipse.rx = 50, ellipse.ry = 30, ellipse.paint = paint;
+    (void)dgx_fill_ellipse_with(scr, &ellipse);
+    dgx_round_rectangle_t rect = {};
+    rect.w = 200, rect.h = 100, rect.r = 20, rect.paint = paint;
+    (void)dgx_fill_round_rectangle_with(scr, &rect);
+    static const dgx_point_2d_t pts[] = {{0, 0}, {100, 40}, {200, 10}};
+    dgx_polygon_t polygon = {};
+    polygon.points = pts, polygon.count = 3, polygon.paint = paint;
+    (void)dgx_fill_polygon_with(scr, &polygon);
+    dgx_polyline_t line = {};
+    line.points = pts, line.count = 3, line.width = 20, line.way = DGX_POLYLINE_MONOTONE, line.paint = paint;
+    (void)dgx_draw_polyline_with(scr, &line);
+    size_t idx = 0;
+    (void)dgx_utf8_next("a", &idx);
+    (void)dgx_utf8_length("abc");
+    (void)dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, dgx_morph_progress(0, 1, 2));
+    dgx_bit_matrix_t *m = dgx_matrix_create(4, 4);
+    dgx_matrix_destroy(&m);
+    dgx_fill_rectangle(scr, 0, 0, 2, 2, DGX_GAINSBORO(dgx_rgb_to_16));
+    size_t need = 0;
+    (void)dgx_font_file_memory(nullptr, 0, &need);
+    const dgx_glyph_t *g = dgx_font_glyph(&font0ss, 'a', nullptr);
+    if (g) (void)dgx_hw_glyph_symbol(&font0ss, g), (void)dgx_hw_glyph_elements(&font0ss, g), (void)dgx_font_glyph_data(&font0ss, g);
+    dgx_bus_protocols_t *bus = nullptr;
+    dgx_bus_dispose(&bus);
+    dgx_hw_context_t hw = {};
+    hw.scr     = scr;
+    hw.font    = &font0ss;
+    hw.scale_x = 0.1f;
+    hw.width   = DGX_PEN_SOFT | 2;
+    hw.color   = 0xffff;
+    int l, t, w, h;
+    if (dgx_hw_bounds(&hw, "ab", &l, &t, &w, &h)) dgx_hw_draw(&hw, -l, -t, "ab");
+    static const dgx_point_2d_t graph[] = {{0, 0}, {5, 9}, {10, 2}};
+    dgx_draw_polyline(scr, graph, 3, 3, 0xffff);
+    dgx_fill_ellipse(scr, 8, 8, 6, 4, 0xffff);
+    dgx_draw_triangle(scr, 1, 1, 9, 2, 4, 9, 0xffff);
+    dgx_fill_circle(scr, 8, 8, 3, 0);
+    dgx_image_blit_t how = {};
+    how.color = dgx_screen_rgb(scr, 1, 2, 3);
+    (void)how;
+    dgx_ssd1306_resolution_t a = DGX_SSD1306_128X64;
+    dgx_st7789_resolution_t  c = DGX_ST7789_240X240;
+    (void)a, (void)c;
+    (void)dgx_font_glyph(&font0ss, 'a', nullptr);
+}

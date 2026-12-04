@@ -1,0 +1,81 @@
+# DGX checked: the tests on the computer on every push, and DGX built with every option for every chip under the
+# oldest ESP-IDF the manifest promises, the newest of 5.x and the newest, on main, on a pull request and by hand.
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# a newer push of the same branch makes the run of the older one useless
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: the tests on the computer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # FreeType, fontconfig and DejaVu for the fonts made at build time, SDL2 for the window, PIL to compare pictures
+      # with; node, which reads and writes fonts with the code of the font editor, comes with the runner
+      - name: what the tests need
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libfreetype-dev pkg-config fontconfig fonts-dejavu-core \
+            libsdl2-dev python3-pil > /dev/null
+      - name: make -C test/host, under ASan and UBSan
+        run: make -C test/host -j"$(nproc)"
+      - name: make -C test/fonts, with nothing left unchecked
+        run: |
+          make -C test/fonts 2>&1 | tee fonts.log
+          ! grep -E "nothing checked|node is not installed" fonts.log
+      - name: make -C test/images
+        run: make -C test/images
+      - name: make -C test/docs
+        run: make -C test/docs
+
+  chips:
+    name: ${{ matrix.target }} on ESP-IDF ${{ matrix.idf }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        idf: [release-v5.2, release-v5.5, v6.1]
+        # the chips every version knows
+        target: [esp32, esp32s2, esp32s3, esp32c2, esp32c3, esp32c6, esp32h2]
+        include:
+          # 5.2 builds the P4 as a preview only, and knows no C5 nor C61
+          - {idf: release-v5.2, target: esp32p4, preview: --preview}
+          - {idf: release-v5.5, target: esp32p4}
+          - {idf: release-v5.5, target: esp32c5}
+          - {idf: release-v5.5, target: esp32c61}
+          - {idf: v6.1, target: esp32p4}
+          - {idf: v6.1, target: esp32c5}
+          - {idf: v6.1, target: esp32c61}
+          # the chips the newest builds as a preview
+          - {idf: v6.1, target: esp32h21, preview: --preview}
+          - {idf: v6.1, target: esp32h4, preview: --preview}
+          - {idf: v6.1, target: esp32s31, preview: --preview}
+    steps:
+      - uses: actions/checkout@v4
+      # the component manager keeps what it downloads, esp_new_jpeg, in .component-cache, kept between runs
+      - name: keep the components downloaded
+        uses: actions/cache@v4
+        with:
+          path: .component-cache
+          key: components-${{ hashFiles('test/chips/main/idf_component.yml') }}
+          restore-keys: components-
+      - name: build test/chips; a warning in a file of DGX fails it
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          extra_docker_args: -e IDF_COMPONENT_CACHE_PATH=/app/${{ github.repository }}/.component-cache
+          esp_idf_version: ${{ matrix.idf }}
+          target: ${{ matrix.target }}
+          path: test/chips
+          command: >-
+            set -o pipefail &&
+            idf.py ${{ matrix.preview }} build 2>&1 | tee build.log &&
+            ! grep -E "esp32-component-dgx/(src|include|host|font2c|test)/[^:]*:[0-9]+:[0-9]+: warning:" build.log

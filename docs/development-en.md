@@ -81,7 +81,7 @@ Table 1. Which headers a program includes and which only a driver of a new displ
 
 | For | Headers |
 | --- | --- |
-| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
+| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
 | a driver | `dgx_screen_with_bus.h`, `dgx_screen_functions.h`, `dgx_spi_area_protocol.h`, `drivers/dgx_lcd_init.h`, `bus/dgx_bus_protocols.h`, `dgx_arch.h`; what they declare is not kept stable between versions as the calls of a program are |
 
 ## Host tests
@@ -158,6 +158,22 @@ the repository, by a relative path or by its address on GitHub, has to find
 the file and the heading. A new call fails it until it is written down. It
 needs Python 3.
 
+Every chip is checked by a build of `test/chips`, a program with every option
+of DGX turned on: those a chip lacks Kconfig turns off itself. Its configure
+step fails when an option of the Kconfig is not named in its
+`sdkconfig.defaults`, and it gathers the address of every function the
+headers declare whose source that build compiles, so each of them has to
+link; a function declared and defined nowhere fails it too. A warning in a
+file of DGX fails the build in CI.
+
+```sh
+idf.py -C test/chips set-target esp32s3 build
+```
+
+CI, `.github/workflows/check.yml`, runs the tests on the computer on every
+push, and builds `test/chips` for every chip under ESP-IDF 5.2, 5.5 and 6.1
+on main, on a pull request and by hand.
+
 What a host cannot tell, the look of a figure on a panel, the scroll of the
 panel itself and the times on the chip, is seen on a board:
 [examples/figures_scroll_demo](../examples/figures_scroll_demo), for a CYD or
@@ -195,6 +211,8 @@ test/host/               host tests
 test/fonts/              the test of the fonts made at build time
 test/images/             the test of the pictures made of PNG files, and the PNG pictures of PngSuite
 test/docs/               the test of the documents against the headers, and of their links
+test/chips/              DGX with every option, built for every chip
+.github/workflows/       CI: check.yml runs the tests and the builds of test/chips
 tools/                   dgx_images.py, which makes pictures of PNG and GIF files into .dgxi files and
                          embeds them; dgx_snapshot.py, which reads snapshots off a device; readme_version.py, which puts the version of idf_component.yml into
                          the install lines of the README, not in the component
