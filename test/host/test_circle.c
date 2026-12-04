@@ -184,6 +184,123 @@ static void line(dgx_screen_t *scr, int x1, int y1, int x2, int y2)
     same("line back to", x1, y1, x2 * 1000 + y2);
 }
 
+/*
+ * A virtual screen of whole bytes a pixel draws a slanted line its own way,
+ * the runs straight into its memory: the pixels have to be those of the line
+ * of every screen, dgx_draw_line_runs(), and what is sent as changed the same,
+ * at every depth, with the line cut by the edges and by a clip, in a batch and
+ * outside one.
+ */
+void dgx_draw_line_runs(dgx_screen_t *scr, int x1, int y1, int x2, int y2, uint32_t color);
+
+static uint32_t lseed = 12345u;
+
+static int lrnd(int from, int to)
+{
+    lseed = lseed * 1664525u + 1013904223u;
+    return from + (int)((lseed >> 8) % (uint32_t)(to - from + 1));
+}
+
+static int sent_n, sent_l, sent_r, sent_t, sent_b;
+
+static void sent(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    (void)scr;
+    ++sent_n;
+    sent_l = left, sent_r = right, sent_t = top, sent_b = bottom;
+}
+
+static void test_vscreen_lines(void)
+{
+    enum { LW = 61, LH = 47 };
+    static const uint8_t depths[] = {8, 16, 18, 24, 32};
+    for (size_t d = 0; d < sizeof(depths); ++d) {
+        const uint8_t bits = depths[d];
+        dgx_screen_t *own = dgx_vscreen_init(LW, LH, bits, DgxScreenRGB), *every = dgx_vscreen_init(LW, LH, bits, DgxScreenRGB);
+        CHECK(own->draw_line != dgx_draw_line_runs);
+        every->draw_line   = dgx_draw_line_runs;
+        own->update_screen = every->update_screen = sent;
+        const uint32_t mask = bits == 32 ? 0xffffffffu : bits == 18 ? 0xfcfcfcu : (1u << bits) - 1u;
+        int            differ = 0, area_differ = 0;
+        for (int i = 0; i < 4000; ++i) {
+            if (lrnd(0, 4) == 0) {
+                const int cx = lrnd(0, LW / 2), cy = lrnd(0, LH / 2);
+                dgx_screen_clip(own, cx, cy, lrnd(1, LW), lrnd(1, LH));
+                dgx_screen_clip(every, cx, cy, own->width - own->clip_right_inset - cx, own->height - own->clip_bottom_inset - cy);
+            } else if (lrnd(0, 3) == 0) {
+                dgx_screen_unclip(own), dgx_screen_unclip(every);
+            }
+            const int      x1 = lrnd(-30, LW + 30), y1 = lrnd(-30, LH + 30), x2 = lrnd(-30, LW + 30), y2 = lrnd(-30, LH + 30);
+            const uint32_t color = ((uint32_t)lrnd(0, 0xffff) << 16 | (uint32_t)lrnd(0, 0xffff)) & mask;
+            const bool     batch = lrnd(0, 1);
+            int            n[2], a[2][4];
+            dgx_screen_t  *pair[2] = {own, every};
+            for (int k = 0; k < 2; ++k) {
+                sent_n = 0, sent_l = sent_r = sent_t = sent_b = -1;
+                if (batch) dgx_screen_batch_begin(pair[k]);
+                dgx_draw_line(pair[k], x1, y1, x2, y2, color);
+                if (batch) dgx_screen_batch_end(pair[k]);
+                n[k] = sent_n, a[k][0] = sent_l, a[k][1] = sent_r, a[k][2] = sent_t, a[k][3] = sent_b;
+            }
+            area_differ += n[0] != n[1] || memcmp(a[0], a[1], sizeof(a[0])) != 0;
+            for (int y = 0; y < LH; ++y) {
+                for (int x = 0; x < LW; ++x) differ += dgx_get_pixel(own, x, y) != dgx_get_pixel(every, x, y);
+            }
+        }
+        if (differ || area_differ) fprintf(stderr, "%d bits: %d pixels and %d areas differ\n", bits, differ, area_differ);
+        CHECK(differ == 0 && area_differ == 0);
+        dgx_screen_destroy(&own);
+        dgx_screen_destroy(&every);
+    }
+}
+
+void dgx_draw_circle_runs(dgx_screen_t *scr, int x, int y, int r, uint32_t color);
+
+/* the outline of a circle the same way: the pixels and what is sent as changed those of every screen */
+static void test_vscreen_circles(void)
+{
+    enum { CW = 67, CH = 53 };
+    static const uint8_t depths[] = {8, 16, 18, 24, 32};
+    for (size_t d = 0; d < sizeof(depths); ++d) {
+        const uint8_t bits = depths[d];
+        dgx_screen_t *own = dgx_vscreen_init(CW, CH, bits, DgxScreenRGB), *every = dgx_vscreen_init(CW, CH, bits, DgxScreenRGB);
+        CHECK(own->circle != dgx_draw_circle_runs);
+        every->circle      = dgx_draw_circle_runs;
+        own->update_screen = every->update_screen = sent;
+        const uint32_t mask = bits == 32 ? 0xffffffffu : bits == 18 ? 0xfcfcfcu : (1u << bits) - 1u;
+        int            differ = 0, area_differ = 0;
+        for (int i = 0; i < 3000; ++i) {
+            if (lrnd(0, 4) == 0) {
+                const int cx = lrnd(0, CW / 2), cy = lrnd(0, CH / 2);
+                dgx_screen_clip(own, cx, cy, lrnd(1, CW), lrnd(1, CH));
+                dgx_screen_clip(every, cx, cy, own->width - own->clip_right_inset - cx, own->height - own->clip_bottom_inset - cy);
+            } else if (lrnd(0, 3) == 0) {
+                dgx_screen_unclip(own), dgx_screen_unclip(every);
+            }
+            const int      x = lrnd(-40, CW + 40), y = lrnd(-40, CH + 40), r = lrnd(-1, 70);
+            const uint32_t color = ((uint32_t)lrnd(0, 0xffff) << 16 | (uint32_t)lrnd(0, 0xffff)) & mask;
+            const bool     batch = lrnd(0, 1);
+            int            n[2], a[2][4];
+            dgx_screen_t  *pair[2] = {own, every};
+            for (int k = 0; k < 2; ++k) {
+                sent_n = 0, sent_l = sent_r = sent_t = sent_b = -1;
+                if (batch) dgx_screen_batch_begin(pair[k]);
+                dgx_draw_circle(pair[k], x, y, r, color);
+                if (batch) dgx_screen_batch_end(pair[k]);
+                n[k] = sent_n, a[k][0] = sent_l, a[k][1] = sent_r, a[k][2] = sent_t, a[k][3] = sent_b;
+            }
+            area_differ += n[0] != n[1] || memcmp(a[0], a[1], sizeof(a[0])) != 0;
+            for (int yy = 0; yy < CH; ++yy) {
+                for (int xx = 0; xx < CW; ++xx) differ += dgx_get_pixel(own, xx, yy) != dgx_get_pixel(every, xx, yy);
+            }
+        }
+        if (differ || area_differ) fprintf(stderr, "%d bits: %d pixels and %d areas of circles differ\n", bits, differ, area_differ);
+        CHECK(differ == 0 && area_differ == 0);
+        dgx_screen_destroy(&own);
+        dgx_screen_destroy(&every);
+    }
+}
+
 int main(void)
 {
     /* a screen that only counts what it is asked for */
@@ -215,6 +332,8 @@ int main(void)
     }
     line(scr, -40, 20, 300, 650);
     line(scr, 650, -30, 10, 720);
+    test_vscreen_lines();
+    test_vscreen_circles();
 
     /* a color virtual screen draws the same figures with its own pixels and rectangles */
     dgx_screen_t *v = dgx_vscreen_init(W, H, 8, DgxScreenRGB);

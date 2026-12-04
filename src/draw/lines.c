@@ -36,49 +36,14 @@ DGX_HOT void dgx_draw_line_runs(dgx_screen_t *scr, int x1, int y1, int x2, int y
         scr->fill_rectangle(scr, area_left, area_top, area_right - area_left + 1, area_bottom - area_top + 1, color);
         return;
     }
-    if (y1 > y2) {
-        DGX_INT_SWAP(x1, x2);
-        DGX_INT_SWAP(y1, y2);
-    }
-    int adx = DGX_ABS(x2 - x1);
-    int ady = y2 - y1;
-    int sx  = x1 < x2 ? 1 : -1;
-    int err = adx - ady;
     dgx_screen_batch_begin(scr);
-    if (adx == ady) {
-        /* the diagonal: a pixel a row, nothing to join */
-        for (; y1 <= y2; ++y1, x1 += sx) scr->set_pixel(scr, x1, y1, color);
-    } else if (adx > ady) {
-        /* shallow: every step goes along x, and a row ends where the line goes down */
-        int run = x1;
-        for (int steps = adx; steps; --steps) {
-            int e2 = 2 * err;
-            err -= ady;
-            if (e2 <= adx) {
-                dgx_draw_row_run(scr, run, x1, y1, color);
-                err += adx;
-                ++y1;
-                run = x1 + sx;
-            }
-            x1 += sx;
-        }
-        dgx_draw_row_run(scr, run, x1, y1, color);
-    } else {
-        /* steep: every step goes down, and a column ends where the line goes to the side */
-        int run = y1;
-        for (int steps = ady; steps; --steps) {
-            int e2 = 2 * err;
-            err += adx;
-            if (e2 >= -ady) {
-                dgx_draw_column_run(scr, x1, run, y1, color);
-                err -= ady;
-                x1 += sx;
-                run = y1 + 1;
-            }
-            ++y1;
-        }
-        dgx_draw_column_run(scr, x1, run, y1, color);
-    }
+#define DGX_RUNS_ROW(xa, xb, y)    dgx_draw_row_run(scr, xa, xb, y, color)
+#define DGX_RUNS_COLUMN(x, ya, yb) dgx_draw_column_run(scr, x, ya, yb, color)
+#define DGX_RUNS_PIXEL(x, y)       scr->set_pixel(scr, x, y, color)
+    DGX_LINE_WALK(x1, y1, x2, y2, DGX_RUNS_ROW, DGX_RUNS_COLUMN, DGX_RUNS_PIXEL);
+#undef DGX_RUNS_ROW
+#undef DGX_RUNS_COLUMN
+#undef DGX_RUNS_PIXEL
     dgx_screen_batch_end(scr);
 }
 

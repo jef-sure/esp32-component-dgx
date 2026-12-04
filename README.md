@@ -1540,145 +1540,56 @@ program around a display needs:
 
 ## How fast
 
-The PDQ graphics test that Adafruit_GFX, TFT_eSPI and LovyanGFX ship, with
-each library on the same CYD: an ESP32 at 240 MHz, the ILI9341 on SPI at
-40 MHz, upright at 240x320. DGX runs it as
-[examples/graphicstest](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/graphicstest); the others run their own
-sketch, built with the Arduino core. A time ends when the display has the
-last pixel.
+The PDQ graphics test that Adafruit_GFX, TFT_eSPI and LovyanGFX ship, run by
+DGX as [examples/graphicstest](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/graphicstest) and by the others as their own sketch, on
+the same boards. A time ends when the display has the last pixel. In
+"display" every call draws straight on the display; in "memory" each test
+draws into an 8-bit screen in memory, sent to the display once.
 
-PDQ graphics test on a CYD, every call drawing straight on the display,
-microseconds:
+PDQ graphics test, the totals, microseconds:
 
-| Test | DGX | TFT_eSPI 2.5.43 | LovyanGFX 1.2.7 | Adafruit_ILI9341 1.6.2 |
-| --- | ---: | ---: | ---: | ---: |
-| Hackaday logo, 16 times | 534 005 | 511 150 | 504 381 | 657 095 |
-| Screen fill | 31 284 | 31 183 | 30 816 | 40 037 |
-| Text | 23 094 | 15 283 | 10 172 | 33 025 |
-| Pixels | 655 522 | 224 013 | 226 978 | 583 127 |
-| Lines | 600 327 | 266 229 | 258 198 | 1 000 627 |
-| Horiz/Vert Lines | 17 054 | 14 376 | 12 594 | 18 297 |
-| Rectangles (outline) | 12 280 | 8 905 | 8 097 | 11 990 |
-| Rectangles (filled) | 327 474 | 324 090 | 318 123 | 416 103 |
-| Circles (filled) | 66 502 | 46 696 | 40 792 | 73 377 |
-| Circles (outline) | 50 316 | 26 350 | 23 097 | 112 500 |
-| Triangles (outline) | 34 512 | 16 672 | 15 539 | 55 918 |
-| Triangles (filled) | 166 294 | 112 404 | 106 946 | 154 952 |
-| Rounded rects (outline) | 22 859 | 16 572 | 12 467 | 46 627 |
-| Rounded rects (filled) | 346 479 | 326 820 | 322 011 | 423 124 |
-| Total | 2 888 002 | 1 940 743 | 1 890 211 | 3 626 799 |
+| Board | Display, bus | Run | DGX | LovyanGFX | TFT_eSPI 2.5.43 |
+| --- | --- | --- | ---: | ---: | ---: |
+| CYD, ESP32 | ILI9341, SPI at 40 MHz | display | 2 888 254 | 1 890 211 | 1 940 743 |
+| | | memory | 545 295 | | 923 460 |
+| Guition JC4827W543, ESP32-S3 | NV3041A, QSPI at 32 MHz | display | 3 527 290 | 7 257 479 | |
+| | | memory | 419 567 | 410 279 | |
+| Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, MIPI-DSI | display | 2 707 821 | 3 446 098 | |
+| | | memory | 1 782 911 | 3 111 056 | |
 
-Fills and pictures take as long as the wire takes, in DGX, TFT_eSPI and
-LovyanGFX. On the SPI bus of the CYD small figures are slower in DGX: every
-drawing goes through the functions of a screen and a bus, the same code for
-a virtual screen and for SPI, QSPI and MIPI-DSI displays, and on SPI each
-small window pays for that. On QSPI DGX draws small figures twice as fast as
-LovyanGFX; on DSI it is faster in total and slower in single pixels and
-lines, see the table below.
+LovyanGFX is 1.2.7 on the CYD, built with the Arduino core as TFT_eSPI, and
+1.3.1 on the other two, built with ESP-IDF 5.5.4 as DGX.
 
-No speed removes flicker anyway. What is drawn on the panel piece by piece
-is seen piece by piece, however fast the bus. The only way to a picture
-without flicker is to prepare it first and send it whole, as a virtual
-screen or a ready image, which is why a DGX program works that way: see
-[Animation without flicker](#animation-without-flicker).
+The sketches of the other libraries set the pixels of the test "Pixels" and
+send each pass of the logo between `startWrite()` and `endWrite()`, the bus
+held through them. On the JC4827W543 and the JC8012P4A1C DGX draws them in a
+batch the same way; on the CYD examples/graphicstest draws them call by
+call, each pixel a window of its own, so its display row there is not alike
+in these two tests.
 
-Here is the same test run that way on the same CYD. Each test draws into an
-8-bit virtual screen the size of the display (for TFT_eSPI, an 8-bit
-sprite), and the whole of it is then sent to the display once. Each time
-covers both, the drawing and that one send. The send alone takes 32 ms in
-DGX and 39 ms in TFT_eSPI, so in most rows it is nearly the whole number.
+On QSPI, LovyanGFX 1.3.1 did not draw right on either board it was tried on.
+With its own board file for the JC4827W543 the colors come out inverted,
+windows land in wrong places and single pixels are lost; three changes to
+the file cure most of it, but now and then the edge of a window is still
+wrong, and a sprite of the whole screen does not come out, so its time in
+memory above is not of a right picture. On a CO5300 AMOLED, the Waveshare
+ESP32-S3-Touch-AMOLED-1.32, it drew nothing at all. DGX draws on both.
 
-PDQ graphics test on a CYD, drawn in memory and sent once, microseconds:
+Fills and pictures take as long as the wire takes in every library. On the
+SPI bus of the CYD small figures are slower in DGX: every drawing goes
+through the functions of a screen and a bus, the same code for a virtual
+screen and for SPI, QSPI and MIPI-DSI displays, and on SPI each small window
+pays for that. On QSPI DGX draws them twice as fast as LovyanGFX; on DSI it
+fills by the PPA and is faster in total, slower in single pixels and lines.
 
-| Test | DGX, virtual screen | TFT_eSPI, sprite |
-| --- | ---: | ---: |
-| Hackaday logo, 16 times | 48 665 | 327 052 |
-| Screen fill | 32 326 | 37 860 |
-| Text | 36 522 | 40 720 |
-| Pixels | 63 734 | 79 425 |
-| Lines | 66 219 | 71 186 |
-| Horiz/Vert Lines | 32 353 | 41 099 |
-| Rectangles (outline) | 32 372 | 39 846 |
-| Rectangles (filled) | 34 925 | 41 337 |
-| Circles (filled) | 35 296 | 40 448 |
-| Circles (outline) | 35 235 | 41 857 |
-| Triangles (outline) | 34 385 | 40 419 |
-| Triangles (filled) | 35 904 | 40 826 |
-| Rounded rects (outline) | 33 156 | 40 788 |
-| Rounded rects (filled) | 35 360 | 40 597 |
-| Total | 556 452 | 923 460 |
+No speed removes flicker anyway: what is drawn on the panel piece by piece
+is seen piece by piece, however fast the bus. A picture without flicker is
+prepared first and sent whole, which is why a DGX program draws in memory,
+see [Animation without flicker](#animation-without-flicker).
 
-Beside LovyanGFX 1.3.1 on a DSI and a QSPI display, both libraries built
-with ESP-IDF 5.5.4 and `-O2`: in "each call" every call goes to the display
-alone, in "one batch" each test is one batch of DGX or one `startWrite()` of
-LovyanGFX, in "memory" each test is drawn into an 8-bit screen in memory and
-sent once.
-
-PDQ graphics test beside LovyanGFX, the totals, microseconds:
-
-| Board | Display | Run | DGX | LovyanGFX 1.3.1 |
-| --- | --- | --- | ---: | ---: |
-| Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, 800x1280, MIPI-DSI | each call | 2 707 647 | 3 446 098 |
-| | | one batch | 2 676 009 | 2 913 022 |
-| | | memory | 1 899 087 | 3 111 056 |
-| Guition JC4827W543, ESP32-S3 | NV3041A, 272x480, QSPI at 32 MHz | each call | 3 526 931 | 7 257 479 |
-| | | one batch | 3 527 564 | 7 247 760 |
-| | | memory | 437 139 | 410 279 |
-
-On DSI, DGX fills by the PPA and sends a picture from memory three times
-faster; LovyanGFX sets a single pixel and draws a line about twice as fast.
-On the NV3041A, LovyanGFX needed three changes to its board file to draw
-right and still sends a sprite of the whole screen wrong, so its time in
-memory is not of a right picture; on a CO5300 AMOLED it drew nothing. All
-the rows and the reasons: [Beside LovyanGFX on DSI and QSPI](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#beside-lovyangfx-on-dsi-and-qspi).
-
-The same test with DGX on the next chips and displays:
-
-| Board | Chip | Display | Bus | Pixels |
-| --- | --- | --- | --- | ---: |
-| CYD | ESP32, 240 MHz | ILI9341, 240x320 | SPI, 40 MHz | 76 800 |
-| Guition JC4827W543 | ESP32-S3, 240 MHz | NV3041A, 272x480 | QSPI, 40 MHz | 130 560 |
-| Guition JC1060P470 | ESP32-P4, 360 MHz | 7-inch JD9165, 600x1024 | MIPI-DSI, 2 lanes | 614 400 |
-
-PDQ graphics test with DGX on the three boards, microseconds. In the
-"display" columns every call draws straight on the display; in the "memory"
-columns each test draws into an 8-bit virtual screen, which is then sent once:
-
-| Test | CYD 240x320, display | CYD 240x320, memory | JC4827W543 272x480, display | JC4827W543 272x480, memory | JC1060P470 600x1024, display | JC1060P470 600x1024, memory |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hackaday logo, 16 times | 534 005 | 48 665 | 163 910 | 29 206 | 412 707 | 41 594 |
-| Screen fill | 31 284 | 32 326 | 13 373 | 14 091 | 3 547 | 38 685 |
-| Text | 23 094 | 36 522 | 20 138 | 17 549 | 4 936 | 33 503 |
-| Pixels | 655 522 | 63 734 | 1 028 128 | 58 787 | 3 295 808 | 191 330 |
-| Lines | 600 327 | 66 219 | 993 209 | 64 079 | 632 674 | 238 744 |
-| Horiz/Vert Lines | 17 054 | 32 353 | 11 877 | 14 149 | 60 804 | 43 367 |
-| Rectangles (outline) | 12 280 | 32 372 | 8 345 | 14 074 | 37 756 | 34 357 |
-| Rectangles (filled) | 327 474 | 34 925 | 120 984 | 17 439 | 77 071 | 176 725 |
-| Circles (filled) | 66 502 | 35 296 | 80 318 | 18 744 | 60 266 | 51 517 |
-| Circles (outline) | 50 316 | 35 235 | 81 592 | 18 287 | 65 880 | 50 297 |
-| Triangles (outline) | 34 512 | 34 385 | 41 511 | 16 289 | 39 623 | 39 602 |
-| Triangles (filled) | 166 294 | 35 904 | 137 352 | 18 089 | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 22 859 | 33 156 | 23 850 | 15 023 | 49 920 | 37 098 |
-| Rounded rects (filled) | 346 479 | 35 360 | 154 659 | 17 854 | 637 672 | 189 094 |
-| Total | 2 888 002 | 556 452 | 2 879 246 | 333 660 | 7 314 411 | 1 233 483 |
-
-Each board draws at the size of its own screen, so a row shows what that
-board does, not one picture drawn three times; only the logo is 240x320
-everywhere. The memory columns that draw least show what sending the whole
-screen takes: about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times
-the pixels, and 33 ms on the JC1060P470 with eight times the pixels.
-
-The display of the JC1060P470 is memory in PSRAM, and outside a batch every
-drawing writes the cache of the processor back over the rows it changed.
-Its panel is 1024x600 and the test runs it upright, so a row of the screen
-runs down a column of the frame buffer, its pixels 2 KB apart; the rows a call
-changes are written back one by one, across the whole frame buffer, which is
-what the 0.41 s of the logo cost.
-Figures drawn straight on it take long, and a program there draws in memory:
-the test takes 7.3 s on the display and 1.2 s in memory.
-
-How it was measured, the other boards, and the numbers published for these
-libraries: [docs/benchmarks-en.md](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md).
+Every test, the other boards, how it was measured, the numbers published for
+the other libraries and what LovyanGFX draws wrong:
+[docs/benchmarks-en.md](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md).
 
 ## What's in the box
 

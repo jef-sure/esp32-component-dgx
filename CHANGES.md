@@ -3,10 +3,11 @@
 ## Unreleased
 
 A pixel set alone in a virtual screen costs a half to two thirds of what it
-did, and a picture written through the window of a screen that sends what
-has changed reaches its display. LovyanGFX 1.3.1 beside DGX on a DSI and a
-QSPI display. The examples give the task that draws 8 KB of stack, and every
-push is checked by a workflow of GitHub.
+did, its lines and circles less as well, and a picture written through the
+window of a screen that sends what has changed reaches its display.
+LovyanGFX 1.3.1 beside DGX on a DSI and a QSPI display. The examples give
+the task that draws 8 KB of stack, and every push is checked by a workflow
+of GitHub.
 
 Faster:
 
@@ -17,10 +18,18 @@ Faster:
   outside a batch a virtual screen, which sends nothing, keeps no area at all.
   On an ESP32-S3 at 240 MHz, an 8-bit screen in internal memory:
   `dgx_set_pixel()` 80 cycles in a batch instead of 127, 68 outside one
-  instead of 140. The PDQ test drawn in memory on a CYD: 556 452 us instead of
-  591 434, its pixels 63 734 instead of 91 071; on a JC8012P4A1C its pixels in
-  memory 211 746 instead of 243 565, on its DSI display 543 850 instead of
-  552 380.
+  instead of 140. The pixels of the PDQ test in memory on a CYD: 63 734 us
+  instead of 91 071; on a JC8012P4A1C 211 746 instead of 243 565, and on its
+  DSI display 543 850 instead of 552 380.
+- **A slanted line and the outline of a circle on a virtual screen** of 8, 16,
+  18, 24 or 32 bits a pixel. The screen walks them as every screen does, so
+  they have the same pixels, but their runs go straight into its memory, cut
+  by the clip, and what changed is marked once for the figure; before, every
+  run was a call of `fill_rectangle()` with its checks and its mark, and a
+  steep line is many runs of a pixel or two. The lines of the PDQ test in
+  memory: on a CYD 54 958 us instead of 66 219, on a JC4827W543 54 817
+  instead of 70 864, on a JC8012P4A1C 252 896 instead of 357 941. In all,
+  the PDQ test in memory on a CYD takes 545 295 us instead of 591 434.
 
 Fixed:
 
@@ -56,19 +65,24 @@ Documentation:
   the PDQ test of LovyanGFX 1.3.1 and of DGX on a JC8012P4A1C, a JD9365 on
   MIPI-DSI, and on a JC4827W543, an NV3041A on QSPI, each call alone, each
   test one batch and drawn in memory; what the board file of LovyanGFX for
-  the JC4827W543 draws wrong, and that it drew nothing on a CO5300. The
-  README has the totals.
-- The tables of DGX in the README and in the benchmarks measured again with
-  this version, but for the round ST77916 and the JC1060P470. The README no
-  longer calls DGX slower at small figures by design: that holds for the SPI
-  bus; on QSPI DGX draws them twice as fast as LovyanGFX.
+  the JC4827W543 draws wrong, and that it drew nothing on a CO5300.
+- "How fast" in the README is one table of totals, DGX beside LovyanGFX and
+  TFT_eSPI on a CYD, a JC4827W543 and a JC8012P4A1C, and a few lines, with
+  what LovyanGFX 1.3.1 draws wrong on QSPI; every test is in the
+  benchmarks. It no longer calls DGX slower at small figures
+  by design: that holds for the SPI bus; on QSPI DGX draws them twice as fast
+  as LovyanGFX.
+- The tables of DGX in the benchmarks measured again with this version, but
+  for the round ST77916 and the JC1060P470.
 - The cookbook: when the board restarts while drawing, the stack of the task.
 
 Tests:
 
 - test/host: a pixel written through the window of a virtual screen of every
-  depth and of a screen of `dgx_bw_init()` is sent; every example sets the
-  stack of its drawing task.
+  depth and of a screen of `dgx_bw_init()` is sent; the lines and the circles
+  of a virtual screen have the pixels of those of every screen and send the
+  same area as changed, cut by the edges and by a clip, in a batch and
+  outside one; every example sets the stack of its drawing task.
 - `.github/workflows/check.yml`: the tests on the computer on every push, and
   `test/chips`, every call of DGX with every option, built for every chip
   under ESP-IDF 5.2, 5.5 and 6.1 on main, on a pull request and by hand.

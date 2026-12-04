@@ -7,6 +7,7 @@
  */
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,6 +19,7 @@
 #include "dgx_overlay_priv.h"
 #include "dgx_vscreen_priv.h"
 #include "../dgx_clip_priv.h"
+#include "../draw/dgx_draw_priv.h"
 
 /* dgx_vscreen_t is defined publicly in dgx_vscreen.h; what moves pictures between screens is in transfer.c */
 
@@ -208,6 +210,50 @@ static void dgx_vscreen_array_destroy(dgx_screen_t **_pscr)
     *_pscr = 0;
 }
 
+/* a row of w pixels from (x, y) in memory, of a depth of whole bytes: no clip, nothing marked */
+static inline __attribute__((always_inline)) void dgx_vscreen_put_row(dgx_vscreen_t *scr, int x, int y, int w, uint32_t color, uint8_t bits)
+{
+    const size_t bytes = bits == 18 ? 3u : bits / 8u;
+    uint8_t     *lp    = scr->v_array + ((size_t)y * (size_t)scr->base.width + (size_t)x) * bytes;
+    if (bits == 8) {
+        /* the runs of a line are a pixel or a few: a call of memset() costs more than they do */
+        if (w < 8) {
+            for (int k = 0; k < w; ++k) lp[k] = (uint8_t)color;
+        } else {
+            memset(lp, (int)color, (size_t)w);
+        }
+    } else if (bits != 16) {
+        dgx_fill_pixels(bits, lp, 0, (uint32_t)w, color);
+    } else if (w < 8) {
+        const uint8_t hi = (uint8_t)(color >> 8), lo = (uint8_t)color;
+        for (int k = 0; k < w; ++k, lp += 2) lp[0] = hi, lp[1] = lo;
+    } else {
+        dgx_fill_pixels_16(lp, (uint32_t)w, color);
+    }
+}
+
+/* a column of h pixels from (x, y) in memory, of a depth of whole bytes: no clip, nothing marked */
+static inline __attribute__((always_inline)) void dgx_vscreen_put_column(dgx_vscreen_t *scr, int x, int y, int h, uint32_t color, uint8_t bits)
+{
+    const size_t bytes = bits == 18 ? 3u : bits / 8u;
+    const size_t pitch = (size_t)scr->base.width * bytes;
+    uint8_t     *lp    = scr->v_array + (size_t)y * pitch + (size_t)x * bytes;
+    switch (bytes) {
+    case 1:
+        for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)color;
+        break;
+    case 2:
+        for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)(color >> 8), lp[1] = (uint8_t)color;
+        break;
+    case 3:
+        for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)(color >> 16), lp[1] = (uint8_t)(color >> 8), lp[2] = (uint8_t)color;
+        break;
+    default:
+        for (int k = 0; k < h; ++k, lp += pitch) dgx_fill_buf_value_32(lp, 0, color);
+        break;
+    }
+}
+
 static void dgx_vscreen_fill_rectangle(dgx_screen_t *_scr, int x, int y, int w, int h, uint32_t color)
 {
     dgx_vscreen_t *scr = (dgx_vscreen_t *)_scr;
@@ -223,8 +269,6 @@ static void dgx_vscreen_fill_rectangle(dgx_screen_t *_scr, int x, int y, int w, 
     const uint8_t bits = _scr->color_bits;
     const int     cl = dgx_clip_left(_scr), cr = dgx_clip_right(_scr), ct = dgx_clip_top(_scr), cb = dgx_clip_bottom(_scr);
     if ((h == 1 || w == 1) && bits >= 8 && bits != 12) {
-        const size_t bytes = bits == 18 ? 3u : bits / 8u;
-        const size_t pitch = (size_t)_scr->width * bytes;
         if (h == 1) {
             if (y < ct || y >= cb) return;
             if (x < cl) {
@@ -233,17 +277,7 @@ static void dgx_vscreen_fill_rectangle(dgx_screen_t *_scr, int x, int y, int w, 
             }
             if (x + w > cr) w = cr - x;
             if (w <= 0) return;
-            uint8_t *lp = scr->v_array + (size_t)y * pitch + (size_t)x * bytes;
-            if (bits == 8) {
-                memset(lp, (int)color, (size_t)w);
-            } else if (bits != 16) {
-                dgx_fill_pixels(bits, lp, 0, (uint32_t)w, color);
-            } else if (w < 8) {
-                const uint8_t hi = (uint8_t)(color >> 8), lo = (uint8_t)color;
-                for (int k = 0; k < w; ++k, lp += 2) lp[0] = hi, lp[1] = lo;
-            } else {
-                dgx_fill_pixels_16(lp, (uint32_t)w, color);
-            }
+            dgx_vscreen_put_row(scr, x, y, w, color, bits);
             dgx_screen_touch_inside(_scr, x, x + w - 1, y, y);
             return;
         }
@@ -254,21 +288,7 @@ static void dgx_vscreen_fill_rectangle(dgx_screen_t *_scr, int x, int y, int w, 
         }
         if (y + h > cb) h = cb - y;
         if (h <= 0) return;
-        uint8_t *lp = scr->v_array + (size_t)y * pitch + (size_t)x * bytes;
-        switch (bytes) {
-        case 1:
-            for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)color;
-            break;
-        case 2:
-            for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)(color >> 8), lp[1] = (uint8_t)color;
-            break;
-        case 3:
-            for (int k = 0; k < h; ++k, lp += pitch) lp[0] = (uint8_t)(color >> 16), lp[1] = (uint8_t)(color >> 8), lp[2] = (uint8_t)color;
-            break;
-        default:
-            for (int k = 0; k < h; ++k, lp += pitch) dgx_fill_buf_value_32(lp, 0, color);
-            break;
-        }
+        dgx_vscreen_put_column(scr, x, y, h, color, bits);
         dgx_screen_touch_inside(_scr, x, x, y, y + h - 1);
         return;
     }
@@ -347,6 +367,157 @@ static bool dgx_vscreen_fits(int width, int height, uint8_t color_bits)
     return true;
 }
 
+/*
+ * A slanted line of a screen of whole bytes a pixel, walked as every screen
+ * walks it, DGX_LINE_WALK(), so that it has the same pixels: its runs go
+ * straight into memory, cut by the clip, and what they changed is marked once
+ * for the whole line. A run through the rectangles of the screen would be a
+ * call, the checks of a rectangle and a mark each, and a steep line is many
+ * runs of a pixel or two. A point, a row or a column goes as on every screen.
+ */
+typedef struct {
+    dgx_vscreen_t *scr;
+    uint32_t       color;
+    int            cl, cr, ct, cb; /* the clip */
+    int            l, r, t, b;     /* what has been drawn, both ends included */
+} dgx_vscreen_line_t;
+
+static inline __attribute__((always_inline)) void dgx_vscreen_line_row(dgx_vscreen_line_t *ln, int xa, int xb, int y, uint8_t bits)
+{
+    if (xa > xb) DGX_INT_SWAP(xa, xb);
+    if (y < ln->ct || y >= ln->cb) return;
+    if (xa < ln->cl) xa = ln->cl;
+    if (xb >= ln->cr) xb = ln->cr - 1;
+    if (xa > xb) return;
+    dgx_vscreen_put_row(ln->scr, xa, y, xb - xa + 1, ln->color, bits);
+    if (xa < ln->l) ln->l = xa;
+    if (xb > ln->r) ln->r = xb;
+    if (y < ln->t) ln->t = y;
+    if (y > ln->b) ln->b = y;
+}
+
+static inline __attribute__((always_inline)) void dgx_vscreen_line_column(dgx_vscreen_line_t *ln, int x, int ya, int yb, uint8_t bits)
+{
+    if (ya > yb) DGX_INT_SWAP(ya, yb);
+    if (x < ln->cl || x >= ln->cr) return;
+    if (ya < ln->ct) ya = ln->ct;
+    if (yb >= ln->cb) yb = ln->cb - 1;
+    if (ya > yb) return;
+    dgx_vscreen_put_column(ln->scr, x, ya, yb - ya + 1, ln->color, bits);
+    if (x < ln->l) ln->l = x;
+    if (x > ln->r) ln->r = x;
+    if (ya < ln->t) ln->t = ya;
+    if (yb > ln->b) ln->b = yb;
+}
+
+static inline __attribute__((always_inline)) void dgx_vscreen_draw_line_at(dgx_screen_t *_scr, int x1, int y1, int x2, int y2, uint32_t color, uint8_t bits)
+{
+    if (x1 == x2 || y1 == y2) {
+        dgx_draw_line_runs(_scr, x1, y1, x2, y2, color);
+        return;
+    }
+    if (dgx_clip_misses(_scr, DGX_MIN(x1, x2), DGX_MAX(x1, x2), DGX_MIN(y1, y2), DGX_MAX(y1, y2))) return;
+    dgx_vscreen_line_t ln = {
+        .scr   = (dgx_vscreen_t *)_scr,
+        .color = color,
+        .cl    = dgx_clip_left(_scr),
+        .cr    = dgx_clip_right(_scr),
+        .ct    = dgx_clip_top(_scr),
+        .cb    = dgx_clip_bottom(_scr),
+        .l     = INT32_MAX,
+        .r     = INT32_MIN,
+        .t     = INT32_MAX,
+        .b     = INT32_MIN,
+    };
+#define DGX_VLINE_ROW(xa, xb, y)    dgx_vscreen_line_row(&ln, xa, xb, y, bits)
+#define DGX_VLINE_COLUMN(x, ya, yb) dgx_vscreen_line_column(&ln, x, ya, yb, bits)
+#define DGX_VLINE_PIXEL(x, y)       dgx_vscreen_line_row(&ln, x, x, y, bits)
+    DGX_LINE_WALK(x1, y1, x2, y2, DGX_VLINE_ROW, DGX_VLINE_COLUMN, DGX_VLINE_PIXEL);
+#undef DGX_VLINE_ROW
+#undef DGX_VLINE_COLUMN
+#undef DGX_VLINE_PIXEL
+    if (ln.l <= ln.r) dgx_screen_touch_inside(_scr, ln.l, ln.r, ln.t, ln.b);
+}
+
+/* the outline of a circle the same way: the walk of every screen, the runs into memory, one mark */
+static inline __attribute__((always_inline)) void dgx_vscreen_circle_at(dgx_screen_t *_scr, int x, int y, int r, uint32_t color, uint8_t bits)
+{
+    if (r < 0) return;
+    if (dgx_clip_misses(_scr, x - r, x + r, y - r, y + r)) return;
+    if (r == 0) {
+        _scr->set_pixel(_scr, x, y, color);
+        return;
+    }
+    dgx_vscreen_line_t ln = {
+        .scr   = (dgx_vscreen_t *)_scr,
+        .color = color,
+        .cl    = dgx_clip_left(_scr),
+        .cr    = dgx_clip_right(_scr),
+        .ct    = dgx_clip_top(_scr),
+        .cb    = dgx_clip_bottom(_scr),
+        .l     = INT32_MAX,
+        .r     = INT32_MIN,
+        .t     = INT32_MAX,
+        .b     = INT32_MIN,
+    };
+#define DGX_VLINE_ROW(xa, xb, y_)    dgx_vscreen_line_row(&ln, xa, xb, y_, bits)
+#define DGX_VLINE_COLUMN(x_, ya, yb) dgx_vscreen_line_column(&ln, x_, ya, yb, bits)
+#define DGX_VLINE_EIGHTHS(yoff, xa, xb) DGX_CIRCLE_EIGHTHS(x, y, yoff, xa, xb, DGX_VLINE_ROW, DGX_VLINE_COLUMN)
+    DGX_CIRCLE_WALK(r, DGX_VLINE_EIGHTHS);
+#undef DGX_VLINE_ROW
+#undef DGX_VLINE_COLUMN
+#undef DGX_VLINE_EIGHTHS
+    if (ln.l <= ln.r) dgx_screen_touch_inside(_scr, ln.l, ln.r, ln.t, ln.b);
+}
+
+#define DGX_VSCREEN_DRAW_LINE_OF(bits)                                                                           \
+    static void dgx_vscreen_draw_line_##bits(dgx_screen_t *_scr, int x1, int y1, int x2, int y2, uint32_t color) \
+    {                                                                                                            \
+        dgx_vscreen_draw_line_at(_scr, x1, y1, x2, y2, color, bits);                                             \
+    }
+DGX_VSCREEN_DRAW_LINE_OF(8)
+DGX_VSCREEN_DRAW_LINE_OF(16)
+DGX_VSCREEN_DRAW_LINE_OF(18)
+DGX_VSCREEN_DRAW_LINE_OF(24)
+DGX_VSCREEN_DRAW_LINE_OF(32)
+
+#define DGX_VSCREEN_CIRCLE_OF(bits)                                                             \
+    static void dgx_vscreen_circle_##bits(dgx_screen_t *_scr, int x, int y, int r, uint32_t color) \
+    {                                                                                           \
+        dgx_vscreen_circle_at(_scr, x, y, r, color, bits);                                      \
+    }
+DGX_VSCREEN_CIRCLE_OF(8)
+DGX_VSCREEN_CIRCLE_OF(16)
+DGX_VSCREEN_CIRCLE_OF(18)
+DGX_VSCREEN_CIRCLE_OF(24)
+DGX_VSCREEN_CIRCLE_OF(32)
+
+/* circle of a virtual screen of the depth: its own where pixels are whole bytes, that of every screen elsewhere */
+static dgx_scr_circle_func dgx_vscreen_circle_of(uint8_t color_bits)
+{
+    switch (color_bits) {
+    case 8: return dgx_vscreen_circle_8;
+    case 16: return dgx_vscreen_circle_16;
+    case 18: return dgx_vscreen_circle_18;
+    case 24: return dgx_vscreen_circle_24;
+    case 32: return dgx_vscreen_circle_32;
+    default: return dgx_draw_circle_runs;
+    }
+}
+
+/* draw_line of a virtual screen of the depth: its own where pixels are whole bytes, that of every screen elsewhere */
+static dgx_scr_line_func dgx_vscreen_draw_line_of(uint8_t color_bits)
+{
+    switch (color_bits) {
+    case 8: return dgx_vscreen_draw_line_8;
+    case 16: return dgx_vscreen_draw_line_16;
+    case 18: return dgx_vscreen_draw_line_18;
+    case 24: return dgx_vscreen_draw_line_24;
+    case 32: return dgx_vscreen_draw_line_32;
+    default: return dgx_draw_line_runs;
+    }
+}
+
 // A virtual screen with no pixels yet
 static dgx_vscreen_t *dgx_vscreen_without_array(int width, int height, uint8_t color_bits, dgx_color_order_t cbo)
 {
@@ -375,6 +546,8 @@ static dgx_vscreen_t *dgx_vscreen_without_array(int width, int height, uint8_t c
     scr->base.destroy         = dgx_vscreen_screen_destroy;
     scr->base.set_pixel       = dgx_vscreen_set_pixel_of(color_bits);
     scr->base.fill_rectangle  = dgx_vscreen_fill_rectangle;
+    scr->base.draw_line       = dgx_vscreen_draw_line_of(color_bits);
+    scr->base.circle          = dgx_vscreen_circle_of(color_bits);
     scr->base.get_pixel       = dgx_vscreen_get_pixel;
     scr->base.set_area        = dgx_vscreen_set_area;
     scr->base.write_area      = dgx_vscreen_write_area;

@@ -13,33 +13,14 @@
 #include "../dgx_clip_priv.h"
 #include "../dgx_hot_priv.h"
 
-/*
- * The points (xa..xb, yoff) of the upper right eighth of a circle and their
- * seven reflections: four rows and four columns. A run that starts on an
- * axis meets its reflection there, and the two go as one.
- *
- * The order matters to a display that takes a window: its columns and its
- * rows are set by two commands, and one that has not changed is not sent
- * again. So the runs follow one another with the columns or the rows kept:
- * of the eight only the first and the fifth set both.
- */
+/* the points (xa..xb, yoff) of the upper right eighth and their seven reflections, see DGX_CIRCLE_EIGHTHS() */
 DGX_HOT static void dgx_draw_circle_eighths(dgx_screen_t *scr, int x, int y, int yoff, int xa, int xb, uint32_t color)
 {
-    if (xa == 0) {
-        dgx_draw_row_run(scr, x - xb, x + xb, y - yoff, color);
-        dgx_draw_row_run(scr, x - xb, x + xb, y + yoff, color);    /* the same columns */
-        dgx_draw_column_run(scr, x - yoff, y - xb, y + xb, color);
-        dgx_draw_column_run(scr, x + yoff, y - xb, y + xb, color); /* the same rows */
-        return;
-    }
-    dgx_draw_row_run(scr, x + xa, x + xb, y - yoff, color);
-    dgx_draw_row_run(scr, x - xb, x - xa, y - yoff, color);    /* the same row */
-    dgx_draw_row_run(scr, x - xb, x - xa, y + yoff, color);    /* the same columns */
-    dgx_draw_row_run(scr, x + xa, x + xb, y + yoff, color);    /* the same row */
-    dgx_draw_column_run(scr, x + yoff, y + xa, y + xb, color);
-    dgx_draw_column_run(scr, x - yoff, y + xa, y + xb, color); /* the same rows */
-    dgx_draw_column_run(scr, x - yoff, y - xb, y - xa, color); /* the same column */
-    dgx_draw_column_run(scr, x + yoff, y - xb, y - xa, color); /* the same rows */
+#define DGX_RUNS_ROW(xa_, xb_, y_)    dgx_draw_row_run(scr, xa_, xb_, y_, color)
+#define DGX_RUNS_COLUMN(x_, ya_, yb_) dgx_draw_column_run(scr, x_, ya_, yb_, color)
+    DGX_CIRCLE_EIGHTHS(x, y, yoff, xa, xb, DGX_RUNS_ROW, DGX_RUNS_COLUMN);
+#undef DGX_RUNS_ROW
+#undef DGX_RUNS_COLUMN
 }
 
 /*
@@ -55,30 +36,10 @@ DGX_HOT void dgx_draw_circle_runs(dgx_screen_t *scr, int x, int y, int r, uint32
         scr->set_pixel(scr, x, y, color);
         return;
     }
-    int f   = 1 - r;
-    int ddx = 1;
-    int ddy = -2 * r;
-    int xs  = 0;
-    int ys  = r;
-    int run = 0; /* the first point of the row the walk is in */
     dgx_screen_batch_begin(scr);
-    while (xs < ys) {
-        int row = ys;
-        int end = xs;
-        if (f >= 0) {
-            --ys;
-            ddy += 2;
-            f += ddy;
-        }
-        ++xs;
-        ddx += 2;
-        f += ddx;
-        if (ys != row) {
-            dgx_draw_circle_eighths(scr, x, y, row, run, end, color);
-            run = xs;
-        }
-    }
-    dgx_draw_circle_eighths(scr, x, y, ys, run, xs, color);
+#define DGX_RUNS_EIGHTHS(yoff, xa, xb) dgx_draw_circle_eighths(scr, x, y, yoff, xa, xb, color)
+    DGX_CIRCLE_WALK(r, DGX_RUNS_EIGHTHS);
+#undef DGX_RUNS_EIGHTHS
     dgx_screen_batch_end(scr);
 }
 
