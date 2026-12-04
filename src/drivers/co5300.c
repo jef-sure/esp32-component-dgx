@@ -598,6 +598,7 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
     scr->base.base.fill_rectangle = dgx_co5300_fill_rectangle;
     scr->base.base.screen_name    = "CO5300";
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.update_screen  = dgx_co5300_update_screen;
     scr->base.base.destroy        = dgx_co5300_destroy;
     scr->base.base.control        = &dgx_co5300_control;

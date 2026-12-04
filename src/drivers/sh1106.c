@@ -26,6 +26,7 @@
 #include "../vscreen/dgx_bw_screen_priv.h"
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "dgx_oled_level_priv.h"
+#include "../dgx_clip_priv.h"
 
 // Control byte of the I2C protocol, the same as the SSD1306
 #define SH1106_CONTROL_BYTE_CMD_SINGLE  0x80
@@ -241,6 +242,7 @@ dgx_screen_t *dgx_sh1106_init(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_sh11
     free(bw_scr);
     scr->base.base.screen_name    = "SH1106";
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.update_screen  = dgx_sh1106_update_screen;
     scr->base.base.destroy        = dgx_sh1106_destroy_screen;
     scr->base.base.control        = &dgx_sh1106_control;

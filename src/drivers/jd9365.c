@@ -5,6 +5,7 @@
 #include "drivers/dgx_lcd_init.h"
 #include "dgx_backlight_priv.h"
 #include "drivers/jd9365.h"
+#include "../dgx_clip_priv.h"
 
 // JD9365 commands used here; the window and the memory are those of the MIPI display command set
 #define JD9365_SLPOUT   0x11
@@ -378,6 +379,7 @@ dgx_screen_t *dgx_jd9365_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     scr->base.scr.screen_name     = "JD9365";
     scr->base.scr.screen_submodel = 0;
     scr->base.scr.screen_subtype  = DgxPhysicalScreenWithBus;
+    dgx_screen_dirty_clear(&scr->base.scr); /* nothing changed yet */
     scr->base.scr.control         = &dgx_jd9365_control;
     dgx_screen_with_bus_init_area(&scr->base, JD9365_CASET, JD9365_RASET, JD9365_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
     // the frame buffer first: it is black until something is drawn. The display itself knows the order of colors.

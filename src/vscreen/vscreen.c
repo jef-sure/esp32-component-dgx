@@ -63,11 +63,34 @@ static inline void _dgx_move_to_next_area_pixel_v(dgx_screen_t *_scr)
     }
 }
 
+/*
+ * The pixels that went into the window, from (x, y) on, marked as changed,
+ * so that a screen that sends what has changed, such as the copy of an
+ * AXS15231B or a CO5300, sends them: part of one row, whole rows, or the
+ * whole window when they went round it.
+ */
+static void dgx_vscreen_area_touch(dgx_screen_t *_scr, uint16_t x, uint16_t y, uint32_t pixels)
+{
+    const dgx_vscreen_t *scr   = (const dgx_vscreen_t *)_scr;
+    const uint32_t       width = (uint32_t)(scr->area.right - scr->area.left) + 1u;
+    const uint32_t       ahead = (uint32_t)(scr->area.right - x) + 1u + (uint32_t)(scr->area.bottom - y) * width;
+    if (!pixels) return;
+    if (pixels > ahead) {
+        dgx_screen_touch_inside(_scr, scr->area.left, scr->area.right, scr->area.top, scr->area.bottom);
+    } else if (pixels <= (uint32_t)(scr->area.right - x) + 1u) {
+        dgx_screen_touch_inside(_scr, x, x + (int)pixels - 1, y, y);
+    } else {
+        const uint32_t past = pixels - ((uint32_t)(scr->area.right - x) + 1u);
+        dgx_screen_touch_inside(_scr, scr->area.left, scr->area.right, y, y + (int)((past + width - 1u) / width));
+    }
+}
+
 static void dgx_vscreen_write_area(dgx_screen_t *_scr, uint8_t *data, uint32_t lenbits)
 {
     dgx_vscreen_t *scr   = (dgx_vscreen_t *)_scr;
     const uint8_t  bytes = dgx_vscreen_pixel_bytes(_scr->color_bits);
     if (scr->area.left > scr->area.right) return; /* the window lies off the screen */
+    const uint16_t x0 = scr->area.x_offset, y0 = scr->area.y_offset;
     if (bytes) {
         /* pixels of whole bytes lie in memory as they do in a buffer: what falls on a row of the window goes at once */
         for (uint32_t pixels = lenbits / (8u * bytes); pixels;) {
@@ -80,9 +103,12 @@ static void dgx_vscreen_write_area(dgx_screen_t *_scr, uint8_t *data, uint32_t l
             scr->area.x_offset = (uint16_t)(x + run - 1u);
             _dgx_move_to_next_area_pixel_v(_scr);
         }
+        /* marked once they are there: outside a batch a screen that sends them does at once */
+        dgx_vscreen_area_touch(_scr, x0, y0, lenbits / (8u * bytes));
         return;
     }
     int            idx        = 0;
+    uint32_t       written    = 0;
     const uint32_t pixel_bits = _scr->color_bits;
     while (lenbits >= pixel_bits) {
         uint32_t offset = DGX_VSCR_OFFSET(scr, scr->area.x_offset, scr->area.y_offset);
@@ -92,16 +118,59 @@ static void dgx_vscreen_write_area(dgx_screen_t *_scr, uint8_t *data, uint32_t l
         dgx_fill_buf_value(_scr->color_bits, lp, offset, color);
         _dgx_move_to_next_area_pixel_v(_scr);
         lenbits -= pixel_bits;
+        ++written;
     }
+    dgx_vscreen_area_touch(_scr, x0, y0, written);
 }
-static void dgx_vscreen_set_pixel(dgx_screen_t *_scr, int x, int y, uint32_t color)
+/*
+ * A pixel at a depth of `bits`. The depth is known when the screen is made,
+ * and each depth gets its own function with it as a constant: the place of
+ * the pixel and the way it is stored are worked out with no test of the depth
+ * at every pixel, which is a third of the time of a pixel set alone.
+ */
+static inline __attribute__((always_inline)) void dgx_vscreen_put_pixel(dgx_screen_t *_scr, int x, int y, uint32_t color, uint8_t bits)
 {
     dgx_vscreen_t *scr = (dgx_vscreen_t *)_scr;
     if (!dgx_clip_has(_scr, x, y)) return;
     uint32_t offset = DGX_VSCR_OFFSET(scr, x, y);
-    uint8_t *lp     = DGX_VSCR_PTR(scr, offset);
-    dgx_fill_buf_value(_scr->color_bits, lp, offset, color);
+    uint8_t *lp     = DGX_VSCR_PTR_BITS(scr, offset, bits);
+    dgx_fill_buf_value(bits, lp, offset, color);
     dgx_screen_touch_inside(_scr, x, x, y, y);
+}
+
+static void dgx_vscreen_set_pixel(dgx_screen_t *_scr, int x, int y, uint32_t color)
+{
+    dgx_vscreen_put_pixel(_scr, x, y, color, _scr->color_bits);
+}
+
+#define DGX_VSCREEN_SET_PIXEL_OF(bits)                                                             \
+    static void dgx_vscreen_set_pixel_##bits(dgx_screen_t *_scr, int x, int y, uint32_t color)     \
+    {                                                                                              \
+        dgx_vscreen_put_pixel(_scr, x, y, color, bits);                                            \
+    }
+DGX_VSCREEN_SET_PIXEL_OF(1)
+DGX_VSCREEN_SET_PIXEL_OF(4)
+DGX_VSCREEN_SET_PIXEL_OF(8)
+DGX_VSCREEN_SET_PIXEL_OF(12)
+DGX_VSCREEN_SET_PIXEL_OF(16)
+DGX_VSCREEN_SET_PIXEL_OF(18)
+DGX_VSCREEN_SET_PIXEL_OF(24)
+DGX_VSCREEN_SET_PIXEL_OF(32)
+
+/* set_pixel of a virtual screen of the depth */
+static dgx_scr_draw_pixel_func dgx_vscreen_set_pixel_of(uint8_t color_bits)
+{
+    switch (color_bits) {
+    case 1: return dgx_vscreen_set_pixel_1;
+    case 4: return dgx_vscreen_set_pixel_4;
+    case 8: return dgx_vscreen_set_pixel_8;
+    case 12: return dgx_vscreen_set_pixel_12;
+    case 16: return dgx_vscreen_set_pixel_16;
+    case 18: return dgx_vscreen_set_pixel_18;
+    case 24: return dgx_vscreen_set_pixel_24;
+    case 32: return dgx_vscreen_set_pixel_32;
+    default: return dgx_vscreen_set_pixel;
+    }
 }
 
 static uint32_t dgx_vscreen_get_pixel(dgx_screen_t *_scr, int x, int y)
@@ -119,9 +188,6 @@ bool dgx_vscreen_is_linear(const dgx_screen_t *scr)
     return scr && scr->get_pixel == dgx_vscreen_get_pixel;
 }
 
-static void dgx_vscreen_update_area(dgx_screen_t *_scr, int left, int right, int top, int bottom)
-{
-}
 static void dgx_vscreen_wait_buffer_dummy(dgx_screen_t *_scr)
 {
 }
@@ -303,16 +369,17 @@ static dgx_vscreen_t *dgx_vscreen_without_array(int width, int height, uint8_t c
     scr->base.screen_submodel = 0;
     // must be set before dgx_scr_init_slow_bus_optimized_funcs(), which takes subtype 0 for a screen with a bus
     scr->base.screen_subtype  = DgxVirtualScreen;
+    dgx_screen_dirty_clear(&scr->base); /* nothing changed yet */
     // lines and circles are those of every screen, made of the pixels and the rectangles of this one
     dgx_scr_init_slow_bus_optimized_funcs(&scr->base);
     scr->base.destroy         = dgx_vscreen_screen_destroy;
-    scr->base.set_pixel       = dgx_vscreen_set_pixel;
+    scr->base.set_pixel       = dgx_vscreen_set_pixel_of(color_bits);
     scr->base.fill_rectangle  = dgx_vscreen_fill_rectangle;
     scr->base.get_pixel       = dgx_vscreen_get_pixel;
     scr->base.set_area        = dgx_vscreen_set_area;
     scr->base.write_area      = dgx_vscreen_write_area;
     scr->base.wait     = dgx_vscreen_wait_buffer_dummy;
-    scr->base.update_screen   = dgx_vscreen_update_area;
+    scr->base.update_screen   = dgx_screen_update_nothing;
     return scr;
 }
 
@@ -371,7 +438,7 @@ esp_err_t dgx_vscreen_array_set(dgx_screen_t *_scr, void *pixels, int width, int
     _scr->height       = height;
     /* the window, the dirty area and the clip are of the old pixels, and may lie outside the new ones */
     memset(&scr->area, 0, sizeof(scr->area));
-    _scr->dirty_left = _scr->dirty_right = _scr->dirty_top = _scr->dirty_bottom = 0;
+    dgx_screen_dirty_clear(_scr);
     dgx_screen_unclip(_scr);
     return ESP_OK;
 }

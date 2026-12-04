@@ -18,6 +18,8 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "../dgx_clip_priv.h"
+
 #include "dgx_vscreen.h"
 
 /* true when the screen is not the panel as it is */
@@ -103,6 +105,6 @@ static inline void dgx_soft_turn_set(dgx_screen_t *scr, uint8_t *memory, int pw,
         scr->width  = width;
         scr->height = height;
     }
-    scr->dirty_left = scr->dirty_right = scr->dirty_top = scr->dirty_bottom = 0;
+    dgx_screen_dirty_clear(scr);
     dgx_screen_unclip(scr);
 }

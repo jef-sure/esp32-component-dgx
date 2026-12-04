@@ -148,7 +148,13 @@ typedef struct _dgx_screen_t
      * dgx_screen_batch_end() over modifying this field directly.
      */
     int32_t              in_progress;
-    /* Pending dirty area, right/bottom exclusive; empty when dirty_right <= dirty_left. */
+    /*
+     * Pending dirty area, right/bottom exclusive; empty when dirty_right <= dirty_left.
+     * Emptied, it has left and top at INT16_MAX and right and bottom at INT16_MIN, so that
+     * a change widens it by a minimum and a maximum alone, with no test for empty at every
+     * pixel. A screen of zeros is empty too: its first change is widened from the corner
+     * (0, 0), which sends more once and loses nothing.
+     */
     int16_t              dirty_left;
     int16_t              dirty_top;
     int16_t              dirty_right;
@@ -347,7 +353,8 @@ static inline void dgx_screen_flush(dgx_screen_t *_scr)
     if (_scr->dirty_right <= _scr->dirty_left) return;
     int left = _scr->dirty_left, right = _scr->dirty_right - 1;
     int top = _scr->dirty_top, bottom = _scr->dirty_bottom - 1;
-    _scr->dirty_left = _scr->dirty_right = _scr->dirty_top = _scr->dirty_bottom = 0;
+    _scr->dirty_left = _scr->dirty_top = INT16_MAX;
+    _scr->dirty_right = _scr->dirty_bottom = INT16_MIN;
     if (_scr->update_screen) _scr->update_screen(_scr, left, right, top, bottom);
 }
 
@@ -381,7 +388,8 @@ static inline bool dgx_screen_take_dirty(dgx_screen_t *_scr, int *left, int *top
     *top    = dirty ? _scr->dirty_top : 0;
     *width  = dirty ? _scr->dirty_right - _scr->dirty_left : 0;
     *height = dirty ? _scr->dirty_bottom - _scr->dirty_top : 0;
-    _scr->dirty_left = _scr->dirty_right = _scr->dirty_top = _scr->dirty_bottom = 0;
+    _scr->dirty_left = _scr->dirty_top = INT16_MAX;
+    _scr->dirty_right = _scr->dirty_bottom = INT16_MIN;
     return dirty;
 }
 
@@ -456,17 +464,10 @@ static inline void dgx_screen_touch(dgx_screen_t *_scr, int left, int right, int
     if (right >= _scr->width - _scr->clip_right_inset) right = _scr->width - _scr->clip_right_inset - 1;
     if (bottom >= _scr->height - _scr->clip_bottom_inset) bottom = _scr->height - _scr->clip_bottom_inset - 1;
     if (left <= right && top <= bottom) {
-        if (_scr->dirty_right <= _scr->dirty_left) {
-            _scr->dirty_left   = (int16_t)left;
-            _scr->dirty_top    = (int16_t)top;
-            _scr->dirty_right  = (int16_t)(right + 1);
-            _scr->dirty_bottom = (int16_t)(bottom + 1);
-        } else {
-            if (left < _scr->dirty_left) _scr->dirty_left = (int16_t)left;
-            if (top < _scr->dirty_top) _scr->dirty_top = (int16_t)top;
-            if (right + 1 > _scr->dirty_right) _scr->dirty_right = (int16_t)(right + 1);
-            if (bottom + 1 > _scr->dirty_bottom) _scr->dirty_bottom = (int16_t)(bottom + 1);
-        }
+        if (left < _scr->dirty_left) _scr->dirty_left = (int16_t)left;
+        if (top < _scr->dirty_top) _scr->dirty_top = (int16_t)top;
+        if (right + 1 > _scr->dirty_right) _scr->dirty_right = (int16_t)(right + 1);
+        if (bottom + 1 > _scr->dirty_bottom) _scr->dirty_bottom = (int16_t)(bottom + 1);
     }
     if (!_scr->in_progress) dgx_screen_flush(_scr);
 }

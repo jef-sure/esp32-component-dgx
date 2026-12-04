@@ -10,6 +10,7 @@
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "../dgx_clip_priv.h"
 
 typedef struct _dgx_vscreen_2h_t {
     /* first: the screen is a virtual screen to every function that takes one, its pixels and drawing are those of dgx_vscreen_init() */
@@ -111,6 +112,7 @@ dgx_screen_t *dgx_vscreen_2h_init(dgx_screen_t *left_screen, dgx_screen_t *right
     base->screen_name = "V-SCREEN 2H";
     base->screen_submodel = 0;
     base->screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(base); /* nothing changed yet */
     base->circle = vscr->base.circle;
     base->destroy = vscr->base.destroy;
     base->set_pixel = vscr->base.set_pixel;

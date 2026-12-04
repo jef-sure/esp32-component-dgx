@@ -5,6 +5,7 @@
 #include "dgx_backlight_priv.h"
 #include "drivers/rgb_panel.h"
 #include "dgx_screen_with_bus.h"
+#include "../dgx_clip_priv.h"
 
 /* the window of the frame buffer; the glass itself takes no commands */
 #define DGX_RGB_CASET 0x2A
@@ -112,6 +113,7 @@ dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, const dgx_rgb_panel_t
     scr->base.scr.screen_name     = panel->name;
     scr->base.scr.screen_submodel = 0;
     scr->base.scr.screen_subtype  = DgxPhysicalScreenWithBus;
+    dgx_screen_dirty_clear(&scr->base.scr); /* nothing changed yet */
     scr->base.scr.control         = &dgx_rgb_panel_control;
     dgx_screen_with_bus_init_area(&scr->base, DGX_RGB_CASET, DGX_RGB_RASET, DGX_RGB_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
     if (rst >= 0) {

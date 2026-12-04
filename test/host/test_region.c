@@ -409,7 +409,7 @@ static void test_take(void)
     dgx_screen_batch_begin(s);
     dgx_fill_rectangle(s, 3, 4, 5, 6, 1);
     dgx_set_pixel(s, 20, 25, 1);
-    CHECK(dgx_screen_batch_end(s) == 0 && s->dirty_right == 0 && s->in_progress == 0);
+    CHECK(dgx_screen_batch_end(s) == 0 && s->dirty_right <= s->dirty_left && s->in_progress == 0);
 
     s->update_screen = count_update;
     /* nothing has changed */

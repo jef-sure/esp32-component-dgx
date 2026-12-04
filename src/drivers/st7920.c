@@ -14,6 +14,7 @@
 #include "dgx_vscreen.h"
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "dgx_backlight_priv.h"
+#include "../dgx_clip_priv.h"
 
 /**
  * @brief chip information definition
@@ -256,6 +257,7 @@ dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     scr->base = *(dgx_vscreen_t *)vscreen;
     free(vscreen);
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.screen_name    = "ST7920";
     // Setup GPIO
     if (cs >= 0) {

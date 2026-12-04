@@ -2,8 +2,8 @@
 
 [Русская версия](benchmarks-ru.md)
 
-How fast DGX draws on five boards, and beside TFT_eSPI, LovyanGFX and
-Adafruit_ILI9341 on one of them. The test is the PDQ graphics test those
+How fast DGX draws on six boards, beside TFT_eSPI, LovyanGFX and
+Adafruit_ILI9341 on one of them and beside LovyanGFX on two more. The test is the PDQ graphics test those
 libraries ship; DGX runs it as [examples/graphicstest](../examples/graphicstest).
 Times are in microseconds, as the test prints them.
 
@@ -21,6 +21,7 @@ Contents:
 - [DGX before and after, on SPI and QSPI](#dgx-before-and-after-on-spi-and-qspi)
 - [Where the code lies in flash](#where-the-code-lies-in-flash)
 - [A MIPI-DSI display](#a-mipi-dsi-display)
+- [Beside LovyanGFX on DSI and QSPI](#beside-lovyangfx-on-dsi-and-qspi)
 - [JPEG pictures on a CYD](#jpeg-pictures-on-a-cyd)
 - [Where DGX is still slower](#where-dgx-is-still-slower)
 
@@ -91,8 +92,10 @@ DGX was built with ESP-IDF 5.5.4, GCC 14.2 and `-O2`, the processor at the
 clock in the table. TFT_eSPI 2.5.43, LovyanGFX 1.2.7 and Adafruit_ILI9341
 1.6.2 with Adafruit GFX Library 1.12.1 were built by PlatformIO 6.2.0,
 platform espressif32 6.10.0: the Arduino core 2.0.17 on ESP-IDF 4.4, GCC 8.4
-and the `-Os` of that core, the processor at 240 MHz. The other libraries
-ran only on the CYD: TFT_eSPI has no QSPI or DSI bus.
+and the `-Os` of that core, the processor at 240 MHz. TFT_eSPI and Adafruit
+ran only on the CYD: TFT_eSPI has no QSPI or DSI bus. LovyanGFX 1.3.1 ran
+on a DSI and a QSPI display as well, built like DGX: see
+[Beside LovyanGFX on DSI and QSPI](#beside-lovyangfx-on-dsi-and-qspi).
 
 ## Four libraries on a CYD
 
@@ -101,21 +104,21 @@ which differed by less than 1 %:
 
 | Test | DGX | TFT_eSPI | LovyanGFX | Adafruit |
 | --- | ---: | ---: | ---: | ---: |
-| HaD pushColor | 533 959 | 511 150 | 504 381 | 657 095 |
-| Screen fill | 31 287 | 31 183 | 30 816 | 40 037 |
-| Text | 22 833 | 15 283 | 10 172 | 33 025 |
-| Pixels | 650 896 | 224 013 | 226 978 | 583 127 |
-| Lines | 599 548 | 266 229 | 258 198 | 1 000 627 |
-| Horiz/Vert Lines | 17 053 | 14 376 | 12 594 | 18 297 |
-| Rectangles (outline) | 12 300 | 8 905 | 8 097 | 11 990 |
-| Rectangles (filled) | 327 554 | 324 090 | 318 123 | 416 103 |
-| Circles (filled) | 66 462 | 46 696 | 40 792 | 73 377 |
-| Circles (outline) | 50 385 | 26 350 | 23 097 | 112 500 |
-| Triangles (outline) | 34 537 | 16 672 | 15 539 | 55 918 |
-| Triangles (filled) | 164 448 | 112 404 | 106 946 | 154 952 |
-| Rounded rects (outline) | 23 683 | 16 572 | 12 467 | 46 627 |
-| Rounded rects (filled) | 346 428 | 326 820 | 322 011 | 423 124 |
-| Total | 2 881 373 | 1 940 743 | 1 890 211 | 3 626 799 |
+| HaD pushColor | 534 005 | 511 150 | 504 381 | 657 095 |
+| Screen fill | 31 284 | 31 183 | 30 816 | 40 037 |
+| Text | 23 094 | 15 283 | 10 172 | 33 025 |
+| Pixels | 655 522 | 224 013 | 226 978 | 583 127 |
+| Lines | 600 327 | 266 229 | 258 198 | 1 000 627 |
+| Horiz/Vert Lines | 17 054 | 14 376 | 12 594 | 18 297 |
+| Rectangles (outline) | 12 280 | 8 905 | 8 097 | 11 990 |
+| Rectangles (filled) | 327 474 | 324 090 | 318 123 | 416 103 |
+| Circles (filled) | 66 502 | 46 696 | 40 792 | 73 377 |
+| Circles (outline) | 50 316 | 26 350 | 23 097 | 112 500 |
+| Triangles (outline) | 34 512 | 16 672 | 15 539 | 55 918 |
+| Triangles (filled) | 166 294 | 112 404 | 106 946 | 154 952 |
+| Rounded rects (outline) | 22 859 | 16 572 | 12 467 | 46 627 |
+| Rounded rects (filled) | 346 479 | 326 820 | 322 011 | 423 124 |
+| Total | 2 888 002 | 1 940 743 | 1 890 211 | 3 626 799 |
 
 A full screen of 16-bit pixels takes the wire 30.7 ms at 40 MHz. The fills,
 the filled rectangles and rounded squares and the logo are that much of the
@@ -143,24 +146,24 @@ memory and one send of the whole screen together:
 
 | Test | DGX on the display | DGX in memory | TFT_eSPI, 8-bit sprite |
 | --- | ---: | ---: | ---: |
-| HaD pushColor | 533 959 | 48 668 | 327 052 |
-| Screen fill | 31 287 | 32 330 | 37 860 |
-| Text | 22 833 | 36 425 | 40 720 |
-| Pixels | 650 896 | 92 062 | 79 425 |
-| Lines | 599 548 | 74 041 | 71 186 |
-| Horiz/Vert Lines | 17 053 | 32 387 | 41 099 |
-| Rectangles (outline) | 12 300 | 32 409 | 39 846 |
-| Rectangles (filled) | 327 554 | 34 979 | 41 337 |
-| Circles (filled) | 66 462 | 35 602 | 40 448 |
-| Circles (outline) | 50 385 | 36 246 | 41 857 |
-| Triangles (outline) | 34 537 | 34 648 | 40 419 |
-| Triangles (filled) | 164 448 | 35 335 | 40 826 |
-| Rounded rects (outline) | 23 683 | 33 476 | 40 788 |
-| Rounded rects (filled) | 346 428 | 35 479 | 40 597 |
-| Total | 2 881 373 | 594 087 | 923 460 |
+| HaD pushColor | 534 005 | 48 665 | 327 052 |
+| Screen fill | 31 284 | 32 326 | 37 860 |
+| Text | 23 094 | 36 522 | 40 720 |
+| Pixels | 655 522 | 63 734 | 79 425 |
+| Lines | 600 327 | 66 219 | 71 186 |
+| Horiz/Vert Lines | 17 054 | 32 353 | 41 099 |
+| Rectangles (outline) | 12 280 | 32 372 | 39 846 |
+| Rectangles (filled) | 327 474 | 34 925 | 41 337 |
+| Circles (filled) | 66 502 | 35 296 | 40 448 |
+| Circles (outline) | 50 316 | 35 235 | 41 857 |
+| Triangles (outline) | 34 512 | 34 385 | 40 419 |
+| Triangles (filled) | 166 294 | 35 904 | 40 826 |
+| Rounded rects (outline) | 22 859 | 33 156 | 40 788 |
+| Rounded rects (filled) | 346 479 | 35 360 | 40 597 |
+| Total | 2 888 002 | 556 452 | 923 460 |
 
 A transfer of the whole screen takes DGX 32 ms and TFT_eSPI 39 ms, and that
-is most of every test. Pixels set one by one in memory cost DGX 0.78 us
+is most of every test. Pixels set one by one in memory cost DGX 0.41 us
 each, 0.53 us TFT_eSPI. They part most on the logo: `write_area()` of a
 virtual screen copies whole rows, about 17 ms for the 16 logos, where the
 sprite takes about 288 ms. The JC4827W543, its
@@ -168,21 +171,21 @@ virtual screen of 130 KB in internal memory:
 
 | Test | on the display | in memory |
 | --- | ---: | ---: |
-| HaD pushColor | 163 874 | 29 164 |
-| Screen fill | 13 371 | 14 078 |
-| Text | 19 878 | 17 388 |
-| Pixels | 1 013 447 | 99 832 |
-| Lines | 988 612 | 72 571 |
-| Horiz/Vert Lines | 11 876 | 14 136 |
-| Rectangles (outline) | 8 325 | 14 042 |
-| Rectangles (filled) | 120 982 | 17 416 |
-| Circles (filled) | 80 046 | 18 964 |
-| Circles (outline) | 81 253 | 19 429 |
-| Triangles (outline) | 41 273 | 16 361 |
-| Triangles (filled) | 135 978 | 17 331 |
-| Rounded rects (outline) | 23 767 | 15 236 |
-| Rounded rects (filled) | 154 621 | 17 923 |
-| Total | 2 857 303 | 383 871 |
+| HaD pushColor | 163 910 | 29 206 |
+| Screen fill | 13 373 | 14 091 |
+| Text | 20 138 | 17 549 |
+| Pixels | 1 028 128 | 58 787 |
+| Lines | 993 209 | 64 079 |
+| Horiz/Vert Lines | 11 877 | 14 149 |
+| Rectangles (outline) | 8 345 | 14 074 |
+| Rectangles (filled) | 120 984 | 17 439 |
+| Circles (filled) | 80 318 | 18 744 |
+| Circles (outline) | 81 592 | 18 287 |
+| Triangles (outline) | 41 511 | 16 289 |
+| Triangles (filled) | 137 352 | 18 089 |
+| Rounded rects (outline) | 23 850 | 15 023 |
+| Rounded rects (filled) | 154 659 | 17 854 |
+| Total | 2 879 246 | 333 660 |
 
 ## Three boards side by side
 
@@ -190,25 +193,27 @@ What the next chips and displays give. Each board draws at the size of its
 own screen, so a row shows what that board does, not one picture drawn three
 times; only the logo is 240x320 everywhere. In the "display" columns every
 call draws straight on the display; in the "memory" columns each test draws
-into an 8-bit virtual screen, which is then sent once:
+into an 8-bit virtual screen, which is then sent once. The JC1060P470 columns
+were not measured again with DGX 0.12.17, which made a pixel set alone in a
+virtual screen cheaper:
 
 | Test | CYD 240x320, display | CYD 240x320, memory | JC4827W543 272x480, display | JC4827W543 272x480, memory | JC1060P470 600x1024, display | JC1060P470 600x1024, memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| HaD pushColor | 533 959 | 48 668 | 163 874 | 29 164 | 412 707 | 41 594 |
-| Screen fill | 31 287 | 32 330 | 13 371 | 14 078 | 3 547 | 38 685 |
-| Text | 22 833 | 36 425 | 19 878 | 17 388 | 4 936 | 33 503 |
-| Pixels | 650 896 | 92 062 | 1 013 447 | 99 832 | 3 295 808 | 191 330 |
-| Lines | 599 548 | 74 041 | 988 612 | 72 571 | 632 674 | 238 744 |
-| Horiz/Vert Lines | 17 053 | 32 387 | 11 876 | 14 136 | 60 804 | 43 367 |
-| Rectangles (outline) | 12 300 | 32 409 | 8 325 | 14 042 | 37 756 | 34 357 |
-| Rectangles (filled) | 327 554 | 34 979 | 120 982 | 17 416 | 77 071 | 176 725 |
-| Circles (filled) | 66 462 | 35 602 | 80 046 | 18 964 | 60 266 | 51 517 |
-| Circles (outline) | 50 385 | 36 246 | 81 253 | 19 429 | 65 880 | 50 297 |
-| Triangles (outline) | 34 537 | 34 648 | 41 273 | 16 361 | 39 623 | 39 602 |
-| Triangles (filled) | 164 448 | 35 335 | 135 978 | 17 331 | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 23 683 | 33 476 | 23 767 | 15 236 | 49 920 | 37 098 |
-| Rounded rects (filled) | 346 428 | 35 479 | 154 621 | 17 923 | 637 672 | 189 094 |
-| Total | 2 881 373 | 594 087 | 2 857 303 | 383 871 | 7 314 411 | 1 233 483 |
+| HaD pushColor | 534 005 | 48 665 | 163 910 | 29 206 | 412 707 | 41 594 |
+| Screen fill | 31 284 | 32 326 | 13 373 | 14 091 | 3 547 | 38 685 |
+| Text | 23 094 | 36 522 | 20 138 | 17 549 | 4 936 | 33 503 |
+| Pixels | 655 522 | 63 734 | 1 028 128 | 58 787 | 3 295 808 | 191 330 |
+| Lines | 600 327 | 66 219 | 993 209 | 64 079 | 632 674 | 238 744 |
+| Horiz/Vert Lines | 17 054 | 32 353 | 11 877 | 14 149 | 60 804 | 43 367 |
+| Rectangles (outline) | 12 280 | 32 372 | 8 345 | 14 074 | 37 756 | 34 357 |
+| Rectangles (filled) | 327 474 | 34 925 | 120 984 | 17 439 | 77 071 | 176 725 |
+| Circles (filled) | 66 502 | 35 296 | 80 318 | 18 744 | 60 266 | 51 517 |
+| Circles (outline) | 50 316 | 35 235 | 81 592 | 18 287 | 65 880 | 50 297 |
+| Triangles (outline) | 34 512 | 34 385 | 41 511 | 16 289 | 39 623 | 39 602 |
+| Triangles (filled) | 166 294 | 35 904 | 137 352 | 18 089 | 1 935 747 | 67 570 |
+| Rounded rects (outline) | 22 859 | 33 156 | 23 850 | 15 023 | 49 920 | 37 098 |
+| Rounded rects (filled) | 346 479 | 35 360 | 154 659 | 17 854 | 637 672 | 189 094 |
+| Total | 2 888 002 | 556 452 | 2 879 246 | 333 660 | 7 314 411 | 1 233 483 |
 
 The memory columns that draw least show what sending the whole screen takes:
 about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times the pixels,
@@ -218,11 +223,13 @@ and its turned screen: see [A MIPI-DSI display](#a-mipi-dsi-display).
 
 ## A round ST77916 on QSPI
 
-The same chip and clock as the JC4827W543, on a dev board with a round module,
-built from a copy of the example with the pins and the driver changed. The
-screen has almost the same number of pixels, 129 600 against 130 560. The
-filled rectangles, triangles and rounded squares are larger only because the
-test sizes them by the shorter side, 360 against 272.
+The same chip and clock as the JC4827W543, on a dev board with a round
+module, built from a copy of the example with the pins and the driver
+changed. The screen has almost the same number of pixels, 129 600 against
+130 560. The filled rectangles, triangles and rounded squares are larger
+only because the test sizes them by the shorter side, 360 against 272. This
+table was not measured again with DGX 0.12.17, which made a pixel set alone
+in a virtual screen cheaper.
 
 The ST77916, one round, microseconds:
 
@@ -274,26 +281,26 @@ The AXS15231B, one round, microseconds:
 
 | Test | on the display | in batches | in memory |
 | --- | ---: | ---: | ---: |
-| HaD pushColor | 95 852 | 95 856 | 83 695 |
-| Screen fill | 16 159 | 12 104 | 35 243 |
-| Text | 10 212 | 10 583 | 35 286 |
-| Pixels | 1 732 613 | 97 085 | 132 222 |
-| Lines | 4 620 861 | 185 157 | 112 635 |
-| Horiz/Vert Lines | 84 169 | 46 519 | 37 083 |
-| Rectangles (outline) | 207 543 | 19 821 | 33 492 |
-| Rectangles (filled) | 306 111 | 306 106 | 77 565 |
-| Circles (filled) | 62 207 | 34 748 | 39 342 |
-| Circles (outline) | 63 668 | 33 142 | 39 736 |
-| Triangles (outline) | 137 696 | 17 996 | 35 227 |
-| Triangles (filled) | 159 939 | 159 958 | 45 639 |
-| Rounded rects (outline) | 215 651 | 19 938 | 34 733 |
-| Rounded rects (filled) | 300 568 | 117 045 | 81 036 |
-| Total | 8 013 249 | 1 156 058 | 822 934 |
+| HaD pushColor | 311 355 | 104 449 | 83 693 |
+| Screen fill | 16 165 | 12 046 | 35 072 |
+| Text | 10 077 | 10 522 | 35 060 |
+| Pixels | 1 760 038 | 75 178 | 84 823 |
+| Lines | 4 612 527 | 178 918 | 104 598 |
+| Horiz/Vert Lines | 83 777 | 46 531 | 36 863 |
+| Rectangles (outline) | 207 342 | 19 808 | 33 324 |
+| Rectangles (filled) | 306 053 | 306 029 | 77 359 |
+| Circles (filled) | 62 032 | 34 593 | 39 066 |
+| Circles (outline) | 63 346 | 32 792 | 38 579 |
+| Triangles (outline) | 137 501 | 17 911 | 35 030 |
+| Triangles (filled) | 159 767 | 159 769 | 45 352 |
+| Rounded rects (outline) | 215 387 | 19 775 | 34 345 |
+| Rounded rects (filled) | 300 441 | 116 999 | 80 794 |
+| Total | 8 245 808 | 1 135 320 | 763 958 |
 
 What the numbers show:
 
 - A batch takes away the cost of the calls sent one by one: Pixels take
-  0.10 s instead of 1.7 s, Lines 0.19 s instead of 4.6 s.
+  0.08 s instead of 1.8 s, Lines 0.18 s instead of 4.6 s.
 - Where a test changes little of the screen, a batch is faster than the
   memory run: that one always ends by sending the whole screen through the
   copy, about 33 ms, and no row of its column takes less. On the JC4827W543,
@@ -393,45 +400,45 @@ The CYD, SPI at 40 MHz, 240x320, DGX 0.9.3 and DGX now:
 
 | Test | 0.9.3 | now |
 | --- | ---: | ---: |
-| HaD pushColor | 533 106 | 533 959 |
-| Screen fill | 31 308 | 31 287 |
-| Text | 123 100 | 22 833 |
-| Pixels | 4 202 678 | 650 896 |
-| Lines | 4 186 358 | 599 548 |
-| Horiz/Vert Lines | 20 665 | 17 053 |
-| Rectangles (outline) | 19 708 | 12 300 |
-| Rectangles (filled) | 329 696 | 327 554 |
-| Circles (filled) | 224 099 | 66 462 |
-| Circles (outline) | 333 608 | 50 385 |
-| Triangles (outline) | 231 332 | 34 537 |
-| Triangles (filled) | 309 468 | 164 448 |
-| Rounded rects (outline) | 102 866 | 23 683 |
-| Rounded rects (filled) | 379 536 | 346 428 |
-| Total | 11 027 528 | 2 881 373 |
+| HaD pushColor | 533 106 | 534 005 |
+| Screen fill | 31 308 | 31 284 |
+| Text | 123 100 | 23 094 |
+| Pixels | 4 202 678 | 655 522 |
+| Lines | 4 186 358 | 600 327 |
+| Horiz/Vert Lines | 20 665 | 17 054 |
+| Rectangles (outline) | 19 708 | 12 280 |
+| Rectangles (filled) | 329 696 | 327 474 |
+| Circles (filled) | 224 099 | 66 502 |
+| Circles (outline) | 333 608 | 50 316 |
+| Triangles (outline) | 231 332 | 34 512 |
+| Triangles (filled) | 309 468 | 166 294 |
+| Rounded rects (outline) | 102 866 | 22 859 |
+| Rounded rects (filled) | 379 536 | 346 479 |
+| Total | 11 027 528 | 2 888 002 |
 
 The JC4827W543, QSPI at 40 MHz, 272x480, DGX 0.9.3 and DGX now:
 
 | Test | 0.9.3 | now |
 | --- | ---: | ---: |
-| HaD pushColor | 162 695 | 163 874 |
-| Screen fill | 13 372 | 13 371 |
-| Text | 85 578 | 19 878 |
-| Pixels | 5 114 085 | 1 013 447 |
-| Lines | 4 995 066 | 988 612 |
-| Horiz/Vert Lines | 13 417 | 11 876 |
-| Rectangles (outline) | 12 308 | 8 325 |
-| Rectangles (filled) | 122 217 | 120 982 |
-| Circles (filled) | 253 944 | 80 046 |
-| Circles (outline) | 395 420 | 81 253 |
-| Triangles (outline) | 206 197 | 41 273 |
-| Triangles (filled) | 232 015 | 135 978 |
-| Rounded rects (outline) | 91 322 | 23 767 |
-| Rounded rects (filled) | 172 501 | 154 621 |
-| Total | 11 870 137 | 2 857 303 |
+| HaD pushColor | 162 695 | 163 910 |
+| Screen fill | 13 372 | 13 373 |
+| Text | 85 578 | 20 138 |
+| Pixels | 5 114 085 | 1 028 128 |
+| Lines | 4 995 066 | 993 209 |
+| Horiz/Vert Lines | 13 417 | 11 877 |
+| Rectangles (outline) | 12 308 | 8 345 |
+| Rectangles (filled) | 122 217 | 120 984 |
+| Circles (filled) | 253 944 | 80 318 |
+| Circles (outline) | 395 420 | 81 592 |
+| Triangles (outline) | 206 197 | 41 511 |
+| Triangles (filled) | 232 015 | 137 352 |
+| Rounded rects (outline) | 91 322 | 23 850 |
+| Rounded rects (filled) | 172 501 | 154 659 |
+| Total | 11 870 137 | 2 879 246 |
 
 The screen of the JC4827W543 has 1.7 times the pixels of the CYD, and four
 lines send them four times as fast: its fills and the logo take less time.
-A pixel set alone takes 7.8 us there against 8.5 us on the CYD, though a
+A pixel set alone takes 7.9 us there against 8.5 us on the CYD, though a
 window on QSPI is two transfers, each with an opcode and an address of 32
 bits on one line.
 
@@ -538,7 +545,11 @@ ESP32-P4.
 The JC1060P470 with one frame buffer: DGX draws into the memory the panel
 shows, and the drawing is there when a call returns, and in memory: its
 virtual screen of 600 KB lies in PSRAM. The screen is 600x1024, eight times
-the pixels of the CYD, so the lines of the test draw more:
+the pixels of the CYD, so the lines of the test draw more. This table was
+not measured again with DGX 0.12.17, which made a pixel set alone in a
+virtual screen cheaper.
+
+The JC1060P470, microseconds:
 
 | Test | on the display | in memory |
 | --- | ---: | ---: |
@@ -585,6 +596,155 @@ to 6% from one round to the next in every version: 5 379 and 5 087 us with
 interrupts kept in the instruction cache, `CONFIG_DGX_DSI_LOCK_INTERRUPT_CODE`
 of 0.10.16, it is 5% slower, 5 648 and 5 293 us; since 0.11.0 that option is
 off by default in a build for revisions below 3, as for this board.
+
+## Beside LovyanGFX on DSI and QSPI
+
+LovyanGFX has a MIPI-DSI bus for the ESP32-P4 since 1.3.0 and QSPI panels on
+the ESP32-S3. Version 1.3.1 ran the PDQ test beside DGX 0.12.17 on two
+boards, both libraries built with ESP-IDF 5.5.4, GCC 14.2 and `-O2` from the
+same settings of the board. The test functions of LovyanGFX are those of its
+`examples/Test/TFT_graphicstest_PDQ`, unchanged but for the end of a time.
+
+LovyanGFX writes the cache of the processor back to the frame buffer of a
+DSI display only when the outermost `endWrite()` returns, and its sketch
+calls `startWrite()` once in `setup()` and never ends it: run as published,
+no time of it would include the write-back, and the picture would reach the
+panel only as the cache lets lines go. Here the drawing is written back by
+`display()` and `waitDisplay()` before a time starts, outside the time, and
+again before the clock is read at its end, as DGX waits for the display.
+Each round runs three times:
+
+- **each call alone**: no `startWrite()` around the run; DGX draws outside
+  batches;
+- **each test one batch**: `startWrite()` held through the run, as the
+  sketch does; DGX opens a batch at the start of every time and closes it
+  at the end;
+- **in memory**: the tests draw into an 8-bit `LGFX_Sprite` of the screen and
+  `pushSprite()` after each is added to its time; DGX draws into an 8-bit
+  virtual screen and sends it, as in [Drawn in memory and sent](#drawn-in-memory-and-sent).
+
+The sketch itself sends the pixels of "Pixels" and each pass of the logo
+between `startWrite()` and `endWrite()`; DGX draws them in a batch in all
+three runs.
+
+### The 10-inch JC8012P4A1C
+
+An ESP32-P4 of revision 3.2 at 400 MHz with its PSRAM at 250 MHz, a JD9365
+of 800x1280 on two DSI lanes of 1000 Mbit/s, the DPI clock at 80 MHz, one
+frame buffer in PSRAM, upright as the panel is, so that a row of the screen
+is a row of the frame buffer. LovyanGFX has no class for the JD9365: it ran
+with a subclass of its `Panel_DSI` that sends the commands of DGX's driver
+and keeps its timing.
+
+The JC8012P4A1C, microseconds, the second of two rounds:
+
+| Test | each call, DGX | each call, LovyanGFX | one batch, DGX | one batch, LovyanGFX | in memory, DGX | in memory, LovyanGFX |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HaD pushColor | 50 260 | 42 811 | 50 247 | 35 923 | 38 742 | 129 487 |
+| Screen fill | 5 246 | 27 722 | 5 246 | 27 617 | 42 227 | 123 798 |
+| Text | 3 605 | 2 806 | 3 525 | 2 793 | 31 041 | 112 032 |
+| Pixels | 543 850 | 260 838 | 543 914 | 260 832 | 211 746 | 283 014 |
+| Lines | 1 021 075 | 772 094 | 1 021 171 | 443 680 | 357 941 | 426 602 |
+| Horiz/Vert Lines | 43 026 | 108 171 | 42 165 | 57 634 | 51 215 | 133 109 |
+| Rectangles (outline) | 30 615 | 50 641 | 29 380 | 24 999 | 36 806 | 118 612 |
+| Rectangles (filled) | 152 559 | 818 027 | 152 609 | 816 217 | 386 302 | 490 728 |
+| Circles (filled) | 98 213 | 91 671 | 85 885 | 63 893 | 68 322 | 157 572 |
+| Circles (outline) | 113 933 | 99 888 | 102 409 | 72 647 | 65 886 | 153 390 |
+| Triangles (outline) | 53 609 | 35 891 | 52 899 | 20 566 | 43 181 | 122 004 |
+| Triangles (filled) | 262 317 | 258 710 | 262 096 | 258 167 | 124 955 | 225 963 |
+| Rounded rects (outline) | 47 797 | 56 406 | 44 993 | 30 242 | 41 786 | 124 034 |
+| Rounded rects (filled) | 281 542 | 820 422 | 279 470 | 797 812 | 398 937 | 510 711 |
+| Total | 2 707 647 | 3 446 098 | 2 676 009 | 2 913 022 | 1 899 087 | 3 111 056 |
+
+DGX fills a large rectangle by the PPA: a screen in 5.2 ms where the
+processor of LovyanGFX takes 27.7, and the filled rectangles and rounded
+squares in a third to a fifth of the time. An 8-bit picture of the screen
+goes to the display in about 40 ms with DGX and about 120 with LovyanGFX,
+which is most of every test in memory.
+
+LovyanGFX is faster at what is drawn point by point: a single pixel costs it
+0.25 us and DGX 0.53, a line drawn in a batch 2.3 times less, the outlines of
+triangles and circles less too. A pixel of DGX goes through the functions of
+the screen and of the frame buffer, which work out its place for any
+orientation, keep the changed range of memory, and with one frame buffer
+write that range back while the batch is still open, each time it grows past
+a quarter of the cache. LovyanGFX writes the pixel through a table of rows and
+leaves the write-back to the end. How these parts share the 0.53 us has not
+been measured.
+
+### The JC4827W543 on QSPI
+
+The NV3041A of the [boards](#the-boards) at 32 MHz for both libraries: the
+board file of LovyanGFX, `LGFX_JC4827W543_4.3inch_ESP32S3.hpp`, names 32 MHz
+the most the panel takes, and the other tables of this board here are at 40.
+Upright at 272x480, the processor at 240 MHz, no PSRAM: the sprite and the
+virtual screen of 130 KB lie in internal memory.
+
+The JC4827W543 at 32 MHz, microseconds, the second of two rounds:
+
+| Test | each call, DGX | each call, LovyanGFX | one batch, DGX | one batch, LovyanGFX | in memory, DGX | in memory, LovyanGFX |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HaD pushColor | 225 753 | 312 981 | 225 722 | 312 718 | 35 719 | 40 924 |
+| Screen fill | 20 026 | 21 404 | 20 031 | 21 397 | 20 872 | 20 664 |
+| Text | 22 924 | 42 966 | 22 945 | 42 722 | 24 320 | 22 855 |
+| Pixels | 1 211 215 | 3 383 219 | 1 211 211 | 3 383 207 | 74 339 | 61 587 |
+| Lines | 1 194 655 | 2 302 096 | 1 195 379 | 2 299 332 | 70 864 | 54 700 |
+| Horiz/Vert Lines | 14 716 | 13 502 | 14 714 | 12 623 | 20 938 | 20 918 |
+| Rectangles (outline) | 9 922 | 8 888 | 9 922 | 8 630 | 20 860 | 20 709 |
+| Rectangles (filled) | 180 001 | 190 795 | 179 997 | 190 335 | 24 241 | 24 941 |
+| Circles (filled) | 95 539 | 172 514 | 95 551 | 170 670 | 25 535 | 25 097 |
+| Circles (outline) | 96 559 | 278 614 | 96 492 | 276 549 | 25 061 | 25 247 |
+| Triangles (outline) | 49 878 | 95 416 | 49 874 | 95 250 | 23 059 | 22 040 |
+| Triangles (filled) | 163 399 | 157 333 | 163 406 | 157 051 | 24 836 | 23 745 |
+| Rounded rects (outline) | 28 193 | 62 070 | 28 156 | 61 833 | 21 820 | 21 646 |
+| Rounded rects (filled) | 214 151 | 215 681 | 214 164 | 215 443 | 24 675 | 25 206 |
+| Total | 3 526 931 | 7 257 479 | 3 527 564 | 7 247 760 | 437 139 | 410 279 |
+
+On the display DGX takes half the time: a pixel set alone costs it 9.3 us,
+LovyanGFX 25.9 us, which selects the chip four times for each: the column,
+the row, the memory write alone, and the pixel after a second memory write.
+In memory LovyanGFX draws pixels and lines faster, as the sprite of TFT_eSPI
+does on the CYD; the rest is the transfer of the screen, the same for both.
+
+The board file of LovyanGFX does not draw this panel right as it is. What
+was seen on the screen, and where it comes from:
+
+- **The colors are inverted.** `Panel_NV3041A::setInvert()` sends INVON or
+  INVOFF by its argument alone and leaves `cfg.invert` out, so the
+  `invert = true` of the file does nothing. `invertDisplay(true)` after
+  `init()` gives the right colors.
+- **Windows land in wrong places** with the `spi_mode = 1` of the file.
+  Mode 0, the one DGX uses, cures most of it.
+- **Single pixels are lost.** `end_qspi()` sends `0x32 0x00 0x00 0x00` after
+  the pixels, with the chip still selected; the panel takes these bytes for
+  pixels, and in a window of one pixel they write over it. With the chip let
+  go right after the pixels the points are there.
+- **Now and then the edge of a window is wrong** even with the three changes
+  above. Not traced further.
+- **A sprite of the whole screen does not come out.** `writeImage()` sends
+  130 560 pixels in pieces of at most 32 767, 120 rows each, and starts each
+  piece with a new memory write, which takes the panel back to the start of
+  the window, as its own comment says ("restarting it rewinds the window").
+  The pieces fall over one another. The times of LovyanGFX in memory are the
+  time to send every byte of the picture, not of a right picture.
+
+The times of LovyanGFX in the table were taken with mode 0,
+`invertDisplay(true)` and no bytes after the pixels. DGX draws the test on
+this board at 40 MHz without these faults, see
+[Drawn in memory and sent](#drawn-in-memory-and-sent).
+
+### A CO5300 AMOLED
+
+On the Waveshare ESP32-S3-Touch-AMOLED-1.32, a CO5300 of 466x466 on QSPI at
+40 MHz, LovyanGFX 1.3.1 drew nothing. `Panel_CO5300` was set to the glass as
+DGX knows it: memory 480 wide, 6 columns in, rotation 2 for MADCTL C0, the
+frame buffer of `Panel_AMOLED` on, without which a window at an odd column
+is dropped. The panel lit up in one color all over and stayed so whatever
+was drawn, directly or through the frame buffer. These changed nothing: the
+start of DGX's driver in place of its list, which has no pause after SLPOUT;
+the segmented transfers of its SPI bus off (`LGFX_SPI_SCT_DISABLE`); the
+lines D2 and D3 held high between quad transfers, as the SPI driver of
+ESP-IDF leaves them. There are no times of it.
 
 ## JPEG pictures on a CYD
 
@@ -654,9 +814,13 @@ pixels of TJpgDec R0.03 to the bit.
 
 ## Where DGX is still slower
 
-DGX gave up speed in small figures on purpose: every drawing goes through
-the functions of a screen and a bus, so that one code serves every kind of
-display. This is what that costs.
+On the SPI bus DGX is slower in small figures than TFT_eSPI and LovyanGFX.
+On QSPI it draws them twice as fast as LovyanGFX, and on DSI it is faster in
+total and slower in single pixels and lines, see [Beside LovyanGFX on DSI
+and QSPI](#beside-lovyangfx-on-dsi-and-qspi). On SPI every drawing goes
+through the functions of a screen and a bus, one code for every kind of
+display, and each small window pays for that. This is what it costs on the
+CYD.
 
 A small figure is many windows. The pixel test shows what one costs: a
 pixel set alone is a window and two bytes, 8.5 us with DGX on the CYD,

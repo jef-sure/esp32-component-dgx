@@ -1,5 +1,78 @@
 # Changes
 
+## Unreleased
+
+A pixel set alone in a virtual screen costs a half to two thirds of what it
+did, and a picture written through the window of a screen that sends what
+has changed reaches its display. LovyanGFX 1.3.1 beside DGX on a DSI and a
+QSPI display. The examples give the task that draws 8 KB of stack, and every
+push is checked by a workflow of GitHub.
+
+Faster:
+
+- **A pixel set alone in a virtual screen.** Each depth has a function of its
+  own, chosen when the screen is made, so nothing tests the depth at every
+  pixel. The area changed is emptied as left and top at `INT16_MAX` and right
+  and bottom at `INT16_MIN`, so a pixel widens it with no test for empty, and
+  outside a batch a virtual screen, which sends nothing, keeps no area at all.
+  On an ESP32-S3 at 240 MHz, an 8-bit screen in internal memory:
+  `dgx_set_pixel()` 80 cycles in a batch instead of 127, 68 outside one
+  instead of 140. The PDQ test drawn in memory on a CYD: 556 452 us instead of
+  591 434, its pixels 63 734 instead of 91 071; on a JC8012P4A1C its pixels in
+  memory 211 746 instead of 243 565, on its DSI display 543 850 instead of
+  552 380.
+
+Fixed:
+
+- `write_area()` of a virtual screen and of a screen of `dgx_bw_init()` did
+  not mark what it wrote as changed. On a display drawn through such a screen
+  that sends what has changed, the AXS15231B, the CO5300, the ST7920, the
+  SSD1306, the SH1106, the SSD1309, the ST7565R and the SSD1322, the pixels a
+  program wrote through `set_area()` and `write_area()` reached the glass only
+  when a later drawing sent the rows they lay in. Drawing calls of DGX were
+  not touched by it: they mark what they draw themselves.
+- The RGB bus builds under ESP-IDF 5.2, which has no
+  `lcd_ll_swap_dma_data_byte_order()`: there the same bit is set through the
+  call of the i80 bus. Not tried on a board under 5.2.
+- `dgx_vscreen8_region_to_screen16()` takes its tables of faded colors and of
+  the weights of a mask from the heap, only when it needs them: its frame on
+  the stack is 448 bytes instead of 1216.
+
+Changes a program may see:
+
+- The area changed of a `dgx_screen_t` is empty as `INT16_MAX` and `INT16_MIN`,
+  no longer as zeros. Empty is still `dirty_right <= dirty_left`, and a screen
+  a program makes itself out of zeros is empty too: its first change is sent
+  from the corner (0, 0), more than changed, once.
+- Every example gives the task that draws 8 KB of stack,
+  `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` (`CONFIG_ARDUINO_LOOP_STACK_SIZE` for
+  the Arduino sketch), and 16 KB in the window on the computer where it has one. The deepest
+  calls of DGX, the soft pens and shapes, with the program's own code around
+  them, overflowed the 3.5 KB that ESP-IDF gives by default.
+
+Documentation:
+
+- [Beside LovyanGFX on DSI and QSPI](docs/benchmarks-en.md#beside-lovyangfx-on-dsi-and-qspi):
+  the PDQ test of LovyanGFX 1.3.1 and of DGX on a JC8012P4A1C, a JD9365 on
+  MIPI-DSI, and on a JC4827W543, an NV3041A on QSPI, each call alone, each
+  test one batch and drawn in memory; what the board file of LovyanGFX for
+  the JC4827W543 draws wrong, and that it drew nothing on a CO5300. The
+  README has the totals.
+- The tables of DGX in the README and in the benchmarks measured again with
+  this version, but for the round ST77916 and the JC1060P470. The README no
+  longer calls DGX slower at small figures by design: that holds for the SPI
+  bus; on QSPI DGX draws them twice as fast as LovyanGFX.
+- The cookbook: when the board restarts while drawing, the stack of the task.
+
+Tests:
+
+- test/host: a pixel written through the window of a virtual screen of every
+  depth and of a screen of `dgx_bw_init()` is sent; every example sets the
+  stack of its drawing task.
+- `.github/workflows/check.yml`: the tests on the computer on every push, and
+  `test/chips`, every call of DGX with every option, built for every chip
+  under ESP-IDF 5.2, 5.5 and 6.1 on main, on a pull request and by hand.
+
 ## 0.12.16 - 2026-12-04
 
 First steps for one who has not used ESP-IDF: a guide and five examples on

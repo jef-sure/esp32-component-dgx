@@ -29,11 +29,12 @@ dgx_screen_t *dgx_vscreen_init_with(int width, int height, uint8_t color_bits, d
 /* the number of the pixel (x, y) counted from (0, 0) row by row */
 #define DGX_VSCR_OFFSET(vscr, x, y) ((x) + (y) * (vscr)->base.width)
 
+/* the byte the pixel `offset` starts in, at a depth of `bits` */
+#define DGX_VSCR_PTR_BITS(vscr, offset, bits)                                                                        \
+    ((vscr)->v_array + ((bits) < 8u ? (offset) / (8u / (bits)) : (bits) == 12u ? (offset) * 3u / 2u : (offset) * (((bits) + 7u) / 8u)))
+
 /* the byte the pixel `offset` starts in */
-#define DGX_VSCR_PTR(vscr, offset) \
-    ((vscr)->v_array + ((vscr)->base.color_bits < 8u     ? (offset) / (8u / (vscr)->base.color_bits) \
-                        : (vscr)->base.color_bits == 12u ? (offset) * 3u / 2u                        \
-                                                         : (offset) * (((vscr)->base.color_bits + 7u) / 8u)))
+#define DGX_VSCR_PTR(vscr, offset) DGX_VSCR_PTR_BITS(vscr, offset, (vscr)->base.color_bits)
 
 /* bytes a pixel takes in memory when it takes whole bytes: 8, 16, 18, 24 and 32 bits; 0 for the others */
 static inline uint8_t dgx_vscreen_pixel_bytes(uint8_t color_bits)

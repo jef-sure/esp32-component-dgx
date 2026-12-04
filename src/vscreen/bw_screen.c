@@ -46,6 +46,31 @@ static inline void _dgx_move_to_next_area_pixel_v(dgx_screen_t *_scr)
     }
 }
 
+/*
+ * The pixels that went into the window from the position (x, y) on, marked
+ * as changed, so that the display behind the screen is sent them: part of one
+ * row, whole rows, or the whole window when they went round it. A position
+ * past the right edge is the start of the next row, as the writes take it.
+ */
+static void dgx_bw_area_touch(dgx_screen_t *scr_, uint16_t x, uint16_t y, uint32_t pixels)
+{
+    const dgx_bw_vscreen_t *scr = (const dgx_bw_vscreen_t *)scr_;
+    if (!pixels) return;
+    if (x > scr->area.right) {
+        x = scr->area.left;
+        y = y >= scr->area.bottom ? scr->area.top : (uint16_t)(y + 1);
+    }
+    const uint32_t width = (uint32_t)(scr->area.right - scr->area.left) + 1u;
+    const uint32_t row   = (uint32_t)(scr->area.right - x) + 1u;
+    if (pixels > row + (uint32_t)(scr->area.bottom - y) * width) {
+        dgx_screen_touch_inside(scr_, scr->area.left, scr->area.right, scr->area.top, scr->area.bottom);
+    } else if (pixels <= row) {
+        dgx_screen_touch_inside(scr_, x, x + (int)pixels - 1, y, y);
+    } else {
+        dgx_screen_touch_inside(scr_, scr->area.left, scr->area.right, y, y + (int)((pixels - row + width - 1u) / width));
+    }
+}
+
 void dgx_bw_write_data(dgx_screen_t *scr_, uint8_t *data, uint32_t lenbits)
 {
     dgx_bw_vscreen_t *scr    = (dgx_bw_vscreen_t *)scr_;
@@ -58,6 +83,8 @@ void dgx_bw_write_data(dgx_screen_t *scr_, uint8_t *data, uint32_t lenbits)
     uint8_t          *fb     = scr->v_array;
     uint16_t          x      = scr->area.x_offset;
     uint16_t          y      = scr->area.y_offset;
+    const uint16_t    x0 = x, y0 = y;
+    const uint32_t    pixels = lenbits;
     uint8_t           smask  = 0x80;
     uint8_t           sbyte  = *data;
 
@@ -102,6 +129,8 @@ void dgx_bw_write_data(dgx_screen_t *scr_, uint8_t *data, uint32_t lenbits)
     }
     scr->area.x_offset = x;
     scr->area.y_offset = y;
+    /* marked once they are there: outside a batch the display is sent them at once */
+    dgx_bw_area_touch(scr_, x0, y0, pixels);
 }
 
 void dgx_bw_write_value(dgx_screen_t *scr_, uint32_t value)
@@ -122,6 +151,7 @@ void dgx_bw_write_value(dgx_screen_t *scr_, uint32_t value)
     else *pb &= (uint8_t)~mask;
     scr->area.x_offset = (uint16_t)(x + 1);
     scr->area.y_offset = y;
+    dgx_bw_area_touch(scr_, x, y, 1);
 }
 
 void dgx_bw_set_pixel(dgx_screen_t *scr_, int x, int y, uint32_t color)
@@ -320,6 +350,7 @@ dgx_screen_t *dgx_bw_init_with(int width, int height, dgx_bus_malloc_func alloc)
     scr->base.swap_xy     = false;
     // must be set before dgx_scr_init_slow_bus_optimized_funcs(), which takes subtype 0 for a screen with a bus
     scr->base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base); /* nothing changed yet */
     /* sent by DMA as it lies by the drivers on SPI */
     const size_t bytes = (size_t)((height + 7) / 8) * (size_t)width;
     scr->v_array       = alloc ? alloc((uint32_t)bytes) : (uint8_t *)heap_caps_malloc(bytes, MALLOC_CAP_DMA);

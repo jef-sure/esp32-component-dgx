@@ -462,7 +462,7 @@ static void test_draw(void)
         pieces = 0, longest = 0;
         /* in a batch of the test's own, which keeps what the screen was told is drawn */
         dgx_screen_batch_begin(scr);
-        scr->dirty_left = scr->dirty_top = scr->dirty_right = scr->dirty_bottom = 0;
+        scr->dirty_left = scr->dirty_top = INT16_MAX, scr->dirty_right = scr->dirty_bottom = INT16_MIN; /* nothing changed */
         CHECK(dgx_jpeg_draw(scr, x, y, &j, DGX_VSCREEN_SCALE(n) | DGX_VSCREEN_ORIENTED(turn)) == ESP_OK);
         const int dl = scr->dirty_left, dt = scr->dirty_top, dr = scr->dirty_right, db = scr->dirty_bottom;
         dgx_screen_batch_end(scr);

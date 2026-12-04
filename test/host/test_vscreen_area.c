@@ -11,6 +11,7 @@
 
 #include "check.h"
 #include "dgx_bits.h"
+#include "dgx_bw_screen.h"
 #include "dgx_draw.h"
 #include "dgx_vscreen.h"
 #include "vscreen/dgx_vscreen_priv.h"
@@ -119,10 +120,73 @@ static void test_window_off_screen(void)
     dgx_screen_destroy(&s);
 }
 
+/*
+ * A screen that sends what has changed, such as the copy of an AXS15231B or a
+ * CO5300 on a virtual screen, or a monochrome display on dgx_bw_init(), is
+ * sent the pixels a program writes through its window: each write_area()
+ * outside a batch sends once, a rectangle of the window that holds every
+ * pixel it wrote, also when the pixels go round the window and start again.
+ */
+static int sent_calls, sent_l, sent_r, sent_t, sent_b;
+
+static void sent(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    (void)scr;
+    ++sent_calls;
+    sent_l = left, sent_r = right, sent_t = top, sent_b = bottom;
+}
+
+static void check_window_sent(dgx_screen_t *s, uint8_t buffer_bits)
+{
+    static uint8_t buf[2 * W * H * 4];
+    s->update_screen = sent;
+    for (int round = 0; round < 2000; ++round) {
+        int l = (int)next(W), r = (int)next(W), t = (int)next(H), b = (int)next(H);
+        if (l > r) { const int k = l; l = r, r = k; }
+        if (t > b) { const int k = t; t = b, b = k; }
+        s->set_area(s, (uint16_t)l, (uint16_t)r, (uint16_t)t, (uint16_t)b);
+        const int w = r - l + 1, size = w * (b - t + 1);
+        int       x = l, y = t;
+        for (int piece = 0; piece < 3; ++piece) {
+            const int n = 1 + (int)next((uint32_t)(2 * size));
+            sent_calls  = 0;
+            s->write_area(s, buf, (uint32_t)n * buffer_bits);
+            CHECK(sent_calls == 1);
+            CHECK(sent_l >= l && sent_r <= r && sent_t >= t && sent_b <= b);
+            for (int i = 0; i < n && i < size; ++i) {
+                const int px = l + (x - l + i) % w, py = t + ((y - t) + (x - l + i) / w) % (b - t + 1);
+                if (px < sent_l || px > sent_r || py < sent_t || py > sent_b) {
+                    fprintf(stderr, "%d bits: pixel %d of %d at (%d, %d) not in what was sent, %d..%d x %d..%d\n", s->color_bits, i, n, px, py,
+                            sent_l, sent_r, sent_t, sent_b);
+                    ++check_failures;
+                    break;
+                }
+            }
+            const int at = (y - t) * w + (x - l) + n;
+            x = l + at % w, y = t + (at / w) % (b - t + 1);
+        }
+    }
+}
+
+static void test_window_sent(void)
+{
+    static const uint8_t depths[] = {1, 4, 8, 12, 16, 18, 24, 32};
+    for (size_t i = 0; i < sizeof(depths); ++i) {
+        dgx_screen_t *s = dgx_vscreen_init(W, H, depths[i], DgxScreenRGB);
+        const uint8_t bytes = dgx_vscreen_pixel_bytes(depths[i]);
+        check_window_sent(s, bytes ? (uint8_t)(8u * bytes) : depths[i]);
+        dgx_screen_destroy(&s);
+    }
+    dgx_screen_t *bw = dgx_bw_init(W, 24);
+    check_window_sent(bw, 1);
+    dgx_screen_destroy(&bw);
+}
+
 int main(void)
 {
     static const uint8_t depths[] = {1, 4, 8, 12, 16, 18, 24, 32};
     for (size_t i = 0; i < sizeof(depths); ++i) check_depth(depths[i]);
     test_window_off_screen();
+    test_window_sent();
     CHECK_DONE();
 }

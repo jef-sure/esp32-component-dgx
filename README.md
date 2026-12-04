@@ -1552,27 +1552,29 @@ microseconds:
 
 | Test | DGX | TFT_eSPI 2.5.43 | LovyanGFX 1.2.7 | Adafruit_ILI9341 1.6.2 |
 | --- | ---: | ---: | ---: | ---: |
-| Hackaday logo, 16 times | 533 959 | 511 150 | 504 381 | 657 095 |
-| Screen fill | 31 287 | 31 183 | 30 816 | 40 037 |
-| Text | 22 833 | 15 283 | 10 172 | 33 025 |
-| Pixels | 650 896 | 224 013 | 226 978 | 583 127 |
-| Lines | 599 548 | 266 229 | 258 198 | 1 000 627 |
-| Horiz/Vert Lines | 17 053 | 14 376 | 12 594 | 18 297 |
-| Rectangles (outline) | 12 300 | 8 905 | 8 097 | 11 990 |
-| Rectangles (filled) | 327 554 | 324 090 | 318 123 | 416 103 |
-| Circles (filled) | 66 462 | 46 696 | 40 792 | 73 377 |
-| Circles (outline) | 50 385 | 26 350 | 23 097 | 112 500 |
-| Triangles (outline) | 34 537 | 16 672 | 15 539 | 55 918 |
-| Triangles (filled) | 164 448 | 112 404 | 106 946 | 154 952 |
-| Rounded rects (outline) | 23 683 | 16 572 | 12 467 | 46 627 |
-| Rounded rects (filled) | 346 428 | 326 820 | 322 011 | 423 124 |
-| Total | 2 881 373 | 1 940 743 | 1 890 211 | 3 626 799 |
+| Hackaday logo, 16 times | 534 005 | 511 150 | 504 381 | 657 095 |
+| Screen fill | 31 284 | 31 183 | 30 816 | 40 037 |
+| Text | 23 094 | 15 283 | 10 172 | 33 025 |
+| Pixels | 655 522 | 224 013 | 226 978 | 583 127 |
+| Lines | 600 327 | 266 229 | 258 198 | 1 000 627 |
+| Horiz/Vert Lines | 17 054 | 14 376 | 12 594 | 18 297 |
+| Rectangles (outline) | 12 280 | 8 905 | 8 097 | 11 990 |
+| Rectangles (filled) | 327 474 | 324 090 | 318 123 | 416 103 |
+| Circles (filled) | 66 502 | 46 696 | 40 792 | 73 377 |
+| Circles (outline) | 50 316 | 26 350 | 23 097 | 112 500 |
+| Triangles (outline) | 34 512 | 16 672 | 15 539 | 55 918 |
+| Triangles (filled) | 166 294 | 112 404 | 106 946 | 154 952 |
+| Rounded rects (outline) | 22 859 | 16 572 | 12 467 | 46 627 |
+| Rounded rects (filled) | 346 479 | 326 820 | 322 011 | 423 124 |
+| Total | 2 888 002 | 1 940 743 | 1 890 211 | 3 626 799 |
 
 Fills and pictures take as long as the wire takes, in DGX, TFT_eSPI and
-LovyanGFX. Small figures are slower in DGX, and that is a deliberate trade:
-every drawing goes through the functions of a screen and a bus, so the same
-code draws on a virtual screen and on SPI, QSPI and MIPI-DSI displays. DGX
-gave up speed in primitives to keep that flexibility.
+LovyanGFX. On the SPI bus of the CYD small figures are slower in DGX: every
+drawing goes through the functions of a screen and a bus, the same code for
+a virtual screen and for SPI, QSPI and MIPI-DSI displays, and on SPI each
+small window pays for that. On QSPI DGX draws small figures twice as fast as
+LovyanGFX; on DSI it is faster in total and slower in single pixels and
+lines, see the table below.
 
 No speed removes flicker anyway. What is drawn on the panel piece by piece
 is seen piece by piece, however fast the bus. The only way to a picture
@@ -1590,21 +1592,45 @@ PDQ graphics test on a CYD, drawn in memory and sent once, microseconds:
 
 | Test | DGX, virtual screen | TFT_eSPI, sprite |
 | --- | ---: | ---: |
-| Hackaday logo, 16 times | 48 668 | 327 052 |
-| Screen fill | 32 330 | 37 860 |
-| Text | 36 425 | 40 720 |
-| Pixels | 92 062 | 79 425 |
-| Lines | 74 041 | 71 186 |
-| Horiz/Vert Lines | 32 387 | 41 099 |
-| Rectangles (outline) | 32 409 | 39 846 |
-| Rectangles (filled) | 34 979 | 41 337 |
-| Circles (filled) | 35 602 | 40 448 |
-| Circles (outline) | 36 246 | 41 857 |
-| Triangles (outline) | 34 648 | 40 419 |
-| Triangles (filled) | 35 335 | 40 826 |
-| Rounded rects (outline) | 33 476 | 40 788 |
-| Rounded rects (filled) | 35 479 | 40 597 |
-| Total | 594 087 | 923 460 |
+| Hackaday logo, 16 times | 48 665 | 327 052 |
+| Screen fill | 32 326 | 37 860 |
+| Text | 36 522 | 40 720 |
+| Pixels | 63 734 | 79 425 |
+| Lines | 66 219 | 71 186 |
+| Horiz/Vert Lines | 32 353 | 41 099 |
+| Rectangles (outline) | 32 372 | 39 846 |
+| Rectangles (filled) | 34 925 | 41 337 |
+| Circles (filled) | 35 296 | 40 448 |
+| Circles (outline) | 35 235 | 41 857 |
+| Triangles (outline) | 34 385 | 40 419 |
+| Triangles (filled) | 35 904 | 40 826 |
+| Rounded rects (outline) | 33 156 | 40 788 |
+| Rounded rects (filled) | 35 360 | 40 597 |
+| Total | 556 452 | 923 460 |
+
+Beside LovyanGFX 1.3.1 on a DSI and a QSPI display, both libraries built
+with ESP-IDF 5.5.4 and `-O2`: in "each call" every call goes to the display
+alone, in "one batch" each test is one batch of DGX or one `startWrite()` of
+LovyanGFX, in "memory" each test is drawn into an 8-bit screen in memory and
+sent once.
+
+PDQ graphics test beside LovyanGFX, the totals, microseconds:
+
+| Board | Display | Run | DGX | LovyanGFX 1.3.1 |
+| --- | --- | --- | ---: | ---: |
+| Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, 800x1280, MIPI-DSI | each call | 2 707 647 | 3 446 098 |
+| | | one batch | 2 676 009 | 2 913 022 |
+| | | memory | 1 899 087 | 3 111 056 |
+| Guition JC4827W543, ESP32-S3 | NV3041A, 272x480, QSPI at 32 MHz | each call | 3 526 931 | 7 257 479 |
+| | | one batch | 3 527 564 | 7 247 760 |
+| | | memory | 437 139 | 410 279 |
+
+On DSI, DGX fills by the PPA and sends a picture from memory three times
+faster; LovyanGFX sets a single pixel and draws a line about twice as fast.
+On the NV3041A, LovyanGFX needed three changes to its board file to draw
+right and still sends a sprite of the whole screen wrong, so its time in
+memory is not of a right picture; on a CO5300 AMOLED it drew nothing. All
+the rows and the reasons: [Beside LovyanGFX on DSI and QSPI](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#beside-lovyangfx-on-dsi-and-qspi).
 
 The same test with DGX on the next chips and displays:
 
@@ -1620,21 +1646,21 @@ columns each test draws into an 8-bit virtual screen, which is then sent once:
 
 | Test | CYD 240x320, display | CYD 240x320, memory | JC4827W543 272x480, display | JC4827W543 272x480, memory | JC1060P470 600x1024, display | JC1060P470 600x1024, memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hackaday logo, 16 times | 533 959 | 48 668 | 163 874 | 29 164 | 412 707 | 41 594 |
-| Screen fill | 31 287 | 32 330 | 13 371 | 14 078 | 3 547 | 38 685 |
-| Text | 22 833 | 36 425 | 19 878 | 17 388 | 4 936 | 33 503 |
-| Pixels | 650 896 | 92 062 | 1 013 447 | 99 832 | 3 295 808 | 191 330 |
-| Lines | 599 548 | 74 041 | 988 612 | 72 571 | 632 674 | 238 744 |
-| Horiz/Vert Lines | 17 053 | 32 387 | 11 876 | 14 136 | 60 804 | 43 367 |
-| Rectangles (outline) | 12 300 | 32 409 | 8 325 | 14 042 | 37 756 | 34 357 |
-| Rectangles (filled) | 327 554 | 34 979 | 120 982 | 17 416 | 77 071 | 176 725 |
-| Circles (filled) | 66 462 | 35 602 | 80 046 | 18 964 | 60 266 | 51 517 |
-| Circles (outline) | 50 385 | 36 246 | 81 253 | 19 429 | 65 880 | 50 297 |
-| Triangles (outline) | 34 537 | 34 648 | 41 273 | 16 361 | 39 623 | 39 602 |
-| Triangles (filled) | 164 448 | 35 335 | 135 978 | 17 331 | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 23 683 | 33 476 | 23 767 | 15 236 | 49 920 | 37 098 |
-| Rounded rects (filled) | 346 428 | 35 479 | 154 621 | 17 923 | 637 672 | 189 094 |
-| Total | 2 881 373 | 594 087 | 2 857 303 | 383 871 | 7 314 411 | 1 233 483 |
+| Hackaday logo, 16 times | 534 005 | 48 665 | 163 910 | 29 206 | 412 707 | 41 594 |
+| Screen fill | 31 284 | 32 326 | 13 373 | 14 091 | 3 547 | 38 685 |
+| Text | 23 094 | 36 522 | 20 138 | 17 549 | 4 936 | 33 503 |
+| Pixels | 655 522 | 63 734 | 1 028 128 | 58 787 | 3 295 808 | 191 330 |
+| Lines | 600 327 | 66 219 | 993 209 | 64 079 | 632 674 | 238 744 |
+| Horiz/Vert Lines | 17 054 | 32 353 | 11 877 | 14 149 | 60 804 | 43 367 |
+| Rectangles (outline) | 12 280 | 32 372 | 8 345 | 14 074 | 37 756 | 34 357 |
+| Rectangles (filled) | 327 474 | 34 925 | 120 984 | 17 439 | 77 071 | 176 725 |
+| Circles (filled) | 66 502 | 35 296 | 80 318 | 18 744 | 60 266 | 51 517 |
+| Circles (outline) | 50 316 | 35 235 | 81 592 | 18 287 | 65 880 | 50 297 |
+| Triangles (outline) | 34 512 | 34 385 | 41 511 | 16 289 | 39 623 | 39 602 |
+| Triangles (filled) | 166 294 | 35 904 | 137 352 | 18 089 | 1 935 747 | 67 570 |
+| Rounded rects (outline) | 22 859 | 33 156 | 23 850 | 15 023 | 49 920 | 37 098 |
+| Rounded rects (filled) | 346 479 | 35 360 | 154 659 | 17 854 | 637 672 | 189 094 |
+| Total | 2 888 002 | 556 452 | 2 879 246 | 333 660 | 7 314 411 | 1 233 483 |
 
 Each board draws at the size of its own screen, so a row shows what that
 board does, not one picture drawn three times; only the logo is 240x320

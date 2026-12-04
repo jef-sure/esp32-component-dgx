@@ -390,6 +390,7 @@ dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_
     scr->base.base.fill_rectangle = dgx_axs15231b_fill_rectangle;
     scr->base.base.screen_name    = "AXS15231B";
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.update_screen  = dgx_axs15231b_update_screen;
     scr->base.base.destroy        = dgx_axs15231b_destroy;
     scr->base.base.control        = &dgx_axs15231b_control;

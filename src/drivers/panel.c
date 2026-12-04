@@ -18,6 +18,7 @@
 #include "dgx_spi_area_protocol.h"
 #include "esp_log.h"
 #include "../dgx_hot_priv.h"
+#include "../dgx_clip_priv.h"
 
 static const char TAG[] = "DGX PANEL";
 
@@ -208,6 +209,7 @@ dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel,
     s->screen_name        = panel->name;
     s->screen_submodel    = 0;
     s->screen_subtype     = DgxPhysicalScreenWithBus;
+    dgx_screen_dirty_clear(s); /* nothing changed yet */
     s->control            = &dgx_panel_control;
     dgx_panel_shifts(&scr->base);
     dgx_screen_with_bus_init_area(&scr->base, DGX_PANEL_CASET, DGX_PANEL_RASET, DGX_PANEL_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);

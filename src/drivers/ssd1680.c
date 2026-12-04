@@ -333,7 +333,7 @@ static void ssd1680_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx
     _scr->swap_xy      = swap_xy;
     _scr->width        = swap_xy ? scr->module->height : scr->module->width;
     _scr->height       = swap_xy ? scr->module->width : scr->module->height;
-    _scr->dirty_left = _scr->dirty_right = _scr->dirty_top = _scr->dirty_bottom = 0;
+    dgx_screen_dirty_clear(_scr);
     dgx_screen_unclip(_scr);
     dgx_ssd1680_set_area(_scr, 0, (uint16_t)(_scr->width - 1), 0, (uint16_t)(_scr->height - 1));
 }
@@ -398,6 +398,7 @@ dgx_screen_t *dgx_ssd1680_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
     /* the functions of a screen; set_area and the rest are this driver's */
     scr->base.screen_name    = "SSD1680";
     scr->base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base); /* nothing changed yet */
     scr->base.color_bits     = 8;
     scr->base.rgb_order      = DgxScreenRGB;
     dgx_scr_init_slow_bus_optimized_funcs(&scr->base);

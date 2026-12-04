@@ -28,6 +28,7 @@
 
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "../vscreen/dgx_vscreen_priv.h"
+#include "../dgx_clip_priv.h"
 
 #define SSD1322_CMD_ENABLEGRAY     0x00 ///< puts the table of B8h in force
 #define SSD1322_CMD_SETCOLUMN      0x15 ///< start and end column, 0..119, 4 pixels each
@@ -311,6 +312,7 @@ dgx_screen_t *dgx_ssd1322_init(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_ssd
     free(vscreen); /* its pixels now belong to the screen */
     scr->base.base.screen_name    = "SSD1322";
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.update_screen  = dgx_ssd1322_update_screen; /* the rest, destroy too, is the virtual screen's */
     scr->base.base.control        = &dgx_ssd1322_control;
     scr->bus                      = bus;

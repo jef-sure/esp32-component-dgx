@@ -92,6 +92,9 @@ static inline void dgx_screen_with_bus_init_area(dgx_screen_with_bus_t *scr, uin
     scr->scroll.lines = scr->scroll.first = scr->scroll.count = scr->scroll.shift = 0;
     scr->scroll.area_cmd = scr->scroll.start_cmd = 0;
     scr->scroll.columns = scr->scroll.mirror = false;
+    /* nothing changed yet, see dgx_screen_t */
+    scr->scr.dirty_left = scr->scr.dirty_top = INT16_MAX;
+    scr->scr.dirty_right = scr->scr.dirty_bottom = INT16_MIN;
 }
 
 #ifdef __cplusplus

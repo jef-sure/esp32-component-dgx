@@ -10,6 +10,7 @@
 #include "../vscreen/dgx_bw_screen_priv.h"
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "dgx_backlight_priv.h"
+#include "../dgx_clip_priv.h"
 
 // ST7565R Commands
 #define ST7565R_RESET                      0xE2
@@ -175,6 +176,7 @@ dgx_screen_t *dgx_st7565r_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
     free(bw_vscr);
     scr->base.base.screen_name    = "ST7565R";
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
+    dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.rgb_order      = DgxScreenRGB;
     scr->base.base.update_screen  = dgx_st7565r_update_screen;
     scr->base.base.destroy        = dgx_st7565r_destroy_screen;

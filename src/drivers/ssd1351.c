@@ -10,6 +10,7 @@
 #include "drivers/dgx_lcd_init.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "../dgx_clip_priv.h"
 
 #define SSD1351_CMD_SETCOLUMN 0x15       ///< See datasheet
 #define SSD1351_CMD_SETROW 0x75          ///< See datasheet
@@ -193,6 +194,7 @@ dgx_screen_t *dgx_ssd1351_init(dgx_bus_protocols_t *bus, gpio_num_t rst, uint8_t
     scr->base.scr.screen_name = "SSD 1351";
     scr->base.scr.screen_submodel = 0;
     scr->base.scr.screen_subtype = DgxPhysicalScreenWithBus;
+    dgx_screen_dirty_clear(&scr->base.scr); /* nothing changed yet */
     scr->base.scr.control = &dgx_ssd1351_control;
     dgx_screen_with_bus_init_area(&scr->base, SSD1351_CMD_SETCOLUMN, SSD1351_CMD_SETROW, SSD1351_CMD_WRITERAM,
                                   DGX_SCREEN_AREA_PROTO_STD8);

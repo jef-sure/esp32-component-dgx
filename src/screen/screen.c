@@ -216,8 +216,20 @@ DGX_HOT static void dgx_scr_wait_buffer_sb(dgx_screen_t *scr)
     }
 }
 
+void dgx_screen_update_nothing(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    (void)scr, (void)left, (void)right, (void)top, (void)bottom;
+}
+
+void dgx_screen_touch_now(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    dgx_screen_dirty_widen(scr, left, right, top, bottom);
+    dgx_screen_flush(scr);
+}
+
 void dgx_scr_init_slow_bus_optimized_funcs(dgx_screen_t *scr)
 {
+    dgx_screen_dirty_clear(scr); /* nothing changed yet */
     if (scr->screen_subtype == DgxPhysicalScreenWithBus) {
         dgx_bus_protocols_t *bus = ((dgx_screen_with_bus_t *)scr)->bus;
         scr->draw_buffer = bus->buffer;
