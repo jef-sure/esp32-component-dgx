@@ -4,3 +4,6 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_AUTOSTART_ARDUINO=y
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_ILI_9341=y
+
+# setup() and loop() draw in the task of Arduino: 8 KB of stack, its default, said here
+CONFIG_ARDUINO_LOOP_STACK_SIZE=8192

@@ -30,6 +30,7 @@ PC, by [docs/images/cookbook.c](https://github.com/jef-sure/esp32-component-dgx/
   - [Draw only inside a rectangle](#draw-only-inside-a-rectangle)
   - [Two displays](#two-displays)
   - [When the picture looks wrong](#when-the-picture-looks-wrong)
+  - [When the board restarts while drawing](#when-the-board-restarts-while-drawing)
   - [A snapshot of the screen](#a-snapshot-of-the-screen)
 
 ## Text
@@ -597,6 +598,26 @@ Table 1. What a wrong picture usually means, and what to change.
 | Nothing at all, or a white screen | The wiring of CS, DC and RESET, and the backlight. A constructor that fails logs an error and returns NULL. |
 
 The drivers and their options are in [panels-en.md](panels-en.md).
+
+### When the board restarts while drawing
+
+The board restarts with `***ERROR*** A stack overflow in task main has been
+detected`, or with a panic in a drawing call: the task that draws has run out
+of stack. ESP-IDF gives `app_main` 3.5 KB by default, and the deeper calls of
+DGX, such as the soft pen and shapes with soft edges, together with the
+program's own calls, can use it up. Every example gives `app_main` 8 KB in its
+`sdkconfig.defaults`:
+
+```
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+```
+
+A task of your own gets 8 KB when it is created,
+`xTaskCreate(draw, "draw", 8192, NULL, 5, NULL)`: ESP-IDF counts the stack in
+bytes. Under Arduino, `setup()` and `loop()` run in a task whose stack is
+`CONFIG_ARDUINO_LOOP_STACK_SIZE`, 8 KB by default. The least stack a task has
+had left, in bytes, is what `uxTaskGetStackHighWaterMark(NULL)` returns, called
+in that task after it has drawn everything once.
 
 ### A snapshot of the screen
 

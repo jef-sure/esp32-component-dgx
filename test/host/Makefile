@@ -23,10 +23,14 @@ TESTS += test_jpeg
 endif
 BUILD := build
 
-all: $(addprefix run-, $(TESTS))
+all: $(addprefix run-, $(TESTS)) run-examples_stack
 
 run-%: $(BUILD)/%
 	./$<
+
+# every example gives the task that draws 8 KB of stack
+run-examples_stack: examples_stack_check.py
+	python3 examples_stack_check.py $(ROOT)/examples
 
 # every deprecated name warns, as C and as C++, and nothing else does: test_deprecated.c is only built, not run
 run-test_deprecated: test_deprecated.c deprecated_check.py $(DEPS)
@@ -82,6 +86,6 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean
+.PHONY: all clean run-examples_stack
 
 .SECONDARY:

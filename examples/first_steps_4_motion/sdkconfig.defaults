@@ -1,2 +1,6 @@
 # dgx_jpeg_draw() and the pieces of a frame are virtual screens
 CONFIG_DGX_ENABLE_VSCREEN=y
+
+# app_main draws: 8 KB of stack leaves room for the deepest calls of DGX, such as
+# soft pens and shapes, and for the program's own code around them
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

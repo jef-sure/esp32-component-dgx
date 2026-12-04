@@ -1,0 +1,3 @@
+# on the computer (the linux target of ESP-IDF) a word of a stack is 8 bytes, and the window
+# of DGX needs 48 KB of it in app_main: 128 KB, as the file of the board has, not the 8 KB above
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
