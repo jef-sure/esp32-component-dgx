@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.12.17 - 2026-12-04
 
 A pixel set alone in a virtual screen costs a half to two thirds of what it
 did, its lines and circles less as well, and a picture written through the
