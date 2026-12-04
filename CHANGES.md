@@ -18,9 +18,9 @@ Faster:
   outside a batch a virtual screen, which sends nothing, keeps no area at all.
   On an ESP32-S3 at 240 MHz, an 8-bit screen in internal memory:
   `dgx_set_pixel()` 80 cycles in a batch instead of 127, 68 outside one
-  instead of 140. The pixels of the PDQ test in memory on a CYD: 63 734 us
-  instead of 91 071; on a JC8012P4A1C 211 746 instead of 243 565, and on its
-  DSI display 543 850 instead of 552 380.
+  instead of 140. The pixels of the PDQ test set call by call in memory on a
+  CYD: 63 734 us instead of 91 071; on a JC8012P4A1C, in a batch, 211 746
+  instead of 243 565, and on its DSI display 543 850 instead of 552 380.
 - **A slanted line and the outline of a circle on a virtual screen** of 8, 16,
   18, 24 or 32 bits a pixel. The screen walks them as every screen does, so
   they have the same pixels, but their runs go straight into its memory, cut
@@ -28,8 +28,7 @@ Faster:
   run was a call of `fill_rectangle()` with its checks and its mark, and a
   steep line is many runs of a pixel or two. The lines of the PDQ test in
   memory: on a CYD 54 958 us instead of 66 219, on a JC4827W543 54 817
-  instead of 70 864, on a JC8012P4A1C 252 896 instead of 357 941. In all,
-  the PDQ test in memory on a CYD takes 545 295 us instead of 591 434.
+  instead of 70 864, on a JC8012P4A1C 252 896 instead of 357 941.
 
 Fixed:
 
@@ -46,6 +45,13 @@ Fixed:
 - `dgx_vscreen8_region_to_screen16()` takes its tables of faded colors and of
   the weights of a mask from the heap, only when it needs them: its frame on
   the stack is 448 bytes instead of 1216.
+
+Examples:
+
+- examples/graphicstest sets the pixels of the pixel test and sends each pass
+  of the logo in a batch, as the sketches of the other libraries hold the bus
+  through them, between `startWrite()` and `endWrite()`. On a CYD the pixels
+  take 623 650 us on the display instead of 655 540.
 
 Changes a program may see:
 

@@ -1550,8 +1550,8 @@ PDQ graphics test, the totals, microseconds:
 
 | Board | Display, bus | Run | DGX | LovyanGFX | TFT_eSPI 2.5.43 |
 | --- | --- | --- | ---: | ---: | ---: |
-| CYD, ESP32 | ILI9341, SPI at 40 MHz | display | 2 888 254 | 1 890 211 | 1 940 743 |
-| | | memory | 545 295 | | 923 460 |
+| CYD, ESP32 | ILI9341, SPI at 40 MHz | display | 2 856 245 | 1 890 211 | 1 940 743 |
+| | | memory | 550 236 | | 923 460 |
 | Guition JC4827W543, ESP32-S3 | NV3041A, QSPI at 32 MHz | display | 3 527 290 | 7 257 479 | |
 | | | memory | 419 567 | 410 279 | |
 | Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, MIPI-DSI | display | 2 707 821 | 3 446 098 | |
@@ -1562,10 +1562,7 @@ LovyanGFX is 1.2.7 on the CYD, built with the Arduino core as TFT_eSPI, and
 
 The sketches of the other libraries set the pixels of the test "Pixels" and
 send each pass of the logo between `startWrite()` and `endWrite()`, the bus
-held through them. On the JC4827W543 and the JC8012P4A1C DGX draws them in a
-batch the same way; on the CYD examples/graphicstest draws them call by
-call, each pixel a window of its own, so its display row there is not alike
-in these two tests.
+held through them; DGX draws them in a batch each the same way.
 
 On QSPI, LovyanGFX 1.3.1 did not draw right on either board it was tried on.
 With its own board file for the JC4827W543 the colors come out inverted,

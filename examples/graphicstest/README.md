@@ -29,13 +29,13 @@ the next round begins. The log has them as the sketches print them:
 
 ```
 I (...) graphicstest: Benchmark                Time (microseconds), on the display
-I (...) graphicstest: HaD pushColor                533959
+I (...) graphicstest: HaD pushColor                534152
 ...
-I (...) graphicstest: Total                       2881373
+I (...) graphicstest: Total                       2856245
 I (...) graphicstest: Benchmark                Time (microseconds), in memory and sent
-I (...) graphicstest: HaD pushColor                 48668
+I (...) graphicstest: HaD pushColor                 49106
 ...
-I (...) graphicstest: Total                        594087
+I (...) graphicstest: Total                        550236
 ```
 
 A time ends when the display has the last pixel: the bus is waited for
@@ -44,7 +44,10 @@ test makes it of the calls a program would use: a horizontal or vertical
 line is `dgx_fill_rectangle()` a pixel high or wide, the outline of a
 triangle is three `dgx_draw_line()`, and the logo goes by `set_area()` and
 `write_area()` of the screen in pieces of 4 KB, each sent before the next is
-made.
+made. The sketches set the pixels of the pixel test and send each pass of
+the logo between `startWrite()` and `endWrite()`, the bus held through
+them; here they are a batch each, `dgx_screen_batch_begin()` to
+`dgx_screen_batch_end()`.
 
 ## Boards
 

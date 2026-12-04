@@ -78,10 +78,11 @@ calls when the bus is done.
 
 The sketches of all three libraries set the pixels of "Pixels" and send each
 pass of the logo between `startWrite()` and `endWrite()`, holding the bus
-through them. examples/graphicstest draws them call by call, as every other
-test, each pixel a window of its own: the tables of DGX made with it are so.
-In [Beside LovyanGFX on DSI and QSPI](#beside-lovyangfx-on-dsi-and-qspi) DGX
-draws them in a batch, as the sketch does.
+through them; examples/graphicstest draws them as a batch each,
+`dgx_screen_batch_begin()` to `dgx_screen_batch_end()`. The tables of the
+round ST77916 and the JC1060P470 were made before it did, and that of the
+JC3248W535 with an older copy of it: there every pixel and every piece of
+the logo is a call of its own.
 
 ## The boards
 
@@ -111,21 +112,21 @@ which differed by less than 1 %:
 
 | Test | DGX | TFT_eSPI | LovyanGFX | Adafruit |
 | --- | ---: | ---: | ---: | ---: |
-| HaD pushColor | 534 071 | 511 150 | 504 381 | 657 095 |
-| Screen fill | 31 288 | 31 183 | 30 816 | 40 037 |
-| Text | 23 502 | 15 283 | 10 172 | 33 025 |
-| Pixels | 655 540 | 224 013 | 226 978 | 583 127 |
-| Lines | 600 336 | 266 229 | 258 198 | 1 000 627 |
-| Horiz/Vert Lines | 17 050 | 14 376 | 12 594 | 18 297 |
-| Rectangles (outline) | 12 266 | 8 905 | 8 097 | 11 990 |
-| Rectangles (filled) | 327 483 | 324 090 | 318 123 | 416 103 |
-| Circles (filled) | 66 538 | 46 696 | 40 792 | 73 377 |
-| Circles (outline) | 50 308 | 26 350 | 23 097 | 112 500 |
-| Triangles (outline) | 34 417 | 16 672 | 15 539 | 55 918 |
-| Triangles (filled) | 166 286 | 112 404 | 106 946 | 154 952 |
-| Rounded rects (outline) | 22 725 | 16 572 | 12 467 | 46 627 |
-| Rounded rects (filled) | 346 444 | 326 820 | 322 011 | 423 124 |
-| Total | 2 888 254 | 1 940 743 | 1 890 211 | 3 626 799 |
+| HaD pushColor | 534 152 | 511 150 | 504 381 | 657 095 |
+| Screen fill | 31 285 | 31 183 | 30 816 | 40 037 |
+| Text | 23 296 | 15 283 | 10 172 | 33 025 |
+| Pixels | 623 650 | 224 013 | 226 978 | 583 127 |
+| Lines | 600 316 | 266 229 | 258 198 | 1 000 627 |
+| Horiz/Vert Lines | 17 045 | 14 376 | 12 594 | 18 297 |
+| Rectangles (outline) | 12 261 | 8 905 | 8 097 | 11 990 |
+| Rectangles (filled) | 327 487 | 324 090 | 318 123 | 416 103 |
+| Circles (filled) | 66 534 | 46 696 | 40 792 | 73 377 |
+| Circles (outline) | 50 304 | 26 350 | 23 097 | 112 500 |
+| Triangles (outline) | 34 436 | 16 672 | 15 539 | 55 918 |
+| Triangles (filled) | 166 325 | 112 404 | 106 946 | 154 952 |
+| Rounded rects (outline) | 22 708 | 16 572 | 12 467 | 46 627 |
+| Rounded rects (filled) | 346 446 | 326 820 | 322 011 | 423 124 |
+| Total | 2 856 245 | 1 940 743 | 1 890 211 | 3 626 799 |
 
 A full screen of 16-bit pixels takes the wire 30.7 ms at 40 MHz. The fills,
 the filled rectangles and rounded squares and the logo are that much of the
@@ -153,24 +154,24 @@ memory and one send of the whole screen together:
 
 | Test | DGX on the display | DGX in memory | TFT_eSPI, 8-bit sprite |
 | --- | ---: | ---: | ---: |
-| HaD pushColor | 534 071 | 48 963 | 327 052 |
-| Screen fill | 31 288 | 32 335 | 37 860 |
-| Text | 23 502 | 36 698 | 40 720 |
-| Pixels | 655 540 | 63 757 | 79 425 |
-| Lines | 600 336 | 54 958 | 71 186 |
-| Horiz/Vert Lines | 17 050 | 32 418 | 41 099 |
-| Rectangles (outline) | 12 266 | 32 430 | 39 846 |
-| Rectangles (filled) | 327 483 | 34 958 | 41 337 |
-| Circles (filled) | 66 538 | 35 419 | 40 448 |
-| Circles (outline) | 50 308 | 34 844 | 41 857 |
-| Triangles (outline) | 34 417 | 33 607 | 40 419 |
-| Triangles (filled) | 166 286 | 36 327 | 40 826 |
-| Rounded rects (outline) | 22 725 | 33 219 | 40 788 |
-| Rounded rects (filled) | 346 444 | 35 362 | 40 597 |
-| Total | 2 888 254 | 545 295 | 923 460 |
+| HaD pushColor | 534 152 | 49 106 | 327 052 |
+| Screen fill | 31 285 | 32 355 | 37 860 |
+| Text | 23 296 | 36 727 | 40 720 |
+| Pixels | 623 650 | 68 598 | 79 425 |
+| Lines | 600 316 | 54 988 | 71 186 |
+| Horiz/Vert Lines | 17 045 | 32 434 | 41 099 |
+| Rectangles (outline) | 12 261 | 32 454 | 39 846 |
+| Rectangles (filled) | 327 487 | 34 963 | 41 337 |
+| Circles (filled) | 66 534 | 35 440 | 40 448 |
+| Circles (outline) | 50 304 | 34 834 | 41 857 |
+| Triangles (outline) | 34 436 | 33 381 | 40 419 |
+| Triangles (filled) | 166 325 | 36 349 | 40 826 |
+| Rounded rects (outline) | 22 708 | 33 232 | 40 788 |
+| Rounded rects (filled) | 346 446 | 35 375 | 40 597 |
+| Total | 2 856 245 | 550 236 | 923 460 |
 
 A transfer of the whole screen takes DGX 32 ms and TFT_eSPI 39 ms, and that
-is most of every test. Pixels set one by one in memory cost DGX 0.41 us
+is most of every test. Pixels set one by one in memory cost DGX 0.47 us
 each, 0.53 us TFT_eSPI. They part most on the logo: `write_area()` of a
 virtual screen copies whole rows, about 17 ms for the 16 logos, where the
 sprite takes about 288 ms. The JC4827W543, its
@@ -178,21 +179,21 @@ virtual screen of 130 KB in internal memory:
 
 | Test | on the display | in memory |
 | --- | ---: | ---: |
-| HaD pushColor | 163 896 | 29 378 |
-| Screen fill | 13 372 | 14 089 |
-| Text | 20 063 | 17 621 |
-| Pixels | 1 028 147 | 58 766 |
-| Lines | 993 272 | 48 020 |
-| Horiz/Vert Lines | 11 884 | 14 161 |
-| Rectangles (outline) | 8 332 | 14 076 |
-| Rectangles (filled) | 121 008 | 17 464 |
-| Circles (filled) | 80 334 | 18 795 |
-| Circles (outline) | 81 598 | 17 395 |
-| Triangles (outline) | 41 528 | 15 095 |
-| Triangles (filled) | 137 259 | 18 141 |
-| Rounded rects (outline) | 23 829 | 15 041 |
-| Rounded rects (filled) | 154 659 | 17 892 |
-| Total | 2 879 181 | 315 934 |
+| HaD pushColor | 163 983 | 29 499 |
+| Screen fill | 13 376 | 14 092 |
+| Text | 20 074 | 17 625 |
+| Pixels | 1 027 950 | 64 255 |
+| Lines | 993 251 | 48 020 |
+| Horiz/Vert Lines | 11 882 | 14 156 |
+| Rectangles (outline) | 8 326 | 14 075 |
+| Rectangles (filled) | 120 996 | 17 448 |
+| Circles (filled) | 80 328 | 18 818 |
+| Circles (outline) | 81 578 | 17 374 |
+| Triangles (outline) | 41 493 | 15 090 |
+| Triangles (filled) | 137 311 | 18 136 |
+| Rounded rects (outline) | 23 852 | 15 034 |
+| Rounded rects (filled) | 154 659 | 17 912 |
+| Total | 2 879 059 | 321 534 |
 
 ## Three boards side by side
 
@@ -206,21 +207,21 @@ virtual screen cheaper:
 
 | Test | CYD 240x320, display | CYD 240x320, memory | JC4827W543 272x480, display | JC4827W543 272x480, memory | JC1060P470 600x1024, display | JC1060P470 600x1024, memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| HaD pushColor | 534 071 | 48 963 | 163 896 | 29 378 | 412 707 | 41 594 |
-| Screen fill | 31 288 | 32 335 | 13 372 | 14 089 | 3 547 | 38 685 |
-| Text | 23 502 | 36 698 | 20 063 | 17 621 | 4 936 | 33 503 |
-| Pixels | 655 540 | 63 757 | 1 028 147 | 58 766 | 3 295 808 | 191 330 |
-| Lines | 600 336 | 54 958 | 993 272 | 48 020 | 632 674 | 238 744 |
-| Horiz/Vert Lines | 17 050 | 32 418 | 11 884 | 14 161 | 60 804 | 43 367 |
-| Rectangles (outline) | 12 266 | 32 430 | 8 332 | 14 076 | 37 756 | 34 357 |
-| Rectangles (filled) | 327 483 | 34 958 | 121 008 | 17 464 | 77 071 | 176 725 |
-| Circles (filled) | 66 538 | 35 419 | 80 334 | 18 795 | 60 266 | 51 517 |
-| Circles (outline) | 50 308 | 34 844 | 81 598 | 17 395 | 65 880 | 50 297 |
-| Triangles (outline) | 34 417 | 33 607 | 41 528 | 15 095 | 39 623 | 39 602 |
-| Triangles (filled) | 166 286 | 36 327 | 137 259 | 18 141 | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 22 725 | 33 219 | 23 829 | 15 041 | 49 920 | 37 098 |
-| Rounded rects (filled) | 346 444 | 35 362 | 154 659 | 17 892 | 637 672 | 189 094 |
-| Total | 2 888 254 | 545 295 | 2 879 181 | 315 934 | 7 314 411 | 1 233 483 |
+| HaD pushColor | 534 152 | 49 106 | 163 983 | 29 499 | 412 707 | 41 594 |
+| Screen fill | 31 285 | 32 355 | 13 376 | 14 092 | 3 547 | 38 685 |
+| Text | 23 296 | 36 727 | 20 074 | 17 625 | 4 936 | 33 503 |
+| Pixels | 623 650 | 68 598 | 1 027 950 | 64 255 | 3 295 808 | 191 330 |
+| Lines | 600 316 | 54 988 | 993 251 | 48 020 | 632 674 | 238 744 |
+| Horiz/Vert Lines | 17 045 | 32 434 | 11 882 | 14 156 | 60 804 | 43 367 |
+| Rectangles (outline) | 12 261 | 32 454 | 8 326 | 14 075 | 37 756 | 34 357 |
+| Rectangles (filled) | 327 487 | 34 963 | 120 996 | 17 448 | 77 071 | 176 725 |
+| Circles (filled) | 66 534 | 35 440 | 80 328 | 18 818 | 60 266 | 51 517 |
+| Circles (outline) | 50 304 | 34 834 | 81 578 | 17 374 | 65 880 | 50 297 |
+| Triangles (outline) | 34 436 | 33 381 | 41 493 | 15 090 | 39 623 | 39 602 |
+| Triangles (filled) | 166 325 | 36 349 | 137 311 | 18 136 | 1 935 747 | 67 570 |
+| Rounded rects (outline) | 22 708 | 33 232 | 23 852 | 15 034 | 49 920 | 37 098 |
+| Rounded rects (filled) | 346 446 | 35 375 | 154 659 | 17 912 | 637 672 | 189 094 |
+| Total | 2 856 245 | 550 236 | 2 879 059 | 321 534 | 7 314 411 | 1 233 483 |
 
 The memory columns that draw least show what sending the whole screen takes:
 about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times the pixels,
@@ -407,45 +408,45 @@ The CYD, SPI at 40 MHz, 240x320, DGX 0.9.3 and DGX now:
 
 | Test | 0.9.3 | now |
 | --- | ---: | ---: |
-| HaD pushColor | 533 106 | 534 071 |
-| Screen fill | 31 308 | 31 288 |
-| Text | 123 100 | 23 502 |
-| Pixels | 4 202 678 | 655 540 |
-| Lines | 4 186 358 | 600 336 |
-| Horiz/Vert Lines | 20 665 | 17 050 |
-| Rectangles (outline) | 19 708 | 12 266 |
-| Rectangles (filled) | 329 696 | 327 483 |
-| Circles (filled) | 224 099 | 66 538 |
-| Circles (outline) | 333 608 | 50 308 |
-| Triangles (outline) | 231 332 | 34 417 |
-| Triangles (filled) | 309 468 | 166 286 |
-| Rounded rects (outline) | 102 866 | 22 725 |
-| Rounded rects (filled) | 379 536 | 346 444 |
-| Total | 11 027 528 | 2 888 254 |
+| HaD pushColor | 533 106 | 534 152 |
+| Screen fill | 31 308 | 31 285 |
+| Text | 123 100 | 23 296 |
+| Pixels | 4 202 678 | 623 650 |
+| Lines | 4 186 358 | 600 316 |
+| Horiz/Vert Lines | 20 665 | 17 045 |
+| Rectangles (outline) | 19 708 | 12 261 |
+| Rectangles (filled) | 329 696 | 327 487 |
+| Circles (filled) | 224 099 | 66 534 |
+| Circles (outline) | 333 608 | 50 304 |
+| Triangles (outline) | 231 332 | 34 436 |
+| Triangles (filled) | 309 468 | 166 325 |
+| Rounded rects (outline) | 102 866 | 22 708 |
+| Rounded rects (filled) | 379 536 | 346 446 |
+| Total | 11 027 528 | 2 856 245 |
 
 The JC4827W543, QSPI at 40 MHz, 272x480, DGX 0.9.3 and DGX now:
 
 | Test | 0.9.3 | now |
 | --- | ---: | ---: |
-| HaD pushColor | 162 695 | 163 896 |
-| Screen fill | 13 372 | 13 372 |
-| Text | 85 578 | 20 063 |
-| Pixels | 5 114 085 | 1 028 147 |
-| Lines | 4 995 066 | 993 272 |
-| Horiz/Vert Lines | 13 417 | 11 884 |
-| Rectangles (outline) | 12 308 | 8 332 |
-| Rectangles (filled) | 122 217 | 121 008 |
-| Circles (filled) | 253 944 | 80 334 |
-| Circles (outline) | 395 420 | 81 598 |
-| Triangles (outline) | 206 197 | 41 528 |
-| Triangles (filled) | 232 015 | 137 259 |
-| Rounded rects (outline) | 91 322 | 23 829 |
+| HaD pushColor | 162 695 | 163 983 |
+| Screen fill | 13 372 | 13 376 |
+| Text | 85 578 | 20 074 |
+| Pixels | 5 114 085 | 1 027 950 |
+| Lines | 4 995 066 | 993 251 |
+| Horiz/Vert Lines | 13 417 | 11 882 |
+| Rectangles (outline) | 12 308 | 8 326 |
+| Rectangles (filled) | 122 217 | 120 996 |
+| Circles (filled) | 253 944 | 80 328 |
+| Circles (outline) | 395 420 | 81 578 |
+| Triangles (outline) | 206 197 | 41 493 |
+| Triangles (filled) | 232 015 | 137 311 |
+| Rounded rects (outline) | 91 322 | 23 852 |
 | Rounded rects (filled) | 172 501 | 154 659 |
-| Total | 11 870 137 | 2 879 181 |
+| Total | 11 870 137 | 2 879 059 |
 
 The screen of the JC4827W543 has 1.7 times the pixels of the CYD, and four
 lines send them four times as fast: its fills and the logo take less time.
-A pixel set alone takes 7.9 us there against 8.5 us on the CYD, though a
+A pixel set alone takes 7.9 us there against 8.1 us on the CYD, though a
 window on QSPI is two transfers, each with an opcode and an address of 32
 bits on one line.
 
@@ -830,7 +831,7 @@ display, and each small window pays for that. This is what it costs on the
 CYD.
 
 A small figure is many windows. The pixel test shows what one costs: a
-pixel set alone is a window and two bytes, 8.5 us with DGX on the CYD,
+pixel set alone is a window and two bytes, 8.1 us with DGX on the CYD,
 2.9 us with TFT_eSPI and 3.0 us with LovyanGFX. The same four transfers by
 the registers, with nothing around them, took 4.7 us. The rest:
 

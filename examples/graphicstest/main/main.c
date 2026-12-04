@@ -15,7 +15,10 @@
  * program would use: a "Fast" line is a rectangle a pixel high or wide, the
  * outline of a triangle three lines, the text of the test is drawn in the
  * classic 5x7 font of Adafruit_GFX (GLCD5x7 of DGX), and the "HaD pushColor"
- * picture is sent by set_area() and write_area() of the screen.
+ * picture is sent by set_area() and write_area() of the screen. Their
+ * sketches set the pixels of "Pixels" and send each pass of the logo between
+ * startWrite() and endWrite(), the bus held through them; here those are a
+ * batch of DGX each, dgx_screen_batch_begin() to dgx_screen_batch_end().
  *
  * Every round runs twice. First on the display, as their sketches draw:
  * every call goes to the panel. Then in memory, as programs of DGX draw to
@@ -147,6 +150,8 @@ static uint32_t test_had(void)
     for (int i = 0; i < 0x10; i++) {
         const uint32_t color = color565((i << 4) | i, (i << 4) | i, (i << 4) | i);
         uint32_t       now = 0;
+        /* one pass, between startWrite() and endWrite() in their sketches: one batch */
+        dgx_screen_batch_begin(tft);
         tft->set_area(tft, 0, 239, 0, 319);
         /* the runs go into a buffer of 4 KB, sent when it is full */
         int            k = 0, n = 0;
@@ -172,6 +177,7 @@ static uint32_t test_had(void)
             now ^= color;
         }
         if (n) tft->write_area(tft, half[k], 8 * bytes * n);
+        dgx_screen_batch_end(tft);
         dgx_screen_wait(tft);
     }
     uint32_t t = since(start);
@@ -235,12 +241,15 @@ static uint32_t test_text(void)
     return t;
 }
 
+/* the pixels between startWrite() and endWrite() in their sketches: one batch */
 static uint32_t test_pixels(void)
 {
     int64_t start = micros();
+    dgx_screen_batch_begin(tft);
     for (int y = 0; y < H; y++) {
         for (int x = 0; x < W; x++) dgx_set_pixel(tft, x, y, color565(x << 3, y << 3, x * y));
     }
+    dgx_screen_batch_end(tft);
     return since(start);
 }
 
