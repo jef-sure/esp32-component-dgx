@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.12.18 - 2026-12-05
 
 Drawing on a DSI display turned on its panel is faster: an 8-bit picture
 sent from memory nine times, filled triangles four times, lines along the
