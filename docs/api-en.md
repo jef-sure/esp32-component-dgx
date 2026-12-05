@@ -663,7 +663,7 @@ still includes `dgx_bw_screen.h`:
 
 | Function | Description |
 | --- | --- |
-| `dgx_vscreen_init(width, height, color_bits, cbo)` | Allocate a color RAM screen. |
+| `dgx_vscreen_init(width, height, color_bits, cbo)` | Allocate a color RAM screen. On an ESP32-P4, a screen that lands in PSRAM with rows of a length that keeps a column out of the cache gets a line in the log with a width that does not: see [When lines down a virtual screen are slow](cookbook-en.md#when-lines-down-a-virtual-screen-are-slow). |
 | `dgx_vscreen_from_array(v_array, width, height, color_bits, cbo)` | Make a RAM screen over memory the program owns: a camera frame, a decoded picture, a buffer of another library. Nothing is copied, and `dgx_screen_destroy()` leaves the memory alone. Rows lie one right after another, the high byte of a pixel first; when the rows of the memory are longer than the picture, `width` is their length and the picture goes by `dgx_vscreen_region_to_screen()`. The memory may be read-only, a `const` array in flash given as `(void *)logo`, when the screen is only read: put on a display or copied, never drawn on. See [A picture from flash](#a-picture-from-flash). |
 | `dgx_vscreen_array_set(scr, pixels, width, height)` | Point such a screen at other memory of any size. It costs a few assignments, so one screen can serve every band a renderer gives. `ESP_ERR_INVALID_ARG`, with the screen as it was, for a screen not made by `dgx_vscreen_from_array()`, no pixels or a size of none. |
 | `dgx_vscreen_clone(src)` | Allocate a copy with the same geometry and pixels. |

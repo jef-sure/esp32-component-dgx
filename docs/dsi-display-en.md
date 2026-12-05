@@ -307,8 +307,9 @@ What follows.
   application calls `dgx_screen_batch_end()`.
 - A pixel and a filled rectangle do not touch the counter. With the counter
   at zero every pixel and every rectangle is shown at once. That is why a
-  pixel inside a batch costs 0.47 µs and one on its own 4.7 µs: it is
-  brought out of the cache by itself.
+  pixel inside a batch costs 0.25 µs on the JC1060P470 and one on its own
+  4.6 µs, 0.21 and 3.7 µs on the JC8012P4A1C: it is brought out of the cache
+  by itself.
 
 ```c
 /* three batches: the line, the circle and the text are shown one after another */
@@ -484,9 +485,37 @@ drawn by pixels looked.
 So the bus brings out what was written itself:
 
 - at the end of a batch, always;
-- during a batch, as soon as pixels and fills have written more than a
-  quarter of the cache. Then the picture appears in the order it is drawn.
+- during a batch, each time pixels and fills have written as much as the
+  cache holds. Then the picture appears in the order it is drawn.
   With two buffers this is not done: nobody sees the hidden buffer.
+
+Bringing out more often shows no better and costs time. A line of the cache
+written again after it was brought out goes to memory once more, and on a
+screen turned on the panel a row of pixels crosses a line of the cache for
+each pixel.
+
+How much was written the bus counts as it draws: pixels that follow one
+another along a row of the panel as their bytes, a pixel a row or more from
+the one before as a line of the cache. On a screen turned on the panel that
+count runs far ahead of the cache. The row of a filled figure there is a
+strip of the panel a pixel wide, a line for each of its pixels, and the 31
+rows beside it lie in those same lines. So a rectangle narrower than a line
+of the cache and 32 rows of the panel long or longer is counted by the rows
+it adds to its band, a band being the bytes of a row of the panel that share
+a line. The band keeps the rows of the strips that followed one another
+without a gap; a strip apart from them is counted whole and begins the band
+anew. It takes 4 bytes a band, 100 bytes for a panel 800 pixels wide. On the
+JC8012P4A1C turned to 1280x800 the filled triangles of the graphicstest
+benchmark had the cache written back 4266 times in a batch, 463 ms of their
+812; counted so, 460 times, 102 ms of 464.
+
+A pixel set alone and the short runs of a slanted line are counted as
+before. Counting them by bands as well was tried: it spared the pixels of a
+turned screen 140 ms of write-backs in a million and cost them as much, and
+it cost the pixels of a screen that is not turned 50 ms. A bit for every line
+of the cache in the frame buffer, 4 KB, counts exactly and was tried too: it
+costs every pixel of a strip a test of its bit, as much as the write-backs
+it spares.
 
 Pixels going through a window are not brought out during a batch. They land
 in memory one after another, and the cache evicts them in the same order;
@@ -1777,7 +1806,7 @@ five jobs.
 | Putting a virtual screen to the display | 2D DMA | rows of a 16- or 24-bit virtual screen go into the frame buffer, bytes exchanged | 16 KB and more |
 | Putting an 8-bit screen through a colour table | 2D DMA | bands of colours the processor makes go into the frame buffer, in any orientation | 16 KB and more |
 | The catch-up copy with two buffers | 2D DMA | what is left to copy before the swap goes from one frame buffer into the other | rows × (width + 53) at least 8000 |
-| Filling a rectangle | PPA | a rectangle of the frame buffer is filled with a colour | rows + bytes / 64 at least 200 |
+| Filling a rectangle | PPA | a rectangle of the frame buffer is filled with a colour | rows + bytes / 64 at least 200, unless narrower than a line of the cache next to the one before; a narrow one of more rows than the cache holds of a column, always |
 | Putting an 8-bit screen through a two-colour table | PPA | the rectangle is filled with the first colour, and the second is blended in by a byte per pixel | any, only with two buffers, on a 16-bit screen neither mirrored nor rotated |
 
 The thresholds in the last column are fixed in the code from the
@@ -2310,6 +2339,27 @@ passes the threshold falls under this sieve; the smallest sum among them is
 110. A line of text of 25 characters takes 1.00 ms, as before the
 accelerator.
 
+A rectangle narrower on the panel than a line of the cache, lying next to
+the one filled just before it, stays with the processor whatever its size.
+The rows of a filled triangle or circle on a screen turned on the panel go
+so: each is a column of the panel one pixel wide, and the next one falls
+into the same lines of the cache, which the processor holds already, while
+the PPA would cost 57 µs on each. On the JC8012P4A1C turned to 1280x800 the
+filled triangles of the graphicstest benchmark take 0.81 s this way instead
+of 2.02, and 0.47 with their rows counted by bands, see "The cache and
+PSRAM". A narrow rectangle on its own, such as the 4x548 column, still goes
+to the PPA.
+
+That holds while the cache holds the rows of a column of the frame buffer.
+The pixels of a column lie a row apart, and a row of a round number of bytes
+puts them into few sets of the cache: of a column of the JC1060P470, whose
+rows are 2048 bytes long, a cache of 128 KB holds 64 rows, of one of the
+JC8012P4A1C, 1600 bytes, all it has lines for. A narrow rectangle of more
+rows than that finds none of its lines in the cache, every pixel of it loads
+a line and has another written out, and it goes to the PPA whatever its
+size. Upright at 600x1024 the filled triangles of the benchmark take 1.48 s
+on the JC1060P470 so; with their rows left to the processor they took 4.93.
+
 JD9165 (7"), one buffer, 256 KB cache, IDF 5.5.4; the cells hold the time of
 a fill in the bus.
 
@@ -2325,17 +2375,20 @@ a fill in the bus.
 How much heap `dgx_dsi_init()` and `dgx_jd9165_init()` take together, in
 bytes. The sum includes the bus buffer of 4096 bytes.
 
-| Mode | IDF 5.5.4, no DMA or PPA | IDF 5.5.4, with DMA and PPA | IDF 6.0.1, with DMA and PPA, current code |
-| --- | --- | --- | --- |
-| One buffer | 4920 | 5736 | 5880 |
-| Behind the scan | not measured | 5816 | 5964 |
-| Two buffers, copy by one rectangle | 5036 | did not exist | did not exist |
-| Two buffers, tiles | 5700 | 6492 | 8096 |
+| Mode | IDF 5.5.4, no DMA or PPA | IDF 5.5.4, with DMA and PPA | IDF 6.0.1, with DMA and PPA, the 32x4 tile | IDF 5.5.4, DGX 0.12.18 |
+| --- | --- | --- | --- | --- |
+| One buffer | 4920 | 5736 | 5880 | 6464 |
+| Behind the scan | not measured | 5816 | 5964 | 6540 |
+| Two buffers, copy by one rectangle | 5036 | did not exist | did not exist | does not exist |
+| Two buffers, tiles | 5700 | 6492 | 8096 | 8556 |
 
-The IDF 5.5.4 columns were taken with the 32x8 tile before the joining of
+The first two columns were taken with the 32x8 tile before the joining of
 batches, the copy after the swap, the counters and the board measurement;
 under IDF 6.1 the same code with two buffers, DMA and PPA took 6580 bytes.
-The last column is the current code with the 32x4 tile. The tile maps take 8
+The third column is the code that came with the 32x4 tile. The last one is
+DGX 0.12.18, where the PPA also turns and mixes pictures and narrow
+rectangles are counted by the rows of their bands; on the JC8012P4A1C it
+takes 6524, 6600 and 9988 bytes in the three modes. The tile maps take 8
 bytes per row of tiles: with the 32x8 tile that is 0.6 KB less, with 32x2
 1.2 KB more, with 32x1 3.6 KB more.
 

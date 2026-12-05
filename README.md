@@ -1554,8 +1554,8 @@ PDQ graphics test, the totals, microseconds:
 | | | memory | 550 236 | | 923 460 |
 | Guition JC4827W543, ESP32-S3 | NV3041A, QSPI at 32 MHz | display | 3 527 290 | 7 257 479 | |
 | | | memory | 419 567 | 410 279 | |
-| Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, MIPI-DSI | display | 2 707 821 | 3 446 098 | |
-| | | memory | 1 782 911 | 3 111 056 | |
+| Guition JC8012P4A1C, ESP32-P4 | 10-inch JD9365, MIPI-DSI | display | 2 067 096 | 3 446 098 | |
+| | | memory | 1 783 020 | 3 111 056 | |
 
 LovyanGFX is 1.2.7 on the CYD, built with the Arduino core as TFT_eSPI, and
 1.3.1 on the other two, built with ESP-IDF 5.5.4 as DGX.
@@ -1577,7 +1577,8 @@ SPI bus of the CYD small figures are slower in DGX: every drawing goes
 through the functions of a screen and a bus, the same code for a virtual
 screen and for SPI, QSPI and MIPI-DSI displays, and on SPI each small window
 pays for that. On QSPI DGX draws them twice as fast as LovyanGFX; on DSI it
-fills by the PPA and is faster in total, slower in single pixels and lines.
+fills by the PPA and is faster in total, as fast in single pixels and slower
+in lines.
 
 No speed removes flicker anyway: what is drawn on the panel piece by piece
 is seen piece by piece, however fast the bus. A picture without flicker is

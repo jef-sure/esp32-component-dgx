@@ -149,6 +149,7 @@ static void test_direct(uint8_t pixel_bytes, bool swap_rb, bool mirror_x, bool m
     dgx_fb_area_t area;
     memset(fb, 0xa5, sizeof(fb));
     dgx_fb_area_init(&area, fb + 4, FW, FH, pixel_bytes, swap_rb);
+    CHECK(area.plain_16 == (pixel_bytes == 2 && !swap_rb)); /* as the frame buffer is taken, before the order of its bytes is told */
     dgx_fb_area_high_first(&area, high_first);
     dgx_fb_area_orientation(&area, mirror_x, mirror_y, swap_xy);
     int      w = dgx_fb_area_width(&area), h = dgx_fb_area_height(&area);
@@ -171,9 +172,13 @@ static void test_direct(uint8_t pixel_bytes, bool swap_rb, bool mirror_x, bool m
         if (round & 1) {
             dgx_fb_area_fill(&area, (uint16_t)left, (uint16_t)top, (uint16_t)(right - left + 1), (uint16_t)(bottom - top + 1), color);
         } else {
-            /* the same rectangle pixel by pixel */
+            /* the same rectangle pixel by pixel, every other time in place where the frame buffer takes a color as it comes */
+            CHECK(area.plain_16 == (pixel_bytes == 2 && !swap_rb && !high_first));
             for (int y = top; y <= bottom; ++y) {
-                for (int x = left; x <= right; ++x) dgx_fb_area_set_pixel(&area, (uint16_t)x, (uint16_t)y, color);
+                for (int x = left; x <= right; ++x) {
+                    if (area.plain_16 && (round & 2)) dgx_fb_area_set_pixel_16(&area, (uint32_t)x, (uint32_t)y, color);
+                    else dgx_fb_area_set_pixel(&area, (uint16_t)x, (uint16_t)y, color);
+                }
             }
         }
         CHECK(memcmp(fb + 4, model, FW * FH * 3) == 0);
@@ -500,8 +505,196 @@ static void test_orientation_make(void)
     }
 }
 
+/*
+ * A rectangle narrower than a line of a cache and some rows long counted by
+ * the rows of its band it adds: dgx_fb_area_count_rows(). A panel whose rows
+ * are a whole number of lines long, in a frame buffer that starts at a line.
+ * What a write changed is found by comparing the frame buffer with what it
+ * was: the lines those bytes lie in are the lines written.
+ */
+#define COUNT_ROWS 8u /* DGX_FB_AREA_COUNT_ROWS as the Makefile gives it to fb_area.c: a strip of fewer rows of the panel is counted as before */
+#define CW 128 /* of the panel: rows of 256 and of 384 bytes */
+#define CH 80
+#define LINE 64u
+
+static uint8_t            rows_memory[CW * CH * 3 + 2 * LINE];
+static uint8_t            rows_seen[sizeof(rows_memory) / LINE + 2]; /* the lines written since the range was last taken */
+static dgx_fb_area_rows_t rows_bands[CW * 3 / LINE];
+
+/* the lines changed by one write, added to those seen; the frame buffer is made ready for the next */
+static void rows_changed(uint8_t *frame, size_t bytes)
+{
+    for (size_t i = 0; i < bytes; ++i) {
+        if (frame[i]) rows_seen[i / LINE] = 1;
+    }
+    memset(frame, 0, bytes);
+}
+
+static uint32_t rows_lines(void)
+{
+    uint32_t n = 0;
+    for (size_t i = 0; i < sizeof(rows_seen); ++i) n += rows_seen[i];
+    return n;
+}
+
+static void test_rows(uint8_t pixel_bytes, bool mirror_x, bool mirror_y, bool swap_xy)
+{
+    dgx_fb_area_t area;
+    uint8_t      *frame = rows_memory + (LINE - (uintptr_t)rows_memory % LINE) % LINE; /* from a line of the cache on */
+    const size_t  bytes = (size_t)CW * CH * pixel_bytes;
+    memset(rows_memory, 0, sizeof(rows_memory));
+    memset(rows_seen, 0, sizeof(rows_seen));
+    uint32_t from, length;
+
+    /* a frame buffer that starts inside a line, or rows that are not whole lines long: not counted so */
+    dgx_fb_area_init(&area, frame + 4, CW, CH, pixel_bytes, false);
+    CHECK(dgx_fb_area_rows_size(&area) == 0);
+    dgx_fb_area_count_rows(&area, rows_bands);
+    CHECK(area.dirty_rows == NULL);
+    dgx_fb_area_init(&area, frame, CW - 1, CH, pixel_bytes, false);
+    CHECK(dgx_fb_area_rows_size(&area) == 0);
+
+    dgx_fb_area_init(&area, frame, CW, CH, pixel_bytes, false);
+    dgx_fb_area_orientation(&area, mirror_x, mirror_y, swap_xy);
+    CHECK(dgx_fb_area_rows_size(&area) == (size_t)CW * pixel_bytes / LINE * sizeof(dgx_fb_area_rows_t));
+    const int w = dgx_fb_area_width(&area), h = dgx_fb_area_height(&area);
+    /* a strip `across` pixels of the panel wide and `along` rows of it long, as the screen has it */
+#define STRIP(panel_x, panel_y, across, along, color)                                                                                    \
+    do {                                                                                                                                  \
+        const int sx_ = mirror_x ? CW - (panel_x) - (across) : (panel_x), sy_ = mirror_y ? CH - (panel_y) - (along) : (panel_y);         \
+        if (swap_xy) dgx_fb_area_fill(&area, (uint16_t)sy_, (uint16_t)sx_, (uint16_t)(along), (uint16_t)(across), color);                 \
+        else dgx_fb_area_fill(&area, (uint16_t)sx_, (uint16_t)sy_, (uint16_t)(across), (uint16_t)(along), color);                         \
+    } while (0)
+
+    /* without the memory a strip is a line and its bytes for every row, however often it is filled */
+    const uint32_t strip = 10u * (LINE + pixel_bytes);
+    STRIP(40, 5, 1, 10, 0x5a5a5au);
+    STRIP(40, 5, 1, 10, 0xa5a5a5u);
+    CHECK(area.dirty_weight == 2u * strip && !area.dirty_counted);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(frame, 0, bytes);
+
+    dgx_fb_area_count_rows(&area, rows_bands);
+    CHECK(area.dirty_rows == rows_bands && area.dirty_bands == CW * pixel_bytes / LINE);
+
+    /* what is not such a strip is counted as it was, and no band gets rows of it */
+    for (int round = 0; round < 300; ++round) {
+        const uint32_t color = 0x010101u * (uint32_t)(1 + round % 250);
+        const uint32_t was   = area.dirty_weight;
+        const int      kind  = rnd(0, 3);
+        if (kind == 0) {
+            dgx_fb_area_set_pixel(&area, (uint16_t)rnd(0, w - 1), (uint16_t)rnd(0, h - 1), color);
+            CHECK(area.dirty_weight == was + (swap_xy ? LINE : LINE + pixel_bytes));
+        } else if (kind == 1) {
+            /* narrower than a line but short: the run of a slanted line */
+            const int across = rnd(1, (int)((LINE - 1u) / pixel_bytes)), along = rnd(1, (int)COUNT_ROWS - 1);
+            STRIP(rnd(0, CW - across), rnd(0, CH - along), across, along, color);
+            CHECK(area.dirty_weight == was + (uint32_t)along * (LINE + (uint32_t)across * pixel_bytes));
+        } else if (kind == 2) {
+            /* long but as wide as a line of the cache or wider */
+            const int across = rnd((int)((LINE + pixel_bytes - 1u) / pixel_bytes), CW), along = rnd(1, 2 * (int)COUNT_ROWS);
+            STRIP(rnd(0, CW - across), rnd(0, CH - along), across, along, color);
+            CHECK(area.dirty_weight == was + (uint32_t)along * (LINE + (uint32_t)across * pixel_bytes));
+        } else {
+            dgx_fb_area_take_dirty(&area, &from, &length);
+            CHECK(area.dirty_weight == 0);
+        }
+        CHECK(!area.dirty_counted);
+        for (int i = 0; i < area.dirty_bands; ++i) CHECK(rows_bands[i].from == 0 && rows_bands[i].to == 0);
+    }
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(frame, 0, bytes);
+
+    /* strips of any place and length that are counted by rows: never fewer lines than were written, whatever the order */
+    for (int round = 0; round < 500; ++round) {
+        const uint32_t color = 0x010101u * (uint32_t)(1 + round % 250);
+        const int      across = rnd(1, (int)((LINE - 1u) / pixel_bytes)), along = rnd((int)COUNT_ROWS, CH);
+        STRIP(rnd(0, CW - across), rnd(0, CH - along), across, along, color);
+        CHECK(area.dirty_counted);
+        rows_changed(frame, bytes);
+        if (area.dirty_weight < rows_lines() * LINE) {
+            fprintf(stderr, "%u bytes a pixel, mirror %d %d, swap %d, round %d: counted %u, written %u\n", (unsigned)pixel_bytes, mirror_x, mirror_y,
+                    swap_xy, round, (unsigned)area.dirty_weight, (unsigned)(rows_lines() * LINE));
+        }
+        CHECK(area.dirty_weight >= rows_lines() * LINE);
+        if (round % 25 == 24) {
+            CHECK(dgx_fb_area_take_dirty(&area, &from, &length));
+            CHECK(area.dirty_weight == 0 && !area.dirty_counted);
+            for (int i = 0; i < area.dirty_bands; ++i) CHECK(rows_bands[i].from == 0 && rows_bands[i].to == 0);
+            memset(rows_seen, 0, sizeof(rows_seen));
+        }
+    }
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(rows_seen, 0, sizeof(rows_seen));
+
+    /*
+     * The rows of a figure on a turned screen: strips a pixel wide, one
+     * beside the other, each a little longer than the one before. As many
+     * lines as the longest has rows for every band they lie in, to the line.
+     */
+    const int per_band = (int)(LINE / pixel_bytes); /* columns of the panel in a band, when a pixel does not lie across two */
+    for (int i = 0; i < 2 * per_band; ++i) {
+        STRIP(per_band + i, 30 - i / 4, 1, (int)COUNT_ROWS + i / 2, 0x214365u); /* no byte of it 0 at either depth */
+        rows_changed(frame, bytes);
+        if (area.dirty_weight != rows_lines() * LINE) {
+            fprintf(stderr, "%u bytes a pixel, mirror %d %d, swap %d, strip %d: counted %u, written %u\n", (unsigned)pixel_bytes, mirror_x, mirror_y,
+                    swap_xy, i, (unsigned)area.dirty_weight, (unsigned)(rows_lines() * LINE));
+        }
+        CHECK(area.dirty_weight == rows_lines() * LINE);
+    }
+    /* the same strip again, and one inside it: nothing new */
+    const uint32_t figure = area.dirty_weight;
+    STRIP(per_band + 5, 30, 1, (int)COUNT_ROWS, 0x214365u);
+    CHECK(area.dirty_weight == figure);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(frame, 0, bytes);
+    memset(rows_seen, 0, sizeof(rows_seen));
+
+    /* a strip apart from what its band has is counted whole, and the band goes on from it: the next to it adds its one row more */
+    STRIP(2, 0, 1, (int)COUNT_ROWS, 0x1111u);
+    STRIP(3, 40, 1, (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == 2u * COUNT_ROWS * LINE);
+    STRIP(4, 40, 1, (int)COUNT_ROWS + 1, 0x1111u);
+    CHECK(area.dirty_weight == (2u * COUNT_ROWS + 1u) * LINE);
+    /* back at the first one, which the band has forgotten: counted again */
+    STRIP(5, 0, 1, (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == (3u * COUNT_ROWS + 1u) * LINE);
+    /* a strip that begins where the band ends goes on with it: one over both of them adds nothing */
+    STRIP(6, (int)COUNT_ROWS, 1, (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == (4u * COUNT_ROWS + 1u) * LINE);
+    STRIP(7, 0, 1, 2 * (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == (4u * COUNT_ROWS + 1u) * LINE);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    /* and so does one that ends where the band begins */
+    STRIP(2, 20, 1, (int)COUNT_ROWS, 0x1111u);
+    STRIP(3, 20 - (int)COUNT_ROWS, 1, (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == 2u * COUNT_ROWS * LINE);
+    STRIP(4, 20 - (int)COUNT_ROWS, 1, 2 * (int)COUNT_ROWS, 0x1111u);
+    CHECK(area.dirty_weight == 2u * COUNT_ROWS * LINE);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(frame, 0, bytes);
+
+    /*
+     * A strip that lies across the edge of two bands takes its rows in both:
+     * of two bytes a pixel the columns 31 and 32 of the panel, bytes 62 to 65
+     * of a row; of three the column 21 alone, bytes 63 to 65.
+     */
+    if (pixel_bytes == 3) STRIP(21, 10, 1, (int)COUNT_ROWS, 0x222222u);
+    else STRIP(31, 10, 2, (int)COUNT_ROWS, 0x2222u);
+    CHECK(area.dirty_weight == 2u * COUNT_ROWS * LINE);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+    memset(frame, 0, bytes);
+
+    dgx_fb_area_count_rows(&area, NULL);
+    STRIP(40, 5, 1, 10, 0x5a5a5au);
+    CHECK(area.dirty_weight == strip && !area.dirty_counted);
+    dgx_fb_area_take_dirty(&area, &from, &length);
+#undef STRIP
+}
+
 int main(void)
 {
+    for (int bits = 0; bits < 16; ++bits) test_rows(bits & 8 ? 3 : 2, bits & 4, bits & 2, bits & 1);
     for (int bits = 0; bits < 32; ++bits) {
         test_windows(bits & 16 ? 3 : 2, bits & 8, bits & 4, bits & 2, bits & 1);
         test_direct(bits & 16 ? 3 : 2, bits & 8, bits & 4, bits & 2, bits & 1);

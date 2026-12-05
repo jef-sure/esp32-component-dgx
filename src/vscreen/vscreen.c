@@ -26,6 +26,25 @@
 static const char TAG[] = "DGX V-Screen";
 
 /*
+ * The cache in front of the PSRAM of an ESP32-P4, its second level: the one
+ * chip where a screen whose column the cache does not hold was measured,
+ * see "The same board turned" in docs/benchmarks-en.md.
+ */
+#if defined(ESP_PLATFORM) && CONFIG_IDF_TARGET_ESP32P4
+#include "esp_memory_utils.h"
+#ifdef CONFIG_CACHE_L2_CACHE_SIZE
+#define DGX_VSCREEN_CACHE_BYTES CONFIG_CACHE_L2_CACHE_SIZE
+#else
+#define DGX_VSCREEN_CACHE_BYTES 0x20000
+#endif
+#ifdef CONFIG_CACHE_L2_CACHE_LINE_SIZE
+#define DGX_VSCREEN_CACHE_LINE CONFIG_CACHE_L2_CACHE_LINE_SIZE
+#else
+#define DGX_VSCREEN_CACHE_LINE 64
+#endif
+#endif
+
+/*
  * The window of write_area(), cut by the screen as a display behind a bus
  * cuts it. A window that lies off the screen is no window: what is written
  * into it goes nowhere, not into the window before. It is marked so by a
@@ -571,10 +590,46 @@ dgx_screen_t *dgx_vscreen_init_with(int width, int height, uint8_t color_bits, d
     return (dgx_screen_t *)scr;
 }
 
+uint32_t dgx_vscreen_width_for_cache(int width, int height, uint8_t color_bits, uint32_t cache_bytes, uint32_t line_bytes, uint32_t *rows_held)
+{
+    if (width <= 0 || height <= 0 || !cache_bytes || !line_bytes) return 0;
+    const uint64_t bits  = color_bits == 18 ? 24u : color_bits; /* 18 bits are kept in three bytes */
+    const uint64_t line  = (uint64_t)line_bytes * 8u, cache = (uint64_t)cache_bytes * 8u;
+    const uint64_t row   = (uint64_t)width * bits; /* bits from a row to the next */
+    const uint64_t power = row & (~row + 1u);      /* the largest power of two the length of a row divides by */
+    if (power <= line) return 0;                   /* a column reaches every set of the cache */
+    const uint64_t held = cache / power ? cache / power : 1u;
+    if ((uint64_t)height <= held) return 0;
+    if (rows_held) *rows_held = (uint32_t)held;
+    /* a line that leans by the added pixels a row has crossed the width in half of the rows held */
+    uint64_t more = (((uint64_t)width * 2u + held - 1u) / held + 7u) / 8u * 8u;
+    for (int tries = 0; tries < 64; ++tries, more += 8u) {
+        const uint64_t wider = ((uint64_t)width + more) * bits;
+        if ((wider & (~wider + 1u)) <= line) break;
+    }
+    return (uint32_t)((uint64_t)width + more);
+}
+
 // Initialize the display
 dgx_screen_t *dgx_vscreen_init(int width, int height, uint8_t color_bits, dgx_color_order_t cbo)
 {
-    return dgx_vscreen_init_with(width, height, color_bits, cbo, NULL);
+    dgx_screen_t *scr = dgx_vscreen_init_with(width, height, color_bits, cbo, NULL);
+#ifdef DGX_VSCREEN_CACHE_BYTES
+    /* the memory came from the heap: only now is it known whether the screen lies in PSRAM */
+    uint32_t       rows  = 0;
+    const uint32_t wider = scr && esp_ptr_external_ram(((dgx_vscreen_t *)scr)->v_array)
+                               ? dgx_vscreen_width_for_cache(width, height, color_bits, DGX_VSCREEN_CACHE_BYTES, DGX_VSCREEN_CACHE_LINE, &rows)
+                               : 0;
+    if (wider) {
+        const unsigned bits = color_bits == 18 ? 24u : color_bits;
+        ESP_LOGW(TAG,
+                 "a screen of %dx%d at %u bits in PSRAM has rows of %u bytes: the cache holds %u rows of a column, and a line down the screen costs "
+                 "about 1 us a pixel. Make it %u wide, clip it to %d and send that region: see docs/cookbook-en.md, \"When lines down a virtual "
+                 "screen are slow\"",
+                 width, height, (unsigned)color_bits, (unsigned)(((uint32_t)width * bits + 7u) / 8u), (unsigned)rows, (unsigned)wider, width);
+    }
+#endif
+    return scr;
 }
 
 dgx_screen_t *dgx_vscreen_from_array(void *v_array, int width, int height, uint8_t color_bits, dgx_color_order_t cbo)

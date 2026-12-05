@@ -79,10 +79,10 @@ calls when the bus is done.
 The sketches of all three libraries set the pixels of "Pixels" and send each
 pass of the logo between `startWrite()` and `endWrite()`, holding the bus
 through them; examples/graphicstest draws them as a batch each,
-`dgx_screen_batch_begin()` to `dgx_screen_batch_end()`. The tables of the
-round ST77916 and the JC1060P470 were made before it did, and that of the
-JC3248W535 with an older copy of it: there every pixel and every piece of
-the logo is a call of its own.
+`dgx_screen_batch_begin()` to `dgx_screen_batch_end()`. The table of the
+round ST77916 was made before it did, and that of the JC3248W535 with an
+older copy of it: there every pixel and every piece of the logo is a call of
+its own.
 
 ## The boards
 
@@ -140,9 +140,12 @@ However fast the bus, what is drawn on the panel piece by piece is seen
 piece by piece. Only a picture finished first and sent whole, a virtual
 screen or a prepared image, shows no flicker, so a DGX program draws its
 figures in memory and sends the result. The test runs a second time that
-way. Each test draws its picture into an 8-bit virtual screen of the size of the display,
-its time taken as before, and one transfer of the whole of it to the display
-is added, through a table of 256 colors, RGB332. A 16-bit screen of 240x320
+way. Each test draws its picture into an 8-bit virtual screen of the size of
+the display, and one transfer of the whole of it to the display is added to
+its time. A byte of that screen is an RGB332 color: 3 bits of red, 3 of green
+and 2 of blue. On the way out a table of 256 entries turns each byte into the
+display's 16-bit RGB565, so the bus carries RGB565 with only 256 of its
+values in use. A 16-bit screen of 240x320
 is 150 KB, more than a CYD has free in one piece. TFT_eSPI keeps its 8-bit
 sprites as RGB332 too, and its sketch run so stands beside DGX: the tests
 draw into an 8-bit sprite of the screen, and `pushSprite()` after each is
@@ -201,33 +204,31 @@ What the next chips and displays give. Each board draws at the size of its
 own screen, so a row shows what that board does, not one picture drawn three
 times; only the logo is 240x320 everywhere. In the "display" columns every
 call draws straight on the display; in the "memory" columns each test draws
-into an 8-bit virtual screen, which is then sent once. The JC1060P470 columns
-were not measured again with DGX 0.12.17, which made a pixel set alone in a
-virtual screen cheaper:
+into an 8-bit virtual screen, which is then sent once:
 
 | Test | CYD 240x320, display | CYD 240x320, memory | JC4827W543 272x480, display | JC4827W543 272x480, memory | JC1060P470 600x1024, display | JC1060P470 600x1024, memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| HaD pushColor | 534 152 | 49 106 | 163 983 | 29 499 | 412 707 | 41 594 |
-| Screen fill | 31 285 | 32 355 | 13 376 | 14 092 | 3 547 | 38 685 |
-| Text | 23 296 | 36 727 | 20 074 | 17 625 | 4 936 | 33 503 |
-| Pixels | 623 650 | 68 598 | 1 027 950 | 64 255 | 3 295 808 | 191 330 |
-| Lines | 600 316 | 54 988 | 993 251 | 48 020 | 632 674 | 238 744 |
-| Horiz/Vert Lines | 17 045 | 32 434 | 11 882 | 14 156 | 60 804 | 43 367 |
-| Rectangles (outline) | 12 261 | 32 454 | 8 326 | 14 075 | 37 756 | 34 357 |
-| Rectangles (filled) | 327 487 | 34 963 | 120 996 | 17 448 | 77 071 | 176 725 |
-| Circles (filled) | 66 534 | 35 440 | 80 328 | 18 818 | 60 266 | 51 517 |
-| Circles (outline) | 50 304 | 34 834 | 81 578 | 17 374 | 65 880 | 50 297 |
-| Triangles (outline) | 34 436 | 33 381 | 41 493 | 15 090 | 39 623 | 39 602 |
-| Triangles (filled) | 166 325 | 36 349 | 137 311 | 18 136 | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 22 708 | 33 232 | 23 852 | 15 034 | 49 920 | 37 098 |
-| Rounded rects (filled) | 346 446 | 35 375 | 154 659 | 17 912 | 637 672 | 189 094 |
-| Total | 2 856 245 | 550 236 | 2 879 059 | 321 534 | 7 314 411 | 1 233 483 |
+| HaD pushColor | 534 152 | 49 106 | 163 983 | 29 499 | 415 527 | 43 324 |
+| Screen fill | 31 285 | 32 355 | 13 376 | 14 092 | 3 511 | 40 302 |
+| Text | 23 296 | 36 727 | 20 074 | 17 625 | 4 419 | 35 164 |
+| Pixels | 623 650 | 68 598 | 1 027 950 | 64 255 | 851 179 | 148 981 |
+| Lines | 600 316 | 54 988 | 993 251 | 48 020 | 495 544 | 164 786 |
+| Horiz/Vert Lines | 17 045 | 32 434 | 11 882 | 14 156 | 35 666 | 45 197 |
+| Rectangles (outline) | 12 261 | 32 454 | 8 326 | 14 075 | 23 022 | 36 094 |
+| Rectangles (filled) | 327 487 | 34 963 | 120 996 | 17 448 | 76 543 | 178 354 |
+| Circles (filled) | 66 534 | 35 440 | 80 328 | 18 818 | 58 996 | 52 690 |
+| Circles (outline) | 50 304 | 34 834 | 81 578 | 17 374 | 53 381 | 46 477 |
+| Triangles (outline) | 34 436 | 33 381 | 41 493 | 15 090 | 34 068 | 36 792 |
+| Triangles (filled) | 166 325 | 36 349 | 137 311 | 18 136 | 1 476 720 | 71 009 |
+| Rounded rects (outline) | 22 708 | 33 232 | 23 852 | 15 034 | 33 305 | 38 365 |
+| Rounded rects (filled) | 346 446 | 35 375 | 154 659 | 17 912 | 579 383 | 190 869 |
+| Total | 2 856 245 | 550 236 | 2 879 059 | 321 534 | 4 141 264 | 1 128 404 |
 
 The memory columns that draw least show what sending the whole screen takes:
 about 32 ms on the CYD, 14 ms on the JC4827W543 with 1.7 times the pixels,
-and 33 ms on the JC1060P470 with eight times the pixels. The long rows of
-the JC1060P470 on the display are the writes of the cache of its processor
-and its turned screen: see [A MIPI-DSI display](#a-mipi-dsi-display).
+and 35 ms on the JC1060P470 with eight times the pixels. The long rows of
+the JC1060P470 on the display are its turned screen and the length of a row
+of its frame buffer: see [A MIPI-DSI display](#a-mipi-dsi-display).
 
 ## A round ST77916 on QSPI
 
@@ -553,64 +554,60 @@ ESP32-P4.
 The JC1060P470 with one frame buffer: DGX draws into the memory the panel
 shows, and the drawing is there when a call returns, and in memory: its
 virtual screen of 600 KB lies in PSRAM. The screen is 600x1024, eight times
-the pixels of the CYD, so the lines of the test draw more. This table was
-not measured again with DGX 0.12.17, which made a pixel set alone in a
-virtual screen cheaper.
+the pixels of the CYD, so the lines of the test draw more.
 
-The JC1060P470, microseconds:
+The JC1060P470, microseconds, the second round:
 
 | Test | on the display | in memory |
 | --- | ---: | ---: |
-| HaD pushColor | 412 707 | 41 594 |
-| Screen fill | 3 547 | 38 685 |
-| Text | 4 936 | 33 503 |
-| Pixels | 3 295 808 | 191 330 |
-| Lines | 632 674 | 238 744 |
-| Horiz/Vert Lines | 60 804 | 43 367 |
-| Rectangles (outline) | 37 756 | 34 357 |
-| Rectangles (filled) | 77 071 | 176 725 |
-| Circles (filled) | 60 266 | 51 517 |
-| Circles (outline) | 65 880 | 50 297 |
-| Triangles (outline) | 39 623 | 39 602 |
-| Triangles (filled) | 1 935 747 | 67 570 |
-| Rounded rects (outline) | 49 920 | 37 098 |
-| Rounded rects (filled) | 637 672 | 189 094 |
-| Total | 7 314 411 | 1 233 483 |
+| HaD pushColor | 415 527 | 43 324 |
+| Screen fill | 3 511 | 40 302 |
+| Text | 4 419 | 35 164 |
+| Pixels | 851 179 | 148 981 |
+| Lines | 495 544 | 164 786 |
+| Horiz/Vert Lines | 35 666 | 45 197 |
+| Rectangles (outline) | 23 022 | 36 094 |
+| Rectangles (filled) | 76 543 | 178 354 |
+| Circles (filled) | 58 996 | 52 690 |
+| Circles (outline) | 53 381 | 46 477 |
+| Triangles (outline) | 34 068 | 36 792 |
+| Triangles (filled) | 1 476 720 | 71 009 |
+| Rounded rects (outline) | 33 305 | 38 365 |
+| Rounded rects (filled) | 579 383 | 190 869 |
+| Total | 4 141 264 | 1 128 404 |
 
-A fill of 1.2 MB takes 3.5 ms. Every drawing outside a batch ends with the
-cache of the processor written back to PSRAM over the bytes it has changed,
-from the first changed row to the last, whole rows: a large filled triangle
-writes back hundreds of kilobytes, a single pixel a line of the cache. That
-is what the filled triangles, the filled rounded squares and the pixels
-cost here. A batch around many drawings writes back once, and a picture
-drawn in memory is written back once as it is sent.
+A fill of 1.2 MB takes 3.5 ms: the PPA does it. The panel is 1024x600 and
+the test runs it upright, so a row of the screen runs down a column of the
+frame buffer, its pixels 2 KB apart, each on a line of the cache of its own.
+A row of 2048 bytes makes that worse than on the 10-inch board below: the
+pixels of a column fall into few sets of the cache, which holds 64 rows of a
+column, so a pixel of a row finds nothing of the row before it there. That
+is what a pixel costs here, 1.4 us where the 10-inch board turned takes 0.40.
+It is also why the row of a filled triangle or rounded square longer than
+those 64 pixels goes to the PPA, about 0.1 ms each: left to the processor,
+the filled triangles took 4.9 s. A picture drawn in memory is sent in the
+order of the panel and pays none of it.
 
-The logo costs something else: nothing is written back while it is drawn. The
-panel is 1024x600 and the test runs it upright, so a row of the screen runs
-down a column of the frame buffer: neighbours in it lie 2 KB apart, each on a
-cache line of its own. The test sends 2048 pixels a call, eight rows of the
-logo and a part of the ninth, and the bus writes the whole rows a column of
-the screen at a time: the eight pixels of a column lie side by side in a row
-of the panel and share a line of the cache. That is 0.34 us a pixel. Written
-a pixel at a time, as until 0.11.0, it was 1.4 us, 1 734 100 us for the
-logo. A picture sent whole from memory goes in the order of the panel and
-costs less still.
+The logo goes through the window, and nothing is written back while it is
+drawn. The test sends 2048 pixels a call, eight rows of the logo and a part
+of the ninth, and the bus writes the whole rows a column of the screen at a
+time: the eight pixels of a column lie side by side in a row of the panel and
+share a line of the cache. That is 0.34 us a pixel. Written a pixel at a
+time, as until 0.11.0, it was 1.4 us, 1 734 100 us for the logo.
 
-The logo row on the display is of DGX 0.11.0, measured under the same
-conditions as the rest, and the total is summed with it. The other rows of
-that run came within 2% of the table. The text on the display differs by 5
-to 6% from one round to the next in every version: 5 379 and 5 087 us with
-0.11.0, 5 278 and 4 978 with the DGX of the table. With the code of
-interrupts kept in the instruction cache, `CONFIG_DGX_DSI_LOCK_INTERRUPT_CODE`
-of 0.10.16, it is 5% slower, 5 648 and 5 293 us; since 0.11.0 that option is
-off by default in a build for revisions below 3, as for this board.
+The text on the display differs from one round to the next: 4 832 and 4 419
+us here. With the code of interrupts kept in the instruction cache,
+`CONFIG_DGX_DSI_LOCK_INTERRUPT_CODE`, it was 5% slower when that was measured
+with 0.10.16; since 0.11.0 that option is off by default in a build for
+revisions below 3, as for this board.
 
 ## Beside LovyanGFX on DSI and QSPI
 
 LovyanGFX has a MIPI-DSI bus for the ESP32-P4 since 1.3.0 and QSPI panels on
-the ESP32-S3. Version 1.3.1 ran the PDQ test beside DGX 0.12.17 on two
-boards, both libraries built with ESP-IDF 5.5.4, GCC 14.2 and `-O2` from the
-same settings of the board. The test functions of LovyanGFX are those of its
+the ESP32-S3. Version 1.3.1 ran the PDQ test beside DGX on two boards, on
+the DSI display beside DGX 0.12.18 and on QSPI beside 0.12.17, both
+libraries built with ESP-IDF 5.5.4, GCC 14.2 and `-O2` from the same
+settings of the board. The test functions of LovyanGFX are those of its
 `examples/Test/TFT_graphicstest_PDQ`, unchanged but for the end of a time.
 
 LovyanGFX writes the cache of the processor back to the frame buffer of a
@@ -644,25 +641,25 @@ is a row of the frame buffer. LovyanGFX has no class for the JD9365: it ran
 with a subclass of its `Panel_DSI` that sends the commands of DGX's driver
 and keeps its timing.
 
-The JC8012P4A1C, microseconds, the second of two rounds:
+The JC8012P4A1C, microseconds, the second round:
 
 | Test | each call, DGX | each call, LovyanGFX | one batch, DGX | one batch, LovyanGFX | in memory, DGX | in memory, LovyanGFX |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| HaD pushColor | 50 146 | 42 811 | 50 314 | 35 923 | 38 966 | 129 487 |
-| Screen fill | 5 244 | 27 722 | 5 246 | 27 617 | 42 157 | 123 798 |
-| Text | 3 573 | 2 806 | 3 512 | 2 793 | 31 011 | 112 032 |
-| Pixels | 544 610 | 260 838 | 544 269 | 260 832 | 211 725 | 283 014 |
-| Lines | 1 019 037 | 772 094 | 1 018 300 | 443 680 | 252 896 | 426 602 |
-| Horiz/Vert Lines | 42 954 | 108 171 | 42 084 | 57 634 | 51 152 | 133 109 |
-| Rectangles (outline) | 30 650 | 50 641 | 29 353 | 24 999 | 36 835 | 118 612 |
-| Rectangles (filled) | 152 600 | 818 027 | 152 602 | 816 217 | 386 927 | 490 728 |
-| Circles (filled) | 97 775 | 91 671 | 85 724 | 63 893 | 67 987 | 157 572 |
-| Circles (outline) | 114 666 | 99 888 | 102 148 | 72 647 | 59 460 | 153 390 |
-| Triangles (outline) | 53 629 | 35 891 | 52 860 | 20 566 | 36 531 | 122 004 |
-| Triangles (filled) | 263 390 | 258 710 | 263 269 | 258 167 | 125 174 | 225 963 |
-| Rounded rects (outline) | 47 694 | 56 406 | 45 057 | 30 242 | 41 527 | 124 034 |
-| Rounded rects (filled) | 281 853 | 820 422 | 279 318 | 797 812 | 400 563 | 510 711 |
-| Total | 2 707 821 | 3 446 098 | 2 674 056 | 2 913 022 | 1 782 911 | 3 111 056 |
+| HaD pushColor | 50 287 | 42 811 | 50 316 | 35 923 | 39 023 | 129 487 |
+| Screen fill | 5 244 | 27 722 | 5 244 | 27 617 | 42 129 | 123 798 |
+| Text | 3 129 | 2 806 | 3 065 | 2 793 | 31 058 | 112 032 |
+| Pixels | 252 015 | 260 838 | 252 000 | 260 832 | 211 733 | 283 014 |
+| Lines | 734 413 | 772 094 | 620 866 | 443 680 | 252 918 | 426 602 |
+| Horiz/Vert Lines | 42 936 | 108 171 | 42 379 | 57 634 | 51 038 | 133 109 |
+| Rectangles (outline) | 29 073 | 50 641 | 27 271 | 24 999 | 36 813 | 118 612 |
+| Rectangles (filled) | 152 508 | 818 027 | 152 462 | 816 217 | 387 941 | 490 728 |
+| Circles (filled) | 87 556 | 91 671 | 76 339 | 63 893 | 68 225 | 157 572 |
+| Circles (outline) | 87 613 | 99 888 | 74 475 | 72 647 | 59 477 | 153 390 |
+| Triangles (outline) | 40 989 | 35 891 | 34 064 | 20 566 | 36 504 | 122 004 |
+| Triangles (filled) | 260 548 | 258 710 | 260 304 | 258 167 | 124 364 | 225 963 |
+| Rounded rects (outline) | 40 761 | 56 406 | 34 999 | 30 242 | 41 677 | 124 034 |
+| Rounded rects (filled) | 280 024 | 820 422 | 272 575 | 797 812 | 400 120 | 510 711 |
+| Total | 2 067 096 | 3 446 098 | 1 906 359 | 2 913 022 | 1 783 020 | 3 111 056 |
 
 DGX fills a large rectangle by the PPA: a screen in 5.2 ms where the
 processor of LovyanGFX takes 27.7, and the filled rectangles and rounded
@@ -670,15 +667,126 @@ squares in a third to a fifth of the time. An 8-bit picture of the screen
 goes to the display in about 40 ms with DGX and about 120 with LovyanGFX,
 which is most of every test in memory.
 
-LovyanGFX is faster at what is drawn point by point: a single pixel costs it
-0.25 us and DGX 0.53, a line drawn in a batch 2.3 times less, the outlines of
-triangles and circles less too. A pixel of DGX goes through the functions of
-the screen and of the frame buffer, which work out its place for any
-orientation, keep the changed range of memory, and with one frame buffer
-write that range back while the batch is still open, each time it grows past
-a quarter of the cache. LovyanGFX writes the pixel through a table of rows and
-leaves the write-back to the end. How these parts share the 0.53 us has not
-been measured.
+A single pixel costs both libraries 0.25 us. LovyanGFX is faster at a line
+drawn in a batch, 1.4 times, and at the outlines of triangles. A pixel of DGX
+is set in the screen function of the bus itself: its place comes from three
+numbers worked out when the orientation is set, the changed range of memory
+and its weight are kept there too, and nothing is called on the way. With
+one frame buffer the range is written back while the batch is still open,
+each time it grows to the size of the cache, which takes 8 ms of the 252 of
+the pixel test. LovyanGFX writes the pixel through a table of rows and leaves
+the write-back to the end.
+
+### The same board turned
+
+The JC8012P4A1C turned a quarter round to 1280x800: DGX by
+`dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true)`,
+LovyanGFX by `setRotation(1)`, which put the screen on the panel the same
+way. A row of the screen is now a column of the frame buffer: neighbouring
+pixels of it lie 1600 bytes apart, each in a line of the cache of its own.
+The picture in memory is 1280x800 as well.
+
+The JC8012P4A1C turned to 1280x800, microseconds, the first round:
+
+| Test | each call, DGX | each call, LovyanGFX | one batch, DGX | one batch, LovyanGFX | in memory, DGX | in memory, LovyanGFX |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HaD pushColor | 73 083 | 140 729 | 72 864 | 134 899 | 77 439 | 658 248 |
+| Screen fill | 5 248 | 27 749 | 5 247 | 27 636 | 73 519 | 646 110 |
+| Text | 3 365 | 2 901 | 3 197 | 2 668 | 62 478 | 634 703 |
+| Pixels | 412 817 | 318 550 | 412 700 | 318 354 | 243 056 | 805 296 |
+| Lines | 737 259 | 800 856 | 621 857 | 470 471 | 241 064 | 923 792 |
+| Horiz/Vert Lines | 42 682 | 109 207 | 42 134 | 58 449 | 312 249 | 883 498 |
+| Rectangles (outline) | 29 373 | 50 567 | 27 523 | 25 190 | 142 406 | 719 180 |
+| Rectangles (filled) | 152 627 | 817 691 | 152 538 | 816 284 | 457 586 | 1 044 410 |
+| Circles (filled) | 84 492 | 149 132 | 67 020 | 123 038 | 132 709 | 709 665 |
+| Circles (outline) | 76 203 | 91 614 | 55 712 | 63 941 | 135 325 | 715 922 |
+| Triangles (outline) | 52 568 | 39 972 | 51 489 | 24 847 | 67 995 | 643 724 |
+| Triangles (filled) | 465 551 | 1 314 767 | 465 202 | 1 314 344 | 167 471 | 757 074 |
+| Rounded rects (outline) | 40 759 | 56 987 | 34 937 | 30 873 | 133 306 | 709 361 |
+| Rounded rects (filled) | 1 021 011 | 2 302 192 | 1 022 172 | 2 278 252 | 460 862 | 1 055 677 |
+| Total | 3 197 038 | 6 222 914 | 3 034 592 | 5 689 246 | 2 707 465 | 10 906 660 |
+
+The rows of a filled triangle or rounded square are columns of the panel a
+pixel wide. DGX fills one next to the one before by the processor, since
+they share lines of the cache, and a large one standing apart by the PPA:
+the filled triangles take 0.47 s against 1.31, the rounded squares 1.02 s
+against 2.28. An 8-bit picture of the screen goes to the display in about
+62 ms with DGX, which makes it 32 columns of the panel at a time, and in
+about 635 with LovyanGFX: the text in memory is little more than that.
+
+LovyanGFX is faster at pixels and lines here: a single pixel costs it 0.31
+us and DGX 0.40. Of the 0.40, 0.15 is the cache written back: the pixels of a
+row lie a row of the panel apart, a line of the cache each, and are counted
+so, though the 31 rows beside lie in the same lines; the cache is written
+back every row and a half.
+
+Both libraries draw the lines along the axes and the outlines into the
+picture of 1280x800 in memory much slower than into the one of 800x1280:
+the horizontal and vertical lines take about 250 ms past sending the
+picture with DGX and with LovyanGFX alike, against about 20 upright. The
+cause is the length of a row, 1280 bytes, a multiple of 256: the bytes of a
+column then fall into a quarter of the sets of the cache or fewer, and a
+line of 800 rows does not fit in it. Vertical lines every 5 columns over
+800 rows of a picture in PSRAM, stored a byte at a time, cost per pixel:
+
+| Row, bytes | 800 | 1024 | 1152 | 1272 | 1280 | 1288 | 1408 | 1536 | 1600 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ns a pixel | 60 | 1014 | 117 | 50 | 965 | 54 | 108 | 978 | 51 |
+
+The test of the lines along the axes in a DGX virtual screen of 8 bits takes
+199 ms at 1280x800, 12.5 at 1272x800 and 13.8 at 1288x800. Over a picture of
+1024x600 it takes 125 ms in a screen 1024 wide and 11 ms in one 1040 wide.
+When DGX makes a screen in PSRAM whose column the cache does not hold, it
+says so in the log and names a width at which it does; what to do with the
+width is in the recipe
+["When lines down a virtual screen are slow"](cookbook-en.md#when-lines-down-a-virtual-screen-are-slow).
+
+A column fits in the cache while it is no taller than 512 rows at a row of
+1280 bytes, 128 at a row of 1024 and 64 at a row of 2048. Below that height
+the length of a row does no harm: at a row of 1024 bytes columns of 128 rows
+cost 47 ns a pixel, and columns of 256 rows cost 1013.
+
+A column can also be written past the cache. Two ways were measured: by the
+2D DMA from a strip of the color in internal memory, and by the processor
+through the direct address of the PSRAM, 0x40000000 above the usual one.
+Before either, the cache over the column is written to memory and dropped,
+and that time is in the figures. Two boards were measured: the JC8012P4A1C
+with an ESP32-P4 of revision 3.2 and the JC1060P470 with one of revision 1.3,
+at 360 MHz and with the PSRAM at 200 MHz. The display is either not started
+or running: DGX shows a still picture, and the scan reads the frame buffer
+from the PSRAM all the while. An 8-bit picture in PSRAM, vertical lines every
+5 columns, ESP-IDF 5.5.4, microseconds a column:
+
+| Board | Display | Row and height of the column | Through the cache | 2D DMA | Direct address |
+| --- | --- | --- | ---: | ---: | ---: |
+| JC8012P4A1C | not started | 1280 bytes, 800 rows | 773 | 120 | 91 |
+| JC8012P4A1C | not started | 1024 bytes, 600 rows | 602 | 100 | 71 |
+| JC8012P4A1C | not started | 1024 bytes, 64 rows | 0.7 | 46 | 17 |
+| JC8012P4A1C | running | 1280 bytes, 800 rows | 999 | 151 | 121 |
+| JC8012P4A1C | running | 1024 bytes, 600 rows | 781 | 124 | 95 |
+| JC8012P4A1C | running | 1024 bytes, 64 rows | 0.7 | 49 | 18 |
+| JC1060P470 | not started | 1280 bytes, 800 rows | 905 | 152 | 105 |
+| JC1060P470 | not started | 1024 bytes, 600 rows | 707 | 128 | 82 |
+| JC1060P470 | not started | 1024 bytes, 64 rows | 0.8 | 65 | 20 |
+| JC1060P470 | running | 1280 bytes, 800 rows | 1081 | 175 | 128 |
+| JC1060P470 | running | 1024 bytes, 600 rows | 847 | 145 | 102 |
+| JC1060P470 | running | 1024 bytes, 64 rows | 0.7 | 67 | 24 |
+
+On the JC8012P4A1C the 2D DMA costs about 41 us a call and 0.1 us a row of
+the column, the direct address about 11 us for dropping the cache and the
+same 0.1 us a row. A running display makes everything that goes to the PSRAM
+20 to 30% dearer and leaves the three ways in the same order. At 16 bits and
+a row of 2048 bytes a column of 600 rows costs 605 us through the cache and
+105 by the 2D DMA on the JC8012P4A1C. At a row length that is no multiple of
+256 the cache is faster than both: a column of 800 rows at a row of 1288
+bytes costs 44 us through it.
+
+Under ESP-IDF 6.1 the figures are the same within 4 us on both boards.
+ESP-IDF 6.1 writes through the direct address of the PSRAM itself: that is
+how it reaches the lists of the GDMA that lie in external memory
+(`gdma_link.c`); 5.5.4 applies the offset to internal memory only. With
+encrypted PSRAM the direct address was not tried: there was no board with
+it. A virtual screen of DGX writes its columns through the cache.
 
 ### The JC4827W543 on QSPI
 

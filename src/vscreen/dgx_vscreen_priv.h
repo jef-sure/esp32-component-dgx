@@ -26,6 +26,27 @@
  */
 dgx_screen_t *dgx_vscreen_init_with(int width, int height, uint8_t color_bits, dgx_color_order_t cbo, dgx_bus_malloc_func alloc);
 
+/*
+ * A width at which a cache holds a whole column of the screen, or 0 when it
+ * holds one already.
+ *
+ * The pixels of a column lie a row apart in memory. When the length of a
+ * row in bytes divides by a high power of two, they fall into few sets of
+ * the cache: a cache of `cache_bytes` in lines of `line_bytes` then holds
+ * as many rows of a column as it has bytes for each byte of that power, 128
+ * rows at rows of 1024 bytes in 128 KB. A screen of more rows loses the
+ * lines of the column it has just drawn, and a line down the screen next to
+ * it loads every one of them again.
+ *
+ * The width returned is some pixels more, by eights, and *rows_held gets
+ * the rows the cache holds as the screen is. In the wider screen the same
+ * step in memory belongs to a line that leans by the added pixels a row:
+ * enough are added for it to cross the width in half of those rows. Made
+ * for lines of the cache of 64 bytes and more; with shorter ones the width
+ * may still leave a column out.
+ */
+uint32_t dgx_vscreen_width_for_cache(int width, int height, uint8_t color_bits, uint32_t cache_bytes, uint32_t line_bytes, uint32_t *rows_held);
+
 /* the number of the pixel (x, y) counted from (0, 0) row by row */
 #define DGX_VSCR_OFFSET(vscr, x, y) ((x) + (y) * (vscr)->base.width)
 

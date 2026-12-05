@@ -1,5 +1,128 @@
 # Changes
 
+## Unreleased
+
+Drawing on a DSI display turned on its panel is faster: an 8-bit picture
+sent from memory nine times, filled triangles four times, lines along the
+axes and outlines nearly twice. A pixel set alone on a DSI display costs half
+of what it did, and lines are faster there in any orientation. The
+benchmarks put LovyanGFX 1.3.1 beside DGX on the 10-inch DSI display turned
+to 1280x800 as well. A virtual screen in PSRAM of an ESP32-P4 that draws
+lines down itself slowly for the length of its rows says so in the log, with
+the width that mends it.
+
+Faster:
+
+- **A pixel set alone on a DSI display** with one frame buffer of 16 bits. The
+  screen function of the bus sets it in place: where it lies comes from three
+  numbers worked out when the orientation is set, the range written and its
+  weight are kept there too, and what else may have to be done, for two frame
+  buffers or a cache that is full, is called last of all, so that the function
+  keeps no registers. Before, a pixel went through four functions that worked
+  out its place and its bytes anew and saved eleven registers for a branch not
+  taken: about 160 instructions, now about 60. On the JC8012P4A1C the pixels
+  of the PDQ test take 252 ms instead of 543, turned 413 instead of 688; each
+  call alone, the lines 734 ms instead of 826 and the outlines of circles 88
+  instead of 102. The parallel RGB bus finds its pixel by the same three
+  numbers; it was not measured.
+- **An 8-bit picture through a table of colors into a frame buffer turned on
+  its panel**, as `dgx_vscreen8_to_screen16()` sends it. Its rows are made 32
+  columns of the panel at a time, as those of a 16-bit picture already were,
+  so the pixels written one after another share lines of the cache; before,
+  each pixel took a line of its own. On a JC8012P4A1C turned to 1280x800 a
+  picture of the whole screen goes in about 62 ms instead of 570, and the PDQ
+  test in memory takes 2.71 s instead of 9.84.
+- **A rectangle the processor fills in a frame buffer** goes by the rows of
+  the panel in any orientation, the first row by words and the others copied
+  from it; before, on a screen turned on its panel it went down the columns
+  of the frame buffer a byte at a time. Where the rectangle lies on the
+  panel is worked out in the fill itself, with no call for it, which every
+  short run of a line or a figure used to pay. On the JC8012P4A1C turned, in
+  a batch: the lines along the axes 42 ms instead of 81, the outlines of
+  rectangles 28 instead of 49; upright, each call alone, the lines 826 ms
+  instead of 1019.
+- **With one frame buffer the cache is written back in the middle of a batch
+  less often**: each time the batch has written as much as the L2 cache
+  holds, not a quarter of it. A line of the cache written again after it was
+  written back goes out once more, many times over on a turned screen. The
+  picture still appears in the order it is drawn, without the gaps the cache
+  leaves when nothing is written back before the end. On the JC8012P4A1C, in
+  a batch: upright the lines 713 ms instead of 822; turned the pixels 690
+  instead of 780 and the lines 709 instead of 821.
+- **A rectangle narrower on the panel than a line of the cache, next to the
+  one filled before it,** is filled by the processor whatever its size, not
+  by the PPA, which costs 57 us a call. The rows of a filled triangle or
+  circle on a turned screen are such rectangles. The filled triangles of the
+  PDQ test on the JC8012P4A1C turned took 2022 ms with every row given to the
+  PPA and 812 with the rows left to the processor. That holds while the cache
+  holds the rows of a column of the frame buffer; a narrow rectangle of more
+  rows than that goes to the PPA whatever its size. On a JC1060P470, where a
+  row of 2048 bytes leaves the cache 64 rows of a column, the filled triangles
+  take 1.48 s so and took 4.93 with their rows left to the processor.
+- **The rows of a filled figure on a turned screen are counted by the lines
+  of the cache they take**, when the bus reckons how full the cache is. Such
+  a row is a strip of the panel a pixel wide: a line of the cache for each of
+  its pixels, and the same lines as the 31 rows beside it. Counted pixel by
+  pixel, the strips had the cache written back every few rows, and each line
+  went out several times over. A rectangle narrower than a line of the cache
+  and 32 rows of the panel long or longer is counted by the rows it adds to
+  its band of the panel, for 4 bytes of memory a band, 100 bytes for a panel
+  800 pixels wide. The filled triangles of the PDQ test on the JC8012P4A1C
+  turned: 465 ms instead of 812, the cache written back 460 times in a batch
+  instead of 4266.
+
+The first two share their code with the parallel RGB bus, where they were not
+measured.
+
+The PDQ test on the JC8012P4A1C turned to 1280x800, the totals: each call
+alone 3.20 s instead of 5.44, in a batch 3.03 instead of 5.42, in memory 2.71
+instead of 9.84; LovyanGFX takes 6.22, 5.69 and 10.91. Upright, each call
+alone 2.07 s instead of 2.71, in a batch 1.91 instead of 2.67; LovyanGFX
+takes 3.45 and 2.91.
+
+New:
+
+- **A virtual screen in PSRAM of an ESP32-P4 whose column the cache does not
+  hold is named in the log**, with a width at which the cache holds it;
+  `dgx_vscreen_init()` writes the line. Rows of a length that is a multiple
+  of 256 bytes put the pixels of a column into few places of the cache: it
+  keeps 128 rows of a column at rows of 1024 bytes and 512 at 1280, and in a
+  screen of more rows the lines down the screen and the outlines draw many
+  times slower. On a JC8012P4A1C the lines along the axes of the PDQ test
+  over 1024x600 at 8 bits take 125 ms in a screen 1024 wide and 11 ms in one
+  1040 wide, clipped to the picture and sent as a region; the whole test in
+  memory on that board turned to 1280x800 takes 1.96 s at 1288x800 instead
+  of 2.71. The recipe is "When lines down a virtual screen are slow" in
+  docs/cookbook-en.md.
+
+Documentation:
+
+- **The JC1060P470 measured again** with examples/graphicstest as it is,
+  upright at 600x1024: 4.14 s on the display, 1.13 s in memory, in
+  docs/benchmarks-en.md. The internal memory the DSI bus and its display take
+  and what a pixel costs in a batch and on its own, on both boards, are in
+  docs/dsi-display-en.md: 6464 bytes with one frame buffer on the JC1060P470,
+  6524 on the JC8012P4A1C.
+- **What a column of a picture in PSRAM costs when it is written past the
+  cache**, in docs/benchmarks-en.md: by the 2D DMA and through the direct
+  address of the PSRAM, on ESP32-P4 chips of revisions 1.3 and 3.2, under
+  ESP-IDF 5.5.4 and 6.1, with the display running and not. DGX uses neither.
+
+Tests:
+
+- test_vscreen_rows: the width named for a screen whose column a cache does
+  not hold, against a cache counted set by set, for every width by eights at
+  8, 16 and 32 bits; and a screen made that wide, clipped to the picture and
+  sent as a region, which shows what a screen as wide as the picture shows.
+- test_fb_area: a pixel set in place, by the three numbers of its place,
+  against the model that places every pixel on its own, in every orientation.
+- test_fb_area: a narrow rectangle counted by the rows it adds to its band,
+  against the lines of the cache its bytes lie in, in every orientation at 16
+  and 24 bits. It is built with the rows of a turned picture made 4 columns
+  of the panel at a time, the rows of a filled rectangle copied from 4 pixels
+  on and a narrow rectangle counted so from 8 rows on, so that its small
+  panels go every way.
+
 ## 0.12.17 - 2026-12-04
 
 A pixel set alone in a virtual screen costs a half to two thirds of what it

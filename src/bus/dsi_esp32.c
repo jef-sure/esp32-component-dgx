@@ -136,18 +136,22 @@
 
 /*
  * What is written to the frame buffer lies in the cache of the chip until it
- * is brought out. Past a part of the size of that cache the chip starts to
- * put lines out on its own, in an order of its own, and a long drawing shows
- * with holes that fill later. So when pixels and rectangles are drawn, the
- * bus brings out what was written before it comes to that, and the drawing
- * shows in the order it is made. Pixels sent through the window go one
- * after another in memory and leave the cache in that order by themselves;
- * bringing them out by force only costs time, a tenth on a whole screen.
+ * is brought out, or until the chip puts lines out on its own, in an order
+ * of its own: a long drawing left to the cache shows with holes that fill
+ * later. So when pixels and rectangles are drawn, the bus brings out what was
+ * written each time it has written as much as the L2 cache holds, and the
+ * drawing shows in the order it is made. Bringing out more often shows no
+ * better and costs time: a line of the cache written again after it was
+ * brought out goes to memory again, many times over on a screen turned on
+ * the panel, where one row of pixels crosses many lines. Pixels sent through
+ * the window go one after another in memory and leave the cache in that
+ * order by themselves; bringing them out by force only costs time, a tenth
+ * on a whole screen.
  */
 #ifdef CONFIG_CACHE_L2_CACHE_SIZE
-#define DGX_DSI_SHOW_WEIGHT (CONFIG_CACHE_L2_CACHE_SIZE / 4)
+#define DGX_DSI_SHOW_WEIGHT CONFIG_CACHE_L2_CACHE_SIZE
 #else
-#define DGX_DSI_SHOW_WEIGHT (32 * 1024)
+#define DGX_DSI_SHOW_WEIGHT (128 * 1024)
 #endif
 
 /*
@@ -406,6 +410,13 @@ struct _dgx_dsi_bus_t {
 #endif
     /* the numbers the bus decides by: those of the board it was written on, until a program gives its own */
     dgx_dsi_tuning_t tuning;
+    /* the columns of the panel of the last rectangle filled narrower than a line of the cache; none: from UINT16_MAX to 0 */
+    uint16_t narrow_from;
+    uint16_t narrow_to;
+    /* how many rows of one column of the frame buffer the cache holds: all of it, or few when a row is a round number of bytes */
+    uint16_t column_rows;
+    /* with one frame buffer: the rows written in each band of the panel, see dgx_fb_area_count_rows() */
+    dgx_fb_area_rows_t *dirty_rows;
     /* counted since the start, for dgx_dsi_counters() */
     uint32_t batches;      /* batches of drawing that ended with something drawn */
     uint32_t scan_waits;   /* behind the scan: times a write waited for the scan */
@@ -1991,6 +2002,9 @@ static void dgx_dsi_video_drop(dgx_dsi_bus_t *bus)
     if (bus->panel) esp_lcd_panel_del(bus->panel);
     if (bus->refreshed) vSemaphoreDelete(bus->refreshed);
     if (bus->tiles.owed) dgx_fb_tiles_free(&bus->tiles);
+    dgx_fb_area_count_rows(&bus->area, NULL);
+    free(bus->dirty_rows);
+    bus->dirty_rows = NULL;
 #if DGX_DSI_DMA2D
     if (bus->late) dgx_dsi_late_free(bus);
     dgx_dsi_dma_free(bus);
@@ -2292,6 +2306,8 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
     }
     bus->frames             = two ? 2 : 1;
     bus->after_scan         = after_scan;
+    bus->narrow_from        = UINT16_MAX;
+    bus->narrow_to          = 0;
     bus->tuning.width       = video->width;
     bus->tuning.height      = video->height;
     bus->tuning.pixel_bytes = (uint8_t)(color_bits / 8u);
@@ -2378,6 +2394,26 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
     dgx_fb_flip_init(&bus->flip, &dgx_dsi_flip_display, bus, two ? 1 : 0, false, bus->tuning.guard_us);
 #endif
     dgx_fb_area_init(&bus->area, bus->frame[bus->flip.drawn], video->width, video->height, color_bits / 8u, swap_rb);
+    /*
+     * With one frame buffer what is drawn is brought out of the cache as the
+     * cache fills, see dgx_dsi_written(). How full it is the writes are
+     * counted for, and the rows of a figure on a screen turned on the panel
+     * by the lines they take: they lie in the lines of the rows before them,
+     * and fill the cache a twentieth as fast as their pixels counted one by
+     * one tell.
+     */
+    /*
+     * The pixels of a column of the frame buffer lie a row apart, and fall
+     * into as many sets of the cache as the length of a row leaves them:
+     * a row of 2048 bytes, a panel 1024 pixels wide at 16 bits, leaves 64
+     * lines of a cache of 128 KB for a column, a row of 1600 bytes all 2048.
+     */
+    const uint32_t row_bytes = (uint32_t)video->width * (color_bits / 8u), power = row_bytes & (0u - row_bytes);
+    const uint32_t held      = (uint32_t)DGX_DSI_SHOW_WEIGHT / (power > DGX_DSI_CACHE_LINE ? power : DGX_DSI_CACHE_LINE);
+    bus->column_rows         = (uint16_t)(held > UINT16_MAX ? UINT16_MAX : held);
+    const size_t rows_size = two ? 0 : dgx_fb_area_rows_size(&bus->area);
+    if (rows_size) bus->dirty_rows = (dgx_fb_area_rows_t *)heap_caps_malloc(rows_size, MALLOC_CAP_INTERNAL);
+    dgx_fb_area_count_rows(&bus->area, bus->dirty_rows);
     return true;
 }
 
@@ -3632,9 +3668,9 @@ static inline dgx_dsi_bus_t *dgx_dsi_bus_of(dgx_screen_t *scr)
     return (dgx_dsi_bus_t *)((dgx_screen_with_bus_t *)scr)->bus;
 }
 
-static void dgx_dsi_scr_set_pixel(dgx_screen_t *scr, int x, int y, uint32_t color)
+/* a pixel inside the clip the long way: with two frame buffers, or into a frame buffer that is not plain 16 bits */
+static __attribute__((noinline)) void dgx_dsi_set_pixel_any(dgx_screen_t *scr, int x, int y, uint32_t color)
 {
-    if (!dgx_clip_has(scr, x, y)) return;
     dgx_dsi_bus_t *bus = dgx_dsi_bus_of(scr);
     if (bus->frames == 2) {
         uint16_t px = (uint16_t)x, py = (uint16_t)y;
@@ -3646,6 +3682,37 @@ static void dgx_dsi_scr_set_pixel(dgx_screen_t *scr, int x, int y, uint32_t colo
     }
     dgx_fb_area_set_pixel(&bus->area, (uint16_t)x, (uint16_t)y, color);
     dgx_dsi_written(bus);
+    dgx_screen_touch_inside(scr, x, x, y, y);
+}
+
+/* a pixel has filled the cache: what was written is brought out, then the screen is told of the pixel */
+static __attribute__((noinline)) void dgx_dsi_pixel_shown(dgx_screen_t *scr, int x, int y)
+{
+    dgx_dsi_written(dgx_dsi_bus_of(scr));
+    dgx_screen_touch_inside(scr, x, x, y, y);
+}
+
+static void dgx_dsi_scr_set_pixel(dgx_screen_t *scr, int x, int y, uint32_t color)
+{
+    if (!dgx_clip_has(scr, x, y)) return;
+    dgx_dsi_bus_t *bus = dgx_dsi_bus_of(scr);
+    /*
+     * One frame buffer of 16 bits as the panel takes them is the usual one,
+     * and its pixel is set here in place. Whatever else there is to do is
+     * called last of all, so that this function keeps no registers over a
+     * call: with the two frame buffers handled here it saved eleven and
+     * restored them for every pixel, and a pixel went through three more
+     * functions of the frame buffer.
+     */
+    if (bus->frames != 1 || !bus->area.plain_16) {
+        dgx_dsi_set_pixel_any(scr, x, y, color);
+        return;
+    }
+    dgx_fb_area_set_pixel_16(&bus->area, (uint32_t)x, (uint32_t)y, color);
+    if (bus->area.dirty_weight > DGX_DSI_SHOW_WEIGHT) {
+        dgx_dsi_pixel_shown(scr, x, y);
+        return;
+    }
     dgx_screen_touch_inside(scr, x, x, y, y);
 }
 
@@ -3704,9 +3771,38 @@ static void dgx_dsi_scr_fill_rectangle(dgx_screen_t *scr, int x, int y, int w, i
      * panel, its width when the axes are swapped, and its bytes.
      */
     if (w + h >= bus->tuning.fill_sum && bus->filler) {
-        const uint32_t panel_rows = bus->area.swap_xy ? w : h;
+        const uint32_t panel_rows = bus->area.swap_xy ? w : h, panel_columns = bus->area.swap_xy ? h : w;
         const uint32_t bytes      = (uint32_t)w * h * bus->area.pixel_bytes;
-        if (panel_rows + bytes / bus->tuning.fill_div >= bus->tuning.fill_from && dgx_dsi_ppa_fill_screen(bus, x, y, w, h, color)) {
+        /*
+         * A rectangle narrower on the panel than a line of the cache, as a
+         * row of a figure is on a screen turned on the panel, costs the
+         * accelerator as much as a large one. Next to the one filled before,
+         * as the rows of a figure follow each other, it falls into lines of
+         * the cache the processor holds already, and the processor fills it
+         * faster. How wide it is on the panel its size tells; where it lies
+         * there is asked only of a narrow one, so that the rows of a figure
+         * on a screen that is not turned do not pay for the question.
+         *
+         * That holds while the cache holds the rows of a column. A narrow
+         * rectangle of more rows than that finds none of its lines there:
+         * each of its pixels loads a line and has another written out, a
+         * microsecond a pixel, and the accelerator is the faster from the
+         * first such row on, whatever the size.
+         */
+        bool next = false, too_long = false;
+        if (panel_columns * bus->area.pixel_bytes < DGX_DSI_CACHE_LINE && panel_rows <= bus->column_rows) {
+            uint16_t x0, y0, x1, y1;
+            dgx_fb_area_to_panel(&bus->area, x, x + w - 1, y, y + h - 1, &x0, &y0, &x1, &y1);
+            next             = x0 <= bus->narrow_to + 1u && x1 + 1u >= bus->narrow_from;
+            bus->narrow_from = x0;
+            bus->narrow_to   = x1;
+        } else {
+            too_long         = panel_columns * bus->area.pixel_bytes < DGX_DSI_CACHE_LINE;
+            bus->narrow_from = UINT16_MAX;
+            bus->narrow_to   = 0;
+        }
+        if (!next && (too_long || panel_rows + bytes / bus->tuning.fill_div >= bus->tuning.fill_from) &&
+            dgx_dsi_ppa_fill_screen(bus, x, y, w, h, color)) {
             bus->rows_written = true;
             dgx_screen_touch_inside(scr, x, x + w - 1, y, y + h - 1);
             return;

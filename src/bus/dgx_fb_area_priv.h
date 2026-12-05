@@ -36,13 +36,29 @@ typedef struct _dgx_fb_area_t {
     bool     mirror_x;    /* the columns of the panel are counted from the right */
     bool     mirror_y;    /* the rows of the panel are counted from the bottom */
     bool     swap_xy;     /* x of the screen runs along the rows of the panel */
+    /*
+     * Where the pixel (x, y) of the screen lies: fb + at_0 + x * at_x + y * at_y.
+     * Worked out once, when the orientation is set, for every pixel set alone.
+     */
+    int32_t  at_0, at_x, at_y;
+    uint8_t  pixel_weight; /* what a pixel set alone adds to dirty_weight */
+    bool     plain_16;     /* two bytes a pixel, the low one first, red and blue as they are given: a color is stored as it comes */
     /* the window in screen coordinates, both ends included, and the next pixel in it */
     uint16_t left, right, top, bottom;
     uint16_t x, y;
-    /* bytes of the frame buffer written since the range was last taken; none when dirty_to <= dirty_from */
+    /* bytes of the frame buffer written since the range was last taken; none when dirty_to <= dirty_from: UINT32_MAX and 0 */
     uint32_t dirty_from, dirty_to;
     /* about how many bytes of a cache that works by lines of 64 bytes what was written since then takes */
     uint32_t dirty_weight;
+    /*
+     * The rows of the panel a narrow rectangle was last written in, for each
+     * band of the panel, a band being the bytes of a row that share a line of
+     * the cache: see dgx_fb_area_count_rows(). And whether any band has rows
+     * since the range was last taken.
+     */
+    struct _dgx_fb_area_rows_t *dirty_rows;
+    uint16_t dirty_bands;
+    bool     dirty_counted;
     uint8_t  command;     /* the command the data that follows belongs to, 0 when it is not one of the window */
 } dgx_fb_area_t;
 
@@ -77,6 +93,7 @@ void dgx_fb_area_init(dgx_fb_area_t *area, uint8_t *fb, uint16_t fb_width, uint1
 static inline void dgx_fb_area_high_first(dgx_fb_area_t *area, bool high_first)
 {
     area->high_first = high_first && area->pixel_bytes == 2;
+    area->plain_16   = area->pixel_bytes == 2 && !area->swap_rb && !area->high_first;
 }
 /** @brief Set how the screen lies on the panel; the window becomes the whole screen. */
 void dgx_fb_area_orientation(dgx_fb_area_t *area, bool mirror_x, bool mirror_y, bool swap_xy);
@@ -109,6 +126,36 @@ void dgx_fb_area_write(dgx_fb_area_t *area, const uint8_t *data, uint32_t pixels
 
 /** @brief Set one pixel; the color is as DGX passes colors, red in the high bits. */
 void dgx_fb_area_set_pixel(dgx_fb_area_t *area, uint16_t x, uint16_t y, uint32_t color);
+
+/** @brief Where the pixel (x, y) of the screen lies in the frame buffer. */
+static inline uint8_t *dgx_fb_area_pixel(const dgx_fb_area_t *area, uint32_t x, uint32_t y)
+{
+    return area->fb + (uint32_t)(area->at_0 + (int32_t)x * area->at_x + (int32_t)y * area->at_y);
+}
+
+/** @brief A pixel was written at `to`: the range written and its weight take it in. */
+static inline void dgx_fb_area_touch_pixel(dgx_fb_area_t *area, const uint8_t *to)
+{
+    const uint32_t from = (uint32_t)(to - area->fb), end = from + area->pixel_bytes;
+    if (from < area->dirty_from) area->dirty_from = from;
+    if (end > area->dirty_to) area->dirty_to = end;
+    area->dirty_weight += area->pixel_weight;
+}
+
+/**
+ * @brief Set one pixel of a frame buffer that is `plain_16`, with nothing called.
+ *
+ * What dgx_fb_area_set_pixel() does for such a frame buffer, in place: the
+ * screen function of a bus that sets a pixel with it calls nothing on its
+ * way, and so keeps no registers for it.
+ */
+static inline void dgx_fb_area_set_pixel_16(dgx_fb_area_t *area, uint32_t x, uint32_t y, uint32_t color)
+{
+    uint8_t *to = dgx_fb_area_pixel(area, x, y);
+    to[0]       = (uint8_t)color;
+    to[1]       = (uint8_t)(color >> 8);
+    dgx_fb_area_touch_pixel(area, to);
+}
 
 /** @brief Read one pixel. */
 uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y);
@@ -234,6 +281,42 @@ bool dgx_fb_area_data(dgx_fb_area_t *area, const uint8_t *data, uint32_t bytes);
  * @return false when nothing was written.
  */
 bool dgx_fb_area_take_dirty(dgx_fb_area_t *area, uint32_t *from, uint32_t *length);
+
+/** @brief Rows of the panel written in one band of it: from `from` up to `to`, `to` not included; none when from >= to. */
+typedef struct _dgx_fb_area_rows_t {
+    uint16_t from, to;
+} dgx_fb_area_rows_t;
+
+/**
+ * @brief Bytes of memory dgx_fb_area_count_rows() needs for this frame buffer, 0 when it cannot count it.
+ *
+ * It counts a frame buffer that starts at a line of the cache and whose rows
+ * are a whole number of lines long: then the same bytes of every row share a
+ * line with the same neighbours, and a row of the panel divides into bands
+ * of a line each.
+ */
+size_t dgx_fb_area_rows_size(const dgx_fb_area_t *area);
+
+/**
+ * @brief Count the rows of a figure on a screen turned on its panel by the lines of the cache they take.
+ *
+ * dirty_weight takes every pixel that lies a line or more from the one
+ * before it for a line of the cache of its own. A row of a figure on a
+ * turned screen is a strip of the panel a pixel wide, such pixels all, and
+ * the 31 rows next to it lie in the same lines: the weight runs up some
+ * twenty times faster than the cache fills. With this memory a rectangle
+ * narrower than a line and a few rows long or longer is counted by the rows
+ * of its band that the band did not have: the band keeps the rows of the
+ * strips that followed one another without a gap, and a strip apart from
+ * them is counted whole and begins the band anew. A pixel set alone and the
+ * short runs of a slanted line are counted as without the memory: this count
+ * would cost each of them more than it spares.
+ *
+ * @param area Area with its frame buffer set.
+ * @param rows dgx_fb_area_rows_size() bytes, kept by the caller for as long
+ *             as the area counts so; NULL to count as without it.
+ */
+void dgx_fb_area_count_rows(dgx_fb_area_t *area, dgx_fb_area_rows_t *rows);
 
 #ifdef __cplusplus
 // @formatter:off

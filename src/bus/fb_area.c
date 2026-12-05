@@ -12,6 +12,23 @@
 #include "../vscreen/dgx_overlay_priv.h"
 
 #define DGX_FB_AREA_CACHE_LINE 64u
+/*
+ * A rectangle narrower than a line of the cache is counted by the rows of
+ * its band from this many rows of the panel on. Shorter ones are the runs of
+ * a slanted line and the rows of a small figure, a great many of a few
+ * pixels each: counting them so costs each more than it spares.
+ */
+#ifndef DGX_FB_AREA_COUNT_ROWS
+#define DGX_FB_AREA_COUNT_ROWS 32u
+#endif
+/* rows of a filled rectangle narrower than this are stored pixel by pixel, wider ones copied from the row above */
+#ifndef DGX_FB_AREA_FILL_COPY
+#define DGX_FB_AREA_FILL_COPY 16u
+#endif
+/* columns of the panel made together from rows of a picture turned on it */
+#ifndef DGX_FB_AREA_TILE
+#define DGX_FB_AREA_TILE 32u
+#endif
 
 void dgx_fb_area_init(dgx_fb_area_t *area, uint8_t *fb, uint16_t fb_width, uint16_t fb_height, uint8_t pixel_bytes, bool swap_rb)
 {
@@ -21,8 +38,13 @@ void dgx_fb_area_init(dgx_fb_area_t *area, uint8_t *fb, uint16_t fb_width, uint1
     area->pixel_bytes = pixel_bytes;
     area->swap_rb     = swap_rb;
     area->high_first  = false;
-    area->dirty_from = area->dirty_to = 0;
+    area->plain_16    = pixel_bytes == 2 && !swap_rb;
+    area->dirty_from  = UINT32_MAX;
+    area->dirty_to    = 0;
     area->dirty_weight               = 0;
+    area->dirty_rows                 = NULL;
+    area->dirty_bands                = 0;
+    area->dirty_counted              = false;
     area->command                    = 0;
     dgx_fb_area_orientation(area, false, false, false);
 }
@@ -32,6 +54,14 @@ void dgx_fb_area_orientation(dgx_fb_area_t *area, bool mirror_x, bool mirror_y, 
     area->mirror_x = mirror_x;
     area->mirror_y = mirror_y;
     area->swap_xy  = swap_xy;
+    /* a step along a row of the panel and from a row of it to the next, as the mirrors turn them, and the pixel all starts from */
+    const int32_t bytes = area->pixel_bytes, pitch = (int32_t)area->fb_width * bytes;
+    const int32_t along = mirror_x ? -bytes : bytes, down = mirror_y ? -pitch : pitch;
+    area->at_0 = (mirror_y ? (int32_t)(area->fb_height - 1) * pitch : 0) + (mirror_x ? (int32_t)(area->fb_width - 1) * bytes : 0);
+    area->at_x = swap_xy ? down : along;
+    area->at_y = swap_xy ? along : down;
+    /* pixels of a row that follow one another share lines of a cache, pixels a row of the panel apart take a line each */
+    area->pixel_weight = (uint8_t)(swap_xy && pitch >= (int32_t)DGX_FB_AREA_CACHE_LINE ? DGX_FB_AREA_CACHE_LINE : DGX_FB_AREA_CACHE_LINE + (uint32_t)bytes);
     area->left = area->top = 0;
     area->right  = dgx_fb_area_width(area) - 1;
     area->bottom = dgx_fb_area_height(area) - 1;
@@ -68,19 +98,8 @@ void dgx_fb_area_set_rows(dgx_fb_area_t *area, uint16_t from, uint16_t to)
 /* Where the pixel (x, y) of the screen lies in the frame buffer and how many bytes further the next one of its row */
 static uint8_t *dgx_fb_area_at(const dgx_fb_area_t *area, uint32_t x, uint32_t y, ptrdiff_t *step)
 {
-    uint32_t  px = area->swap_xy ? y : x;
-    uint32_t  py = area->swap_xy ? x : y;
-    ptrdiff_t along;
-    if (area->swap_xy) {
-        along = (ptrdiff_t)area->fb_width * area->pixel_bytes;
-        if (area->mirror_y) along = -along;
-    } else {
-        along = area->mirror_x ? -(ptrdiff_t)area->pixel_bytes : (ptrdiff_t)area->pixel_bytes;
-    }
-    if (area->mirror_x) px = area->fb_width - 1u - px;
-    if (area->mirror_y) py = area->fb_height - 1u - py;
-    *step = along;
-    return area->fb + (py * area->fb_width + px) * area->pixel_bytes;
+    *step = area->at_x;
+    return dgx_fb_area_pixel(area, x, y);
 }
 
 /*
@@ -107,19 +126,60 @@ static void dgx_fb_area_touch(dgx_fb_area_t *area, const uint8_t *first, ptrdiff
     const uint8_t *last = first + step * (ptrdiff_t)(count - 1u);
     uint32_t       from = (uint32_t)((step < 0 ? last : first) - area->fb);
     uint32_t       to   = (uint32_t)((step < 0 ? first : last) - area->fb) + area->pixel_bytes;
-    if (area->dirty_to <= area->dirty_from) {
-        area->dirty_from = from;
-        area->dirty_to   = to;
-    } else {
-        if (from < area->dirty_from) area->dirty_from = from;
-        if (to > area->dirty_to) area->dirty_to = to;
-    }
+    if (from < area->dirty_from) area->dirty_from = from;
+    if (to > area->dirty_to) area->dirty_to = to;
     /* pixels that follow one another share lines of a cache, pixels a row apart take a line each */
     uint32_t apart = (uint32_t)(step < 0 ? -step : step);
     area->dirty_weight += apart >= DGX_FB_AREA_CACHE_LINE ? count * DGX_FB_AREA_CACHE_LINE : DGX_FB_AREA_CACHE_LINE + count * apart;
 }
 
-/* RGB565 with red and blue exchanged */
+/*
+ * The rows of the panel from `y` on, `rows` of them, are written in a band:
+ * how many of them the band did not have. A band keeps the rows of what
+ * followed one another without a gap; rows apart from them are all new, and
+ * the band begins anew with them, what it had forgotten.
+ */
+static inline uint32_t dgx_fb_area_rows_add(dgx_fb_area_rows_t *band, uint32_t y, uint32_t rows)
+{
+    const uint32_t from = band->from, to = band->to, end = y + rows;
+    if (from >= to || y > to || end < from) {
+        band->from = (uint16_t)y, band->to = (uint16_t)end;
+        return rows;
+    }
+    uint32_t more = 0;
+    if (y < from) more = from - y, band->from = (uint16_t)y;
+    if (end > to) more += end - to, band->to = (uint16_t)end;
+    return more;
+}
+
+/*
+ * `columns` columns of the panel from `x` on in `rows` of its rows from `y`
+ * on are about to be written, fewer bytes a row than a line of the cache
+ * has, and to be counted in dirty_weight as `counted`: they take the rows
+ * new to the one band or the two they lie in, a line each, and dirty_weight
+ * is put that much behind, so that with `counted` added it has those. Not
+ * inline: a fill comes here for a few of its rectangles, and would keep more
+ * in registers for all of them.
+ */
+static __attribute__((noinline)) void dgx_fb_area_count(dgx_fb_area_t *area, uint32_t x, uint32_t y, uint32_t columns, uint32_t rows, uint32_t counted)
+{
+    const uint32_t bytes = area->pixel_bytes, band = x * bytes / DGX_FB_AREA_CACHE_LINE, last = ((x + columns) * bytes - 1u) / DGX_FB_AREA_CACHE_LINE;
+    uint32_t       more  = dgx_fb_area_rows_add(&area->dirty_rows[band], y, rows);
+    if (last != band) more += dgx_fb_area_rows_add(&area->dirty_rows[last], y, rows);
+    area->dirty_weight += more * DGX_FB_AREA_CACHE_LINE - counted;
+    area->dirty_counted = true;
+}
+
+/* `rows` rows of `row_bytes` each, `pitch` apart, from `first` on: as many calls of dgx_fb_area_touch() for one row each */
+static inline void dgx_fb_area_touch_rows(dgx_fb_area_t *area, const uint8_t *first, size_t pitch, uint32_t row_bytes, uint32_t rows)
+{
+    const uint32_t from = (uint32_t)(first - area->fb), to = from + (uint32_t)((rows - 1u) * pitch) + row_bytes;
+    if (from < area->dirty_from) area->dirty_from = from;
+    if (to > area->dirty_to) area->dirty_to = to;
+    area->dirty_weight += rows * (DGX_FB_AREA_CACHE_LINE + row_bytes);
+}
+
+
 static inline uint16_t dgx_fb_area_swap_565(uint16_t color)
 {
     return (uint16_t)((color & 0x07e0u) | (color >> 11) | ((color & 0x1fu) << 11));
@@ -312,10 +372,9 @@ static void dgx_fb_area_stored(const dgx_fb_area_t *area, uint32_t color, uint8_
 
 void dgx_fb_area_set_pixel(dgx_fb_area_t *area, uint16_t x, uint16_t y, uint32_t color)
 {
-    ptrdiff_t step;
-    uint8_t  *to = dgx_fb_area_at(area, x, y, &step);
+    uint8_t *to = dgx_fb_area_pixel(area, x, y);
     dgx_fb_area_stored(area, color, to);
-    dgx_fb_area_touch(area, to, step, 1);
+    dgx_fb_area_touch_pixel(area, to);
 }
 
 uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y)
@@ -333,42 +392,64 @@ uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y
 
 void dgx_fb_area_fill(dgx_fb_area_t *area, uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint32_t color)
 {
+    /*
+     * One color everywhere: the rectangle is filled as it lies on the panel,
+     * row after row of the frame buffer, whatever the orientation. A row of
+     * a turned screen would be a column of the frame buffer, every pixel of
+     * it a line of the cache of its own.
+     */
+    /* its first column and row on the panel and how many of each: dgx_fb_area_to_panel() here in place, as every row of a figure comes by */
+    uint32_t x0 = x, y0 = y, columns = width, rows = height;
+    if (area->swap_xy) x0 = y, y0 = x, columns = height, rows = width;
+    if (area->mirror_x) x0 = area->fb_width - x0 - columns;
+    if (area->mirror_y) y0 = area->fb_height - y0 - rows;
+    const uint32_t bytes = area->pixel_bytes;
+    const size_t   row_bytes = (size_t)columns * bytes;
+    /*
+     * Narrower than a line of the cache and long: a row of a figure on a
+     * turned screen, which lies in the lines of the row before it, counted by
+     * the rows of its band it adds. First of all, before anything is worked
+     * out that would have to be kept over the call.
+     */
+    if (rows >= DGX_FB_AREA_COUNT_ROWS && row_bytes < DGX_FB_AREA_CACHE_LINE && area->dirty_rows) {
+        dgx_fb_area_count(area, x0, y0, columns, rows, rows * (DGX_FB_AREA_CACHE_LINE + (uint32_t)row_bytes));
+    }
     uint8_t stored[3];
-    uint8_t bytes = area->pixel_bytes;
     dgx_fb_area_stored(area, color, stored);
     /* the bytes in locals: every store into the frame buffer would have the compiler read `stored` again */
     const uint8_t  s0 = stored[0], s1 = stored[1], s2 = stored[2];
     const uint16_t pixel = (uint16_t)(s0 | s1 << 8);
-    const uint8_t *above = NULL; /* a row of the rectangle already filled that lies as one piece of memory, from its lowest address */
-    for (uint32_t row = y; row < (uint32_t)y + height; ++row) {
-        ptrdiff_t step;
-        uint8_t  *to = dgx_fb_area_at(area, x, row, &step);
-        dgx_fb_area_touch(area, to, step, width);
-        /* a row of the frame buffer, mirrored or not, is one piece of memory; its lowest address */
-        const bool along = step == bytes || step == -(ptrdiff_t)bytes;
-        uint8_t   *first = step > 0 ? to : to - (size_t)(width - 1u) * bytes;
-        if (along && above) {
-            memcpy(first, above, (size_t)width * bytes);
-            continue;
+    const size_t   pitch = (size_t)area->fb_width * bytes;
+    uint8_t       *first = area->fb + (size_t)y0 * pitch + (size_t)x0 * bytes;
+    dgx_fb_area_touch_rows(area, first, pitch, (uint32_t)row_bytes, rows);
+    uint8_t *to = first;
+    if (columns < DGX_FB_AREA_FILL_COPY) {
+        /* a few pixels a row, the narrow strip a row of a turned screen is: stored where they are */
+        for (uint32_t r = 0; r < rows; ++r, to += pitch) {
+            if (bytes == 2) {
+                uint16_t *p = (uint16_t *)(void *)to;
+                for (uint32_t i = 0; i < columns; ++i) p[i] = pixel;
+            } else {
+                uint8_t *lp = to;
+                for (uint32_t i = 0; i < columns; ++i, lp += 3) lp[0] = s0, lp[1] = s1, lp[2] = s2;
+            }
         }
-        if (along && bytes == 2) {
-            /* a halfword a pixel, two pixels a word from a boundary of a word on */
-            uint16_t *p = (uint16_t *)first;
-            uint32_t  n = width;
-            if (((uintptr_t)p & 2u) && n) *p++ = pixel, --n;
-            uint32_t      *w    = (uint32_t *)p;
-            const uint32_t both = pixel | (uint32_t)pixel << 16;
-            for (; n >= 2; n -= 2) *w++ = both;
-            if (n) *(uint16_t *)w = pixel;
-        } else if (bytes == 2) {
-            uint8_t *lp = to;
-            for (uint32_t i = 0; i < width; ++i, lp += step) lp[0] = s0, lp[1] = s1;
-        } else {
-            uint8_t *lp = to;
-            for (uint32_t i = 0; i < width; ++i, lp += step) lp[0] = s0, lp[1] = s1, lp[2] = s2;
-        }
-        if (along) above = first;
+        return;
     }
+    if (bytes == 2) {
+        /* a halfword a pixel, two pixels a word from a boundary of a word on */
+        uint16_t *p = (uint16_t *)(void *)to;
+        uint32_t  n = columns;
+        if ((uintptr_t)p & 2u) *p++ = pixel, --n;
+        uint32_t      *w    = (uint32_t *)(void *)p;
+        const uint32_t both = pixel | (uint32_t)pixel << 16;
+        for (; n >= 2; n -= 2) *w++ = both;
+        if (n) *(uint16_t *)(void *)w = pixel;
+    } else {
+        for (uint32_t i = 0; i < columns; ++i) to[3 * i] = s0, to[3 * i + 1] = s1, to[3 * i + 2] = s2;
+    }
+    /* the other rows copied from the one above */
+    for (uint32_t r = 1; r < rows; ++r, to += pitch) memcpy(to + pitch, to, row_bytes);
 }
 
 void dgx_fb_area_to_panel(const dgx_fb_area_t *area, int left, int right, int top, int bottom, uint16_t *x0, uint16_t *y0, uint16_t *x1,
@@ -540,31 +621,35 @@ void dgx_fb_area_indexed_rows(const dgx_fb_area_t *area, uint8_t *to, uint16_t l
     const uint32_t  pitch      = picture->pitch;
     const uint16_t *lut        = picture->lut;
     uint32_t        line_last  = UINT32_MAX;
-    if (picture->bytes == 2 && runs.along_y) {
+    if (runs.along_y) {
         /*
          * A row of the panel runs down a column of the picture, a row of the
          * picture apart each pixel: read so, every pixel of a large picture
          * is a line of the cache of its own, seven times as slow on the
-         * ESP32-P4. The rows are made 32 columns of the panel at a time
-         * instead: 32 rows of the picture, each read along itself as the rows
-         * of the panel go down, its line of the cache read again by the next.
+         * ESP32-P4. The rows are made DGX_FB_AREA_TILE columns of the panel
+         * at a time instead: as many rows of the picture, each read along
+         * itself as the rows of the panel go down, its line of the cache read
+         * again by the next.
          */
-        enum { DGX_FB_AREA_TILE = 32 };
         const uint8_t *from[DGX_FB_AREA_TILE];
+        const uint32_t bytes = picture->bytes == 2 ? 2u : 1u;
         for (uint32_t i0 = 0; i0 < columns; i0 += DGX_FB_AREA_TILE) {
             const uint32_t k = columns - i0 < DGX_FB_AREA_TILE ? columns - i0 : DGX_FB_AREA_TILE;
             for (uint32_t i = 0; i < k; ++i) from[i] = picture->pixels + (size_t)((uint32_t)(runs.runs_at + (int32_t)(i0 + i) * dir) / scale) * pitch;
             uint16_t *out     = row + i0;
             size_t    at_last = SIZE_MAX;
             for (uint32_t r = 0; r < rows; ++r, out += columns) {
-                const size_t at = 2u * ((uint32_t)(runs.line_at + (int32_t)(first + r) * runs.across) / scale);
+                const size_t at = bytes * ((uint32_t)(runs.line_at + (int32_t)(first + r) * runs.across) / scale);
                 if (at == at_last) {
                     /* the same column of the picture again: the row above */
                     memcpy(out, out - columns, k * 2u);
                     continue;
                 }
                 at_last = at;
-                for (uint32_t i = 0; i < k; ++i) out[i] = (uint16_t)(from[i][at] << 8 | from[i][at + 1]);
+                if (bytes == 2)
+                    for (uint32_t i = 0; i < k; ++i) out[i] = (uint16_t)(from[i][at] << 8 | from[i][at + 1]);
+                else
+                    for (uint32_t i = 0; i < k; ++i) out[i] = lut[from[i][at]];
             }
         }
         return;
@@ -598,7 +683,7 @@ void dgx_fb_area_indexed_rows(const dgx_fb_area_t *area, uint8_t *to, uint16_t l
         }
         return;
     }
-    const ptrdiff_t step = runs.along_y ? dir * (ptrdiff_t)pitch : dir;
+    const ptrdiff_t step = dir;
     for (uint32_t r = 0; r < rows; ++r, row += columns) {
         const uint32_t line_index = (uint32_t)(runs.line_at + (int32_t)(first + r) * runs.across) / scale;
         if (line_index == line_last) {
@@ -607,13 +692,11 @@ void dgx_fb_area_indexed_rows(const dgx_fb_area_t *area, uint8_t *to, uint16_t l
             continue;
         }
         line_last            = line_index;
-        const uint8_t *index = picture->pixels + (runs.along_y ? line_index + (size_t)runs_index * pitch : (size_t)line_index * pitch + runs_index);
+        const uint8_t *index = picture->pixels + (size_t)line_index * pitch + runs_index;
         if (scale == 1 && step == 1) {
             /*
              * Every index a pixel, the indices side by side: four at a time, so
-             * that the loads of one pixel do not wait for those of another. Down
-             * a column of the picture, a line of the cache apart each, that only
-             * costs more.
+             * that the loads of one pixel do not wait for those of another.
              */
             uint32_t i = 0;
             for (; i + 4u <= columns; i += 4u, index += 4) {
@@ -769,7 +852,29 @@ bool dgx_fb_area_take_dirty(dgx_fb_area_t *area, uint32_t *from, uint32_t *lengt
     bool dirty = area->dirty_to > area->dirty_from;
     *from      = dirty ? area->dirty_from : 0;
     *length    = dirty ? area->dirty_to - area->dirty_from : 0;
-    area->dirty_from = area->dirty_to = 0;
-    area->dirty_weight               = 0;
+    if (area->dirty_counted) {
+        memset(area->dirty_rows, 0, (size_t)area->dirty_bands * sizeof(dgx_fb_area_rows_t));
+        area->dirty_counted = false;
+    }
+    area->dirty_from   = UINT32_MAX;
+    area->dirty_to     = 0;
+    area->dirty_weight = 0;
     return dirty;
+}
+
+size_t dgx_fb_area_rows_size(const dgx_fb_area_t *area)
+{
+    const size_t pitch = (size_t)area->fb_width * area->pixel_bytes;
+    if (!area->fb || (uintptr_t)area->fb % DGX_FB_AREA_CACHE_LINE || pitch % DGX_FB_AREA_CACHE_LINE) return 0;
+    return pitch / DGX_FB_AREA_CACHE_LINE * sizeof(dgx_fb_area_rows_t);
+}
+
+void dgx_fb_area_count_rows(dgx_fb_area_t *area, dgx_fb_area_rows_t *rows)
+{
+    const size_t size = dgx_fb_area_rows_size(area);
+    if (!size) rows = NULL;
+    if (rows) memset(rows, 0, size);
+    area->dirty_rows    = rows;
+    area->dirty_bands   = (uint16_t)(size / sizeof(dgx_fb_area_rows_t));
+    area->dirty_counted = false;
 }

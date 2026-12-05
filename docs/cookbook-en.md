@@ -31,6 +31,7 @@ PC, by [docs/images/cookbook.c](https://github.com/jef-sure/esp32-component-dgx/
   - [Two displays](#two-displays)
   - [When the picture looks wrong](#when-the-picture-looks-wrong)
   - [When the board restarts while drawing](#when-the-board-restarts-while-drawing)
+  - [When lines down a virtual screen are slow](#when-lines-down-a-virtual-screen-are-slow)
   - [A snapshot of the screen](#a-snapshot-of-the-screen)
 
 ## Text
@@ -618,6 +619,50 @@ bytes. Under Arduino, `setup()` and `loop()` run in a task whose stack is
 `CONFIG_ARDUINO_LOOP_STACK_SIZE`, 8 KB by default. The least stack a task has
 had left, in bytes, is what `uxTaskGetStackHighWaterMark(NULL)` returns, called
 in that task after it has drawn everything once.
+
+### When lines down a virtual screen are slow
+
+On an ESP32-P4 a virtual screen in PSRAM may draw what goes down its rows
+many times slower than a screen a few pixels wider does: lines down the
+screen, outlines, hatching. The length of a row in bytes decides it. When it
+is a multiple of 256, the pixels of a column fall into few places of the
+cache, and the cache holds only some rows of a column: 512 at rows of 1280
+bytes, 128 at 1024, 64 at 2048, with the second-level cache of 128 KB the
+chip has by default. In a screen of more rows a line down the screen costs
+about 1 us a pixel instead of 0.05. DGX says so in the log when it makes such
+a screen, and names a width without the trouble:
+
+```
+W (1040) DGX V-Screen: a screen of 1024x600 at 8 bits in PSRAM has rows of 1024 bytes: the cache holds 128 rows of a column, and a line down the screen costs about 1 us a pixel. Make it 1040 wide, clip it to 1024 and send that region: see docs/cookbook-en.md, "When lines down a virtual screen are slow"
+```
+
+The screen is made that wide, a clip keeps drawing out of the added columns,
+and the picture goes to the display as a region:
+
+```c
+/* a picture of 1024x600 at 8 bits in a screen 16 columns wider */
+dgx_screen_t *picture = dgx_vscreen_init(1040, 600, 8, DgxScreenRGB);
+dgx_screen_clip(picture, 0, 0, 1024, 600);
+/* ... drawing, as into a screen of 1024x600 ... */
+dgx_vscreen8_region_to_screen16(lcd, 0, 0, picture, 0, 0, 1024, 600, colors, 0);
+```
+
+A 16-bit screen goes by `dgx_vscreen_region_to_screen()` the same way.
+`picture->width` is 1040: code that places things by the width of the screen
+takes the width of the picture, and code that sets a clip of its own puts
+this one back afterwards, not `dgx_screen_unclip()`. The 16 columns take
+9.6 KB of PSRAM.
+
+On a JC8012P4A1C the lines along the axes of the PDQ graphics test over
+1024x600 at 8 bits take 125 ms in a screen 1024 wide and 11 ms in one 1040
+wide; over 1280x800, 199 ms at 1280 and 14 ms at 1288. The whole test in
+memory, on that board turned to 1280x800, takes 1.96 s instead of 2.71. The
+measurements are in [benchmarks-en.md](benchmarks-en.md#the-same-board-turned).
+
+The line comes on an ESP32-P4 only, where this was measured, and only for a
+screen that `dgx_vscreen_init()` has put in PSRAM. A program that keeps such
+a screen as it is turns the line off with
+`esp_log_level_set("DGX V-Screen", ESP_LOG_ERROR)`.
 
 ### A snapshot of the screen
 

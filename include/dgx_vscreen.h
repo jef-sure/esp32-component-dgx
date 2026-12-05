@@ -32,6 +32,13 @@ typedef struct _dgx_vscreen_t {
 
 /**
  * @brief Create a color RAM-backed virtual screen.
+ *
+ * On an ESP32-P4 a screen that lands in PSRAM is held against the cache of
+ * the chip: when the length of its rows keeps a column out of the cache, so
+ * that lines down the screen draw many times slower, a line in the log says
+ * so and names a width at which they do not. See docs/cookbook-en.md, "When
+ * lines down a virtual screen are slow".
+ *
  * @param width      Width in pixels.
  * @param height     Height in pixels.
  * @param color_bits Pixel depth in bits: 1, 4, 8, 12, 16, 18, 24 or 32.
