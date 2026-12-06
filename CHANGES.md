@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.12.19 - 2026-12-06
+
+Pictures of SVG files are made when the program is built, at a size given
+as that of a font: in points of the frame, in millimetres or as a share of
+the display, so that one drawing serves displays of any size, with soft
+edges.
 
 Added:
 
