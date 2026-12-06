@@ -9,6 +9,8 @@ divisible by 4 and at the three after it, and what DGX draws is compared with th
 - Every depth and kind: the values a virtual screen of the depth holds, the plane of opacity, the palette.
 - The colors: exact palettes, full and not, a refusal with the number of colors, REDUCE, DITHER, 1 bit with and
   without transparency, INK, ALPHA, BACKGROUND, ORIGIN, sets.
+- SVG: the sizes an SVG is drawn at, of its own, SCALE and SIZE in points, mm, px and % of the display, and its
+  refusals, without resvg; what resvg draws, where it is.
 - Needs: files of needs, their errors with the file and the line, the files build makes, dgx_assets.S assembled and
   linked on the host with every file at an address divisible by 4.
 
@@ -635,6 +637,133 @@ def test_jpeg():
         shutil.rmtree(work)
 
 
+# ---- SVG ----
+
+def drawn_by(fake):
+    """d._resvg replaced by fake for the time of a call, and put back"""
+    def wrap(call):
+        real = d._resvg
+        d._resvg = fake
+        try:
+            return call()
+        finally:
+            d._resvg = real
+    return wrap
+
+
+def test_svg():
+    """an SVG is drawn by resvg at its own size, at SCALE times it, or at SIZE, as a size of a font is reckoned; without
+    resvg it is refused with how to get it"""
+    square = b'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12" viewBox="0 0 24 12"><rect width="24" height="12" fill="#f00"/></svg>'
+    drawn = []
+
+    def fake(text, base):
+        # a PNG of the size the root of the text asks for, as resvg draws it
+        import re
+        root = re.search(r"<svg\b[^>]*>", text).group(0)
+        w, h = int(re.search(r' width="(\d+)"', root).group(1)), int(re.search(r' height="(\d+)"', root).group(1))
+        drawn.append((root, base))
+        return png(w, h, [(255, 0, 0, 255)] * (w * h))
+
+    def size_of(data, **words):
+        made = drawn_by(fake)(lambda: d.make([data], bits=24, **words))
+        return tuple(d.read_dgxi(made)["pictures"][0][:2])
+
+    cyd = d.board((320, 240), (57.6, 43.2))  # 5.56 pixels a millimetre
+    check(size_of(square) == (24, 12), "an SVG at its own size")
+    check(size_of(square, scale=2.5) == (60, 30), "an SVG at SCALE 2.5")
+    check(size_of(square, board=d.board(scale=3)) == (72, 36), "an SVG of its own size in points of the frame, times its scale")
+    check(size_of(square, size=(48, 0)) == (48, 24), "SIZE 48 0: the height as the width has it")
+    check(size_of(square, size=("0", "6px")) == (12, 6), "SIZE 0 6px")
+    check(size_of(square, size=("10pt", "10pt"), board=d.board(scale=2)) == (20, 20), "SIZE in points, times the scale of the frame")
+    check(size_of(square, size=("9mm", 0), board=cyd) == (50, 25), "SIZE in mm on the display")
+    check(size_of(square, size=("50%", "10%"), board=cyd) == (160, 24), "SIZE in % of the display")
+    check(size_of(square, size=("12.5px", "6.5px")) == (13, 7), "halves go up, as the sizes of fonts do")
+    check(size_of(square, board=d.board((1280, 800), scale="fit 320 200")) == (96, 48), "the scale of the frame of a rule, as the fonts have it")
+    mm = b'<?xml version="1.0"?>\n<!-- a comment --><!DOCTYPE svg [<!ENTITY a "b">]>\n<svg width="20mm" height=\'10mm\' xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>'
+    check(size_of(mm) == (76, 38), "an SVG of its own size in mm, at 96 pixels an inch where the display has no size")
+    check(size_of(mm, board=cyd) == (111, 56), "an SVG of its own size in mm, in millimetres of the display")
+    root = drawn[-1][0]
+    check('width="111" height="56"' in root and "20mm" not in root and 'viewBox="0 0 75.5906 37.7953"' in root,
+          "the root of an SVG without a viewBox is given its own units as one: %s" % root)
+    for words in ({}, {"scale": 2.5}, {"size": (48, 0)}, {"size": ("9mm", 0), "board": cyd}, {"size": ("50%", "10%"), "board": cyd},
+                  {"board": d.board((1280, 800), scale="fit 320 200")}):
+        check(d.measure(square, **words) == size_of(square, **words), "measure() is the size make() draws at: %s" % words)
+    refused(lambda: d.measure(png(2, 2, [(0, 0, 0, 255)] * 4)), ["not an SVG"])
+    refused(lambda: d.measure(square, size=("4mm", 0)), ["dgx_fonts_board"])
+    import gzip
+    check(size_of(gzip.compress(square), scale=2) == (48, 24), "an SVGZ")
+    check(size_of(b'\xef\xbb\xbf  <svg viewBox="0 0 8 4"/>') == (8, 4), "an SVG of a viewBox alone")
+    with tempfile.TemporaryDirectory(prefix="dgxi-") as work:
+        path = os.path.join(work, "a.svg")
+        open(path, "wb").write(square)
+        drawn_by(fake)(lambda: d.make([path]))
+        check(drawn[-1][1] == work, "the files an SVG refers to are taken from its directory")
+        code, out, err = tool("measure", path, "SIZE", "9mm", "0", "--pixels", "320", "240", "--mm", "57.6", "43.2")
+        check(code == 0 and out.strip() == "50x25", "measure on the command line: %r %s" % (out, err))
+        code, out, err = tool("measure", path, "BITS", "8")
+        check(code != 0 and "measure SVG" in err, "measure takes only SIZE or SCALE: %s" % err)
+
+    refused(lambda: drawn_by(fake)(lambda: d.make([png(2, 2, [(0, 0, 0, 255)] * 4)], size=(4, 4))), ["SIZE", "only an SVG"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], size=(0, 0))), ["SIZE 0 0"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], size=(4, 4), scale=2)), ["SIZE and SCALE"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], size=("4mm", 0))), ["4mm", "dgx_fonts_board(PIXELS w h MM w h)"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], size=("4%", 0))), ["4%", "dgx_fonts_board(PIXELS w h)"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], size=("4in", 0))), ["SIZE 4in", "pt, mm, px or %"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square], scale=100000)), ["2400000x1200000", "65535"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([b'<svg width="10"/>'])), ["no height and no viewBox"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([b'<svg width="1em" height="1em"/>'])), ["'1em'"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([b'<svg viewBox="0 0 0 4"/>'])), ["viewBox"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([b'<html><svg/></html>'])), ["not an SVG"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([b'<svg width="4" height="4"'])), ["does not end"])
+    refused(lambda: drawn_by(fake)(lambda: d.make([square.replace(b"<rect", "<rect id='\xe9'".encode("latin-1"))])), ["UTF-8"])
+    refused(lambda: d.make([square], size=("1mm", 0), board=d.board((320, 240), (57.6, 20))), ["do not agree"])
+
+    # without resvg: neither the module nor the program
+    had_module, had_which = sys.modules.get("resvg_py", False), shutil.which
+    sys.modules["resvg_py"] = None
+    shutil.which = lambda name: None
+    try:
+        refused(lambda: d.make([square]), ["resvg", "pip install resvg-py", "ESP-IDF", "PATH"])
+        check(d.measure(square) == (24, 12), "measure() without resvg")
+    finally:
+        shutil.which = had_which
+        if had_module is False:
+            del sys.modules["resvg_py"]
+        else:
+            sys.modules["resvg_py"] = had_module
+
+    # what resvg itself draws, where it is
+    try:
+        d._resvg(square.decode(), None)
+    except d.DgxiError as e:
+        print("note: %s; SVG pictures are not drawn" % e)
+        return
+    w, h, rgba = d.read_svg(square)
+    check((w, h) == (24, 12) and rgba == bytearray([255, 0, 0, 255] * (24 * 12)), "a red rectangle of resvg")
+    disc = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#fff"/></svg>'
+    w, h, rgba = d.read_svg(disc, size=d._check_size((40, 40), None, None))
+    soft = {rgba[o + 3] for o in range(0, len(rgba), 4)} - {0, 255}
+    check((w, h) == (40, 40) and len(soft) > 4, "the edge of a disc of resvg is soft: %d opacities between" % len(soft))
+    check(d.make([disc], bits=8, kind="mask", size=(40, 40)) == d.make([png(40, 40, [tuple(rgba[o:o + 4]) for o in range(0, len(rgba), 4)])],
+          bits=8, kind="mask"), "a mask of an SVG is that of the PNG of what resvg draws")
+    with tempfile.TemporaryDirectory(prefix="dgxi-") as work:
+        open(os.path.join(work, "disc.svg"), "wb").write(disc)
+        open(os.path.join(work, "n.txt"), "w").write("dot SVG disc.svg SIZE 4mm 0 BITS 8 MASK\n")
+        code, _, err = tool("check", os.path.join(work, "n.txt"))
+        check(code != 0 and "dgx_fonts_board" in err and "n.txt:1" in err, "a need of an SVG in mm without the display: %s" % err)
+        board = ["--pixels", "320", "240", "--mm", "57.6", "43.2", "--scale", "fit", "160", "120"]
+        code, _, err = tool("build", os.path.join(work, "n.txt"), os.path.join(work, "out"), *board)
+        made = open(os.path.join(work, "out", "dot.dgxi"), "rb").read() if code == 0 else b""
+        check(code == 0 and d.read_dgxi(made)["pictures"][0][:2] == (22, 22), "a need of an SVG 4 mm wide: %s" % err)
+        open(os.path.join(work, "n.txt"), "w").write("dot SVG disc.svg SCALE 2\nring PNG disc.svg SIZE 4 4\nbad SVG disc.svg PNG disc.svg\n")
+        code, _, err = tool("check", os.path.join(work, "n.txt"))
+        check(code != 0 and "n.txt:2" in err and "only an SVG" in err, "SIZE of PNG pictures is refused: %s" % err)
+        open(os.path.join(work, "n.txt"), "w").write("bad SVG disc.svg PNG disc.svg\n")
+        code, _, err = tool("check", os.path.join(work, "n.txt"))
+        check(code != 0 and "one kind" in err, "PNG and SVG in one set are refused: %s" % err)
+
+
 # ---- needs ----
 
 def tool(*args, cwd=None):
@@ -722,8 +851,8 @@ def test_needs():
         mistakes = [
             ("wifi PNG art/on.png BITS 2\n", ":1:", "BITS 2"),
             ("\n\nwifi PNG art/none.png\n", ":3:", "none.png does not exist"),
-            ("wifi PNG art/on.png SIZE 3\n", ":1:", "not a word of a need: 'SIZE'"),
-            ("wifi PNG art/on.png BITS 4 SIZE 3\n", ":1:", "not a word of a need: 'SIZE'"),
+            ("wifi PNG art/on.png WIDTH 3\n", ":1:", "not a word of a need: 'WIDTH'"),
+            ("wifi PNG art/on.png BITS 4 WIDTH 3\n", ":1:", "not a word of a need: 'WIDTH'"),
             ("2wifi PNG art/on.png\n", ":1:", "C identifier"),
             ("wifi PNG art/on.png\nwifi PNG art/off.png\n", ":2:", "taken by the need at"),
             ("wifi BITS 4\n", ":1:", "no picture"),
@@ -762,6 +891,7 @@ def main():
     test_snapshots()
     test_refusals()
     test_jpeg()
+    test_svg()
     test_needs()
     if failures:
         print("%d check(s) failed" % failures)

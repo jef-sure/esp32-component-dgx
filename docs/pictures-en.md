@@ -2,13 +2,15 @@
 
 [Русская версия](pictures-ru.md)
 
-A program keeps its pictures as PNG files beside its sources, and the build
+A program keeps its pictures as PNG, JPEG, SVG or GIF files beside its
+sources, and the build
 makes each set of them into a file of bytes, `.dgxi`, embedded in the
 firmware. At run time DGX reads the pictures where they lie: the pixels stay
 in flash, and only a small structure is held in RAM. The same file read from
 a file system or from the network works the same way.
 
 - [A need](#a-need)
+- [Pictures of SVG files](#pictures-of-svg-files)
 - [Needs in a file](#needs-in-a-file)
 - [Drawing the pictures](#drawing-the-pictures)
 - [Animations](#animations)
@@ -35,6 +37,9 @@ Paths are resolved from the `CMakeLists.txt` that gives them. The words:
 | --- | --- |
 | `PNG <file>...` | the pictures of the set, in this order |
 | `JPEG <file>...` | or of JPEG pictures, for which the Python of the build needs Pillow: see below the table |
+| `SVG <file>...` | or of SVG pictures, drawn at the size the need asks: see [Pictures of SVG files](#pictures-of-svg-files) |
+| `SIZE <w> <h>` | an SVG drawn at this size, each side as the size of a font: `12` or `12pt`, points of the frame; `4.5mm`; `30px`; `50%` of the display; `0`, as the other side has it |
+| `SCALE <k>` | or an SVG drawn at k times its own size |
 | `GIF <file>` | or the frames of one GIF, each whole, with their delays: an animation, see [Animations](#animations) |
 | `BITS <n>` | 1, 4, 8, 12, 16, 18, 24 or 32 bits a pixel, every depth of a virtual screen; 16 if not given |
 | `INDEXED`, `PIXELS` or `MASK` | the kind of the set, see below; 1, 4 and 8 bits are `INDEXED` unless another is given, the deeper ones are `PIXELS` |
@@ -83,6 +88,57 @@ point it is given, and mirrors and rotates the picture around. An icon needs
 none: 0 0 is its top left corner. The frames of a sprite need one, so that
 frames of different sizes keep their feet in one place and a sprite turned
 round stays where it stands.
+
+## Pictures of SVG files
+
+An SVG is drawn into pixels when the files are made, at the size the need
+asks, so that one drawing serves displays of any size and density, as a
+font does:
+
+```cmake
+dgx_fonts_board(PIXELS 320 240 MM 57.6 43.2)                         # the display, for the fonts and the pictures
+dgx_image_need(bell SVG art/bell.svg SIZE 6mm 0 BITS 8 MASK)         # 6 mm wide on any display, soft edges
+dgx_image_need(icons SVG art/wifi.svg art/sun.svg SIZE 24 24 BITS 8 MASK)  # 24 points of the frame
+dgx_image_need(back SVG art/back.svg SIZE 100% 100% BITS 16)         # the whole screen
+```
+
+The size is reckoned as that of a font, on the display of
+`dgx_fonts_board()` and the scale of `dgx_fonts_scale()`, declared once for
+both: see [Size and board](fonts-en.md#size-and-board).
+
+- Without `SIZE` and `SCALE` an SVG is drawn at its own size, the `width`
+  and `height` of its root, or of its `viewBox` where it has none. Its
+  pixels, and lengths without a unit, are points of the frame; `mm`, `cm`,
+  `in`, `pt` and `pc` are millimetres of the display where its size is
+  declared, and 96 pixels an inch where it is not.
+- `SCALE <k>` draws it at k times its own size.
+- `SIZE <w> <h>` gives each side: `12` or `12pt`, points of the frame;
+  `4.5mm`; `30px`; `50%` of the width or the height of the display. `0`
+  keeps the proportions of the SVG: `SIZE 6mm 0`. Two sides of other
+  proportions than its own are filled as the SVG's `preserveAspectRatio`
+  says: by default it is drawn whole, in the middle, and the rest is
+  transparent.
+
+A size in `mm` without the display in millimetres, or in `%` without its
+pixels, stops the configure step and says what is missing. Sides are
+rounded to whole pixels, halves up.
+
+**Soft edges.** The edges of an SVG come out soft, each pixel as opaque as
+the shape covers it. A set keeps them by its kind: `MASK` of 4 or 8 bits for
+an icon of one color, as the letters of a soft font; `PIXELS` with their
+plane of opacity; `INDEXED` with `ALPHA`. At 1 bit the edges are cut hard.
+They are drawn with `DGX_IMAGE_SOFT`: see [Soft edges](#soft-edges).
+
+**resvg.** The SVG is drawn by [resvg](https://github.com/linebender/resvg):
+the module resvg-py of the Python of the build, or the program `resvg` in
+the `PATH`. The Python of an ESP-IDF build is that of ESP-IDF, so resvg-py
+goes there: `pip install resvg-py` in an ESP-IDF terminal. A module put
+into the user's own site by `pip install --user` is not seen by a Python
+run with `-I`. Without either the build stops and says how to get one. Text in an SVG is
+drawn with the fonts of the computer that builds, so it may differ from one
+computer to another; text turned into paths does not. The files an SVG
+refers to, such as an `<image>`, are read from its directory, and the build
+does not watch them: a change there is seen when the SVG or a need changes.
 
 ## Needs in a file
 
@@ -364,18 +420,35 @@ a need:
 ```sh
 python tools/dgx_images.py make logo.dgxi PNG art/logo.png BITS 16
 python tools/dgx_images.py build images.txt out/      # every need of a file, for a build on the host
+python tools/dgx_images.py build images.txt out/ --pixels 320 240 --mm 57.6 43.2 --scale fit 160 120
 ```
 
-A program that has the PNG files itself, such as the server of the builder
+`--pixels`, `--mm` and `--scale` give the display and the scale of the frame
+for the sizes of SVG pictures, as `dgx_fonts_board()` and `dgx_fonts_scale()`
+do in a build of ESP-IDF, which passes them itself.
+
+A program that has the pictures itself, such as the server of the builder
 of dgx-ui, takes the same writer as a module:
 
 ```python
-from dgx_images import make, DgxiError
-data = make(["on.png", "off.png"], bits=1)          # paths, or the bytes of every PNG
+from dgx_images import make, board, DgxiError
+data = make(["on.png", "off.png"], bits=1)          # paths, or the bytes of every picture
+data = make(["bell.svg"], bits=8, kind="mask", size=("6mm", 0), board=board((320, 240), (57.6, 43.2)))
+```
+
+`measure()` tells the pixels an SVG is drawn at with the same words, without
+drawing it and without resvg, for a form that shows the size as it is typed;
+on the command line, `dgx_images.py measure art/bell.svg SIZE 6mm 0 --pixels
+320 240 --mm 57.6 43.2` prints `33x33`:
+
+```python
+from dgx_images import measure
+w, h = measure("bell.svg", size=(40, 0))            # (40, 40) for a square icon
 ```
 
 A refusal is a `DgxiError` with the words the build prints. The writer
-reads nothing but the PNG files it is given.
+reads nothing but the files it is given, and resvg the files an SVG refers
+to.
 
 ## The format
 

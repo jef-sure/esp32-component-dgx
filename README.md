@@ -817,6 +817,7 @@ at an address divisible by 4; the program reads its pictures in place.
 ```cmake
 dgx_image_need(wifi PNG art/wifi0.png art/wifi1.png art/wifi2.png BITS 4 MASK)  # three states of a soft icon
 dgx_image_need(logo PNG art/logo.png BITS 16)                                   # RGB565 and its transparency
+dgx_image_need(bell SVG art/bell.svg SIZE 6mm 0 BITS 8 MASK)                    # an SVG 6 mm wide, soft edges
 ```
 
 ```c
@@ -840,8 +841,10 @@ A mask keeps how much of one color covers each pixel, for an icon with soft
 edges in any color; an indexed picture of 1, 4 or 8 bits keeps the colors of
 its PNG in a palette; a picture of pixels keeps the transparent places of its
 PNG in a plane of opacity. Soft edges are mixed with what lies under them
-where the screen can be read, and with a paper on a display behind a bus. Colors, needs kept in a file, fonts embedded the same way, a
-file from a file system:
+where the screen can be read, and with a paper on a display behind a bus. An
+SVG is drawn by resvg at the size the need asks, reckoned as the size of a
+font: in points of the frame, millimetres or a share of the display. Colors,
+needs kept in a file, fonts embedded the same way, a file from a file system:
 [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md).
 
 ### A JPEG picture
@@ -1609,7 +1612,8 @@ the other libraries and what LovyanGFX draws wrong:
   8-bit virtual screen with a map of colors, clipped, mirrored and rotated;
   an icon in one color drawn straight on any display; a picture in the
   colors of the display shown from flash with no copy in RAM.
-- Pictures made of PNG files when the program is built, at any depth of a
+- Pictures made of PNG, JPEG and SVG files when the program is built, an SVG
+  at a size in points, millimetres or a share of the display, at any depth of a
   virtual screen, with their colors reduced and dithered if asked, embedded
   aligned and read in place, or read from a file system or the network;
   icons and pictures drawn with soft edges; animations of GIF files.

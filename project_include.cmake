@@ -480,11 +480,14 @@ endif()
 #
 #     dgx_image_need(wifi PNG art/wifi0.png art/wifi1.png art/wifi2.png BITS 1)   # a set of states of an icon, 1 bit
 #     dgx_image_need(logo PNG art/logo.png BITS 16 BACKGROUND 000000)              # RGB565, the transparent painted black
+#     dgx_image_need(bell SVG art/bell.svg SIZE 6mm 0 BITS 8 MASK)                 # an SVG 6 mm wide, with soft edges
 #     dgx_image_needs_file(images.txt)                                              # a need a line, the same words
 #
-# The words are those of tools/dgx_images.py, which tells them: PNG <file>... or GIF <file>, BITS, INDEXED, PIXELS
-# or MASK, REDUCE, DITHER, INK DARK|LIGHT, ALPHA, BACKGROUND <rrggbb>, ORIGIN <x> <y>, DELAY <ms>, LOOPS <n>. Paths are resolved from the CMakeLists that gives
-# them, or from the file of needs. The needs are checked by the tool as the project is configured, and a mistake stops
+# The words are those of tools/dgx_images.py, which tells them: PNG <file>..., JPEG <file>..., SVG <file>... or
+# GIF <file>, SIZE <w> <h> or SCALE <k> of an SVG, BITS, INDEXED, PIXELS or MASK, REDUCE, DITHER, INK DARK|LIGHT,
+# ALPHA, BACKGROUND <rrggbb>, ORIGIN <x> <y>, DELAY <ms>, LOOPS <n>. Sizes are those of the fonts: in points of the
+# frame, mm and px, by dgx_fonts_board() and dgx_fonts_scale(), and in % of the display. Paths are resolved from the
+# CMakeLists that gives them, or from the file of needs. The needs are checked by the tool as the project is configured, and a mistake stops
 # it with the file and the line. At the end of the configure step one build rule makes all of them into
 # build/dgx_images/: <name>.dgxi of every need and dgx_images-files.txt, a line "<name> <file>" each. They are made
 # again when a PNG, a need or the tool changes; a file of needs changed configures the project again. The pictures
@@ -504,7 +507,7 @@ function(dgx_image_need name)
     endif()
     # a line of a file of needs, every word in double quotes, the paths of PNG made absolute; FROM tells the tool
     # where the need was given, for its errors
-    set(keywords PNG JPEG GIF BITS INDEXED PIXELS MASK REDUCE DITHER INK ALPHA BACKGROUND ORIGIN DELAY LOOPS)
+    set(keywords PNG JPEG SVG GIF SIZE SCALE BITS INDEXED PIXELS MASK REDUCE DITHER INK ALPHA BACKGROUND ORIGIN DELAY LOOPS)
     set(line "${name} FROM \"${CMAKE_CURRENT_LIST_FILE}\"")
     set(paths FALSE)
     foreach(word IN LISTS ARGN)
@@ -514,7 +517,7 @@ function(dgx_image_need name)
         if(word IN_LIST keywords)
             string(APPEND line " ${word}")
             set(paths FALSE)
-            if(word STREQUAL "PNG" OR word STREQUAL "JPEG" OR word STREQUAL "GIF")
+            if(word STREQUAL "PNG" OR word STREQUAL "JPEG" OR word STREQUAL "SVG" OR word STREQUAL "GIF")
                 set(paths TRUE)
             endif()
         elseif(paths)
@@ -566,8 +569,19 @@ function(_dgx_images_finish)
     if(NOT old STREQUAL content)
         file(WRITE "${needs}" "${content}")
     endif()
+    # the display of the fonts, for the sizes of SVG pictures
+    get_property(settings GLOBAL PROPERTY DGX_FONTS_SETTINGS)
+    set(board "")
+    foreach(setting IN LISTS settings)
+        if(setting MATCHES "^board (pixels|mm) ([^ ]+) ([^ ]+)$")
+            list(APPEND board "--${CMAKE_MATCH_1}" "${CMAKE_MATCH_2}" "${CMAKE_MATCH_3}")
+        elseif(setting MATCHES "^scale (.+)$")
+            separate_arguments(words UNIX_COMMAND "${CMAKE_MATCH_1}")
+            list(APPEND board --scale ${words})
+        endif()
+    endforeach()
     idf_build_get_property(python PYTHON)
-    execute_process(COMMAND ${python} "${tool}" check "${needs}" --depends "${out}/depends.txt"
+    execute_process(COMMAND ${python} "${tool}" check "${needs}" --depends "${out}/depends.txt" ${board}
         RESULT_VARIABLE failed ERROR_VARIABLE told OUTPUT_QUIET)
     if(failed)
         string(STRIP "${told}" told)
@@ -590,7 +604,7 @@ function(_dgx_images_finish)
     set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${files})
     set(outputs ${made} "${out}/dgx_images-files.txt")
     add_custom_command(OUTPUT ${outputs}
-        COMMAND ${python} "${tool}" build "${needs}" "${out}" --no-assets
+        COMMAND ${python} "${tool}" build "${needs}" "${out}" --no-assets ${board}
         DEPENDS "${tool}" "${needs}" ${pngs} ${files}
         COMMENT "DGX: the pictures of the program by its needs"
         VERBATIM)

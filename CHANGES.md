@@ -1,5 +1,22 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **Pictures of SVG files**: `dgx_image_need()` and `tools/dgx_images.py` take
+  `SVG <file>...`, drawn into pixels when the files are made, at a size
+  reckoned as that of a font: `SIZE 6mm 0`, `SIZE 24 24` in points of the
+  frame, `SIZE 100% 100%` of the display, `SCALE 2` of its own size. The
+  display and the scale of the frame are those `dgx_fonts_board()` and
+  `dgx_fonts_scale()` declare for the fonts; on the host, `--pixels`, `--mm`
+  and `--scale`, and `board()` for the module. The edges come out soft and
+  are kept by a mask of 4 or 8 bits, a plane of opacity or `ALPHA`. The SVG
+  is drawn by resvg, the module resvg-py or the program `resvg`; without
+  either it is refused with how to get one. `measure()` and
+  `dgx_images.py measure` tell the size in pixels without drawing. See
+  [Pictures of SVG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md#pictures-of-svg-files).
+
 ## 0.12.18 - 2026-12-05
 
 Drawing on a DSI display turned on its panel is faster: an 8-bit picture
