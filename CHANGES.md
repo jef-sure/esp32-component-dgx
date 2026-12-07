@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.12.20 - 2026-12-07
+
+The scale of the frame may be a fraction, counted in sixteenths, so that a
+page laid out in points of a frame fills a display of any size; the program
+gets the same scale as a whole number of sixteenths and lays its own sizes
+out by it.
 
 Added:
 

@@ -83,14 +83,14 @@ which: [Chips](#chips).
 Add it to a project:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.12.19"
+idf.py add-dependency "jef-sure/dgx^0.12.20"
 ```
 
 or put it into `main/idf_component.yml` yourself:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.12.19"
+  jef-sure/dgx: "^0.12.20"
 ```
 
 Then enable the drivers you need in `menuconfig`, under the **DGX** menu. A
