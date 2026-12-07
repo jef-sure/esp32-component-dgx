@@ -1,5 +1,23 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **A frame scale in sixteenths**: `dgx_fonts_scale(FIT 320 240 FRACTION)`
+  takes the largest scale, counted in sixteenths, at which a frame of
+  320x240 points fits the display of `dgx_fonts_board()`: 1.3125 on a
+  display of 480x320 and 2.5 on 1024x600, where `FIT 320 240` gives 1 and
+  2. Sizes in points of fonts and of SVG pictures are multiplied by it and
+  rounded to whole pixels, halves up. A needs file says `scale fit 320 240
+  fraction`, and `dgx_fonts.py` and `dgx_images.py` take `--scale fit 320
+  240 fraction`. `dgx_fonts.h` gives the scale in sixteenths as
+  `DGX_FONTS_SCALE16`, a whole number, whenever the scale is a whole number
+  of sixteenths, so a program can lay its own sizes out by the same scale
+  in whole numbers: `(n * DGX_FONTS_SCALE16 + 8) / 16` pixels for `n`
+  points. See
+  [Size and board](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md#size-and-board).
+
 ## 0.12.19 - 2026-12-06
 
 Pictures of SVG files are made when the program is built, at a size given

@@ -33,6 +33,7 @@ is an error):
     scale 4                              display pixels per point of the frame (for sizes in pt); 1 by default
     scale fit 320 200                    or the largest whole scale at which a frame of 320x200 points fits the
                                          display, worked out on the board below; 1 without a display
+    scale fit 320 240 fraction           or the largest one in sixteenths: 1.3125 on a display of 480x320
     scale mm 0.3                         or the whole scale at which a point is about 0.3 mm on the display
     board pixels 1280 800                the display (for sizes in mm)
     board mm 217 136
@@ -895,32 +896,37 @@ def parse_needs(text, name="needs", base=None):
 
 def parse_scale(text, where):
     """The scale of the frame as declared: a number, display pixels per point; fit <w> <h>, the largest whole scale at
-    which a frame of w x h points fits the display; mm <x>, the whole scale at which a point is about x millimetres.
-    Returns ("number", n), ("fit", w, h) or ("mm", x)."""
+    which a frame of w x h points fits the display; fit <w> <h> fraction, the largest one in sixteenths; mm <x>, the
+    whole scale at which a point is about x millimetres. Returns ("number", n), ("fit", w, h), ("fraction", w, h) or
+    ("mm", x)."""
     words = text.split()
     try:
         if len(words) == 1:
             n = float(words[0])
             if n > 0:
                 return ("number", n)
-        elif len(words) == 3 and words[0].lower() == "fit":
+        elif len(words) in (3, 4) and words[0].lower() == "fit" and (len(words) == 3 or words[3].lower() == "fraction"):
             w, h = int(words[1]), int(words[2])
             if w > 0 and h > 0:
-                return ("fit", w, h)
+                return ("fit" if len(words) == 3 else "fraction", w, h)
         elif len(words) == 2 and words[0].lower() == "mm":
             x = float(words[1])
             if x > 0:
                 return ("mm", x)
     except ValueError:
         pass
-    raise FontsError(f"{where}: scale <n>, scale fit <w> <h> or scale mm <x>, not '{text}': display pixels per point of the frame, "
-                     f"the largest whole scale at which a frame of w x h points fits the display, or the one at which a point "
-                     f"is about x mm")
+    raise FontsError(f"{where}: scale <n>, scale fit <w> <h>, scale fit <w> <h> fraction or scale mm <x>, not '{text}': display "
+                     f"pixels per point of the frame, the largest whole scale at which a frame of w x h points fits the display, "
+                     f"the largest one in sixteenths, or the whole one at which a point is about x mm")
 
 
 def scale_words(scale):
     """A scale as it is declared."""
-    return f"{scale[1]:g}" if scale[0] == "number" else f"fit {scale[1]} {scale[2]}" if scale[0] == "fit" else f"mm {scale[1]:g}"
+    if scale[0] == "number":
+        return f"{scale[1]:g}"
+    if scale[0] == "mm":
+        return f"mm {scale[1]:g}"
+    return f"fit {scale[1]} {scale[2]}" + (" fraction" if scale[0] == "fraction" else "")
 
 
 def resolve_scale(board, where):
@@ -937,6 +943,13 @@ def resolve_scale(board, where):
         if n < 1:
             told += f" (the frame does not fit the display even at 1)"
         return board._replace(scale=float(max(n, 1))), told
+    if rule[0] == "fraction":
+        # in sixteenths, so that a program reckons by the same scale in whole numbers: DGX_FONTS_SCALE16 of dgx_fonts.h
+        n = min(int(board.pixels[0]) * 16 // rule[1], int(board.pixels[1]) * 16 // rule[2])
+        told = f"scale fit {rule[1]}x{rule[2]} on {board.pixels[0]:g}x{board.pixels[1]:g}, in sixteenths: {max(n, 16)}/16, {max(n, 16) / 16:g}"
+        if n < 16:
+            told += f" (the frame does not fit the display even at 1)"
+        return board._replace(scale=max(n, 16) / 16), told
     if not board.mm:
         return board._replace(scale=1.0), f"scale mm {rule[1]:g}: the display has no size in millimetres declared, 1"
     density = pixels_per_mm(board, where)
@@ -1759,6 +1772,8 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
     h.append("")
     h.append("/* the frame scale and the display the fonts were made for, as declared in the project's CMakeLists */")
     h.append(f"#define DGX_FONTS_SCALE {board.scale:g}")
+    if board.scale * 16 == int(board.scale * 16):
+        h.append(f"#define DGX_FONTS_SCALE16 {int(board.scale * 16)} /* the scale in sixteenths, when it is a whole number of them */")
     if board.pixels or board.mm:
         if board.pixels:
             h.append(f"#define DGX_FONTS_BOARD_WIDTH_PX {board.pixels[0]:g}")
@@ -1874,6 +1889,7 @@ def main(argv=None):
     ap.add_argument("--font", help="json: the font of the file, by the name of its function")
     ap.add_argument("--scale", nargs="+", metavar="N", help="build: the scale of the frame (sizes in pt): a number, display pixels a point; "
                                                            "fit W H, the largest whole one at which a frame of W x H points fits the display; "
+                                                           "fit W H fraction, the largest one in sixteenths; "
                                                            "mm X, the whole one at which a point is about X mm")
     ap.add_argument("--pixels", nargs=2, type=float, metavar=("W", "H"), help="build: the display in pixels (sizes in mm)")
     ap.add_argument("--mm", nargs=2, type=float, metavar=("W", "H"), help="build: the display in millimetres")

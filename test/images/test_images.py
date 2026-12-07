@@ -680,6 +680,8 @@ def test_svg():
     check(size_of(square, size=("50%", "10%"), board=cyd) == (160, 24), "SIZE in % of the display")
     check(size_of(square, size=("12.5px", "6.5px")) == (13, 7), "halves go up, as the sizes of fonts do")
     check(size_of(square, board=d.board((1280, 800), scale="fit 320 200")) == (96, 48), "the scale of the frame of a rule, as the fonts have it")
+    check(size_of(square, size=("32pt", 0), board=d.board((480, 320), scale="fit 320 240 fraction")) == (42, 21),
+          "the scale of the frame in sixteenths, as the fonts have it: 32 pt at 21/16")
     mm = b'<?xml version="1.0"?>\n<!-- a comment --><!DOCTYPE svg [<!ENTITY a "b">]>\n<svg width="20mm" height=\'10mm\' xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>'
     check(size_of(mm) == (76, 38), "an SVG of its own size in mm, at 96 pixels an inch where the display has no size")
     check(size_of(mm, board=cyd) == (111, 56), "an SVG of its own size in mm, in millimetres of the display")
@@ -756,6 +758,11 @@ def test_svg():
         code, _, err = tool("build", os.path.join(work, "n.txt"), os.path.join(work, "out"), *board)
         made = open(os.path.join(work, "out", "dot.dgxi"), "rb").read() if code == 0 else b""
         check(code == 0 and d.read_dgxi(made)["pictures"][0][:2] == (22, 22), "a need of an SVG 4 mm wide: %s" % err)
+        open(os.path.join(work, "n.txt"), "w").write("dot SVG disc.svg SIZE 32pt 0 BITS 8 MASK\n")
+        code, _, err = tool("build", os.path.join(work, "n.txt"), os.path.join(work, "out"), "--pixels", "480", "320", "--scale", "fit", "320", "240",
+                            "fraction")
+        made = open(os.path.join(work, "out", "dot.dgxi"), "rb").read() if code == 0 else b""
+        check(code == 0 and d.read_dgxi(made)["pictures"][0][:2] == (42, 42), "a need of an SVG 32 pt wide at a scale in sixteenths: %s" % err)
         open(os.path.join(work, "n.txt"), "w").write("dot SVG disc.svg SCALE 2\nring PNG disc.svg SIZE 4 4\nbad SVG disc.svg PNG disc.svg\n")
         code, _, err = tool("check", os.path.join(work, "n.txt"))
         check(code != 0 and "n.txt:2" in err and "only an SVG" in err, "SIZE of PNG pictures is refused: %s" % err)

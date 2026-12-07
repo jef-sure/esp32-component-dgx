@@ -36,8 +36,8 @@ The words of a picture are those dgx_image_need() takes in CMake and a line of a
     ORIGIN <x> <y>       the origin of every picture of the set; 0 0 if not given
 
 make, check and build take the display the fonts are made for, for SIZE and for the size of an SVG of its own:
---pixels W H and --mm W H, as dgx_fonts_board() declares them, and --scale N | fit W H | mm X, as dgx_fonts_scale()
-does; a build of ESP-IDF gives them.
+--pixels W H and --mm W H, as dgx_fonts_board() declares them, and --scale N | fit W H | fit W H fraction | mm X, as
+dgx_fonts_scale() does; a build of ESP-IDF gives them.
 
 A file of needs has a need a line: its name, then its words, paths from the directory of the file, a path with a
 space in quotes. A line "needs <file>" takes the needs of another file; # starts a comment. An error is told with
@@ -475,7 +475,8 @@ def _fonts_module():
 
 def board(pixels=None, mm=None, scale=1):
     """The display as the fonts have it: pixels (w, h), mm (w, h), and the scale of the frame, a number or a rule as
-    dgx_fonts_scale() takes it, "fit 320 200" or "mm 0.3", worked out on the display as for the fonts."""
+    dgx_fonts_scale() takes it, "fit 320 200", "fit 320 240 fraction" or "mm 0.3", worked out on the display as for the
+    fonts."""
     pixels = tuple(float(v) for v in pixels) if pixels else None
     mm = tuple(float(v) for v in mm) if mm else None
     if pixels and (len(pixels) != 2 or min(pixels) <= 0) or mm and (len(mm) != 2 or min(mm) <= 0):
@@ -1587,6 +1588,8 @@ def _board_options(argv):
         if option in ("--pixels", "--mm", "--scale"):
             count = 2 if option != "--scale" else 3 if i + 1 < len(argv) and argv[i + 1].lower() == "fit" else 2 \
                 if i + 1 < len(argv) and argv[i + 1].lower() == "mm" else 1
+            if count == 3 and i + 4 < len(argv) and argv[i + 4].lower() == "fraction":
+                count = 4  # fit W H fraction
             words = argv[i + 1:i + 1 + count]
             if len(words) != count:
                 raise DgxiError("%s without its %s" % (option, "number" if count == 1 else "numbers"))

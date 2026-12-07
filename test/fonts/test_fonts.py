@@ -404,8 +404,9 @@ def test_bin(work):
 
 def test_scale_rules(work):
     """The scale of the frame by a rule on the display of the board: fit, the largest whole scale at which a frame fits,
-    mm, the whole one at which a point is about so many millimetres; 1 without a display, told; a need of 12 pt made at
-    12 x the scale; two different scales, and a board of 0 x 0 mm, refused; --scale wins over the file."""
+    fit ... fraction, the largest one in sixteenths, mm, the whole one at which a point is about so many millimetres; 1
+    without a display, told; a need of 12 pt made at 12 x the scale; the scale in sixteenths in the header when it is a
+    whole number of them; two different scales, and a board of 0 x 0 mm, refused; --scale wins over the file."""
     d = os.path.join(work, "scale")
     os.makedirs(d, exist_ok=True)
 
@@ -427,6 +428,27 @@ def test_scale_rules(work):
     check(code == 0 and scale == 1 and "does not fit" in out, f"a frame larger than the display: 1, told: {scale} {out.strip()[:300]}")
     code, out, err, scale, _ = run("", "scale fit 320 200\n")
     check(code == 0 and scale == 1 and "no display declared, 1" in out, f"no display: 1, told: {scale} {err.strip()} {out.strip()[:300]}")
+    header = lambda: open(os.path.join(d, "out", "dgx_fonts.h"), encoding="utf-8").read()
+    for pixels, sixteenths, want in (("320 240", 16, 12), ("480 320", 21, 16), ("320 480", 16, 12), ("800 480", 32, 24), ("1024 600", 40, 30)):
+        code, out, err, scale, px = run(f"board pixels {pixels}\n", "scale fit 320 240 fraction\n")
+        check(code == 0 and scale == sixteenths / 16 and px == want and f"#define DGX_FONTS_SCALE16 {sixteenths} " in header()
+              and f"in sixteenths: {sixteenths}/16, {sixteenths / 16:g}" in out,
+              f"scale fit 320 240 fraction on {pixels}: {sixteenths}/16, 12 pt is {want} px: {scale} {px} {err.strip()} {out.strip()[:200]}")
+    code, out, err, scale, _ = run("board pixels 128 64\n", "scale fit 320 240 fraction\n")
+    check(code == 0 and scale == 1 and "does not fit" in out and "#define DGX_FONTS_SCALE16 16 " in header(),
+          f"a frame larger than the display, in sixteenths: 1, told: {scale} {out.strip()[:300]}")
+    code, out, err, scale, _ = run("", "scale fit 320 240 fraction\n")
+    check(code == 0 and scale == 1 and "no display declared, 1" in out, f"no display, in sixteenths: 1, told: {scale} {err.strip()} {out.strip()[:300]}")
+    for told, sixteenths in (("4", 64), ("1.3125", 21), ("1.3", None)):
+        code, out, err, scale, _ = run("", f"scale {told}\n")
+        check(code == 0 and scale == float(told) and (f"#define DGX_FONTS_SCALE16 {sixteenths} " in header() if sixteenths else "DGX_FONTS_SCALE16" not in header()),
+              f"scale {told}: the sixteenths in the header only when whole: {err.strip()}")
+    code, out, err, scale, _ = run("board pixels 480 320\n", "scale fit 320 240\nscale fit 320 240 fraction\n")
+    check(code != 0 and "scale given twice: fit 320 240 and fit 320 240 fraction" in err, f"the whole rule and the one in sixteenths are two scales: {err.strip()}")
+    code, out, err, scale, _ = run("board pixels 480 320\n", "scale 2\n", "--scale", "fit", "320", "240", "fraction")
+    check(code == 0 and scale == 1.3125 and "in sixteenths: 21/16" in out, f"--scale fit ... fraction wins over the file: {scale} {err.strip()}")
+    code, out, err, scale, _ = run("", "scale fit 320 240 half\n")
+    check(code != 0 and "scale fit <w> <h> fraction" in err, f"a word other than fraction after the frame is refused with the forms: {err.strip()}")
     for pixels, mm, want in (("320 240", "58 43", 2), ("1024 600", "154 86", 3)):
         code, out, err, scale, _ = run(f"board pixels {pixels}\nboard mm {mm}\n", "scale mm 0.4\n")
         check(code == 0 and scale == want, f"scale mm 0.4 on {pixels} of {mm} mm: {want}: {scale} {err.strip()}")
@@ -983,6 +1005,10 @@ if(CASE STREQUAL "good")
     dgx_fonts_scale(FIT 160 120)
 elseif(CASE STREQUAL "faces")
     dgx_font_need(picked SIZE 12px TEXTS t.txt)
+elseif(CASE STREQUAL "fraction")
+    dgx_font_need(page SIZE 12pt POSTSCRIPT DejaVuSans TEXTS t.txt)
+    # the scale in sixteenths: a frame of 240x200 points on 320x240 is 19/16
+    dgx_fonts_scale(FIT 240 200 FRACTION)
 elseif(CASE STREQUAL "missing")
     dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans TEXTS none.txt)
 elseif(CASE STREQUAL "twice")
@@ -1059,8 +1085,20 @@ endif()
         os.utime(os.path.join(cm, "faces", "Sans.ttf"))
         run = subprocess.run(["cmake", "--build", build_dir], capture_output=True, text=True)
         check("DGX: the fonts of the program by its needs" in run.stdout, f"the face changed, the fonts made again: {run.stdout.strip()[-300:]}")
+    # the scale in sixteenths, from the CMakeLists to the header
+    build_dir, run = configure("fraction")
+    check(run.returncode == 0, f"configure with a scale in sixteenths: {run.stderr.strip()[-600:]}")
+    if run.returncode == 0:
+        needs = open(os.path.join(build_dir, "dgx_fonts", "needs.txt"), encoding="utf-8").read()
+        check("scale fit 240 200 fraction\n" in needs, "dgx_fonts_scale(FIT w h FRACTION) reaches the needs file as a rule")
+        run = subprocess.run(["cmake", "--build", build_dir], capture_output=True, text=True)
+        h = open(os.path.join(build_dir, "dgx_fonts", "dgx_fonts.h"), encoding="utf-8").read() if run.returncode == 0 else ""
+        check("#define DGX_FONTS_SCALE 1.1875\n" in h and "#define DGX_FONTS_SCALE16 19 " in h and "#define DGX_FONT_PAGE_PX 14\n" in h
+              and "scale fit 240x200 on 320x240, in sixteenths: 19/16, 1.1875" in run.stdout,
+              f"the scale of the rule in sixteenths, 19/16, in the header and told, 12 pt made at 14 px: {(run.stdout + run.stderr).strip()[-300:]}")
     for case, expected in (("missing", "none.txt does not exist"), ("twice", "SIZE given twice"), ("bits_twice", "BITS given twice"),
-                           ("no_value", "LETTERS without a value"), ("scale_bad", "expected a number, FIT <w> <h> or MM <x>")):
+                           ("no_value", "LETTERS without a value"),
+                           ("scale_bad", "expected a number, FIT <w> <h>, FIT <w> <h> FRACTION or MM <x>")):
         build_dir, run = configure(case)
         said = " ".join(run.stderr.split())  # CMake wraps its messages
         check(run.returncode != 0 and expected in said, f"{case}: told '{expected}': {said[-300:]}")

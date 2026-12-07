@@ -224,22 +224,38 @@ A program that runs on several boards gives the scale as a rule, which the
 build works out on the display of `dgx_fonts_board`:
 
 ```cmake
-dgx_fonts_scale(FIT 320 200)   # the largest whole scale at which a frame of 320x200 points fits the display
-dgx_fonts_scale(MM 0.3)        # the whole scale at which a point is about 0.3 mm, for buttons rather than a frame
+dgx_fonts_scale(FIT 320 200)            # the largest whole scale at which a frame of 320x200 points fits the display
+dgx_fonts_scale(FIT 320 240 FRACTION)   # the largest one in sixteenths, for a page that fills the display
+dgx_fonts_scale(MM 0.3)                 # the whole scale at which a point is about 0.3 mm, for buttons rather than a frame
 ```
 
 `FIT` divides the width of the display by the width of the frame and the
 height by the height, in whole numbers, and takes the smaller: a frame of
 320x200 gets 1 on a display of 320x240, 2 on 800x480, 3 on 1024x600 and 4
-on 1280x800. `MM` takes the millimetres of a point times the pixels a
-millimetre of the display, halves up. Either is at least 1, and it is 1 on
-a board with no display declared, and for `MM` on a display with no
-millimetres. The build tells in its output what it took,
-`scale fit 320x200 on 1280x800: 4`. The number reaches the program as
+on 1280x800. With `FRACTION` it does the same in sixteenths: a frame of
+320x240 gets 1.3125, 21 sixteenths, on a display of 480x320 and 2.5 on
+1024x600, where the whole scale is 1 and 2. A size in points is multiplied
+by the scale and rounded to whole pixels, halves up: 12 pt is 16 px at
+1.3125. `MM` takes the millimetres of a point times the pixels a
+millimetre of the display, halves up. Each of the three is at least 1, and
+it is 1 on a board with no display declared, and for `MM` on a display with
+no millimetres. The build tells in its output what it took,
+`scale fit 320x200 on 1280x800: 4` or `scale fit 320x240 on 480x320, in
+sixteenths: 21/16, 1.3125`. The number reaches the program as
 `DGX_FONTS_SCALE` in `dgx_fonts.h`; CMake does not have it, as it is
 worked out when the fonts are made. A needs file says the same as
-`scale fit 320 200` and `scale mm 0.3`, and so does `dgx_fonts.py build
---scale fit 320 200`.
+`scale fit 320 200`, `scale fit 320 240 fraction` and `scale mm 0.3`, and
+so does `dgx_fonts.py build --scale fit 320 200`.
+
+A program that lays its own sizes out by a fractional scale takes it as
+`DGX_FONTS_SCALE16`, the scale in sixteenths, a whole number: 21 for
+1.3125. A length of `n` points is `(n * DGX_FONTS_SCALE16 + 8) / 16`
+pixels in whole numbers, and that is the size a font of `n` points was made
+at. The header has `DGX_FONTS_SCALE16` whenever the scale is a whole
+number of sixteenths, a whole scale included (64 for a scale of 4); a
+scale given as a number that is not, `dgx_fonts_scale(1.3)`, leaves it
+out. An existing pixel font is drawn at the whole part of a fractional
+scale, `DGX_FONTS_SCALE16 / 16`.
 
 A need in millimeters without `PIXELS`/`MM` is a build error with a hint
 about what is missing, and so is a display of `MM 0 0`, which a
@@ -611,6 +627,7 @@ extern const dgx_font_t dgx_font_keys;
 
 /* the frame scale and the display the fonts were made for, as declared in the project's CMakeLists */
 #define DGX_FONTS_SCALE 4
+#define DGX_FONTS_SCALE16 64 /* the scale in sixteenths, when it is a whole number of them */
 #define DGX_FONTS_BOARD_WIDTH_PX 1280
 #define DGX_FONTS_BOARD_HEIGHT_PX 800
 #define DGX_FONTS_BOARD_WIDTH_MM 217
@@ -661,6 +678,9 @@ static const dgx_font_t *const fonts[POP_FONT_COUNT] = {
   `dgx_fonts_scale` and `dgx_fonts_board`, so the scale and the display's
   millimeters are written once in the project: the same numbers go to
   `dgx_di_touch_display()` and `dgx_di_keyboard_open()`.
+  `DGX_FONTS_SCALE16` is the scale in sixteenths, a whole number, for a
+  program that reckons its sizes by a fractional scale; it is there when
+  the scale is a whole number of sixteenths.
 
 ## Fonts as files of bytes
 
