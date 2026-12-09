@@ -33,7 +33,7 @@ static const char *TAG = "dgx_glyph_morph_demo";
 /*
  * What becomes of an old cell nobody took: DGX_MORPH_ORPHANS_FADE melts where
  * it is, DGX_MORPH_ORPHANS_MERGE flies into the nearest cell that stays and
- * goes out there; the bottom bar of "E" is then swept into the stem of "F".
+ * goes out there; the bars of "E" are then swept into the stem of "L".
  */
 #define MORPH_ORPHANS DGX_MORPH_ORPHANS_MERGE
 /* how far such a cell may go, in cells along its figure or across; 0 is no limit */
@@ -49,14 +49,15 @@ static const int EXAMPLE_LCD_PIN_NUM_BACKLIGHT = 21;
 static const int EXAMPLE_LCD_SPI_CLOCK_MHZ = 40;
 
 /*
- * Shown one after another, in three sequences: digits of a bitmap font, the
- * first six to compare the orphan modes on, E to F, 8 to 3, 0 to 1; the
- * weather symbols a clock shows, each by day and by night; the letters of the
- * bitmap font. Each sequence has a renderer of its own, since every glyph of a
+ * Shown one after another, in three sequences: six letters of a bitmap font
+ * to compare the orphan modes on, each pair one letter and the other with a
+ * part taken away, R to P, B to F, E to L, then its digits; the weather
+ * symbols a clock shows, each by day and by night; the letters of the bitmap
+ * font. Each sequence has a renderer of its own, since every glyph of a
  * font is rasterized into the same box; it comes from nothing, dots gathering
  * from the center, and goes back into it.
  */
-static const uint32_t digits[] = { 'E', 'F', '8', '3', '0', '1', '2', '4', '5', '6', '7', '9' };
+static const uint32_t digits[] = { 'R', 'P', 'B', 'F', 'E', 'L', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
 static const uint32_t letters[] = {
     'A', 0xc4, 'B', 'C', 'D', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 0xd6, 'P', 'Q', 'R', 'S', 'T', 'U', 0xdc, 'V', 'W', 'X', 'Y', 'Z',
     'a', 0xe4, 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 0xf6, 'p', 'q', 'r', 's', 0xdf, 't', 'u', 0xfc, 'v', 'w', 'x', 'y', 'z',
@@ -186,7 +187,7 @@ void app_main(void)
     dgx_screen_orientation(screen, DgxScreenRightLeft, DgxScreenTopBottom, true);
     dgx_fill_rectangle(screen, 0, 0, screen->width, screen->height, DGX_BLACK(dgx_rgb_to_16));
 
-    /* digits of a bitmap font, the weather symbols a clock shows, the letters, and again */
+    /* six letters and the digits of a bitmap font, the weather symbols a clock shows, the letters, and again */
     while (true) {
         run_sequence(screen, &TerminusTTFMedium12, digits, sizeof(digits) / sizeof(digits[0]));
         run_sequence(screen, &WeatherIconsRegular27, weather, sizeof(weather) / sizeof(weather[0]));
