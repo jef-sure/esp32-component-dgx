@@ -26,9 +26,9 @@ DGX — компонент ESP-IDF, среды Espressif для её чипов.
   выполняет те же программы.
 - **Для окна на компьютере,** которое показывает дисплей платы, пока платы
   нет: Linux или macOS с SDL2. В Debian и Ubuntu
-  `sudo apt install libsdl2-dev libbsd-dev`. Программу для компьютера ESP-IDF
-  собирает только на Linux и macOS: на Windows шаги идут сразу на плату или
-  всё идёт в Linux под WSL2, см. ниже.
+  `sudo apt install build-essential libsdl2-dev libbsd-dev`. Программу для
+  компьютера ESP-IDF собирает только на Linux и macOS: на Windows шаги идут
+  сразу на плату или всё идёт в Linux под WSL2, см. ниже.
 
 Все команды выполняются в терминале ESP-IDF, где отвечает
 `idf.py --version`. Как его открыть, в VS Code или без него, и что делать,
@@ -61,10 +61,13 @@ idf.py --preset cyd_s028r build flash monitor
 
 **Windows с окном.** Linux под WSL2 выполняет всё из этих шагов так же, как
 Linux: окно появляется на рабочем столе Windows через WSLg в Windows 11 и в
-свежей Windows 10. На машине с Windows ещё не проверялось.
+свежей Windows 10. Проекты держите в домашней папке Ubuntu, а не на диске
+Windows в `/mnt/c`: там сборка идёт намного медленнее.
 
 - В PowerShell: `wsl --install -d Ubuntu`, потом терминал Ubuntu.
 - В Ubuntu: ESP-IDF 6 через EIM для Linux и строка `apt` выше.
+- VS Code в Windows открывает папку Ubuntu своим расширением WSL: `code .`
+  в терминале Ubuntu; расширение ESP-IDF ставится и на стороне WSL.
 - Плата на USB принадлежит Windows; [usbipd-win](https://github.com/dorssel/usbipd-win)
   передаёт её в Linux. В PowerShell от администратора один раз:
   `usbipd bind --busid <busid>`, номер шины из `usbipd list`; потом после

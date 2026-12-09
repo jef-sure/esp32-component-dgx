@@ -27,9 +27,10 @@ What you need:
   runs the same programs.
 - **For the window on the computer,** which shows the display of the board
   before there is a board: Linux, or macOS, with SDL2. On Debian and Ubuntu
-  `sudo apt install libsdl2-dev libbsd-dev`. ESP-IDF builds a program for
-  the computer on Linux and macOS only: on Windows the steps go straight to
-  the board, or everything goes in Linux under WSL2, see below.
+  `sudo apt install build-essential libsdl2-dev libbsd-dev`. ESP-IDF builds
+  a program for the computer on Linux and macOS only: on Windows the steps
+  go straight to the board, or everything goes in Linux under WSL2, see
+  below.
 
 Every command runs in a terminal of ESP-IDF, where `idf.py --version`
 answers. How to open one, in VS Code or not, and what to do when VS Code
@@ -63,10 +64,15 @@ the program prints; Ctrl+] leaves it.
 
 **Windows with the window.** Linux under WSL2 runs everything of these
 steps as Linux does: the window shows on the desktop of Windows, by WSLg of
-Windows 11 and of a recent Windows 10. Not tried yet on a Windows machine.
+Windows 11 and of a recent Windows 10. Keep the projects in the home folder
+of Ubuntu, not on a disk of Windows under `/mnt/c`: a build there is much
+slower.
 
 - In PowerShell: `wsl --install -d Ubuntu`, then the terminal of Ubuntu.
 - In Ubuntu: ESP-IDF 6 by EIM for Linux, and the `apt` line above.
+- VS Code of Windows opens a folder of Ubuntu by its WSL extension: `code .`
+  in the terminal of Ubuntu; the ESP-IDF extension goes in on the side of
+  WSL too.
 - The board on USB belongs to Windows; [usbipd-win](https://github.com/dorssel/usbipd-win)
   hands it to Linux. In PowerShell as administrator, once:
   `usbipd bind --busid <busid>`, the bus id from `usbipd list`; then after
