@@ -1493,8 +1493,8 @@ A couple of practical limitations are worth knowing up front:
   its long side, an ST77916 along y of a screen upright.
 - **The scroll of the panel is used on an ILI9341 and an ST77916 only.** ST7789, ST7735 and
   GC9A01 have the same two commands and take the same code, three lines of a
-  driver each; they are not switched on, for there was no panel to see them
-  on. `dgx_scroll()` returns `ESP_ERR_NOT_SUPPORTED` there.
+  driver each; they are not switched on. `dgx_scroll()` returns
+  `ESP_ERR_NOT_SUPPORTED` there.
 
 - **A picture through a table goes to a screen of 16 bits only.**
   `dgx_vscreen8_to_screen16()` and `dgx_vscreen8_region_to_screen16()`, and

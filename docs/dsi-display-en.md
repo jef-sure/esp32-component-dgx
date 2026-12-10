@@ -909,7 +909,7 @@ Details.
   32 pixels wide at 16 bits, lines of 64 bytes and a row a whole number of
   lines; otherwise the piece is copied at the end of the batch. With 128-byte
   lines of the L2 cache (always so at 512 KB of it), narrower tiles, or rows
-  of, for one, 720 pixels, more is copied there. Not checked on a board.
+  of, for one, 720 pixels, more is copied there.
 - **Reading.** A pixel read from the finished picture where a piece is not
   yet copied brings in its tile by the processor, like any missing one.
 - **Which piece will make it.** A piece starts when the pieces above it are

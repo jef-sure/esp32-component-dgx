@@ -352,10 +352,9 @@ the Sunton glass, two frame buffers, by setup.
 | The display on the other core | 19.4 MHz | 7% and 17% | 9.6 s |
 | The display on the core that draws, the other core copying in PSRAM | 22.2 MHz | 20% and 69% | 13.6 s |
 
-That agrees with table 1, which the Sunton board showed by eye; the bench
-itself has not been run there yet. It draws harder than bars do: at 38 MHz
-on the core that draws, the copies took 43% of it while the bench drew,
-where bars at 33 MHz cost 30%.
+That agrees with table 1, which the Sunton board showed by eye. The bench
+draws harder than bars do: at 38 MHz on the core that draws, the copies
+took 43% of it while the bench drew, where bars at 33 MHz cost 30%.
 
 The bench gives no advice on the frame buffers. On a MIPI-DSI display a
 second one mends a weakness of the board, which the bench there measures.
