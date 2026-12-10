@@ -1679,13 +1679,12 @@ The transports on each chip, and the chips DGX has run on:
 Among the boards: the CYD with an ESP32 and an ILI9341 on SPI; an ESP32-C3
 with a GC9A01 on SPI; the Guition JC4827W543 with an ESP32-S3 and an NV3041A
 on QSPI, the Waveshare ESP32-S3-Touch-AMOLED-1.32 with a CO5300 on QSPI, and
-the Guition JC3248W535 with an AXS15231B on QSPI;
-the Guition JC1060P470 and JC8012P4A1C with an ESP32-P4 and MIPI-DSI
-displays. For the other chips, a program with every driver and every header
-of DGX builds with ESP-IDF 5.5.4 and 6.1, without a warning from DGX. It
-builds too for the ESP32-H21, ESP32-H4 and ESP32-S31, which ESP-IDF 6.1 has
-as preview targets; the ESP32-S31 has the 8-bit parallel and RGB transports
-as well.
+the Guition JC3248W535 with an AXS15231B on QSPI; the Guition JC1060P470,
+JC8012P4A1C and JC4880P443C with an ESP32-P4 and MIPI-DSI displays. For the
+other chips, a program with every driver and every header of DGX builds with
+ESP-IDF 5.5.4 and 6.1, without a warning from DGX. It builds too for the
+ESP32-H21, ESP32-H4 and ESP32-S31, which ESP-IDF 6.1 has as preview targets;
+the ESP32-S31 has the 8-bit parallel and RGB transports as well.
 
 On the C and H chips `SPI2_HOST` is the only SPI host for displays, and the
 ESP32-C2, C3, C6 and H2 have no PSRAM: a screen kept in memory, such as that
