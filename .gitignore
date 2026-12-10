@@ -61,3 +61,6 @@ Thumbs.db
 .claude/
 .cursor/
 .github/copilot-instructions.md
+
+# articles written for other sites: their drafts and pictures stay out of the repository
+/hackaday/
