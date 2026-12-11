@@ -196,16 +196,17 @@ static void draw_landscape(dgx_screen_t *pic)
     dgx_fill_circle(pic, pw * 4 / 5, ph + ph / 2, ph * 3 / 4, 66);
 }
 
-/* picture B: tiles of two colors under rings of warm ones */
+/* picture B: tiles of two colors under rings of warm ones; as the overlay layer it is drawn n times as large */
 static void draw_tiles(dgx_screen_t *pic)
 {
+    const int w = pic->width, h = pic->height, n = w / pw;
     lut_b[1] = c16(0x3c1450), lut_b[2] = c16(0x5a2878);
     lut_b[3] = c16(0xff8a5c), lut_b[4] = c16(0xffc06a), lut_b[5] = c16(0xff5c8a);
-    const int tile = ph / 7 > 4 ? ph / 7 : 4;
-    for (int y = 0; y < ph; y += tile)
-        for (int x = 0; x < pw; x += tile) dgx_fill_rectangle(pic, x, y, tile, tile, (uint32_t)(((x / tile) ^ (y / tile)) & 1 ? 1 : 2));
+    const int tile = (ph / 7 > 4 ? ph / 7 : 4) * n;
+    for (int y = 0; y < h; y += tile)
+        for (int x = 0; x < w; x += tile) dgx_fill_rectangle(pic, x, y, tile, tile, (uint32_t)(((x / tile) ^ (y / tile)) & 1 ? 1 : 2));
     for (int i = 0; i < 9; ++i)
-        for (int k = 0; k < 3; ++k) dgx_draw_circle(pic, pw * (1 + i % 3) / 4, ph * (1 + i / 3) / 4, ph / 9 - k, (uint32_t)(3 + i % 3));
+        for (int k = 0; k < 3 * n; ++k) dgx_draw_circle(pic, w * (1 + i % 3) / 4, h * (1 + i / 3) / 4, ph / 9 * n - k, (uint32_t)(3 + i % 3));
 }
 
 /* the soft shape: a disc with a soft edge and a word, amounts of ink from 0 to 255 */
