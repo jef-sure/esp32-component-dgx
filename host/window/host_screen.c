@@ -694,7 +694,7 @@ static void write_shot(host_window_t *w)
 static void tell_title(host_window_t *w)
 {
     char text[256];
-    int  n = snprintf(text, sizeof(text), "%s %dx%d", w->title, w->width, w->height);
+    int  n = snprintf(text, sizeof(text), "%s %dx%d", w->title, turned_width(w), turned_height(w));
     if (w->no_bus) {
         /* nothing of a bus the board does not have */
     } else if (w->recent)
@@ -723,7 +723,7 @@ static void host_end(void)
         pass_end(w);
         if (shot && *shot) write_shot(w);
         if (w->no_bus) {
-            fprintf(stderr, "I %s: window %d, %dx%d, no bus counted\n", TAG, w->number, w->width, w->height);
+            fprintf(stderr, "I %s: window %d, %dx%d, no bus counted\n", TAG, w->number, turned_width(w), turned_height(w));
             continue;
         }
         const double passes = w->passes ? (double)w->passes : 1.0;
@@ -731,7 +731,7 @@ static void host_end(void)
                 "I %s: window %d, %dx%d, %s at %.1f MHz: passes that sent something: %llu; a pass %.2f ms on average, %.2f on the wire, "
                 "%.1f transfers by the registers at %.2f us and %.1f pieces by DMA at %.1f us; %.2f ms at most (%llu bytes in %llu "
                 "transfers)\n",
-                TAG, w->number, w->width, w->height, quad(w) ? "QSPI" : "SPI", w->bus_hz / 1e6, (unsigned long long)w->passes,
+                TAG, w->number, turned_width(w), turned_height(w), quad(w) ? "QSPI" : "SPI", w->bus_hz / 1e6, (unsigned long long)w->passes,
                 w->sum_us / passes / 1000.0, w->sum_wire_us / passes / 1000.0, w->sum_transfers / passes, w->transfer_us,
                 w->sum_pieces / passes, w->piece_us, w->most_us / 1000.0, (unsigned long long)w->most_bytes,
                 (unsigned long long)w->most_transfers);

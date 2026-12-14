@@ -554,6 +554,9 @@ void app_main(void)
     tell_title(four);
     tell_title(one);
     CHECK(!strstr(SDL_GetWindowTitle(four->window), "bus") && strstr(SDL_GetWindowTitle(one->window), "bus") && four->passes == 0);
+    /* the title tells the size seen in the window: the glass of 32x16 turned by 90 degrees */
+    tell_title(two);
+    CHECK(!strncmp(SDL_GetWindowTitle(two->window), "DGX 2 16x32 ", 12));
     dgx_screen_destroy(&dsi);
     four->protocols.dispose_bus(&four->protocols);
     CHECK(windows == one && one->next == two && !two->next);

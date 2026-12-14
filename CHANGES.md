@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased
+
+Fixed:
+
+- The title of a window of `host/window`, and its report when the program
+  ends, gave the size of its glass before the `turn` of the board: a CYD
+  held on its side, as `examples/morph_demo` holds it, showed 320x240 in a
+  window titled 240x320. Both now give the size seen in the window; the
+  line on the glass when the window opens gives the glass as before.
+
 ## 0.12.20 - 2026-12-07
 
 The scale of the frame may be a fraction, counted in sixteenths, so that a
