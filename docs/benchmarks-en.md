@@ -677,6 +677,14 @@ each time it grows to the size of the cache, which takes 8 ms of the 252 of
 the pixel test. LovyanGFX writes the pixel through a table of rows and leaves
 the write-back to the end.
 
+This is seen on the display as well, with one frame buffer: it shows only what
+has reached PSRAM. LovyanGFX writes the cache back when the outermost
+`endWrite()` returns, and until then the lines get to PSRAM in the order the
+cache evicts them. A long drawing in one batch then appears in pieces, with
+gaps that fill in later; DGX looked so on this board with its own write-back
+during a batch turned off. With it the picture appears in the order it is
+drawn: see [The cache and PSRAM](dsi-display-en.md#the-cache-and-psram).
+
 ### The same board turned
 
 The JC8012P4A1C turned a quarter round to 1280x800: DGX by
