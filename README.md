@@ -7,19 +7,49 @@
   <img src="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/banner-light.png" width="800" alt="DGX: display graphics for microcontrollers, drawn by DGX itself">
 </picture>
 
-DGX is a small display graphics library for microcontrollers. I started writing
-it years ago, back when most people reached for Adafruit GFX or TFT_eSPI, and
-I wanted something shaped to my own taste: a clean split between bus, screen
-and drawing code, no hidden global state, possibility to use several equal
-screens simultaneously.
+DGX is a graphics toolkit for microcontrollers. I started writing it years
+ago, back when most people reached for Adafruit GFX or TFT_eSPI, and I wanted
+something shaped to my own taste: a clean split between bus, screen and
+drawing code, no hidden global state, and several equal screens at once.
 
-Today it lives as an ESP-IDF component with drivers for a handful of common
-panels, a couple of RAM-backed virtual screens, a UTF-8 text renderer, and a
-small offline tool for converting fonts. It drives the MIPI-DSI panels of an
-ESP32-P4 without tearing, and puts a picture drawn small on a large display
-scaled and smoothed on the way, as a game port needs. On top of that it
-animates: dots that morph one glyph into another, and handwritten fonts
-whose text is written stroke by stroke by a pen or turns into another text.
+Today it lives as an ESP-IDF component, from I2C OLEDs to MIPI-DSI: drivers
+for most common panel controllers on SPI, QSPI, I2C, the 8-bit parallel bus,
+parallel RGB and MIPI-DSI, and virtual screens in memory. dgx-ui (widgets),
+dgx-di (touch input), dgx-ge (a game engine) and dgx-lvgl (LVGL on DGX) build
+on it.
+
+Besides the usual drawing primitives:
+
+- text with anti-aliased edges;
+- dots that morph one glyph into another, and handwritten text written stroke
+  by stroke;
+- shapes placed between pixels, in sixteenths of a pixel, so that slow motion
+  moves smoothly: rings, arcs, needles, ellipses, rounded rectangles, polygons
+  and lines through points, painted with a color or a gradient, with hard or
+  soft edges;
+- textures on any convex quad, its corners between pixels too: turned,
+  stretched, skewed or in perspective, the texels mixed bilinearly, with an
+  opacity for each texel;
+- palettes, crossfades and a translucent overlay layer, even on displays that
+  cannot be read back;
+- fonts from TTF and OTF files and pictures from PNG, JPEG, GIF and SVG files,
+  declared in CMake and made for the board at build time, sized in points or
+  millimetres for its display;
+- a JPEG decoder of its own for pictures kept as JPEG: it runs on both
+  processors where the chip has two, and on an ESP32-S3 uses the vector
+  instructions too, drawing a 320x240 photo in 10.2 ms where esp_new_jpeg
+  takes 17.3; an ESP32-P4 decodes by its hardware;
+- MIPI-DSI panels of an ESP32-P4 without tearing, and a picture drawn small
+  shown scaled and smoothed on a large display;
+- a window on a PC that stands for the display and counts the time its bus
+  would take.
+
+DGX draws a moving picture in memory and sends it whole, so nothing flickers.
+Drawing straight on an SPI display is not tuned the way LovyanGFX tunes it, so
+that the same code serves every bus and every chip. On QSPI and MIPI-DSI
+displays DGX is faster than LovyanGFX, twice as fast on QSPI, measured with
+the PDQ graphics test on the same boards: see [How fast](#how-fast).
+
 Every picture in this README was drawn by DGX's own code, run on a PC.
 
 ## Contents
@@ -1503,9 +1533,10 @@ A CYD (Cheap Yellow Display) is an ESP32-2432S028R: an ESP32 with a
 Each of these is in the ESP Component Registry and adds to DGX what a
 program around a display needs:
 
-- [jef-sure/dgx-ui](https://components.espressif.com/components/jef-sure/dgx-ui) ([source](https://github.com/jef-sure/esp32-component-dgx-ui)): a light layer of
-  widgets: rows and columns, values that come as messages from other tasks,
-  animation only while a widget asks for time.
+- [jef-sure/dgx-ui](https://components.espressif.com/components/jef-sure/dgx-ui) ([source](https://github.com/jef-sure/esp32-component-dgx-ui)): a widget
+  toolkit: buttons, sliders, lists, fields, pictures, popups and pages in rows
+  and columns, worked by a finger, keys or a knob; values that come as
+  messages from other tasks, animation only while a widget asks for time.
 - [jef-sure/dgx-di](https://components.espressif.com/components/jef-sure/dgx-di) ([source](https://github.com/jef-sure/esp32-component-dgx-di)): touch input. The
   fingers of a touch panel become fingers of the display, turned with the
   screen; a calibration measured on the board, gestures in millimetres,
