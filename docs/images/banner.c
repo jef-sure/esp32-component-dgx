@@ -5,8 +5,8 @@
  *
  * Variants: a - the banner for a light page, b - the banner for a dark page, c - the name by a pen alone;
  * f - fonts, g - gauges, h - a handwritten text, p - figures, s - pixel art made larger, t - text with soft edges,
- * r - circles with a soft edge, x - a crossfade, m - a soft shape put by a mask, o - translucent buttons, each for
- * a dark page or, with `light`, a light one.
+ * r - circles with a soft edge, x - a crossfade, m - a soft shape put by a mask, o - translucent buttons, k - a chart
+ * of a day and a ring of slices, each for a dark page or, with `light`, a light one.
  *
  * A picture is drawn twice the size it is shown at, on a 16-bit virtual screen, and written as a PAM file
  * with transparency: it has no background, the page shows through it.
@@ -20,7 +20,7 @@
  *      src/screen/*.c src/draw/*.c src/vscreen/*.c src/text/*.c src/morph/*.c src/fonts/?*.c /tmp/dgx-pictures/*.c -lm -o /tmp/banner
  *   /tmp/banner b /tmp/x.pam && convert /tmp/x.pam docs/images/banner-dark.png
  *   /tmp/banner a /tmp/x.pam && convert /tmp/x.pam docs/images/banner-light.png
- *   for v in f:fonts g:gauge h:handwriting p:figures s:pixel-scale t:soft-text r:soft-circle x:crossfade m:mask o:overlay; do
+ *   for v in f:fonts g:gauge h:handwriting p:figures s:pixel-scale t:soft-text r:soft-circle x:crossfade m:mask o:overlay k:chart; do
  *     for t in dark light; do
  *       /tmp/banner ${v%%:*} /tmp/x.pam $t && convert /tmp/x.pam PNG32:docs/images/${v#*:}-$t.png; done; done
  */
@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "dgx_bits.h"
+#include "dgx_chart.h"
 #include "dgx_colors.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
@@ -194,6 +195,13 @@ static void tiles(dgx_screen_t *pic, uint16_t *lut)
 }
 
 /* the pictures of the recipes; `dark` is the page they are for */
+/* the label of a place of the chart of a day: its hour */
+static void half_hour(const dgx_chart_t *chart, int place, char *buf, int size, void *user_data)
+{
+    (void)chart, (void)user_data;
+    snprintf(buf, (size_t)size, "%02d:00", place / 2);
+}
+
 static void recipe(char variant, bool dark)
 {
     /* the colors of text and lines, of what is of less weight, and two to tell things apart */
@@ -431,6 +439,51 @@ static void recipe(char variant, bool dark)
         dgx_screen_destroy(&pic), dgx_screen_destroy(&big);
         break;
     }
+    case 'k': { /* a chart of a day: the temperature, smooth, with the area under it, the rain in bars; a ring of slices */
+        enum { DAY = 48 };
+        static int32_t temperature[DAY], rain[DAY];
+        for (int i = 0; i < DAY; ++i) {
+            /* tenths of a degree and of a millimetre, as a sensor gives them */
+            temperature[i] = (int32_t)lroundf(95 + 60 * sinf((i - 15) * 6.2832f / DAY) + 9 * sinf(i * 1.7f));
+            rain[i]        = i > 22 && i < 31 ? (i * 37) % 23 : 0;
+        }
+        temperature[36] = temperature[37] = DGX_CHART_GAP;
+        const uint32_t     paper = dark ? rgb(26, 29, 38) : rgb(255, 255, 255), grid = dark ? rgb(52, 57, 70) : rgb(222, 224, 230);
+        dgx_chart_series_t series[] = {
+            {.values = rain, .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .paint = {.color = cold}},
+            {.values = temperature,
+             .kind   = DGX_CHART_CURVE,
+             .width  = 5 * DGX_SUBPIXEL,
+             .flags  = DGX_CHART_AREA,
+             .paint  = {.color = warm, .flags = DGX_PAINT_SOFT},
+             .area   = {.color = warm, .color2 = paper, .gy = {76 * 16, 406 * 16}, .opacity = 120, .flags = DGX_PAINT_LINEAR | DGX_PAINT_OPACITY | DGX_PAINT_SOFT}},
+        };
+        dgx_chart_t chart = {.x = 120, .y = 76, .w = 840, .h = 330, .series = series, .series_count = 2, .count = DAY, .paper = paper,
+                             .grid = grid, .flags = DGX_CHART_GRID, .grid_x = 6, .step_px = 80};
+        dgx_chart_draw(canvas, &chart);
+        const dgx_font_context_t labels = {.scr = canvas, .font = &DejaVuSansBook32, .color = dim};
+        const dgx_chart_axis_t   axes[] = {
+            {.side = DGX_CHART_AXIS_LEFT, .color = dim, .tick = 8, .gap = 6, .text = &labels, .decimals = 1},
+            {.side = DGX_CHART_AXIS_RIGHT, .color = dim, .tick = 8, .gap = 6, .text = &labels, .decimals = 1},
+            {.side = DGX_CHART_AXIS_BOTTOM, .color = dim, .tick = 8, .gap = 6, .text = &labels, .every = 12, .label = half_hour},
+        };
+        for (int i = 0; i < 3; ++i) dgx_chart_axis_draw(canvas, &chart, &axes[i]);
+        /* the units over the scales: the font has no sign of a degree, a small circle stands for it */
+        text(DejaVuSansBook32(), 62, 54, 1, dim, "C");
+        for (int k = 0; k < 2; ++k) dgx_draw_circle(canvas, 52, 36, 5 + k, dim);
+        text(DejaVuSansBook32(), 990, 54, 1, dim, "mm");
+        /* the share of each kind of weather in a month, a ring of soft slices with gaps */
+        static const int32_t share[] = {11, 7, 5, 4, 3};
+        const dgx_paint_t    slices[] = {{.color = warm, .flags = DGX_PAINT_SOFT},
+                                         {.color = cold, .flags = DGX_PAINT_SOFT},
+                                         {.color = dark ? rgb(120, 210, 140) : rgb(40, 150, 80), .flags = DGX_PAINT_SOFT},
+                                         {.color = dark ? rgb(220, 100, 130) : rgb(200, 60, 90), .flags = DGX_PAINT_SOFT},
+                                         {.color = rest, .flags = DGX_PAINT_SOFT}};
+        const dgx_chart_pie_t ring = {.x = 1230 * 16, .y = 241 * 16, .r_inner = 80 * 16, .r_outer = 150 * 16, .values = share, .count = 5,
+                                      .paints = slices, .gap = 8 * 16};
+        dgx_chart_pie_draw(canvas, &ring);
+        break;
+    }
     default: { /* figures: a pie, sectors, arcs by pens, the sign of Wi-Fi */
         const uint32_t red = rgb(215, 70, 55), green = rgb(45, 160, 95), blue = rgb(50, 110, 225), yellow = rgb(240, 195, 50);
         const int      y = H / 2, r = 110;
@@ -473,6 +526,7 @@ int main(int argc, char **argv)
     if (variant == 'x') W = 1264, H = 200;
     if (variant == 'm') W = 984, H = 348;
     if (variant == 'o') W = 1032, H = 300;
+    if (variant == 'k') W = 1400, H = 466;
     canvas = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
     ink = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
     lights = dgx_vscreen_init(W, H, 16, DgxScreenRGB);

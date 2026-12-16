@@ -40,6 +40,9 @@ DGX — графический тулкит для микроконтролле�
   обоих процессорах там, где их два, а на ESP32-S3 ещё и векторными командами
   и рисует фотографию 320x240 за 10,2 мс, где esp_new_jpeg тратит 17,3; на
   ESP32-P4 раскодирует аппаратный декодер чипа;
+- графики значений с осями: линии, плавные кривые и столбцы на шкалах с
+  круглым шагом, найденным по значениям, графики, которые принимают новые
+  значения и рисуют только то, что они меняют, круговые диаграммы и кольца;
 - панели MIPI-DSI на ESP32-P4 без разрывов, а картинка, нарисованная
   маленькой, показывается на большом дисплее увеличенной и сглаженной;
 - окно на компьютере, которое изображает дисплей и считает, сколько времени
@@ -69,6 +72,7 @@ LovyanGFX: один и тот же код работает на всех шин�
   - [Циферблат со стрелкой](#циферблат-со-стрелкой)
   - [Круговая диаграмма, дуги, значок Wi-Fi](#круговая-диаграмма-дуги-значок-wi-fi)
   - [График](#график)
+  - [График с осями](#график-с-осями)
   - [Круг с мягким краем](#круг-с-мягким-краем)
   - [Фигуры с градиентами, полупрозрачные, между пикселями](#фигуры-с-градиентами-полупрозрачные-между-пикселями)
   - [Прокрутка текста](#прокрутка-текста)
@@ -564,6 +568,54 @@ dgx_draw_polyline_with(scr, &line);
 ```
 
 Пример: [examples/soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo), сцена CHART.
+
+### График с осями
+
+График рисует в своём поле массивы значений самой программы: линии, плавные
+кривые или столбцы, сетку, оси с подписями. Шкалы находятся по значениям, с
+круглым шагом, и линии сетки и деления осей стоят на одних и тех же шагах.
+Температура, которая хранится в десятых долях градуса, пишется в градусах
+через `decimals`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/chart-dark.png">
+  <img src="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/chart-light.png" width="700" alt="График суток: температура плавной кривой над закрашенной областью, осадки столбцами на своей шкале, три оси; кольцо из долей">
+</picture>
+
+```c
+// 48 half hours: the temperature and the rain in tenths, the rain on a scale of its own
+static int32_t temperature[48], rain[48];
+dgx_chart_series_t series[] = {{.values = rain, .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .paint = {.color = blue}},
+                               {.values = temperature, .kind = DGX_CHART_CURVE, .width = 2 * DGX_SUBPIXEL, .flags = DGX_CHART_AREA,
+                                .paint = {.color = orange, .flags = DGX_PAINT_SOFT},
+                                .area = {.color = orange, .opacity = 80, .flags = DGX_PAINT_OPACITY}}};
+dgx_chart_t chart = {.x = 40, .y = 10, .w = 240, .h = 140, .series = series, .series_count = 2, .count = 48,
+                     .paper = paper, .grid = gray, .flags = DGX_CHART_GRID, .grid_x = 6};
+dgx_chart_draw(scr, &chart);
+
+const dgx_font_context_t small = {.scr = scr, .font = &LiberationSansRegular12, .color = gray};
+dgx_chart_axis_t left = {.side = DGX_CHART_AXIS_LEFT, .color = gray, .tick = 3, .gap = 2, .text = &small, .decimals = 1, .unit = "°"};
+dgx_chart_axis_draw(scr, &chart, &left);
+```
+
+График, который продолжается, принимает по значению на каждый ряд за раз и
+рисует только то, что они меняют: при `DGX_CHART_SHIFT` значения сдвигаются
+влево, при `DGX_CHART_SWEEP` новое занимает место самого старого и ничего не
+сдвигается — так удобно рисовать на дисплее за шиной, который нельзя
+прочитать.
+
+```c
+chart.mode = DGX_CHART_SWEEP;
+int32_t now[] = {rain_now, temperature_now};
+dgx_chart_push(scr, &chart, now, NULL);
+```
+
+`dgx_chart_pie_draw()` рисует круговую диаграмму или кольцо из долей по
+значениям. Мягкие линии смешиваются с тем, что под ними, там, где экран можно
+прочитать: на дисплее за шиной рисуйте график на виртуальном экране его
+размера, как это делает пример.
+
+Пример: [examples/chart_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/chart_demo). Подробности: [справочник API, «Графики»](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-ru.md#графики).
 
 ### Круг с мягким краем
 
@@ -1526,6 +1578,7 @@ idf.py flash monitor
 | [soft_text_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_text_demo) | CYD | шрифты в 4 бита на пиксель рядом со шрифтами в один бит на светлой и тёмной бумаге, счётчик, рисуемый поверх себя, текст поверх картинки; время рисования строки |
 | [dsi_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/dsi_demo) | JC1060P470 или JC8012P4A1C (ESP32-P4, MIPI-DSI на 7 или 10,1 дюйма) | такой же тест для дисплея DSI, режимы обновления, ровная частота кадров, замер платы с сохранением чисел |
 | [figures_scroll_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/figures_scroll_demo) | CYD или JC1060P470 | круговая диаграмма, дуги, значок Wi-Fi, прокрутка терминала и графика; печатает время |
+| [chart_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/chart_demo) | CYD | погода за сутки с тремя осями, график, значения которого сдвигаются влево, развёртка прямо на дисплее, круговая диаграмма и кольцо; у каждого время |
 | [graphicstest](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/graphicstest) | CYD, JC4827W543 или JC1060P470 | тест графики PDQ из Adafruit_GFX, TFT_eSPI и LovyanGFX, сделанный на DGX, его таблица в журнале и на экране; см. [Насколько быстро](#насколько-быстро) |
 | [texture_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/texture_demo) | CYD | карточка с текстурой: масштаб, поворот, покачивание |
 | [soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo) | Waveshare ESP32-S3-Touch-AMOLED-1.32 (CO5300, круглый 466x466) | циферблат, фигуры, график, карточка с текстурой и кольцевой индикатор, каждый нарисован в целых пикселях с жёсткими краями рядом с тем же, поставленным между пикселями с мягкими краями; градиенты, полупрозрачная заливка, карта прозрачности; время каждого |

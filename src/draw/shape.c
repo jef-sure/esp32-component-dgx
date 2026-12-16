@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "dgx_draw.h"
+#include "dgx_shape_priv.h"
 #include "dgx_vscreen.h"
 #include "../dgx_clip_priv.h"
 #include "../vscreen/dgx_alpha_priv.h"
@@ -1348,8 +1349,12 @@ esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
         ESP_LOGE(TAG, "polyline takes points and a width");
         return ESP_ERR_INVALID_ARG;
     }
-    const int    ox = dgx_sh_pixel_of(l->points[0].x), oy = dgx_sh_pixel_of(l->points[0].y);
-    dgx_sh_pts_t s  = {0};
+    return dgx_shape_polyline_from(scr, l, dgx_sh_pixel_of(l->points[0].x), dgx_sh_pixel_of(l->points[0].y));
+}
+
+esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, int ox, int oy)
+{
+    dgx_sh_pts_t s   = {0};
     esp_err_t    err = dgx_sh_way(l, ox, oy, &s);
     if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
     if (err != ESP_OK) {
@@ -1396,6 +1401,30 @@ esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
     }
     free(s.p);
     err = dgx_sh_fill(scr, &p, &l->paint);
+    dgx_sh_path_free(&p);
+    return err;
+}
+
+esp_err_t dgx_shape_under_from(dgx_screen_t *scr, const dgx_polyline_t *l, int base, const dgx_paint_t *paint, int ox, int oy)
+{
+    dgx_sh_pts_t s   = {0};
+    esp_err_t    err = dgx_sh_way(l, ox, oy, &s);
+    if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
+    if (err != ESP_OK || s.n < 2) {
+        if (err == ESP_ERR_NO_MEM) ESP_LOGE(TAG, "failed to allocate the way of an area");
+        free(s.p);
+        return err;
+    }
+    dgx_sh_path_t p;
+    dgx_sh_path_init(&p, ox, oy);
+    /* a way whose x grows meets every column once, and the row once: the outline goes round no point twice */
+    p.simple = true;
+    for (int i = 0; i < s.n; ++i) dgx_sh_point(&p, s.p[i].x, s.p[i].y);
+    const float b = dgx_sh_from(base, oy);
+    dgx_sh_point(&p, s.p[s.n - 1].x, b);
+    dgx_sh_point(&p, s.p[0].x, b);
+    free(s.p);
+    err = dgx_sh_fill(scr, &p, paint);
     dgx_sh_path_free(&p);
     return err;
 }

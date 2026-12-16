@@ -39,6 +39,9 @@ Besides the usual drawing primitives:
   processors where the chip has two, and on an ESP32-S3 uses the vector
   instructions too, drawing a 320x240 photo in 10.2 ms where esp_new_jpeg
   takes 17.3; an ESP32-P4 decodes by its hardware;
+- charts of values with axes: lines, smooth curves and bars on scales of
+  round steps found from the values, charts that take new values and draw
+  only what they change, pies and rings;
 - MIPI-DSI panels of an ESP32-P4 without tearing, and a picture drawn small
   shown scaled and smoothed on a large display;
 - a window on a PC that stands for the display and counts the time its bus
@@ -67,6 +70,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
   - [A dial with a needle](#a-dial-with-a-needle)
   - [A pie chart, arcs, a Wi-Fi icon](#a-pie-chart-arcs-a-wi-fi-icon)
   - [A graph](#a-graph)
+  - [A chart with axes](#a-chart-with-axes)
   - [A circle with a soft edge](#a-circle-with-a-soft-edge)
   - [Shapes with gradients, translucent, between pixels](#shapes-with-gradients-translucent-between-pixels)
   - [Scrolling text](#scrolling-text)
@@ -553,6 +557,53 @@ dgx_draw_polyline_with(scr, &line);
 ```
 
 Example: [examples/soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo), the scene CHART.
+
+### A chart with axes
+
+A chart draws the program's own arrays of values in a field: lines, smooth
+curves or bars, a grid, axes with labels. Its scales are found from the
+values, at round steps, and the lines of the grid and the ticks of the axes
+stand on the same steps. A temperature kept in tenths of a degree is written
+in degrees by `decimals`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/chart-dark.png">
+  <img src="https://raw.githubusercontent.com/jef-sure/esp32-component-dgx/main/docs/images/chart-light.png" width="700" alt="A chart of a day: the temperature as a smooth curve over a shaded area, the rain as bars of a scale of their own, three axes; a ring of slices">
+</picture>
+
+```c
+// 48 half hours: the temperature and the rain in tenths, the rain on a scale of its own
+static int32_t temperature[48], rain[48];
+dgx_chart_series_t series[] = {{.values = rain, .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .paint = {.color = blue}},
+                               {.values = temperature, .kind = DGX_CHART_CURVE, .width = 2 * DGX_SUBPIXEL, .flags = DGX_CHART_AREA,
+                                .paint = {.color = orange, .flags = DGX_PAINT_SOFT},
+                                .area = {.color = orange, .opacity = 80, .flags = DGX_PAINT_OPACITY}}};
+dgx_chart_t chart = {.x = 40, .y = 10, .w = 240, .h = 140, .series = series, .series_count = 2, .count = 48,
+                     .paper = paper, .grid = gray, .flags = DGX_CHART_GRID, .grid_x = 6};
+dgx_chart_draw(scr, &chart);
+
+const dgx_font_context_t small = {.scr = scr, .font = &LiberationSansRegular12, .color = gray};
+dgx_chart_axis_t left = {.side = DGX_CHART_AXIS_LEFT, .color = gray, .tick = 3, .gap = 2, .text = &small, .decimals = 1, .unit = "°"};
+dgx_chart_axis_draw(scr, &chart, &left);
+```
+
+A chart that goes on takes a value for every series at a time and draws only
+what it changes: with `DGX_CHART_SHIFT` the values move left, with
+`DGX_CHART_SWEEP` a new one takes the place of the oldest and nothing moves,
+which suits a display behind a bus that cannot be read.
+
+```c
+chart.mode = DGX_CHART_SWEEP;
+int32_t now[] = {rain_now, temperature_now};
+dgx_chart_push(scr, &chart, now, NULL);
+```
+
+`dgx_chart_pie_draw()` draws a pie or a ring of slices by the shares of
+values. Soft lines mix with what is under them where the screen can be read:
+on a display behind a bus, draw the chart on a virtual screen as large as it,
+as the example does.
+
+Example: [examples/chart_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/chart_demo). Details: [API reference, Charts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-en.md#charts).
 
 ### A circle with a soft edge
 
@@ -1504,6 +1555,7 @@ idf.py flash monitor
 | [soft_text_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_text_demo) | CYD | fonts of 4 bits a pixel beside fonts of one bit on light and dark paper, a counter drawn over itself, text over a picture; the times of drawing a line |
 | [dsi_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/dsi_demo) | JC1060P470 or JC8012P4A1C (ESP32-P4, 7-inch or 10.1-inch MIPI-DSI) | the same kind of test for a DSI display, update modes, an even frame rate, the board measured and the numbers kept |
 | [figures_scroll_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/figures_scroll_demo) | CYD or JC1060P470 | a pie chart, arcs, a Wi-Fi icon, a scrolling terminal and chart; prints timings |
+| [chart_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/chart_demo) | CYD | a day of weather with three axes, a chart whose values move left, a sweep drawn straight onto the display, a pie and a ring; each timed |
 | [graphicstest](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/graphicstest) | CYD, JC4827W543 or JC1060P470 | the PDQ graphics test of Adafruit_GFX, TFT_eSPI and LovyanGFX made with DGX, its table in the log and on the screen; see [How fast](#how-fast) |
 | [texture_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/texture_demo) | CYD | a textured card scaled, rotated and wobbled |
 | [soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo) | Waveshare ESP32-S3-Touch-AMOLED-1.32 (CO5300, round 466x466) | a dial, shapes, a chart, a textured card and a gauge, each drawn in whole pixels with hard edges beside the same placed between pixels with soft edges; gradients, translucent paint, an alpha map; each timed |

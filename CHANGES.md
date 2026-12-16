@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+Charts of values: lines, smooth curves and bars over a grid, with axes whose
+scales are found from the values, drawn whole or only where values have
+changed, and pies.
+
+Added:
+
+- **Charts**, `dgx_chart.h`: `dgx_chart_draw()` draws series of the
+  program's own `int32_t` values in a field: straight lines, smooth curves
+  that show no peak the values do not have, and bars; the area under a line
+  painted if asked, a gap where a value is missing, a grid, and a second
+  scale on the right, so that temperature and rain share a chart. A scale
+  the program does not give is found from the values, at round steps. The
+  lines of the grid and the ticks of `dgx_chart_axis_draw()` stand on the
+  same steps, and the labels are written with a given number of digits after
+  the point and a unit, with no printing of floats: a temperature kept in
+  tenths of a degree reads in degrees.
+- `dgx_chart_redraw()` and `dgx_chart_push()` draw only the strips of
+  columns that the changed values reach, and the chart is then the same,
+  pixel for pixel, as one drawn whole. A chart is drawn in strips of at most
+  32 columns, so a series of any length takes no memory of its own.
+  `dgx_chart_push()` either moves the values left, moving the picture of a
+  virtual screen or of a panel that scrolls itself and drawing only its
+  edges, or sweeps a new value over the oldest with nothing moved, which
+  suits a display behind a bus.
+- `dgx_chart_pie_draw()`: a pie or a ring of slices by the shares of values,
+  with gaps between the slices, or without them and with nothing showing
+  through where soft slices meet.
+- `examples/chart_demo`: a day of weather with three axes, a chart whose
+  values move left, a sweep drawn straight onto the display, and a pie and a
+  ring, on a CYD; what each takes goes to the log.
+- The description and the tags of the package name charts and gauges.
+
 Fixed:
 
 - The title of a window of `host/window`, and its report when the program

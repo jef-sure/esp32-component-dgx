@@ -14,6 +14,7 @@ together: the recipes of the [README](../README.md#recipes).
   - [Colors](#colors)
   - [Virtual screens](#virtual-screens-api)
   - [Arc gauge](#arc-gauge)
+  - [Charts](#charts)
   - [Bus backends](#bus-backends)
   - [Controlling a display](#controlling-a-display)
   - [Drawing inside a rectangle: the clip](#drawing-inside-a-rectangle-the-clip)
@@ -923,6 +924,70 @@ the steps that change, for their edges. On the Waveshare
 ESP32-S3-Touch-AMOLED-1.32 a ring 20 pixels wide from a radius of 66, over
 270 degrees, is drawn whole into the memory of the screen in 22.9 ms soft and
 15.5 ms hard.
+
+### Charts
+
+Declared in [include/dgx_chart.h](../include/dgx_chart.h):
+
+| Function | Description |
+| --- | --- |
+| `dgx_chart_draw(scr, chart)` | Draw the whole chart: the paper of its field, the grid, every series. |
+| `dgx_chart_redraw(scr, chart, from, n, &whole)` | Draw again what the values of places `from` to `from + n - 1` change. |
+| `dgx_chart_push(scr, chart, values, &whole)` | Put a new value into every series and draw what it changes. |
+| `dgx_chart_scale(chart, side, &scale)` | The ends of a scale and its step, as the chart draws them. |
+| `dgx_chart_axis_draw(scr, chart, axis)`, `dgx_chart_axis_size(chart, axis)` | An axis outside an edge of the field, and how much room it takes. |
+| `dgx_chart_x_of(chart, place)`, `dgx_chart_y_of(scale, chart, value)`, `dgx_chart_place_at(chart, x)` | A place and a value on the screen, in sixteenths of a pixel, and the place nearest a column. |
+| `dgx_chart_pie_draw(scr, pie)` | A pie or a ring of slices, by the shares of the values. |
+
+A chart, `dgx_chart_t`, is a field on the screen and series of `count`
+values each, `int32_t`, in arrays of the program's own: the chart reads them
+and keeps no copy. `DGX_CHART_GAP` is a value that is not there: a line
+breaks at it, and no bar stands there. A series, `dgx_chart_series_t`, is
+one of three kinds, `DGX_CHART_LINE` straight from value to value,
+`DGX_CHART_CURVE` smooth and with no peak the values do not have, as
+`DGX_POLYLINE_MONOTONE` goes, and `DGX_CHART_BARS`, and has a paint of the
+shapes between pixels, so it may be soft, translucent or a gradient.
+`DGX_CHART_AREA` paints the area between a line and zero; `DGX_CHART_RIGHT`
+puts a series on the right scale, so temperature and rain share a chart;
+`DGX_CHART_HIDDEN` leaves a series out. Zero is the default of every member
+but the field, the series and the count.
+
+The places of the values are evenly spaced across the field, from the
+middle of its first column to the middle of its last; on a chart with bars,
+at the middles of equal cells. A scale whose ends the chart does not give is
+found from the values: a round step, 1, 2 or 5 times a power of ten, of
+about `step_px` pixels, and the ends at multiples of it; zero is on the scale
+of bars and areas. The lines of the grid, `DGX_CHART_GRID`, stand on the
+steps of that scale, and so do the ticks of an axis: they come from one
+call, `dgx_chart_scale()`. An axis, `dgx_chart_axis_t`, writes the values of
+the steps with `decimals` digits after the point, without the formatting of
+floats: values kept in tenths of a degree read as degrees.
+
+A chart is drawn in strips of columns, at most 32 wide, each with the
+values around it that its lines there depend on, so a series of any length
+takes no memory of its own. `dgx_chart_redraw()` and `dgx_chart_push()` draw
+only the strips that take the values that changed, every pixel of them, and
+the chart is then the same, pixel for pixel, as one drawn whole. A scale
+found from the values may change with them: then the whole chart is drawn,
+and `whole` tells the program to draw its axes again.
+
+`dgx_chart_push()` takes values as `mode` says. With `DGX_CHART_SHIFT` the
+new values come in at the right and the rest move left; when the places are
+a whole number of pixels apart and the screen can move its picture, a
+virtual screen or a panel that scrolls itself, the field is moved and only
+its edges are drawn. With `DGX_CHART_SWEEP` a new value takes the place of
+the oldest, from left to right and round again, with a gap after it, and
+nothing moves: two strips are drawn, which makes it the way for a display
+behind a bus that cannot be read.
+
+The chart writes every part as it draws it, the paper first. On a display
+behind a bus draw it on a virtual screen as large as it, which also lets
+soft lines be mixed with what is under them, or use hard paints and
+`DGX_CHART_SWEEP` straight on the display.
+[examples/chart_demo](../examples/chart_demo) draws a day of weather with
+three axes, a chart that moves, one that sweeps and a pie on a CYD.
+
+A legend is not drawn yet. A series carries its `name` for it.
 
 ### Bus backends
 
