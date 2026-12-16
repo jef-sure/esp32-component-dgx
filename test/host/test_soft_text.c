@@ -352,7 +352,7 @@ enum { PW = 80, PH = 80 };
 static uint32_t panel[PW * PH];
 static uint8_t  panel_writes[PW * PH]; /* times each pixel was written */
 static int      win_l, win_r, win_b, win_x, win_y, panel_bytes;
-static long     panel_windows, panel_rects;
+static long     panel_windows, panel_rects, panel_updates;
 
 static void bus_set_area(dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom)
 {
@@ -386,7 +386,8 @@ static void bus_fill(dgx_screen_t *scr, int x, int y, int w, int h, uint32_t col
 
 static void bus_pixel(dgx_screen_t *scr, int x, int y, uint32_t color) { bus_fill(scr, x, y, 1, 1, color); }
 
-static void bus_update(dgx_screen_t *scr, int left, int right, int top, int bottom) { (void)scr, (void)left, (void)right, (void)top, (void)bottom; }
+/* the end of a drawing the screen was told of: a display behind a bus lets go of its bus there */
+static void bus_update(dgx_screen_t *scr, int left, int right, int top, int bottom) { (void)scr, (void)left, (void)right, (void)top, (void)bottom, ++panel_updates; }
 
 static void bus_wait(dgx_screen_t *scr) { (void)scr; }
 
@@ -428,10 +429,11 @@ static void test_bus_spans(void)
             paint(model);
             for (int yy = 0; yy < PH; ++yy)
                 for (int xx = 0; xx < PW; ++xx) panel[xx + yy * PW] = pattern(bits, xx, yy);
-            panel_windows = panel_rects = 0;
+            panel_windows = panel_rects = panel_updates = 0;
             memset(panel_writes, 0, sizeof(panel_writes));
             ctx.scr = lcdp;
             dgx_font_draw(&ctx, x, y, text ? "ABBA" : "AB");
+            CHECK(!panel_windows || panel_updates); /* the windows sent are told of */
             ctx.scr = model;
             dgx_font_draw(&ctx, x, y, text ? "ABBA" : "AB");
             int differ = 0;

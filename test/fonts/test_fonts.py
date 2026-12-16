@@ -397,6 +397,18 @@ def test_bin(work):
         check(same_but_about(open(os.path.join(outdir, "TerminusTTFMedium12.dgxf"), "rb").read(), open(os.path.join(outdir, "Mine12.dgxf"), "rb").read()),
               "the same font of C gives the same file")
         check("license: " in about_of(open(os.path.join(outdir, "TerminusTTFMedium12.dgxf"), "rb").read()), "a font of DGX tells its license")
+        # the font of C changed, dgx_fonts.c not: its file is written again, and the index the rule that embeds the
+        # files waits for is newer, though it says the same; a build that changes nothing leaves both as they were
+        files_index, fonts_c = os.path.join(outdir, "dgx_fonts-files.txt"), os.path.join(outdir, "dgx_fonts.c")
+        os.utime(files_index, (1, 1)), os.utime(fonts_c, (1, 1))
+        said = open(files_index, encoding="utf-8").read()
+        code, out, err = build(d, needs)
+        check(code == 0 and os.stat(files_index).st_mtime == 1 and os.stat(fonts_c).st_mtime == 1, f"a build of no change: {err.strip()}")
+        with open(os.path.join(d, "Mine12.c"), "w", encoding="utf-8") as f:
+            f.write(mine.replace("0x00, 0x00, 0x20, 0x20, 0x20, 0x20, 0x20, 0x00, 0x20, 0x20", "0x00, 0x00, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20", 1))  # "!" without its gap, a glyph the need does not take
+        code, out, err = build(d, needs)
+        check(code == 0 and os.stat(fonts_c).st_mtime == 1 and os.stat(files_index).st_mtime > 1 and open(files_index, encoding="utf-8").read() == said,
+              f"a font of C changed: its file and the index written again, dgx_fonts.c not: {err.strip()}")
     code, out, err = build(d, needs.replace("files\n", ""))
     check(code == 0 and not [f for f in os.listdir(outdir) if f.endswith(".dgxf") or f == "dgx_fonts-files.txt"],
           f"without files the files of before go: {err.strip()}")

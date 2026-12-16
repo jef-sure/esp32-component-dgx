@@ -239,6 +239,8 @@ esp_err_t dgx_jpeg_put(dgx_jpeg_sink_t *s, int left, int top, int w, int h, cons
         dst->wait(dst); /* the piece before is out, and the window is not told ahead of it */
         dst->set_area(dst, (uint16_t)(s->x + left), (uint16_t)(s->x + left + w - 1), (uint16_t)(s->y + top), (uint16_t)(s->y + top + h - 1));
         dst->write_area(dst, (uint8_t *)pixels, (uint32_t)(w * h) * 16u);
+        /* drawn: the batch of the call ends with update_screen(), which lets go of the bus the window took */
+        dgx_screen_touch(dst, s->x + left, s->x + left + w - 1, s->y + top, s->y + top + h - 1);
         return ESP_OK;
     }
     return dgx_jpeg_put_screen(s, left, top, w, h, pixels, pitch, kind);

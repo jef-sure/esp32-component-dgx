@@ -145,5 +145,20 @@ int main(void)
         dgx_screen_destroy(&lcd);
     }
     CHECK(dgx_screen_snapshot(NULL, 0, 0, 0, 0, NULL, collect, NULL) == ESP_ERR_INVALID_ARG);
+
+    /* a long name: as much of it as the text holds, and the text whole, nothing past it */
+    {
+        dgx_screen_t *scr = dgx_vscreen_init(4, 4, 16, DgxScreenRGB);
+        char          name[301];
+        memset(name, 'n', 300), name[300] = 0;
+        buffer_t                 b = {0};
+        dgx_image_file_t         f;
+        CHECK(dgx_screen_snapshot(scr, 0, 0, 0, 0, name, collect, &b) == ESP_OK && dgx_image_file_open(b.bytes, b.n, &f) == ESP_OK);
+        static const char made[] = "\nmade-by: dgx_screen_snapshot of DGX";
+        CHECK(f.about_length == 6 + 117 + strlen(made) && !memcmp(f.about, "name: nnn", 9) &&
+              !memcmp((const char *)f.about + f.about_length - strlen(made), made, strlen(made)));
+        free(b.bytes);
+        dgx_screen_destroy(&scr);
+    }
     CHECK_DONE();
 }

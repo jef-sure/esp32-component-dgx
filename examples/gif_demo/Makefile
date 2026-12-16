@@ -26,9 +26,12 @@ $(PROG): $(OBJS) $(IMAGES)/dgx_assets.o
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
 # the files of pictures of main/images.txt, and dgx_assets.S and .h that embed them, as the build for the board makes them
-$(IMAGES)/dgx_assets.S $(IMAGES)/dgx_assets.h: main/images.txt $(wildcard main/*.gif) $(DGX)/tools/dgx_images.py
+# (one rule writes both: the header waits for it, so make -j runs it once)
+$(IMAGES)/dgx_assets.S: main/images.txt $(wildcard main/*.gif) $(DGX)/tools/dgx_images.py
 	@mkdir -p $(IMAGES)
 	cd main && python3 $(abspath $(DGX))/tools/dgx_images.py build images.txt $(abspath $(IMAGES))
+
+$(IMAGES)/dgx_assets.h: $(IMAGES)/dgx_assets.S ;
 
 $(IMAGES)/dgx_assets.o: $(IMAGES)/dgx_assets.S
 	$(CC) -c $< -o $@

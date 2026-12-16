@@ -207,7 +207,8 @@ esp_err_t dgx_draw_texture_quad(dgx_screen_t *scr, const dgx_point_2d_t quad[4],
 {
     if (!scr || !quad || !texture) return ESP_ERR_INVALID_ARG;
     if (tw <= 0 || th <= 0) return ESP_OK;
-    if (!scr->set_area || !scr->write_area || !texture->get_pixel) return ESP_ERR_NOT_SUPPORTED;
+    /* a display behind a bus has a get_pixel() that gives 0: it is not read */
+    if (!scr->set_area || !scr->write_area || !dgx_screen_is_readable(texture)) return ESP_ERR_NOT_SUPPORTED;
     if (scr->color_bits != texture->color_bits) {
         ESP_LOGE(TAG, "texture color bits %d != screen %d", texture->color_bits, scr->color_bits);
         return ESP_ERR_INVALID_ARG;

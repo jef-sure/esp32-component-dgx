@@ -234,6 +234,14 @@ static void test_refused(void)
     /* without `how` the values are the indices */
     CHECK(dgx_image_blit(dst, 3, 4, &image, NULL) == ESP_OK);
     CHECK(dgx_get_pixel(dst, 3, 4) == 0xff && dgx_get_pixel(dst, 4, 5) == 0xff);
+    /* a silhouette takes its color, not those of `colors`; one of 16 bits, colors and no values, is refused */
+    static const uint32_t colors[256] = {[0xff] = 0x1234};
+    CHECK(dgx_image_blit(wide, 0, 0, &image, &(dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE, .color = 0xBEEF, .colors = colors}) == ESP_OK);
+    CHECK(dgx_get_pixel(wide, 0, 0) == 0xBEEF && dgx_get_pixel(wide, 1, 1) == 0xBEEF);
+    const dgx_image_t colored = {.width = 2, .height = 1, .format = DGX_IMAGE_16BPP, .data = data};
+    memcpy(copies[0], bytes[0], sizes[0]);
+    CHECK(dgx_image_blit(wide, 0, 0, &colored, &(dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE, .color = 0x1111}) == ESP_ERR_NOT_SUPPORTED);
+    CHECK(memcmp(bytes[0], copies[0], sizes[0]) == 0);
     dgx_screen_destroy(&wide);
     dgx_screen_destroy(&narrow);
     dgx_screen_destroy(&dst);

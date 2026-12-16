@@ -50,7 +50,7 @@ typedef bool (*dgx_snapshot_write_t)(void *ctx, const void *bytes, size_t n);
  * @param scr   A screen that can be read (dgx_screen_is_readable()).
  * @param x,y   The top left corner of the rectangle.
  * @param w,h   Its size; 0 or less in either takes the whole screen.
- * @param name  The name of the snapshot, put into the text of the file; NULL for none.
+ * @param name  The name of the snapshot, put into the text of the file, up to its first 117 bytes; NULL for "snapshot".
  * @param write Where the bytes go.
  * @param ctx   Given to write.
  * @return ESP_OK; ESP_ERR_INVALID_ARG for a NULL screen or writer, or a rectangle outside the screen;

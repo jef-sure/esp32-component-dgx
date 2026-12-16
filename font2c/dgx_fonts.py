@@ -772,6 +772,7 @@ def write_files(dgx, outdir, work, wants, made_names, cache):
     run = subprocess.run([program], capture_output=True, text=True)
     if run.returncode:
         raise FontsError("the fonts of C were not written as files: " + (run.stderr.strip() or run.stdout.strip()))
+    written = False
     for name in sorted(os.listdir(made)):
         with open(os.path.join(made, name), "rb") as f:
             data = f.read()
@@ -779,7 +780,14 @@ def write_files(dgx, outdir, work, wants, made_names, cache):
         if not os.path.exists(target) or open(target, "rb").read() != data:
             with open(target, "wb") as f:
                 f.write(data)
-    write_if_changed(os.path.join(outdir, FILES_INDEX), "".join(f"{name} {file}\n" for name, file in sorted(index.items())))
+            written = True
+    # the index is what the rule that embeds the files waits for: written again when a file is, though it says the same,
+    # as a font of C taken as it is, or one of DGX, changes its file and not dgx_fonts.c
+    index_path = os.path.join(outdir, FILES_INDEX)
+    index_text = "".join(f"{name} {file}\n" for name, file in sorted(index.items()))
+    if written and os.path.exists(index_path):
+        os.remove(index_path)
+    write_if_changed(index_path, index_text)
     drop_files(outdir, set(index.values()) | {FILES_INDEX})
 
 

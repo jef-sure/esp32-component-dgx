@@ -296,6 +296,8 @@ static bool span_to_bus(dgx_screen_t *scr, const glyph_place_t *p, const uint8_t
         }
         scr->write_area(scr, scr->draw_buffer, bytes * 8u);
     }
+    /* drawn: the batch of the letter ends with update_screen(), which lets go of the bus the window took */
+    dgx_screen_touch(scr, x0, x1, y0, y1);
     return true;
 }
 

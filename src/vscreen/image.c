@@ -858,11 +858,14 @@ esp_err_t dgx_image_blit(dgx_screen_t *dst, int x, int y, const dgx_image_t *ima
     const uint8_t format = image->format;
     if (format != DGX_IMAGE_1BPP && format != DGX_IMAGE_4BPP && format != DGX_IMAGE_8BPP && format != DGX_IMAGE_16BPP) return ESP_ERR_INVALID_ARG;
     if ((unsigned)how->orientation > (unsigned)DgxOutputTransverse) return ESP_ERR_INVALID_ARG;
+    /* a silhouette is of values: a picture of 16 bits holds colors, not values */
+    const bool silhouette = (how->flags & DGX_IMAGE_SILHOUETTE) != 0;
+    if (silhouette && format == DGX_IMAGE_16BPP) return ESP_ERR_NOT_SUPPORTED;
     /* one color (a 1-bit picture or a silhouette) goes to any screen; values and maps are indices of an 8-bit virtual screen */
-    const bool one_color = format == DGX_IMAGE_1BPP || (how->flags & DGX_IMAGE_SILHOUETTE);
-    /* by colors, to any screen: 16 bits, values through `colors`, or the coverage of one color with soft edges */
-    const bool by_colors = format == DGX_IMAGE_16BPP || how->colors ||
-                           ((how->flags & DGX_IMAGE_SOFT) && format != DGX_IMAGE_1BPP && (how->flags & DGX_IMAGE_SILHOUETTE));
+    const bool one_color = format == DGX_IMAGE_1BPP || silhouette;
+    /* by colors, to any screen: 16 bits, values through `colors` but in a silhouette, or the coverage of one color with soft edges */
+    const bool by_colors = (!silhouette && (format == DGX_IMAGE_16BPP || how->colors)) ||
+                           (silhouette && (how->flags & DGX_IMAGE_SOFT) && format != DGX_IMAGE_1BPP);
     const bool indexed   = image_indexed_screen(dst);
     if (!by_colors && !indexed && !one_color) return ESP_ERR_NOT_SUPPORTED;
     const int w = image->width, h = image->height;
@@ -905,7 +908,7 @@ esp_err_t dgx_image_blit(dgx_screen_t *dst, int x, int y, const dgx_image_t *ima
             .image    = image,
             .format   = format,
             .color    = how->color,
-            .coverage = format != DGX_IMAGE_16BPP && !how->colors,
+            .coverage = silhouette,
             .colors   = how->colors,
             .alpha    = how->alpha,
             .dst      = dst,

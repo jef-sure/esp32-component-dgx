@@ -167,6 +167,8 @@ DGX_HOT static void dgx_scr_update_area_sb(struct _dgx_screen_t *scr, int left, 
 static void dgx_scr_with_bus_destroy(struct _dgx_screen_t **pscr)
 {
     if (*pscr) {
+        /* the last pixel of dgx_set_pixel() is sent from the screen itself, maybe still by DMA */
+        if ((*pscr)->wait) (*pscr)->wait(*pscr);
         free(*pscr);
         *pscr = 0;
     }

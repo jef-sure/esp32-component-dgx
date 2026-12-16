@@ -118,15 +118,30 @@ static void dgx_st7920_select(const dgx_st7920_t *scr, uint32_t level)
     if (scr->cs >= 0) dgx_gpio_set_level(scr->cs, level);
 }
 
+/*
+ * A transfer with the panel selected. Its chip select is high for "selected",
+ * which the SPI driver cannot give, so it is a pin of its own; the bus is
+ * taken before it goes up and let go of after it is down, so a transfer of
+ * another device on the bus never reaches the panel selected.
+ */
+static void dgx_st7920_send(dgx_st7920_t *scr, const uint8_t *data, uint32_t bits)
+{
+    dgx_bus_protocols_t *bus = scr->bus;
+    if (bus->hold) bus->hold(bus);
+    dgx_st7920_select(scr, 1);
+    bus->write_data(bus, data, bits);
+    if (bus->sync_write) bus->sync_write(bus);
+    dgx_st7920_select(scr, 0);
+    if (bus->release) bus->release(bus);
+}
+
 static void dgx_st7920_send_byte(dgx_st7920_t *scr, uint8_t data, uint8_t rs)
 {
     uint8_t command[3];
     command[0] = 0xf8 | (rs ? 0x02 : 0x00); // RS = 1 for data, 0 for command
     command[1] = data & 0xf0;               // upper nibble
     command[2] = (data << 4) & 0xf0;        // lower nibble
-    dgx_st7920_select(scr, 1);
-    scr->bus->write_data(scr->bus, command, 3 * 8);
-    dgx_st7920_select(scr, 0);
+    dgx_st7920_send(scr, command, 3 * 8);
 }
 
 static void dgx_st7920_send_command(dgx_st7920_t *scr, uint8_t cmd)
@@ -206,9 +221,7 @@ static void dgx_st7920_update_screen(dgx_screen_t *_scr, int left, int right, in
             row_bytes[idx_buf++] = (pair[1] << 4) & 0xf0; //
         }
         // Send the row data
-        dgx_st7920_select(scr, 1);
-        scr->bus->write_data(scr->bus, row_bytes, idx_buf * 8);
-        dgx_st7920_select(scr, 0);
+        dgx_st7920_send(scr, row_bytes, idx_buf * 8);
     }
 }
 

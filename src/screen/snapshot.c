@@ -95,8 +95,10 @@ esp_err_t dgx_screen_snapshot(dgx_screen_t *scr, int x, int y, int w, int h, con
     /* the head, the one picture of the table, the pixels from byte 80, the text after them */
     const unsigned stored = bits == 18 ? 24u : bits;
     const uint64_t pixels = ((uint64_t)w * (uint64_t)h * stored + 7u) / 8u;
-    char           about[96];
-    const int      about_n = snprintf(about, sizeof about, "name: %s\nmade-by: dgx_screen_snapshot of DGX", name ? name : "snapshot");
+    /* the name as far as the text holds it, after "name: " and before the line made-by */
+    char           about[160];
+    const int      named   = (int)sizeof about - (int)sizeof "name: \nmade-by: dgx_screen_snapshot of DGX";
+    const int      about_n = snprintf(about, sizeof about, "name: %.*s\nmade-by: dgx_screen_snapshot of DGX", named, name ? name : "snapshot");
     const uint64_t length  = 80u + pixels + (uint64_t)(about_n > 0 ? about_n : 0);
     if (length > UINT32_MAX) return ESP_ERR_INVALID_ARG;
     uint8_t head[80] = {0};

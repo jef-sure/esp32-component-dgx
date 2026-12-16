@@ -892,12 +892,21 @@ dgx_jd_result_t dgx_jd_prepare(dgx_jdec_t *jd, size_t (*infunc)(dgx_jdec_t *, ui
     } while (marker != 0xFFD8);
 
     for (;;) {
-        if (jd->infunc(jd, seg, 4) != 4) return DGX_JDR_INP;
-        marker = DGX_JD_WORD(seg);
-        len    = DGX_JD_WORD(seg + 2);
-        if (len <= 2 || (marker >> 8) != 0xFF) return DGX_JDR_FMT1;
+        if (jd->infunc(jd, seg, 2) != 2) return DGX_JDR_INP;
+        ofs += 2;
+        if (seg[0] != 0xFF) return DGX_JDR_FMT1;
+        while (seg[1] == 0xFF) { /* a marker may be filled up before it, as dgx_jpeg_head() takes it */
+            if (jd->infunc(jd, seg + 1, 1) != 1) return DGX_JDR_INP;
+            ofs++;
+        }
+        marker = (uint16_t)(0xFF00u | seg[1]);
+        if (jd->infunc(jd, seg, 2) != 2) return DGX_JDR_INP;
+        len = DGX_JD_WORD(seg);
+        if (len < 2) return DGX_JDR_FMT1;
         len -= 2;
-        ofs += 4 + len;
+        ofs += 2 + len;
+        /* a segment may be empty, a comment, but not one of those read below */
+        if (!len && (marker == 0xFFC0 || marker == 0xFFC4 || marker == 0xFFDA || marker == 0xFFDB || marker == 0xFFDD)) return DGX_JDR_FMT1;
 
         switch (marker & 0xFF) {
         case 0xC0: /* SOF0, baseline */

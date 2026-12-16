@@ -61,7 +61,10 @@ typedef struct {
     const uint8_t *alpha;  /**< DGX_IMAGE_16BPP: the opacity of each pixel, 0 to 255; NULL for an opaque picture */
 } dgx_image_t;
 
-/** Every pixel that is not 0 becomes dgx_image_blit_t::color; the map is not used. A silhouette can be drawn on any screen. */
+/**
+ * Every pixel that is not 0 becomes dgx_image_blit_t::color; the map and the colors are not used. A silhouette can be
+ * drawn on any screen. A picture of 1, 4 or 8 bits only: one of 16 bits holds colors, and is ESP_ERR_NOT_SUPPORTED.
+ */
 #define DGX_IMAGE_SILHOUETTE 1u
 /** Draw only inside the clip rectangle of dgx_image_blit_t, and inside the clip of the destination, dgx_screen_clip(). Without it the clip of the destination alone. */
 #define DGX_IMAGE_CLIP 2u
@@ -107,7 +110,7 @@ typedef struct {
  * - 1 bit: color;
  * - 4 bits: map[p - 1], a map of 15 indices; without a map, p itself;
  * - 8 bits: map[p - 1], a map of 255 indices; without a map, p itself;
- * - with DGX_IMAGE_SILHOUETTE, at any depth: color.
+ * - with DGX_IMAGE_SILHOUETTE, at 1, 4 or 8 bits: color.
  *
  * The same pictures in other colors are the same data with another map.
  *
@@ -150,7 +153,7 @@ typedef struct {
  * virtual screen as the destination: one of dgx_vscreen_init() or
  * dgx_vscreen_from_array().
  *
- * A 1-bit picture, and a picture of any depth with DGX_IMAGE_SILHOUETTE,
+ * A 1-bit picture, and a picture of 4 or 8 bits with DGX_IMAGE_SILHOUETTE,
  * can be drawn on any screen: a display of any depth, a monochrome page
  * screen, a virtual screen of any depth. This is how an icon or a logo kept
  * as a bitmap is put straight on a display in a given color. Nonzero pixels
@@ -185,8 +188,9 @@ typedef struct {
  *         ESP_ERR_NO_MEM when a picture drawn by its colors needs a row of
  *         memory and a screen without a buffer of its bus gets none;
  *         ESP_ERR_NOT_SUPPORTED for a picture of 4 or 8 bits without
- *         DGX_IMAGE_SILHOUETTE when the destination is not a linear 8-bit
- *         virtual screen; it is not changed then.
+ *         DGX_IMAGE_SILHOUETTE or dgx_image_blit_t::colors when the
+ *         destination is not a linear 8-bit virtual screen, and for a picture
+ *         of 16 bits with DGX_IMAGE_SILHOUETTE; it is not changed then.
  */
 esp_err_t dgx_image_blit(dgx_screen_t *dst, int x, int y, const dgx_image_t *image, const dgx_image_blit_t *how);
 

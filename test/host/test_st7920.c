@@ -23,10 +23,16 @@ static int cs_pin = GPIO_NUM_NC, cs_level, unwired_calls;
 #define BL_PIN 7
 static int bl_level = -1, bl_output = -1;
 
+/* the bus taken for a transfer, as SPI does among its devices: the chip select goes up only while it is, and down before it is let go of */
+static bool bus_held;
+
 static esp_err_t pin_set_level(gpio_num_t pin, uint32_t level)
 {
     if (pin < 0) ++unwired_calls;
-    else if (pin == cs_pin) cs_level = (int)level;
+    else if (pin == cs_pin) {
+        CHECK(!level || bus_held);
+        cs_level = (int)level;
+    }
     else if (pin == BL_PIN) bl_level = (int)level;
     return ESP_OK;
 }
@@ -88,6 +94,14 @@ static void st_data(uint8_t value)
     ++gdram_x;
 }
 
+static void line_hold(struct _dgx_bus_protocols_t *bus) { (void)bus, bus_held = true; }
+static void line_release(struct _dgx_bus_protocols_t *bus)
+{
+    (void)bus;
+    CHECK(cs_pin < 0 || cs_level == 0);
+    bus_held = false;
+}
+
 static void line_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
@@ -135,7 +149,7 @@ static int rnd(int lo, int hi)
 
 int main(void)
 {
-    dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_data = line_write_data};
+    dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_data = line_write_data, .hold = line_hold, .release = line_release};
     memset(panel, 1, sizeof(panel)); /* what the memory of the controller holds at power-up is not known */
     cs_pin            = 5;
     dgx_screen_t *scr = dgx_st7920_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, cs_pin);

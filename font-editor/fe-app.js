@@ -99,6 +99,16 @@ var app = VueDemi.createApp({
                     ev.preventDefault();
                     return;
                 }
+                /* a patch of several fonts names the font of every part: two fonts that do not say which they are
+                 * would make one that neither font2c nor the editor takes */
+                const unnamed = what === 'patch' ? store.patchOf().fonts.filter(part => part.font === undefined).length : 0;
+                if (unnamed > 1) {
+                    ev.preventDefault();
+                    store.setUploadError(`the patch is not saved: ${unnamed} fonts of this file that do not say which font they are have changes, ` +
+                        'and a patch of several fonts names the font of every part. Make the .c again with the font2c of now, or add the line ' +
+                        'font2c writes to each of them, and open it again');
+                    return;
+                }
                 save();
                 ev.currentTarget.href = what === 'c' ? state.url : state.patchUrl;
             },

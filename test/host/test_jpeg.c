@@ -406,6 +406,11 @@ static void bus_sync(dgx_bus_protocols_t *b)
     bus_goes();
 }
 
+/* the bus taken by a window and let go of when the drawing is done, as SPI does for the other devices on it */
+static bool bus_held;
+static void bus_hold(dgx_bus_protocols_t *b) { (void)b, bus_held = true; }
+static void bus_release(dgx_bus_protocols_t *b) { (void)b, bus_held = false; }
+
 static dgx_screen_with_bus_t panel_screen;
 static dgx_screen_t         *panel_of(dgx_bus_protocols_t *bus)
 {
@@ -439,7 +444,8 @@ static size_t stream_read(void *arg, void *to, size_t len)
 static void test_draw(void)
 {
     static uint8_t      buffer[512] __attribute__((aligned(4)));
-    dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_command = bus_command, .write_data = bus_data, .write_data_async = bus_async, .sync_write = bus_sync, .buffer = buffer, .buffer_len = sizeof(buffer)};
+    dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_command = bus_command, .write_data = bus_data, .write_data_async = bus_async, .sync_write = bus_sync,
+                               .buffer = buffer, .buffer_len = sizeof(buffer), .hold = bus_hold, .release = bus_release};
     long direct = 0;
     for (int round = 0; round < 1200; ++round) {
         const int f = rnd(0, FILES - 1), shift = rnd(0, 3) ? 0 : rnd(1, 3), n = rnd(0, 2) ? 1 : rnd(2, 3), turn = rnd(0, 1) ? 0 : rnd(0, 7);
@@ -468,6 +474,7 @@ static void test_draw(void)
         dgx_screen_batch_end(scr);
         if (on_panel) {
             CHECK(on_its_way_len == 0); /* all of it has gone when the call returns: the pieces are no more */
+            CHECK(!bus_held);           /* and the bus is let go of, for the other devices on it */
             if (n == 1 && !turn && x >= cx && y >= cy && x + whole_w <= cx + cw && y + whole_h <= cy + ch && whole_w) {
                 ++direct;
                 if (!shift) CHECK(longest > 400 && longest <= 1024); /* gathered */
@@ -480,8 +487,9 @@ static void test_draw(void)
                 const bool     in  = px >= x && px < x + tw && py >= y && py < y + th && px >= cx && px < cx + cw && py >= cy && py < cy + ch;
                 const uint32_t has = on_panel ? panel[px + py * PW] : dgx_get_pixel(scr, px, py);
                 wrong += has != (in ? ref_turned(scr, px - x, py - y, n, turn) : mark);
-                /* a screen in memory is told of every pixel drawn, as a display that keeps its picture there sends what it is told */
-                untold += !on_panel && has != mark && !(px >= dl && px < dr && py >= dt && py < db);
+                /* the screen is told of every pixel drawn: a display that keeps its picture in memory sends what it is told, a
+                 * display behind a bus lets go of the bus at the end of a drawing it is told of */
+                untold += has != mark && !(px >= dl && px < dr && py >= dt && py < db);
             }
         CHECK(wrong == 0 && untold == 0);
         if (wrong) {
@@ -556,10 +564,32 @@ static void test_refused(void)
     dgx_screen_destroy(&scr);
 }
 
+/* an empty comment, and a byte 0xFF filling up a marker: TJpgDec takes the file as dgx_jpeg_size() does, the same picture */
+static void test_filled(void)
+{
+    const size_t n      = sizeof(jpeg_420) + 5;
+    uint8_t     *filled = malloc(n);
+    memcpy(filled, jpeg_420, 2);                                        /* SOI */
+    memcpy(filled + 2, (const uint8_t[]){0xFF, 0xFE, 0x00, 0x02, 0xFF}, 5); /* COM of no bytes, then a fill before the marker */
+    memcpy(filled + 7, jpeg_420 + 2, sizeof(jpeg_420) - 2);
+    int w = 0, h = 0;
+    CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.data = filled, .size = n}, &w, &h) == ESP_OK && w == W && h == H);
+    dgx_screen_t *a = dgx_vscreen_init(PW, PH, 16, DgxScreenRGB), *b = dgx_vscreen_init(PW, PH, 16, DgxScreenRGB);
+    CHECK(dgx_jpeg_draw(a, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, DGX_VSCREEN_EXACT) == ESP_OK);
+    CHECK(dgx_jpeg_draw(b, 0, 0, &(dgx_jpeg_t){.data = filled, .size = n}, DGX_VSCREEN_EXACT) == ESP_OK);
+    int differ = 0;
+    for (int y = 0; y < PH; ++y)
+        for (int x = 0; x < PW; ++x) differ += dgx_get_pixel(a, x, y) != dgx_get_pixel(b, x, y);
+    CHECK(differ == 0);
+    dgx_screen_destroy(&a), dgx_screen_destroy(&b);
+    free(filled);
+}
+
 int main(void)
 {
     test_decoder();
     test_no_tables();
+    test_filled();
     test_draw();
     test_depths();
     test_refused();

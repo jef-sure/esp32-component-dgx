@@ -9,6 +9,47 @@ Fixed:
   held on its side, as `examples/morph_demo` holds it, showed 320x240 in a
   window titled 240x320. Both now give the size seen in the window; the
   line on the glass when the window opens gives the glass as before.
+- A display behind an SPI bus shared with other devices kept the bus after
+  `dgx_jpeg_draw()` sent a picture straight to it, and after soft text with
+  a background drew letters made only of runs sent in windows: those pixels
+  were not counted as drawn, so the end of the drawing did not let go of the
+  bus, and the other devices waited until something else was drawn.
+- Destroying a display behind a bus right after `dgx_set_pixel()` could free
+  the memory its last pixel was still being sent from, by DMA on a parallel
+  bus. The screen now waits for it first.
+- `dgx_screen_snapshot()` with a name longer than 47 bytes put bytes from
+  past the end of its text into the file. The text now keeps the first 117
+  bytes of the name.
+- ST7920 on a bus shared with other devices raised its chip select before
+  the bus was taken, and could take a transfer meant for another device as
+  its own. The bus is now taken first.
+- CO5300 with `tear_free` kept its three DMA buffers of rows when the panel
+  could not be set up.
+- With `dgx_fonts_files()`, a change of a font of C used as it is, or of a
+  font of DGX, that left `dgx_fonts.c` as it was left the old file embedded
+  in the firmware. The embedding now waits for the index of the files, which
+  is written again whenever one of them is.
+- `dgx_image_blit()` with `DGX_IMAGE_SILHOUETTE` and `colors` drew the
+  colors; it now draws the silhouette in `color`, as the flag says. A
+  picture of 16 bits with `DGX_IMAGE_SILHOUETTE` drew its colors too; it is
+  now `ESP_ERR_NOT_SUPPORTED`, as a silhouette is made of values.
+- `dgx_draw_texture_quad()` took a display behind a bus as its texture and
+  drew zeros, black, where it returns `ESP_ERR_NOT_SUPPORTED` for a texture
+  that cannot be read.
+- TJpgDec, used with `DGX_VSCREEN_EXACT` and wherever no decoder of the chip
+  takes a picture, refused a JPEG with fill bytes 0xFF before a marker or
+  with an empty segment, such as a comment of no text, which
+  `dgx_jpeg_size()` took.
+- A panel of `dgx_panel_init()` whose MADCTL at the start has MV or MY made
+  its first scroll along the wrong axis or the wrong way, until the
+  orientation was set.
+- `examples/gif_demo`: `make -j` for the computer could run the generator of
+  its pictures twice at once, into the same files.
+- The font editor saved a patch that neither font2c nor the editor takes
+  when two fonts of a .c of several fonts, made by font2c before 0.9.0, had
+  changes. It now tells why and saves no patch.
+- The documentation of `dgx_font_bounds()` says that it measures the text
+  itself, with no field: it tells whether a text fits in its field.
 
 ## 0.12.20 - 2026-12-07
 

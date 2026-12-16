@@ -213,7 +213,12 @@ dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel,
     s->control            = &dgx_panel_control;
     dgx_panel_shifts(&scr->base);
     dgx_screen_with_bus_init_area(&scr->base, DGX_PANEL_CASET, DGX_PANEL_RASET, DGX_PANEL_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
-    if (panel->scroll_lines) dgx_screen_with_bus_scroll_init(&scr->base, panel->scroll_lines, panel->scroll_area_cmd, panel->scroll_start_cmd);
+    if (panel->scroll_lines) {
+        dgx_screen_with_bus_scroll_init(&scr->base, panel->scroll_lines, panel->scroll_area_cmd, panel->scroll_start_cmd);
+        /* the way of the scroll by the MADCTL the set-up sends, as panel_orientation() takes it from what it sends */
+        const uint8_t sent = dgx_panel_madctl(&scr->base);
+        dgx_screen_with_bus_scroll_way(&scr->base, (sent & DGX_PANEL_MV) != 0, (sent & DGX_PANEL_MY) != 0);
+    }
     const bool clear_first = panel->flags & DGX_PANEL_CLEAR_FIRST;
     if (backlight >= 0 && clear_first) {
         /* dark until there is a picture */

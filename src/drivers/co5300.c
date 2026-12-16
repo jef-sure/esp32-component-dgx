@@ -585,6 +585,7 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
     /* the panel is reset, set up and cleared black, as the picture starts */
     scr->panel = dgx_panel_init(bus, panel, rst, GPIO_NUM_NC, color_bits, cbo);
     if (!scr->panel) {
+        for (int i = 0; i < 3; ++i) heap_caps_free(scr->rows[i]);
         free(scr->base.v_array);
         free(scr);
         return NULL;

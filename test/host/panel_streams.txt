@@ -266,6 +266,7 @@ P 1228800 fa8fc31b38b2b325
 S
 G 21 0
 G 21 1
+S
 ## ili9341 18 rgb
 M 4 2
 G 4 1
@@ -534,6 +535,7 @@ P 1843200 ac3adc6dad29a725
 S
 G 21 0
 G 21 1
+S
 ## ili9341 16 bgr
 M 4 2
 G 4 1
@@ -601,6 +603,7 @@ C 36
 D e0
 G 21 0
 G 21 1
+S
 ## ili9341 refused 12 rgb
 ## st7789 240x240 12 rgb
 M 4 2
@@ -787,6 +790,7 @@ D 00 00 00 ef
 C 2c
 P 691200 c7823dce06267ca5
 S
+S
 ## st7789 240x240 16 rgb
 M 4 2
 G 4 0
@@ -971,6 +975,7 @@ C 2b
 D 00 00 00 ef
 C 2c
 P 921600 8b835a3198fe8f25
+S
 S
 ## st7789 240x240 18 rgb
 M 4 2
@@ -1157,6 +1162,7 @@ D 00 00 00 ef
 C 2c
 P 1382400 1fff0dcc48e1c625
 S
+S
 ## st7789 240x240 16 bgr
 M 4 2
 G 4 0
@@ -1213,6 +1219,7 @@ D a8
 # turn rl bt swap
 C 36
 D e8
+S
 ## st7789 240x320 12 rgb
 M 4 2
 G 4 0
@@ -1397,6 +1404,7 @@ C 2b
 D 00 00 00 ef
 C 2c
 P 921600 9d3e23a439551925
+S
 S
 ## st7789 240x320 16 rgb
 M 4 2
@@ -1583,6 +1591,7 @@ D 00 00 00 ef
 C 2c
 P 1228800 fa8fc31b38b2b325
 S
+S
 ## st7789 240x320 18 rgb
 M 4 2
 G 4 0
@@ -1768,6 +1777,7 @@ D 00 00 00 ef
 C 2c
 P 1843200 ac3adc6dad29a725
 S
+S
 ## st7789 240x320 16 bgr
 M 4 2
 G 4 0
@@ -1824,6 +1834,7 @@ D a8
 # turn rl bt swap
 C 36
 D e8
+S
 ## st7789 320x240 12 rgb
 M 4 2
 G 4 0
@@ -2010,6 +2021,7 @@ C 2b
 D 00 00 00 ef
 C 2c
 P 921600 9d3e23a439551925
+S
 S
 ## st7789 320x240 16 rgb
 M 4 2
@@ -2198,6 +2210,7 @@ D 00 00 00 ef
 C 2c
 P 1228800 fa8fc31b38b2b325
 S
+S
 ## st7789 320x240 18 rgb
 M 4 2
 G 4 0
@@ -2385,6 +2398,7 @@ D 00 00 00 ef
 C 2c
 P 1843200 ac3adc6dad29a725
 S
+S
 ## st7789 320x240 16 bgr
 M 4 2
 G 4 0
@@ -2443,6 +2457,7 @@ D a8
 # turn rl bt swap
 C 36
 D e8
+S
 ## st7789 refused 24 rgb
 ## st7735 12 rgb
 M 4 2
@@ -2650,6 +2665,7 @@ D 00 00 00 7f
 C 2c
 P 245760 121663443020cb25
 S
+S
 ## st7735 16 rgb
 M 4 2
 G 4 0
@@ -2855,6 +2871,7 @@ C 2b
 D 00 00 00 7f
 C 2c
 P 327680 a6179baa637be325
+S
 S
 ## st7735 18 rgb
 M 4 2
@@ -3062,6 +3079,7 @@ D 00 00 00 7f
 C 2c
 P 491520 7dcfcdf2d9931325
 S
+S
 ## st7735 16 bgr
 M 4 2
 G 4 0
@@ -3139,6 +3157,7 @@ D a8
 # turn rl bt swap
 C 36
 D e8
+S
 ## st7735 80x160 16 rgb
 M 4 2
 G 4 0
@@ -3345,6 +3364,7 @@ D 00 18 00 67
 C 2c
 P 204800 015b0a73147a3b25
 S
+S
 ## st7735 80x160 16 bgr
 M 4 2
 G 4 0
@@ -3422,6 +3442,7 @@ D a8
 # turn rl bt swap
 C 36
 D e8
+S
 ## st7735 refused 24 rgb
 ## gc9a01 12 rgb
 M 4 2
@@ -3690,6 +3711,7 @@ C 28
 S
 C 29
 S
+S
 ## gc9a01 16 rgb
 M 4 2
 G 4 0
@@ -3956,6 +3978,7 @@ S
 C 28
 S
 C 29
+S
 S
 ## gc9a01 18 rgb
 M 4 2
@@ -4224,6 +4247,7 @@ C 28
 S
 C 29
 S
+S
 ## gc9a01 16 bgr
 M 4 2
 G 4 0
@@ -4361,6 +4385,7 @@ D e8
 C 28
 S
 C 29
+S
 S
 ## gc9a01 refused 24 rgb
 ## ssd1351 16 rgb
@@ -4578,6 +4603,7 @@ P 262144 74f7e827439d2325
 S
 C c7
 D 08
+S
 ## ssd1351 18 rgb
 M 4 2
 G 4 1
@@ -4957,6 +4983,7 @@ S
 C c7
 D 08
 S
+S
 ## ssd1351 16 bgr
 M 4 2
 G 4 1
@@ -5043,6 +5070,7 @@ C a1
 D 00
 C c7
 D 08
+S
 ## ssd1351 refused 12 rgb
 ## nv3041a 16 rgb
 M 1 2
@@ -5412,6 +5440,7 @@ P 2088960 9f3e673950be4b25
 S
 G 1 0
 G 1 1
+S
 ## nv3041a 16 bgr
 M 1 2
 G 1 0
@@ -5651,6 +5680,7 @@ C 36
 D 28
 G 1 0
 G 1 1
+S
 ## nv3041a 18 rgb
 M 1 2
 G 1 0
@@ -6019,6 +6049,7 @@ P 3133440 4313d6ca6a5a1d25
 S
 G 1 0
 G 1 1
+S
 ## nv3041a refused 12 rgb
 ## st77916 16 rgb
 M 1 2
@@ -6580,6 +6611,7 @@ P 2073600 ae37783adbb11625
 S
 G 1 0
 G 1 1
+S
 ## st77916 18 rgb
 M 1 2
 G 1 0
@@ -7140,6 +7172,7 @@ P 3110400 18b748f0b003f1e5
 S
 G 1 0
 G 1 1
+S
 ## st77916 16 bgr
 M 1 2
 G 1 0
@@ -7571,4 +7604,5 @@ C 36
 D e8
 G 1 0
 G 1 1
+S
 ## st77916 refused 12 rgb

@@ -447,7 +447,12 @@ function(_dgx_fonts_finish)
         set(depfile_args --depfile "${out}/dgx_fonts.d")
         set(depfile_option DEPFILE "${out}/dgx_fonts.d")
     endif()
-    add_custom_command(OUTPUT "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt"
+    # with the fonts as files, their index too: written again whenever one of the files is, see _dgx_assets_finish
+    set(files_index "")
+    if("files" IN_LIST board)
+        set(files_index "${out}/dgx_fonts-files.txt")
+    endif()
+    add_custom_command(OUTPUT "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt" ${files_index}
         COMMAND ${python} "${tool}" build "${needs_file}" "${out}" ${depfile_args}
         DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/font2c/font2c.c" "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_write.h"
                 "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_font.h" "${needs_file}" ${inputs}
@@ -458,7 +463,7 @@ function(_dgx_fonts_finish)
     if("files" IN_LIST board)
         # every font file is embedded too, as dgx_asset_<its name>, by the rule of _dgx_assets_finish
         set_property(GLOBAL PROPERTY DGX_ASSETS_FONTS "${out}/dgx_fonts-files.txt")
-        set_property(GLOBAL PROPERTY DGX_ASSETS_FONTS_MADE "${out}/dgx_fonts.c")
+        set_property(GLOBAL PROPERTY DGX_ASSETS_FONTS_MADE "${out}/dgx_fonts.c" "${files_index}")
     endif()
     idf_component_get_property(lib ${DGX_FONTS_COMPONENT_NAME} COMPONENT_LIB)
     set_source_files_properties("${out}/dgx_fonts.c" "${out}/dgx_fonts.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)

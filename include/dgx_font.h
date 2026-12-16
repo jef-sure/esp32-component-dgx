@@ -436,11 +436,15 @@ int dgx_font_draw_char(const dgx_font_context_t *ctx, int x, int y, uint32_t cod
 
 /**
  * @brief Measure a text as dgx_font_draw() would draw it, the scale counted.
+ *
+ * The text itself: dgx_font_context_t::field is not taken, so a text measured
+ * for a field tells whether it fits in it, and how much room it leaves.
  * @param ctx  Its font and scale are taken.
  * @param str  UTF-8 text.
  * @param top    Out, may be NULL: the top of the highest letter, from the base line (negative above it).
  * @param height Out, may be NULL: from that top to the bottom of the lowest letter.
- * @return How far the text goes along its line, as dgx_font_draw() returns.
+ * @return How far the text goes along its line, as dgx_font_draw() returns
+ *         without a field.
  */
 int dgx_font_bounds(const dgx_font_context_t *ctx, const char *str, int *top, int *height);
 

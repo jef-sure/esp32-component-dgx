@@ -341,6 +341,9 @@ static void test_panel_12(void)
         if (wrong) fprintf(stderr, "quad %u on a 12-bit panel: %d pixels wrong\n", (unsigned)q, wrong);
         CHECK(wrong == 0);
     }
+    /* the display, which is not read, is no texture: refused, nothing sent */
+    panel_got = 0;
+    CHECK(dgx_draw_texture_quad(ref, quads[0], lcd, 0, 0, TEX_W, TEX_H) == ESP_ERR_NOT_SUPPORTED && panel_got == 0);
     dgx_screen_destroy(&ref);
     dgx_screen_destroy(&tex);
 }
