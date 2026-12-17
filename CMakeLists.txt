@@ -229,6 +229,15 @@ if(CONFIG_DGX_ENABLE_TCL)
 	endif()
 endif()
 
+# GCC 13.2.0, the compiler of ESP-IDF 5.2, stops at -O2 on src/text/hw_morph.c for the Xtensa chips with an internal
+# error, "insn does not satisfy its constraints": in dgx_hw_morph_text_create() it loads a float zero into a register
+# of floats straight from the table of constants, which the chip cannot do. With -Os it builds the file, so the file
+# gets -Os under a GCC older than 14; later compilers build it at -O2.
+if(CONFIG_COMPILER_OPTIMIZATION_PERF AND CONFIG_IDF_TARGET_ARCH_XTENSA AND CMAKE_C_COMPILER_ID STREQUAL "GNU"
+   AND CMAKE_C_COMPILER_VERSION VERSION_LESS 14)
+	set_property(SOURCE "src/text/hw_morph.c" APPEND PROPERTY COMPILE_OPTIONS -Os)
+endif()
+
 set(dgx_include_dirs "include")
 if(dgx_linux)
 	# esp_rom_sys.h and esp_timer.h are there; FreeRTOS, the log and heap_caps every component has

@@ -1607,7 +1607,7 @@ bool dgxt_comp_catch_range(dgxt_comp_t *c, uint32_t start, uint32_t end, uint32_
 
 bool dgxt_comp_info_range(dgxt_comp_t *c, uint32_t start, uint32_t end, uint32_t at, uint32_t depth, uint32_t pos, dgxt_info_t what)
 {
-    uint16_t line;
+    uint16_t line = 0; /* script_line() sets it; GCC 13 at -O2 does not see that */
     if (!script_line(c, pos, true, &line)) return false;
     if (start >= end) return true;
     return PUSH(c, c->b->ranges, crange_t, ((crange_t){start, end, at, DGXT_COMP_NO_LABEL, depth, DGXT_RANGE_INFO, (uint8_t)what, line}));
@@ -2118,7 +2118,7 @@ static bool const_declare(dgxt_comp_t *c, const dgxt_cmd_t *cmd, uint32_t f)
 {
     const char *name;
     size_t      len;
-    uint32_t    s, text, w = cmd->word + 1;
+    uint32_t    s = 0, text, w = cmd->word + 1; /* intern() sets s; GCC 13 at -O2 does not see that */
     if (cmd->nwords != 3) return const_refuse(c, "wrong # args: should be \"const varName value\"", NULL);
     if (word_at(c, w)->expand || dgxt_parse_text(&c->p, word_at(c, w)->part, word_at(c, w)->nparts, NULL, 0) == DGXT_PARSE_SUBST)
         return const_refuse(c, "const: the name of a constant is written as it is, with no substitution", NULL);
@@ -6547,7 +6547,7 @@ static bool compile_next(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     uint32_t                 pos = dgxt_comp_pos(c, cmd, 0), base = AT(c->classes, cclass_t, m->cls).base, to = NONE, n = cmd->nwords - 1;
     const dgx_tcl_command_t *cd   = NULL;
     const char              *none = "no next method implementation";
-    uint16_t                 link;
+    uint16_t                 link = 0; /* set before it is used; GCC 13 at -O2 does not see that */
     if (dgxt_comp_named_frame(c) && !c->survey)
         return dgxt_comp_fail(c, pos, "next stands in a method of a class whose objects a script makes, not in a script of uplevel there", NULL);
     if (m->kind == CDEF_METHOD) {

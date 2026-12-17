@@ -2558,7 +2558,7 @@ static int32_t op_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t *b,
         return DGX_TCL_OK;
     }
     default: {
-        bool found;
+        bool found = false; /* member() sets it; GCC 13 at -O2 does not see that */
         if ((c = member(x, a, b, &found, out))) return c;
         *r = dgxt_value_int(found == (op == DGXT_OP_IN));
         return DGX_TCL_OK;

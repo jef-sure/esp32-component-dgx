@@ -122,11 +122,11 @@ Tests:
 
 Fixed:
 
-- `src/text/hw_morph.c` built with `-O2` for an ESP32 under ESP-IDF 5.2.8
-  stopped its compiler, GCC 13.2.0, with an internal error, "insn does not
-  satisfy its constraints". The sums of the lengths of a curve no longer
-  start from a zero, which that compiler could not load into a register of
-  floats; they give the same numbers.
+- DGX optimized for speed, `-O2`, did not build for an ESP32 or an ESP32-S3
+  under ESP-IDF 5.2. Its compiler, GCC 13.2.0, stops on
+  `src/text/hw_morph.c` with an internal error, "insn does not satisfy its
+  constraints", and has done so since that file took its present form in
+  0.12.0; the file is now built with `-Os` under a GCC older than 14.
 - The title of a window of `host/window`, and its report when the program
   ends, gave the size of its glass before the `turn` of the board: a CYD
   held on its side, as `examples/morph_demo` holds it, showed 320x240 in a
