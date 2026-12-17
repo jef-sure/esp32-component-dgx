@@ -266,7 +266,7 @@ void app_main(void)
             generation = 0;
         }
         /* The plan is made once per generation; every live neighbor of a newborn cell is its parent. */
-        dgx_morph_t *morph = next ? dgx_morph_create(now, next, dgx_morph_sources_life, NULL) : NULL;
+        dgx_morph_t *morph = next ? dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL) : NULL;
         if (!morph) {
             ESP_LOGE(TAG, "Unable to allocate the next generation");
             dgx_matrix_destroy(&next);

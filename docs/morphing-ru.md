@@ -49,7 +49,7 @@
 послужить источником для рождения другой, хоть сама и не выжила. Тогда она
 уже «улетела», и отдельно её гасить не надо. Если не послужила, это сирота.
 По умолчанию она просто гаснет, без «головы» и «хвоста», линейно от 255 до 0
-по мере продвижения `t`. Второй режим, `dgx_morph_create_with()` с
+по мере продвижения `t`. Второй режим, `dgx_morph_plan()` с
 `DGX_MORPH_ORPHANS_MERGE`, отправляет её в ближайшую точку, которая останется
 на экране; он описан ниже, в разделе «Сироты стекаются в оставшиеся точки».
 
@@ -139,7 +139,7 @@ smoothstep применяется только к смешиванию свет�
 │ «какие клетки  │ ─▶ │ «кто куда      │ ─▶ │ «где точки     │ ─▶ │ «нарисуй       │
 │  горят»        │    │  летит»        │    │  сейчас»       │    │  точку»        │
 └────────────────┘    └────────────────┘    └────────────────┘    └────────────────┘
-dgx_bit_matrix_t      dgx_morph_create()    dgx_morph_draw()      dgx_morph_dot_func_t
+dgx_bit_matrix_t      dgx_morph_plan()      dgx_morph_draw()      dgx_morph_dot_func_t
                       раз на переход        раз на кадр           glow или sprite
 ```
 
@@ -216,10 +216,11 @@ static const dgx_font_dot_t dots[] = {
 ### План: кто куда летит
 
 ```c
-dgx_morph_t *dgx_morph_create(const dgx_bit_matrix_t *from,
-                              const dgx_bit_matrix_t *to,
-                              dgx_morph_sources_func_t sources,
-                              void *user_data);
+dgx_morph_t *dgx_morph_plan(const dgx_bit_matrix_t *from,
+                            const dgx_bit_matrix_t *to,
+                            dgx_morph_from_func_t sources,
+                            void *user_data,
+                            const dgx_morph_options_t *options);
 ```
 
 Фреймворк проходит по объединению двух матриц (размеры могут отличаться) и
@@ -238,9 +239,8 @@ dgx_morph_t *dgx_morph_create(const dgx_bit_matrix_t *from,
 Коллбек получает координаты новой клетки и возвращает список источников:
 
 ```c
-typedef int (*dgx_morph_sources_func_t)(const dgx_morph_ctx_t *ctx, int x, int y,
-                                        int pass, dgx_point_2d_t out[8],
-                                        void *user_data);
+typedef int (*dgx_morph_from_func_t)(void *user_data, const dgx_morph_ctx_t *ctx,
+                                     int x, int y, int pass, dgx_point_2d_t out[8]);
 ```
 
 Вернул N источников — от каждого летит точка с яркостью 255/N, а источники
@@ -255,7 +255,7 @@ typedef int (*dgx_morph_sources_func_t)(const dgx_morph_ctx_t *ctx, int x, int y
 окончательный ответ сразу, как только знает, что другого не будет.
 
 Цена коллбека — вызов на каждую ждущую клетку на каждом проходе. Готовый
-поиск для символов, `dgx_morph_sources_cells` (о нём ниже), планировщик
+поиск для символов, `dgx_morph_from_cells` (о нём ниже), планировщик
 выполняет сам, на словах битов, когда ему передана именно эта функция. Тот же
 поиск, спрошенный через свой коллбек, который только её и вызывает, даёт тот
 же план, но в среднем в 6–16 раз дольше, а в худшем случае до 50 раз.
@@ -270,7 +270,7 @@ typedef int (*dgx_morph_sources_func_t)(const dgx_morph_ctx_t *ctx, int x, int y
 
 Поэтому свой коллбек с откладыванием проход за проходом имеет смысл для
 поиска другого рода, а не для варианта этого. Коллбек, который отвечает на
-первом или втором проходе, как `dgx_morph_sources_life`, почти ничего не
+первом или втором проходе, как `dgx_morph_from_life`, почти ничего не
 стоит.
 
 Внутри коллбека доступны `dgx_morph_was_set(ctx, x, y)` — горела ли клетка в
@@ -281,8 +281,8 @@ typedef int (*dgx_morph_sources_func_t)(const dgx_morph_ctx_t *ctx, int x, int y
 #### «Жизнь»: все живые соседи — родители
 
 ```c
-int dgx_morph_sources_life(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-                           dgx_point_2d_t out[8], void *user_data)
+int dgx_morph_from_life(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y,
+                        int pass, dgx_point_2d_t out[8])
 {
     int n = 0;
     for (int i = 0; i < 8; ++i) {
@@ -348,7 +348,7 @@ int dgx_morph_sources_life(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
 оставшиеся клетки сразу появляются из центра.
 
 Через коллбек это один вызов на каждую ждущую клетку на каждый вектор.
-Когда планировщику передана сама `dgx_morph_sources_cells`, он делает то же
+Когда планировщику передана сама `dgx_morph_from_cells`, он делает то же
 на строках битов: ждущие клетки строки и свободные источники той строки, на
 которую указывает вектор, сдвинутые на него обратно, встречаются в одном И
 двух слов. Кольцо, на котором ни у одной ждущей клетки ничего нет,
@@ -382,7 +382,7 @@ int dgx_morph_sources_life(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
 
 #### В пределах радиуса
 
-`dgx_morph_sources_cells_within` — тот же поиск, но не дальше заданного
+`dgx_morph_from_cells_within` — тот же поиск, но не дальше заданного
 радиуса. Новая клетка, у которой в этих пределах нет свободной, сразу
 появляется из центра сетки; старая клетка, которую никто не взял, гаснет на
 месте; кольца дальше радиуса не просматриваются вовсе. Радиус в клетках — это
@@ -391,7 +391,7 @@ int dgx_morph_sources_life(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
 
 ```c
 int radius = 6;
-morph = dgx_morph_create(from, to, dgx_morph_sources_cells_within, &radius);
+morph = dgx_morph_plan(from, to, dgx_morph_from_cells_within, &radius, NULL);
 ```
 
 Этот поиск планировщик тоже выполняет сам, на словах битов. Что радиус даёт
@@ -421,11 +421,11 @@ morph = dgx_morph_create(from, to, dgx_morph_sources_cells_within, &radius);
 сирота: старая точка, которая никому не послужила источником и в новом
 символе не горит. По умолчанию она гаснет на месте, и переход E → F — это
 нижняя перекладина E, которая просто тает. Второй режим включается
-настройками `dgx_morph_create_with()`:
+настройками `dgx_morph_plan()`:
 
 ```c
 dgx_morph_options_t options = { DGX_MORPH_ORPHANS_MERGE, 8 };
-morph = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &options);
+morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &options);
 ```
 
 Сирота летит в ближайшую точку, которая останется на экране, статичную или
@@ -499,15 +499,15 @@ for (int i = 0; i < letters; ++i) {
 }
 ```
 
-Морфы для такой строки собирает `dgx_morph_text_create()`: берёт две
+Морфы для такой строки собирает `dgx_morph_text_plan()`: берёт две
 UTF-8-строки, дополняет короткую пробелами и строит морф на каждую букву в
 общей рамке шрифта. Поле `changed` говорит, сколько букв слева реально
 меняется, а `dgx_morph_text_duration_us()` считает, когда закончится
 последняя из них, чтобы хвост из одинаковых пробелов не удлинял переход:
 
 ```c
-dgx_morph_text_t *text = dgx_morph_text_create(font, "привет", "участникам", 0,
-                                               dgx_morph_sources_cells, NULL);
+dgx_morph_text_t *text = dgx_morph_text_plan(font, "привет", "участникам", 0,
+                                             dgx_morph_from_cells, NULL, NULL);
 int64_t total_us = dgx_morph_text_duration_us(text, duration_us, delay_us);
 /* text->letters[i] рисуются циклом выше */
 dgx_morph_text_destroy(&text);
@@ -655,7 +655,7 @@ dgx_bit_matrix_t *now = create_pulsar();
 
 for (;;) {
     dgx_bit_matrix_t *next = next_generation(now);
-    dgx_morph_t *morph = dgx_morph_create(now, next, dgx_morph_sources_life, NULL);
+    dgx_morph_t *morph = dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL);
     int64_t t0 = esp_timer_get_time();
     float t;
     do {
@@ -679,7 +679,7 @@ for (;;) {
 ```c
 dgx_bit_matrix_t *from = dgx_morph_glyph_matrix(font, cp_from);
 dgx_bit_matrix_t *to = dgx_morph_glyph_matrix(font, cp_to);
-dgx_morph_t *morph = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+dgx_morph_t *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
 ```
 
 ## Как ложатся проекты
@@ -720,10 +720,10 @@ dgx_morph_t *morph = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
 
 **Порядок соседей важен.** В dotview-morphing соседи перебираются сначала по
 осям, в «Жизни» — построчно. Когда нужен один источник, побеждает первый
-найденный, и при общем порядке обхода `dgx_morph_sources_cells` выбирал диагональ там, где
+найденный, и при общем порядке обхода `dgx_morph_from_cells` выбирал диагональ там, где
 оригинал брал соседа сверху. Теперь порядок задаёт сам коллбек.
 
-**Статичные точки — тоже источники.** Первая версия `dgx_morph_sources_cells` резервировала
+**Статичные точки — тоже источники.** Первая версия `dgx_morph_from_cells` резервировала
 статичные точки, и результат расходился с оригиналом. В оригинале статичная
 точка остаётся на месте и при этом может запустить полёт в соседнюю клетку.
 
@@ -777,7 +777,7 @@ ESP-IDF и прогоняются под ASan/UBSan командой `make -C te
 Проверяется:
 
 - мигалка «Жизни»: 6 полётов по 85, одна статичная точка, никто не гаснет;
-- `dgx_morph_sources_cells`: полёт (7, 5) → (5, 2) через кольцо, статичная
+- `dgx_morph_from_cells`: полёт (7, 5) → (5, 2) через кольцо, статичная
   точка как источник, сосед по оси раньше диагонали, неиспользованная
   диагональ гаснет;
 - поиск по векторам: порядок векторов кольцо за кольцом, сдвинутая линия

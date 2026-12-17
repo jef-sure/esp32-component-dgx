@@ -36,7 +36,7 @@ static void test_classification(void)
     dgx_bit_matrix_t *from = row("##..");
     dgx_bit_matrix_t *to = row("#.#.");
 
-    dgx_morph_t *m = dgx_morph_create(from, to, NULL, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, NULL, NULL, NULL);
     CHECK(m && m->width == 4 && m->height == 1);
     CHECK(m->number_of_static_points == 1);
     CHECK(m->number_of_segments == 1);
@@ -47,7 +47,7 @@ static void test_classification(void)
     dgx_morph_destroy(&m);
     CHECK(m == NULL);
 
-    m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments >= 1 && m->number_of_fading_points == 0);
     for (size_t i = 0; m && i < m->number_of_segments; ++i) {
         CHECK(dgx_matrix_get_point(from, m->segments[i].start.x, m->segments[i].start.y));
@@ -61,7 +61,7 @@ static void test_classification(void)
 static void test_to_empty(void)
 {
     dgx_bit_matrix_t *from = row("#.##.");
-    dgx_morph_t *m = dgx_morph_create(from, NULL, dgx_morph_sources_cells, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, NULL, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == 3 && m->number_of_static_points == 0);
     for (size_t i = 0; m && i < m->number_of_segments; ++i) {
         CHECK(m->segments[i].end.x == 2 && m->segments[i].end.y == 0);
@@ -70,13 +70,13 @@ static void test_to_empty(void)
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from);
 
-    m = dgx_morph_create(NULL, NULL, NULL, NULL);
+    m = dgx_morph_plan(NULL, NULL, NULL, NULL, NULL);
     CHECK(m && m->width == 0 && m->number_of_segments == 0);
     dgx_morph_destroy(&m);
 }
 
-static int from_origin(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-                       dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int from_origin(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+                       dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     (void)ctx, (void)x, (void)y, (void)pass, (void)user_data;
     out[0] = (dgx_point_2d_t){ .x = 0, .y = 0 };
@@ -87,7 +87,7 @@ static void test_draw(void)
 {
     dgx_bit_matrix_t *from = row("#...");
     dgx_bit_matrix_t *to = row("...#");
-    dgx_morph_t *m = dgx_morph_create(from, to, from_origin, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, from_origin, NULL, NULL);
     CHECK(m && m->number_of_segments == 1 && m->number_of_fading_points == 0);
 
     dots_t d = { 0 };
@@ -118,7 +118,7 @@ static void test_int16_guard(void)
 {
     dgx_bit_matrix_t *wide = dgx_matrix_create(INT16_MAX + 1, 1);
     CHECK(wide != NULL);
-    CHECK(dgx_morph_create(wide, NULL, NULL, NULL) == NULL);
+    CHECK(dgx_morph_plan(wide, NULL, NULL, NULL, NULL) == NULL);
     dgx_matrix_destroy(&wide);
 }
 
@@ -135,7 +135,7 @@ static void test_life_blinker(void)
     const int h[][2] = { { 1, 2 }, { 2, 2 }, { 3, 2 } };
     dgx_bit_matrix_t *from = grid(5, 5, v, 3);
     dgx_bit_matrix_t *to = grid(5, 5, h, 3);
-    dgx_morph_t *m = dgx_morph_create(from, to, dgx_morph_sources_life, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_life, NULL, NULL);
     CHECK(m && m->number_of_segments == 6);
     CHECK(m->number_of_static_points == 1 && m->number_of_fading_points == 0);
     for (size_t i = 0; m && i < m->number_of_segments; ++i) {
@@ -151,7 +151,7 @@ static void expect_single_flight(const int (*f)[2], int nf, const int (*t)[2], i
 {
     dgx_bit_matrix_t *from = grid(10, 10, f, nf);
     dgx_bit_matrix_t *to = grid(10, 10, t, nt);
-    dgx_morph_t *m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == 1 && m->number_of_fading_points == fading);
     if (m && m->number_of_segments == 1) {
         const dgx_morph_segment_t *s = &m->segments[0];
@@ -197,7 +197,7 @@ static void test_cells_by_radius(void)
     dgx_matrix_set_point(from, 5, 0, true);
     dgx_matrix_set_point(to, 1, 0, true); /* four cells from the source, first in the scan */
     dgx_matrix_set_point(to, 8, 0, true); /* three cells from it */
-    dgx_morph_t *m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
     int          to_x = -1;
     CHECK(m && m->number_of_segments == 2 && m->number_of_fading_points == 0);
     CHECK(flights_from(m, 5, 0, &to_x) == 1 && to_x == 8);
@@ -209,7 +209,7 @@ static void test_cells_by_radius(void)
 
     /* two sources, two cells: each gets the nearer one whatever the scan order is */
     dgx_matrix_set_point(from, 0, 0, true);
-    m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == 2);
     CHECK(flights_from(m, 0, 0, &to_x) == 1 && to_x == 1);
     CHECK(flights_from(m, 5, 0, &to_x) == 1 && to_x == 8);
@@ -221,7 +221,7 @@ static void test_cells_by_radius(void)
     from = dgx_matrix_create(40, 3), to = dgx_matrix_create(40, 3);
     dgx_matrix_set_point(from, 0, 1, true);
     dgx_matrix_set_point(to, 39, 1, true);
-    m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == 1 && flights_from(m, 0, 1, &to_x) == 1 && to_x == 39);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from);
@@ -257,9 +257,9 @@ static void test_scan_vector(void)
     }
 }
 
-static int same_as_cells(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int same_as_cells(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
-    return dgx_morph_sources_cells(ctx, x, y, pass, out, user_data);
+    return dgx_morph_from_cells(user_data, ctx, x, y, pass, out);
 }
 
 static int segment_cmp(const void *a, const void *b)
@@ -291,33 +291,33 @@ static void check_same_plans(dgx_morph_t *quick, dgx_morph_t *asked)
     dgx_morph_destroy(&asked);
 }
 
-static int same_as_within(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int same_as_within(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
-    return dgx_morph_sources_cells_within(ctx, x, y, pass, out, user_data);
+    return dgx_morph_from_cells_within(user_data, ctx, x, y, pass, out);
 }
 
 static void check_same_plan(const dgx_bit_matrix_t *a, const dgx_bit_matrix_t *b)
 {
-    check_same_plans(dgx_morph_create(a, b, dgx_morph_sources_cells, NULL), dgx_morph_create(a, b, same_as_cells, NULL));
+    check_same_plans(dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL), dgx_morph_plan(a, b, same_as_cells, NULL, NULL));
     /* and kept within a radius: no dot flies further, the planner and the callback agree again */
     static const int radii[] = {1, 2, 3, 5, 9, 40};
     for (unsigned k = 0; k < sizeof(radii) / sizeof(radii[0]); ++k) {
         int          radius = radii[k];
-        dgx_morph_t *m = dgx_morph_create(a, b, dgx_morph_sources_cells_within, &radius);
+        dgx_morph_t *m = dgx_morph_plan(a, b, dgx_morph_from_cells_within, &radius, NULL);
         CHECK(m != NULL);
         for (size_t i = 0; m && i < m->number_of_segments; ++i) {
             const dgx_morph_segment_t *g = &m->segments[i];
             if (!g->start_intensity || !g->end_intensity) continue; /* from the center, or into it */
             CHECK(abs(g->end.x - g->start.x) <= radius && abs(g->end.y - g->start.y) <= radius);
         }
-        check_same_plans(m, dgx_morph_create(a, b, same_as_within, &radius));
+        check_same_plans(m, dgx_morph_plan(a, b, same_as_within, &radius, NULL));
     }
     /* a radius of the whole grid, none, or one that is not a radius: the search without a limit */
     int all = 1000, none = 0, minus = -5;
-    check_same_plans(dgx_morph_create(a, b, dgx_morph_sources_cells_within, &all), dgx_morph_create(a, b, dgx_morph_sources_cells, NULL));
-    check_same_plans(dgx_morph_create(a, b, dgx_morph_sources_cells_within, &none), dgx_morph_create(a, b, dgx_morph_sources_cells, NULL));
-    check_same_plans(dgx_morph_create(a, b, dgx_morph_sources_cells_within, &minus), dgx_morph_create(a, b, same_as_cells, NULL));
-    check_same_plans(dgx_morph_create(a, b, dgx_morph_sources_cells_within, NULL), dgx_morph_create(a, b, same_as_within, NULL));
+    check_same_plans(dgx_morph_plan(a, b, dgx_morph_from_cells_within, &all, NULL), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL));
+    check_same_plans(dgx_morph_plan(a, b, dgx_morph_from_cells_within, &none, NULL), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL));
+    check_same_plans(dgx_morph_plan(a, b, dgx_morph_from_cells_within, &minus, NULL), dgx_morph_plan(a, b, same_as_cells, NULL, NULL));
+    check_same_plans(dgx_morph_plan(a, b, dgx_morph_from_cells_within, NULL, NULL), dgx_morph_plan(a, b, same_as_within, NULL, NULL));
 }
 
 static void test_cells_by_vector(void)
@@ -334,7 +334,7 @@ static void test_cells_by_vector(void)
             dgx_matrix_set_point(from, x, y, true);
             dgx_matrix_set_point(to, x + lines[k].move_x, y + lines[k].move_y, true);
         }
-        dgx_morph_t *m = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+        dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
         CHECK(m && m->number_of_segments == 9 && m->number_of_static_points == 0 && m->number_of_fading_points == 0);
         for (size_t i = 0; m && i < m->number_of_segments; ++i) {
             const dgx_morph_segment_t *g = &m->segments[i];
@@ -378,7 +378,7 @@ static void test_cells_by_vector(void)
 static int ring_probe_radius, ring_probe_found;
 static dgx_point_2d_t ring_probe_cell;
 
-static int ring_probe(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int ring_probe(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     (void)pass, (void)user_data;
     dgx_point_2d_t cell[DGX_MORPH_MAX_SOURCES];
@@ -392,7 +392,7 @@ static int ring_probe(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_po
 /* the rings of cells that are not on the grid: asked about from a callback of one's own */
 static int off_grid_found;
 
-static int off_grid_probe(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int off_grid_probe(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     (void)x, (void)y, (void)pass, (void)user_data;
     static const int far[] = {-2000000000, -70000, -40, -3, 0, 5, 10, 11, 14, 60, 70000, 2000000000};
@@ -425,7 +425,7 @@ static void test_ring_off_grid(void)
     dgx_bit_matrix_t *from = dgx_matrix_create(11, 11), *to = dgx_matrix_create(11, 11);
     dgx_matrix_set_point(to, 5, 5, true);
     dgx_matrix_set_point(from, 6, 5, true);
-    dgx_morph_t *m = dgx_morph_create(from, to, off_grid_probe, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, off_grid_probe, NULL, NULL);
     CHECK(m != NULL && off_grid_found > 0);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from);
@@ -442,21 +442,21 @@ static void test_ring_at(void)
     dgx_matrix_set_point(from, 5, 10, true); /* radius 5 */
     static const int expect[6][3] = {{0, 0, 0}, {1, 6, 5}, {0, 0, 0}, {1, 4, 2}, {0, 0, 0}, {1, 5, 10}};
     for (ring_probe_radius = 0; ring_probe_radius <= 5; ++ring_probe_radius) {
-        dgx_morph_t *m = dgx_morph_create(from, to, ring_probe, NULL);
+        dgx_morph_t *m = dgx_morph_plan(from, to, ring_probe, NULL, NULL);
         CHECK(ring_probe_found == expect[ring_probe_radius][0]);
         if (ring_probe_found) CHECK(ring_probe_cell.x == expect[ring_probe_radius][1] && ring_probe_cell.y == expect[ring_probe_radius][2]);
         dgx_morph_destroy(&m);
     }
     ring_probe_radius = 40;
-    dgx_morph_t *m = dgx_morph_create(from, to, ring_probe, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, ring_probe, NULL, NULL);
     CHECK(ring_probe_found == 0);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from);
     dgx_matrix_destroy(&to);
 }
 
-static int always_defer(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-                        dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int always_defer(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+                        dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     (void)ctx, (void)x, (void)y, (void)pass, (void)out, (void)user_data;
     return DGX_MORPH_DEFER;
@@ -466,12 +466,12 @@ static void test_edge_cases(void)
 {
     dgx_bit_matrix_t *a = row("#..");
     dgx_bit_matrix_t *b = row("..#");
-    dgx_morph_t *m = dgx_morph_create(a, b, always_defer, NULL);
+    dgx_morph_t *m = dgx_morph_plan(a, b, always_defer, NULL, NULL);
     CHECK(m && m->number_of_segments == 1 && m->segments[0].start_intensity == 0);
     dgx_morph_destroy(&m);
 
     /* empty from: everything appears from the center */
-    m = dgx_morph_create(NULL, b, dgx_morph_sources_cells, NULL);
+    m = dgx_morph_plan(NULL, b, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == 1 && m->segments[0].start.x == 1);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&a);
@@ -480,7 +480,7 @@ static void test_edge_cases(void)
     /* different sizes: the morph grid is their union */
     a = dgx_matrix_create(3, 3);
     b = dgx_matrix_create(5, 2);
-    m = dgx_morph_create(a, b, NULL, NULL);
+    m = dgx_morph_plan(a, b, NULL, NULL, NULL);
     CHECK(m && m->width == 5 && m->height == 3);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&a);
@@ -496,7 +496,7 @@ static void test_edge_cases(void)
             n_new += (x + y) % 2 == 0;
         }
     }
-    m = dgx_morph_create(a, b, dgx_morph_sources_life, NULL);
+    m = dgx_morph_plan(a, b, dgx_morph_from_life, NULL, NULL);
     CHECK(m && m->number_of_segments > n_new);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&a);
@@ -513,7 +513,7 @@ static void test_trail_end(void)
 {
     dgx_bit_matrix_t *from = row("#...");
     dgx_bit_matrix_t *to = row("...#");
-    dgx_morph_t *m = dgx_morph_create(from, to, from_origin, NULL);
+    dgx_morph_t *m = dgx_morph_plan(from, to, from_origin, NULL, NULL);
     int sum = 0;
     dgx_morph_draw(m, 1.0f, 0, 0, 4, true, sum_at, &sum);
     CHECK(sum == 254);
@@ -539,7 +539,7 @@ static void test_glyphs(void)
     }
 
     dgx_bit_matrix_t *space = dgx_morph_glyph_matrix(font, ' ');
-    dgx_morph_t *m = dgx_morph_create(a, space, dgx_morph_sources_cells, NULL);
+    dgx_morph_t *m = dgx_morph_plan(a, space, dgx_morph_from_cells, NULL, NULL);
     CHECK(m && m->number_of_segments == a->number_of_set_cells);
     for (size_t i = 0; m && i < m->number_of_segments; ++i) {
         CHECK(m->segments[i].end.x == a->width / 2 && m->segments[i].end.y == a->height / 2);
@@ -566,7 +566,7 @@ static void test_text(void)
     CHECK(dgx_utf8_length("привет") == 6);
     CHECK(dgx_utf8_length("") == 0 && dgx_utf8_length(NULL) == 0);
 
-    dgx_morph_text_t *t = dgx_morph_text_create(font, "кот", "кит", 0, dgx_morph_sources_cells, NULL);
+    dgx_morph_text_t *t = dgx_morph_text_plan(font, "кот", "кит", 0, dgx_morph_from_cells, NULL, NULL);
     CHECK(t && t->length == 3 && t->changed == 2);
     CHECK(t->width == font->x_right_max - font->x_offset_lowest);
     CHECK(t->height == font->y_bottom_max - font->y_offset_lowest);
@@ -576,19 +576,19 @@ static void test_text(void)
     dgx_morph_text_destroy(&t);
     CHECK(t == NULL);
 
-    t = dgx_morph_text_create(font, NULL, "ab", 5, NULL, NULL);
+    t = dgx_morph_text_plan(font, NULL, "ab", 5, NULL, NULL, NULL);
     CHECK(t && t->length == 5 && t->changed == 2);
     dgx_morph_text_destroy(&t);
 
-    t = dgx_morph_text_create(font, "same", "same", 0, NULL, NULL);
+    t = dgx_morph_text_plan(font, "same", "same", 0, NULL, NULL, NULL);
     CHECK(t && t->changed == 0 && dgx_morph_text_duration_us(t, 500, 250) == 0);
     dgx_morph_text_destroy(&t);
 
-    t = dgx_morph_text_create(font, "abcdef", "", 2, NULL, NULL);
+    t = dgx_morph_text_plan(font, "abcdef", "", 2, NULL, NULL, NULL);
     CHECK(t && t->length == 2 && t->changed == 2);
     dgx_morph_text_destroy(&t);
 
-    CHECK(dgx_morph_text_create(NULL, "a", "b", 0, NULL, NULL) == NULL);
+    CHECK(dgx_morph_text_plan(NULL, "a", "b", 0, NULL, NULL, NULL) == NULL);
 }
 
 /* a matrix from rows of text, '#' a set cell */
@@ -634,8 +634,8 @@ static void test_merge_e_to_f(void)
     static const char *const e[] = { "####", "#...", "###.", "#...", "####" };
     static const char *const f[] = { "####", "#...", "###.", "#...", "#..." };
     dgx_bit_matrix_t *from = picture(e, 5), *to = picture(f, 5);
-    dgx_morph_t *fade = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
-    dgx_morph_t *merge = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *fade = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
+    dgx_morph_t *merge = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(fade && fade->number_of_fading_points == 3 && fade->number_of_merging == 0 && fade->merging == NULL);
     CHECK(merge && merge->number_of_merging == 3 && merge->number_of_fading_points == 0);
     CHECK(merge && merging_into(merge, 0, 4) == 3);
@@ -649,7 +649,7 @@ static void test_merge_e_to_f(void)
     static const char *const f2[] = { "####", "#...", "###.", "#...", "#...", "#..." };
     dgx_matrix_destroy(&from), dgx_matrix_destroy(&to);
     from = picture(e2, 6), to = picture(f2, 6);
-    merge = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    merge = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(merge && merge->number_of_merging == 6 && merge->number_of_fading_points == 0);
     CHECK(merge && merging_into(merge, 0, 4) == 3 && merging_into(merge, 0, 5) == 3);
     for (size_t i = 0; merge && i < merge->number_of_merging; ++i) CHECK(merge->merging[i].start.y == merge->merging[i].end.y);
@@ -661,16 +661,16 @@ static void test_merge_e_to_f(void)
 static void test_merge_apart(void)
 {
     dgx_bit_matrix_t *from = row("#..#"), *to = row("#...");
-    dgx_morph_t *m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_merging == 1 && m->number_of_fading_points == 0 && m->number_of_static_points == 1);
     CHECK(m && merging_into(m, 0, 0) == 1 && m->merging[0].start.x == 3);
     dgx_morph_destroy(&m);
     dgx_morph_options_t near = { DGX_MORPH_ORPHANS_MERGE, 2 };
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &near);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &near);
     CHECK(m && m->number_of_merging == 0 && m->number_of_fading_points == 1 && m->fading_points[0].x == 3);
     dgx_morph_destroy(&m);
     near.merge_radius = 3;
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &near);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &near);
     CHECK(m && m->number_of_merging == 1 && m->number_of_fading_points == 0);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from), dgx_matrix_destroy(&to);
@@ -680,13 +680,13 @@ static void test_merge_apart(void)
     static const char *const stem[] = { "#....", "#...." };
     from = picture(bar, 2), to = picture(stem, 2);
     near.merge_radius = 2;
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &near);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &near);
     CHECK(m && m->number_of_merging == 2 && m->number_of_fading_points == 2);
     CHECK(m && merging_into(m, 0, 1) == 2);
     for (size_t i = 0; m && i < m->number_of_fading_points; ++i) CHECK(m->fading_points[i].x >= 3);
     dgx_morph_destroy(&m);
     near.merge_radius = 1;
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &near);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &near);
     CHECK(m && m->number_of_merging == 1 && m->number_of_fading_points == 3);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from), dgx_matrix_destroy(&to);
@@ -698,7 +698,7 @@ static void test_merge_neighbour_order(void)
     static const char *const a[] = { ".#.", "##.", "..." };
     static const char *const b[] = { ".#.", "#..", "..." };
     dgx_bit_matrix_t *from = picture(a, 3), *to = picture(b, 3);
-    dgx_morph_t *m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_merging == 1 && merging_into(m, 1, 0) == 1);
     dgx_morph_destroy(&m);
     /* a wave reaching a cell from above and from the left: the one above wins too */
@@ -706,7 +706,7 @@ static void test_merge_neighbour_order(void)
     static const char *const d[] = { "..#", "#..", "..." };
     dgx_matrix_destroy(&from), dgx_matrix_destroy(&to);
     from = picture(c, 3), to = picture(d, 3);
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     /* (1, 0) takes (2, 0) to its right, (1, 1) takes (0, 1) to its left, (2, 1) takes (2, 0) above; nobody waits for a wave */
     CHECK(m && m->number_of_merging == 3 && merging_into(m, 2, 0) == 2 && merging_into(m, 0, 1) == 1);
     dgx_morph_destroy(&m);
@@ -715,7 +715,7 @@ static void test_merge_neighbour_order(void)
     static const char *const e[] = { "#....", "#....", "#####", "....." };
     static const char *const f[] = { "#....", "#....", "....#", "....." };
     from = picture(e, 4), to = picture(f, 4);
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     /* (0, 2) and (1, 2) are next to the stem at (0, 1), (3, 2) next to (4, 2); (2, 2) is a wave from (1, 2) or from (3, 2): left before right */
     CHECK(m && m->number_of_merging == 4 && merging_into(m, 0, 1) == 3 && merging_into(m, 4, 2) == 1);
     dgx_morph_destroy(&m);
@@ -742,9 +742,9 @@ static void test_merge_default_unchanged(void)
         const dgx_font_t *font = pairs[k].font;
         dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, pairs[k].a), *b = dgx_morph_glyph_matrix(font, pairs[k].b);
         CHECK(a && b);
-        dgx_morph_t *plain = dgx_morph_create(a, b, dgx_morph_sources_cells, NULL);
-        dgx_morph_t *null_options = dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, NULL);
-        dgx_morph_t *fade = dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &fade_all);
+        dgx_morph_t *plain = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
+        dgx_morph_t *null_options = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
+        dgx_morph_t *fade = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &fade_all);
         check_plans_equal(plain, null_options);
         check_plans_equal(plain, fade);
         CHECK(plain && plain->number_of_merging == 0 && fade && fade->number_of_merging == 0 && fade->merging == NULL);
@@ -762,9 +762,9 @@ static void check_merge_invariant(const dgx_font_t *font, const uint32_t *codes,
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
             dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, codes[i]), *b = dgx_morph_glyph_matrix(font, codes[j]);
-            dgx_morph_t *fade = dgx_morph_create(a, b, dgx_morph_sources_cells, NULL);
-            dgx_morph_t *merge = dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &merge_all);
-            dgx_morph_t *near = dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &within);
+            dgx_morph_t *fade = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
+            dgx_morph_t *merge = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge_all);
+            dgx_morph_t *near = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &within);
             CHECK(a && b && fade && merge && near);
             if (a && b && fade && merge && near) {
                 check_same_but_orphans(fade, merge);
@@ -832,7 +832,7 @@ static void test_merge_letters(void)
 {
     const dgx_font_t *font = &TerminusTTFMedium12;
     dgx_bit_matrix_t *e = dgx_morph_glyph_matrix(font, 'E'), *f = dgx_morph_glyph_matrix(font, 'F');
-    dgx_morph_t *m = dgx_morph_create_with(e, f, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *m = dgx_morph_plan(e, f, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && e && f && m->number_of_segments == 0 && m->number_of_fading_points == 0 && m->number_of_merging > 0);
     if (m && e && f && m->number_of_merging) {
         /* the orphans are the bottom bar: one row, all but the stem */
@@ -849,7 +849,7 @@ static void test_merge_letters(void)
     dgx_morph_destroy(&m);
     /* within one cell the bar's near end merges and the rest fades */
     dgx_morph_options_t one = { DGX_MORPH_ORPHANS_MERGE, 1 };
-    m = dgx_morph_create_with(e, f, dgx_morph_sources_cells, NULL, &one);
+    m = dgx_morph_plan(e, f, dgx_morph_from_cells, NULL, &one);
     CHECK(m && m->number_of_merging == 1 && m->number_of_fading_points == (size_t)(e->number_of_set_cells - f->number_of_set_cells - 1));
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&e), dgx_matrix_destroy(&f);
@@ -858,7 +858,7 @@ static void test_merge_letters(void)
     static const uint32_t pairs[][2] = { { '8', '3' }, { '0', '1' }, { 'B', 'P' }, { 0x428, 0x41f } }; /* Ш -> П */
     for (unsigned k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k) {
         dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, pairs[k][0]), *b = dgx_morph_glyph_matrix(font, pairs[k][1]);
-        m = dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &merge_all);
+        m = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge_all);
         CHECK(m && m->number_of_fading_points == 0 && m->number_of_merging > 0);
         for (size_t i = 0; m && i < m->number_of_merging; ++i) {
             const dgx_morph_segment_t *g = &m->merging[i];
@@ -883,7 +883,7 @@ static void test_dots_over_letter(void)
     static const uint32_t pairs[][2] = { { 'u', 0xfc }, { 'a', 0xe4 }, { 'o', 0xf6 }, { 'U', 0xdc }, { 0x435, 0x451 } }; /* the last is е -> ё */
     for (unsigned k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k) {
         dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, pairs[k][0]), *b = dgx_morph_glyph_matrix(font, pairs[k][1]);
-        dgx_morph_t *m = dgx_morph_create(a, b, dgx_morph_sources_cells, NULL);
+        dgx_morph_t *m = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
         CHECK(a && b && m && b->number_of_set_cells > a->number_of_set_cells);
         if (a && b && m) {
             CHECK((int)m->number_of_static_points == a->number_of_set_cells && m->number_of_fading_points == 0);
@@ -899,11 +899,11 @@ static void test_dots_over_letter(void)
         }
         dgx_morph_destroy(&m);
         /* and back */
-        m = dgx_morph_create(b, a, dgx_morph_sources_cells, NULL);
+        m = dgx_morph_plan(b, a, dgx_morph_from_cells, NULL, NULL);
         CHECK(m && m->number_of_segments == 0 && m->number_of_merging == 0 &&
               (int)m->number_of_fading_points == b->number_of_set_cells - a->number_of_set_cells);
         dgx_morph_destroy(&m);
-        m = dgx_morph_create_with(b, a, dgx_morph_sources_cells, NULL, &merge_all);
+        m = dgx_morph_plan(b, a, dgx_morph_from_cells, NULL, &merge_all);
         CHECK(m && m->number_of_segments == 0 && m->number_of_fading_points == 0 &&
               (int)m->number_of_merging == b->number_of_set_cells - a->number_of_set_cells);
         for (size_t i = 0; m && i < m->number_of_merging; ++i) {
@@ -915,7 +915,7 @@ static void test_dots_over_letter(void)
     }
     /* u to ü cell by cell: each dot of two cells takes the two top cells of the stem next to it */
     dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, 'u'), *b = dgx_morph_glyph_matrix(font, 0xfc);
-    dgx_morph_t *m = dgx_morph_create(a, b, dgx_morph_sources_cells, NULL);
+    dgx_morph_t *m = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
     static const int flights[4][4] = { { 4, 4, 3, 3 }, { 0, 4, 1, 3 }, { 4, 5, 3, 2 }, { 0, 5, 1, 2 } };
     CHECK(m && m->number_of_segments == 4);
     for (size_t i = 0; m && i < m->number_of_segments && i < 4; ++i) {
@@ -940,7 +940,7 @@ static void at_cell(void *user_data, const dgx_point_2d_t *p, uint8_t intensity)
 static void test_merge_draw(void)
 {
     dgx_bit_matrix_t *from = row("#..#"), *to = row("#...");
-    dgx_morph_t *m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_merging == 1 && m->number_of_static_points == 1);
     dots_t d = { 0 };
     dgx_morph_draw(m, 0.25f, 0, 0, 4, false, collect, &d);
@@ -971,31 +971,31 @@ static void test_merge_draw(void)
 static void test_merge_to_empty(void)
 {
     dgx_bit_matrix_t *from = row("#.##.");
-    dgx_morph_t *m = dgx_morph_create_with(from, NULL, dgx_morph_sources_cells, NULL, &merge_all);
+    dgx_morph_t *m = dgx_morph_plan(from, NULL, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_segments == 3 && m->number_of_merging == 0 && m->number_of_fading_points == 0);
     for (size_t i = 0; m && i < m->number_of_segments; ++i) {
         CHECK(m->segments[i].end.x == 2 && m->segments[i].start_intensity == 255 && m->segments[i].end_intensity == 0);
     }
     dgx_morph_destroy(&m);
     dgx_bit_matrix_t *empty = dgx_matrix_create(5, 1);
-    m = dgx_morph_create_with(from, empty, dgx_morph_sources_cells, NULL, &merge_all);
+    m = dgx_morph_plan(from, empty, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_segments == 3 && m->number_of_merging == 0);
     dgx_morph_destroy(&m);
     /* from nothing: nothing to merge */
-    m = dgx_morph_create_with(NULL, from, dgx_morph_sources_cells, NULL, &merge_all);
+    m = dgx_morph_plan(NULL, from, dgx_morph_from_cells, NULL, &merge_all);
     CHECK(m && m->number_of_segments == 3 && m->number_of_merging == 0 && m->merging == NULL);
     dgx_morph_destroy(&m);
     /* a negative radius is no limit */
     dgx_morph_options_t minus = { DGX_MORPH_ORPHANS_MERGE, -3 };
     dgx_bit_matrix_t *to = row("#....");
-    m = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &minus);
+    m = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &minus);
     CHECK(m && m->number_of_merging == 2 && m->number_of_fading_points == 0);
     dgx_morph_destroy(&m);
     /* a callback of one's own, and no callback: the orphans merge the same */
-    m = dgx_morph_create_with(from, to, NULL, NULL, &merge_all);
+    m = dgx_morph_plan(from, to, NULL, NULL, &merge_all);
     CHECK(m && m->number_of_merging == 2);
     dgx_morph_destroy(&m);
-    m = dgx_morph_create_with(from, to, always_defer, NULL, &merge_all);
+    m = dgx_morph_plan(from, to, always_defer, NULL, &merge_all);
     CHECK(m && m->number_of_merging == 2);
     dgx_morph_destroy(&m);
     dgx_matrix_destroy(&from), dgx_matrix_destroy(&empty), dgx_matrix_destroy(&to);
@@ -1104,6 +1104,90 @@ static void test_symbol_large(void)
     dgx_font_morph_destroy(&m);
 }
 
+/* the same plan, the merging flights counted too */
+static void check_same_merge(dgx_morph_t *a, dgx_morph_t *b)
+{
+    CHECK(a && b && a->number_of_merging == b->number_of_merging && a->number_of_static_points == b->number_of_static_points);
+    check_same_plans(a, b);
+}
+
+/* the options of a text go to every letter, as dgx_morph_plan() takes them */
+static void test_text_options(void)
+{
+    const dgx_font_t         *font  = &CasusDotView;
+    const dgx_morph_options_t merge = {.orphans = DGX_MORPH_ORPHANS_MERGE};
+    dgx_morph_text_t         *t     = dgx_morph_text_plan(font, "80", "17", 0, dgx_morph_from_cells, NULL, &merge);
+    CHECK(t && t->length == 2);
+    static const uint32_t from[2] = {'8', '0'}, to[2] = {'1', '7'};
+    size_t merging = 0;
+    for (size_t i = 0; t && i < 2; ++i) {
+        dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, from[i]), *b = dgx_morph_glyph_matrix(font, to[i]);
+        merging += t->letters[i]->number_of_merging;
+        dgx_morph_t *alone = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge);
+        check_same_merge(alone, t->letters[i]);
+        t->letters[i] = NULL; /* destroyed by check_same_plans */
+        dgx_matrix_destroy(&a);
+        dgx_matrix_destroy(&b);
+    }
+    CHECK(merging > 0); /* what 8 has more than 1 goes into the stem of 1 */
+    dgx_morph_text_destroy(&t);
+}
+
+/*
+ * The forms of 0.12.20, deprecated: each gives the plan dgx_morph_plan() gives. The sources of DGX are known as
+ * theirs, so the planner searches on words of bits as for the new ones; one of the program's own is called through.
+ */
+DGX_DEPRECATED_USE_BEGIN
+static int old_same_as_cells(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+{
+    ++*(int *)user_data;
+    return dgx_morph_from_cells(NULL, ctx, x, y, pass, out);
+}
+
+static void test_old_forms(void)
+{
+    const dgx_font_t         *font  = &CasusDotView;
+    const dgx_morph_options_t merge = {.orphans = DGX_MORPH_ORPHANS_MERGE};
+    static const char         pairs[][2] = {{'8', '1'}, {'3', '8'}, {'1', '7'}, {'0', '2'}};
+    int                       calls = 0;
+    for (size_t k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k) {
+        dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, (uint32_t)pairs[k][0]), *b = dgx_morph_glyph_matrix(font, (uint32_t)pairs[k][1]);
+        CHECK(a && b && !dgx_matrix_equals(a, b));
+        int radius = 2;
+        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_cells, NULL), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL));
+        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_life, NULL), dgx_morph_plan(a, b, dgx_morph_from_life, NULL, NULL));
+        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_cells_within, &radius),
+                         dgx_morph_plan(a, b, dgx_morph_from_cells_within, &radius, NULL));
+        check_same_merge(dgx_morph_create(a, b, NULL, NULL), dgx_morph_plan(a, b, NULL, NULL, NULL));
+        check_same_merge(dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &merge),
+                         dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge));
+        check_same_merge(dgx_morph_create_with(a, b, old_same_as_cells, &calls, &merge), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge));
+        dgx_matrix_destroy(&a);
+        dgx_matrix_destroy(&b);
+    }
+    CHECK(calls > 0); /* asked, with its own user_data */
+    dgx_morph_text_t *old = dgx_morph_text_create(font, "83", "18", 0, dgx_morph_sources_cells, NULL);
+    dgx_morph_text_t *now = dgx_morph_text_plan(font, "83", "18", 0, dgx_morph_from_cells, NULL, NULL);
+    CHECK(old && now && old->length == now->length && old->changed == now->changed);
+    for (size_t i = 0; old && now && i < old->length; ++i) {
+        check_same_merge(old->letters[i], now->letters[i]);
+        old->letters[i] = now->letters[i] = NULL;
+    }
+    dgx_morph_text_destroy(&old);
+    dgx_morph_text_destroy(&now);
+    calls = 0;
+    old = dgx_morph_text_create(font, "1", "7", 0, old_same_as_cells, &calls);
+    now = dgx_morph_text_plan(font, "1", "7", 0, dgx_morph_from_cells, NULL, NULL);
+    CHECK(old && now && calls > 0);
+    if (old && now) {
+        check_same_merge(old->letters[0], now->letters[0]);
+        old->letters[0] = now->letters[0] = NULL;
+    }
+    dgx_morph_text_destroy(&old);
+    dgx_morph_text_destroy(&now);
+}
+DGX_DEPRECATED_USE_END
+
 int main(void)
 {
     test_classification();
@@ -1133,6 +1217,8 @@ int main(void)
     test_merge_to_empty();
     test_symbol_draw();
     test_symbol_large();
+    test_text_options();
+    test_old_forms();
 
     /* the progress by the clock and its easing, which dgx_ease.h has for the handwriting morphs too */
     CHECK(dgx_ease_progress(100, 100, 50) == 0.0f && dgx_ease_progress(100, 125, 50) == 0.5f);

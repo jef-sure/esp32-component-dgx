@@ -52,7 +52,7 @@ survive may still have been a source for another cell's birth. If so, it has
 already "flown away" and should not also fade separately. If it was not used
 as a source, it is an orphan. By default it simply fades out, without a
 "head" or "tail", linearly from 255 to 0 as `t` advances. A second mode,
-`dgx_morph_create_with()` with `DGX_MORPH_ORPHANS_MERGE`, sends it into the
+`dgx_morph_plan()` with `DGX_MORPH_ORPHANS_MERGE`, sends it into the
 nearest dot that stays on the screen instead; it is described below, in
 "Orphans Flow into the Dots That Stay".
 
@@ -141,7 +141,7 @@ The path from data to pixels has four steps:
 │ "which cells   │ ─▶ │ "what flies    │ ─▶ │ "where are the │ ─▶ │ "draw a dot"   │
 │  are lit?"     │    │  where?"       │    │  dots now?"    │    │                │
 └────────────────┘    └────────────────┘    └────────────────┘    └────────────────┘
-dgx_bit_matrix_t      dgx_morph_create()    dgx_morph_draw()      dgx_morph_dot_func_t
+dgx_bit_matrix_t      dgx_morph_plan()      dgx_morph_draw()      dgx_morph_dot_func_t
                       once per transition   once per frame        glow or sprite
 ```
 
@@ -217,10 +217,11 @@ through the same renderers.
 ### Plan: What Flies Where
 
 ```c
-dgx_morph_t *dgx_morph_create(const dgx_bit_matrix_t *from,
-                              const dgx_bit_matrix_t *to,
-                              dgx_morph_sources_func_t sources,
-                              void *user_data);
+dgx_morph_t *dgx_morph_plan(const dgx_bit_matrix_t *from,
+                            const dgx_bit_matrix_t *to,
+                            dgx_morph_from_func_t sources,
+                            void *user_data,
+                            const dgx_morph_options_t *options);
 ```
 
 The framework scans the union of the two matrices (their dimensions may
@@ -240,9 +241,8 @@ The callback receives the coordinates of a new cell and returns a list of
 sources:
 
 ```c
-typedef int (*dgx_morph_sources_func_t)(const dgx_morph_ctx_t *ctx, int x, int y,
-                                        int pass, dgx_point_2d_t out[8],
-                                        void *user_data);
+typedef int (*dgx_morph_from_func_t)(void *user_data, const dgx_morph_ctx_t *ctx,
+                                     int x, int y, int pass, dgx_point_2d_t out[8]);
 ```
 
 Return N sources and a dot flies from each one with brightness `255/N`; the
@@ -258,7 +258,7 @@ callback should give its last answer as soon as it knows there will be no
 other.
 
 The price of a callback is a call per waiting cell per pass. The built-in
-search for glyphs, `dgx_morph_sources_cells` (described below), the planner
+search for glyphs, `dgx_morph_from_cells` (described below), the planner
 runs itself, on words of bits, when it is given that very function. The same
 search asked through a callback of your own that only calls it gives the same
 plan, but takes 6 to 16 times longer on average and up to 50 times at worst.
@@ -273,7 +273,7 @@ average and at most:
 
 So a callback of your own that defers pass after pass makes sense for a
 search of another kind, not for a variation of this one. A callback that
-answers on its first or second pass, as `dgx_morph_sources_life` does, costs
+answers on its first or second pass, as `dgx_morph_from_life` does, costs
 next to nothing.
 
 Inside the callback, `dgx_morph_was_set(ctx, x, y)` tells whether a cell was
@@ -284,8 +284,8 @@ and the second has a variant bounded by a radius.
 #### Game of Life: Every Live Neighbor Is a Parent
 
 ```c
-int dgx_morph_sources_life(const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-                           dgx_point_2d_t out[8], void *user_data)
+int dgx_morph_from_life(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y,
+                        int pass, dgx_point_2d_t out[8])
 {
     int n = 0;
     for (int i = 0; i < 8; ++i) {
@@ -353,7 +353,7 @@ like a flow. Once the sources run out, the cells left appear from the center
 at once.
 
 Asked through the callback, this is one call per waiting cell per vector.
-When the planner is given `dgx_morph_sources_cells` itself, it does the same
+When the planner is given `dgx_morph_from_cells` itself, it does the same
 on rows of bits: the cells of a row still waiting, and the unused sources of
 the row a vector points to moved back by it, meet in one AND of two words. A
 ring on which no waiting cell has anything is passed without its vectors.
@@ -387,7 +387,7 @@ from one set of pairs to another. The ESP32-P4 here is an engineering sample.
 
 #### Within a Radius
 
-`dgx_morph_sources_cells_within` is the same search kept within a radius. A
+`dgx_morph_from_cells_within` is the same search kept within a radius. A
 new cell that has no unused cell within that radius appears from the center
 of the grid at once; an old cell that nobody took fades where it is; the
 rings beyond the radius are not gone through at all. The radius, in cells, is an `int`
@@ -395,7 +395,7 @@ that `user_data` points to; NULL or a radius below 1 is no limit.
 
 ```c
 int radius = 6;
-morph = dgx_morph_create(from, to, dgx_morph_sources_cells_within, &radius);
+morph = dgx_morph_plan(from, to, dgx_morph_from_cells_within, &radius, NULL);
 ```
 
 The planner does this search itself as well, on words of bits. What a radius
@@ -426,11 +426,11 @@ The search for sources decides where the new dots fly in from. Case 1 is
 left, the orphan: an old dot that became nobody's source and is not lit in
 the new symbol. By default it fades where it is, and the transition E to F
 is the bottom bar of the E simply melting. A second mode is turned on by the
-options of `dgx_morph_create_with()`:
+options of `dgx_morph_plan()`:
 
 ```c
 dgx_morph_options_t options = { DGX_MORPH_ORPHANS_MERGE, 8 };
-morph = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &options);
+morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &options);
 ```
 
 An orphan flies into the nearest dot that stays on the screen, static or
@@ -505,7 +505,7 @@ for (int i = 0; i < letters; ++i) {
 }
 ```
 
-`dgx_morph_text_create()` builds the morphs for such a line: it takes two
+`dgx_morph_text_plan()` builds the morphs for such a line: it takes two
 UTF-8 strings, pads the shorter one with spaces and creates one morph per
 letter in the font-wide box. The `changed` field tells how many letters from
 the left actually change, and `dgx_morph_text_duration_us()` computes when the
@@ -513,8 +513,8 @@ last of them finishes, so trailing identical spaces do not stretch the
 transition:
 
 ```c
-dgx_morph_text_t *text = dgx_morph_text_create(font, "hello", "world", 0,
-                                               dgx_morph_sources_cells, NULL);
+dgx_morph_text_t *text = dgx_morph_text_plan(font, "hello", "world", 0,
+                                             dgx_morph_from_cells, NULL, NULL);
 int64_t total_us = dgx_morph_text_duration_us(text, duration_us, delay_us);
 /* draw text->letters[i] with the loop above */
 dgx_morph_text_destroy(&text);
@@ -662,7 +662,7 @@ dgx_bit_matrix_t *now = create_pulsar();
 
 for (;;) {
     dgx_bit_matrix_t *next = next_generation(now);
-    dgx_morph_t *morph = dgx_morph_create(now, next, dgx_morph_sources_life, NULL);
+    dgx_morph_t *morph = dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL);
     int64_t t0 = esp_timer_get_time();
     float t;
     do {
@@ -687,7 +687,7 @@ change:
 ```c
 dgx_bit_matrix_t *from = dgx_morph_glyph_matrix(font, cp_from);
 dgx_bit_matrix_t *to = dgx_morph_glyph_matrix(font, cp_to);
-dgx_morph_t *morph = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+dgx_morph_t *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
 ```
 
 ## How the Projects Fit
@@ -730,11 +730,11 @@ linear index.
 
 **Neighbor order matters.** In dotview-morphing, neighbors are checked axes
 first; in Game of Life they are scanned row by row. When only one source is
-needed, the first match wins. With a shared order, `dgx_morph_sources_cells` chose a diagonal
+needed, the first match wins. With a shared order, `dgx_morph_from_cells` chose a diagonal
 where the original chose the neighbor above. The callback now defines the
 order.
 
-**Static dots can also be sources.** The first `dgx_morph_sources_cells` version reserved static
+**Static dots can also be sources.** The first `dgx_morph_from_cells` version reserved static
 dots, which changed the result from the original. There, a static dot stays
 lit and can also launch a flight into a neighboring cell.
 
@@ -788,7 +788,7 @@ Host tests live in `test/host`. They are built with gcc using ESP-IDF stubs
 and run under ASan/UBSan with `make -C test/host`. They cover:
 
 - a Life blinker: 6 flights at 85 brightness, one static dot, no fading dots;
-- `dgx_morph_sources_cells`: flight (7, 5) → (5, 2) via a ring, static
+- `dgx_morph_from_cells`: flight (7, 5) → (5, 2) via a ring, static
   source, axis neighbor before diagonal, unused diagonal fades;
 - the search by vectors: the order of the vectors ring by ring, a line moved
   aside flies by one vector, the planner's plan on words of bits matches the

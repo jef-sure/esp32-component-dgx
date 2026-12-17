@@ -231,8 +231,8 @@ int main(int argc, char **argv)
         int frame = 0;
         for (int generation = 0; generation < 20; ++generation) {
             dgx_bit_matrix_t *next = next_generation(now);
-            dgx_morph_t *ma = dgx_morph_create(now, next, dgx_morph_sources_life, NULL);
-            dgx_morph_t *mb = dgx_morph_create(now, next, dgx_morph_sources_life, NULL);
+            dgx_morph_t *ma = dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL);
+            dgx_morph_t *mb = dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL);
             for (int f = 0; f <= 16; ++f, ++frame) {
                 const float t = f / 16.0f;
                 dgx_morph_draw(ma, t, 0, 0, cell, true, dgx_morph_glow_dot, ga);

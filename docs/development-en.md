@@ -44,13 +44,16 @@ deprecated and works as it did, see
 - **Names.** `dgx_<thing>_<verb>()`. A filled figure is `dgx_fill_*()`, an
   outline or a line `dgx_draw_*()`. A call that takes its choices in a
   structure beside one that takes none ends in `_with`:
-  `dgx_spi_init_with()`, `dgx_morph_create_with()`. Types are
+  `dgx_spi_init_with()`, `dgx_hw_writing_begin_with()`. Types are
   `typedef struct dgx_xxx_t { ... } dgx_xxx_t;`, constants `DGX_XXX`.
 - **Making and freeing.** `_init()` makes a screen or a bus, freed by
   `dgx_screen_destroy(&scr)` and `dgx_bus_dispose(&bus)`. `_create()` makes
   any other object on the heap, and its `_destroy(&object)` takes the address
   of the pointer, clears it, and accepts `NULL` and a pointer to `NULL`.
-  `_begin()` fills a structure the caller owns: nothing to free.
+  The plan of a dot morph is made by `dgx_morph_plan()` and
+  `dgx_morph_text_plan()` and freed the same way, by `dgx_morph_destroy()`
+  and `dgx_morph_text_destroy()`. `_begin()` fills a structure the caller
+  owns: nothing to free.
 - **Results.** A constructor returns the object or `NULL`, with the reason in
   the log. An operation a screen may not support returns `esp_err_t`, with
   `ESP_ERR_NOT_SUPPORTED` for that. A question returns `bool`.

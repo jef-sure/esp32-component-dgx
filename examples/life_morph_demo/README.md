@@ -3,7 +3,7 @@
 Conway's Game of Life on a CYD with an ILI9341 display, where a generation does not replace the previous one but morphs into it over one second. It is [cyd-life-morphing](https://github.com/jef-sure/cyd-life-morphing) rewritten on the DGX morphing framework:
 
 1. A generation is a `dgx_bit_matrix_t`; the rules read and write it with `dgx_matrix_get_point()` / `dgx_matrix_set_point()`.
-2. `dgx_morph_create(now, next, dgx_morph_sources_life, NULL)` plans the transition once per generation: surviving cells stay, a newborn cell collects dots from all its live neighbors, and a dying cell fades unless it became a parent.
+2. `dgx_morph_plan(now, next, dgx_morph_from_life, NULL, NULL)` plans the transition once per generation: surviving cells stay, a newborn cell collects dots from all its live neighbors, and a dying cell fades unless it became a parent.
 3. `dgx_morph_draw()` emits the dots of a frame into a `dgx_morph_glow_t`, and `dgx_morph_glow_present()` blends them with the phosphor and sends the picture to the screen.
 
 The field is finite and does not wrap. When a pattern dies out or freezes into a still life, it morphs back to its seed.

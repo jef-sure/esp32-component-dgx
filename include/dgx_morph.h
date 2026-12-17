@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "dgx_deprecated.h"
 #include "dgx_ease.h"
 #include "dgx_matrix_morph.h"
 #include "dgx_screen.h"
@@ -18,7 +19,7 @@ extern "C" {
  * Morphs one dgx_bit_matrix_t into another. Everything happens in cell
  * coordinates; placement and scale are chosen only when drawing:
  *
- *     m = dgx_morph_create(from, to, dgx_morph_sources_life, NULL);
+ *     m = dgx_morph_plan(from, to, dgx_morph_from_life, NULL, NULL);
  *     do {
  *         t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
  *         dgx_morph_draw(m, t, 0, 0, cell, true, dgx_morph_glow_dot, glow);
@@ -32,7 +33,7 @@ extern "C" {
  * center and fade there.
  *
  * What becomes of an old cell that nobody took is a choice of the
- * application, see dgx_morph_create_with(): by default it fades where it is
+ * application, see dgx_morph_plan(): by default it fades where it is
  * (DGX_MORPH_ORPHANS_FADE); with DGX_MORPH_ORPHANS_MERGE it flies into the
  * nearest cell of `to`, first along its own figure, then across the grid, and
  * goes out there. The bottom bar of an "E" that becomes an "F" is thus swept
@@ -104,22 +105,23 @@ int dgx_morph_ctx_height(const dgx_morph_ctx_t *ctx);
  * see dgx_morph_scan_vector(), and 8 times at least.
  * Returned cells are marked used; brightness is split evenly between them.
  *
+ * @param user_data The one given to dgx_morph_plan().
  * @return Number of cells written to out; 0 = appear from the grid center;
  *         DGX_MORPH_DEFER = retry in the next pass.
  */
-typedef int (*dgx_morph_sources_func_t)(
+typedef int (*dgx_morph_from_func_t)(
+    void                  *user_data,
     const dgx_morph_ctx_t *ctx,
     int                    x,
     int                    y,
     int                    pass,
-    dgx_point_2d_t         out[DGX_MORPH_MAX_SOURCES],
-    void                  *user_data
+    dgx_point_2d_t         out[DGX_MORPH_MAX_SOURCES]
 );
 
 /** Game of Life: every live neighbor is a parent, parents may be shared. */
-int dgx_morph_sources_life(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+int dgx_morph_from_life(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES]);
 
 /**
  * Dot glyphs: a new cell flies in from the nearest unused cell of the old
@@ -132,36 +134,36 @@ int dgx_morph_sources_life(
  * look at the same cell on a pass. With no unused cell left, the rest appear
  * from the grid center.
  *
- * Given this very function, dgx_morph_create() does the search itself on
+ * Given this very function, dgx_morph_plan() does the search itself on
  * words of bits. Called from a callback of one's own it gives the same plan
  * 6 to 16 times slower on average: a call per waiting cell per vector.
  */
-int dgx_morph_sources_cells(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+int dgx_morph_from_cells(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES]);
 
 /**
- * As dgx_morph_sources_cells(), but no further than a radius: a new cell with
+ * As dgx_morph_from_cells(), but no further than a radius: a new cell with
  * no unused cell within it appears from the grid center at once, and an old
  * cell that nobody took fades where it is. No dot flies across the whole
  * picture, and the rings beyond the radius are not gone through at all.
  *
  * user_data points to an int, the radius in cells; it is read while the plan
  * is made. NULL, or a radius below 1, is no limit. Given this very function,
- * dgx_morph_create() does the search itself on words of bits, as it does for
- * dgx_morph_sources_cells().
+ * dgx_morph_plan() does the search itself on words of bits, as it does for
+ * dgx_morph_from_cells().
  *
  * @code
  * int radius = 6;
- * m = dgx_morph_create(from, to, dgx_morph_sources_cells_within, &radius);
+ * m = dgx_morph_plan(from, to, dgx_morph_from_cells_within, &radius, NULL);
  * @endcode
  */
-int dgx_morph_sources_cells_within(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+int dgx_morph_from_cells_within(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES]);
 
 /**
- * @brief The vector dgx_morph_sources_cells() looks by on a pass: from a new
+ * @brief The vector dgx_morph_from_cells() looks by on a pass: from a new
  * cell to the cell that may be its source.
  *
  * The vectors go ring by ring, radius 1, then 2 and so on; a square ring of
@@ -198,22 +200,9 @@ int dgx_morph_ring_find(
 
 /**
  * @brief Plan a morph between two matrices.
- * @param from,to   Matrices; NULL means empty. Sizes may differ.
- * @param sources   Sources callback; NULL makes every new cell appear.
- * @return Owned morph, or NULL on allocation failure or if a side exceeds INT16_MAX.
- */
-dgx_morph_t *dgx_morph_create(
-    const dgx_bit_matrix_t  *from,
-    const dgx_bit_matrix_t  *to,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data
-);
-
-/**
- * @brief Plan a morph between two matrices, with options.
  *
- * As dgx_morph_create(), which is this function with NULL options. With
- * DGX_MORPH_ORPHANS_MERGE an old cell that nobody took does not fade where
+ * Every cell set only in `to` asks @p sources where its dots fly in from. With
+ * DGX_MORPH_ORPHANS_MERGE in the options an old cell that nobody took does not fade where
  * it is but flies into the nearest cell of `to`, static or arriving, and
  * goes out there; a cell of `to` may take in any number of them. The
  * nearest is found in three steps, each orphan by the first that gives it
@@ -227,8 +216,62 @@ dgx_morph_t *dgx_morph_create(
  * `fading_points` mean what they mean without the option, and with `to`
  * empty everything flies into the center as before.
  *
- * @param options  NULL for the defaults: orphans fade.
+ * @param from,to   Matrices; NULL means empty. Sizes may differ.
+ * @param sources   Where the dots of a new cell fly in from; NULL makes every new cell appear.
+ * @param user_data Given to @p sources with every call.
+ * @param options   NULL for the defaults: orphans fade.
+ * @return Owned morph, or NULL on allocation failure or if a side exceeds INT16_MAX.
  */
+dgx_morph_t *dgx_morph_plan(
+    const dgx_bit_matrix_t    *from,
+    const dgx_bit_matrix_t    *to,
+    dgx_morph_from_func_t      sources,
+    void                      *user_data,
+    const dgx_morph_options_t *options
+);
+
+/*
+ * The forms of 0.12.20 and before, with user_data last in the sources: deprecated, they go in 1.0. Each gives the
+ * plan dgx_morph_plan() gives with the sources of the new form.
+ */
+
+/** @deprecated The sources of dgx_morph_create(); dgx_morph_from_func_t takes user_data first. */
+typedef int (*dgx_morph_sources_func_t)(
+    const dgx_morph_ctx_t *ctx,
+    int                    x,
+    int                    y,
+    int                    pass,
+    dgx_point_2d_t         out[DGX_MORPH_MAX_SOURCES],
+    void                  *user_data
+) DGX_DEPRECATED("use dgx_morph_from_func_t, which takes user_data first, and dgx_morph_plan()");
+
+DGX_DEPRECATED("use dgx_morph_from_life() with dgx_morph_plan()")
+int dgx_morph_sources_life(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+
+DGX_DEPRECATED("use dgx_morph_from_cells() with dgx_morph_plan()")
+int dgx_morph_sources_cells(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+
+DGX_DEPRECATED("use dgx_morph_from_cells_within() with dgx_morph_plan()")
+int dgx_morph_sources_cells_within(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
+
+DGX_DEPRECATED_USE_BEGIN
+/** @deprecated dgx_morph_plan() with NULL options and sources that take user_data first. */
+DGX_DEPRECATED("use dgx_morph_plan(), whose sources take user_data first")
+dgx_morph_t *dgx_morph_create(
+    const dgx_bit_matrix_t  *from,
+    const dgx_bit_matrix_t  *to,
+    dgx_morph_sources_func_t sources,
+    void                    *user_data
+);
+
+/** @deprecated dgx_morph_plan() with sources that take user_data first. */
+DGX_DEPRECATED("use dgx_morph_plan(), whose sources take user_data first")
 dgx_morph_t *dgx_morph_create_with(
     const dgx_bit_matrix_t     *from,
     const dgx_bit_matrix_t     *to,
@@ -236,6 +279,7 @@ dgx_morph_t *dgx_morph_create_with(
     void                       *user_data,
     const dgx_morph_options_t  *options
 );
+DGX_DEPRECATED_USE_END
 
 void dgx_morph_destroy(dgx_morph_t **morph);
 

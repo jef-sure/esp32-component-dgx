@@ -116,7 +116,7 @@ static const dgx_morph_options_t options = { MORPH_ORPHANS, MORPH_MERGE_RADIUS }
 static bool morph_once(dgx_screen_t *screen, const dgx_bit_matrix_t *from, const dgx_bit_matrix_t *to)
 {
     /* A new cell takes a free neighbor as its source, otherwise the nearest free cell around. */
-    dgx_morph_t *morph = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &options);
+    dgx_morph_t *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, &options);
     if (!morph) return false;
     uint32_t frames = 0;
     int64_t start_us = esp_timer_get_time(), fps_start_us = start_us;

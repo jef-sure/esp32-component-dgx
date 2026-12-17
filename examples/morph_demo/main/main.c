@@ -116,8 +116,8 @@ static bool choose_cell_width(const dgx_screen_t *screen)
 static bool make_transition(size_t from_word, size_t to_word, int64_t start_us)
 {
     dgx_morph_text_destroy(&text);
-    text = dgx_morph_text_create(font, words[from_word], words[to_word], letter_count,
-                                 dgx_morph_sources_cells, NULL);
+    text = dgx_morph_text_plan(font, words[from_word], words[to_word], letter_count,
+                               dgx_morph_from_cells, NULL, NULL);
     if (!text) return false;
     transition_start_us = start_us;
     /* Trailing unchanged spaces do not extend the word's transition. */

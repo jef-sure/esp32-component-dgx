@@ -49,6 +49,15 @@ Added:
 - `host/window/dgx_host_input.h`: `dgx_host_keys()`,
   `dgx_host_screen_fingers()` and `dgx_host_finger_t`, apart from what the
   window shows. `dgx_host_screen.h` includes it until 1.0.
+- `dgx_morph_plan()` plans a dot morph with sources of the type
+  `dgx_morph_from_func_t`, which take `user_data` first, as every other
+  function a program gives to DGX does, and with options, NULL for none:
+  one call in place of `dgx_morph_create()` and `dgx_morph_create_with()`.
+  `dgx_morph_text_plan()` does so for every letter of a text, and takes the
+  options too. The sources of DGX in the new form are
+  `dgx_morph_from_life()`, `dgx_morph_from_cells()` and
+  `dgx_morph_from_cells_within()`; given one of these, the planner searches
+  on words of bits as before.
 
 Deprecated, until DGX 1.0, each with a warning at its use that names the new
 form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
@@ -57,7 +66,12 @@ form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
   `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`,
   `DGX_MORPH_SMOOTHSTEP`;
 - `arg` of `dgx_jpeg_t`;
-- `dgx_font_make_point8()`.
+- `dgx_font_make_point8()`;
+- `dgx_morph_create()`, `dgx_morph_create_with()`, `dgx_morph_text_create()`,
+  `dgx_morph_sources_func_t`, `dgx_morph_sources_life()`,
+  `dgx_morph_sources_cells()`, `dgx_morph_sources_cells_within()`. They
+  give the plans `dgx_morph_plan()` gives; sources of a program's own in
+  the old form are called as before.
 
 Tests:
 
@@ -65,6 +79,9 @@ Tests:
   SPI mode a device is given, from the options or from the argument;
   test_fonts.c checks that `dgx_morph_make_dot8()` refuses a screen not
   square or not of 8 bits and leaves it as it is.
+- test_morph.c compares the plans of the old morph calls with those of
+  `dgx_morph_plan()`, for the sources of DGX and for one of a program's own,
+  and checks that `dgx_morph_text_plan()` gives every letter its options.
 
 Fixed:
 

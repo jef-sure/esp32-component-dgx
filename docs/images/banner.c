@@ -134,7 +134,7 @@ static int glowing_in(dgx_font_t *font, const char *text, int x, int y, int cell
     for (size_t idx = 0; text[idx];) {
         const uint32_t    cp   = decodeUTF8next(text, &idx);
         dgx_bit_matrix_t *from = dgx_morph_glyph_matrix(font, cp), *to = dgx_morph_glyph_matrix(font, cp);
-        dgx_morph_t      *morph = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+        dgx_morph_t      *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
         const int         w = from->width * cell + 2 * radius, h = from->height * cell + 2 * radius;
         dgx_morph_glow_t *glow = dgx_morph_glow_create(w, h, cell, 16);
         dgx_morph_glow_set_lut(glow, colors);

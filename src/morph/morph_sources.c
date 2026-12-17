@@ -93,13 +93,14 @@ static uint32_t dgx_morph_text_next(const char *utf8, size_t len, size_t *idx)
     return utf8 && *idx < len ? dgx_utf8_next(utf8, idx) : ' ';
 }
 
-dgx_morph_text_t *dgx_morph_text_create(
-    const dgx_font_t              *font,
-    const char              *from,
-    const char              *to,
-    size_t                   length,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data)
+dgx_morph_text_t *dgx_morph_text_plan(
+    const dgx_font_t          *font,
+    const char                *from,
+    const char                *to,
+    size_t                     length,
+    dgx_morph_from_func_t      sources,
+    void                      *user_data,
+    const dgx_morph_options_t *options)
 {
     if (!font) return NULL;
     if (!length) {
@@ -122,7 +123,7 @@ dgx_morph_text_t *dgx_morph_text_create(
             if (!dgx_matrix_equals(fm, tm)) text->changed = i + 1;
             text->width = fm->width;
             text->height = fm->height;
-            text->letters[i] = dgx_morph_create(fm, tm, sources, user_data);
+            text->letters[i] = dgx_morph_plan(fm, tm, sources, user_data, options);
         }
         dgx_matrix_destroy(&fm);
         dgx_matrix_destroy(&tm);
@@ -133,6 +134,40 @@ dgx_morph_text_t *dgx_morph_text_create(
     }
     return text;
 }
+
+/* sources of the old form, called through one of the new, as dgx_morph_create_with() calls them */
+DGX_DEPRECATED_USE_BEGIN
+typedef struct {
+    dgx_morph_sources_func_t sources;
+    void                    *user_data;
+} dgx_morph_text_old_sources_t;
+
+static int dgx_morph_text_old_sources(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
+{
+    const dgx_morph_text_old_sources_t *old = (const dgx_morph_text_old_sources_t *)user_data;
+    return old->sources(ctx, x, y, pass, out, old->user_data);
+}
+
+dgx_morph_text_t *dgx_morph_text_create(
+    const dgx_font_t        *font,
+    const char              *from,
+    const char              *to,
+    size_t                   length,
+    dgx_morph_sources_func_t sources,
+    void                    *user_data)
+{
+    /* the sources of DGX as their new forms, so that the planner knows them and searches on words of bits */
+    if (!sources) return dgx_morph_text_plan(font, from, to, length, NULL, user_data, NULL);
+    if (sources == dgx_morph_sources_life) return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_life, user_data, NULL);
+    if (sources == dgx_morph_sources_cells) return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_cells, user_data, NULL);
+    if (sources == dgx_morph_sources_cells_within)
+        return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_cells_within, user_data, NULL);
+    dgx_morph_text_old_sources_t old = {.sources = sources, .user_data = user_data};
+    return dgx_morph_text_plan(font, from, to, length, dgx_morph_text_old_sources, &old, NULL);
+}
+DGX_DEPRECATED_USE_END
 
 void dgx_morph_text_destroy(dgx_morph_text_t **text)
 {

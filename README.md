@@ -1172,7 +1172,7 @@ dgx_bit_matrix_t *from = dgx_morph_glyph_matrix(font, '1');
 dgx_bit_matrix_t *to = dgx_morph_glyph_matrix(font, '8');
 
 // the plan: which dot flies where
-dgx_morph_t *morph = dgx_morph_create(from, to, dgx_morph_sources_cells, NULL);
+dgx_morph_t *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
 
 // a renderer that draws glowing dots into a buffer of its own
 const int width = from->width * cell + 2 * margin, height = from->height * cell + 2 * margin;

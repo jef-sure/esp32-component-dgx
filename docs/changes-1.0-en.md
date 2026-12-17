@@ -92,11 +92,12 @@ first argument, as `dgx_bw_bitmap_pixel_func_t`, `dgx_morph_dot_func_t` and
   `(int value, void *user_data)`; it changes with the gauge, see the next
   section;
 - the sources of a dot morph, `dgx_morph_sources_func_t`, take `user_data`
-  last. A type with `user_data` first comes in a 0.12 version, with the
-  calls that take it in place of `dgx_morph_create()`,
-  `dgx_morph_create_with()` and `dgx_morph_text_create()`, and the sources
-  DGX gives, `dgx_morph_sources_life()`, `dgx_morph_sources_cells()` and
-  `dgx_morph_sources_cells_within()`, in the new form.
+  last. `dgx_morph_from_func_t`, with `user_data` first, came in 0.12.21,
+  with the calls that take it, `dgx_morph_plan()` in place of
+  `dgx_morph_create()` and `dgx_morph_create_with()`, and
+  `dgx_morph_text_plan()` in place of `dgx_morph_text_create()`, and the
+  sources DGX gives in the new form: `dgx_morph_from_life()`,
+  `dgx_morph_from_cells()` and `dgx_morph_from_cells_within()`.
 
 The function that reads a JPEG picture has `user_data` first already, but
 calls it `arg`: the member `arg` of `dgx_jpeg_t` became `user_data` in

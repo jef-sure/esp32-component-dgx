@@ -78,9 +78,9 @@ static bool dgx_morph_ring_has(const dgx_morph_ctx_t *ctx, int x, int y, int r)
     return false;
 }
 
-int dgx_morph_sources_life(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+int dgx_morph_from_life(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     static const int8_t nx[8] = {-1, 0, 1, -1, 1, -1, 0, 1};
     static const int8_t ny[8] = {-1, -1, -1, 0, 0, 1, 1, 1};
@@ -200,9 +200,9 @@ static int dgx_morph_scan_vectors(int radius)
  * line; and since two cells never look at the same cell on a pass, the order
  * in which the cells are asked decides nothing.
  */
-int dgx_morph_sources_cells(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+int dgx_morph_from_cells(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     (void)user_data;
     /* with nothing left anywhere there is no vector to wait for */
@@ -225,14 +225,14 @@ static int dgx_morph_within(const void *user_data)
     return radius < 1 ? 0 : radius;
 }
 
-int dgx_morph_sources_cells_within(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+int dgx_morph_from_cells_within(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     int radius = dgx_morph_within(user_data);
     /* the rings of the radius are passed: nothing nearer was found */
     if (radius && pass >= dgx_morph_scan_vectors(radius)) return 0;
-    return dgx_morph_sources_cells(ctx, x, y, pass, out, NULL);
+    return dgx_morph_from_cells(NULL, ctx, x, y, pass, out);
 }
 
 /* 32 bits of a line of bits from a position on, which may lie before its start or go past its end */
@@ -473,19 +473,10 @@ fail:
     return false;
 }
 
-dgx_morph_t *dgx_morph_create(
-    const dgx_bit_matrix_t  *from,
-    const dgx_bit_matrix_t  *to,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data)
-{
-    return dgx_morph_create_with(from, to, sources, user_data, NULL);
-}
-
-dgx_morph_t *dgx_morph_create_with(
+dgx_morph_t *dgx_morph_plan(
     const dgx_bit_matrix_t    *from,
     const dgx_bit_matrix_t    *to,
-    dgx_morph_sources_func_t   sources,
+    dgx_morph_from_func_t      sources,
     void                      *user_data,
     const dgx_morph_options_t *options)
 {
@@ -563,8 +554,8 @@ dgx_morph_t *dgx_morph_create_with(
 
     size_t pending = n_new;
     int reach = dgx_morph_max_int(dgx_morph_max_int(w, h) - 1, 1);
-    bool by_vectors = sources == dgx_morph_sources_cells || sources == dgx_morph_sources_cells_within;
-    if (by_vectors && sources == dgx_morph_sources_cells_within && dgx_morph_within(user_data)) {
+    bool by_vectors = sources == dgx_morph_from_cells || sources == dgx_morph_from_cells_within;
+    if (by_vectors && sources == dgx_morph_from_cells_within && dgx_morph_within(user_data)) {
         /* further than the radius nothing is looked for */
         reach = dgx_morph_max_int(1, dgx_morph_within(user_data) < reach ? dgx_morph_within(user_data) : reach);
     }
@@ -666,7 +657,7 @@ dgx_morph_t *dgx_morph_create_with(
                 int idx = deferred[at];
                 int x = idx % w, y = idx / w;
                 dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES];
-                int n = sources ? sources(&ctx, x, y, pass, out, user_data) : 0;
+                int n = sources ? sources(user_data, &ctx, x, y, pass, out) : 0;
                 if (n == DGX_MORPH_DEFER && pass + 1 < passes) {
                     deferred[next_pending++] = idx;
                     continue;
@@ -792,3 +783,68 @@ void dgx_morph_draw(
         }
     }
 }
+
+/* The forms of 0.12.20 and before: sources that take user_data last. */
+DGX_DEPRECATED_USE_BEGIN
+
+int dgx_morph_sources_life(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+{
+    return dgx_morph_from_life(user_data, ctx, x, y, pass, out);
+}
+
+int dgx_morph_sources_cells(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+{
+    return dgx_morph_from_cells(user_data, ctx, x, y, pass, out);
+}
+
+int dgx_morph_sources_cells_within(
+    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+{
+    return dgx_morph_from_cells_within(user_data, ctx, x, y, pass, out);
+}
+
+/* sources of the old form, called through one of the new */
+typedef struct {
+    dgx_morph_sources_func_t sources;
+    void                    *user_data;
+} dgx_morph_old_sources_t;
+
+static int dgx_morph_old_sources(
+    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
+    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
+{
+    const dgx_morph_old_sources_t *old = (const dgx_morph_old_sources_t *)user_data;
+    return old->sources(ctx, x, y, pass, out, old->user_data);
+}
+
+dgx_morph_t *dgx_morph_create_with(
+    const dgx_bit_matrix_t    *from,
+    const dgx_bit_matrix_t    *to,
+    dgx_morph_sources_func_t   sources,
+    void                      *user_data,
+    const dgx_morph_options_t *options)
+{
+    /* the sources of DGX as their new forms, so that the planner knows them and searches on words of bits */
+    if (!sources) return dgx_morph_plan(from, to, NULL, user_data, options);
+    if (sources == dgx_morph_sources_life) return dgx_morph_plan(from, to, dgx_morph_from_life, user_data, options);
+    if (sources == dgx_morph_sources_cells) return dgx_morph_plan(from, to, dgx_morph_from_cells, user_data, options);
+    if (sources == dgx_morph_sources_cells_within) return dgx_morph_plan(from, to, dgx_morph_from_cells_within, user_data, options);
+    dgx_morph_old_sources_t old = {.sources = sources, .user_data = user_data};
+    return dgx_morph_plan(from, to, dgx_morph_old_sources, &old, options);
+}
+
+dgx_morph_t *dgx_morph_create(
+    const dgx_bit_matrix_t  *from,
+    const dgx_bit_matrix_t  *to,
+    dgx_morph_sources_func_t sources,
+    void                    *user_data)
+{
+    return dgx_morph_create_with(from, to, sources, user_data, NULL);
+}
+
+DGX_DEPRECATED_USE_END

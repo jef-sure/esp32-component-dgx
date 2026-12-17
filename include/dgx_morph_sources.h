@@ -51,17 +51,33 @@ static inline size_t dgx_morph_text_length(const char *str) { return dgx_utf8_le
  * @brief Plan a per-letter morph between two UTF-8 strings.
  * @param from,to   Strings; NULL means empty. The shorter one is padded with spaces.
  * @param length    Letter count; 0 means the longer string's length. Longer strings are cut.
- * @param sources   Sources callback for every letter, see dgx_morph_create().
+ * @param sources   Where the dots of a new cell fly in from, for every letter, see dgx_morph_plan().
+ * @param user_data Given to @p sources with every call.
+ * @param options   For every letter, as dgx_morph_plan() takes them; NULL for the defaults.
  * @return Owned text, or NULL on failure. Release with dgx_morph_text_destroy().
  */
+dgx_morph_text_t *dgx_morph_text_plan(
+    const dgx_font_t          *font,
+    const char                *from,
+    const char                *to,
+    size_t                     length,
+    dgx_morph_from_func_t      sources,
+    void                      *user_data,
+    const dgx_morph_options_t *options
+);
+
+DGX_DEPRECATED_USE_BEGIN
+/** @deprecated dgx_morph_text_plan() with NULL options and sources that take user_data first. */
+DGX_DEPRECATED("use dgx_morph_text_plan(), whose sources take user_data first")
 dgx_morph_text_t *dgx_morph_text_create(
-    const dgx_font_t              *font,
+    const dgx_font_t        *font,
     const char              *from,
     const char              *to,
     size_t                   length,
     dgx_morph_sources_func_t sources,
     void                    *user_data
 );
+DGX_DEPRECATED_USE_END
 
 void dgx_morph_text_destroy(dgx_morph_text_t **text);
 

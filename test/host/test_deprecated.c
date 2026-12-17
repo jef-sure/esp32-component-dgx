@@ -81,6 +81,13 @@ static int  my_glyph(dgx_screen_t *scr, int16_t x, int16_t y, uint32_t cp, uint3
     return 0;
 }
 
+/* a program's own sources of a dot morph of before: user_data last */
+static int my_sources(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+{
+    (void)ctx, (void)x, (void)y, (void)pass, (void)out, (void)user_data;
+    return 0;
+}
+
 void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *bus, dgx_font_t *font, dgx_font_t *hand, dgx_hw_morph_t *morph);
 void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *bus, dgx_font_t *font, dgx_font_t *hand, dgx_hw_morph_t *morph)
 {
@@ -180,6 +187,25 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     dgx_hw_draw_text_xy(scr, 0, 20, hand, "a", 2.0f, 3.0f, 2, 1, true);     // deprecated
     dgx_hw_morph_draw(morph, 0.5f, scr, 0, 20, 2.0f, 2, 1);                 // deprecated
     dgx_hw_morph_draw_xy(morph, 0.5f, scr, 0, 20, 2.0f, 3.0f, 2, 1);        // deprecated
+
+    /* dot morphs */
+    dgx_bit_matrix_t        *cells   = dgx_matrix_create(4, 4);
+    dgx_morph_sources_func_t sources = my_sources;                          // deprecated
+    dgx_morph_t *plan = dgx_morph_create(cells, cells, sources, NULL);      // deprecated
+    dgx_morph_destroy(&plan);
+    plan = dgx_morph_create_with(cells, cells, dgx_morph_sources_life, NULL, NULL); // deprecated
+    dgx_morph_destroy(&plan);
+    plan = dgx_morph_create(cells, cells, dgx_morph_sources_cells, NULL);   // deprecated
+    dgx_morph_destroy(&plan);
+    plan = dgx_morph_create(cells, cells, dgx_morph_sources_cells_within, NULL); // deprecated
+    dgx_morph_destroy(&plan);
+    dgx_morph_text_t *line = dgx_morph_text_create(font, "a", "b", 0, my_sources, NULL); // deprecated
+    dgx_morph_text_destroy(&line);
+    plan = dgx_morph_plan(cells, cells, dgx_morph_from_cells, NULL, NULL);
+    dgx_morph_destroy(&plan);
+    line = dgx_morph_text_plan(font, "a", "b", 0, dgx_morph_from_life, NULL, NULL);
+    dgx_morph_text_destroy(&line);
+    dgx_matrix_destroy(&cells);
 
     /* easing */
     float eased = dgx_morph_progress(0, 1, 2);                              // deprecated
