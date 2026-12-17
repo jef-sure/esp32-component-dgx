@@ -464,7 +464,7 @@ static void test_draw(void)
         }
         stream_t   st = {files[f].data, files[f].size};
         dgx_jpeg_t j  = {.data = files[f].data, .size = files[f].size, .reduce = (uint8_t)(rnd(0, 1) && !shift ? 0 : 1 << shift)};
-        if (rnd(0, 2) == 0) j = (dgx_jpeg_t){.read = stream_read, .arg = &st, .reduce = (uint8_t)(1 << shift)};
+        if (rnd(0, 2) == 0) j = (dgx_jpeg_t){.read = stream_read, .user_data = &st, .reduce = (uint8_t)(1 << shift)};
         pieces = 0, longest = 0;
         /* in a batch of the test's own, which keeps what the screen was told is drawn */
         dgx_screen_batch_begin(scr);
@@ -527,11 +527,11 @@ static void test_refused(void)
     CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, &w, &h) == ESP_OK && w == W && h == H);
     CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.data = jpeg_gray, .size = sizeof(jpeg_gray), .reduce = 4}, &w, &h) == ESP_OK && w == W / 4 && h == H / 4);
     stream_t st = {jpeg_444, sizeof(jpeg_444)};
-    CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.read = stream_read, .arg = &st}, &w, &h) == ESP_OK && w == W && h == H);
+    CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.read = stream_read, .user_data = &st}, &w, &h) == ESP_OK && w == W && h == H);
     CHECK(dgx_jpeg_size(&(dgx_jpeg_t){.data = jpeg_progressive, .size = sizeof(jpeg_progressive)}, &w, &h) == ESP_ERR_NOT_SUPPORTED && w == W);
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_progressive, .size = sizeof(jpeg_progressive)}, 0) == ESP_ERR_NOT_SUPPORTED);
     st = (stream_t){jpeg_progressive, sizeof(jpeg_progressive)};
-    CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.read = stream_read, .arg = &st}, 0) == ESP_ERR_NOT_SUPPORTED);
+    CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.read = stream_read, .user_data = &st}, 0) == ESP_ERR_NOT_SUPPORTED);
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420), .reduce = 3}, 0) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){0}, 0) == ESP_ERR_INVALID_ARG && dgx_jpeg_draw(scr, 0, 0, NULL, 0) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_jpeg_draw(NULL, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, 0) == ESP_ERR_INVALID_ARG);

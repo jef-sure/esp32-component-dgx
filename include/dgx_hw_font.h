@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "dgx_draw.h"
-#include "dgx_ease.h" /* dgx_morph_progress() and dgx_morph_ease(): the t of a morph by the clock */
+#include "dgx_ease.h" /* dgx_ease_progress() and dgx_ease(): the t of a morph by the clock */
 #include "dgx_font.h"
 
 #ifdef __cplusplus

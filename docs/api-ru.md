@@ -354,7 +354,6 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | Один пиксель битовой карты; `x` и `y` должны лежать внутри неё, они не проверяются. |
 | `dgx_bw_bitmap_blit_or(dst, x, y, src)` | Ставит поставленные пиксели `src` в `dst` в точке `x`, `y`, с обрезкой по краям `dst`; остальные оставляют `dst` как есть. Обе карты должны быть построчными, не `is_stream`: если одна из них такая, вызов ничего не делает. |
 | `dgx_font_dot_new(x, y)` | `dgx_font_dot_t`, одна точка глифа точечного шрифта. |
-| `dgx_font_make_point8(vpoint)` | Рисует круглую мягкую точку во весь квадратный виртуальный экран в 8 бит: яркость 255 в середине и меньше к краям — чтобы её ставили спрайты [морфинга точек](#морфинг-точек) или своя функция точки. |
 | `&dgx_font_<need>` | Шрифт, сделанный при сборке по запросу, объявленному в CMake, из сгенерированного `dgx_fonts.h`, вместе с `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` и `DGX_FONTS_BOARD_*`; см. [Fonts made at build time](../README.md#fonts-made-at-build-time). |
 
 `orientation` — это `dgx_output_orientation_t`: `DgxOutputNormal`,
@@ -458,7 +457,7 @@ dgx_font_draw(&value, 150, 40, "7"); // the 1234 is gone, the 7 stands where the
 | `dgx_hw_pace(font, k)` | Как считается трудоёмкость: элемент стоит `length + k * pieces`, точка и перенос пера по воздуху — столько же, сколько дефис шрифта. Темп из нулей считает одну длину. |
 | `dgx_hw_morph_create(font, from, to, joined)` / `dgx_hw_morph_destroy(&morph)` | Готовит морф строки в строку целиком: весь путь пера во весь путь пера. |
 | `dgx_hw_morph_text_create(font, from, to, joined)` / `dgx_hw_morph_text_destroy(&text)` | Готовит его буква за буквой: `text->letters[i]` — морф для каждой позиции, каждый со своим `t`. |
-| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Рисует кадр в момент `t` от 0 до 1 на очищенном месте. `t` по часам дают `dgx_morph_progress()` и `dgx_morph_ease()`, см. [Морфинг точек](#морфинг-точек). |
+| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Рисует кадр в момент `t` от 0 до 1 на очищенном месте. `t` по часам дают `dgx_ease_progress()` и `dgx_ease()`, см. [Морфинг точек](#морфинг-точек). |
 | `dgx_hw_morph_bounds(morph, ctx, &left, &top, &width, &height)` | Пиксели, за которые не выходит ни один кадр, отсчитанные так же, как у `dgx_hw_bounds()`. |
 | `dgx_hw_morph_shift(morph, from_x, from_y, to_x, to_y)` / `dgx_hw_morph_text_shift(...)` | Сдвигает оба текста, каждый на свой сдвиг в клетках: например, чтобы поставить оба посередине. |
 | `dgx_hw_text_box(font, text, left, top, right, bottom)`, `dgx_hw_morph_box(morph, left, top, right, bottom)` | Те же прямоугольники в клетках сетки, до выбора размера: для раскладки в клетках. |
@@ -525,7 +524,7 @@ README есть два рецепта:
 | Морф | `dgx_morph_create(from, to, sources, user_data)` | Планирует перелёты в координатах клеток. `sources` решает, откуда прилетает каждая новая клетка: `dgx_morph_sources_life` (все живые соседи), `dgx_morph_sources_cells` (ближайшая свободная клетка, поиск вектор за вектором по всей сетке, так что сдвинутая линия перелетает целиком), `dgx_morph_sources_cells_within` (то же не дальше радиуса — `int`, на который указывает `user_data`) или своя функция обратного вызова, которая во много раз медленнее, если откладывает решение проход за проходом. Стороны больше 32767 клеток отвергаются. `dgx_morph_create_with(..., &options)` принимает `dgx_morph_options_t`: с `DGX_MORPH_ORPHANS_MERGE` старая клетка, которую никто не взял, летит в ближайшую клетку `to`, сначала вдоль её фигуры, и гаснет там, а не на месте; `merge_radius` ограничивает путь, 0 — без ограничения. |
 | Текст | `dgx_morph_text_create(font, from, to, length, sources, user_data)`, `dgx_morph_text_duration_us()` | Один морф на букву между двумя строками UTF-8; более короткая дополняется пробелами. `changed` говорит, сколько букв действительно меняется. |
 | Кадр | `dgx_morph_draw(morph, t, x, y, cell, trail, dot, user_data)` | Без состояния: выдаёт точки кадра в момент `t` в пикселях через `dgx_morph_dot_func_t`. |
-| Время | `dgx_morph_progress(start_us, now_us, duration_us)`, `dgx_morph_ease(easing, t)` | Ход от 0 до 1 по часам и он же со сглаживанием: `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP`. Inline, в [include/dgx_ease.h](../include/dgx_ease.h): доступны без `CONFIG_DGX_ENABLE_MORPH`, в том числе морфам рукописного текста. |
+| Время | `dgx_ease_progress(start_us, now_us, duration_us)`, `dgx_ease(easing, t)` | Ход от 0 до 1 по часам и он же со сглаживанием: `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP`. Inline, в [include/dgx_ease.h](../include/dgx_ease.h): доступны без `CONFIG_DGX_ENABLE_MORPH`, в том числе морфам рукописного текста. |
 | Точка в точку | `dgx_morph_symbol_draw(morph, t, dot, user_data)` | Выдаёт точки плана `dgx_font_morph_create()`, где точка i одного глифа летит в точку i другого, через ту же `dgx_morph_dot_func_t`. Глиф из ничего загорается, глиф в ничто гаснет; точки, сошедшиеся в одном пикселе, выдаются один раз, чтобы свечение не делало их жирными. |
 | Отрисовка | `dgx_morph_glow_*` / `dgx_morph_sprite_*` | Свечение, где яркости складываются, с послесвечением люминофора, два байта на пиксель при любой глубине цвета, или спрайт точки, яркость которого масштабируется, поверх того, что есть. Оба переводят яркость в цвета через заменяемую таблицу на 256 записей, `uint32_t lut[256]`, в формате пикселя экрана (16, 18 или 24 бита), которую заполняют запись за записью через `dgx_screen_rgb()`, `dgx_rgb_to_16()` и подобные; это не таблица `uint16_t` из раздела [Таблицы для 8-битных экранов](#таблицы-для-8-битных-экранов); спрайт рисует и в 8-битный экран, куда ставит саму яркость или значение своей таблицы для неё. |
 | Фильтр | `dgx_morph_glow_set_filter(glow, filter, user_data)`, `dgx_morph_glow_blur` | Ещё один проход по копии каждого готового кадра свечения прямо перед показом; в люминофор он не попадает. Готовое размытие сглаживает ступеньки глифов, превращённых в точки; за один проход оно работает построчно, и копия ему не нужна. |
@@ -547,6 +546,7 @@ README есть два рецепта:
 | `dgx_morph_glow_dot` | Функция точки свечения, для `dgx_morph_draw()` со свечением в `user_data`: мягкий круг, прибавленный к яркости. |
 | `dgx_morph_glow_present(glow, t, screen, x, y)` | Точки кадра смешиваются с люминофором по `t` и отправляются на экран в `x`, `y`. |
 | `dgx_morph_sprite_create(diameter)`, `dgx_morph_sprite_destroy(&sprite)` | Мягкая точка этого диаметра; пока цвета не заданы, она серая. |
+| `dgx_morph_make_dot8(vpoint)` | Рисует круглую мягкую точку во весь квадратный виртуальный экран в 8 бит: яркость 255 в середине и меньше к краям, как у спрайта, — для своей функции точки или точек точечного шрифта; `ESP_ERR_INVALID_ARG` для экрана не квадратного или не в 8 бит. Есть и без `CONFIG_DGX_ENABLE_MORPH`. |
 | `dgx_morph_sprite_set_lut(sprite, lut)`, `dgx_morph_sprite_set_target(sprite, vscreen)` | Её 256 цветов или значений для 8-битного экрана; виртуальный экран в 8, 16, 18 или 24 бита, в который она рисует. |
 | `dgx_morph_sprite_dot` | Функция точки спрайта, для `dgx_morph_draw()` со спрайтом в `user_data`: точка ставится поверх того, что есть, её чёрный цвет прозрачен. |
 
@@ -846,7 +846,7 @@ static size_t read_file(void *file, void *to, size_t len)
     return fseek(file, (long)len, SEEK_CUR) == 0 ? len : 0; // what is skipped
 }
 FILE *f = fopen("/sd/photo.jpg", "rb");
-dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .arg = f, .reduce = 4}, 0);
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .user_data = f, .reduce = 4}, 0);
 fclose(f);
 ```
 
@@ -1136,6 +1136,12 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 который настраивает панель без `dgx_lcd_init()`, ставит вокруг своих команд
 `bus->init_clock(bus, true)` и `bus->init_clock(bus, false)` там, где у
 шины есть это поле.
+
+Режим SPI, от 0 до 3, — тоже поле опций, `spi_mode`; для большинства
+панелей это 0. Конструкторы пока принимают его и аргументом `cpolpha_mode`:
+если он не 0, берётся он. В 1.0 этого аргумента не будет, см.
+[Constructors](changes-1.0-en.md#constructors). Программа, которая задаёт
+режим в опциях и передаёт 0, соберётся и с 1.0.
 
 Виртуальный экран глубины дисплея, отправляемый без поворота и без слоя
 наложения, строки которого лежат в памяти одна за другой (вся его ширина или
@@ -1653,12 +1659,15 @@ IRAM на ESP32 не входит в кучу, но её всего 128 КБ, и
 | `decodeUTF8next()`, `dgx_morph_text_length()` | `dgx_utf8_next()`, `dgx_utf8_length()` |
 | `dgx_font_make_morph_struct()`, `dgx_font_make_morph_struct_destroy()` | `dgx_font_morph_create()`, `dgx_font_morph_destroy()` |
 | `dgx_matrix_init()` | `dgx_matrix_create()` |
+| `dgx_font_make_point8(vpoint)` | `dgx_morph_make_dot8(vpoint)` из `dgx_morph_render.h`, возвращает `esp_err_t` |
+| `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t`, `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP` | `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t`, `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP` |
 | `glyph_t`, `glyph_array_t` | `dgx_glyph_t`, `dgx_glyph_array_t` |
 | `yAdvance`, `yOffsetLowest`, `xWidest`, `xWidthAverage`, `yBottomMax`, `xOffsetLowest`, `xRightMax` в `dgx_font_t` | `y_advance`, `y_offset_lowest`, `x_widest`, `x_width_average`, `y_bottom_max`, `x_offset_lowest`, `x_right_max` |
 | `fromCP`, `toCP` в `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
 | `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
 | `TerminusTTFMedium12()`, `dgx_font_text()` и любой другой шрифт, который получают вызовом | `&TerminusTTFMedium12`, `&dgx_font_text`: шрифт — это константа |
 | `dgx_gauge_init()` вместе с её `dgx_gauge_color_fn_t` | `dgx_gauge_init_with()`, функция цвета которой принимает `user_data` |
+| `arg` у `dgx_jpeg_t` | `user_data` |
 | `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` и подобные, вместе с `ssd1306_resolution_t` и подобными | то же с `DGX_` и `dgx_` впереди: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
 | `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` и подобные, вместе с `st7789_resolution_t` и `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |
 | `DGX_LUT_TRANSPARENT`, `DGX_LUT_EXACT`, `DGX_LUT_SMOOTH`, `DGX_LUT_SCALE(n)`, имена версии 0.6 | `DGX_VSCREEN_TRANSPARENT`, `DGX_VSCREEN_EXACT`, `DGX_VSCREEN_SMOOTH`, `DGX_VSCREEN_SCALE(n)` |

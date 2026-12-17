@@ -348,7 +348,6 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | One pixel of a bitmap; `x` and `y` lie within it, they are not checked. |
 | `dgx_bw_bitmap_blit_or(dst, x, y, src)` | The set pixels of `src` set in `dst` at `x`, `y`, cut by the sides of `dst`; the others leave it as it is. Both of rows, not `is_stream`: with one of them so it does nothing. |
 | `dgx_font_dot_new(x, y)` | A `dgx_font_dot_t`, one dot of a glyph of a dot font. |
-| `dgx_font_make_point8(vpoint)` | Paint a round soft dot as large as a square virtual screen of 8 bits, brightness 255 in the middle and less outward, to be put by the sprites of [the dot morphs](#dot-morphing-framework) or by a dot function of your own. |
 | `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). |
 
 `orientation` is a `dgx_output_orientation_t`: `DgxOutputNormal`,
@@ -452,7 +451,7 @@ thickness of the pen are chosen at drawing, and letters are joined.
 | `dgx_hw_pace(font, k)` | How effort is counted: an element takes `length + k * pieces`, a dot and a move of the pen in the air as much as the hyphen of the font. A pace of zeros counts the length alone. |
 | `dgx_hw_morph_create(font, from, to, joined)` / `dgx_hw_morph_destroy(&morph)` | Plan the morph of a line into a line as a whole: the whole way of the pen into the whole way of the pen. |
 | `dgx_hw_morph_text_create(font, from, to, joined)` / `dgx_hw_morph_text_destroy(&text)` | Plan it letter by letter: `text->letters[i]` is a morph for every position, each led by its own `t`. |
-| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Draw the frame at `t` of 0 .. 1 on a cleared place. `dgx_morph_progress()` and `dgx_morph_ease()` give the `t` by the clock, see [Dot morphing framework](#dot-morphing-framework). |
+| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Draw the frame at `t` of 0 .. 1 on a cleared place. `dgx_ease_progress()` and `dgx_ease()` give the `t` by the clock, see [Dot morphing framework](#dot-morphing-framework). |
 | `dgx_hw_morph_bounds(morph, ctx, &left, &top, &width, &height)` | The pixels no frame leaves, counted as those of `dgx_hw_bounds()`. |
 | `dgx_hw_morph_shift(morph, from_x, from_y, to_x, to_y)` / `dgx_hw_morph_text_shift(...)` | Move the two texts, each by its own shift in cells: to centre both, say. |
 | `dgx_hw_text_box(font, text, left, top, right, bottom)`, `dgx_hw_morph_box(morph, left, top, right, bottom)` | The same boxes in cells of the grid, before any size is chosen: for laying out in cells. |
@@ -520,7 +519,7 @@ another; declared in [include/dgx_matrix_morph.h](../include/dgx_matrix_morph.h)
 | Morph | `dgx_morph_create(from, to, sources, user_data)` | Plans flights in cell coordinates. `sources` decides where each new cell flies in from: `dgx_morph_sources_life` (all live neighbors) `dgx_morph_sources_cells` (the nearest free cell, searched vector by vector over the whole grid, so a line that moved flies as a whole), `dgx_morph_sources_cells_within` (the same no further than a radius, an `int` that `user_data` points to), or your own callback, which is many times slower when it defers pass after pass. Sides above 32767 cells are rejected. `dgx_morph_create_with(..., &options)` takes a `dgx_morph_options_t`: with `DGX_MORPH_ORPHANS_MERGE` an old cell nobody took flies into the nearest cell of `to`, along its figure first, and goes out there instead of fading in place; `merge_radius` bounds the way, 0 is no limit. |
 | Text | `dgx_morph_text_create(font, from, to, length, sources, user_data)`, `dgx_morph_text_duration_us()` | One morph per letter between two UTF-8 strings; the shorter one is padded with spaces. `changed` tells how many letters actually move. |
 | Frame | `dgx_morph_draw(morph, t, x, y, cell, trail, dot, user_data)` | Stateless: emits the dots of progress `t` in pixels through a `dgx_morph_dot_func_t`. |
-| Time | `dgx_morph_progress(start_us, now_us, duration_us)`, `dgx_morph_ease(easing, t)` | The progress 0 .. 1 by the clock, and the same eased: `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP`. Inline, in [include/dgx_ease.h](../include/dgx_ease.h): available without `CONFIG_DGX_ENABLE_MORPH`, to the handwriting morphs as well. |
+| Time | `dgx_ease_progress(start_us, now_us, duration_us)`, `dgx_ease(easing, t)` | The progress 0 .. 1 by the clock, and the same eased: `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP`. Inline, in [include/dgx_ease.h](../include/dgx_ease.h): available without `CONFIG_DGX_ENABLE_MORPH`, to the handwriting morphs as well. |
 | Dot by dot | `dgx_morph_symbol_draw(morph, t, dot, user_data)` | Emits the dots of a `dgx_font_morph_create()` plan, where dot i of one glyph flies to dot i of the other, through the same `dgx_morph_dot_func_t`. A glyph out of nothing lights up, one into nothing goes out; dots that meet in one pixel are emitted once, so the glow does not make them fat. |
 | Renderers | `dgx_morph_glow_*` / `dgx_morph_sprite_*` | Additive glow with phosphor persistence, two bytes a pixel at any color depth, or an intensity-scaled dot sprite put over what is there. Both map brightness to colors through a replaceable 256-entry LUT, `uint32_t lut[256]` in the pixel format of the screen (16, 18 or 24 bits), filled entry by entry with `dgx_screen_rgb()` or `dgx_rgb_to_16()` and the like; it is not the `uint16_t` table of [Tables for 8-bit screens](#tables-for-8-bit-screens); the sprite also draws into an 8-bit screen, where it puts the brightness itself, or the value of its LUT for it. |
 | Filter | `dgx_morph_glow_set_filter(glow, filter, user_data)`, `dgx_morph_glow_blur` | One more pass over a copy of every finished glow frame right before it is shown; it does not get into the phosphor. The ready blur smooths the steps of glyphs turned into dots; in one pass it works row by row and needs no copy. |
@@ -542,6 +541,7 @@ The calls one by one:
 | `dgx_morph_glow_dot` | The dot function of the glow, for `dgx_morph_draw()` with the glow as `user_data`: a soft disc added to the brightness. |
 | `dgx_morph_glow_present(glow, t, screen, x, y)` | The dots of the frame mixed into the phosphor by `t` and sent to the screen at `x`, `y`. |
 | `dgx_morph_sprite_create(diameter)`, `dgx_morph_sprite_destroy(&sprite)` | A soft dot of that diameter, gray until its colors are set. |
+| `dgx_morph_make_dot8(vpoint)` | Paint a round soft dot as large as a square virtual screen of 8 bits, brightness 255 in the middle and less outward, as the sprite has it, for a dot function of your own or the dots of a dot font; `ESP_ERR_INVALID_ARG` for a screen not square or not of 8 bits. There without `CONFIG_DGX_ENABLE_MORPH` too. |
 | `dgx_morph_sprite_set_lut(sprite, lut)`, `dgx_morph_sprite_set_target(sprite, vscreen)` | Its 256 colors, or values for an 8-bit target; the virtual screen of 8, 16, 18 or 24 bits it draws into. |
 | `dgx_morph_sprite_dot` | The dot function of the sprite, for `dgx_morph_draw()` with the sprite as `user_data`: the dot put over what is there, its black transparent. |
 
@@ -839,7 +839,7 @@ static size_t read_file(void *file, void *to, size_t len)
     return fseek(file, (long)len, SEEK_CUR) == 0 ? len : 0; // what is skipped
 }
 FILE *f = fopen("/sd/photo.jpg", "rb");
-dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .arg = f, .reduce = 4}, 0);
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .user_data = f, .reduce = 4}, 0);
 fclose(f);
 ```
 
@@ -1122,6 +1122,12 @@ takes no time for the choice. A driver of a program's own that sets its panel
 up without `dgx_lcd_init()` puts `bus->init_clock(bus, true)` and
 `bus->init_clock(bus, false)` around its commands where the bus has that
 member.
+
+The SPI mode, 0 to 3, is the member `spi_mode` of the options as well, 0 for
+most panels. The constructors still take it as their argument
+`cpolpha_mode`, which, when it is not 0, is taken in its place; 1.0 takes
+the argument away, see [Constructors](changes-1.0-en.md#constructors). A
+program that sets the mode in the options and passes 0 builds with 1.0 too.
 
 A virtual screen of the depth of the display, sent unturned with no overlay
 layer, whose rows lie one after another in memory (its whole width, or a
@@ -1631,12 +1637,15 @@ Table 6. Deprecated names and what to use instead.
 | `decodeUTF8next()`, `dgx_morph_text_length()` | `dgx_utf8_next()`, `dgx_utf8_length()` |
 | `dgx_font_make_morph_struct()`, `dgx_font_make_morph_struct_destroy()` | `dgx_font_morph_create()`, `dgx_font_morph_destroy()` |
 | `dgx_matrix_init()` | `dgx_matrix_create()` |
+| `dgx_font_make_point8(vpoint)` | `dgx_morph_make_dot8(vpoint)` of `dgx_morph_render.h`, which returns `esp_err_t` |
+| `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t`, `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP` | `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t`, `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP` |
 | `glyph_t`, `glyph_array_t` | `dgx_glyph_t`, `dgx_glyph_array_t` |
 | `yAdvance`, `yOffsetLowest`, `xWidest`, `xWidthAverage`, `yBottomMax`, `xOffsetLowest`, `xRightMax` of a `dgx_font_t` | `y_advance`, `y_offset_lowest`, `x_widest`, `x_width_average`, `y_bottom_max`, `x_offset_lowest`, `x_right_max` |
 | `fromCP`, `toCP` of a `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
 | `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
 | `TerminusTTFMedium12()`, `dgx_font_text()` and every other font taken by a call | `&TerminusTTFMedium12`, `&dgx_font_text`: a font is a constant |
 | `dgx_gauge_init()`, with its `dgx_gauge_color_fn_t` | `dgx_gauge_init_with()`, whose color function takes `user_data` |
+| `arg` of a `dgx_jpeg_t` | `user_data` |
 | `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` and the like, with `ssd1306_resolution_t` and the like | the same with `DGX_` and `dgx_` in front: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
 | `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` and the like, with `st7789_resolution_t` and `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |
 | `DGX_LUT_TRANSPARENT`, `DGX_LUT_EXACT`, `DGX_LUT_SMOOTH`, `DGX_LUT_SCALE(n)`, the names of 0.6 | `DGX_VSCREEN_TRANSPARENT`, `DGX_VSCREEN_EXACT`, `DGX_VSCREEN_SMOOTH`, `DGX_VSCREEN_SCALE(n)` |

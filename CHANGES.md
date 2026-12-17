@@ -33,6 +33,38 @@ Added:
   values move left, a sweep drawn straight onto the display, and a pie and a
   ring, on a CYD; what each takes goes to the log.
 - The description and the tags of the package name charts and gauges.
+- `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t` and
+  `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`,
+  `DGX_EASE_SMOOTHSTEP`: the names of the easing of `dgx_ease.h`, which
+  serves any animation, not only a morph.
+- `user_data` of `dgx_jpeg_t`: what its reading function gets first, until
+  now called `arg`.
+- `dgx_morph_make_dot8()` of `dgx_morph_render.h`: the round soft dot of
+  `dgx_font_make_point8()`. It returns `ESP_ERR_INVALID_ARG` for a screen
+  that is not square or not of 8 bits and leaves it as it is, and it is
+  there with any build options, also without `CONFIG_DGX_ENABLE_MORPH`.
+- `spi_mode` of `dgx_spi_options_t`: the SPI mode, 0 to 3, for the SPI and
+  QSPI constructors. Until 1.0 they take it as the argument `cpolpha_mode`
+  too, which, when it is not 0, is taken in its place.
+- `host/window/dgx_host_input.h`: `dgx_host_keys()`,
+  `dgx_host_screen_fingers()` and `dgx_host_finger_t`, apart from what the
+  window shows. `dgx_host_screen.h` includes it until 1.0.
+
+Deprecated, until DGX 1.0, each with a warning at its use that names the new
+form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
+
+- `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t`,
+  `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`,
+  `DGX_MORPH_SMOOTHSTEP`;
+- `arg` of `dgx_jpeg_t`;
+- `dgx_font_make_point8()`.
+
+Tests:
+
+- test_deprecated.c uses the names deprecated here; test_spi.c checks which
+  SPI mode a device is given, from the options or from the argument;
+  test_fonts.c checks that `dgx_morph_make_dot8()` refuses a screen not
+  square or not of 8 bits and leaves it as it is.
 
 Fixed:
 

@@ -130,7 +130,7 @@ static void render_frame(dgx_screen_t *screen, int64_t now_us)
     for (size_t i = 0; i < letter_count; ++i) {
         /* Offset each start time so the letters morph from left to right. */
         int64_t letter_start_us = transition_start_us + (int64_t)i * LETTER_STAGGER_US;
-        float t = dgx_morph_progress(letter_start_us, now_us, MORPH_DURATION_US);
+        float t = dgx_ease_progress(letter_start_us, now_us, MORPH_DURATION_US);
         int slot_x = line_x + (int)i * slot_width;
         dgx_morph_draw(text->letters[i], t, glow_radius, glow_radius, cell_width,
                        true, dgx_morph_glow_dot, glows[i]);

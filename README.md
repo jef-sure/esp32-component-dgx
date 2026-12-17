@@ -950,7 +950,7 @@ static size_t read_file(void *file, void *to, size_t len)
     return fseek(file, (long)len, SEEK_CUR) == 0 ? len : 0; /* what is skipped */
 }
 FILE *f = fopen("/sd/photo.jpg", "rb");
-dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .arg = f, .reduce = 4}, 0);
+dgx_jpeg_draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_file, .user_data = f, .reduce = 4}, 0);
 fclose(f);
 
 /* half as large and shown twice as large, or turned, as any virtual screen */
@@ -1182,7 +1182,7 @@ dgx_morph_glow_t *glow = dgx_morph_glow_create(width, height, cell, scr->color_b
 const int64_t start = esp_timer_get_time();
 float         t;
 do {
-    t = dgx_morph_progress(start, esp_timer_get_time(), 500000);
+    t = dgx_ease_progress(start, esp_timer_get_time(), 500000);
     dgx_morph_draw(morph, t, margin, margin, cell, true, dgx_morph_glow_dot, glow);
     dgx_morph_glow_present(glow, t, scr, x, y);
     vTaskDelay(1);
@@ -1204,7 +1204,7 @@ same renderers:
 // both glyphs at (x, y) of the glow's frame, a dot of cell x cell pixels
 dgx_font_symbol_morph_t *digit = dgx_font_morph_create(&CasusDotView, '0', '2', x, y, x, y, cell);
 
-dgx_morph_symbol_draw(digit, dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t), dgx_morph_glow_dot, glow);
+dgx_morph_symbol_draw(digit, dgx_ease(DGX_EASE_SMOOTHSTEP, t), dgx_morph_glow_dot, glow);
 dgx_morph_glow_present(glow, t, scr, left, top);
 
 dgx_font_morph_destroy(&digit);
@@ -1305,9 +1305,9 @@ const dgx_hw_context_t hw = {.scr = band, .scale_x = 0.4f, .width = 4, .color = 
 const int64_t start = esp_timer_get_time();
 float         t;
 do {
-    t = dgx_morph_progress(start, esp_timer_get_time(), 1500000);   // 0 .. 1 in 1.5 s
+    t = dgx_ease_progress(start, esp_timer_get_time(), 1500000);   // 0 .. 1 in 1.5 s
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
-    dgx_hw_morph_draw_with(morph, dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t), &hw, 10, 70);
+    dgx_hw_morph_draw_with(morph, dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hw, 10, 70);
     dgx_vscreen8_to_screen16(scr, 0, 70, band, lut, 0);
     vTaskDelay(1);
 } while (t < 1);

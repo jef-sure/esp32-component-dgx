@@ -552,12 +552,12 @@ static void test_glyphs(void)
 
 static void test_timing(void)
 {
-    CHECK(dgx_morph_progress(100, 50, 100) == 0.0f);
-    CHECK(dgx_morph_progress(100, 150, 100) == 0.5f);
-    CHECK(dgx_morph_progress(100, 500, 100) == 1.0f);
-    CHECK(dgx_morph_progress(100, 0, 0) == 1.0f);
-    CHECK(dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, 0.5f) == 0.5f);
-    CHECK(dgx_morph_ease(DGX_MORPH_EASE_IN_OUT, 1.0f) == 1.0f);
+    CHECK(dgx_ease_progress(100, 50, 100) == 0.0f);
+    CHECK(dgx_ease_progress(100, 150, 100) == 0.5f);
+    CHECK(dgx_ease_progress(100, 500, 100) == 1.0f);
+    CHECK(dgx_ease_progress(100, 0, 0) == 1.0f);
+    CHECK(dgx_ease(DGX_EASE_SMOOTHSTEP, 0.5f) == 0.5f);
+    CHECK(dgx_ease(DGX_EASE_IN_OUT, 1.0f) == 1.0f);
 }
 
 static void test_text(void)
@@ -1135,12 +1135,12 @@ int main(void)
     test_symbol_large();
 
     /* the progress by the clock and its easing, which dgx_ease.h has for the handwriting morphs too */
-    CHECK(dgx_morph_progress(100, 100, 50) == 0.0f && dgx_morph_progress(100, 125, 50) == 0.5f);
-    CHECK(dgx_morph_progress(100, 90, 50) == 0.0f && dgx_morph_progress(100, 400, 50) == 1.0f && dgx_morph_progress(0, 0, 0) == 1.0f);
-    for (int e = DGX_MORPH_LINEAR; e <= DGX_MORPH_SMOOTHSTEP; ++e) {
-        CHECK(dgx_morph_ease((dgx_morph_easing_t)e, 0.0f) == 0.0f && dgx_morph_ease((dgx_morph_easing_t)e, 1.0f) == 1.0f);
-        CHECK(dgx_morph_ease((dgx_morph_easing_t)e, 0.5f) == 0.5f);
-        if (e != DGX_MORPH_LINEAR) CHECK(dgx_morph_ease((dgx_morph_easing_t)e, 0.25f) < 0.25f);
+    CHECK(dgx_ease_progress(100, 100, 50) == 0.0f && dgx_ease_progress(100, 125, 50) == 0.5f);
+    CHECK(dgx_ease_progress(100, 90, 50) == 0.0f && dgx_ease_progress(100, 400, 50) == 1.0f && dgx_ease_progress(0, 0, 0) == 1.0f);
+    for (int e = DGX_EASE_LINEAR; e <= DGX_EASE_SMOOTHSTEP; ++e) {
+        CHECK(dgx_ease((dgx_easing_t)e, 0.0f) == 0.0f && dgx_ease((dgx_easing_t)e, 1.0f) == 1.0f);
+        CHECK(dgx_ease((dgx_easing_t)e, 0.5f) == 0.5f);
+        if (e != DGX_EASE_LINEAR) CHECK(dgx_ease((dgx_easing_t)e, 0.25f) < 0.25f);
     }
     /* a text counted by the name of before */
     CHECK(dgx_utf8_length("12:\xC3\xA4") == 4 && dgx_utf8_length(NULL) == 0);

@@ -20,7 +20,7 @@ extern "C" {
  *
  *     m = dgx_morph_create(from, to, dgx_morph_sources_life, NULL);
  *     do {
- *         t = dgx_morph_progress(t0, esp_timer_get_time(), 1000000);
+ *         t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
  *         dgx_morph_draw(m, t, 0, 0, cell, true, dgx_morph_glow_dot, glow);
  *         dgx_morph_glow_present(glow, t, screen, ox, oy);
  *     } while (t < 1.0f);
@@ -247,7 +247,7 @@ typedef void (*dgx_morph_dot_func_t)(
 );
 
 /*
- * dgx_morph_progress(), dgx_morph_easing_t and dgx_morph_ease() are in
+ * dgx_ease_progress(), dgx_easing_t and dgx_ease() are in
  * dgx_ease.h, included above: the progress of a morph by the clock, eased.
  */
 

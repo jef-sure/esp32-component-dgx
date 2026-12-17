@@ -123,7 +123,7 @@ static bool morph_once(dgx_screen_t *screen, const dgx_bit_matrix_t *from, const
     float t;
     do {
         int64_t now_us = esp_timer_get_time();
-        t = dgx_morph_progress(start_us, now_us, MORPH_DURATION_US);
+        t = dgx_ease_progress(start_us, now_us, MORPH_DURATION_US);
         dgx_morph_draw(morph, t, glow_radius, glow_radius, cell_width, true, dgx_morph_glow_dot, glow);
         dgx_morph_glow_present(glow, t, screen, origin_x, origin_y);
         ++frames;

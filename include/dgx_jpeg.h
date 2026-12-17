@@ -27,6 +27,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "dgx_deprecated.h"
 #include "dgx_screen.h"
 #include "dgx_vscreen.h"
 #include "esp_err.h"
@@ -43,12 +44,12 @@ extern "C" {
  * With CONFIG_DGX_JPEG_TWO_CORES it is called by a task of DGX on the other processor, while the task that called
  * dgx_jpeg_draw() waits there: in a stack of 4 KB, and not at the same time as anything else of that call.
  *
- * @param arg What dgx_jpeg_t::arg is.
+ * @param user_data What dgx_jpeg_t::user_data is.
  * @param to  Where the bytes go; NULL to skip them.
  * @param len How many are wanted.
  * @return How many came, at least one; 0 at the end.
  */
-typedef size_t (*dgx_jpeg_read_func_t)(void *arg, void *to, size_t len);
+typedef size_t (*dgx_jpeg_read_func_t)(void *user_data, void *to, size_t len);
 
 /**
  * @brief A JPEG picture, in memory or read piece by piece. Zero is the default of every member.
@@ -61,7 +62,10 @@ typedef struct dgx_jpeg_t {
      * takes a picture so.
      */
     dgx_jpeg_read_func_t read;
-    void                *arg;    /**< For @c read. */
+    union {
+        void *user_data;                          /**< For @c read. */
+        void *arg DGX_DEPRECATED("use user_data"); /**< The name of user_data in 0.12.20 and before. */
+    };
     uint8_t              reduce; /**< The picture made 1, 2, 4 or 8 times smaller as it is decoded; 0 is the same as 1. */
 } dgx_jpeg_t;
 

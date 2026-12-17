@@ -623,7 +623,7 @@ dgx_lut_gradient(lut, 0, 256, 0xfaf6e8, 0x182478);
 const dgx_hw_context_t ink = {.scr = band, .scale_x = scale, .width = pen, .color = 255};
 
 for (;;) {
-    float t = dgx_morph_progress(start, esp_timer_get_time(), duration);
+    float t = dgx_ease_progress(start, esp_timer_get_time(), duration);
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
     dgx_hw_morph_draw_with(morph, t, &ink, 0, base_y);
     dgx_vscreen8_to_screen16(screen, 0, band_y, band, lut, false);
@@ -633,16 +633,16 @@ for (;;) {
 dgx_hw_morph_destroy(&morph);
 ```
 
-`dgx_hw_morph_draw_with()` ничего не стирает. `dgx_morph_progress()` даёт `t`
+`dgx_hw_morph_draw_with()` ничего не стирает. `dgx_ease_progress()` даёт `t`
 морфинга по часам, от 0 до 1, и `t` берётся как есть; если движение должно
 мягко начинаться и останавливаться, его сначала пропускают через функцию
-сглаживания, `dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t)`.
+сглаживания, `dgx_ease(DGX_EASE_SMOOTHSTEP, t)`.
 
 Буква за буквой цикл рисует каждое место со своим прогрессом:
 
 ```c
 for (size_t i = 0; i < text->length; ++i) {
-    float t = dgx_morph_progress(start + i * stagger, now, letter_duration);
+    float t = dgx_ease_progress(start + i * stagger, now, letter_duration);
     dgx_hw_morph_draw_with(text->letters[i], t, &ink, 0, base_y);
 }
 ```

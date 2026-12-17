@@ -99,8 +99,8 @@ first argument, as `dgx_bw_bitmap_pixel_func_t`, `dgx_morph_dot_func_t` and
   `dgx_morph_sources_cells_within()`, in the new form.
 
 The function that reads a JPEG picture has `user_data` first already, but
-calls it `arg`: the member `arg` of `dgx_jpeg_t` becomes `user_data` in a
-0.12 version, the old name deprecated beside it.
+calls it `arg`: the member `arg` of `dgx_jpeg_t` became `user_data` in
+0.12.21, the old name deprecated beside it.
 
 ## The gauge is set up by one call with options
 
@@ -127,8 +127,8 @@ the lines of the panel, then what the panel is. These change in 1.0:
   ST7920, which is high while the panel listens, is given to the SPI bus
   as that of any other panel, and the bus drives it;
 - the SPI and QSPI constructors lose the argument `cpolpha_mode`: the SPI
-  mode, 0 to 3, goes into `dgx_spi_options_t`, where it can be set from a
-  0.12 version on.
+  mode, 0 to 3, goes into `dgx_spi_options_t`, where it can be set from
+  0.12.21 on, as `spi_mode`.
 
 ## Text and morphing
 
@@ -149,15 +149,16 @@ the lines of the panel, then what the panel is. These change in 1.0:
 - `dgx_font_make_point8()`, which draws a round dot into a small virtual
   screen of 8 bits for the dot renderers, becomes a call of
   `dgx_morph_render.h` that returns `esp_err_t` and refuses a screen that
-  is not square or not of 8 bits. It comes in a 0.12 version.
+  is not square or not of 8 bits: `dgx_morph_make_dot8()`, from 0.12.21
+  on, there with any build options as the old call is.
 
 ## Easing gets its own names
 
 `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t` and its
 `DGX_MORPH_LINEAR` and the others live in `dgx_ease.h` and serve any
 animation, not only a morph. They get the names `dgx_ease_progress()`,
-`dgx_ease()`, `dgx_easing_t` and `DGX_EASE_*` in a 0.12 version; the old
-names are deprecated then.
+`dgx_ease()`, `dgx_easing_t` and `DGX_EASE_*` in 0.12.21; the old names
+are deprecated there.
 
 ## Calls for drivers leave the headers of a program
 
@@ -214,8 +215,8 @@ On the computer a window stands for a display:
 moves to a header of its own, `host/window/dgx_host_input.h`, apart from
 what the window shows. Until 1.0, `dgx_host_screen.h` includes the new
 header, so a program builds either way. From 1.0 on, a program that reads
-keys or fingers includes `dgx_host_input.h` itself. The new header comes in
-a 0.12 version.
+keys or fingers includes `dgx_host_input.h` itself. The new header came in
+0.12.21.
 
 These calls stay outside the promise of 1.0 until DGX has a way to read
 input on a board too: they may change in a version 1.x.

@@ -44,7 +44,7 @@ extern "C" {
  * @param cs             Chip-select GPIO.
  * @param dc             Data/command select GPIO.
  * @param clock_speed_hz SPI clock in Hz (e.g. 40 * 1000 * 1000).
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels.
+ * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
 dgx_bus_protocols_t* dgx_spi_init(          //
@@ -79,7 +79,7 @@ dgx_bus_protocols_t* dgx_spi_init(          //
  * @param cs             Chip-select GPIO of the panel.
  * @param dc             Data/command select GPIO.
  * @param clock_speed_hz SPI clock of this device in Hz.
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels.
+ * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
 dgx_bus_protocols_t *dgx_spi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode);
@@ -117,6 +117,13 @@ typedef struct {
      * those are slow as well.
      */
     bool commands_at_init_hz;
+    /*!
+     * The SPI mode, 0 to 3: the clock low or high at rest (CPOL) and the
+     * edge that takes a bit (CPHA); 0 for most panels. Until 1.0 the
+     * constructors take it as the argument cpolpha_mode too, which, when not
+     * 0, is taken in its place; 1.0 takes the argument away.
+     */
+    uint8_t spi_mode;
 } dgx_spi_options_t;
 
 /**

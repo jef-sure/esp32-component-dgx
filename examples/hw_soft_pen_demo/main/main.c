@@ -278,9 +278,9 @@ static void move_lines(const place_t *from, const place_t *to)
     int64_t start_us = esp_timer_get_time(), drawn_us = 0;
     int     frames = 0;
     for (bool last = false; !last;) {
-        float t = dgx_morph_progress(start_us, esp_timer_get_time(), EXAMPLE_MOVE_US);
+        float t = dgx_ease_progress(start_us, esp_timer_get_time(), EXAMPLE_MOVE_US);
         if (t >= 1) last = true;
-        t = dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t);
+        t = dgx_ease(DGX_EASE_SMOOTHSTEP, t);
         int64_t frame_us = esp_timer_get_time();
         for (int i = 0; i < 2; ++i) wipe_line(i, &now[i]);
         for (int i = 0; i < 2; ++i) {

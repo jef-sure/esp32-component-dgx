@@ -7,6 +7,7 @@
 #include "dgx_draw.h"
 #include "dgx_font.h"
 #include "dgx_font_priv.h"
+#include "dgx_morph_render.h"
 #include "dgx_vscreen.h"
 #include "../dgx_clip_priv.h"
 #include "../dgx_mix_priv.h"
@@ -120,11 +121,10 @@ const dgx_glyph_t *dgx_font_glyph(const dgx_font_t *font, uint32_t codePoint, in
 }
 
 /*
- * @brief Makes a thick point on virtual screen as big as screen itself
- *
- * @param vpoint 8 bit virtual screen.
+ * A round soft dot as large as the screen, brightness 255 in the middle. Here, not in morph/, because it is declared
+ * in dgx_morph_render.h but serves the dot fonts too, and is there with any build options.
  */
-void dgx_font_make_point8(dgx_screen_t *vpoint)
+static void paint_dot8(dgx_screen_t *vpoint)
 {
     int point_size = vpoint->width;
     if (point_size == 1) {
@@ -179,6 +179,15 @@ void dgx_font_make_point8(dgx_screen_t *vpoint)
         }
     }
 }
+
+esp_err_t dgx_morph_make_dot8(dgx_screen_t *vpoint)
+{
+    if (!vpoint || vpoint->color_bits != 8 || vpoint->width != vpoint->height || vpoint->width < 1) return ESP_ERR_INVALID_ARG;
+    paint_dot8(vpoint);
+    return ESP_OK;
+}
+
+void dgx_font_make_point8(dgx_screen_t *vpoint) { paint_dot8(vpoint); }
 
 /*
  * The coverage of a glyph of 2 or 4 bits a pixel as the alpha of its color: the levels bent by a^(1/1.45). Mixed in

@@ -302,6 +302,8 @@ esp_err_t spi_bus_free(spi_host_device_t host_id)
     return ESP_OK;
 }
 
+static uint8_t last_mode; /* the SPI mode of the device added last */
+
 esp_err_t spi_bus_add_device(spi_host_device_t host_id, const spi_device_interface_config_t *dev_config, spi_device_handle_t *handle)
 {
     model_host_t *h = &model_hosts[host_id];
@@ -312,6 +314,7 @@ esp_err_t spi_bus_add_device(spi_host_device_t host_id, const spi_device_interfa
     spi_device_handle_t d = calloc(1, sizeof(*d));
     d->host               = host_id;
     d->cfg                = *dev_config;
+    last_mode             = dev_config->mode;
     ++h->devices;
     *handle = d;
     return ESP_OK;
@@ -734,6 +737,28 @@ static void test_spi(int bits, size_t buffer_max, int dc)
     CHECK(queued_short == 0);
     bus->dispose_bus(bus);
     CHECK(!model_hosts[SPI2_HOST].initialized); /* the host DGX set up goes with its last display */
+}
+
+/* the SPI mode from the options, or from the argument cpolpha_mode while that is not 0 */
+static void test_spi_mode(void)
+{
+    static const struct {
+        uint8_t arg, option, mode;
+    } cases[] = {{0, 0, 0}, {0, 3, 3}, {2, 0, 2}, {1, 3, 1}};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const dgx_spi_options_t options = {.spi_mode = cases[i].option};
+        for (int qspi = 0; qspi < 2; ++qspi) {
+            last_mode                = 0xff;
+            dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, cases[i].arg, &options)
+                                            : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, cases[i].arg, &options);
+            CHECK(bus && last_mode == cases[i].mode);
+            if (bus) bus->dispose_bus(bus);
+        }
+    }
+    last_mode                = 0xff;
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 3);
+    CHECK(bus && last_mode == 3);
+    if (bus) bus->dispose_bus(bus);
 }
 
 /* a QSPI display: commands on one line, pixels on four */
@@ -1392,6 +1417,7 @@ int main(void)
     test_spi(24, 0, 2);
     test_spi(16, 1000, 2);
     test_spi(16, 0, 40); /* a D/C line above GPIO 31 */
+    test_spi_mode();
     test_qspi(16, 0);
     test_qspi(16, 1000);
     test_qspi(24, 1000);

@@ -907,7 +907,7 @@ static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_
         }
         bus->set_dc = devcfg.pre_cb;
     }
-    devcfg.mode = cpolpha_mode;
+    devcfg.mode = cpolpha_mode ? cpolpha_mode : options ? options->spi_mode : 0;
     return dgx_spi_dev_attach(&bus->dev, host_id, owns_host, &devcfg, 1, options);
 }
 

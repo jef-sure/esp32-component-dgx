@@ -18,6 +18,7 @@
 #include "dgx_font.h"
 #include "dgx_gauge.h"
 #include "dgx_hw_font.h"
+#include "dgx_jpeg.h"
 #include "dgx_matrix_morph.h"
 #include "dgx_morph_sources.h"
 #include "dgx_screen.h"
@@ -150,6 +151,7 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     dgx_font_symbol_morph_t *sm = dgx_font_make_morph_struct(font, 'a', 'b', 0, 0, 10, 0, 1); // deprecated
     dgx_font_make_morph_struct_destroy(&sm);                                // deprecated
     dgx_bit_matrix_t *m = dgx_matrix_init(4, 4);                            // deprecated
+    dgx_font_make_point8(picture);                                          // deprecated
     dgx_matrix_destroy(&m);
 
     /* fonts and glyphs */
@@ -178,6 +180,22 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     dgx_hw_draw_text_xy(scr, 0, 20, hand, "a", 2.0f, 3.0f, 2, 1, true);     // deprecated
     dgx_hw_morph_draw(morph, 0.5f, scr, 0, 20, 2.0f, 2, 1);                 // deprecated
     dgx_hw_morph_draw_xy(morph, 0.5f, scr, 0, 20, 2.0f, 3.0f, 2, 1);        // deprecated
+
+    /* easing */
+    float eased = dgx_morph_progress(0, 1, 2);                              // deprecated
+    eased += dgx_morph_ease(DGX_EASE_LINEAR, 0.5f);                         // deprecated
+    dgx_morph_easing_t easing = DGX_MORPH_LINEAR;                           // deprecated
+    easing = DGX_MORPH_EASE_IN_OUT;                                         // deprecated
+    easing = DGX_MORPH_EASE_IN_OUT_3;                                       // deprecated
+    easing = DGX_MORPH_SMOOTHSTEP;                                          // deprecated
+    eased += dgx_ease(easing, dgx_ease_progress(0, 1, 2));
+    (void)eased;
+
+    /* JPEG */
+    dgx_jpeg_t jpeg = {0};
+    jpeg.arg        = NULL;                                                 // deprecated
+    jpeg.user_data  = NULL;
+    (void)jpeg;
 
     /* the gauge */
     dgx_gauge_t          gauge;

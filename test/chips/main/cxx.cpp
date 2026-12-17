@@ -42,7 +42,7 @@ extern "C" void cxx_check(dgx_screen_t *scr)
     size_t idx = 0;
     (void)dgx_utf8_next("a", &idx);
     (void)dgx_utf8_length("abc");
-    (void)dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, dgx_morph_progress(0, 1, 2));
+    (void)dgx_ease(DGX_EASE_SMOOTHSTEP, dgx_ease_progress(0, 1, 2));
     dgx_bit_matrix_t *m = dgx_matrix_create(4, 4);
     dgx_matrix_destroy(&m);
     dgx_fill_rectangle(scr, 0, 0, 2, 2, DGX_GAINSBORO(dgx_rgb_to_16));

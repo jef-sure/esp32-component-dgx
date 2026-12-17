@@ -54,7 +54,7 @@ void app_main(void)
     dgx_screen_destroy(&ink);
     size_t idx = 0;
     printf("%u %u\n", (unsigned)dgx_utf8_next("a", &idx), (unsigned)dgx_utf8_length("abc"));
-    printf("%f\n", (double)dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, dgx_morph_progress(0, 1, 2)));
+    printf("%f\n", (double)dgx_ease(DGX_EASE_SMOOTHSTEP, dgx_ease_progress(0, 1, 2)));
     dgx_bit_matrix_t *m = dgx_matrix_create(4, 4);
     dgx_matrix_destroy(&m);
     dgx_bus_protocols_t *bus = NULL;
@@ -74,7 +74,7 @@ void app_main(void)
     dgx_hw_writing_begin_with(&writing, &hw, 0, 12, "ab");
     dgx_hw_writing_draw_to(&writing, 100);
     dgx_hw_morph_t *hm = dgx_hw_morph_create(&font0ss, "a", "b", true);
-    dgx_hw_morph_draw_with(hm, dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, 0.5f), &hw, 0, 12);
+    dgx_hw_morph_draw_with(hm, dgx_ease(DGX_EASE_SMOOTHSTEP, 0.5f), &hw, 0, 12);
     printf("%d\n", dgx_hw_morph_bounds(hm, &hw, &l, &t, &w, &h));
     dgx_hw_morph_destroy(&hm);
     static const uint8_t     bits[2] = {0xA5, 0x5A};

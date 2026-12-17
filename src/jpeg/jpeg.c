@@ -35,7 +35,7 @@ static size_t dgx_jpeg_take(dgx_jpeg_bytes_t *b, void *to, size_t len)
     if (!b->jpeg->data) {
         size_t got = 0;
         while (got < len) {
-            const size_t n = b->jpeg->read(b->jpeg->arg, to ? (uint8_t *)to + got : NULL, len - got);
+            const size_t n = b->jpeg->read(b->jpeg->user_data, to ? (uint8_t *)to + got : NULL, len - got);
             if (!n || n > len - got) break;
             got += n;
         }

@@ -187,12 +187,12 @@ void app_main(void)
             clear();
             if (by_letters) {
                 for (size_t i = 0; i < letters->length; ++i) {
-                    float t = dgx_morph_progress(start_us + (int64_t)i * EXAMPLE_LETTER_STAGGER_US, now_us, EXAMPLE_LETTER_MORPH_US);
-                    dgx_hw_morph_draw_with(letters->letters[i], dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t), &hand, 0, base_y);
+                    float t = dgx_ease_progress(start_us + (int64_t)i * EXAMPLE_LETTER_STAGGER_US, now_us, EXAMPLE_LETTER_MORPH_US);
+                    dgx_hw_morph_draw_with(letters->letters[i], dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hand, 0, base_y);
                 }
             } else {
-                float t = dgx_morph_progress(start_us, now_us, duration_us);
-                dgx_hw_morph_draw_with(line, dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t), &hand, 0, base_y);
+                float t = dgx_ease_progress(start_us, now_us, duration_us);
+                dgx_hw_morph_draw_with(line, dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hand, 0, base_y);
             }
             drawing_us += esp_timer_get_time() - now_us;
             present();

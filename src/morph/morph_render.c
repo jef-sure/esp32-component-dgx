@@ -456,7 +456,7 @@ dgx_morph_sprite_t *dgx_morph_sprite_create(int diameter)
         free(s);
         return NULL;
     }
-    dgx_font_make_point8(s->vpoint);
+    dgx_morph_make_dot8(s->vpoint);
     return s;
 }
 

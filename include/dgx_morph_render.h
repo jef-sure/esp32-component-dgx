@@ -118,6 +118,17 @@ void dgx_morph_sprite_set_target(dgx_morph_sprite_t *sprite, dgx_screen_t *vscre
 /** dgx_morph_dot_func_t; draws the sprite centered on the point. */
 void dgx_morph_sprite_dot(void *sprite, const dgx_point_2d_t *point, uint8_t intensity);
 
+/**
+ * @brief Paint a round soft dot as large as a square virtual screen of 8 bits: brightness 255 in the middle and less
+ * outward, as the sprite puts it, for a dot function of one's own or the dots of a dot font.
+ *
+ * Unlike the rest of this header it is there with any build options, also without CONFIG_DGX_ENABLE_MORPH.
+ *
+ * @param vpoint A virtual screen of 8 bits, as wide as it is high.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG for NULL, a screen of another depth, or one not square, which is left as it is.
+ */
+esp_err_t dgx_morph_make_dot8(dgx_screen_t *vpoint);
+
 #ifdef __cplusplus
 }
 #endif

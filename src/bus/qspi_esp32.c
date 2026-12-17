@@ -252,7 +252,7 @@ static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns
     memset(&devcfg, 0, sizeof(devcfg));
     devcfg.command_bits   = 8;
     devcfg.address_bits   = 24;
-    devcfg.mode           = cpolpha_mode;
+    devcfg.mode           = cpolpha_mode ? cpolpha_mode : options ? options->spi_mode : 0;
     devcfg.clock_speed_hz = clock_speed_hz;
     devcfg.spics_io_num   = cs;
     /*

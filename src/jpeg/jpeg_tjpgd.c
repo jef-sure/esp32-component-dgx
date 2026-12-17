@@ -72,7 +72,7 @@ static size_t dgx_tjpgd_in(dgx_jdec_t *d, uint8_t *to, size_t len)
         /* a connection gives what it has: the decoder takes less for the end */
         size_t got = 0;
         while (got < len) {
-            const size_t n = jpeg->read(jpeg->arg, to ? to + got : NULL, len - got);
+            const size_t n = jpeg->read(jpeg->user_data, to ? to + got : NULL, len - got);
             if (!n || n > len - got) break;
             got += n;
         }

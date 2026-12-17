@@ -42,6 +42,7 @@
  *      Author: Anton Petrusevich
  */
 
+#include "dgx_host_input.h"
 #include "dgx_host_screen.h"
 
 #include <SDL2/SDL.h>

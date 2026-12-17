@@ -167,7 +167,7 @@ static void test_sprite_8bit(void)
     dgx_screen_t       *point = dgx_vscreen_init(3, 3, 8, DgxScreenRGB);
     dgx_morph_sprite_t *sprite = dgx_morph_sprite_create(3);
     CHECK(sprite && target && point);
-    dgx_font_make_point8(point);
+    CHECK(dgx_morph_make_dot8(point) == ESP_OK);
     dgx_morph_sprite_set_target(sprite, target);
     dgx_morph_sprite_dot(sprite, &(dgx_point_2d_t){ .x = 4, .y = 4 }, 255);
     dgx_morph_sprite_dot(sprite, &(dgx_point_2d_t){ .x = 4, .y = 4 }, 255);

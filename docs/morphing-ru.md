@@ -119,7 +119,7 @@ intensity = glow_next[i] * t_smooth + (1 - t_smooth) * glow_prev[i];
 
 Движение точек при этом линейное, как во всех трёх исходных проектах:
 smoothstep применяется только к смешиванию света. Если хочется сгладить и
-движение, есть `dgx_morph_ease()`, но в рендерер тогда лучше передавать
+движение, есть `dgx_ease()`, но в рендерер тогда лучше передавать
 исходный `t`, иначе smoothstep наложится дважды.
 
 Смешиваются не начальная и конечная картинки, а каждый новый кадр с
@@ -475,11 +475,11 @@ morph = dgx_morph_create_with(from, to, dgx_morph_sources_cells, NULL, &options)
 ### Кадр: где точки сейчас
 
 ```c
-float t = dgx_morph_progress(t0, esp_timer_get_time(), 1000000);
+float t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
 dgx_morph_draw(morph, t, x, y, cell_width, true, dgx_morph_glow_dot, glow);
 ```
 
-`dgx_morph_progress()` — это `(now - start) / duration`, зажатое в [0, 1].
+`dgx_ease_progress()` — это `(now - start) / duration`, зажатое в [0, 1].
 `dgx_morph_draw()` выдаёт в коллбек рендерера каждую точку в пикселях:
 клетка (cx, cy) превращается в `(x + cx * cell + cell / 2, y + cy * cell + cell / 2)`.
 Для полётов это голова и, если включён хвост, хвост, каждый по половине
@@ -494,7 +494,7 @@ dgx_morph_draw(morph, t, x, y, cell_width, true, dgx_morph_glow_dot, glow);
 
 ```c
 for (int i = 0; i < letters; ++i) {
-    float t = dgx_morph_progress(t0 + i * delay_us, now, duration_us);
+    float t = dgx_ease_progress(t0 + i * delay_us, now, duration_us);
     dgx_morph_draw(morph[i], t, x0 + i * letter_w, y0, cell, false, dot, ud);
 }
 ```
@@ -585,7 +585,7 @@ dgx_morph_glow_set_filter(glow, dgx_morph_glow_blur, (void *)&passes);
 
 Как в часах: точка — маленькая 8-битная матрица полутонов. Точки от 1
 до 4 пикселей нарисованы руками, большие строятся автоматически из
-заполненных кругов с падающей к краю яркостью (`dgx_font_make_point8()`).
+заполненных кругов с падающей к краю яркостью (`dgx_morph_make_dot8()`).
 При выводе значение пикселя
 умножается на яркость точки и проходит через такой же LUT, как у glow.
 Нулевые пиксели прозрачные.
@@ -659,7 +659,7 @@ for (;;) {
     int64_t t0 = esp_timer_get_time();
     float t;
     do {
-        t = dgx_morph_progress(t0, esp_timer_get_time(), 1000000);
+        t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
         dgx_morph_draw(morph, t, 0, 0, cell, true, dgx_morph_glow_dot, glow);
         dgx_morph_glow_present(glow, t, screen, ox, oy);
         vTaskDelay(1);

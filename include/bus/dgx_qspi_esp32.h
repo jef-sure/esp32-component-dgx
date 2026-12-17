@@ -41,7 +41,7 @@ extern "C" {
  * @param sclk           Serial clock GPIO.
  * @param cs             Chip-select GPIO, driven by the SPI hardware for every transfer.
  * @param clock_speed_hz SPI clock in Hz (e.g. 40 * 1000 * 1000).
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels.
+ * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
 dgx_bus_protocols_t *dgx_qspi_init(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t d0, gpio_num_t d1, gpio_num_t d2, gpio_num_t d3,
@@ -69,7 +69,7 @@ dgx_bus_protocols_t *dgx_qspi_init(spi_host_device_t host_id, spi_dma_chan_t dma
  * @param host_id        SPI host the program has initialized.
  * @param cs             Chip-select GPIO of the panel, driven by the SPI hardware for every transfer.
  * @param clock_speed_hz SPI clock of this device in Hz.
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels.
+ * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
 dgx_bus_protocols_t *dgx_qspi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode);

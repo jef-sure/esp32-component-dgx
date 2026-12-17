@@ -449,9 +449,10 @@ int dgx_font_draw_char(const dgx_font_context_t *ctx, int x, int y, uint32_t cod
 int dgx_font_bounds(const dgx_font_context_t *ctx, const char *str, int *top, int *height);
 
 /**
- * @brief Set up an 8-bit indexed virtual screen as a glyph "dot" render target.
- * @param vpoint Virtual screen used as the dot canvas.
+ * @brief A round soft dot as large as the screen, as dgx_morph_make_dot8() of dgx_morph_render.h paints it.
+ * @deprecated Use dgx_morph_make_dot8(), which refuses a screen that is not square or not of 8 bits.
  */
+DGX_DEPRECATED("use dgx_morph_make_dot8() of dgx_morph_render.h")
 void dgx_font_make_point8(dgx_screen_t *vpoint);
 
 /**

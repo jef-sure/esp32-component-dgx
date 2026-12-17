@@ -148,7 +148,7 @@ void app_main(void)
         /* four times as large each way, read piece by piece, a quarter as large */
         reader_t r = {large, large_end};
         snprintf(what, sizeof what, "%dx%d read in pieces, 1/4", lw, lh);
-        caption(lcd, what, draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_piece, .arg = &r, .reduce = 4}, 0));
+        caption(lcd, what, draw(lcd, 0, 0, &(dgx_jpeg_t){.read = read_piece, .user_data = &r, .reduce = 4}, 0));
         vTaskDelay(pdMS_TO_TICKS(SCENE_MS));
 
         /* the large picture at its size under the screen, left to right along its middle: the part seen is decoded */

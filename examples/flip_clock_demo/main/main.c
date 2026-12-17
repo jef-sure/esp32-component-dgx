@@ -16,6 +16,7 @@
 #include "dgx_draw.h"
 #include "dgx_lut.h"
 #include "dgx_font.h"
+#include "dgx_morph_render.h" /* dgx_morph_make_dot8(), there without CONFIG_DGX_ENABLE_MORPH too */
 #include "dgx_screen.h"
 #include "drivers/ili9341.h"
 #include "dgx_vscreen.h"
@@ -101,7 +102,7 @@ static bool draw_digit_texture(dgx_screen_t *tex, uint8_t digit)
     dgx_fill_rectangle(panel, 0, 0, panel_w, panel_h, bezel);
     dgx_fill_rectangle(panel, 3, 3, panel_w - 6, panel_h - 6, card);
 
-    dgx_font_make_point8(point);
+    dgx_morph_make_dot8(point);
     /* Index 0 is transparent; the rest fade from black to the ink color. */
     uint16_t lut[256];
     dgx_lut_gradient(lut, 0, 256, 0x000000, dgx_rgb_to_24(238, 242, 255));

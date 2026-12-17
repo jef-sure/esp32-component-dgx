@@ -279,7 +279,7 @@ void app_main(void)
         float t;
         do {
             int64_t now_us = esp_timer_get_time();
-            t = dgx_morph_progress(start_us, now_us, GENERATION_US);
+            t = dgx_ease_progress(start_us, now_us, GENERATION_US);
             dgx_morph_draw(morph, t, 0, 0, cell_width, true, dgx_morph_glow_dot, glow);
             dgx_morph_glow_present(glow, t, screen, origin_x, origin_y);
             ++frames;

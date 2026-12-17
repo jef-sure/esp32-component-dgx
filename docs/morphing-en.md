@@ -121,7 +121,7 @@ frame there is no previous result, so the current frame is taken as-is.
 
 Dot motion is linear, as it was in all three source projects: smoothstep is
 applied only to light blending. If you want eased motion, use
-`dgx_morph_ease()`, but pass the original `t` to the renderer; otherwise the
+`dgx_ease()`, but pass the original `t` to the renderer; otherwise the
 smoothstep will be applied twice.
 
 The renderer blends each new frame with the previous result, rather than
@@ -481,11 +481,11 @@ average, within 4 cells 62% at 2.4 cells. Weather that follows one another:
 ### Frame: Where the Dots Are Now
 
 ```c
-float t = dgx_morph_progress(t0, esp_timer_get_time(), 1000000);
+float t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
 dgx_morph_draw(morph, t, x, y, cell_width, true, dgx_morph_glow_dot, glow);
 ```
 
-`dgx_morph_progress()` computes `(now - start) / duration`, clamped to [0, 1].
+`dgx_ease_progress()` computes `(now - start) / duration`, clamped to [0, 1].
 `dgx_morph_draw()` emits every dot to the renderer callback in pixel
 coordinates: cell (cx, cy) maps to `(x + cx * cell + cell / 2, y + cy * cell + cell / 2)`.
 Flights emit the head and, if enabled, the tail at half brightness each;
@@ -500,7 +500,7 @@ another:
 
 ```c
 for (int i = 0; i < letters; ++i) {
-    float t = dgx_morph_progress(t0 + i * delay_us, now, duration_us);
+    float t = dgx_ease_progress(t0 + i * delay_us, now, duration_us);
     dgx_morph_draw(morph[i], t, x0 + i * letter_w, y0, cell, false, dot, ud);
 }
 ```
@@ -594,7 +594,7 @@ takes the CYD glyph demo from 44 to 35 frames a second, two passes to 31.
 
 As in the clock, a dot is a small 8-bit grayscale matrix. Sprites of 1 to 4
 pixels are drawn by hand; larger ones are generated from filled circles with
-brightness falling toward the edge (`dgx_font_make_point8()`). When drawn,
+brightness falling toward the edge (`dgx_morph_make_dot8()`). When drawn,
 each sprite pixel is multiplied by the dot's intensity and passed through the
 same kind of 256-entry LUT as glow. Zero-valued pixels are transparent.
 
@@ -666,7 +666,7 @@ for (;;) {
     int64_t t0 = esp_timer_get_time();
     float t;
     do {
-        t = dgx_morph_progress(t0, esp_timer_get_time(), 1000000);
+        t = dgx_ease_progress(t0, esp_timer_get_time(), 1000000);
         dgx_morph_draw(morph, t, 0, 0, cell, true, dgx_morph_glow_dot, glow);
         dgx_morph_glow_present(glow, t, screen, ox, oy);
         vTaskDelay(1);

@@ -5,6 +5,7 @@
 #include "check.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
+#include "dgx_morph_render.h"
 #include "dgx_vscreen.h"
 #include "fonts/CasusDotView.h"
 #include "fonts/DejaVuSansBook32.h"
@@ -174,7 +175,7 @@ static void test_soft_dots(void)
 {
     for (int size = 1; size <= 12; ++size) {
         dgx_screen_t *dot = dgx_vscreen_init(size, size, 8, DgxScreenRGB);
-        dgx_font_make_point8(dot);
+        CHECK(dgx_morph_make_dot8(dot) == ESP_OK);
         uint32_t most = 0;
         for (int y = 0; y < size; ++y)
             for (int x = 0; x < size; ++x)
@@ -183,6 +184,18 @@ static void test_soft_dots(void)
         CHECK(most == 255);
         dgx_screen_destroy(&dot);
     }
+    /* refused, and left as it was: NULL, a screen not square, one not of 8 bits */
+    CHECK(dgx_morph_make_dot8(NULL) == ESP_ERR_INVALID_ARG);
+    dgx_screen_t *wide = dgx_vscreen_init(6, 5, 8, DgxScreenRGB);
+    dgx_screen_t *deep = dgx_vscreen_init(5, 5, 16, DgxScreenRGB);
+    CHECK(wide && deep);
+    CHECK(dgx_morph_make_dot8(wide) == ESP_ERR_INVALID_ARG && dgx_morph_make_dot8(deep) == ESP_ERR_INVALID_ARG);
+    bool untouched = true;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 5; ++x) untouched = untouched && dgx_get_pixel(wide, x, y) == 0 && dgx_get_pixel(deep, x, y) == 0;
+    CHECK(untouched);
+    dgx_screen_destroy(&wide);
+    dgx_screen_destroy(&deep);
 }
 
 int main(void)

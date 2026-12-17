@@ -634,7 +634,7 @@ dgx_lut_gradient(lut, 0, 256, 0xfaf6e8, 0x182478);
 const dgx_hw_context_t ink = {.scr = band, .scale_x = scale, .width = pen, .color = 255};
 
 for (;;) {
-    float t = dgx_morph_progress(start, esp_timer_get_time(), duration);
+    float t = dgx_ease_progress(start, esp_timer_get_time(), duration);
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
     dgx_hw_morph_draw_with(morph, t, &ink, 0, base_y);
     dgx_vscreen8_to_screen16(screen, 0, band_y, band, lut, false);
@@ -644,16 +644,16 @@ for (;;) {
 dgx_hw_morph_destroy(&morph);
 ```
 
-`dgx_hw_morph_draw_with()` erases nothing. `dgx_morph_progress()` gives the
+`dgx_hw_morph_draw_with()` erases nothing. `dgx_ease_progress()` gives the
 `t` of a morph by the clock, 0 to 1, and `t` is taken as it is; put it
-through an easing first, `dgx_morph_ease(DGX_MORPH_SMOOTHSTEP, t)`, if the
+through an easing first, `dgx_ease(DGX_EASE_SMOOTHSTEP, t)`, if the
 motion should start and stop softly.
 
 Letter by letter the loop draws every position with its own progress:
 
 ```c
 for (size_t i = 0; i < text->length; ++i) {
-    float t = dgx_morph_progress(start + i * stagger, now, letter_duration);
+    float t = dgx_ease_progress(start + i * stagger, now, letter_duration);
     dgx_hw_morph_draw_with(text->letters[i], t, &ink, 0, base_y);
 }
 ```

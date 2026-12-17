@@ -22,7 +22,10 @@ reports them. The keyboard stands for the buttons of the board:
 which are those of `SDL_Scancode` (`SDL_SCANCODE_LEFT` is 80). A key goes
 down on whatever window has the keyboard, as a board has one set of
 buttons, and is let go of when the keyboard leaves the windows of the
-program. Any task may ask for both.
+program. Any task may ask for both. These two calls and
+`dgx_host_finger_t` are declared in `host/window/dgx_host_input.h`, which
+`dgx_host_screen.h` includes until 1.0; a program that reads them includes
+it itself, so that it builds with 1.0 as well.
 
 ## What the title tells
 
