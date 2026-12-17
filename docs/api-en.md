@@ -903,8 +903,7 @@ Declared in [include/dgx_gauge.h](../include/dgx_gauge.h):
 
 | Function | Description |
 | --- | --- |
-| `dgx_gauge_init_with(gauge, scr, cx, cy, inner_radius, width, start_angle, sweep_degrees, min, max, bg_color, color, user_data)` | Configure a ring gauge and draw its empty ring. `color` maps a value to a step color. |
-| `dgx_gauge_init_soft(gauge, scr, cx, cy, inner_radius, width, start_angle, sweep_degrees, min, max, bg_color, around_color, color, user_data)` | The same gauge with soft edges, mixed with `around_color`, the color around the ring. |
+| `dgx_gauge_setup(gauge, scr, &options)` | Set up a ring gauge and draw its empty ring; `ESP_ERR_INVALID_ARG` for a NULL argument. A `dgx_gauge_options_t` gives the center, `inner_radius` and `width` of the ring, `start_angle` and `sweep_degrees`, `min_value` and `max_value`, `background_color` of the steps not reached, `color(user_data, value)`, the color of a step reached, and `soft` with `around_color` for soft edges. |
 | `dgx_gauge_set_value(gauge, value)` | Update the value, redrawing only changed steps. |
 | `dgx_gauge_redraw(gauge)` | Redraw the whole gauge. |
 
@@ -913,7 +912,7 @@ from `inner_radius - 1/2` to `inner_radius + width - 1/2` from the centre of
 the ring. A change of the value writes each pixel of the steps that change
 once, and a value looks the same whatever value the gauge came from.
 
-A gauge of `dgx_gauge_init_soft()` takes the pixels half a pixel past the
+A gauge with `soft` takes the pixels half a pixel past the
 band too, and half a pixel past the ends of a sweep shorter than a circle.
 A pixel is mixed, in 32 steps, with `around_color` by the share of it the
 ring does not cover, and with the step beyond the nearer edge of its step by
@@ -1645,7 +1644,8 @@ Table 6. Deprecated names and what to use instead.
 | `fromCP`, `toCP` of a `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
 | `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
 | `TerminusTTFMedium12()`, `dgx_font_text()` and every other font taken by a call | `&TerminusTTFMedium12`, `&dgx_font_text`: a font is a constant |
-| `dgx_gauge_init()`, with its `dgx_gauge_color_fn_t` | `dgx_gauge_init_with()`, whose color function takes `user_data` |
+| `dgx_gauge_init()`, with its `dgx_gauge_color_fn_t` | `dgx_gauge_setup()`, whose color function takes `user_data` |
+| `dgx_gauge_init_with()`, `dgx_gauge_init_soft()`, with their `dgx_gauge_color_with_fn_t`, whose `user_data` comes last | `dgx_gauge_setup()` with a `dgx_gauge_options_t`, `soft` and `around_color` in it for soft edges; its `dgx_gauge_color_func_t` takes `user_data` first |
 | `arg` of a `dgx_jpeg_t` | `user_data` |
 | `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` and the like, with `ssd1306_resolution_t` and the like | the same with `DGX_` and `dgx_` in front: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
 | `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` and the like, with `st7789_resolution_t` and `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |

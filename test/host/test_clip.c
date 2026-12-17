@@ -359,12 +359,14 @@ static void op_scroll(dgx_screen_t *s)
     if (w > 0 && h > 0) dgx_scroll_no_fill(s, x, y, w, h, -6, 2);
 }
 
-static uint32_t gauge_color(int value, void *user_data) { return (void)user_data, (uint32_t)value * 977u; }
+static uint32_t gauge_color(void *user_data, int value) { return (void)user_data, (uint32_t)value * 977u; }
 
 static void op_gauge(dgx_screen_t *s)
 {
     dgx_gauge_t gauge;
-    dgx_gauge_init_with(&gauge, s, 32, 24, 12, 6, 225.0f, 270, 0, 100, 0, gauge_color, NULL);
+    const dgx_gauge_options_t o = {.center_x = 32, .center_y = 24, .inner_radius = 12, .width = 6, .start_angle = 225.0f, .sweep_degrees = 270,
+                                   .max_value = 100, .color = gauge_color};
+    dgx_gauge_setup(&gauge, s, &o);
     dgx_gauge_set_value(&gauge, 70);
 }
 

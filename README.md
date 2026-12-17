@@ -447,24 +447,30 @@ its limits: [Soft edges](https://github.com/jef-sure/esp32-component-dgx/blob/ma
 ```c
 #include "dgx_gauge.h"
 
-static uint32_t gauge_color(int value, void *user_data) {
+static uint32_t gauge_color(void *user_data, int value) {
     return value < 70 ? DGX_GREEN(dgx_rgb_to_16) : DGX_RED(dgx_rgb_to_16);
 }
 
 dgx_gauge_t gauge;
-dgx_gauge_init_with(&gauge, scr,
-                    scr->width / 2, scr->height / 2, // center
-                    40, 12,                          // inner radius, ring width
-                    135.0f, 270,                     // start angle in degrees, sweep clockwise
-                    0, 100,                          // value range
-                    DGX_DARKGREY(dgx_rgb_to_16),     // color of the inactive steps
-                    gauge_color, NULL);              // draws the empty ring
+const dgx_gauge_options_t ring = {
+    .center_x         = scr->width / 2,
+    .center_y         = scr->height / 2,
+    .inner_radius     = 40,
+    .width            = 12,                          // ring width
+    .start_angle      = 135.0f,                      // degrees
+    .sweep_degrees    = 270,                         // clockwise
+    .min_value        = 0,
+    .max_value        = 100,
+    .background_color = DGX_DARKGREY(dgx_rgb_to_16), // color of the inactive steps
+    .color            = gauge_color,
+};
+dgx_gauge_setup(&gauge, scr, &ring);            // draws the empty ring
 
 dgx_gauge_set_value(&gauge, 42);                // redraws only the steps that changed
 ```
 
-`dgx_gauge_init_soft()` takes one color more after the background: the color
-around the ring. The ring then has soft edges, mixed with it.
+With `.soft = true` and `.around_color`, the color around the ring, the ring
+has soft edges, mixed with that color.
 Example: [examples/soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo), the scene GAUGE.
 
 ### A dial with a needle

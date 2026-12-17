@@ -37,9 +37,8 @@ pixel to pixel on the left and glides on the right.
 - **LENSES**: three lenses of an 8-bit texture circling over stripes, each
   with its own table of colors. One table of opacities, `alpha`, makes
   index 0 transparent and the sectors of the ring translucent.
-- **GAUGE**: the arc gauge, `dgx_gauge_init_with()` on the left and
-  `dgx_gauge_init_soft()` on the right, its value going from 0 to 100 and
-  back.
+- **GAUGE**: the arc gauge of `dgx_gauge_setup()`, on the left and with
+  `soft` on the right, its value going from 0 to 100 and back.
 
 The line at the top shows the build number and the scene, the line at the
 bottom the frame rate. Each frame is drawn in one batch,

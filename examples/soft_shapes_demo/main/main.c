@@ -522,7 +522,7 @@ static void lenses(dgx_screen_t *scr, int half, float s)
 static dgx_gauge_t hard_gauge, soft_gauge;
 
 /* green at 0, red at 100 */
-static uint32_t by_value(int value, void *user_data)
+static uint32_t by_value(void *user_data, int value)
 {
     (void)user_data;
     const int r = value * 51 / 10, g = (100 - value) * 51 / 10;
@@ -533,8 +533,24 @@ static uint32_t by_value(int value, void *user_data)
 static void gauge_start(dgx_screen_t *scr)
 {
     const uint32_t ring = dgx_rgb_to_16(55, 55, 65);
-    dgx_gauge_init_with(&hard_gauge, scr, LEFT_X, MID_Y, 66, 20, 225.0f, 270, 0, 100, ring, by_value, NULL);
-    dgx_gauge_init_soft(&soft_gauge, scr, RIGHT_X, MID_Y, 66, 20, 225.0f, 270, 0, 100, ring, back, by_value, NULL);
+    dgx_gauge_options_t options = {
+        .center_x         = LEFT_X,
+        .center_y         = MID_Y,
+        .inner_radius     = 66,
+        .width            = 20,
+        .start_angle      = 225.0f,
+        .sweep_degrees    = 270,
+        .min_value        = 0,
+        .max_value        = 100,
+        .background_color = ring,
+        .color            = by_value,
+    };
+    dgx_gauge_setup(&hard_gauge, scr, &options);
+    /* the same on the right, its edges mixed with the background around it */
+    options.center_x     = RIGHT_X;
+    options.soft         = true;
+    options.around_color = back;
+    dgx_gauge_setup(&soft_gauge, scr, &options);
 }
 
 /* A gauge redraws only the steps its value has changed, so the area is not cleared between frames. */

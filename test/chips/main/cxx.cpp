@@ -16,7 +16,10 @@ extern "C" void cxx_check(dgx_screen_t *scr)
     q.texture = scr, q.tw = 4, q.th = 4, q.flags = DGX_TEXTURE_BILINEAR | DGX_TEXTURE_KEY | DGX_TEXTURE_PAPER;
     (void)dgx_draw_texture_quad_with(scr, &q);
     dgx_gauge_t gauge;
-    dgx_gauge_init_soft(&gauge, scr, 16, 8, 3, 3, 225.0f, 270, 0, 100, 0, 0xffff, nullptr, nullptr);
+    dgx_gauge_options_t dial = {};
+    dial.center_x = 16, dial.center_y = 8, dial.inner_radius = 3, dial.width = 3, dial.start_angle = 225.0f, dial.sweep_degrees = 270;
+    dial.max_value = 100, dial.soft = true, dial.around_color = 0xffff;
+    (void)dgx_gauge_setup(&gauge, scr, &dial);
     q.alpha_map = nullptr;
     dgx_paint_t paint = {};
     paint.color = 0xffff, paint.flags = DGX_PAINT_SOFT | DGX_PAINT_RADIAL, paint.gx[1] = 100;

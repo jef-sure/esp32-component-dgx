@@ -86,11 +86,12 @@ the like.
 
 A function a program gives to DGX gets the program's `user_data` as its
 first argument, as `dgx_bw_bitmap_pixel_func_t`, `dgx_morph_dot_func_t` and
-`dgx_morph_glow_filter_t` do already. Two kinds do not:
+`dgx_morph_glow_filter_t` do already. Two kinds did not until 0.12.21,
+which brought their new forms beside the old ones:
 
 - the color function of a gauge, `dgx_gauge_color_with_fn_t`, takes
-  `(int value, void *user_data)`; it changes with the gauge, see the next
-  section;
+  `(int value, void *user_data)`; it changed with the gauge in 0.12.21, see
+  the next section;
 - the sources of a dot morph, `dgx_morph_sources_func_t`, take `user_data`
   last. `dgx_morph_from_func_t`, with `user_data` first, came in 0.12.21,
   with the calls that take it, `dgx_morph_plan()` in place of
@@ -109,8 +110,9 @@ calls it `arg`: the member `arg` of `dgx_jpeg_t` became `user_data` in
 fourteen arguments, give way to one call that takes a structure of
 options: where the ring is and how large, its angles and values, its
 colors, the color function with `user_data` first, and soft edges with the
-color around them. It comes in a 0.12 version; the two calls of now are
-deprecated then.
+color around them. It came in 0.12.21: `dgx_gauge_setup()` with a
+`dgx_gauge_options_t`, the color function a `dgx_gauge_color_func_t`; the
+two calls of before are deprecated there.
 
 ## Constructors
 

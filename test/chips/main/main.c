@@ -31,7 +31,9 @@ void app_main(void)
                             .flags = DGX_TEXTURE_BILINEAR | DGX_TEXTURE_SOFT};
     printf("%d\n", dgx_draw_texture_quad_with(scr, &q));
     dgx_gauge_t gauge;
-    dgx_gauge_init_soft(&gauge, scr, 16, 8, 3, 3, 225.0f, 270, 0, 100, 0, 0xffff, NULL, NULL);
+    const dgx_gauge_options_t dial = {.center_x = 16, .center_y = 8, .inner_radius = 3, .width = 3, .start_angle = 225.0f, .sweep_degrees = 270,
+                                      .max_value = 100, .soft = true, .around_color = 0xffff};
+    printf("%d\n", dgx_gauge_setup(&gauge, scr, &dial));
     dgx_gauge_set_value(&gauge, 50);
     /* the shapes between pixels, and the quad with an opacity for each texel */
     q.alpha_map = ink;

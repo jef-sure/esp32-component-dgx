@@ -222,6 +222,7 @@ static void dgx_gauge_step_draw(const dgx_gauge_t *gauge, int step, uint32_t col
 /* the color of an active step for its value: by the function of either init, or the background without one */
 static uint32_t dgx_gauge_color(const dgx_gauge_t *gauge, int value)
 {
+    if (gauge->color) return gauge->color(gauge->user_data, value);
     if (gauge->color_with) return gauge->color_with(value, gauge->user_data);
     DGX_DEPRECATED_USE_BEGIN
     if (gauge->color_fn) return gauge->color_fn(value);
@@ -266,58 +267,63 @@ static void dgx_gauge_draw_steps(dgx_gauge_t *gauge, int first, int last)
     }
 }
 
+DGX_DEPRECATED_USE_BEGIN
+/* every member from the options; the color function of the old form, user_data last, given beside the new one */
+static void dgx_gauge_start(dgx_gauge_t *gauge, dgx_screen_t *scr, const dgx_gauge_options_t *o, dgx_gauge_color_with_fn_t color_with)
+{
+    gauge->scr              = scr;
+    gauge->center_x         = o->center_x;
+    gauge->center_y         = o->center_y;
+    gauge->inner_radius     = o->inner_radius;
+    gauge->width            = o->width;
+    gauge->min_value        = o->min_value;
+    gauge->max_value        = o->max_value;
+    gauge->value            = o->min_value;
+    gauge->active_steps     = 0;
+    gauge->color_fn         = NULL;
+    gauge->color            = color_with ? NULL : o->color;
+    gauge->color_with       = color_with;
+    gauge->user_data        = o->user_data;
+    gauge->sweep_degrees    = o->sweep_degrees;
+    gauge->start_angle      = o->start_angle;
+    gauge->background_color = o->background_color;
+    gauge->soft             = o->soft;
+    gauge->around_color     = o->soft ? o->around_color : 0;
+    /* the empty ring: no step is active yet, so every one of them is drawn in the background color */
+    dgx_gauge_redraw(gauge);
+}
+DGX_DEPRECATED_USE_END
+
+esp_err_t dgx_gauge_setup(dgx_gauge_t *gauge, dgx_screen_t *scr, const dgx_gauge_options_t *options)
+{
+    if (!gauge || !scr || !options) return ESP_ERR_INVALID_ARG;
+    dgx_gauge_start(gauge, scr, options, NULL);
+    return ESP_OK;
+}
+
+/* deprecated until DGX 1.0: dgx_gauge_setup() */
+DGX_DEPRECATED_USE_BEGIN
 void dgx_gauge_init_with(dgx_gauge_t *gauge, dgx_screen_t *scr, int center_x, int center_y, int inner_radius, int width, float start_angle,
                          int sweep_degrees, int min_value, int max_value, uint32_t background_color, dgx_gauge_color_with_fn_t color,
                          void *user_data)
 {
-    gauge->scr              = scr;
-    gauge->center_x         = center_x;
-    gauge->center_y         = center_y;
-    gauge->inner_radius     = inner_radius;
-    gauge->width            = width;
-    gauge->min_value        = min_value;
-    gauge->max_value        = max_value;
-    gauge->value            = min_value;
-    gauge->active_steps     = 0;
-    DGX_DEPRECATED_USE_BEGIN
-    gauge->color_fn = NULL;
-    DGX_DEPRECATED_USE_END
-    gauge->color_with       = color;
-    gauge->user_data        = user_data;
-    gauge->sweep_degrees    = sweep_degrees;
-    gauge->start_angle      = start_angle;
-    gauge->background_color = background_color;
-    gauge->soft             = false;
-    gauge->around_color     = 0;
-    /* the empty ring: no step is active yet, so every one of them is drawn in the background color */
-    dgx_gauge_redraw(gauge);
+    const dgx_gauge_options_t o = {.center_x = center_x, .center_y = center_y, .inner_radius = inner_radius, .width = width,
+                                   .start_angle = start_angle, .sweep_degrees = sweep_degrees, .min_value = min_value,
+                                   .max_value = max_value, .background_color = background_color, .user_data = user_data};
+    dgx_gauge_start(gauge, scr, &o, color);
 }
 
 void dgx_gauge_init_soft(dgx_gauge_t *gauge, dgx_screen_t *scr, int center_x, int center_y, int inner_radius, int width, float start_angle,
                          int sweep_degrees, int min_value, int max_value, uint32_t background_color, uint32_t around_color,
                          dgx_gauge_color_with_fn_t color, void *user_data)
 {
-    gauge->scr              = scr;
-    gauge->center_x         = center_x;
-    gauge->center_y         = center_y;
-    gauge->inner_radius     = inner_radius;
-    gauge->width            = width;
-    gauge->min_value        = min_value;
-    gauge->max_value        = max_value;
-    gauge->value            = min_value;
-    gauge->active_steps     = 0;
-    DGX_DEPRECATED_USE_BEGIN
-    gauge->color_fn = NULL;
-    DGX_DEPRECATED_USE_END
-    gauge->color_with       = color;
-    gauge->user_data        = user_data;
-    gauge->sweep_degrees    = sweep_degrees;
-    gauge->start_angle      = start_angle;
-    gauge->background_color = background_color;
-    gauge->soft             = true;
-    gauge->around_color     = around_color;
-    dgx_gauge_redraw(gauge);
+    const dgx_gauge_options_t o = {.center_x = center_x, .center_y = center_y, .inner_radius = inner_radius, .width = width,
+                                   .start_angle = start_angle, .sweep_degrees = sweep_degrees, .min_value = min_value,
+                                   .max_value = max_value, .background_color = background_color, .user_data = user_data,
+                                   .soft = true, .around_color = around_color};
+    dgx_gauge_start(gauge, scr, &o, color);
 }
+DGX_DEPRECATED_USE_END
 
 /* deprecated until DGX 1.0: dgx_gauge_init_with() */
 DGX_DEPRECATED_USE_BEGIN

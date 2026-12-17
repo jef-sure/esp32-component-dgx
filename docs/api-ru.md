@@ -911,8 +911,7 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
 
 | Функция | Описание |
 | --- | --- |
-| `dgx_gauge_init_with(gauge, scr, cx, cy, inner_radius, width, start_angle, sweep_degrees, min, max, bg_color, color, user_data)` | Настраивает кольцевой индикатор и рисует его пустое кольцо. `color` переводит значение в цвет деления. |
-| `dgx_gauge_init_soft(gauge, scr, cx, cy, inner_radius, width, start_angle, sweep_degrees, min, max, bg_color, around_color, color, user_data)` | Тот же индикатор с мягкими краями, смешанными с `around_color`, цветом вокруг кольца. |
+| `dgx_gauge_setup(gauge, scr, &options)` | Настраивает кольцевой индикатор и рисует его пустое кольцо; `ESP_ERR_INVALID_ARG` при аргументе NULL. `dgx_gauge_options_t` задаёт центр, `inner_radius` и `width` кольца, `start_angle` и `sweep_degrees`, `min_value` и `max_value`, `background_color` для делений, до которых значение не дошло, `color(user_data, value)` — цвет деления, до которого дошло, и `soft` с `around_color` для мягких краёв. |
 | `dgx_gauge_set_value(gauge, value)` | Меняет значение, перерисовывая только изменившиеся деления. |
 | `dgx_gauge_redraw(gauge)` | Перерисовывает весь индикатор. |
 
@@ -922,7 +921,7 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
 делений один раз, и значение выглядит одинаково, с какого бы значения
 индикатор к нему ни пришёл.
 
-Индикатор `dgx_gauge_init_soft()` берёт ещё и пиксели на полпикселя за
+Индикатор с `soft` берёт ещё и пиксели на полпикселя за
 полосой кольца и на полпикселя за концами дуги, если она короче полного
 круга. Пиксель смешивается в 32 шага с `around_color` в той доле, которую
 кольцо не закрывает, и с делением за ближайшим краем своего деления в той
@@ -1667,7 +1666,8 @@ IRAM на ESP32 не входит в кучу, но её всего 128 КБ, и
 | `fromCP`, `toCP` в `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
 | `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
 | `TerminusTTFMedium12()`, `dgx_font_text()` и любой другой шрифт, который получают вызовом | `&TerminusTTFMedium12`, `&dgx_font_text`: шрифт — это константа |
-| `dgx_gauge_init()` вместе с её `dgx_gauge_color_fn_t` | `dgx_gauge_init_with()`, функция цвета которой принимает `user_data` |
+| `dgx_gauge_init()` вместе с её `dgx_gauge_color_fn_t` | `dgx_gauge_setup()`, функция цвета которой принимает `user_data` |
+| `dgx_gauge_init_with()`, `dgx_gauge_init_soft()` с их `dgx_gauge_color_with_fn_t`, у которой `user_data` последним | `dgx_gauge_setup()` с `dgx_gauge_options_t`, где для мягких краёв `soft` и `around_color`; её `dgx_gauge_color_func_t` принимает `user_data` первым |
 | `arg` у `dgx_jpeg_t` | `user_data` |
 | `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` и подобные, вместе с `ssd1306_resolution_t` и подобными | то же с `DGX_` и `dgx_` впереди: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
 | `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` и подобные, вместе с `st7789_resolution_t` и `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |

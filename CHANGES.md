@@ -58,6 +58,13 @@ Added:
   `dgx_morph_from_life()`, `dgx_morph_from_cells()` and
   `dgx_morph_from_cells_within()`; given one of these, the planner searches
   on words of bits as before.
+- `dgx_gauge_setup()` sets a gauge up from a `dgx_gauge_options_t`: where
+  the ring is and how large, its angles and values, its colors, the color
+  function, now a `dgx_gauge_color_func_t` that takes `user_data` first, and
+  `soft` with `around_color` for soft edges. One call in place of
+  `dgx_gauge_init_with()` and `dgx_gauge_init_soft()`, which took thirteen
+  and fourteen arguments. It returns `ESP_ERR_INVALID_ARG` for a NULL
+  argument.
 
 Deprecated, until DGX 1.0, each with a warning at its use that names the new
 form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
@@ -71,7 +78,9 @@ form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
   `dgx_morph_sources_func_t`, `dgx_morph_sources_life()`,
   `dgx_morph_sources_cells()`, `dgx_morph_sources_cells_within()`. They
   give the plans `dgx_morph_plan()` gives; sources of a program's own in
-  the old form are called as before.
+  the old form are called as before;
+- `dgx_gauge_init_with()`, `dgx_gauge_init_soft()` and
+  `dgx_gauge_color_with_fn_t`. They draw the ring `dgx_gauge_setup()` draws.
 
 Tests:
 
@@ -82,6 +91,9 @@ Tests:
 - test_morph.c compares the plans of the old morph calls with those of
   `dgx_morph_plan()`, for the sources of DGX and for one of a program's own,
   and checks that `dgx_morph_text_plan()` gives every letter its options.
+- test_gauge.c compares the rings of the old gauge calls with those of
+  `dgx_gauge_setup()`, hard and soft, at several values, and checks the
+  refusals of a NULL argument.
 
 Fixed:
 

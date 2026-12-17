@@ -227,6 +227,11 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     dgx_gauge_t          gauge;
     dgx_gauge_color_fn_t gauge_fn = NULL;                                   // deprecated
     dgx_gauge_init(&gauge, scr, 20, 20, 10, 4, 225.0f, 270, 0, 100, 0, gauge_fn); // deprecated
+    dgx_gauge_color_with_fn_t color_with = NULL;                            // deprecated
+    dgx_gauge_init_with(&gauge, scr, 20, 20, 10, 4, 225.0f, 270, 0, 100, 0, color_with, NULL); // deprecated
+    dgx_gauge_init_soft(&gauge, scr, 20, 20, 10, 4, 225.0f, 270, 0, 100, 0, 0, NULL, NULL); // deprecated
+    const dgx_gauge_options_t ring = {.center_x = 20, .center_y = 20, .inner_radius = 10, .width = 4, .sweep_degrees = 270, .max_value = 100};
+    dgx_gauge_setup(&gauge, scr, &ring);
 
     /* virtual screens */
     dgx_vscreen_to_screen(scr, 0, 0, picture);                              // deprecated
