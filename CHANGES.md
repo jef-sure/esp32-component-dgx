@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.12.21 - 2026-12-17
 
 Charts of values: lines, smooth curves and bars over a grid, with axes whose
 scales are found from the values, drawn whole or only where values have
@@ -122,6 +122,11 @@ Tests:
 
 Fixed:
 
+- `src/text/hw_morph.c` built with `-O2` for an ESP32 under ESP-IDF 5.2.8
+  stopped its compiler, GCC 13.2.0, with an internal error, "insn does not
+  satisfy its constraints". The sums of the lengths of a curve no longer
+  start from a zero, which that compiler could not load into a register of
+  floats; they give the same numbers.
 - The title of a window of `host/window`, and its report when the program
   ends, gave the size of its glass before the `turn` of the board: a CYD
   held on its side, as `examples/morph_demo` holds it, showed 320x240 in a

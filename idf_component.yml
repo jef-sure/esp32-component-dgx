@@ -1,5 +1,5 @@
 ## IDF Component Manager Manifest File
-version: "0.12.20"
+version: "0.12.21"
 description: "Display and graphics component for ESP32 with SPI, QSPI, I2C, parallel, RGB and MIPI-DSI display buses, virtual screens, drawing primitives, charts and gauges, fonts with anti-aliased edges, handwritten text, morphing and scripts in Tcl"
 url: https://github.com/jef-sure/esp32-component-dgx
 repository: https://github.com/jef-sure/esp32-component-dgx.git
@@ -192,6 +192,8 @@ files:
     - "test/host/*.c"
     - "test/host/*.h"
     - "test/host/*.py"
+    # the headers of ESP-IDF as test_dsi_ppa.c needs them
+    - "test/host/dsi_stubs/**/*.h"
     - "test/images/Makefile"
     - "test/images/*.c"
     - "test/images/*.py"

@@ -60,8 +60,9 @@ static void dgx_hw_curve_point(dgx_hw_curve_t *c, float x, float y)
 /* about the length of a curve: between its chord and the line through its points */
 static float dgx_hw_curve_length(const dgx_hw_curve_t *c)
 {
-    float through = 0;
-    for (int i = 1; i < 4; ++i) through += hypotf(c->x[i] - c->x[i - 1], c->y[i] - c->y[i - 1]);
+    /* started from its first term, as the sum of dgx_hw_curve_way() is */
+    float through = hypotf(c->x[1] - c->x[0], c->y[1] - c->y[0]);
+    for (int i = 2; i < 4; ++i) through += hypotf(c->x[i] - c->x[i - 1], c->y[i] - c->y[i - 1]);
     return (through + hypotf(c->x[3] - c->x[0], c->y[3] - c->y[0])) / 2;
 }
 
@@ -266,8 +267,10 @@ static bool dgx_hw_way_pen(const dgx_hw_way_t *way, size_t symbol, float *x, flo
 /* the way the four points of one curve go to become another; the other one may be taken from its end */
 static float dgx_hw_curve_way(const dgx_hw_curve_t *a, const dgx_hw_curve_t *b, bool turned)
 {
-    float way = 0;
-    for (int k = 0; k < 4; ++k) {
+    /* the sum starts from its first term and not from zero: GCC 13.2.0 of ESP-IDF 5.2 for an ESP32 stops at -O2 with an
+       internal error, "insn does not satisfy its constraints", where it loads that zero into a register of floats */
+    float way = hypotf(b->x[turned ? 3 : 0] - a->x[0], b->y[turned ? 3 : 0] - a->y[0]);
+    for (int k = 1; k < 4; ++k) {
         int at = turned ? 3 - k : k;
         way += hypotf(b->x[at] - a->x[k], b->y[at] - a->y[k]);
     }
