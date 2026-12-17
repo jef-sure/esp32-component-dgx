@@ -2908,8 +2908,8 @@ static uint32_t dgx_dsi_ppa_band_rows(uint32_t columns)
  * turned into a band of internal memory first and mixed from there. Behind
  * the scan it goes in bands of rows, for the accelerator turns by squares
  * and would write the whole height of the rectangle at once. Returns false
- * when it has not been done and nothing was written: the bus does it
- * another way then.
+ * when it has not been done, and the bus does it another way then: nothing
+ * was written, or only pixels of an opaque picture, which are written again.
  */
 static bool dgx_dsi_ppa_picture(dgx_dsi_bus_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const dgx_bus_indexed_t *picture)
 {
@@ -2989,8 +2989,11 @@ static bool dgx_dsi_ppa_picture(dgx_dsi_bus_t *bus, uint16_t left, uint16_t top,
                 done = turning = dgx_dsi_ppa_turn(bus, picture, &block, next_band, columns, next_n, 0, 0, false, false);
             }
         }
-        if (!done && (r || bands)) {
-            /* the memory was checked: only the driver of the accelerator refuses so, and part of the picture may be there already */
+        /*
+         * The memory was checked: only the driver of the accelerator refuses so, and part of the picture may be there already.
+         * An opaque picture is put again another way; a mixed one would be mixed twice, so what is there of it stays.
+         */
+        if (!done && reads && (r || bands)) {
             ESP_LOGE(TAG, "the accelerator stopped at row %u of %u of a picture", (unsigned)r, (unsigned)rows);
             done = true;
             break;

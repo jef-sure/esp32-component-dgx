@@ -163,6 +163,13 @@ Fixed:
   changes. It now tells why and saves no patch.
 - The documentation of `dgx_font_bounds()` says that it measures the text
   itself, with no field: it tells whether a text fits in its field.
+- On a MIPI-DSI display with one frame buffer drawn behind the scan, an
+  opaque picture turned on the panel was left partly drawn when the driver
+  of the PPA refused one of its later bands. The rest of it was never drawn.
+  Such a picture is now drawn again in full by the processor. A mixed or
+  transparent picture still stays as it is: mixed twice, it would come out
+  wrong. `test/host/test_dsi_ppa.c` puts pictures through the bus against a
+  model of the PPA and the 2D DMA.
 
 ## 0.12.20 - 2026-12-07
 
