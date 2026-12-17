@@ -1,6 +1,6 @@
 ## IDF Component Manager Manifest File
 version: "0.12.20"
-description: "Display and graphics component for ESP32 with SPI, QSPI, I2C, parallel, RGB and MIPI-DSI display buses, virtual screens, drawing primitives, charts and gauges, fonts with anti-aliased edges, handwritten text and morphing"
+description: "Display and graphics component for ESP32 with SPI, QSPI, I2C, parallel, RGB and MIPI-DSI display buses, virtual screens, drawing primitives, charts and gauges, fonts with anti-aliased edges, handwritten text, morphing and scripts in Tcl"
 url: https://github.com/jef-sure/esp32-component-dgx
 repository: https://github.com/jef-sure/esp32-component-dgx.git
 documentation: https://github.com/jef-sure/esp32-component-dgx/blob/main/README.md
@@ -29,6 +29,9 @@ tags:
   - handwriting
   - morphing
   - animation
+  - tcl
+  - scripting
+  - interpreter
   - tft
   - esp32
   - esp32-c3

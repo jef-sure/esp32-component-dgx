@@ -7,8 +7,10 @@ Charts of values on a CYD with an ILI9341 display, four pages in turn:
    on the right, a gap where the sensor was off, and axes on three sides. The
    scales are found from the values, and the lines of the grid stand on the
    steps of the left one, as its ticks do.
-2. **Values that move left.** A new value every 25 ms comes in at the right
-   edge, and the rest move left by a place. The chart is drawn on a virtual
+2. **Values that move left.** A new value comes in at the right edge, and the
+   rest move left by a place, about 19 times a second: the program waits
+   25 ms after each, and drawing it and sending the field take 28 ms on a
+   CYD. The chart is drawn on a virtual
    screen, which moves its picture in memory and draws only the strips at its
    edges; the field then goes to the display.
 3. **A sweep.** A new value takes the place of the oldest, from left to right

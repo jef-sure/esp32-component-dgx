@@ -43,7 +43,8 @@ Added:
 - `examples/chart_demo`: a day of weather with three axes, a chart whose
   values move left, a sweep drawn straight onto the display, and a pie and a
   ring, on a CYD; what each takes goes to the log.
-- The description and the tags of the package name charts and gauges.
+- The description and the tags of the package name charts, gauges and
+  scripts in Tcl.
 - `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t` and
   `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`,
   `DGX_EASE_SMOOTHSTEP`: the names of the easing of `dgx_ease.h`, which
