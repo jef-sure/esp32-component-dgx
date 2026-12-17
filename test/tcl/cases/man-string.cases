@@ -1,0 +1,1352 @@
+### man-string-1: string manual page
+string length {}
+>>> 0
+### man-string-2: string manual page
+string length {a b}
+>>> 3
+### man-string-3: string manual page
+string length é€
+>>> 2
+### man-string-4: string manual page
+string length "a\nb"
+>>> 3
+### man-string-5: string manual page
+string length é
+>>> 1
+### man-string-6: string manual page
+string length [string repeat ab 5]
+>>> 10
+### man-string-8: string manual page
+string length 1.50
+>>> 4
+### man-string-11: string manual page
+string index abc 0
+>>> a
+### man-string-12: string manual page
+string index abc 2
+>>> c
+### man-string-16: string manual page
+string index abc end-1
+>>> b
+### man-string-17: string manual page
+string index abc end-3
+### man-string-19: string manual page
+string index abc end+0
+>>> c
+### man-string-21: string manual page
+string index abc 2-1
+>>> b
+### man-string-22: string manual page
+string index abc 0+0
+>>> a
+### man-string-23: string manual page
+string index abc {1 }
+>>> b
+### man-string-24: string manual page
+string index abc { 1}
+>>> b
+### man-string-27: string manual page
+string index abc end-
+!!! bad index "end-": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-28: string manual page
+string index abc end--1
+### man-string-29: string manual page
+string index abc +1
+>>> b
+### man-string-30: string manual page
+string index abc +0
+>>> a
+### man-string-32: string manual page
+string index abc 0x1
+>>> b
+### man-string-33: string manual page
+string index abc 0b1
+>>> b
+### man-string-35: string manual page
+string index {} end
+### man-string-36: string manual page
+string index é€x 1
+>>> €
+### man-string-37: string manual page
+string index é€x end
+>>> x
+### man-string-38: string manual page
+string index abc
+!!! wrong # args: should be "string index string charIndex"
+### man-string-39: string manual page
+string index abc 1 2
+!!! wrong # args: should be "string index string charIndex"
+### man-string-40: string manual page
+string index {a b c} 1
+>>>  
+### man-string-41: string manual page
+string index abc 1+
+!!! bad index "1+": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-42: string manual page
+string index abc 1+x
+!!! bad index "1+x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-43: string manual page
+string index abc end-1-1
+!!! bad index "end-1-1": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-44: string manual page
+string index abc 1+1+1
+!!! bad index "1+1+1": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-45: string manual page
+string index abc -0
+>>> a
+### man-string-46: string manual page
+string index abc 00
+>>> a
+### man-string-47: string manual page
+string index abc 01
+>>> b
+### man-string-49: string manual page
+string range abc 0 1
+>>> ab
+### man-string-51: string manual page
+string range abc 0 end
+>>> abc
+### man-string-54: string manual page
+string range abc 1 100
+>>> bc
+### man-string-56: string manual page
+string range abc 3 5
+### man-string-57: string manual page
+string range abc -3 -1
+### man-string-59: string manual page
+string range abc end-5 end
+>>> abc
+### man-string-60: string manual page
+string range abc 1 1
+>>> b
+### man-string-61: string manual page
+string range {} 0 0
+### man-string-63: string manual page
+string range é€xyz 1 3
+>>> €xy
+### man-string-64: string manual page
+string range abc x 1
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-65: string manual page
+string range abc 1 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-67: string manual page
+string range abc 1 2 3
+!!! wrong # args: should be "string range string first last"
+### man-string-68: string manual page
+string range abc 0 end-5
+### man-string-69: string manual page
+string range abcdef 1+1 end-1
+>>> cde
+### man-string-70: string manual page
+string range abcdef 2 2+1
+>>> cd
+### man-string-72: string manual page
+string equal a b
+>>> 0
+### man-string-73: string manual page
+string equal {} {}
+>>> 1
+### man-string-74: string manual page
+string equal a A
+>>> 0
+### man-string-75: string manual page
+string equal -nocase a A
+>>> 1
+### man-string-76: string manual page
+string equal -nocase é É
+>>> 1
+### man-string-78: string manual page
+string equal -length 3 abc abd
+>>> 0
+### man-string-79: string manual page
+string equal -length 0 abc xyz
+>>> 1
+### man-string-80: string manual page
+string equal -length -1 abc abc
+>>> 1
+### man-string-82: string manual page
+string equal -length 2 -nocase aBc AbD
+>>> 1
+### man-string-83: string manual page
+string equal -nocase -length 2 aBc AbD
+>>> 1
+### man-string-85: string manual page
+string equal -length a b
+!!! wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"
+### man-string-86: string manual page
+string equal -bogus a a
+!!! bad option "-bogus": must be -nocase or -length
+### man-string-88: string manual page
+string equal a b c
+!!! bad option "a": must be -nocase or -length
+### man-string-90: string manual page
+string equal -length 2
+>>> 0
+### man-string-92: string manual page
+string equal -nocase a
+>>> 0
+### man-string-93: string manual page
+string equal 1 1.0
+>>> 0
+### man-string-94: string manual page
+string equal 1 01
+>>> 0
+### man-string-95: string manual page
+string equal 0x1 1
+>>> 0
+### man-string-96: string manual page
+string equal -length 100 abc abc
+>>> 1
+### man-string-97: string manual page
+string equal -length 100 abc abcd
+>>> 0
+### man-string-98: string manual page
+string equal -length 3 abc abcd
+>>> 1
+### man-string-99: string manual page
+string equal -length 4 abc abcd
+>>> 0
+### man-string-100: string manual page
+string equal -- -nocase -nocase
+!!! bad option "--": must be -nocase or -length
+### man-string-101: string manual page
+string equal -nocase -- a A
+!!! bad option "--": must be -nocase or -length
+### man-string-102: string manual page
+string equal -length 1 -- a b
+!!! bad option "--": must be -nocase or -length
+### man-string-105: string manual page
+string compare a a
+>>> 0
+### man-string-106: string manual page
+string compare {} a
+>>> -1
+### man-string-107: string manual page
+string compare a {}
+>>> 1
+### man-string-108: string manual page
+string compare {} {}
+>>> 0
+### man-string-109: string manual page
+string compare abc abd
+>>> -1
+### man-string-110: string manual page
+string compare abc ab
+>>> 1
+### man-string-111: string manual page
+string compare ab abc
+>>> -1
+### man-string-112: string manual page
+string compare A a
+>>> -1
+### man-string-113: string manual page
+string compare a A
+>>> 1
+### man-string-114: string manual page
+string compare -nocase A a
+>>> 0
+### man-string-115: string manual page
+string compare -nocase a B
+>>> -1
+### man-string-116: string manual page
+string compare -nocase B a
+>>> 1
+### man-string-118: string manual page
+string compare -length 3 abc abd
+>>> -1
+### man-string-119: string manual page
+string compare -length 0 abc xyz
+>>> 0
+### man-string-121: string manual page
+string compare -length 2 -nocase aBc AbD
+>>> 0
+### man-string-122: string manual page
+string compare é z
+>>> 1
+### man-string-123: string manual page
+string compare z é
+>>> -1
+### man-string-124: string manual page
+string compare € é
+>>> 1
+### man-string-125: string manual page
+string compare é €
+>>> -1
+### man-string-126: string manual page
+string compare -nocase é É
+>>> 0
+### man-string-127: string manual page
+string compare 10 9
+>>> -1
+### man-string-128: string manual page
+string compare 9 10
+>>> 1
+### man-string-129: string manual page
+string compare -length x a b
+!!! expected integer but got "x"
+### man-string-130: string manual page
+string compare -bogus a b
+!!! bad option "-bogus": must be -nocase or -length
+### man-string-132: string manual page
+string compare -length 1 a
+!!! wrong # args: should be "string compare ?-nocase? ?-length int? string1 string2"
+### man-string-133: string manual page
+string compare -length
+!!! wrong # args: should be "string compare ?-nocase? ?-length int? string1 string2"
+### man-string-134: string manual page
+string first a abc
+>>> 0
+### man-string-135: string manual page
+string first c abc
+>>> 2
+### man-string-136: string manual page
+string first d abc
+>>> -1
+### man-string-137: string manual page
+string first {} abc
+>>> -1
+### man-string-138: string manual page
+string first {} {}
+>>> -1
+### man-string-139: string manual page
+string first a {}
+>>> -1
+### man-string-140: string manual page
+string first abc abc
+>>> 0
+### man-string-142: string manual page
+string first b abcb
+>>> 1
+### man-string-143: string manual page
+string first b abcb 2
+>>> 3
+### man-string-144: string manual page
+string first b abcb 4
+>>> -1
+### man-string-145: string manual page
+string first b abcb 1
+>>> 1
+### man-string-146: string manual page
+string first b abcb 100
+>>> -1
+### man-string-147: string manual page
+string first b abcb -5
+>>> 1
+### man-string-148: string manual page
+string first b abcb end
+>>> 3
+### man-string-149: string manual page
+string first b abcb end-1
+>>> 3
+### man-string-150: string manual page
+string first b abcb end-2
+>>> 1
+### man-string-151: string manual page
+string first b abcb x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-152: string manual page
+string first b abcb 1 2
+!!! wrong # args: should be "string first needleString haystackString ?startIndex?"
+### man-string-153: string manual page
+string first b
+!!! wrong # args: should be "string first needleString haystackString ?startIndex?"
+### man-string-154: string manual page
+string first € a€b
+>>> 1
+### man-string-156: string manual page
+string first bc abcbc 2
+>>> 3
+### man-string-157: string manual page
+string first {} abc 1
+>>> -1
+### man-string-158: string manual page
+string first {} abc 5
+>>> -1
+### man-string-159: string manual page
+string first {} abc end
+>>> -1
+### man-string-160: string manual page
+string first a aaa 1
+>>> 1
+### man-string-161: string manual page
+string first a aaa 2
+>>> 2
+### man-string-162: string manual page
+string first a aaa 3
+>>> -1
+### man-string-163: string manual page
+string first a aaa -1
+>>> 0
+### man-string-164: string manual page
+string last a abc
+>>> 0
+### man-string-165: string manual page
+string last a aba
+>>> 2
+### man-string-166: string manual page
+string last d abc
+>>> -1
+### man-string-167: string manual page
+string last {} abc
+>>> -1
+### man-string-168: string manual page
+string last {} {}
+>>> -1
+### man-string-169: string manual page
+string last a aba 1
+>>> 0
+### man-string-170: string manual page
+string last a aba 0
+>>> 0
+### man-string-171: string manual page
+string last a aba 2
+>>> 2
+### man-string-172: string manual page
+string last a aba end
+>>> 2
+### man-string-173: string manual page
+string last a aba end-1
+>>> 0
+### man-string-174: string manual page
+string last a aba -1
+>>> -1
+### man-string-175: string manual page
+string last a aba 100
+>>> 2
+### man-string-176: string manual page
+string last ab ababab
+>>> 4
+### man-string-178: string manual page
+string last ab ababab 3
+>>> 2
+### man-string-179: string manual page
+string last ab ababab 1
+>>> 0
+### man-string-180: string manual page
+string last abcd abc
+>>> -1
+### man-string-182: string manual page
+string last € a€b€ 2
+>>> 1
+### man-string-183: string manual page
+string last a abc x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-184: string manual page
+string last a abc 1 2
+!!! wrong # args: should be "string last needleString haystackString ?startIndex?"
+### man-string-185: string manual page
+string last a
+!!! wrong # args: should be "string last needleString haystackString ?startIndex?"
+### man-string-186: string manual page
+string last {} abc 1
+>>> -1
+### man-string-187: string manual page
+string last {} abc 0
+>>> -1
+### man-string-188: string manual page
+string last {} abc -1
+>>> -1
+### man-string-189: string manual page
+string match a a
+>>> 1
+### man-string-190: string manual page
+string match a b
+>>> 0
+### man-string-192: string manual page
+string match * {}
+>>> 1
+### man-string-193: string manual page
+string match ? a
+>>> 1
+### man-string-194: string manual page
+string match ? {}
+>>> 0
+### man-string-195: string manual page
+string match ? ab
+>>> 0
+### man-string-197: string manual page
+string match *c abc
+>>> 1
+### man-string-198: string manual page
+string match *b* abc
+>>> 1
+### man-string-200: string manual page
+string match a??c abc
+>>> 0
+### man-string-201: string manual page
+string match {a[bc]c} abc
+>>> 1
+### man-string-202: string manual page
+string match {a[a-c]c} abc
+>>> 1
+### man-string-203: string manual page
+string match {a[^a]c} abc
+>>> 0
+### man-string-204: string manual page
+string match {a[]]c} {a]c}
+>>> 0
+### man-string-205: string manual page
+string match {a[b-]c} {a-c}
+>>> 0
+### man-string-207: string manual page
+string match {[c-a]} b
+>>> 1
+### man-string-209: string manual page
+string match {[abc]} d
+>>> 0
+### man-string-210: string manual page
+string match {[abc} a
+>>> 1
+### man-string-211: string manual page
+string match {[abc} d
+>>> 0
+### man-string-213: string manual page
+string match {a\*} {ab}
+>>> 0
+### man-string-214: string manual page
+string match {\*} {*}
+>>> 1
+### man-string-215: string manual page
+string match {\?} {?}
+>>> 1
+### man-string-216: string manual page
+string match {a\?c} {a?c}
+>>> 1
+### man-string-217: string manual page
+string match {a\?c} {abc}
+>>> 0
+### man-string-218: string manual page
+string match {a\[b} {a[b}
+>>> 1
+### man-string-222: string manual page
+string match {a\\b} {a\b}
+>>> 1
+### man-string-223: string manual page
+string match -nocase A a
+>>> 1
+### man-string-224: string manual page
+string match -nocase a* ABC
+>>> 1
+### man-string-225: string manual page
+string match -nocase {[a-c]} B
+>>> 1
+### man-string-226: string manual page
+string match -nocase {[A-C]} b
+>>> 1
+### man-string-227: string manual page
+string match -nocase é* ÉA
+>>> 1
+### man-string-228: string manual page
+string match é? éa
+>>> 1
+### man-string-229: string manual page
+string match ?? é€
+>>> 1
+### man-string-230: string manual page
+string match * é€
+>>> 1
+### man-string-231: string manual page
+string match {[é-€]} ‰
+>>> 1
+### man-string-232: string manual page
+string match {[é-€]} a
+>>> 0
+### man-string-233: string manual page
+string match **** abc
+>>> 1
+### man-string-234: string manual page
+string match *a*a*a* aaa
+>>> 1
+### man-string-235: string manual page
+string match *a*a*a* aa
+>>> 0
+### man-string-236: string manual page
+string match *a*b*c* axbxc
+>>> 1
+### man-string-237: string manual page
+string match *a*b*c* axcxb
+>>> 0
+### man-string-238: string manual page
+string match a*b abab
+>>> 1
+### man-string-239: string manual page
+string match a*b abac
+>>> 0
+### man-string-240: string manual page
+string match a*bc abcbc
+>>> 1
+### man-string-241: string manual page
+string match {*[ab]} xb
+>>> 1
+### man-string-242: string manual page
+string match {*[ab]} xc
+>>> 0
+### man-string-243: string manual page
+string match {?*} {}
+>>> 0
+### man-string-244: string manual page
+string match {?*} a
+>>> 1
+### man-string-248: string manual page
+string match -nocase
+!!! wrong # args: should be "string match ?-nocase? pattern string"
+### man-string-250: string manual page
+string match -bogus a a
+!!! bad option "-bogus": must be -nocase
+### man-string-251: string manual page
+string match -nocase a
+>>> 0
+### man-string-252: string manual page
+string match -- a a
+!!! bad option "--": must be -nocase
+### man-string-254: string manual page
+string match -- -a -a
+!!! bad option "--": must be -nocase
+### man-string-255: string manual page
+string match -nocase -nocase a
+>>> 0
+### man-string-256: string manual page
+string match a b c
+!!! bad option "a": must be -nocase
+### man-string-257: string manual page
+string match {[[]} {[}
+>>> 1
+### man-string-258: string manual page
+string match {[a-]} {-}
+>>> 0
+### man-string-259: string manual page
+string match {[-a]} {-}
+>>> 1
+### man-string-260: string manual page
+string match {[a\-z]} {-}
+>>> 0
+### man-string-261: string manual page
+string match {[a\-z]} {b}
+>>> 1
+### man-string-262: string manual page
+string match {[\]]} {]}
+>>> 0
+### man-string-263: string manual page
+string match {[\a]} {a}
+>>> 1
+### man-string-265: string manual page
+string match {a[} {a}
+>>> 0
+### man-string-266: string manual page
+string match {[} {}
+>>> 0
+### man-string-267: string manual page
+string match {[]} {a}
+>>> 0
+### man-string-268: string manual page
+string match {[]a]} {a}
+>>> 0
+### man-string-269: string manual page
+string match {[]a]} {]}
+>>> 0
+### man-string-270: string manual page
+string match {[^]a]} {b}
+>>> 0
+### man-string-271: string manual page
+string match {[^]a]} {a}
+>>> 0
+### man-string-272: string manual page
+string match {[^a-c]} {d}
+>>> 0
+### man-string-273: string manual page
+string match {[^a-c]} {b}
+>>> 1
+### man-string-274: string manual page
+string match {[^]} {a}
+>>> 0
+### man-string-275: string manual page
+string match {*\*} {a*}
+>>> 1
+### man-string-276: string manual page
+string match {*\*} {ab}
+>>> 0
+### man-string-280: string manual page
+string match {*[} {abc}
+>>> 0
+### man-string-281: string manual page
+string match {a*[} {a}
+>>> 0
+### man-string-282: string manual page
+string match {?[} {a}
+>>> 0
+### man-string-284: string manual page
+string map {a b} abc
+>>> bbc
+### man-string-285: string manual page
+string map {a b c d} abcd
+>>> bbdd
+### man-string-287: string manual page
+string map {ab x a y} aabb
+>>> yxb
+### man-string-288: string manual page
+string map {a ab} aaa
+>>> ababab
+### man-string-294: string manual page
+string map {a b} {}
+### man-string-295: string manual page
+string map {abc x ab y a z} abcabab
+>>> xyy
+### man-string-296: string manual page
+string map {a b A B} aAbB
+>>> bBbB
+### man-string-297: string manual page
+string map -nocase {a x} aAbB
+>>> xxbB
+### man-string-298: string manual page
+string map -nocase {A x} aAbB
+>>> xxbB
+### man-string-299: string manual page
+string map -nocase {a x b y} aAbB
+>>> xxyy
+### man-string-300: string manual page
+string map -nocase {ab x} aBAb
+>>> xx
+### man-string-301: string manual page
+string map -nocase {a b A c} aA
+>>> bb
+### man-string-302: string manual page
+string map {a b A c} aA
+>>> bc
+### man-string-303: string manual page
+string map {é e € E} é€é
+>>> eEe
+### man-string-304: string manual page
+string map {é e} aéb
+>>> aeb
+### man-string-305: string manual page
+string map {e é} abcde
+>>> abcdé
+### man-string-306: string manual page
+string map {{a b} x} {a b c}
+>>> x c
+### man-string-307: string manual page
+string map {x {a b}} {x y}
+>>> a b y
+### man-string-308: string manual page
+string map [list a b c d] abcd
+>>> bbdd
+### man-string-309: string manual page
+string map {a b} a b c
+!!! wrong # args: should be "string map ?-nocase? charMap string"
+### man-string-311: string manual page
+string map
+!!! wrong # args: should be "string map ?-nocase? charMap string"
+### man-string-312: string manual page
+string map -bogus {a b} a
+!!! bad option "-bogus": must be -nocase
+### man-string-313: string manual page
+string map -nocase {a b}
+!!! char map list unbalanced
+### man-string-314: string manual page
+string map -nocase {a b c} a
+!!! char map list unbalanced
+### man-string-315: string manual page
+string map {1 2 2 3} 1122
+>>> 2233
+### man-string-316: string manual page
+string map {ab ba} abab
+>>> baba
+### man-string-317: string manual page
+string map {aaa x aa y a z} aaaaaa
+>>> xx
+### man-string-318: string manual page
+string map {aa y aaa x} aaaaaa
+>>> yyy
+### man-string-319: string manual page
+string map {a b} aaa
+>>> bbb
+### man-string-320: string manual page
+string map {a aa} a
+>>> aa
+### man-string-321: string manual page
+string map {\n x} "a\nb"
+>>> axb
+### man-string-322: string manual page
+string map "\n x" "a\nb"
+!!! char map list unbalanced
+### man-string-323: string manual page
+string map {\\ /} {a\b}
+>>> a/b
+### man-string-324: string manual page
+string map {x \\} {axb}
+>>> a\b
+### man-string-325: string manual page
+string map [list \{ ( \} )] {a{b}c}
+>>> a(b)c
+### man-string-326: string manual page
+string repeat a 3
+>>> aaa
+### man-string-329: string manual page
+string repeat {} 5
+### man-string-330: string manual page
+string repeat { } 3
+>>>    
+### man-string-331: string manual page
+string repeat é 3
+>>> ééé
+### man-string-332: string manual page
+string repeat abc -1
+### man-string-333: string manual page
+string repeat abc x
+!!! expected integer but got "x"
+### man-string-334: string manual page
+string repeat abc 1.5
+!!! expected integer but got "1.5"
+### man-string-335: string manual page
+string repeat abc
+!!! wrong # args: should be "string repeat string count"
+### man-string-336: string manual page
+string repeat abc 2 3
+!!! wrong # args: should be "string repeat string count"
+### man-string-337: string manual page
+string repeat a 0x2
+>>> aa
+### man-string-338: string manual page
+string repeat a 1e0
+!!! expected integer but got "1e0"
+### man-string-339: string manual page
+string repeat a { 2 }
+>>> aa
+### man-string-340: string manual page
+string repeat a 00
+### man-string-341: string manual page
+string repeat a 07
+>>> aaaaaaa
+### man-string-343: string manual page
+string repeat a -0
+### man-string-347: string manual page
+string reverse ab
+>>> ba
+### man-string-348: string manual page
+string reverse é€x
+>>> x€é
+### man-string-349: string manual page
+string reverse "a b"
+>>> b a
+### man-string-350: string manual page
+string reverse abc def
+!!! wrong # args: should be "string reverse string"
+### man-string-352: string manual page
+string reverse 12345
+>>> 54321
+### man-string-353: string manual page
+string reverse {a b}
+>>> b a
+### man-string-354: string manual page
+string tolower ABC
+>>> abc
+### man-string-355: string manual page
+string tolower AbC
+>>> abc
+### man-string-356: string manual page
+string tolower {}
+### man-string-357: string manual page
+string tolower É
+>>> é
+### man-string-358: string manual page
+string tolower abc
+>>> abc
+### man-string-359: string manual page
+string tolower "A B"
+>>> a b
+### man-string-360: string manual page
+string tolower ÀÉÎ
+>>> àéî
+### man-string-361: string manual page
+string tolower ΑΒΓ
+>>> αβγ
+### man-string-362: string manual page
+string tolower ABCDEF 1
+>>> AbCDEF
+### man-string-363: string manual page
+string tolower ABCDEF 1 2
+>>> AbcDEF
+### man-string-364: string manual page
+string tolower ABCDEF 0 0
+>>> aBCDEF
+### man-string-365: string manual page
+string tolower ABCDEF end end
+>>> ABCDEf
+### man-string-367: string manual page
+string tolower ABCDEF -5 1
+>>> abCDEF
+### man-string-368: string manual page
+string tolower ABCDEF 4 100
+>>> ABCDef
+### man-string-369: string manual page
+string tolower ABCDEF 3 2
+>>> ABCDEF
+### man-string-370: string manual page
+string tolower ABCDEF x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-371: string manual page
+string tolower ABCDEF 1 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-372: string manual page
+string tolower ABCDEF 1 2 3
+!!! wrong # args: should be "string tolower string ?first? ?last?"
+### man-string-373: string manual page
+string tolower
+!!! wrong # args: should be "string tolower string ?first? ?last?"
+### man-string-374: string manual page
+string tolower ABC end
+>>> ABc
+### man-string-375: string manual page
+string tolower ABC end-1
+>>> AbC
+### man-string-376: string manual page
+string tolower ABC 5
+>>> ABC
+### man-string-379: string manual page
+string tolower Ǆ
+>>> ǆ
+### man-string-380: string manual page
+string tolower ǅ
+>>> ǆ
+### man-string-382: string manual page
+string toupper aBc
+>>> ABC
+### man-string-383: string manual page
+string toupper {}
+### man-string-384: string manual page
+string toupper é
+>>> É
+### man-string-386: string manual page
+string toupper ǆ
+>>> Ǆ
+### man-string-387: string manual page
+string toupper ǅ
+>>> Ǆ
+### man-string-388: string manual page
+string toupper abcdef 1 2
+>>> aBCdef
+### man-string-389: string manual page
+string toupper abcdef 1
+>>> aBcdef
+### man-string-390: string manual page
+string toupper abcdef end
+>>> abcdeF
+### man-string-392: string manual page
+string toupper abcdef -1 0
+>>> Abcdef
+### man-string-393: string manual page
+string toupper abcdef 2 1
+>>> abcdef
+### man-string-394: string manual page
+string toupper abc 10 20
+>>> abc
+### man-string-395: string manual page
+string toupper aΑ
+>>> AΑ
+### man-string-396: string manual page
+string toupper ŉ
+>>> ŉ
+### man-string-397: string manual page
+string toupper ﬁ
+>>> ﬁ
+### man-string-398: string manual page
+string totitle abc
+>>> Abc
+### man-string-399: string manual page
+string totitle ABC
+>>> Abc
+### man-string-400: string manual page
+string totitle aBC
+>>> Abc
+### man-string-401: string manual page
+string totitle {}
+### man-string-402: string manual page
+string totitle {hello world}
+>>> Hello world
+### man-string-403: string manual page
+string totitle é
+>>> É
+### man-string-405: string manual page
+string totitle ǅ
+>>> ǅ
+### man-string-406: string manual page
+string totitle ǆǆ
+>>> ǅǆ
+### man-string-407: string manual page
+string totitle abc 1
+>>> aBc
+### man-string-408: string manual page
+string totitle abc 1 2
+>>> aBc
+### man-string-409: string manual page
+string totitle abc 0 1
+>>> Abc
+### man-string-410: string manual page
+string totitle abcdef 2 3
+>>> abCdef
+### man-string-411: string manual page
+string totitle abcdef end end
+>>> abcdeF
+### man-string-412: string manual page
+string totitle ABCDEF 1 2
+>>> ABcDEF
+### man-string-413: string manual page
+string totitle 1abc
+>>> 1abc
+### man-string-414: string manual page
+string totitle ß
+>>> ß
+### man-string-415: string manual page
+string totitle ﬁ
+>>> ﬁ
+### man-string-416: string manual page
+string totitle ŉ
+>>> ŉ
+### man-string-417: string manual page
+string trim { abc }
+>>> abc
+### man-string-418: string manual page
+string trim "\t\n abc \r\n"
+>>> abc
+### man-string-419: string manual page
+string trim abc
+>>> abc
+### man-string-420: string manual page
+string trim {}
+### man-string-421: string manual page
+string trim { }
+### man-string-422: string manual page
+string trim xabcx x
+>>> abc
+### man-string-423: string manual page
+string trim xabcx xyz
+>>> abc
+### man-string-424: string manual page
+string trim xyabcxy xy
+>>> abc
+### man-string-425: string manual page
+string trim abc {}
+>>> abc
+### man-string-426: string manual page
+string trim {  abc  } {}
+>>>   abc  
+### man-string-428: string manual page
+string trim aabbcc abc
+### man-string-429: string manual page
+string trim abcabc ab
+>>> cabc
+### man-string-430: string manual page
+string trim abcabc abc
+### man-string-431: string manual page
+string trim abcba ab
+>>> c
+### man-string-432: string manual page
+string trim { abc } { }
+>>> abc
+### man-string-433: string manual page
+string trim é€é é
+>>> €
+### man-string-435: string manual page
+string trim " é " é
+>>>  é 
+### man-string-437: string manual page
+string trim " a " " "
+>>> a
+### man-string-438: string manual page
+string trim " a "
+>>> a
+### man-string-439: string manual page
+string trim "　a　"
+>>> a
+### man-string-440: string manual page
+string trim "​a​"
+>>> a
+### man-string-441: string manual page
+string trim "\x0ba\x0b"
+>>> a
+### man-string-442: string manual page
+string trim "\x0ca\x0c"
+>>> a
+### man-string-443: string manual page
+string trim "\x00a\x00"
+>>> a
+### man-string-444: string manual page
+string trim "a\x00"
+>>> a
+### man-string-445: string manual page
+string trimleft { abc }
+>>> abc 
+### man-string-447: string manual page
+string trimleft abc {}
+>>> abc
+### man-string-448: string manual page
+string trimleft {} x
+### man-string-449: string manual page
+string trimleft xxx x
+### man-string-450: string manual page
+string trimleft "\t abc "
+>>> abc 
+### man-string-451: string manual page
+string trimleft abcabc abc
+### man-string-452: string manual page
+string trimleft ababcab ab
+>>> cab
+### man-string-453: string manual page
+string trimleft é€é é
+>>> €é
+### man-string-454: string manual page
+string trimleft abc x y
+!!! wrong # args: should be "string trimleft string ?chars?"
+### man-string-455: string manual page
+string trimleft
+!!! wrong # args: should be "string trimleft string ?chars?"
+### man-string-456: string manual page
+string trimright { abc }
+>>>  abc
+### man-string-458: string manual page
+string trimright abc {}
+>>> abc
+### man-string-459: string manual page
+string trimright {} x
+### man-string-460: string manual page
+string trimright xxx x
+### man-string-461: string manual page
+string trimright "\t abc\n "
+>>> 	 abc
+### man-string-462: string manual page
+string trimright abcabc abc
+### man-string-463: string manual page
+string trimright ababcab ab
+>>> ababc
+### man-string-464: string manual page
+string trimright é€é é
+>>> é€
+### man-string-465: string manual page
+string trimright abc x y
+!!! wrong # args: should be "string trimright string ?chars?"
+### man-string-466: string manual page
+string trimright
+!!! wrong # args: should be "string trimright string ?chars?"
+### man-string-467: string manual page
+string trim a b c
+!!! wrong # args: should be "string trim string ?chars?"
+### man-string-469: string manual page
+string replace abc 1 1 X
+>>> aXc
+### man-string-470: string manual page
+string replace abc 1 1
+>>> ac
+### man-string-471: string manual page
+string replace abc 0 end X
+>>> X
+### man-string-472: string manual page
+string replace abc 0 end
+### man-string-473: string manual page
+string replace abc 0 0 X
+>>> Xbc
+### man-string-474: string manual page
+string replace abc 2 2 X
+>>> abX
+### man-string-475: string manual page
+string replace abc 3 3 X
+>>> abc
+### man-string-476: string manual page
+string replace abc 1 0 X
+>>> abc
+### man-string-477: string manual page
+string replace abc 2 1 X
+>>> abc
+### man-string-478: string manual page
+string replace abc -1 1 X
+>>> Xc
+### man-string-479: string manual page
+string replace abc -5 -3 X
+>>> abc
+### man-string-480: string manual page
+string replace abc 1 100 X
+>>> aX
+### man-string-481: string manual page
+string replace abc 5 6 X
+>>> abc
+### man-string-482: string manual page
+string replace abc end end X
+>>> abX
+### man-string-483: string manual page
+string replace abc end-1 end X
+>>> aX
+### man-string-484: string manual page
+string replace abc end-5 end X
+>>> X
+### man-string-485: string manual page
+string replace abc 0 1 XYZ
+>>> XYZc
+### man-string-486: string manual page
+string replace abc 1 1 {}
+>>> ac
+### man-string-487: string manual page
+string replace {} 0 0 X
+### man-string-488: string manual page
+string replace {} 0 end X
+### man-string-489: string manual page
+string replace é€x 1 1 -
+>>> é-x
+### man-string-490: string manual page
+string replace abc 1 x X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-491: string manual page
+string replace abc x 1 X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-string-492: string manual page
+string replace abc 1 1 X Y
+!!! wrong # args: should be "string replace string first last ?string?"
+### man-string-493: string manual page
+string replace abc 1 1 {X Y}
+>>> aX Yc
+### man-string-495: string manual page
+string replace abc
+!!! wrong # args: should be "string replace string first last ?string?"
+### man-string-496: string manual page
+string replace abcdef 1+1 end-1 X
+>>> abXf
+### man-string-497: string manual page
+string replace abc 0 -1 X
+>>> abc
+### man-string-498: string manual page
+string replace abc -1 -1 X
+>>> abc
+### man-string-499: string manual page
+string replace abc end 0 X
+>>> abc
+### man-string-500: string manual page
+string replace abc end+1 end+1 X
+>>> abc
+### man-string-501: string manual page
+string replace abcdef 2 3 {}
+>>> abef
+### man-string-505: string manual page
+string cat {} a {}
+>>> a
+### man-string-506: string manual page
+string cat a { } b
+>>> a b
+### man-string-507: string manual page
+string cat é €
+>>> é€
+### man-string-508: string manual page
+string cat [list a b] c
+>>> a bc
+### man-string-510: string manual page
+string cat -1 2
+>>> -12
+### man-string-511: string manual page
+string cat a\nb c
+>>> a
+>>> bc
+### man-string-512: string manual page
+string cat {a b} {c d}
+>>> a bc d
+### man-string-517: string manual page
+string bogus a
+!!! unknown or ambiguous subcommand "bogus": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-519: string manual page
+string le abc
+>>> 3
+### man-string-521: string manual page
+string r abc
+!!! unknown or ambiguous subcommand "r": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-522: string manual page
+string ra abc 0 1
+>>> ab
+### man-string-523: string manual page
+string rep a 3
+!!! unknown or ambiguous subcommand "rep": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-524: string manual page
+string rev abc
+>>> cba
+### man-string-525: string manual page
+string tol ABC
+>>> abc
+### man-string-526: string manual page
+string tou abc
+>>> ABC
+### man-string-527: string manual page
+string tot abc
+>>> Abc
+### man-string-528: string manual page
+string trim_ abc
+!!! unknown or ambiguous subcommand "trim_": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-529: string manual page
+string eq a a
+>>> 1
+### man-string-530: string manual page
+string equ a a
+>>> 1
+### man-string-531: string manual page
+string co a b
+>>> -1
+### man-string-532: string manual page
+string comp a b
+>>> -1
+### man-string-533: string manual page
+string m a a
+!!! unknown or ambiguous subcommand "m": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-534: string manual page
+string ma a a
+!!! unknown or ambiguous subcommand "ma": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-535: string manual page
+string map2 a a
+!!! unknown or ambiguous subcommand "map2": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-536: string manual page
+string f a abc
+>>> 0
+### man-string-537: string manual page
+string fi a abc
+>>> 0
+### man-string-538: string manual page
+string i abc 0
+!!! unknown or ambiguous subcommand "i": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-539: string manual page
+string in abc 0
+>>> a
+### man-string-540: string manual page
+string la a abc
+>>> 0
+### man-string-542: string manual page
+string tr abc
+!!! unknown or ambiguous subcommand "tr": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-543: string manual page
+string trim abc
+>>> abc
+### man-string-544: string manual page
+string is a a
+!!! ambiguous class "a": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit
+### man-string-545: string manual page
+string is digit 1
+>>> 1
+### man-string-546: string manual page
+string s a
+!!! unknown or ambiguous subcommand "s": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-string-548: string manual page
+string c a
+!!! unknown or ambiguous subcommand "c": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### string-case-negative-first: a first before the string is its start, and alone it changes that one character
+list [string toupper abc -1] [string totitle abc -5] [string tolower ABC -1] [string toupper abc -1 1] [string toupper abc -1 -1] [string totitle ABC -1 end]
+>>> Abc Abc aBC ABc abc Abc
+### string-match-trailing-backslash: a pattern that ends in one backslash matches nothing, the backslash too
+set p "a\\"; set q "*\\"
+list [string match $p $p] [string match $q "ab\\"] [string match -nocase "\\" "\\"] [string match "a\\\\" "a\\"] [string match "\\" ""]
+>>> 0 0 0 1 0
+### string-match-set-backslash: a backslash in a set is itself, and the set ends at the first ]
+list [string match {[a\]b]} {ab]}] [string match {[a\]b]} {\]}] [string match {[\a]} "\\"] [string match -nocase {[\B]} b]
+>>> 1 0 1 1
+### glob-trailing-backslash-elsewhere: lsearch -glob, switch -glob, dict keys and info vars read the pattern as string match does
+set p "a\\"; set "a\\" 1
+list [lsearch -glob [list x "a\\"] $p] [lsearch -nocase -glob [list x "A\\"] $p] [switch -glob -- "a\\" $p {format 1} default {format 0}] [dict keys [dict create "a\\" 1] $p] [info vars $p] [lsearch -glob [list x "\\" b] {[\a]}]
+>>> -1 -1 0 {} {} 1
+### string-is-empty-class: the empty text begins every class and both options: ambiguous
+list [catch {string is "" x} m] $m [catch {string is alnum "" x} m] $m [catch {string is alnum - x} m] $m [catch {string is alnum -x x} m] $m
+>>> 1 {ambiguous class "": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit} 1 {ambiguous option "": must be -strict or -failindex} 1 {ambiguous option "-": must be -strict or -failindex} 1 {bad option "-x": must be -strict or -failindex}
+### string-compare-too-many: more words than -nocase, -length int and two strings are wrong # args, before an option is read
+list [catch {string compare -nocase -length 3 -n abd 9} m] $m [catch {string equal -nocase -length 2 -bogus a b} m] $m [string compare -nocase -nocase a A] [string equal -n a b]
+>>> 1 {wrong # args: should be "string compare ?-nocase? ?-length int? string1 string2"} 1 {wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"} 0 0

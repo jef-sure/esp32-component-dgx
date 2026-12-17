@@ -1,0 +1,639 @@
+### trace-write: a write of a global variable calls the command with the name, the empty field and write
+proc t {args} { puts "t $args" }
+trace add variable x write t
+set x 1
+set x 2
+>>> 2
+---
+t x {} write
+t x {} write
+### trace-add-result: trace add and trace remove give the empty string
+proc t {args} {}
+list [trace add variable x write t] [trace remove variable x write t]
+>>> {} {}
+### trace-set-result: the result of set is the value after the traces
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+trace add variable z write upper
+list [set z abc] $z
+>>> ABC ABC
+### trace-append-lappend-result: append and lappend give the value after the traces
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+trace add variable z write upper
+list [append z abc] [lappend z def] $z
+>>> ABC {ABC DEF} {ABC DEF}
+### trace-incr-result: incr gives the value after the traces
+proc hundred {args} { set ::i 100 }
+trace add variable i write hundred
+list [incr i] [incr i 5] $i
+>>> 100 100 100
+### trace-lset-dict-result: lset and dict set give the value after the traces
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+set l {a b}
+trace add variable l write upper
+trace add variable d write upper
+list [lset l 0 c] [dict set d k v] $l $d
+>>> {C B} {K V} {C B} {K V}
+### trace-unset-by-trace: a write trace that unsets the variable: set gives the empty string, and the traces are gone
+proc kill {args} { unset ::w }
+trace add variable w write kill
+list [set w 1] [info exists w] [trace info variable w]
+>>> {} 0 {}
+### trace-unset-by-trace-append [dgx]: append whose variable a trace unsets gives the empty string, where Tcl gives an error with no message
+proc kill {args} { unset ::w }
+trace add variable w write kill
+list [append w x] [info exists w]
+>>> {} 0
+### trace-order: the traces of a variable run the newest first
+proc t {args} { puts "t $args" }
+trace add variable m write {t A}
+trace add variable m write {t B}
+set m 1
+>>> 1
+---
+t B m {} write
+t A m {} write
+### trace-same-twice: one trace added twice runs twice
+proc t {args} { puts "t $args" }
+trace add variable m write t
+trace add variable m write t
+set m 1
+trace info variable m
+>>> {write t} {write t}
+---
+t m {} write
+t m {} write
+### trace-info: the traces, the newest first, the operations in the order array read write unset
+proc t {args} {}
+trace add variable y write t
+trace add variable y {unset write array} c2
+trace add variable y {write write} c3
+trace info variable y
+>>> {write c3} {{array write unset} c2} {write t}
+### trace-info-none: a variable with no traces, and one there is not
+set a 1
+list [trace info variable a] [trace info variable nosuch] [info exists nosuch]
+>>> {} {} 0
+### trace-add-makes-variable: a trace of a variable there is not makes it, with no value
+proc t {args} {}
+trace add variable y write t
+list [info exists y] [info globals y]
+>>> 0 {}
+### trace-remove: remove takes the trace of the same operations and command away
+proc t {args} { puts "t $args" }
+trace add variable r {write unset} t
+trace add variable r write t
+trace remove variable r write t
+puts [trace info variable r]
+trace remove variable r write t
+puts [trace info variable r]
+trace remove variable r {unset write} t
+puts [trace info variable r]
+set r 1
+>>> 1
+---
+{{write unset} t}
+{{write unset} t}
+
+### trace-remove-first: remove takes the newest of equal traces, and leaves the others
+proc t {args} {}
+trace add variable r write {t 1}
+trace add variable r write t
+trace add variable r write {t 1}
+trace remove variable r write {t 1}
+trace info variable r
+>>> {write t} {write {t 1}}
+### trace-remove-none: removing a trace there is not is no error, and makes no variable
+list [catch {trace remove variable nosuch write t} m] $m [info exists nosuch]
+>>> 0 {} 0
+### trace-remove-other-command: a trace of another command stays
+proc t {args} { puts "t $args" }
+trace add variable r write t
+trace remove variable r write u
+set r 1
+>>> 1
+---
+t r {} write
+### trace-unset: unset calls the traces of unset, and takes all the traces away
+proc t {args} { puts "t $args" }
+trace add variable u {write unset} t
+set u 1
+unset u
+puts [list [info exists u] [trace info variable u]]
+set u 2
+>>> 2
+---
+t u {} write
+t u {} unset
+0 {}
+### trace-unset-set-again: a trace of unset that writes the variable again makes it with no traces
+proc again {args} { set ::s again }
+trace add variable s unset again
+set s 1
+unset s
+list [info exists s] [trace info variable s] $s
+>>> 1 {} again
+### trace-unset-result: unset by a name known only when it runs gives the empty string, whatever its traces write
+proc again {args} { set ::s again }
+trace add variable s unset again
+set s 1
+set u unset
+set r [$u s]
+trace add variable s unset again
+list $r [eval [list unset s]] $s
+>>> {} {} again
+### trace-unset-nocomplain: unset -nocomplain of a variable with traces and no value runs those of unset
+proc t {args} { puts "t $args" }
+trace add variable q unset t
+unset -nocomplain q
+trace info variable q
+---
+t q {} unset
+### trace-unset-novalue [dgx]: unset of a variable with traces and no value fails, takes the traces away, and runs none, where Tcl runs them
+proc t {args} { puts "t $args" }
+trace add variable q unset t
+list [catch {unset q} m] $m [trace info variable q]
+>>> 1 {can't unset "q": no such variable} {}
+### trace-unset-error-lost: the error of a trace of unset is lost, and errorInfo stays
+proc bad {args} { error ubad }
+trace add variable ue unset bad
+set ue 1
+set ::errorInfo none
+list [catch {unset ue} m] $m $::errorInfo [info exists ue]
+>>> 0 {} none 0
+### trace-unset-proc-global: a procedure unsets a global variable it named with global
+proc t {args} { puts "t $args" }
+proc p {} { global s; unset s }
+set s 1
+trace add variable s unset t
+p
+info exists s
+>>> 0
+---
+t s {} unset
+### trace-error: an error of a trace of a write is that of the command that wrote, and the value stays written
+proc bad {args} { error boom }
+trace add variable e write bad
+list [catch {set e 1} m o] $m [dict get $o -errorcode] $e
+>>> 1 {can't set "e": boom} {TCL WRITE VARNAME} 1
+### trace-error-info: the chain of the error goes on with the command of the trace and the line of the trace
+proc bad {args} { error boom }
+trace add variable e write bad
+catch {set e 1}
+set ::errorInfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     (procedure "bad" line 1)
+>>>     invoked from within
+>>> "bad e {} write"
+>>>     (write trace on "e")
+>>>     invoked from within
+>>> "set e 1"
+### trace-error-return: an error a procedure returns: the command of the trace begins the chain
+proc pr {args} { return -code error -errorcode {X Y} boom }
+trace add variable e write pr
+list [catch {set e 1} m o] $m [dict get $o -errorcode] $::errorInfo
+>>> 1 {can't set "e": boom} {TCL WRITE VARNAME} {boom
+>>>     while executing
+>>> "pr e {} write"
+>>>     (write trace on "e")
+>>>     invoked from within
+>>> "set e 1"}
+### trace-error-no-command: a trace of a command there is not
+trace add variable f write nosuchcmd
+list [catch {set f 1} m o] $m [dict get $o -errorcode] $::errorInfo
+>>> 1 {can't set "f": invalid command name "nosuchcmd"} {TCL WRITE VARNAME} {invalid command name "nosuchcmd"
+>>>     while executing
+>>> "nosuchcmd f {} write"
+>>>     (write trace on "f")
+>>>     invoked from within
+>>> "set f 1"}
+### trace-error-in-proc: the chain goes on through the procedure that wrote
+trace add variable f write nosuchcmd
+proc pp {} {
+    global f
+    set f 2
+}
+catch {pp}
+set ::errorInfo
+>>> invalid command name "nosuchcmd"
+>>>     while executing
+>>> "nosuchcmd f {} write"
+>>>     (write trace on "f")
+>>>     invoked from within
+>>> "set f 2"
+>>>     (procedure "pp" line 3)
+>>>     invoked from within
+>>> "pp"
+### trace-error-stops: an error stops the traces after it
+proc t {args} { puts "t $args" }
+proc bad {args} { error boom }
+trace add variable n write {t C}
+trace add variable n write bad
+list [catch {set n 1} m] $m
+>>> 1 {can't set "n": boom}
+### trace-error-incr: incr whose trace fails: the value incr wrote stays
+proc bad {args} { error bad }
+set e 5
+trace add variable e write bad
+catch {incr e} m
+list $m $e
+>>> {can't set "e": bad} 6
+### trace-break: a trace that ends with break is an error of its value, its chain beginning with it
+proc br {args} { return -code break }
+trace add variable a write br
+list [catch {set a 1} m o] $m [dict get $o -errorcode] $::errorInfo
+>>> 1 {can't set "a": } {TCL WRITE VARNAME} {
+>>>     (write trace on "a")
+>>>     invoked from within
+>>> "set a 1"}
+### trace-break-command: break called with the words of a trace is its error
+trace add variable a write break
+list [catch {set a 1} m] $m
+>>> 1 {can't set "a": wrong # args: should be "break"}
+### trace-continue-return: continue and a return of another code are errors of the trace
+trace add variable b write {return -code continue}
+trace add variable c write {return -code 7}
+list [catch {set b 1} m] $m [catch {set c 1} m] $m
+>>> 1 {can't set "b": write} 1 {can't set "c": write}
+### trace-not-again: the writes of a trace of a variable run none of its traces
+proc rec {n1 n2 op} { puts "rec $n1"; set ::r [expr {$::r + 1}] }
+trace add variable r write rec
+set r 1
+set r
+>>> 2
+---
+rec r
+### trace-not-again-loop: two variables whose traces write each other run each once
+proc tx {args} { puts tx; set ::y 1 }
+proc ty {args} { puts ty; set ::x 1 }
+trace add variable x write tx
+trace add variable y write ty
+list [set x 0] $x $y
+>>> 1 1 1
+---
+tx
+ty
+### trace-other-variable: a trace that writes another variable runs the traces of that one
+proc setbb {args} { set ::bb 7 }
+proc t {args} { puts "t $args" }
+trace add variable aa write setbb
+trace add variable bb write t
+set aa 1
+set bb
+>>> 7
+---
+t ::bb {} write
+### trace-added-meanwhile: a trace added while the traces of a write run does not run for that write
+proc t {args} { puts "t $args" }
+proc add2 {args} { puts add2; trace add variable ::q write t }
+trace add variable q write add2
+set q 1
+puts [trace info variable q]
+set q 2
+>>> 2
+---
+add2
+{write t} {write add2}
+t q {} write
+add2
+### trace-removed-meanwhile: a trace taken away by one before it does not run
+proc rm1 {args} { puts rm1; trace remove variable ::rr write rm2 }
+proc rm2 {args} { puts rm2 }
+trace add variable rr write rm2
+trace add variable rr write rm1
+set rr 1
+trace info variable rr
+>>> {write rm1}
+---
+rm1
+### trace-unset-meanwhile: a trace that unsets the variable takes the traces after it away
+proc t {args} { puts "t $args" }
+proc kill {args} { puts kill; unset ::k }
+trace add variable k write kill
+trace add variable k write t
+list [set k 1] [info exists k] [trace info variable k]
+>>> {} 0 {}
+---
+t k {} write
+kill
+### trace-unset-in-write: an unset in a write trace of the variable runs its traces of unset, before the write trace goes on
+proc w {args} {puts "w $args"; unset ::x; puts "w done [info exists ::x]"; set ::x 9}
+proc u {args} {puts "u $args [info exists ::x]"}
+set x 0
+trace add variable x unset u
+trace add variable x write w
+set x 1
+list [info exists x] $x [trace info variable x]
+>>> 1 9 {}
+---
+w x {} write
+u ::x {} unset 0
+w done 0
+### trace-unset-in-write-both: and a trace of write and unset gets the unset too, the newest first
+proc w2 {args} {puts "w2 $args"; unset ::y}
+proc u2 {args} {puts "u2 $args"}
+set y 0
+trace add variable y {write unset} w2
+trace add variable y unset u2
+set y 1
+info exists y
+>>> 0
+---
+w2 y {} write
+u2 ::y {} unset
+w2 ::y {} unset
+### trace-names: name1 is the name the command wrote, a local that stands for the global one too
+proc t {args} { puts "t $args" }
+set x 0
+trace add variable x write t
+proc p {} { global x; set x 5; set ::x 6 }
+proc q {} { upvar #0 x y; set y 7 }
+p
+q
+>>> 7
+---
+t x {} write
+t ::x {} write
+t y {} write
+### trace-level: the command of a trace runs one level above the frame that wrote, which upvar 1 reaches
+proc show {n1 n2 op} { upvar 1 $n1 v; puts "$n1=$v level [info level]" }
+trace add variable sh write show
+set sh 1
+proc ps {} { global sh; set sh 2 }
+ps
+proc ps2 {} { set ::sh 3 }
+ps2
+>>> 3
+---
+sh=1 level 1
+sh=2 level 2
+::sh=3 level 2
+### trace-eval-uplevel: writes by eval, uplevel and their lists run the traces
+proc t {args} { puts "t $args" }
+trace add variable tg write t
+eval [list set tg 4]
+proc pv {} { uplevel #0 {set tg 5} }
+pv
+proc pw {} { uplevel #0 [list set tg 6] }
+pw
+set tg
+>>> 6
+---
+t tg {} write
+t tg {} write
+t tg {} write
+### trace-foreach: foreach writes its variables one after another, each with its traces
+proc t {n1 n2 op} { upvar 1 $n1 v; puts "t $n1 $v" }
+trace add variable fa write t
+trace add variable fb write t
+foreach {fa fb} {1 2 3 4} {}
+---
+t fa 1
+t fb 2
+t fa 3
+t fb 4
+### trace-catch-var: catch writes its variable, with its traces
+proc t {args} { puts "t $args" }
+trace add variable cr write t
+catch {error oops} cr
+set cr
+>>> oops
+---
+t cr {} write
+### trace-scan: the result of scan is its count, whatever the traces write
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+trace add variable sc write upper
+list [scan "abc 5" "%s %d" sc n] $sc $n
+>>> 2 ABC 5
+### trace-lassign: lassign writes its variables, with their traces, and gives what is left
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+trace add variable la write upper
+list [lassign {a b c} la lb] $la $lb
+>>> c A b
+### trace-pause: a trace may pause, as the script that wrote waits
+proc tw {args} { after 10; puts later }
+trace add variable x write tw
+set x 1
+puts after
+---
+later
+after
+### trace-in-trace-proc-write: a write in the procedure of a trace runs the traces of that variable after it
+proc t {args} { puts "t $args" }
+proc tw {args} { set ::other 1; puts done }
+trace add variable other write t
+trace add variable x write tw
+set x 1
+>>> 1
+---
+t ::other {} write
+done
+### trace-upvar-traced: upvar does not make a variable with traces stand for another
+proc t {args} {}
+trace add variable tg write t
+list [catch {upvar 0 other tg} m o] $m [dict get $o -errorcode]
+>>> 1 {variable "tg" has traces: can't use for upvar} {TCL UPVAR TRACED}
+### trace-upvar-local: a local that upvar makes stand for a variable with traces runs them
+proc t {args} { puts "t $args" }
+trace add variable tg write t
+proc pu {} { upvar #0 tg loc; set loc 3 }
+pu
+>>> 3
+---
+t loc {} write
+### trace-proc-global: trace in a procedure of a local that global made stand for the global variable
+proc t {args} { puts "t $args" }
+set ::g 0
+proc q {} { global g; trace add variable g write t; set g 1; trace info variable g }
+puts [q]
+puts [trace info variable ::g]
+---
+t g {} write
+{write t}
+{write t}
+### trace-proc-colons: ::name in a procedure is the global variable
+proc t {args} { puts "t $args" }
+proc q {} { trace add variable ::h write t; set ::h 1 }
+q
+set h 2
+>>> 2
+---
+t ::h {} write
+t h {} write
+### trace-wrong-args: the words of trace, as Tcl counts them
+proc f {args} { trace {*}$args }
+list [catch {f} m] $m [catch {f add} m] $m [catch {f remove} m] $m [catch {f info} m] $m
+>>> 1 {wrong # args: should be "trace option ?arg ...?"} 1 {wrong # args: should be "trace add type ?arg ...?"} 1 {wrong # args: should be "trace remove type ?arg ...?"} 1 {wrong # args: should be "trace info type name"}
+### trace-wrong-args-variable: the words of trace of a variable
+list [catch {trace add variable x write} m o] $m [dict get $o -errorcode] [catch {trace remove variable x} m] $m [catch {trace info variable} m] $m [catch {trace info variable a b} m] $m
+>>> 1 {wrong # args: should be "trace add variable name opList command"} {TCL WRONGARGS} 1 {wrong # args: should be "trace remove variable name opList command"} 1 {wrong # args: should be "trace info variable name"} 1 {wrong # args: should be "trace info variable name"}
+### trace-wrong-args-written [dgx]: trace with no words is counted when the module is built
+catch {trace} m
+!!c 1: wrong # args: should be "trace option ?arg ...?"
+### trace-bad-option: an option trace has not
+list [catch {trace foo x} m o] $m [dict get $o -errorcode]
+>>> 1 {bad option "foo": must be add, info, remove, variable, vdelete, or vinfo} {TCL LOOKUP INDEX option foo}
+### trace-ambiguous-option: an option that begins several, and the empty one
+list [catch {trace v x} m o] $m [dict get $o -errorcode] [catch {trace "" x} m] $m
+>>> 1 {ambiguous option "v": must be add, info, remove, variable, vdelete, or vinfo} {TCL LOOKUP INDEX option v} 1 {ambiguous option "": must be add, info, remove, variable, vdelete, or vinfo}
+### trace-option-prefix: an option and a type may be written as the beginnings of their names
+proc t {args} { puts "t $args" }
+trace a v x write t
+trace r var x write t
+trace a variable x write t
+list [trace i v x] [set x 1]
+>>> {{write t}} 1
+---
+t x {} write
+### trace-bad-type: a type trace has not
+list [catch {trace add foo x write t} m o] $m [dict get $o -errorcode] [catch {trace info foo x} m] $m [catch {trace add "" x write t} m] $m
+>>> 1 {bad option "foo": must be execution, command, or variable} {TCL LOOKUP INDEX option foo} 1 {bad option "foo": must be execution, command, or variable} 1 {ambiguous option "": must be execution, command, or variable}
+### trace-commands [dgx]: traces of commands and of their execution are not supported
+list [catch {trace add command x rename t} m] $m [catch {trace add execution x enter t} m] $m [catch {trace info command x} m] $m [catch {trace remove e x enter t} m] $m
+>>> 1 {traces of commands are not supported} 1 {traces of commands are not supported} 1 {traces of commands are not supported} 1 {traces of commands are not supported}
+### trace-old-forms [dgx]: trace variable, vdelete and vinfo are not supported
+list [catch {trace variable x w t} m] $m [catch {trace vdelete x w t} m] $m [catch {trace vinfo x} m] $m
+>>> 1 {trace variable is not supported: trace add variable is} 1 {trace vdelete is not supported: trace remove variable is} 1 {trace vinfo is not supported: trace info variable is}
+### trace-bad-operation: an operation trace has not, written exactly
+list [catch {trace add variable x bogus t} m o] $m [dict get $o -errorcode] [catch {trace add variable x {write w} t} m] $m [catch {trace remove variable x W t} m] $m
+>>> 1 {bad operation "bogus": must be array, read, unset, or write} {TCL LOOKUP INDEX operation bogus} 1 {bad operation "w": must be array, read, unset, or write} 1 {bad operation "W": must be array, read, unset, or write}
+### trace-no-operations: a list of no operations
+list [catch {trace add variable x {} t} m o] $m [dict get $o -errorcode] [catch {trace remove variable x {} t} m] $m
+>>> 1 {bad operation list "": must be one or more of array, read, unset, or write} {TCL OPERATION TRACE NOOPS} 1 {bad operation list "": must be one or more of array, read, unset, or write}
+### trace-operations-no-list: operations that are no list
+list [catch {trace add variable x "write \{" t} m o] $m [dict get $o -errorcode]
+>>> 1 {unmatched open brace in list} {TCL VALUE LIST BRACE}
+### trace-array: array is taken, and never comes
+proc t {args} { puts "t $args" }
+trace add variable w array t
+trace add variable w {write array} t
+set w 5
+trace info variable w
+>>> {{array write} t} {array t}
+---
+t w {} write
+### trace-read [dgx]: traces of reads are not supported
+list [catch {trace add variable x read t} m] $m [catch {trace add variable x {write read} t} m] $m [info exists x]
+>>> 1 {read traces are not supported} 1 {read traces are not supported} 0
+### trace-local [dgx]: a local variable of a procedure is not traced
+proc p {} { set loc 1; trace add variable loc write t }
+proc q {} { trace info variable nosuch }
+list [catch {p} m] $m [catch {q} m] $m
+>>> 1 {can't trace "loc": traces of local variables are not supported} 1 {can't trace "nosuch": traces of local variables are not supported}
+### trace-local-upvar [dgx]: a local that upvar makes stand for a local of another procedure is local too
+proc p {} { set v 1; q }
+proc q {} { upvar 1 v w; trace add variable w write t }
+list [catch {p} m] $m
+>>> 1 {can't trace "w": traces of local variables are not supported}
+### trace-field [dgx]: a field is not traced, nor a variable that stands for a field
+struct point {x y}
+set p [point 1 2]
+proc q {} { upvar #0 p(x) px; trace add variable px write t }
+list [catch {trace add variable p(x) write t} m] $m [catch {q} m] $m
+>>> 1 {can't trace "p(x)": traces of fields are not supported} 1 {can't trace "px": traces of fields are not supported}
+### trace-namespace [dgx]: a name with a namespace
+list [catch {trace add variable a::b write t} m] $m
+>>> 1 {namespaces are not supported}
+### trace-struct-field [dgx]: a write of a field of a structure gives its name as name2, and set the field after the traces
+proc t {args} { puts "t $args" }
+proc ten {n1 n2 op} { upvar 1 $n1 v; if {$n2 ne ""} { set v($n2) [expr {$v($n2) * 10}] } }
+struct point {x y}
+set p [point 1 2]
+trace add variable p write t
+set p(x) 5
+incr p(y)
+trace add variable p write ten
+list [set p(x) 3] $p
+>>> 30 {x 30 y 3}
+---
+t p x write
+t p y write
+t p x write
+### trace-struct-field-link [dgx]: a local that stands for a field writes the variable, its name with no field
+proc t {args} { puts "t $args" }
+struct point {x y}
+set p [point 1 2]
+trace add variable p write t
+proc q {} { upvar #0 p(x) px; set px 4 }
+q
+set p(x)
+>>> 4
+---
+t px {} write
+### trace-after-command [dgx]: the traces of a command that writes several variables run when it has ended, so each sees all written
+proc la {n1 n2 op} { puts "$n1 [info exists ::lb]" }
+trace add variable la write la
+lassign {1 2} la lb
+---
+la 1
+### trace-after-scan [dgx]: scan writes all its variables before their traces run
+proc show {n1 n2 op} { puts "$n1 $::b" }
+set b 0
+trace add variable a write show
+scan "1 2" "%d %d" a b
+>>> 2
+---
+a 2
+### trace-command-fails [dgx]: a command that fails after it wrote runs no traces, where Tcl ran those of the writes before
+proc t {args} { puts "t $args" }
+trace add variable a write t
+set b 1
+list [catch {lassign {1 2} a b(x)} m] $m $a
+>>> 1 {can't set "b(x)": variable isn't array} 1
+### trace-one-command [dgx]: the command of a trace is a list run as one command, where Tcl runs it as a script
+trace add variable x write {puts a;}
+trace add variable y write "puts \{"
+list [catch {set x 1} m] $m [catch {set y 1} m] $m
+>>> 1 {can't set "x": wrong # args: should be "puts ?-nonewline? ?channelId? string"} 1 {can't set "y": unmatched open brace in list}
+### trace-c-command [dgx]: a command in C that writes a variable it is given runs its traces when it has ended, its result as it gave it
+proc upper {n1 n2 op} { upvar 1 $n1 v; set v [string toupper $v] }
+trace add variable g write upper
+list [poke g abc] $g
+>>> abc ABC
+### trace-c-command-void [dgx]: and one whose result is not used
+proc t {args} { puts "t $args" }
+trace add variable g write t
+poke g 1
+poke g 2
+puts after
+---
+t g {} write
+t g {} write
+after
+### trace-c-command-proc [dgx]: a command in C in a procedure writes the variable a local stands for
+proc t {args} { puts "t $args" }
+trace add variable g write t
+proc p {} { global g; poke g 3; return $g }
+p
+>>> 3
+---
+t g {} write
+### trace-c-memory [dgx]: a variable in the memory of the program runs the traces of the writes of scripts
+proc t {args} { puts "t $args" }
+trace add variable dev write t
+set dev(i8) 5
+dict set dev u8 7
+list $dev(i8) $dev(u8)
+>>> 5 7
+---
+t dev i8 write
+t dev {} write
+### trace-c-kept [dgx]: a command in C that writes a variable it keeps, in a procedure, runs its traces after it
+proc t {args} { puts "t $args" }
+set n 1
+trace add variable n write t
+watch n
+proc p {} { bump }
+list [p] $n
+>>> 2 2
+---
+t n {} write
+### trace-after-script [dgx]: the script of after runs the traces of its writes in its own context
+proc t {args} { puts "t $args" }
+trace add variable x write t
+after 10 {set ::x 1; puts done}
+>>> after#0
+---
+t ::x {} write
+done

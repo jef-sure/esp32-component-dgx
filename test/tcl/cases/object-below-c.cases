@@ -1,0 +1,429 @@
+### below-c-at-once [dgx]: a class below a class in C with no constructor of its own makes the object in C by the constructor in C, with the words of new and create
+oo::class create sensor_link {
+    superclass link
+}
+set c [sensor_link new -host broker.local]
+sensor_link create s -port 99
+list [$c host] [s host] [string match sensor_link#* $c] [links]
+>>> broker.local:1883 localhost:99 1 {2 0}
+### below-c-next [dgx]: a constructor of its own makes the object in C by next, with the words it gives
+oo::class create sensor_link {
+    superclass link
+    variable count
+    constructor {args} {set count 0; next {*}$args}
+    method count {} {return $count}
+}
+set c [sensor_link new -host broker.local -port 1]
+list [$c host] [$c count] [links]
+>>> broker.local:1 0 {1 0}
+### below-c-next-literal [dgx]: next of words written as they are, laid out by the description of the constructor
+oo::class create sensor_link {
+    superclass link
+    constructor {} {next -port 7}
+}
+[sensor_link new] host
+>>> localhost:7
+### below-c-option-order [dgx]: the options of new, of next in a constructor, of my and of next in a method in any order
+oo::class create scaled {
+    superclass meter
+    constructor {} {next -scale 2 -unit kg}
+    method w {} {list [my weigh -plus 1 -times 2 3] [my weigh 3 -plus 1] [my unit -upper]}
+    method weigh {args} {list mine [next -plus 1 {*}$args]}
+}
+oo::class create plain {
+    superclass meter
+}
+set s [scaled new]
+set t [plain new -scale 3 -unit g]
+plain create u -options -scale 4 -unit t
+list [$s w] [$s weigh -times 2 3] [$t weigh -plus 1 -times 2 3] [$t unit] [u weigh 1] [u unit]
+>>> {{mine 13} {mine 7} KG} {mine 13} 19 g 4 t
+### below-c-methods [dgx]: the methods in C are those of the objects, by the name of the object, a value, my, and next of a method of its own
+oo::class create sensor_link {
+    superclass link
+    method publish {topic text} {next $topic "[self]: $text"}
+    method send {text} {my publish out $text}
+}
+sensor_link create s
+set n s
+s publish a 1
+$n send 2
+list [s sent] [$n sent]
+>>> {a=s: 1;out=s: 2;} {a=s: 1;out=s: 2;}
+### below-c-my [dgx]: my of a method in C, which no class of the family defines
+oo::class create sensor_link {
+    superclass link
+    method send {text} {my publish out $text}
+    method sendall {args} {my publish {*}$args}
+}
+set c [sensor_link new]
+$c send 1
+$c sendall t 2
+$c sent
+>>> out=1;t=2;
+### below-c-my-place [dgx]: my of a method a class below defines in place of the one in C: each object its own
+oo::class create base_link {
+    superclass link
+    method send {text} {my publish out $text}
+}
+oo::class create loud_link {
+    superclass base_link
+    method publish {topic text} {next $topic [string toupper $text]}
+}
+set a [base_link new]
+set b [loud_link new]
+$a send hi
+$b send hi
+list [$a sent] [$b sent]
+>>> {out=hi;} {out=HI;}
+### below-c-variables [dgx]: the object holds the variables of its class beside its object in C
+oo::class create sensor_link {
+    superclass link
+    variable count topics
+    constructor {args} {set count 0; set topics {}; next {*}$args}
+    method note {t} {incr count; lappend topics $t; list $count $topics}
+}
+set c [sensor_link new]
+$c note a
+$c note b
+>>> 2 {a b}
+### below-c-destroy [dgx]: destroy runs the destructor, then the type lets the object in C go
+oo::class create sensor_link {
+    superclass link
+    destructor {puts "gone [self] [links]"}
+}
+set c [sensor_link new]
+$c destroy
+list [links] [catch {$c host} m] $m
+>>> {1 1} 1 {invalid command name "sensor_link#1"}
+---
+gone sensor_link#1 1 0
+### below-c-unknown [dgx]: a method neither the class nor the class in C has, by the name of the object when it runs
+oo::class create sensor_link {
+    superclass link
+    method extra {} {}
+    method Hidden {} {}
+}
+set c [sensor_link new]
+list [catch {$c bogus} m] $m
+>>> 1 {unknown method "bogus": must be destroy, extra, host, publish or sent}
+### below-c-unknown-build [dgx]: and by a name written as it is, when the module is built
+oo::class create sensor_link {
+    superclass link
+}
+sensor_link create s
+s bogus
+!!c 5: unknown method "bogus": must be destroy, host, publish or sent
+### below-c-words-build [dgx]: the words of a method in C by a name written as it is, checked by its description
+oo::class create sensor_link {
+    superclass link
+}
+sensor_link create s
+s publish a
+!!c 5: wrong # args: should be "s publish topic text"
+### below-c-my-words [dgx]: those of my of one
+oo::class create sensor_link {
+    superclass link
+    method send {} {my publish a}
+}
+!!c 3: wrong # args: should be "my publish topic text"
+### below-c-next-words [dgx]: those of next of one
+oo::class create sensor_link {
+    superclass link
+    method publish {topic text} {next $topic}
+}
+!!c 3: wrong # args: should be "next topic text"
+### below-c-next-expand-words [dgx]: and when the call runs, words from {*}
+oo::class create sensor_link {
+    superclass link
+    method publish {args} {next {*}$args}
+    method send {args} {my publish {*}$args}
+}
+set c [sensor_link new]
+list [catch {$c publish a} m] $m [catch {$c send a} m] $m
+>>> 1 {wrong # args: should be "next topic text"} 1 {wrong # args: should be "next topic text"}
+### below-c-my-expand-words [dgx]: of my of a method in C no class defines
+oo::class create sensor_link {
+    superclass link
+    method send {args} {my publish {*}$args}
+}
+set c [sensor_link new]
+list [catch {$c send a} m] $m
+>>> 1 {wrong # args: should be "my publish topic text"}
+### below-c-constructor-words [dgx]: the words of new of a class with no constructor of its own, as TclOO tells them
+oo::class create sensor_link {
+    superclass link
+}
+set p -bogus
+list [catch {sensor_link new $p 1} m] $m [catch {sensor_link create s extra} m] $m [links]
+>>> 1 {bad option "-bogus": must be -host or -port} 1 {wrong # args: should be "sensor_link create name ?-host value? ?-port value?"} {0 0}
+### below-c-constructor-next-words [dgx]: and of next in a constructor
+oo::class create sensor_link {
+    superclass link
+    constructor {args} {next {*}$args}
+}
+list [catch {sensor_link new extra} m] $m
+>>> 1 {wrong # args: should be "next ?-host value? ?-port value?"}
+### below-c-constructor-fails [dgx]: a constructor in C that fails makes no object, and the name stays free
+oo::class create sensor_link {
+    superclass link
+    constructor {args} {next {*}$args}
+}
+oo::class create plain_link {
+    superclass link
+}
+list [catch {sensor_link create s -host down} m] $m [catch {plain_link create t -host down} m] $m [catch {s host} m] $m [catch {t host} m] $m [links]
+>>> 1 {no broker at down} 1 {no broker at down} 1 {invalid command name "s"} 1 {invalid command name "t"} {0 0}
+### below-c-at-once-waits [dgx]: the constructor in C called at once may wait, as when its class is called, and as by next
+oo::class create plain_link {
+    superclass link
+}
+oo::class create sensor_link {
+    superclass link
+    constructor {} {next -host slow}
+}
+link create a -host slow
+plain_link create b -host slow
+set c [plain_link new -host slow]
+sensor_link create d
+list [a host] [b host] [$c host] [d host] [links]
+>>> slow:1883 slow:1883 slow:1883 slow:1883 {4 0}
+### below-c-at-once-waits-destroyed [dgx]: an object destroyed while its constructor in C waits: the object in C goes, as the object is gone
+oo::class create plain_link {
+    superclass link
+}
+after 5 {catch {b destroy}}
+list [catch {plain_link create b -host slow} m] $m [catch {b host} m] $m [links]
+>>> 1 {object deleted in constructor} 1 {invalid command name "b"} {1 1}
+### below-c-at-once-waits-error [dgx]: a constructor in C that waits, then fails, makes no object, and the name stays free
+oo::class create plain_link {
+    superclass link
+}
+list [catch {plain_link create b -host slowdown} m] $m [catch {b host} m] $m [links] [[plain_link create b] host]
+>>> 1 {no broker at slowdown} 1 {invalid command name "b"} {0 0} localhost:1883
+### below-c-at-once-traced [dgx]: a constructor in C called at once that writes a variable with a trace: the trace runs, and the object is made
+proc noted {args} {lappend ::log noted}
+set log {}
+trace add variable seen write noted
+oo::class create my_probe {superclass probe}
+my_probe create p seen
+list [catch {p destroy} m] $m $log $seen
+>>> 0 {} noted 1
+### below-c-at-once-jump [dgx]: one that jumps: the procedure jumped to runs in place of the one that called it, and the object goes
+proc b {} {return "b runs"}
+proc make {} {my_probe create p ::seen b; return "make goes on"}
+oo::class create my_probe {superclass probe}
+list [make] $seen [catch {p destroy} m] $m
+>>> {b runs} 1 1 {invalid command name "p"}
+### below-c-no-next [dgx]: a constructor that ends without next makes no object, as one destroyed in it
+oo::class create sensor_link {
+    superclass link
+    constructor {} {set made no}
+}
+list [catch {sensor_link create s} m] $m [catch {s host} m] $m [links]
+>>> 1 {class "sensor_link" made no link in C: its constructor makes one by next} 1 {invalid command name "s"} {0 0}
+### below-c-next-caught [dgx]: nor one whose next failed and was caught; next gives the object
+oo::class create sensor_link {
+    superclass link
+    constructor {h} {if {$h ne "down"} {return [next -host $h]}; lappend ::caught [catch {next -host $h} e] $e}
+}
+set caught {}
+list [catch {sensor_link new down} m] $m $caught [[sensor_link new up] host]
+>>> 1 {class "sensor_link" made no link in C: its constructor makes one by next} {1 {no broker at down}} up:1883
+### below-c-before-next [dgx]: a method in C before next has no object in C to run for
+oo::class create sensor_link {
+    superclass link
+    constructor {} {my publish a b; next}
+}
+list [catch {sensor_link new} m] $m [links]
+>>> 1 {object "sensor_link#1" has no link in C yet: the constructor of its class makes one by next} {0 0}
+### below-c-word-before-next [dgx]: nor does a word of the type of the class take it then
+oo::class create sensor_link {
+    superclass link
+    constructor {} {deliver [self] a b; next}
+}
+list [catch {sensor_link new} m] $m
+>>> 1 {object "sensor_link#1" has no link in C yet: the constructor of its class makes one by next}
+### below-c-jump-next [dgx]: a jump in a constructor next calls, above which is the class in C, is the error of a jump in a constructor
+proc b {} {puts "b runs"; return b}
+oo::class create a {superclass link; constructor {} {jump b; next}}
+oo::class create k {superclass a; constructor {} {puts "next gives <[next]>"}}
+list [catch {k create o} m] $m [catch {o host} m] $m [links]
+>>> 1 {cannot jump: a jump stands in no constructor and no destructor} 1 {invalid command name "o"} {0 0}
+### below-c-next-twice [dgx]: next makes the object in C once
+oo::class create sensor_link {
+    superclass link
+    constructor {} {next; next}
+}
+list [catch {sensor_link new} m] $m [links]
+>>> 1 {object "sensor_link#1" has its link in C already} {1 1}
+### below-c-word [dgx]: a word of the type of the class in C takes the object, by its name or its reference
+oo::class create sensor_link {
+    superclass link
+    method on_message {topic payload} {}
+}
+sensor_link create s
+set c [sensor_link new]
+list [deliver s a b] [deliver $c a b]
+>>> 0 0
+### below-c-callback [dgx]: a method C calls runs as a script of its own, at the next turn, after the script that called it
+oo::class create sensor_link {
+    superclass link
+    variable count
+    constructor {args} {set count 0; next {*}$args}
+    method on_message {topic payload} {incr count; puts "$topic: $payload [info level]"}
+    method count {} {return $count}
+}
+set c [sensor_link new]
+deliver $c t/1 one
+deliver $c t/2 {two words}
+puts "called [$c count]"
+after 0 {puts [$c count]}
+list
+---
+called 0
+t/1: one 1
+t/2: two words 1
+2
+### below-c-callback-skipped [dgx]: an object whose class defines no such method skips the call, as an object of the class in C does
+oo::class create sensor_link {
+    superclass link
+}
+set a [sensor_link new]
+set b [link new]
+list [deliver $a t x] [deliver $b t x]
+>>> 0 0
+### below-c-callback-unexported [dgx]: C calls a method that is not exported, as my does
+oo::class create sensor_link {
+    superclass link
+    method on_state {state} {puts "state $state"}
+    unexport on_state
+}
+set c [sensor_link new]
+call_link $c on_state up
+list [catch {$c on_state down} m] $m
+>>> 1 {unknown method "on_state": must be destroy, host, publish or sent}
+---
+state up
+### below-c-callback-inherited [dgx]: a method of a class above it, or one defined again below
+oo::class create base_link {
+    superclass link
+    method on_state {state} {puts "base $state"}
+}
+oo::class create loud_link {
+    superclass base_link
+    method on_state {state} {puts "loud [string toupper $state]"; next $state}
+}
+call_link [base_link new] on_state up
+call_link [loud_link new] on_state down
+list
+---
+base up
+loud DOWN
+base down
+### below-c-callback-error [dgx]: an error of a method C called goes to the error function, as that of a handler of an event
+oo::class create sensor_link {
+    superclass link
+    method on_message {topic payload} {error "bad $topic"}
+}
+deliver [sensor_link new] t x
+list
+!!! bad t
+### below-c-callback-destroyed [dgx]: the object destroyed before the method runs: the call is dropped
+oo::class create sensor_link {
+    superclass link
+    method on_message {topic payload} {puts "got $topic"}
+}
+set c [sensor_link new]
+deliver $c t x
+$c destroy
+list
+### below-c-callback-words [dgx]: a method C calls takes the words of its line, defaults and args counted
+oo::class create sensor_link {
+    superclass link
+    method on_message {topic} {}
+}
+!!c 3: method "on_message" cannot take the 2 words class link calls it with: on_message topic payload
+### below-c-callback-words-fit [dgx]: words with defaults, or args, fit
+oo::class create a_link {
+    superclass link
+    method on_message {topic payload {extra x}} {puts "$topic $payload $extra"}
+}
+oo::class create b_link {
+    superclass link
+    method on_message {args} {puts $args}
+}
+deliver [a_link new] t p
+deliver [b_link new] t p
+list
+---
+t p x
+t p
+### below-c-call-refused [dgx]: a method no line callback of the class names, or other words, is refused, the error function told
+oo::class create sensor_link {
+    superclass link
+}
+call_link [sensor_link new] on_mess x
+!!! dgx_tcl_method_start() refused: class link calls no method "on_mess"
+### below-c-call-refused-words [dgx]: other words
+oo::class create sensor_link {
+    superclass link
+}
+call_link [sensor_link new] on_message x
+!!! dgx_tcl_method_start() refused: method "on_message" of class link takes 2 words, not 1
+### below-c-call-nowhere [dgx]: a pointer no object has
+call_nowhere
+!!! dgx_tcl_method_start() refused: no object of a class in C has the pointer
+### below-c-unexport [dgx]: unexport takes a method in C out of the calls by the name of the object, which my still makes
+oo::class create sensor_link {
+    superclass link
+    unexport host
+    method where {} {my host}
+}
+set c [sensor_link new -port 5]
+list [$c where] [catch {$c host} m] $m
+>>> localhost:5 1 {unknown method "host": must be destroy, publish, sent or where}
+### below-c-unexport-build [dgx]: and by a name written as it is, when the module is built
+oo::class create sensor_link {
+    superclass link
+    unexport host
+}
+sensor_link create s
+s host
+!!c 6: unknown method "host": must be destroy, publish or sent
+### below-c-tailcall-expand [dgx]: tailcall my of a method in C with {*} calls it as my does, and the method ends with its result
+oo::class create sensor_link {
+    superclass link
+    method p {args} {tailcall my publish {*}$args; return never}
+}
+[sensor_link new] p t1 x1
+>>> t1=x1;
+### below-c-tailcall-place [dgx]: tailcall my of a name a class below defines again over a method in C reaches either, its words one by one or with {*}
+oo::class create sensor_link {
+    superclass link
+    method p {t x} {tailcall my publish $t $x}
+    method q {args} {tailcall my publish {*}$args}
+}
+oo::class create loud_link {
+    superclass sensor_link
+    method publish {t x} {return "loud $t $x"}
+}
+list [[sensor_link new] p t1 x1] [[loud_link new] p t2 x2] [[sensor_link new] q t3 x3] [[loud_link new] q t4 x4]
+>>> {t1=x1;} {loud t2 x2} {t3=x3;} {loud t4 x4}
+### below-c-made-text [dgx]: next of the constructor and of a method in C, my of one and self next, in texts compiled while the scripts run
+oo::class create sensor_link {
+    superclass link
+    constructor {args} {set s "next $args"; eval $s}
+    method publish {t x} {set s "next $t $x"; list [eval $s] [eval "self next"]}
+    method where {} {set s {my host}; eval $s}
+}
+set o [sensor_link new -host broker]
+list [$o publish a b] [$o where]
+>>> {{a=b;} {::link publish}} broker:1883
+### below-c-made-words [dgx]: their words laid out by the descriptions when they run
+oo::class create sensor_link {
+    superclass link
+    method publish {t x} {set s "next $t"; eval $s}
+}
+[sensor_link new] publish a b
+!!! wrong # args: should be "next topic text"

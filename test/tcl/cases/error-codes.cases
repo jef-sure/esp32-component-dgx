@@ -1,0 +1,405 @@
+# The codes of errors, -errorcode, as Tcl 8.6 gives them: of the commands, of variables with no value, and of
+# the errors the compiler on the chip finds in a text before it runs, which Tcl finds when it runs.
+### lset-code-range: lset of a place out of range
+set l {a b}
+set r [catch {lset l 5 x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSET BADINDEX} {list index out of range}
+### lset-code-nested: lset of a place out of range in a list inside
+set l {a {b c}}
+set r [catch {lset l 1 3 x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSET BADINDEX} {list index out of range}
+### lset-code-proc: the same in a procedure
+proc f {} { set l {a}; lset l -1 x }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSET BADINDEX} {list index out of range}
+### lrepeat-code-negative: lrepeat of a negative count
+set r [catch {lrepeat -1 a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LREPEAT NEGARG} {bad count "-1": must be integer >= 0}
+### lsort-code-stride-size: a list that is no multiple of the stride
+set r [catch {lsort -stride 2 {a b c}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSORT BADSTRIDE} {list size must be a multiple of the stride length}
+### lsort-code-stride-small: a stride below 2
+set r [catch {lsort -stride 1 {a b}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSORT BADSTRIDE} {stride length must be at least 2}
+### lsort-code-stride-index: an index outside the group of the stride
+set r [catch {lsort -stride 2 -index 2 {a b}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSORT BADINDEX} {when used with "-stride", the leading "-index" value must be within the group}
+### lsort-code-sublist: a sublist without the element of -index
+set r [catch {lsort -index 1 {{a b} {c}}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSORT INDEXFAILED} {element 1 missing from sublist "c"}
+### lsearch-code-sublist: the same of lsearch
+set r [catch {lsearch -index 1 {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSORT INDEXFAILED} {element 1 missing from sublist "a"}
+### lsort-code-index-outside: an index that selects from no list
+set r [catch {lsort -index end+1 {{a}}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INDEXOUTOFRANGE} {index "end+1" cannot select an element from any list}
+### lsort-code-nan: a NaN sorted as a number
+set r [catch {lsort -real {nan 1}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DOUBLE NAN} {floating point value is Not a Number}
+### lsort-code-option: an option lsort does not have
+set r [catch {lsort -foo {a}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -ascii, -command, -decreasing, -dictionary, -increasing, -index, -indices, -integer, -nocase, -real, -stride, or -unique}
+### lsort-code-ambiguous: an option that begins several
+set r [catch {lsort -in {a}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -in} {ambiguous option "-in": must be -ascii, -command, -decreasing, -dictionary, -increasing, -index, -indices, -integer, -nocase, -real, -stride, or -unique}
+### lsearch-code-option: an option lsearch does not have
+set r [catch {lsearch -foo {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices}
+### lsort-code-missing-index: -index with no value
+set r [catch {lsort -index {{a}}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL ARGUMENT MISSING} {"-index" option must be followed by list index}
+### lsort-code-missing-stride: -stride with no value
+set r [catch {lsort -stride {a}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL ARGUMENT MISSING} {"-stride" option must be followed by stride length}
+### lsort-code-missing-command: -command with no value
+set r [catch {lsort -command {a}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL ARGUMENT MISSING} {"-command" option must be followed by comparison command}
+### lsearch-code-missing-start: -start with no value
+set r [catch {lsearch -start {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL ARGUMENT MISSING} {missing starting index}
+### lsearch-code-missing-index: -index of lsearch with no value
+set r [catch {lsearch -index {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL ARGUMENT MISSING} {"-index" option must be followed by list index}
+### lsearch-code-bisect-all: -bisect with -all
+set r [catch {lsearch -bisect -all {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSEARCH BAD_OPTION_MIX} {-bisect is not compatible with -all or -not}
+### lsearch-code-subindices: -subindices without -index
+set r [catch {lsearch -subindices {a} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LSEARCH BAD_OPTION_MIX} {-subindices cannot be used without -index option}
+### string-code-compare-option: an option string compare does not have
+set r [catch {string compare -foo a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -nocase or -length}
+### string-code-equal-option: an option string equal does not have
+set r [catch {string equal -bar a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -bar} {bad option "-bar": must be -nocase or -length}
+### string-code-match-option: an option string match does not have
+set r [catch {string match -x a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -x} {bad option "-x": must be -nocase}
+### string-code-map-option: an option string map does not have
+set r [catch {string map -foo {a b} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -nocase}
+### string-code-map-unbalanced: a map of an odd count
+set r [catch {string map {a} abc} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION MAP UNBALANCED} {char map list unbalanced}
+### string-code-is-class: a class string is does not have
+set r [catch {string is foo a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX class foo} {bad class "foo": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit}
+### string-code-is-ambiguous: a class that begins several
+set r [catch {string is a a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX class a} {ambiguous class "a": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit}
+### string-code-is-option: an option string is does not have
+set r [catch {string is integer -foo a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -strict or -failindex}
+### string-code-repeat: a count of string repeat that is no integer
+set r [catch {string repeat a x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INTEGER} {expected integer but got "x"}
+### string-code-length: a length of string compare that is no integer
+set r [catch {string compare -length 1.5 a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INTEGER} {expected integer but got "1.5"}
+### format-code-badtype: a conversion format does not have
+set r [catch {format %q 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT BADTYPE} {bad field specifier "q"}
+### format-code-not-enough: fewer words than conversions
+set r [catch {format %s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT FIELDVARMISMATCH} {not enough arguments for all format specifiers}
+### format-code-incomplete: a format that ends inside a conversion
+set r [catch {format %l 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT INCOMPLETE} {format string ended in middle of field specifier}
+### format-code-index-range: an argument by number past the words
+set r [catch {format {%2$s} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT INDEXRANGE} {"%n$" argument index out of range}
+### format-code-mixed: conversions by number and in turn
+set r [catch {format {%1$s %s} a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT MIXEDSPECTYPES} {cannot mix "%" and "%n$" conversion specifiers}
+### format-code-char: a character code that is no integer
+set r [catch {format %c x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INTEGER} {expected integer but got "x"}
+### format-code-width: a width that is no integer
+set r [catch {format %*d x 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INTEGER} {expected integer but got "x"}
+### format-code-integer: an integer of %d that is none
+set r [catch {format %d x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE NUMBER} {expected integer but got "x"}
+### scan-code-badtype: a conversion scan does not have
+set r [catch {scan a %q} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT BADTYPE} {bad scan conversion character "q"}
+### scan-code-bracket: a set of characters left open
+set r [catch {scan a {%[a}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT BRACKET} {unmatched [ in format string}
+### scan-code-width: a width of %c
+set r [catch {scan a %5c} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT BADWIDTH} {field width may not be specified in %c conversion}
+### scan-code-unassigned: a variable no conversion fills
+set r [catch {scan a %d x y} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT UNASSIGNED} {variable is not assigned by any conversion specifiers}
+### scan-code-fields: more conversions than variables
+set r [catch {scan a %d%d x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT FIELDVARMISMATCH} {different numbers of variable names and field specifiers}
+### scan-code-poly: a variable two conversions by number fill
+set r [catch {scan a {%1$d %1$d} x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT POLYASSIGNED} {variable is assigned by multiple "%n$" conversion specifiers}
+### scan-code-mixed: conversions by number and in turn
+set r [catch {scan a {%1$d %d} x y} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT MIXEDSPECTYPES} {cannot mix "%" and "%n$" conversion specifiers}
+### scan-code-index-range: a conversion by number past the variables
+set r [catch {scan a {%2$d} x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT INDEXRANGE} {"%n$" argument index out of range}
+### dict-code-incr-new: an increment that is no integer, for a key not there
+set d {}
+set r [catch {dict incr d a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE NUMBER} {expected integer but got "b"}
+### dict-code-incr-key: the same for a key there
+set d {a 1}
+set r [catch {dict incr d a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE INTEGER} {expected integer but got "b"}
+### expr-code-max: max of a string
+set r [catch {expr {max("a", 1)}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 NONE {expected floating-point number but got "a"}
+### expr-code-min-nan: min of a NaN
+set n nan
+set r [catch {expr {min(1, $n)}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 NONE {floating point value is Not a Number}
+### var-code-local: a local the procedure compiles, with no value
+proc f {} { set x 1; unset x; set x }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL READ VARNAME} {can't read "x": no such variable}
+### var-code-local-unset: unset of a local with no value
+proc f {} { unset y }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL UNSET VARNAME} {can't unset "y": no such variable}
+### var-code-global-link: a global variable with no value, linked by global
+proc f {} { global g; set g }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL READ VARNAME} {can't read "g": no such variable}
+### var-code-upvar-link: a variable with no value, linked by upvar
+proc f {} { upvar 1 nn v; set v }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL READ VARNAME} {can't read "v": no such variable}
+### var-code-global-level: a global variable with no value at the global level
+set r [catch {set nothere} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP VARNAME nothere} {can't read "nothere": no such variable}
+### var-code-dynamic: a name made when it runs that no local has
+proc f {} { set n q; set $n }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP VARNAME q} {can't read "q": no such variable}
+### var-code-element-local: an element of a local
+proc f {} { set x 1; set x(b) }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP VARNAME} {can't read "x(b)": variable isn't array}
+### var-code-errorinfo: the global errorInfo, which Tcl always keeps
+catch {return -code error -errorinfo "custom info" msg}
+set r [catch {set errorInfo} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL READ VARNAME} {can't read "errorInfo": no such variable}
+### var-code-method: a variable of a class with no value in its method
+oo::class create k {
+    variable n
+    method m {} { unset n; set n }
+}
+set ko [k new]
+set r [catch {$ko m} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL UNSET VARNAME} {can't unset "n": no such variable}
+### global-code-element: global of an element, named when it runs
+proc f {n} { global $n }
+set r [catch {f x(a)} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL UPVAR LOCAL_ELEMENT} {bad variable name "x(a)": can't create a scalar variable that looks like an array element}
+### object-code-overwrite: create of the name of a command
+oo::class create k
+set n set
+set r [catch {k create $n} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OO OVERWRITE_OBJECT} {can't create object "set": command already exists with that name}
+### eval-code-wrongargs: a text whose command has too few words
+set s {set}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL WRONGARGS} {wrong # args: should be "set varName ?newValue?"}
+### eval-code-uplevel-words: words of uplevel joined into a command of too many words
+proc f {} { set w {a b}; uplevel 1 set jv $w }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL WRONGARGS} {wrong # args: should be "set varName ?newValue?"}
+### eval-code-try-on: a handler of try without its words
+set s {try {} on}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION TRY ON ARGUMENT} {wrong # args to on clause: must be "... on code variableList script"}
+### eval-code-try-handler: a handler of try that is none
+set s {try {} foo}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX {handler type} foo} {bad handler type "foo": must be finally, on, or trap}
+### eval-code-try-finally: finally before the end of try
+set s {try {} finally {} x}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION TRY FINALLY NONTERMINAL} {finally clause must be last}
+### eval-code-switch-option: an option switch does not have
+set s {switch -foo a {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP INDEX option -foo} {bad option "-foo": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --}
+### eval-code-switch-double: two kinds of matching for switch
+set s {switch -exact -glob a {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION SWITCH DOUBLEOPT} {bad option "-glob": -exact option already found}
+### eval-code-switch-badarm: a pattern of switch without its body
+set s {switch a b}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION SWITCH BADARM} {extra switch pattern with no body}
+### eval-code-foreach-vars: foreach with no variable
+set s {foreach {} {1} {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION FOREACH NEEDVARS} {foreach varlist is empty}
+### eval-code-lmap-vars: lmap with no variable
+set s {lmap {} {1} {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION LMAP NEEDVARS} {lmap varlist is empty}
+### eval-code-dict-for: dict for with one variable
+set s {dict for {k} {a 1} {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL SYNTAX dict for} {must have exactly two variable names}
+### eval-code-list-brace: a list of foreach left open
+set s {foreach a "\{" {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE LIST BRACE} {unmatched open brace in list}
+### eval-code-proc-args: a parameter with no name
+set s {proc p {{}} {}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL OPERATION PROC FORMALARGUMENTFORMAT} {argument with no name}
+### eval-code-mathfunc: a math function there is not
+set s {expr {nof(1)}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP COMMAND tcl::mathfunc::nof} {invalid command name "tcl::mathfunc::nof"}
+### eval-code-mathfunc-args: a math function with too few arguments
+set s {expr {abs()}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL WRONGARGS} {not enough arguments for math function "abs"}
+### eval-code-global-element: global of an element in a text a procedure runs
+proc f {} { set s {global a(b)}; eval $s }
+set r [catch {f} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL UPVAR LOCAL_ELEMENT} {bad variable name "a(b)": can't create a scalar variable that looks like an array element}
+### eval-code-overflow [dgx]: an integer of more than 32 bits, an error Tcl does not have
+set s {expr {2147483648}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {ARITH IOVERFLOW {integer overflow}} {integer overflow}
+### eval-code-bareword: a bareword, and what it should be
+set s {expr {0x}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL PARSE EXPR BAREWORD} {invalid bareword "0x"
+>>> in expression "0x";
+>>> should be "$0x" or "{0x}" or "0x(...)" or ...}
+### eval-code-bareword-long: a long one, cut as in its quote
+set s {expr {1 + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa * 2}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL PARSE EXPR BAREWORD} {invalid bareword "aaaaaaaaaaaaaaaaaaaaaa..."
+>>> in expression "1 + aaaaaaaaaaaaaaaaaaaaaa... * 2";
+>>> should be "$aaaaaaaaaaaaaaaaaaaaaa..." or "{aaaaaaaaaaaaaaaaaaaaaa...}" or "aaaaaaaaaaaaaaaaaaaaaa...(...)" or ...}
+### eval-code-bad-binary: one that begins as a binary number and is none
+set s {expr {0b2 + 1}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL PARSE EXPR BADNUMBER BINARY} {invalid bareword "0b2"
+>>> in expression "0b2 + 1";
+>>> should be "$0b2" or "{0b2}" or "0b2(...)" or ... (invalid binary number?)}
+### eval-code-bad-octal: one that begins as an octal number and is none
+set s {expr {1 + 0o78}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL PARSE EXPR BADNUMBER OCTAL} {invalid bareword "0o78"
+>>> in expression "1 + 0o78";
+>>> should be "$0o78" or "{0o78}" or "0o78(...)" or ... (invalid octal number?)}
+### eval-code-binary-letter: one whose binary number stops before a letter is a bareword
+set s {expr {0b1x}}
+set r [catch {eval $s} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL PARSE EXPR BAREWORD} {invalid bareword "0b1x"
+>>> in expression "0b1x";
+>>> should be "$0b1x" or "{0b1x}" or "0b1x(...)" or ...}
+### format-code-width-big: a width beyond 32 bits
+set r [catch {format %2147483648d 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT OVERFLOW} {max size for a Tcl value exceeded}
+### format-code-precision-big: a precision beyond 32 bits
+set r [catch {format %.2147483648f 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL FORMAT OVERFLOW} {max size for a Tcl value exceeded}
+### format-code-float-big: a float whose field would not fit in 32 bits, as Tcl counts it
+set r [catch {format %.2147483647f 1} m o]
+set r2 [catch {format %.*e 2147483400 1} m2 o2]
+set r3 [catch {format %1000.2147482700g 1} m3 o3]
+list $r [dict get $o -errorcode] $m $r2 [dict get $o2 -errorcode] $m2 $r3 $m3
+>>> 1 {TCL FORMAT OVERFLOW} {max size for a Tcl value exceeded} 1 {TCL FORMAT OVERFLOW} {max size for a Tcl value exceeded} 1 {max size for a Tcl value exceeded}

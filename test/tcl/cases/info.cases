@@ -1,0 +1,295 @@
+### info-level-global: the global level is 0
+info level
+>>> 0
+### info-level-proc: each procedure called is a level more
+proc a {} { list [info level] [b] }
+proc b {} { info level }
+a
+>>> 1 2
+### info-level-0-global: there is no call at the global level
+info level 0
+!!! bad level "0"
+### info-level-words: the words of the call, without the defaults not given
+proc h {x {y 2} args} { info level 0 }
+list [h q] [h q r] [h q r s t]
+>>> {h q} {h q r} {h q r s t}
+### info-level-changed: the words as they were given, a parameter changed since
+proc k {x} { set x 5; info level 0 }
+k 3
+>>> k 3
+### info-level-incr: incr of a parameter
+proc k {x y} { incr x; append y z; info level 0 }
+k 1 a
+>>> k 1 a
+### info-level-args-changed: args changed since
+proc g {args} { set args [lrange $args 1 end]; info level 0 }
+g a b c
+>>> g a b c
+### info-level-name-changed: a parameter changed by a name made at run time
+proc k {x} { set n x; set $n 9; info level 0 }
+k 1
+>>> k 1
+### info-level-upvar-changed: a parameter changed through a link
+proc a {x} { b; info level 0 }
+proc b {} { upvar 1 x y; set y 9 }
+a 1
+>>> a 1
+### info-level-lset: a parameter changed by lset, which takes its value out to change it
+proc a3 {p q args} { lset q 0 Z; list $q [info level 0] }
+a3 1 {2 3} k v
+>>> {Z 3} {a3 1 {2 3} k v}
+### info-level-dict: and args changed by a command of dict that writes
+proc a4 {p q args} { dict set args z 1; dict lappend args k w; list $args [info level 0] }
+a4 1 {2 3} k v
+>>> {k {v w} z 1} {a4 1 {2 3} k v}
+### info-level-named: a parameter changed by lset and by dict through its name, found when the command runs
+proc a6 {p q} { set n q; lset $n 0 Z; set n p; dict set $n k v; list $q $p [info level 0] }
+a6 {a 1} {2 3}
+>>> {Z 3} {a 1 k v} {a6 {a 1} {2 3}}
+### info-level-caller: the call of the caller, its parameter changed
+proc a {x} { incr x; b }
+proc b {} { info level -1 }
+a 1
+>>> a 1
+### info-level-absolute: a level from the global one
+proc a {x} { b [expr {$x + 1}] }
+proc b {y} { c }
+proc c {} { list [info level 1] [info level 2] [info level 3] [info level 0] [info level -2] }
+a 1
+>>> {a 1} {b 2} c c {a 1}
+### info-level-dyn-name: the name as the call wrote it
+proc h {x} { info level 0 }
+set c h
+list [$c 1] [::h 2] [h {*}{3}] [{*}[list h 4]]
+>>> {h 1} {::h 2} {h 3} {h 4}
+### info-level-list: words that are lists keep their form
+proc h {x y} { info level 0 }
+h {a b} "c d"
+>>> h {a b} {c d}
+### info-level-bad: a level past those there are
+proc f {} { info level 2 }
+f
+!!! bad level "2"
+### info-level-bad-negative: one below the global level
+proc f {} { info level -1 }
+f
+!!! bad level "-1"
+### info-level-not-integer: a level that is no integer
+info level x
+!!! expected integer but got "x"
+### info-level-wrong-args: one level at most
+info level 1 2
+!!! wrong # args: should be "info level ?number?"
+### info-level-errorcode: the -errorcode of a bad level
+proc f {} { info level 5 }
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {bad level "5"} {TCL LOOKUP STACK_LEVEL 5}
+### info-level-keep-unset: a parameter unset
+proc k {x} { unset x; info level 0 }
+k 1
+>>> k 1
+### info-level-foreach: a parameter as the variable of foreach
+proc k {x} { foreach x {a b} {}; list $x [info level 0] }
+k 1
+>>> b {k 1}
+### info-vars-proc: locals, globals and links in the order they appear
+proc f {a} { set b 1; global gq; upvar 1 c d; list [info vars] [info locals] }
+f 1
+>>> {a b gq d} {a b}
+### info-vars-late: locals made at run time
+proc f {} { set n q; set $n 1; lsort [info vars] }
+f
+>>> n q
+### info-vars-pattern: a pattern
+proc f {} { set ab 1; set ac 2; set b 3; lsort [info vars a*] }
+f
+>>> ab ac
+### info-vars-unset: a local without a value is not given
+proc f {} { set a 1; set b 2; unset a; info vars }
+f
+>>> b
+### info-vars-link-none: a link is given even when its variable has no value
+proc f {} { upvar 1 nosuch v; list [info vars] [info locals] [info exists v] }
+f
+>>> v {} 0
+### info-vars-global: at the global level, the global variables
+set zq1 1
+set zq2 2
+lsort [info vars zq*]
+>>> zq1 zq2
+### info-vars-colons: a pattern with :: gives global names with ::
+set zq1 1
+proc f {} { info vars ::zq* }
+list [info vars ::zq1] [f]
+>>> ::zq1 ::zq1
+### info-vars-namespace: a pattern of another namespace gives nothing
+info vars ::x::*
+>>>
+### info-globals: the global variables, also from a procedure
+set zq1 1
+set zq2 2
+proc f {} { lsort [info globals zq*] }
+list [lsort [info globals zq*]] [f] [info globals ::zq1]
+>>> {zq1 zq2} {zq1 zq2} zq1
+### info-globals-unset: a global variable without a value is not given
+set zq1 1
+unset zq1
+info globals zq*
+>>>
+### info-globals-link: a global variable that stands for another is given
+set zq1 1
+upvar 0 zq1 zq2
+lsort [info globals zq*]
+>>> zq1 zq2
+### info-locals-global: there are no locals at the global level
+set zq1 1
+info locals zq*
+>>>
+### info-locals-links: links are not locals
+proc f {} { global gq; upvar 1 x y; set z 1; info locals }
+f
+>>> z
+### info-locals-params: parameters are locals
+proc f {a {b 2}} { info locals }
+f 1
+>>> a b
+### info-commands: procedures and core commands by name
+proc myp {} {}
+list [info commands myp] [info commands ::myp] [info commands set] [info commands nosuchcmd]
+>>> myp ::myp set {}
+### info-commands-pattern: a pattern
+proc myp1 {} {}
+proc myp2 {} {}
+lsort [info commands myp*]
+>>> myp1 myp2
+### info-commands-core: core commands are commands
+lsort [info commands lr*]
+>>> lrange lrepeat lreplace lreverse
+### info-commands-colons: a pattern with :: gives names with ::
+proc myp1 {} {}
+info commands ::myp*
+>>> ::myp1
+### info-procs: procedures only
+proc myp {} {}
+list [info procs myp] [info procs ::myp] [info procs set]
+>>> myp ::myp {}
+### info-procs-defined-later: a procedure is one once proc has run
+list [info procs late1] [proc late1 {} {}] [info procs late1]
+>>> {} {} late1
+### info-commands-struct [dgx]: the command of a struct is a command, not a procedure
+struct point {x y}
+list [info commands point] [info procs point]
+>>> point {}
+### info-commands-objects: the objects and the classes that make them are commands, gone with destroy
+oo::class create kls {method m {} {return m}}
+kls create obj1
+set o [kls new]
+set r [list [info commands obj1] [info commands kls] [llength [info commands $o]] [expr {"obj1" in [info commands]}]]
+lappend r [info commands ::obj1] [info procs obj1] [info procs kls]
+obj1 destroy
+$o destroy
+lappend r [info commands obj1] [llength [info commands $o]]
+>>> obj1 kls 1 1 ::obj1 {} {} {} 0
+### info-commands-objects-c [dgx]: and those of a class in C, the names flat, as new and create give them
+meter create m1
+set m [meter new]
+list [info commands meter] [info commands m1] [expr {$m in [info commands]}] [lsort [info commands me*]] [info procs meter]
+>>> meter m1 1 {meter meter#1 meters} {}
+### info-commands-owners [dgx]: a class of owners, which no script calls, is no command
+oo::class create k
+info commands k
+### info-args: the names of the parameters
+proc h {a {b 2} args} {}
+proc e {} {}
+list [info args h] [info args e]
+>>> {a b args} {}
+### info-args-colons: a name with ::
+proc h {a} {}
+info args ::h
+>>> a
+### info-args-not-proc: a command that is no procedure
+info args set
+!!! "set" isn't a procedure
+### info-args-none: a name that is nothing
+info args nosuchproc
+!!! "nosuchproc" isn't a procedure
+### info-args-errorcode: its -errorcode
+catch {info args nosuchproc} m o
+list $m [dict get $o -errorcode]
+>>> {"nosuchproc" isn't a procedure} {TCL LOOKUP PROCEDURE nosuchproc}
+### info-args-eval: the names of the parameters of a procedure a text made at run time defines
+set t {proc q {a b} {}}
+eval $t
+info args q
+>>> a b
+### info-default: a default value stored in a variable
+proc h {a {b 2} {c {x y}} args} {}
+list [info default h b v] $v [info default h c w] $w [info default h a u] $u [info default h args t] $t
+>>> 1 2 1 {x y} 0 {} 0 {}
+### info-default-no-arg: a parameter it does not have
+proc h {a} {}
+info default h z v
+!!! procedure "h" doesn't have an argument "z"
+### info-default-no-arg-code: its -errorcode
+proc h {a} {}
+catch {info default h z v} m o
+list $m [dict get $o -errorcode]
+>>> {procedure "h" doesn't have an argument "z"} {TCL LOOKUP ARGUMENT z}
+### info-default-not-proc: a name that is no procedure
+info default nosuchproc a v
+!!! "nosuchproc" isn't a procedure
+### info-default-local: the variable of the caller
+proc h {a {b 7}} {}
+proc f {} { info default h b v; set v }
+f
+>>> 7
+### info-wrong-args: the words each subcommand takes
+proc h {a} {}
+set r {}
+foreach s {{args} {args h h} {commands a b} {default h a} {exists} {globals a b} {level 1 2} {locals a b} {procs a b} {vars a b}} {
+    catch {info {*}$s} m
+    lappend r $m
+}
+join $r \n
+>>> wrong # args: should be "info args procname"
+>>> wrong # args: should be "info args procname"
+>>> wrong # args: should be "info commands ?pattern?"
+>>> wrong # args: should be "info default procname arg varname"
+>>> wrong # args: should be "info exists varName"
+>>> wrong # args: should be "info globals ?pattern?"
+>>> wrong # args: should be "info level ?number?"
+>>> wrong # args: should be "info locals ?pattern?"
+>>> wrong # args: should be "info procs ?pattern?"
+>>> wrong # args: should be "info vars ?pattern?"
+### info-prefix: subcommands written shorter
+proc myp {a {b 1}} {}
+set zq1 1
+list [info a myp] [info d myp b v] [info g zq*] [info le] [info loc] [info pr myp] [info v zq*] [info comm myp] [info ex zq1]
+>>> {a b} 1 zq1 0 {} myp zq1 myp 1
+### info-ambiguous: a beginning several subcommands of Tcl have
+info l
+!!! unknown or ambiguous subcommand "l": must be args, body, class, cmdcount, commands, complete, coroutine, default, errorstack, exists, frame, functions, globals, hostname, level, library, loaded, locals, nameofexecutable, object, patchlevel, procs, script, sharedlibextension, tclversion, or vars
+### info-ambiguous-com: com is commands and complete
+info com
+!!! unknown or ambiguous subcommand "com": must be args, body, class, cmdcount, commands, complete, coroutine, default, errorstack, exists, frame, functions, globals, hostname, level, library, loaded, locals, nameofexecutable, object, patchlevel, procs, script, sharedlibextension, tclversion, or vars
+### info-unknown: no such subcommand
+info foo
+!!! unknown or ambiguous subcommand "foo": must be args, body, class, cmdcount, commands, complete, coroutine, default, errorstack, exists, frame, functions, globals, hostname, level, library, loaded, locals, nameofexecutable, object, patchlevel, procs, script, sharedlibextension, tclversion, or vars
+### info-unknown-code: its -errorcode
+catch {info foo} m o
+list $m [dict get $o -errorcode]
+>>> {unknown or ambiguous subcommand "foo": must be args, body, class, cmdcount, commands, complete, coroutine, default, errorstack, exists, frame, functions, globals, hostname, level, library, loaded, locals, nameofexecutable, object, patchlevel, procs, script, sharedlibextension, tclversion, or vars} {TCL LOOKUP SUBCOMMAND foo}
+### info-dyn: info by a name known at run time
+proc f {x} { set c info; list [$c level] [$c level 0] [$c vars] [$c args f] }
+f 1
+>>> 1 {f 1} {x c} x
+### info-body [dgx]: info body is not there, a procedure being kept as code
+proc f {} {}
+info body f
+!!c info body is not supported
+### info-body-dyn [dgx]: nor by a name known at run time
+proc f {} {}
+set c info
+$c body f
+!!! info body is not supported

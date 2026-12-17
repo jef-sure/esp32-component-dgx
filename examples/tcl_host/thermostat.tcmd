@@ -1,0 +1,19 @@
+# What the program gives the script thermostat.tcl: its settings, its room
+# and two commands on the room, and the knob. dgx_tclc -H makes the table of
+# the commands, the adapters that call the functions of thermostat.c, and the
+# description of the structure; dgx_tclc -c compiles the script against the
+# same lines.
+prefix thermo_
+include thermostat.h
+
+# the settings of the program, which the script sees as the variable settings
+struct settings settings_t {name string 16} {target int8}
+
+# the rooms, objects of the program, which the scripts name by references
+type room {room_t *}
+
+command room temperature {r room}
+command room heat {r room} {on bool}
+
+# the command that runs at each turn of the knob, the clicks of the turn its last word
+command knob on {handler callback}

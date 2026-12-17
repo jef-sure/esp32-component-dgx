@@ -1,0 +1,72 @@
+### foreach-proc-turns: foreach in a procedure keeps its lists apart from the stack, each turn as at the global level
+proc f {} { set s {}; foreach x {a b c} { append s $x- }; return $s }
+f
+>>> a-b-c-
+### foreach-proc-pairs: several variables of several lists in a procedure
+proc f {} { set s {}; foreach {a b} {1 2 3 4 5} c {x y} { lappend s $a$b$c }; return $s }
+f
+>>> 12x 34y 5
+### foreach-proc-break: break leaves the loop, and a loop after it starts afresh
+proc f {} {
+    set s {}
+    foreach x {1 2 3 4} { if {$x == 3} break; lappend s $x }
+    foreach x {5 6} { lappend s $x }
+    return $s
+}
+f
+>>> 1 2 5 6
+### foreach-proc-continue: continue goes on with the next turn
+proc f {} { set s {}; foreach x {1 2 3 4} { if {$x % 2} continue; lappend s $x }; return $s }
+f
+>>> 2 4
+### foreach-proc-nested: loops one inside another each keep their own lists
+proc f {} {
+    set s {}
+    foreach a {1 2} { foreach b {x y} { foreach c {p} { lappend s $a$b$c } } }
+    return $s
+}
+f
+>>> 1xp 1yp 2xp 2yp
+### foreach-proc-twice: the same loop run again, the procedure called again inside it
+proc f {n} { set s {}; foreach x {a b} { lappend s $x; if {$n} { lappend s [f [expr {$n - 1}]] } }; return $s }
+f 2
+>>> a {a {a b} b {a b}} b {a {a b} b {a b}}
+### foreach-proc-made: lists made while the script runs, and the variable of the loop changed in the body
+proc f {} {
+    set l [list 1 2 3]
+    set s {}
+    foreach x $l { lappend l 9; set x 0; lappend s $x }
+    list $s $l
+}
+f
+>>> {0 0 0} {1 2 3 9 9 9}
+### foreach-proc-error: a loop that an error leaves, and one after it
+proc f {} {
+    set s {}
+    catch { foreach x {1 2 3} { lappend s $x; error boom } } m
+    foreach y {a b} { lappend s $y }
+    list $s $m
+}
+f
+>>> {1 a b} boom
+### foreach-proc-locals: the lists of a loop are no variables of the procedure
+proc f {} { foreach x {1 2} { set l [info locals] }; lsort $l }
+f
+>>> l x
+### foreach-proc-result: foreach gives the empty result
+proc f {} { foreach x {1 2} {} }
+f
+>>>
+### lmap-proc: lmap in a procedure collects the results of its body, break and continue too
+proc f {} { list [lmap x {1 2 3 4} { if {$x == 2} continue; if {$x == 4} break; expr {$x * 10} }] [lmap {a b} {1 2 3} {list $b $a}] }
+f
+>>> {10 30} {{2 1} {{} 3}}
+### dict-for-proc: dict for in a procedure, break included
+proc f {} { set s {}; dict for {k v} {a 1 b 2 c 3} { if {$k eq "c"} break; append s $k$v }; return $s }
+f
+>>> a1b2
+### foreach-proc-upvar: the variable of a loop that stands for one of the caller
+proc g {} { upvar 1 v w; foreach w {p q} {}; return $w }
+proc f {} { set v 0; g; return $v }
+f
+>>> q

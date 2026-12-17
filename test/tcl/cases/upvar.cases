@@ -1,0 +1,413 @@
+### upvar-swap: a procedure changes the variables of its caller by their names
+proc swap {aName bName} {
+    upvar 1 $aName a $bName b
+    set t $a
+    set a $b
+    set b $t
+}
+set x 1
+set y 2
+swap x y
+list $x $y
+>>> 2 1
+### upvar-default-level: without a level it is the caller's
+proc inc {name} { upvar $name v; incr v }
+proc f {} { set k 5; inc k; inc k; set k }
+f
+>>> 7
+### upvar-level-0: level 0 is the procedure itself
+proc f {} { set a 1; upvar 0 a b; set b 4; set a }
+f
+>>> 4
+### upvar-hash-0: #0 is the global level
+proc f {} { g }
+proc g {} { upvar #0 gv z; set z 42 }
+f
+set gv
+>>> 42
+### upvar-hash-1: #1 is the first procedure called
+proc a {} { set v 1; b; set v }
+proc b {} { c }
+proc c {} { upvar #1 v w; incr w 10 }
+a
+>>> 11
+### upvar-level-2: two levels up
+proc a {} { set v 1; b; set v }
+proc b {} { c }
+proc c {} { upvar 2 v w; append w x }
+a
+>>> 1x
+### upvar-level-forms: a level in the other ways Tcl writes an integer
+proc a {} { set v 0; b; set v }
+proc b {} { upvar 0x1 v w; incr w; upvar " 1" v u; incr u; upvar +1 v t; incr t; upvar #+1 v s; incr s }
+a
+>>> 4
+### upvar-global-level: at the global level a global variable stands for another
+set a 1
+upvar 0 a b
+set b 3
+list $a $b
+>>> 3 3
+### upvar-global-hash: and #0 there is the same level
+set a 1
+upvar #0 a b
+incr b
+set a
+>>> 2
+### upvar-global-relink: a link made again leads to the new variable
+set a 1
+set c 2
+upvar 0 a b
+upvar 0 c b
+set b 5
+list $a $c
+>>> 1 5
+### upvar-global-unset: unset through a link unsets the variable it stands for
+set a 1
+upvar 0 a b
+unset b
+list [info exists a] [info exists b]
+>>> 0 0
+### upvar-global-default: at the global level there is no caller
+upvar a b
+!!! bad level "1"
+### upvar-global-level-1: nor level 1
+upvar 1 a b
+!!! bad level "1"
+### upvar-global-not-level: a word that is no level stands for level 1
+upvar x a b
+!!! bad level "1"
+### upvar-bad-level: a level past the global one
+proc f {} { upvar 2 a b }
+f
+!!! bad level "2"
+### upvar-bad-hash-level: #n past the procedure on top
+proc f {} { upvar #2 a b }
+f
+!!! bad level "#2"
+### upvar-not-level: a level that is no level
+proc f {} { upvar x a b }
+f
+!!! bad level "x"
+### upvar-hash-not-level: # and no integer
+proc f {} { upvar #x a b }
+f
+!!! bad level "#x"
+### upvar-digit-not-level: a digit and more
+proc f {} { upvar 1x a b }
+f
+!!! bad level "1x"
+### upvar-level-computed-negative: a negative level made at run time
+proc f {} { set l -1; upvar $l a b }
+f
+!!! bad level "-1"
+### upvar-level-computed: a level made at run time
+proc a {} { set v 1; b #1; set v }
+proc b {l} { upvar $l v w; incr w }
+a
+>>> 2
+### upvar-pairs: several pairs, without a level
+proc f {} { upvar a b c d; set b 1; set d 2 }
+f
+list $a $c
+>>> 1 2
+### upvar-pairs-level: several pairs after a level
+proc f {} { upvar 1 a b c d; list [info exists b] [info exists d] }
+set a 1
+f
+>>> 1 0
+### upvar-wrong-args: one name is not enough
+upvar a
+!!c wrong # args: should be "upvar ?level? otherVar localVar ?otherVar localVar ...?"
+### upvar-wrong-args-dyn: nor when the words come from a list
+proc f {} { upvar {*}{a} }
+f
+!!! wrong # args: should be "upvar ?level? otherVar localVar ?otherVar localVar ...?"
+### upvar-exists: a local with a value cannot be made a link
+proc f {} { set v 1; upvar 1 a v }
+f
+!!! variable "v" already exists
+### upvar-exists-param: nor a parameter
+proc f {v} { upvar 1 a v }
+f 1
+!!! variable "v" already exists
+### upvar-self: a variable cannot stand for itself
+proc f {} { upvar 0 a a }
+f
+!!! can't upvar from variable to itself
+### upvar-self-global: at the global level either
+upvar 0 a a
+!!! can't upvar from variable to itself
+### upvar-self-chain: nor for a variable that stands for it
+proc f {} { upvar 0 a b; upvar 0 b a }
+f
+!!! can't upvar from variable to itself
+### upvar-local-element: the local cannot look like an element
+proc f {} { upvar 1 a v(x) }
+f
+!!! bad variable name "v(x)": can't create a scalar variable that looks like an array element
+### upvar-relink: a link made again leads to the new variable
+proc f {} { upvar 1 a b; upvar 1 c b; set b 7 }
+f
+list [info exists a] $c
+>>> 0 7
+### upvar-same-twice: the same link made twice
+proc f {} { upvar 1 a b; upvar 1 a b; set b 8 }
+f
+set a
+>>> 8
+### upvar-global-name: a global name for a global variable
+proc f {} { upvar 1 a ::v; set v 1 }
+set a 0
+f
+list $a $v
+>>> 0 0
+### upvar-inverted: a global variable cannot stand for a local
+proc g {} { set a 1; f }
+proc f {} { upvar 1 a ::v }
+g
+!!! bad variable name "::v": can't create namespace variable that refers to procedure variable
+### upvar-chain: a link to a link leads to the first variable
+proc a {} { set x 1; b; set x }
+proc b {} { upvar 1 x y; c }
+proc c {} { upvar 1 y z; incr z 5 }
+a
+>>> 6
+### upvar-recursion: each level links to the one below it
+proc walk {n varName} {
+    upvar 1 $varName acc
+    lappend acc $n
+    if {$n > 0} { walk [expr {$n - 1}] acc }
+}
+set l {}
+walk 3 l
+set l
+>>> 3 2 1 0
+### upvar-creates: a link to a variable that does not exist makes it when it is set
+proc f {} { upvar 1 nosuch v; set v 5 }
+f
+set nosuch
+>>> 5
+### upvar-read-none: reading a link to a variable without a value
+proc f {} { upvar 1 nosuch2 v; set v }
+f
+!!! can't read "v": no such variable
+### upvar-unset-through: unset of a link unsets its variable, and the link stays
+proc f {} {
+    upvar 1 a v
+    unset v
+    set r [info exists v]
+    set v 2
+    lappend r [info exists v]
+}
+set a 1
+list [f] $a
+>>> {0 1} 2
+### upvar-incr-through: incr, append and lappend through a link
+proc f {} { upvar 1 n v s w l u; incr v; incr v 2; append w b c; lappend u x y; list $v $w $u }
+set n 1
+set s a
+set l {}
+list [f] $n $s $l
+>>> {4 abc {x y}} 4 abc {x y}
+### upvar-expr-through: a link read in an expression and a condition
+proc f {} { upvar 1 n v; set r 0; while {$v > 0} { incr r $v; incr v -1 }; list $r [expr {$v + 10}] }
+set n 4
+list [f] $n
+>>> {10 10} 0
+### upvar-foreach-through: a link as the variable of foreach
+proc f {} { upvar 1 last v; foreach v {a b c} {} }
+f
+set last
+>>> c
+### upvar-late-other: a variable of the caller made at run time
+proc a {} { set n q; set $n 1; b; set q }
+proc b {} { upvar 1 q v; incr v }
+a
+>>> 2
+### upvar-late-my: the local made at run time too
+proc f {} { set name w; upvar 1 a $name; set $name 3; set w }
+f
+set a
+>>> 3
+### upvar-global-colons: ::name from a procedure two levels down
+proc a {} { b }
+proc b {} { upvar 1 ::g v; set v 9 }
+a
+set g
+>>> 9
+### upvar-link-of-global: a link to a local that global made leads to the global variable
+proc f {} { global gg; g }
+proc g {} { upvar 1 gg v; set v 1 }
+f
+set gg
+>>> 1
+### upvar-loop: links made again in a loop
+proc f {} { foreach n {a b c} { upvar 1 $n v; incr v } }
+set a 1
+set b 2
+set c 3
+f
+list $a $b $c
+>>> 2 3 4
+### upvar-to-param: a callee changes a parameter of its caller
+proc p {x} { q; set x }
+proc q {} { upvar 1 x y; set y 9 }
+p 3
+>>> 9
+### upvar-errorcode-exists: the -errorcode of a local that exists
+proc f {} { set v 1; upvar 1 a v }
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {variable "v" already exists} {TCL UPVAR EXISTS}
+### upvar-errorcode-self: of a variable standing for itself
+proc f {} { upvar 0 a a }
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {can't upvar from variable to itself} {TCL UPVAR SELF}
+### upvar-errorcode-element: of a local that looks like an element
+proc f {} { upvar 1 a v(x) }
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {bad variable name "v(x)": can't create a scalar variable that looks like an array element} {TCL UPVAR LOCAL_ELEMENT}
+### upvar-errorcode-inverted: of a global standing for a local
+proc g {} { f }
+proc f {} { upvar 1 a ::v }
+catch g m o
+list $m [dict get $o -errorcode]
+>>> {bad variable name "::v": can't create namespace variable that refers to procedure variable} {TCL UPVAR INVERTED}
+### upvar-errorcode-level: of a bad level
+proc f {} { upvar 3 a b }
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {bad level "3"} {TCL LOOKUP LEVEL 3}
+### upvar-scalar-element: an element of a variable that holds no structure
+proc f {} { upvar 1 a(x) v }
+set a 5
+f
+!!! can't access "a(x)": variable isn't array
+### upvar-scalar-element-code: and its -errorcode
+proc f {} { upvar 1 a(x) v }
+set a 5
+catch f m o
+list $m [dict get $o -errorcode]
+>>> {can't access "a(x)": variable isn't array} {TCL LOOKUP VARNAME a}
+### upvar-field [dgx]: a local that stands for a field of a structure
+struct point {x y}
+proc fx {} { upvar 1 p(x) v; set v 10; incr v; set v }
+set p [point 1 2]
+list [fx] $p
+>>> 11 {x 11 y 2}
+### upvar-field-copy [dgx]: the structure is copied before the field changes when another holds it
+struct point {x y}
+proc fx {} { upvar 1 p(x) v; incr v 5 }
+set p [point 1 2]
+set q $p
+fx
+list $p $q
+>>> {x 6 y 2} {x 1 y 2}
+### upvar-field-follows [dgx]: the link follows the variable, not the value it held
+struct point {x y}
+proc fx {} { upvar 1 p(y) v p pp; set pp [point 7 8]; set v }
+set p [point 1 2]
+fx
+>>> 8
+### upvar-field-global [dgx]: a global variable stands for a field at the global level
+struct point {x y}
+set p [point 1 2]
+upvar 0 p(y) w
+incr w 40
+list $w $p
+>>> 42 {x 1 y 42}
+### upvar-field-loop [dgx]: links to fields made again in a loop
+struct point {x y}
+proc f {} { foreach k {x y} { upvar 1 p($k) v; incr v 10 } }
+set p [point 1 2]
+f
+set p
+>>> x 11 y 12
+### upvar-field-no-field [dgx]: a field the structure does not have
+struct point {x y}
+proc f {} { upvar 1 p(z) v; set v }
+set p [point 1 2]
+f
+!!! can't read "v": no such field in struct
+### upvar-field-unset [dgx]: a field is never unset, through a link either
+struct point {x y}
+proc f {} { upvar 1 p(x) v; unset v }
+set p [point 1 2]
+f
+!!! can't unset "v": struct fields can't be unset
+### upvar-field-exists [dgx]: info exists through a link to a field
+struct point {x y}
+proc f {} { upvar 1 p(x) v q(x) w; list [info exists v] [info exists w] }
+set p [point 1 2]
+f
+>>> 1 0
+### upvar-field-no-struct [dgx]: the variable holds no structure any more
+struct point {x y}
+proc f {} { upvar 1 p(x) v p pp; set pp 5; set v }
+set p [point 1 2]
+f
+!!! can't read "v": variable isn't array
+### upvar-field-of-field [dgx]: a link to a field has no fields
+struct point {x y}
+proc f {} { upvar 1 p(x) v; upvar 0 v(y) w }
+set p [point 1 2]
+f
+!!! can't access "v(y)": variable isn't array
+### upvar-namespace [dgx]: there are no namespaces
+proc f {} { upvar 1 a::b v }
+f
+!!! namespaces are not supported
+### upvar-loop: a procedure counts in a variable of its caller and compares it in its loops, with its own locals and with numbers
+proc count {name n} {
+    upvar $name v
+    set i 0
+    while {$v < $n} { incr v; incr i; if {$i > 100} break }
+    for {set k 0} {$k < 3 && $v != $n} {incr k} {}
+    while {$n > $v} { incr v }
+    list $v $i $k [expr {$v == $n}] [expr {$v >= 7 ? "big" : "small"}]
+}
+proc f {} { set c 2; set r [count c 7]; list $r $c }
+f
+>>> {7 5 0 1 big} 7
+### upvar-loop-two: two links compared with each other, and a link to a float or a text
+proc g {an bn} {
+    upvar $an a $bn b
+    set r {}
+    while {$a < $b} { incr a 2; lappend r $a }
+    if {$a == $b} { lappend r eq } elseif {$a > $b} { lappend r gt }
+    return $r
+}
+proc h {name} { upvar $name v; if {$v < 2} { return lt }; if {$v == 2.5} { return eq }; return ge }
+set x 1
+set y 6
+set f 1.5
+set s 2.5
+list [g x y] $x [h f] [h s] [h x]
+>>> {3 5 7 gt} 7 lt eq ge
+### upvar-loop-global: a global variable in the loops of a procedure, by global and by upvar #0
+set n 0
+set lim 4
+proc f {} {
+    global n
+    upvar #0 lim m
+    set k 0
+    while {$n < $m} { incr n; incr k }
+    while {$k > $n - 2} { incr k -1 }
+    list $n $m $k [expr {$n == $m}]
+}
+f
+>>> 4 4 2 1
+### upvar-loop-unset: a variable of the caller unset through its link: comparing it is the error of reading it
+proc f {} { upvar x v; unset v; if {$v < 1} { return yes } }
+set x 1
+list [catch f m] $m [info exists x]
+>>> 1 {can't read "v": no such variable} 0
+### upvar-field-loop [dgx]: a variable that stands for a field of a structure, compared in a loop
+struct pt {x {y 0}}
+set p [pt 0]
+proc f {} { upvar p(x) v; while {$v < 3} { incr v }; expr {$v >= 3} }
+list [f] $p(x)
+>>> 1 3

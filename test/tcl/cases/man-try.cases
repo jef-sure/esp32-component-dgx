@@ -1,0 +1,321 @@
+### man-try-1: only a body
+try {set a 1}
+>>> 1
+### man-try-2: the result of the body
+try {format %d 7}
+>>> 7
+### man-try-3: body, finally
+set r {}
+try {lappend r body} finally {lappend r fin}
+set r
+>>> body fin
+### man-try-4: the result is that of the body, not finally
+try {set a body} finally {set a fin; set b other}
+>>> body
+### man-try-5: the result of a handler is the result of try
+try {error boom} on error {m} {string toupper $m}
+>>> BOOM
+### man-try-6: on ok handler
+try {set a 5} on ok {r} {list ok $r}
+>>> ok 5
+### man-try-7: on ok handler and the options dictionary
+try {set a 5} on ok {r o} {dict get $o -code}
+>>> 0
+### man-try-8: on ok does not run on error
+catch {try {error x} on ok {r} {set z}} m
+set m
+>>> x
+### man-try-9: on error gets the message
+try {error "the message"} on error {m} {set m}
+>>> the message
+### man-try-10: on error gets the options
+try {error "msg" {} {A B}} on error {m o} {if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}}
+>>> A B
+### man-try-11: on error, -code is 1
+try {error msg} on error {m o} {dict get $o -code}
+>>> 1
+### man-try-12: on error, -level is 0
+try {error msg} on error {m o} {dict get $o -level}
+>>> 0
+### man-try-13: on error, the options carry -errorinfo
+try {error msg} on error {m o} {dict exists $o -errorinfo}
+>>> 1
+### man-try-14: on error, -errorline is there
+try {error msg} on error {m o} {dict exists $o -errorline}
+>>> 1
+### man-try-15: the trap pattern as the whole code
+try {error msg {} {A B C}} trap {A B C} {m} {format caught}
+>>> caught
+### man-try-16: the trap pattern as the prefix of the code
+try {error msg {} {A B C}} trap {A B} {m} {format caught}
+>>> caught
+### man-try-17: the trap pattern as one word of the code
+try {error msg {} {A B C}} trap A {m} {format caught}
+>>> caught
+### man-try-18: a pattern that is not a prefix
+catch {try {error msg {} {A B C}} trap {B} {m} {format caught}} m
+set m
+>>> msg
+### man-try-19: a pattern that is the middle of the code
+catch {try {error msg {} {A B C}} trap {A C} {m} {format caught}} m
+set m
+>>> msg
+### man-try-20: trap with message and options
+try {error msg {} {A B}} trap A {m o} {list $m [dict get $o -errorcode]}
+>>> msg {A B}
+### man-try-21: manual example, a division by zero
+try {expr {1/0}} trap {ARITH DIVZERO} {m} {format "div: %s" $m}
+>>> div: divide by zero
+### man-try-22: manual example, the code of a divide by zero
+try {expr {1/0}} trap ARITH {m o} {dict get $o -errorcode}
+>>> ARITH DIVZERO {divide by zero}
+### man-try-23: the code of an error of the interpreter for an unknown command
+set c nosuchcmd
+try {$c} trap {TCL LOOKUP COMMAND} {m} {set m}
+>>> invalid command name "nosuchcmd"
+### man-try-24: the code of a variable that does not exist
+try {set nosuchvar} trap {TCL LOOKUP VARNAME} {m} {set m}
+>>> can't read "nosuchvar": no such variable
+### man-try-25: trap by the first word only
+try {set nosuchvar} trap TCL {m} {set m}
+>>> can't read "nosuchvar": no such variable
+### man-try-26: the code of wrong # args
+proc p {a} {}
+try {p} trap {TCL WRONGARGS} {m} {set m}
+>>> wrong # args: should be "p a"
+### man-try-27: the code of an error in lindex with a bad index
+try {lindex {a b} bad} trap {TCL VALUE INDEX} {m} {set m}
+>>> bad index "bad": must be integer?[+-]integer? or end?[+-]integer?
+### man-try-29: the code of expr on a non-number
+try {expr {"a" + 1}} trap {ARITH DOMAIN} {m} {set m}
+>>> can't use non-numeric string as operand of "+"
+### man-try-30: several handlers, the matching one runs
+try {error x {} {B}} trap A {} {format a} trap B {} {format b} on error {m} {set m}
+>>> b
+### man-try-31: several handlers, the first matching one runs
+try {error x {} {B}} trap B {} {format b1} trap B {} {format b2}
+>>> b1
+### man-try-32: a trap before on error
+try {error x {} {B}} trap B {} {format trap} on error {m} {set m}
+>>> trap
+### man-try-33: on error before a trap takes all
+try {error x {} {B}} on error {} {format on} trap B {} {format trap}
+>>> on
+### man-try-34: handlers for an error that none matches
+catch {try {error x} on break {} {format b} on continue {} {format c} on return {} {format r}} m
+set m
+>>> x
+### man-try-35: on return
+proc p {} {try {return val} on return {r} {format "got %s" $r}}
+p
+>>> got val
+### man-try-36: on break
+try {break} on break {} {format b}
+>>> b
+### man-try-37: on continue
+try {continue} on continue {} {format c}
+>>> c
+### man-try-38: on a numeric code
+try {return -code 5 x} on 5 {r} {format five-$r}
+!!! command returned bad code: 5
+### man-try-39: on code written as a word
+try {return -code error msg} on error {r} {format $r}
+!!! msg
+### man-try-40: on code written ok as a word
+try {format x} on ok {r} {format ok-$r}
+>>> ok-x
+### man-try-41: on code written as the word 0
+try {format x} on 0 {r} {format zero-$r}
+>>> zero-x
+### man-try-42: on 1 is error
+try {error x} on 1 {r} {format one-$r}
+>>> one-x
+### man-try-43: on 2 is return
+proc p {} {try {return -level 0 -code return x} on 2 {r} {format two-$r}}
+p
+>>> two-x
+### man-try-44: on 3 is break
+try {break} on 3 {} {format three}
+>>> three
+### man-try-45: on 4 is continue
+try {continue} on 4 {} {format four}
+>>> four
+### man-try-46: fall through to the next handler body
+try {error x {} {A}} trap A {} - on error {} {format fell}
+>>> fell
+### man-try-47: fall through twice
+try {error x {} {A}} trap A {} - trap B {} - on error {} {format fell2}
+>>> fell2
+### man-try-48: fall through gets the variables of the handler whose script runs
+try {error msg {} {A}} trap A {m o} - on error {mm} {set mm}
+>>> msg
+### man-try-49: finally runs after an error
+set r {}
+catch {try {error x} finally {lappend r fin}} m
+list $r $m
+>>> fin x
+### man-try-50: finally runs after a handler
+set r {}
+try {error x} on error {} {lappend r h} finally {lappend r f}
+set r
+>>> h f
+### man-try-51: finally runs after a normal end
+set r {}
+try {lappend r b} finally {lappend r f}
+set r
+>>> b f
+### man-try-52: finally runs after a break
+set r {}
+foreach x {1 2} {try {break} finally {lappend r f$x}}
+set r
+>>> f1
+### man-try-53: finally runs after a continue
+set r {}
+foreach x {1 2} {try {continue} finally {lappend r f$x}; lappend r no}
+set r
+>>> f1 f2
+### man-try-54: finally runs after a return
+proc p {} {try {return a} finally {set ::fin 1}}
+list [p] $fin
+>>> a 1
+### man-try-55: an error of finally replaces the result
+catch {try {format ok} finally {error fin-err}} m
+set m
+>>> fin-err
+### man-try-56: an error of finally replaces an error
+catch {try {error body-err} finally {error fin-err}} m
+set m
+>>> fin-err
+### man-try-57: an error of a handler runs finally
+set r {}
+catch {try {error x} on error {} {error h-err} finally {lappend r f}} m
+list $r $m
+>>> f h-err
+### man-try-58: the -during of an error in a handler
+catch {try {error x} on error {} {error h-err}} m o
+if {$m eq "out of memory"} {set m} else {dict exists $o -during}
+>>> 1
+### man-try-59: the error of the body in -during
+catch {try {error x} on error {} {error h-err}} m o
+if {$m eq "out of memory"} {set m} else {lindex [split [dict get [dict get $o -during] -errorinfo] \n] 0}
+>>> x
+### man-try-60: an error of finally after an error
+catch {try {error body-err} finally {error fin-err}} m o
+if {$m eq "out of memory"} {set m} else {dict get [dict get $o -during] -code}
+>>> 1
+### man-try-61: a break in finally replaces the result
+foreach x {1} {try {format ok} finally {break}; set never 1}
+info exists never
+>>> 0
+### man-try-62: an error passes through a try with no matching handler
+catch {try {error x} trap Q {} {format q}} m o
+list $m [dict get $o -code]
+>>> x 1
+### man-try-63: the message of an error that passes is kept
+catch {try {error "keep me"} on break {} {}} m
+set m
+>>> keep me
+### man-try-64: the errorcode passes through
+catch {try {error x {} {K L}} on break {} {}} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> K L
+### man-try-65: a return passes through a try with no return handler
+proc p {} {try {return pass} on error {} {format e}; return no}
+p
+>>> pass
+### man-try-66: a break passes through and breaks the loop
+set r {}
+foreach x {1 2 3} {try {break} on error {} {}; lappend r $x}
+set r
+### man-try-67: a continue passes through and continues the loop
+set r {}
+foreach x {1 2 3} {try {if {$x == 2} continue; lappend r $x} on error {} {}}
+set r
+>>> 1 3
+### man-try-68: try in a loop with break in a handler
+set r {}
+foreach x {1 2 3} {try {error $x} on error {m} {lappend r $m; break}}
+set r
+>>> 1
+### man-try-69: try in a loop with continue in a handler
+set r {}
+foreach x {1 2 3} {try {error $x} on error {m} {if {$m == 2} continue; lappend r $m}}
+set r
+>>> 1 3
+### man-try-70: try nested in a handler
+try {error outer} on error {m} {try {error inner} on error {m2} {list $m $m2}}
+>>> outer inner
+### man-try-71: try nested in a body
+try {try {error inner} on error {m} {error "re-$m"}} on error {m} {set m}
+>>> re-inner
+### man-try-72: try nested with finally order
+set r {}
+catch {try {try {error x} finally {lappend r inner}} finally {lappend r outer}} m
+if {$m eq "out of memory"} {set m} else {set r}
+>>> inner outer
+### man-try-73: return -code error inside try
+try {return -code error -errorcode {X Y} msg} trap X {m} {set m}
+!!! msg
+### man-try-74: return -code error -level 0
+try {return -level 0 -code error msg} on error {m} {set m}
+>>> msg
+### man-try-75: return -options through try
+try {return -options {-code 1 -errorcode {Z}} x} trap Z {m} {set m}
+!!! x
+### man-try-76: try as the last command in a procedure
+proc p {x} {try {if {$x} {error bad}; format fine} on error {m} {format "caught %s" $m}}
+list [p 0] [p 1]
+>>> fine {caught bad}
+### man-try-77: the message is the second variable name
+try {error msg} on error {x y} {list $x [dict get $y -code]}
+>>> msg 1
+### man-try-78: variables are set in the caller's frame
+proc p {} {try {error msg} on error {x y} {}; list $x [dict exists $y -code]}
+p
+>>> msg 1
+### man-try-79: variables of an on ok handler persist
+proc p {} {try {format fine} on ok {r} {}; set r}
+p
+>>> fine
+### man-try-80: throw is caught by trap
+try {throw {A B} msg} trap {A B} {m} {set m}
+>>> msg
+### man-try-81 [dgx]: wrong # args, no body
+try
+!!c 1: wrong # args: should be "try body ?handler ...? ?finally script?"
+### man-try-82 [dgx]: a handler with no script
+try {} on error
+!!c 1: wrong # args to on clause: must be "... on code variableList script"
+### man-try-83 [dgx]: unknown handler kind
+try {} bogus {} {}
+!!c 1: bad handler type "bogus": must be finally, on, or trap
+### man-try-84 [dgx]: finally with no script
+try {} finally
+!!c 1: wrong # args to finally clause: must be "... finally script"
+### man-try-85 [dgx]: finally followed by more
+try {} finally {} on error {} {}
+!!c 1: finally clause must be last
+### man-try-86 [dgx]: finally twice
+try {} finally {} finally {}
+!!c 1: finally clause must be last
+### man-try-87 [dgx]: a trap with a bad list as the pattern
+try {error x} trap "\{" {} {}
+!!c 1: bad prefix '{': must be a list
+### man-try-88 [dgx]: a bad code word for on
+try {} on bogus {} {}
+!!c 1: bad completion code "bogus": must be ok, error, return, break, continue, or an integer
+### man-try-89: on with a variable list longer than two
+try {error x} on error {a b c} {list $a}
+>>> x
+### man-try-90 [dgx]: the variables are no list
+try {error x} on error "\{" {}
+!!c 1: unmatched open brace in list
+### man-try-91 [dgx]: the last handler is a dash
+try {error x} on error {} -
+!!c 1: last non-finally clause must not have a body of "-"
+### man-try-92 [dgx]: a handler kind in a prefix
+try {error x} o err {m} {set m}
+!!c 1: bad completion code "err": must be ok, error, return, break, continue, or an integer
+### man-try-28: the code of an error of an unknown dict key
+try {dict get {a 1} b} trap {TCL LOOKUP DICT} {m} {set m}
+>>> key "b" not known in dictionary

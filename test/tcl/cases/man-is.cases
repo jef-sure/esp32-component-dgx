@@ -1,0 +1,4653 @@
+### man-is-1: is manual page
+string is integer {}
+>>> 1
+### man-is-2: is manual page
+string is integer -strict {}
+>>> 0
+### man-is-3: is manual page
+string is integer -failindex i {}
+>>> 1
+### man-is-4: is manual page
+string is integer {0}
+>>> 1
+### man-is-5: is manual page
+string is integer -strict {0}
+>>> 1
+### man-is-6: is manual page
+string is integer -failindex i {0}
+>>> 1
+### man-is-7: is manual page
+string is integer {1}
+>>> 1
+### man-is-8: is manual page
+string is integer -strict {1}
+>>> 1
+### man-is-9: is manual page
+string is integer -failindex i {1}
+>>> 1
+### man-is-10: is manual page
+string is integer {-1}
+>>> 1
+### man-is-11: is manual page
+string is integer -strict {-1}
+>>> 1
+### man-is-12: is manual page
+string is integer -failindex i {-1}
+>>> 1
+### man-is-13: is manual page
+string is integer {+1}
+>>> 1
+### man-is-14: is manual page
+string is integer -strict {+1}
+>>> 1
+### man-is-15: is manual page
+string is integer -failindex i {+1}
+>>> 1
+### man-is-16: is manual page
+string is integer {1.5}
+>>> 0
+### man-is-17: is manual page
+string is integer -strict {1.5}
+>>> 0
+### man-is-18: is manual page
+string is integer -failindex i {1.5}
+>>> 0
+### man-is-19: is manual page
+string is integer {-1.5}
+>>> 0
+### man-is-20: is manual page
+string is integer -strict {-1.5}
+>>> 0
+### man-is-21: is manual page
+string is integer -failindex i {-1.5}
+>>> 0
+### man-is-22: is manual page
+string is integer {1e3}
+>>> 0
+### man-is-23: is manual page
+string is integer -strict {1e3}
+>>> 0
+### man-is-24: is manual page
+string is integer -failindex i {1e3}
+>>> 0
+### man-is-25: is manual page
+string is integer {1E3}
+>>> 0
+### man-is-26: is manual page
+string is integer -strict {1E3}
+>>> 0
+### man-is-27: is manual page
+string is integer -failindex i {1E3}
+>>> 0
+### man-is-28: is manual page
+string is integer {.5}
+>>> 0
+### man-is-29: is manual page
+string is integer -strict {.5}
+>>> 0
+### man-is-30: is manual page
+string is integer -failindex i {.5}
+>>> 0
+### man-is-31: is manual page
+string is integer {5.}
+>>> 0
+### man-is-32: is manual page
+string is integer -strict {5.}
+>>> 0
+### man-is-33: is manual page
+string is integer -failindex i {5.}
+>>> 0
+### man-is-34: is manual page
+string is integer {0x10}
+>>> 1
+### man-is-35: is manual page
+string is integer -strict {0x10}
+>>> 1
+### man-is-36: is manual page
+string is integer -failindex i {0x10}
+>>> 1
+### man-is-37: is manual page
+string is integer {0X1F}
+>>> 1
+### man-is-38: is manual page
+string is integer -strict {0X1F}
+>>> 1
+### man-is-39: is manual page
+string is integer -failindex i {0X1F}
+>>> 1
+### man-is-40: is manual page
+string is integer {0b101}
+>>> 1
+### man-is-41: is manual page
+string is integer -strict {0b101}
+>>> 1
+### man-is-42: is manual page
+string is integer -failindex i {0b101}
+>>> 1
+### man-is-43: is manual page
+string is integer {0o17}
+>>> 1
+### man-is-44: is manual page
+string is integer -strict {0o17}
+>>> 1
+### man-is-45: is manual page
+string is integer -failindex i {0o17}
+>>> 1
+### man-is-46: is manual page
+string is integer {017}
+>>> 1
+### man-is-47: is manual page
+string is integer -strict {017}
+>>> 1
+### man-is-48: is manual page
+string is integer -failindex i {017}
+>>> 1
+### man-is-52: is manual page
+string is integer {1_0}
+>>> 0
+### man-is-53: is manual page
+string is integer -strict {1_0}
+>>> 0
+### man-is-54: is manual page
+string is integer -failindex i {1_0}
+>>> 0
+### man-is-55: is manual page
+string is integer { 1}
+>>> 1
+### man-is-56: is manual page
+string is integer -strict { 1}
+>>> 1
+### man-is-57: is manual page
+string is integer -failindex i { 1}
+>>> 1
+### man-is-58: is manual page
+string is integer {1 }
+>>> 1
+### man-is-59: is manual page
+string is integer -strict {1 }
+>>> 1
+### man-is-60: is manual page
+string is integer -failindex i {1 }
+>>> 1
+### man-is-61: is manual page
+string is integer "\n1"
+>>> 1
+### man-is-62: is manual page
+string is integer -strict "\n1"
+>>> 1
+### man-is-63: is manual page
+string is integer -failindex i "\n1"
+>>> 1
+### man-is-64: is manual page
+string is integer "1\n"
+>>> 1
+### man-is-65: is manual page
+string is integer -strict "1\n"
+>>> 1
+### man-is-66: is manual page
+string is integer -failindex i "1\n"
+>>> 1
+### man-is-67: is manual page
+string is integer {a}
+>>> 0
+### man-is-68: is manual page
+string is integer -strict {a}
+>>> 0
+### man-is-69: is manual page
+string is integer -failindex i {a}
+>>> 0
+### man-is-70: is manual page
+string is integer {A}
+>>> 0
+### man-is-71: is manual page
+string is integer -strict {A}
+>>> 0
+### man-is-72: is manual page
+string is integer -failindex i {A}
+>>> 0
+### man-is-73: is manual page
+string is integer {Z}
+>>> 0
+### man-is-74: is manual page
+string is integer -strict {Z}
+>>> 0
+### man-is-75: is manual page
+string is integer -failindex i {Z}
+>>> 0
+### man-is-76: is manual page
+string is integer {z}
+>>> 0
+### man-is-77: is manual page
+string is integer -strict {z}
+>>> 0
+### man-is-78: is manual page
+string is integer -failindex i {z}
+>>> 0
+### man-is-79: is manual page
+string is integer {é}
+>>> 0
+### man-is-80: is manual page
+string is integer -strict {é}
+>>> 0
+### man-is-81: is manual page
+string is integer -failindex i {é}
+>>> 0
+### man-is-82: is manual page
+string is integer {É}
+>>> 0
+### man-is-83: is manual page
+string is integer -strict {É}
+>>> 0
+### man-is-84: is manual page
+string is integer -failindex i {É}
+>>> 0
+### man-is-85: is manual page
+string is integer {€}
+>>> 0
+### man-is-86: is manual page
+string is integer -strict {€}
+>>> 0
+### man-is-87: is manual page
+string is integer -failindex i {€}
+>>> 0
+### man-is-88: is manual page
+string is integer {1a}
+>>> 0
+### man-is-89: is manual page
+string is integer -strict {1a}
+>>> 0
+### man-is-90: is manual page
+string is integer -failindex i {1a}
+>>> 0
+### man-is-91: is manual page
+string is integer {a1}
+>>> 0
+### man-is-92: is manual page
+string is integer -strict {a1}
+>>> 0
+### man-is-93: is manual page
+string is integer -failindex i {a1}
+>>> 0
+### man-is-94: is manual page
+string is integer {abc}
+>>> 0
+### man-is-95: is manual page
+string is integer -strict {abc}
+>>> 0
+### man-is-96: is manual page
+string is integer -failindex i {abc}
+>>> 0
+### man-is-97: is manual page
+string is integer {ABC}
+>>> 0
+### man-is-98: is manual page
+string is integer -strict {ABC}
+>>> 0
+### man-is-99: is manual page
+string is integer -failindex i {ABC}
+>>> 0
+### man-is-100: is manual page
+string is integer {aBc}
+>>> 0
+### man-is-101: is manual page
+string is integer -strict {aBc}
+>>> 0
+### man-is-102: is manual page
+string is integer -failindex i {aBc}
+>>> 0
+### man-is-103: is manual page
+string is integer { }
+>>> 0
+### man-is-104: is manual page
+string is integer -strict { }
+>>> 0
+### man-is-105: is manual page
+string is integer -failindex i { }
+>>> 0
+### man-is-106: is manual page
+string is integer {  }
+>>> 0
+### man-is-107: is manual page
+string is integer -strict {  }
+>>> 0
+### man-is-108: is manual page
+string is integer -failindex i {  }
+>>> 0
+### man-is-109: is manual page
+string is integer "\t"
+>>> 0
+### man-is-110: is manual page
+string is integer -strict "\t"
+>>> 0
+### man-is-111: is manual page
+string is integer -failindex i "\t"
+>>> 0
+### man-is-112: is manual page
+string is integer "\n"
+>>> 0
+### man-is-113: is manual page
+string is integer -strict "\n"
+>>> 0
+### man-is-114: is manual page
+string is integer -failindex i "\n"
+>>> 0
+### man-is-115: is manual page
+string is integer {a b}
+>>> 0
+### man-is-116: is manual page
+string is integer -strict {a b}
+>>> 0
+### man-is-117: is manual page
+string is integer -failindex i {a b}
+>>> 0
+### man-is-118: is manual page
+string is integer {true}
+>>> 0
+### man-is-119: is manual page
+string is integer -strict {true}
+>>> 0
+### man-is-120: is manual page
+string is integer -failindex i {true}
+>>> 0
+### man-is-121: is manual page
+string is integer {false}
+>>> 0
+### man-is-122: is manual page
+string is integer -strict {false}
+>>> 0
+### man-is-123: is manual page
+string is integer -failindex i {false}
+>>> 0
+### man-is-124: is manual page
+string is integer {True}
+>>> 0
+### man-is-125: is manual page
+string is integer -strict {True}
+>>> 0
+### man-is-126: is manual page
+string is integer -failindex i {True}
+>>> 0
+### man-is-127: is manual page
+string is integer {FALSE}
+>>> 0
+### man-is-128: is manual page
+string is integer -strict {FALSE}
+>>> 0
+### man-is-129: is manual page
+string is integer -failindex i {FALSE}
+>>> 0
+### man-is-130: is manual page
+string is integer {yes}
+>>> 0
+### man-is-131: is manual page
+string is integer -strict {yes}
+>>> 0
+### man-is-132: is manual page
+string is integer -failindex i {yes}
+>>> 0
+### man-is-133: is manual page
+string is integer {no}
+>>> 0
+### man-is-134: is manual page
+string is integer -strict {no}
+>>> 0
+### man-is-135: is manual page
+string is integer -failindex i {no}
+>>> 0
+### man-is-136: is manual page
+string is integer {on}
+>>> 0
+### man-is-137: is manual page
+string is integer -strict {on}
+>>> 0
+### man-is-138: is manual page
+string is integer -failindex i {on}
+>>> 0
+### man-is-139: is manual page
+string is integer {off}
+>>> 0
+### man-is-140: is manual page
+string is integer -strict {off}
+>>> 0
+### man-is-141: is manual page
+string is integer -failindex i {off}
+>>> 0
+### man-is-142: is manual page
+string is integer {y}
+>>> 0
+### man-is-143: is manual page
+string is integer -strict {y}
+>>> 0
+### man-is-144: is manual page
+string is integer -failindex i {y}
+>>> 0
+### man-is-145: is manual page
+string is integer {n}
+>>> 0
+### man-is-146: is manual page
+string is integer -strict {n}
+>>> 0
+### man-is-147: is manual page
+string is integer -failindex i {n}
+>>> 0
+### man-is-148: is manual page
+string is integer {t}
+>>> 0
+### man-is-149: is manual page
+string is integer -strict {t}
+>>> 0
+### man-is-150: is manual page
+string is integer -failindex i {t}
+>>> 0
+### man-is-151: is manual page
+string is integer {f}
+>>> 0
+### man-is-152: is manual page
+string is integer -strict {f}
+>>> 0
+### man-is-153: is manual page
+string is integer -failindex i {f}
+>>> 0
+### man-is-154: is manual page
+string is integer {Yes}
+>>> 0
+### man-is-155: is manual page
+string is integer -strict {Yes}
+>>> 0
+### man-is-156: is manual page
+string is integer -failindex i {Yes}
+>>> 0
+### man-is-157: is manual page
+string is integer {NO}
+>>> 0
+### man-is-158: is manual page
+string is integer -strict {NO}
+>>> 0
+### man-is-159: is manual page
+string is integer -failindex i {NO}
+>>> 0
+### man-is-160: is manual page
+string is integer {tru}
+>>> 0
+### man-is-161: is manual page
+string is integer -strict {tru}
+>>> 0
+### man-is-162: is manual page
+string is integer -failindex i {tru}
+>>> 0
+### man-is-163: is manual page
+string is integer {truee}
+>>> 0
+### man-is-164: is manual page
+string is integer -strict {truee}
+>>> 0
+### man-is-165: is manual page
+string is integer -failindex i {truee}
+>>> 0
+### man-is-166: is manual page
+string is integer {1.0}
+>>> 0
+### man-is-167: is manual page
+string is integer -strict {1.0}
+>>> 0
+### man-is-168: is manual page
+string is integer -failindex i {1.0}
+>>> 0
+### man-is-169: is manual page
+string is integer {0.0}
+>>> 0
+### man-is-170: is manual page
+string is integer -strict {0.0}
+>>> 0
+### man-is-171: is manual page
+string is integer -failindex i {0.0}
+>>> 0
+### man-is-172: is manual page
+string is integer {Inf}
+>>> 0
+### man-is-173: is manual page
+string is integer -strict {Inf}
+>>> 0
+### man-is-174: is manual page
+string is integer -failindex i {Inf}
+>>> 0
+### man-is-175: is manual page
+string is integer {-Inf}
+>>> 0
+### man-is-176: is manual page
+string is integer -strict {-Inf}
+>>> 0
+### man-is-177: is manual page
+string is integer -failindex i {-Inf}
+>>> 0
+### man-is-178: is manual page
+string is integer {NaN}
+>>> 0
+### man-is-179: is manual page
+string is integer -strict {NaN}
+>>> 0
+### man-is-180: is manual page
+string is integer -failindex i {NaN}
+>>> 0
+### man-is-181: is manual page
+string is integer {inf}
+>>> 0
+### man-is-182: is manual page
+string is integer -strict {inf}
+>>> 0
+### man-is-183: is manual page
+string is integer -failindex i {inf}
+>>> 0
+### man-is-184: is manual page
+string is integer {nan}
+>>> 0
+### man-is-185: is manual page
+string is integer -strict {nan}
+>>> 0
+### man-is-186: is manual page
+string is integer -failindex i {nan}
+>>> 0
+### man-is-187: is manual page
+string is integer {1e}
+>>> 0
+### man-is-188: is manual page
+string is integer -strict {1e}
+>>> 0
+### man-is-189: is manual page
+string is integer -failindex i {1e}
+>>> 0
+### man-is-190: is manual page
+string is integer {e1}
+>>> 0
+### man-is-191: is manual page
+string is integer -strict {e1}
+>>> 0
+### man-is-192: is manual page
+string is integer -failindex i {e1}
+>>> 0
+### man-is-193: is manual page
+string is integer {1e+}
+>>> 0
+### man-is-194: is manual page
+string is integer -strict {1e+}
+>>> 0
+### man-is-195: is manual page
+string is integer -failindex i {1e+}
+>>> 0
+### man-is-196: is manual page
+string is integer {1e+3}
+>>> 0
+### man-is-197: is manual page
+string is integer -strict {1e+3}
+>>> 0
+### man-is-198: is manual page
+string is integer -failindex i {1e+3}
+>>> 0
+### man-is-199: is manual page
+string is integer {1e-3}
+>>> 0
+### man-is-200: is manual page
+string is integer -strict {1e-3}
+>>> 0
+### man-is-201: is manual page
+string is integer -failindex i {1e-3}
+>>> 0
+### man-is-202: is manual page
+string is integer {--1}
+>>> 0
+### man-is-203: is manual page
+string is integer -strict {--1}
+>>> 0
+### man-is-204: is manual page
+string is integer -failindex i {--1}
+>>> 0
+### man-is-205: is manual page
+string is integer {+-1}
+>>> 0
+### man-is-206: is manual page
+string is integer -strict {+-1}
+>>> 0
+### man-is-207: is manual page
+string is integer -failindex i {+-1}
+>>> 0
+### man-is-208: is manual page
+string is integer {0x}
+>>> 0
+### man-is-209: is manual page
+string is integer -strict {0x}
+>>> 0
+### man-is-210: is manual page
+string is integer -failindex i {0x}
+>>> 0
+### man-is-211: is manual page
+string is integer {0b}
+>>> 0
+### man-is-212: is manual page
+string is integer -strict {0b}
+>>> 0
+### man-is-213: is manual page
+string is integer -failindex i {0b}
+>>> 0
+### man-is-214: is manual page
+string is integer {0o}
+>>> 0
+### man-is-215: is manual page
+string is integer -strict {0o}
+>>> 0
+### man-is-216: is manual page
+string is integer -failindex i {0o}
+>>> 0
+### man-is-217: is manual page
+string is integer {0xg}
+>>> 0
+### man-is-218: is manual page
+string is integer -strict {0xg}
+>>> 0
+### man-is-219: is manual page
+string is integer -failindex i {0xg}
+>>> 0
+### man-is-220: is manual page
+string is integer {٣}
+>>> 0
+### man-is-221: is manual page
+string is integer -strict {٣}
+>>> 0
+### man-is-222: is manual page
+string is integer -failindex i {٣}
+>>> 0
+### man-is-223: is manual page
+string is integer {５}
+>>> 0
+### man-is-224: is manual page
+string is integer -strict {５}
+>>> 0
+### man-is-225: is manual page
+string is integer -failindex i {５}
+>>> 0
+### man-is-226: is manual page
+string is integer {Ⅷ}
+>>> 0
+### man-is-227: is manual page
+string is integer -strict {Ⅷ}
+>>> 0
+### man-is-228: is manual page
+string is integer -failindex i {Ⅷ}
+>>> 0
+### man-is-229: is manual page
+string is integer {ª}
+>>> 0
+### man-is-230: is manual page
+string is integer -strict {ª}
+>>> 0
+### man-is-231: is manual page
+string is integer -failindex i {ª}
+>>> 0
+### man-is-232: is manual page
+string is integer {ǅ}
+>>> 0
+### man-is-233: is manual page
+string is integer -strict {ǅ}
+>>> 0
+### man-is-234: is manual page
+string is integer -failindex i {ǅ}
+>>> 0
+### man-is-235: is manual page
+string is double {}
+>>> 1
+### man-is-236: is manual page
+string is double -strict {}
+>>> 0
+### man-is-238: is manual page
+string is double {0}
+>>> 1
+### man-is-239: is manual page
+string is double -strict {0}
+>>> 1
+### man-is-241: is manual page
+string is double {1}
+>>> 1
+### man-is-242: is manual page
+string is double -strict {1}
+>>> 1
+### man-is-244: is manual page
+string is double {-1}
+>>> 1
+### man-is-245: is manual page
+string is double -strict {-1}
+>>> 1
+### man-is-247: is manual page
+string is double {+1}
+>>> 1
+### man-is-248: is manual page
+string is double -strict {+1}
+>>> 1
+### man-is-250: is manual page
+string is double {1.5}
+>>> 1
+### man-is-251: is manual page
+string is double -strict {1.5}
+>>> 1
+### man-is-253: is manual page
+string is double {-1.5}
+>>> 1
+### man-is-254: is manual page
+string is double -strict {-1.5}
+>>> 1
+### man-is-256: is manual page
+string is double {1e3}
+>>> 1
+### man-is-257: is manual page
+string is double -strict {1e3}
+>>> 1
+### man-is-259: is manual page
+string is double {1E3}
+>>> 1
+### man-is-260: is manual page
+string is double -strict {1E3}
+>>> 1
+### man-is-262: is manual page
+string is double {.5}
+>>> 1
+### man-is-263: is manual page
+string is double -strict {.5}
+>>> 1
+### man-is-265: is manual page
+string is double {5.}
+>>> 1
+### man-is-266: is manual page
+string is double -strict {5.}
+>>> 1
+### man-is-268: is manual page
+string is double {0x10}
+>>> 1
+### man-is-269: is manual page
+string is double -strict {0x10}
+>>> 1
+### man-is-271: is manual page
+string is double {0X1F}
+>>> 1
+### man-is-272: is manual page
+string is double -strict {0X1F}
+>>> 1
+### man-is-274: is manual page
+string is double {0b101}
+>>> 1
+### man-is-275: is manual page
+string is double -strict {0b101}
+>>> 1
+### man-is-277: is manual page
+string is double {0o17}
+>>> 1
+### man-is-278: is manual page
+string is double -strict {0o17}
+>>> 1
+### man-is-280: is manual page
+string is double {017}
+>>> 1
+### man-is-281: is manual page
+string is double -strict {017}
+>>> 1
+### man-is-286: is manual page
+string is double {1_0}
+>>> 0
+### man-is-287: is manual page
+string is double -strict {1_0}
+>>> 0
+### man-is-289: is manual page
+string is double { 1}
+>>> 1
+### man-is-290: is manual page
+string is double -strict { 1}
+>>> 1
+### man-is-292: is manual page
+string is double {1 }
+>>> 1
+### man-is-293: is manual page
+string is double -strict {1 }
+>>> 1
+### man-is-295: is manual page
+string is double "\n1"
+>>> 1
+### man-is-296: is manual page
+string is double -strict "\n1"
+>>> 1
+### man-is-298: is manual page
+string is double "1\n"
+>>> 1
+### man-is-299: is manual page
+string is double -strict "1\n"
+>>> 1
+### man-is-301: is manual page
+string is double {a}
+>>> 0
+### man-is-302: is manual page
+string is double -strict {a}
+>>> 0
+### man-is-304: is manual page
+string is double {A}
+>>> 0
+### man-is-305: is manual page
+string is double -strict {A}
+>>> 0
+### man-is-307: is manual page
+string is double {Z}
+>>> 0
+### man-is-308: is manual page
+string is double -strict {Z}
+>>> 0
+### man-is-310: is manual page
+string is double {z}
+>>> 0
+### man-is-311: is manual page
+string is double -strict {z}
+>>> 0
+### man-is-313: is manual page
+string is double {é}
+>>> 0
+### man-is-314: is manual page
+string is double -strict {é}
+>>> 0
+### man-is-316: is manual page
+string is double {É}
+>>> 0
+### man-is-317: is manual page
+string is double -strict {É}
+>>> 0
+### man-is-319: is manual page
+string is double {€}
+>>> 0
+### man-is-320: is manual page
+string is double -strict {€}
+>>> 0
+### man-is-322: is manual page
+string is double {1a}
+>>> 0
+### man-is-323: is manual page
+string is double -strict {1a}
+>>> 0
+### man-is-325: is manual page
+string is double {a1}
+>>> 0
+### man-is-326: is manual page
+string is double -strict {a1}
+>>> 0
+### man-is-328: is manual page
+string is double {abc}
+>>> 0
+### man-is-329: is manual page
+string is double -strict {abc}
+>>> 0
+### man-is-331: is manual page
+string is double {ABC}
+>>> 0
+### man-is-332: is manual page
+string is double -strict {ABC}
+>>> 0
+### man-is-334: is manual page
+string is double {aBc}
+>>> 0
+### man-is-335: is manual page
+string is double -strict {aBc}
+>>> 0
+### man-is-337: is manual page
+string is double { }
+>>> 0
+### man-is-338: is manual page
+string is double -strict { }
+>>> 0
+### man-is-340: is manual page
+string is double {  }
+>>> 0
+### man-is-341: is manual page
+string is double -strict {  }
+>>> 0
+### man-is-343: is manual page
+string is double "\t"
+>>> 0
+### man-is-344: is manual page
+string is double -strict "\t"
+>>> 0
+### man-is-346: is manual page
+string is double "\n"
+>>> 0
+### man-is-347: is manual page
+string is double -strict "\n"
+>>> 0
+### man-is-349: is manual page
+string is double {a b}
+>>> 0
+### man-is-350: is manual page
+string is double -strict {a b}
+>>> 0
+### man-is-352: is manual page
+string is double {true}
+>>> 0
+### man-is-353: is manual page
+string is double -strict {true}
+>>> 0
+### man-is-355: is manual page
+string is double {false}
+>>> 0
+### man-is-356: is manual page
+string is double -strict {false}
+>>> 0
+### man-is-358: is manual page
+string is double {True}
+>>> 0
+### man-is-359: is manual page
+string is double -strict {True}
+>>> 0
+### man-is-361: is manual page
+string is double {FALSE}
+>>> 0
+### man-is-362: is manual page
+string is double -strict {FALSE}
+>>> 0
+### man-is-364: is manual page
+string is double {yes}
+>>> 0
+### man-is-365: is manual page
+string is double -strict {yes}
+>>> 0
+### man-is-367: is manual page
+string is double {no}
+>>> 0
+### man-is-368: is manual page
+string is double -strict {no}
+>>> 0
+### man-is-370: is manual page
+string is double {on}
+>>> 0
+### man-is-371: is manual page
+string is double -strict {on}
+>>> 0
+### man-is-373: is manual page
+string is double {off}
+>>> 0
+### man-is-374: is manual page
+string is double -strict {off}
+>>> 0
+### man-is-376: is manual page
+string is double {y}
+>>> 0
+### man-is-377: is manual page
+string is double -strict {y}
+>>> 0
+### man-is-379: is manual page
+string is double {n}
+>>> 0
+### man-is-380: is manual page
+string is double -strict {n}
+>>> 0
+### man-is-382: is manual page
+string is double {t}
+>>> 0
+### man-is-383: is manual page
+string is double -strict {t}
+>>> 0
+### man-is-385: is manual page
+string is double {f}
+>>> 0
+### man-is-386: is manual page
+string is double -strict {f}
+>>> 0
+### man-is-388: is manual page
+string is double {Yes}
+>>> 0
+### man-is-389: is manual page
+string is double -strict {Yes}
+>>> 0
+### man-is-391: is manual page
+string is double {NO}
+>>> 0
+### man-is-392: is manual page
+string is double -strict {NO}
+>>> 0
+### man-is-394: is manual page
+string is double {tru}
+>>> 0
+### man-is-395: is manual page
+string is double -strict {tru}
+>>> 0
+### man-is-397: is manual page
+string is double {truee}
+>>> 0
+### man-is-398: is manual page
+string is double -strict {truee}
+>>> 0
+### man-is-400: is manual page
+string is double {1.0}
+>>> 1
+### man-is-401: is manual page
+string is double -strict {1.0}
+>>> 1
+### man-is-403: is manual page
+string is double {0.0}
+>>> 1
+### man-is-404: is manual page
+string is double -strict {0.0}
+>>> 1
+### man-is-406: is manual page
+string is double {Inf}
+>>> 1
+### man-is-407: is manual page
+string is double -strict {Inf}
+>>> 1
+### man-is-409: is manual page
+string is double {-Inf}
+>>> 1
+### man-is-410: is manual page
+string is double -strict {-Inf}
+>>> 1
+### man-is-412: is manual page
+string is double {NaN}
+>>> 1
+### man-is-413: is manual page
+string is double -strict {NaN}
+>>> 1
+### man-is-415: is manual page
+string is double {inf}
+>>> 1
+### man-is-416: is manual page
+string is double -strict {inf}
+>>> 1
+### man-is-418: is manual page
+string is double {nan}
+>>> 1
+### man-is-419: is manual page
+string is double -strict {nan}
+>>> 1
+### man-is-421: is manual page
+string is double {1e}
+>>> 0
+### man-is-422: is manual page
+string is double -strict {1e}
+>>> 0
+### man-is-424: is manual page
+string is double {e1}
+>>> 0
+### man-is-425: is manual page
+string is double -strict {e1}
+>>> 0
+### man-is-427: is manual page
+string is double {1e+}
+>>> 0
+### man-is-428: is manual page
+string is double -strict {1e+}
+>>> 0
+### man-is-430: is manual page
+string is double {1e+3}
+>>> 1
+### man-is-431: is manual page
+string is double -strict {1e+3}
+>>> 1
+### man-is-433: is manual page
+string is double {1e-3}
+>>> 1
+### man-is-434: is manual page
+string is double -strict {1e-3}
+>>> 1
+### man-is-436: is manual page
+string is double {--1}
+>>> 0
+### man-is-437: is manual page
+string is double -strict {--1}
+>>> 0
+### man-is-439: is manual page
+string is double {+-1}
+>>> 0
+### man-is-440: is manual page
+string is double -strict {+-1}
+>>> 0
+### man-is-442: is manual page
+string is double {0x}
+>>> 0
+### man-is-443: is manual page
+string is double -strict {0x}
+>>> 0
+### man-is-445: is manual page
+string is double {0b}
+>>> 0
+### man-is-446: is manual page
+string is double -strict {0b}
+>>> 0
+### man-is-448: is manual page
+string is double {0o}
+>>> 0
+### man-is-449: is manual page
+string is double -strict {0o}
+>>> 0
+### man-is-451: is manual page
+string is double {0xg}
+>>> 0
+### man-is-452: is manual page
+string is double -strict {0xg}
+>>> 0
+### man-is-454: is manual page
+string is double {٣}
+>>> 0
+### man-is-455: is manual page
+string is double -strict {٣}
+>>> 0
+### man-is-457: is manual page
+string is double {５}
+>>> 0
+### man-is-458: is manual page
+string is double -strict {５}
+>>> 0
+### man-is-460: is manual page
+string is double {Ⅷ}
+>>> 0
+### man-is-461: is manual page
+string is double -strict {Ⅷ}
+>>> 0
+### man-is-463: is manual page
+string is double {ª}
+>>> 0
+### man-is-464: is manual page
+string is double -strict {ª}
+>>> 0
+### man-is-466: is manual page
+string is double {ǅ}
+>>> 0
+### man-is-467: is manual page
+string is double -strict {ǅ}
+>>> 0
+### man-is-469: is manual page
+string is boolean {}
+>>> 1
+### man-is-470: is manual page
+string is boolean -strict {}
+>>> 0
+### man-is-472: is manual page
+string is boolean {0}
+>>> 1
+### man-is-473: is manual page
+string is boolean -strict {0}
+>>> 1
+### man-is-475: is manual page
+string is boolean {1}
+>>> 1
+### man-is-476: is manual page
+string is boolean -strict {1}
+>>> 1
+### man-is-478: is manual page
+string is boolean {-1}
+>>> 0
+### man-is-479: is manual page
+string is boolean -strict {-1}
+>>> 0
+### man-is-481: is manual page
+string is boolean {+1}
+>>> 0
+### man-is-482: is manual page
+string is boolean -strict {+1}
+>>> 0
+### man-is-484: is manual page
+string is boolean {1.5}
+>>> 0
+### man-is-485: is manual page
+string is boolean -strict {1.5}
+>>> 0
+### man-is-487: is manual page
+string is boolean {-1.5}
+>>> 0
+### man-is-488: is manual page
+string is boolean -strict {-1.5}
+>>> 0
+### man-is-490: is manual page
+string is boolean {1e3}
+>>> 0
+### man-is-491: is manual page
+string is boolean -strict {1e3}
+>>> 0
+### man-is-493: is manual page
+string is boolean {1E3}
+>>> 0
+### man-is-494: is manual page
+string is boolean -strict {1E3}
+>>> 0
+### man-is-496: is manual page
+string is boolean {.5}
+>>> 0
+### man-is-497: is manual page
+string is boolean -strict {.5}
+>>> 0
+### man-is-499: is manual page
+string is boolean {5.}
+>>> 0
+### man-is-500: is manual page
+string is boolean -strict {5.}
+>>> 0
+### man-is-502: is manual page
+string is boolean {0x10}
+>>> 0
+### man-is-503: is manual page
+string is boolean -strict {0x10}
+>>> 0
+### man-is-505: is manual page
+string is boolean {0X1F}
+>>> 0
+### man-is-506: is manual page
+string is boolean -strict {0X1F}
+>>> 0
+### man-is-508: is manual page
+string is boolean {0b101}
+>>> 0
+### man-is-509: is manual page
+string is boolean -strict {0b101}
+>>> 0
+### man-is-511: is manual page
+string is boolean {0o17}
+>>> 0
+### man-is-512: is manual page
+string is boolean -strict {0o17}
+>>> 0
+### man-is-514: is manual page
+string is boolean {017}
+>>> 0
+### man-is-515: is manual page
+string is boolean -strict {017}
+>>> 0
+### man-is-517: is manual page
+string is boolean {08}
+>>> 0
+### man-is-518: is manual page
+string is boolean -strict {08}
+>>> 0
+### man-is-520: is manual page
+string is boolean {1_0}
+>>> 0
+### man-is-521: is manual page
+string is boolean -strict {1_0}
+>>> 0
+### man-is-523: is manual page
+string is boolean { 1}
+>>> 0
+### man-is-524: is manual page
+string is boolean -strict { 1}
+>>> 0
+### man-is-526: is manual page
+string is boolean {1 }
+>>> 0
+### man-is-527: is manual page
+string is boolean -strict {1 }
+>>> 0
+### man-is-529: is manual page
+string is boolean "\n1"
+>>> 0
+### man-is-530: is manual page
+string is boolean -strict "\n1"
+>>> 0
+### man-is-532: is manual page
+string is boolean "1\n"
+>>> 0
+### man-is-533: is manual page
+string is boolean -strict "1\n"
+>>> 0
+### man-is-535: is manual page
+string is boolean {a}
+>>> 0
+### man-is-536: is manual page
+string is boolean -strict {a}
+>>> 0
+### man-is-538: is manual page
+string is boolean {A}
+>>> 0
+### man-is-539: is manual page
+string is boolean -strict {A}
+>>> 0
+### man-is-541: is manual page
+string is boolean {Z}
+>>> 0
+### man-is-542: is manual page
+string is boolean -strict {Z}
+>>> 0
+### man-is-544: is manual page
+string is boolean {z}
+>>> 0
+### man-is-545: is manual page
+string is boolean -strict {z}
+>>> 0
+### man-is-547: is manual page
+string is boolean {é}
+>>> 0
+### man-is-548: is manual page
+string is boolean -strict {é}
+>>> 0
+### man-is-550: is manual page
+string is boolean {É}
+>>> 0
+### man-is-551: is manual page
+string is boolean -strict {É}
+>>> 0
+### man-is-553: is manual page
+string is boolean {€}
+>>> 0
+### man-is-554: is manual page
+string is boolean -strict {€}
+>>> 0
+### man-is-556: is manual page
+string is boolean {1a}
+>>> 0
+### man-is-557: is manual page
+string is boolean -strict {1a}
+>>> 0
+### man-is-559: is manual page
+string is boolean {a1}
+>>> 0
+### man-is-560: is manual page
+string is boolean -strict {a1}
+>>> 0
+### man-is-562: is manual page
+string is boolean {abc}
+>>> 0
+### man-is-563: is manual page
+string is boolean -strict {abc}
+>>> 0
+### man-is-565: is manual page
+string is boolean {ABC}
+>>> 0
+### man-is-566: is manual page
+string is boolean -strict {ABC}
+>>> 0
+### man-is-568: is manual page
+string is boolean {aBc}
+>>> 0
+### man-is-569: is manual page
+string is boolean -strict {aBc}
+>>> 0
+### man-is-571: is manual page
+string is boolean { }
+>>> 0
+### man-is-572: is manual page
+string is boolean -strict { }
+>>> 0
+### man-is-574: is manual page
+string is boolean {  }
+>>> 0
+### man-is-575: is manual page
+string is boolean -strict {  }
+>>> 0
+### man-is-577: is manual page
+string is boolean "\t"
+>>> 0
+### man-is-578: is manual page
+string is boolean -strict "\t"
+>>> 0
+### man-is-580: is manual page
+string is boolean "\n"
+>>> 0
+### man-is-581: is manual page
+string is boolean -strict "\n"
+>>> 0
+### man-is-583: is manual page
+string is boolean {a b}
+>>> 0
+### man-is-584: is manual page
+string is boolean -strict {a b}
+>>> 0
+### man-is-586: is manual page
+string is boolean {true}
+>>> 1
+### man-is-587: is manual page
+string is boolean -strict {true}
+>>> 1
+### man-is-589: is manual page
+string is boolean {false}
+>>> 1
+### man-is-590: is manual page
+string is boolean -strict {false}
+>>> 1
+### man-is-592: is manual page
+string is boolean {True}
+>>> 1
+### man-is-593: is manual page
+string is boolean -strict {True}
+>>> 1
+### man-is-595: is manual page
+string is boolean {FALSE}
+>>> 1
+### man-is-596: is manual page
+string is boolean -strict {FALSE}
+>>> 1
+### man-is-598: is manual page
+string is boolean {yes}
+>>> 1
+### man-is-599: is manual page
+string is boolean -strict {yes}
+>>> 1
+### man-is-601: is manual page
+string is boolean {no}
+>>> 1
+### man-is-602: is manual page
+string is boolean -strict {no}
+>>> 1
+### man-is-604: is manual page
+string is boolean {on}
+>>> 1
+### man-is-605: is manual page
+string is boolean -strict {on}
+>>> 1
+### man-is-607: is manual page
+string is boolean {off}
+>>> 1
+### man-is-608: is manual page
+string is boolean -strict {off}
+>>> 1
+### man-is-610: is manual page
+string is boolean {y}
+>>> 1
+### man-is-611: is manual page
+string is boolean -strict {y}
+>>> 1
+### man-is-613: is manual page
+string is boolean {n}
+>>> 1
+### man-is-614: is manual page
+string is boolean -strict {n}
+>>> 1
+### man-is-616: is manual page
+string is boolean {t}
+>>> 1
+### man-is-617: is manual page
+string is boolean -strict {t}
+>>> 1
+### man-is-619: is manual page
+string is boolean {f}
+>>> 1
+### man-is-620: is manual page
+string is boolean -strict {f}
+>>> 1
+### man-is-622: is manual page
+string is boolean {Yes}
+>>> 1
+### man-is-623: is manual page
+string is boolean -strict {Yes}
+>>> 1
+### man-is-625: is manual page
+string is boolean {NO}
+>>> 1
+### man-is-626: is manual page
+string is boolean -strict {NO}
+>>> 1
+### man-is-628: is manual page
+string is boolean {tru}
+>>> 1
+### man-is-629: is manual page
+string is boolean -strict {tru}
+>>> 1
+### man-is-631: is manual page
+string is boolean {truee}
+>>> 0
+### man-is-632: is manual page
+string is boolean -strict {truee}
+>>> 0
+### man-is-634: is manual page
+string is boolean {1.0}
+>>> 0
+### man-is-635: is manual page
+string is boolean -strict {1.0}
+>>> 0
+### man-is-637: is manual page
+string is boolean {0.0}
+>>> 0
+### man-is-638: is manual page
+string is boolean -strict {0.0}
+>>> 0
+### man-is-643: is manual page
+string is boolean {-Inf}
+>>> 0
+### man-is-644: is manual page
+string is boolean -strict {-Inf}
+>>> 0
+### man-is-646: is manual page
+string is boolean {NaN}
+>>> 0
+### man-is-647: is manual page
+string is boolean -strict {NaN}
+>>> 0
+### man-is-652: is manual page
+string is boolean {nan}
+>>> 0
+### man-is-653: is manual page
+string is boolean -strict {nan}
+>>> 0
+### man-is-655: is manual page
+string is boolean {1e}
+>>> 0
+### man-is-656: is manual page
+string is boolean -strict {1e}
+>>> 0
+### man-is-658: is manual page
+string is boolean {e1}
+>>> 0
+### man-is-659: is manual page
+string is boolean -strict {e1}
+>>> 0
+### man-is-661: is manual page
+string is boolean {1e+}
+>>> 0
+### man-is-662: is manual page
+string is boolean -strict {1e+}
+>>> 0
+### man-is-664: is manual page
+string is boolean {1e+3}
+>>> 0
+### man-is-665: is manual page
+string is boolean -strict {1e+3}
+>>> 0
+### man-is-667: is manual page
+string is boolean {1e-3}
+>>> 0
+### man-is-668: is manual page
+string is boolean -strict {1e-3}
+>>> 0
+### man-is-670: is manual page
+string is boolean {--1}
+>>> 0
+### man-is-671: is manual page
+string is boolean -strict {--1}
+>>> 0
+### man-is-673: is manual page
+string is boolean {+-1}
+>>> 0
+### man-is-674: is manual page
+string is boolean -strict {+-1}
+>>> 0
+### man-is-676: is manual page
+string is boolean {0x}
+>>> 0
+### man-is-677: is manual page
+string is boolean -strict {0x}
+>>> 0
+### man-is-679: is manual page
+string is boolean {0b}
+>>> 0
+### man-is-680: is manual page
+string is boolean -strict {0b}
+>>> 0
+### man-is-682: is manual page
+string is boolean {0o}
+>>> 0
+### man-is-683: is manual page
+string is boolean -strict {0o}
+>>> 0
+### man-is-685: is manual page
+string is boolean {0xg}
+>>> 0
+### man-is-686: is manual page
+string is boolean -strict {0xg}
+>>> 0
+### man-is-688: is manual page
+string is boolean {٣}
+>>> 0
+### man-is-689: is manual page
+string is boolean -strict {٣}
+>>> 0
+### man-is-691: is manual page
+string is boolean {５}
+>>> 0
+### man-is-692: is manual page
+string is boolean -strict {５}
+>>> 0
+### man-is-694: is manual page
+string is boolean {Ⅷ}
+>>> 0
+### man-is-695: is manual page
+string is boolean -strict {Ⅷ}
+>>> 0
+### man-is-697: is manual page
+string is boolean {ª}
+>>> 0
+### man-is-698: is manual page
+string is boolean -strict {ª}
+>>> 0
+### man-is-700: is manual page
+string is boolean {ǅ}
+>>> 0
+### man-is-701: is manual page
+string is boolean -strict {ǅ}
+>>> 0
+### man-is-703: is manual page
+string is digit {}
+>>> 1
+### man-is-704: is manual page
+string is digit -strict {}
+>>> 0
+### man-is-706: is manual page
+string is digit {0}
+>>> 1
+### man-is-707: is manual page
+string is digit -strict {0}
+>>> 1
+### man-is-709: is manual page
+string is digit {1}
+>>> 1
+### man-is-710: is manual page
+string is digit -strict {1}
+>>> 1
+### man-is-712: is manual page
+string is digit {-1}
+>>> 0
+### man-is-713: is manual page
+string is digit -strict {-1}
+>>> 0
+### man-is-715: is manual page
+string is digit {+1}
+>>> 0
+### man-is-716: is manual page
+string is digit -strict {+1}
+>>> 0
+### man-is-718: is manual page
+string is digit {1.5}
+>>> 0
+### man-is-719: is manual page
+string is digit -strict {1.5}
+>>> 0
+### man-is-721: is manual page
+string is digit {-1.5}
+>>> 0
+### man-is-722: is manual page
+string is digit -strict {-1.5}
+>>> 0
+### man-is-724: is manual page
+string is digit {1e3}
+>>> 0
+### man-is-725: is manual page
+string is digit -strict {1e3}
+>>> 0
+### man-is-727: is manual page
+string is digit {1E3}
+>>> 0
+### man-is-728: is manual page
+string is digit -strict {1E3}
+>>> 0
+### man-is-730: is manual page
+string is digit {.5}
+>>> 0
+### man-is-731: is manual page
+string is digit -strict {.5}
+>>> 0
+### man-is-733: is manual page
+string is digit {5.}
+>>> 0
+### man-is-734: is manual page
+string is digit -strict {5.}
+>>> 0
+### man-is-736: is manual page
+string is digit {0x10}
+>>> 0
+### man-is-737: is manual page
+string is digit -strict {0x10}
+>>> 0
+### man-is-739: is manual page
+string is digit {0X1F}
+>>> 0
+### man-is-740: is manual page
+string is digit -strict {0X1F}
+>>> 0
+### man-is-742: is manual page
+string is digit {0b101}
+>>> 0
+### man-is-743: is manual page
+string is digit -strict {0b101}
+>>> 0
+### man-is-745: is manual page
+string is digit {0o17}
+>>> 0
+### man-is-746: is manual page
+string is digit -strict {0o17}
+>>> 0
+### man-is-748: is manual page
+string is digit {017}
+>>> 1
+### man-is-749: is manual page
+string is digit -strict {017}
+>>> 1
+### man-is-751: is manual page
+string is digit {08}
+>>> 1
+### man-is-752: is manual page
+string is digit -strict {08}
+>>> 1
+### man-is-754: is manual page
+string is digit {1_0}
+>>> 0
+### man-is-755: is manual page
+string is digit -strict {1_0}
+>>> 0
+### man-is-757: is manual page
+string is digit { 1}
+>>> 0
+### man-is-758: is manual page
+string is digit -strict { 1}
+>>> 0
+### man-is-760: is manual page
+string is digit {1 }
+>>> 0
+### man-is-761: is manual page
+string is digit -strict {1 }
+>>> 0
+### man-is-763: is manual page
+string is digit "\n1"
+>>> 0
+### man-is-764: is manual page
+string is digit -strict "\n1"
+>>> 0
+### man-is-766: is manual page
+string is digit "1\n"
+>>> 0
+### man-is-767: is manual page
+string is digit -strict "1\n"
+>>> 0
+### man-is-769: is manual page
+string is digit {a}
+>>> 0
+### man-is-770: is manual page
+string is digit -strict {a}
+>>> 0
+### man-is-772: is manual page
+string is digit {A}
+>>> 0
+### man-is-773: is manual page
+string is digit -strict {A}
+>>> 0
+### man-is-775: is manual page
+string is digit {Z}
+>>> 0
+### man-is-776: is manual page
+string is digit -strict {Z}
+>>> 0
+### man-is-778: is manual page
+string is digit {z}
+>>> 0
+### man-is-779: is manual page
+string is digit -strict {z}
+>>> 0
+### man-is-781: is manual page
+string is digit {é}
+>>> 0
+### man-is-782: is manual page
+string is digit -strict {é}
+>>> 0
+### man-is-784: is manual page
+string is digit {É}
+>>> 0
+### man-is-785: is manual page
+string is digit -strict {É}
+>>> 0
+### man-is-787: is manual page
+string is digit {€}
+>>> 0
+### man-is-788: is manual page
+string is digit -strict {€}
+>>> 0
+### man-is-790: is manual page
+string is digit {1a}
+>>> 0
+### man-is-791: is manual page
+string is digit -strict {1a}
+>>> 0
+### man-is-793: is manual page
+string is digit {a1}
+>>> 0
+### man-is-794: is manual page
+string is digit -strict {a1}
+>>> 0
+### man-is-796: is manual page
+string is digit {abc}
+>>> 0
+### man-is-797: is manual page
+string is digit -strict {abc}
+>>> 0
+### man-is-799: is manual page
+string is digit {ABC}
+>>> 0
+### man-is-800: is manual page
+string is digit -strict {ABC}
+>>> 0
+### man-is-802: is manual page
+string is digit {aBc}
+>>> 0
+### man-is-803: is manual page
+string is digit -strict {aBc}
+>>> 0
+### man-is-805: is manual page
+string is digit { }
+>>> 0
+### man-is-806: is manual page
+string is digit -strict { }
+>>> 0
+### man-is-808: is manual page
+string is digit {  }
+>>> 0
+### man-is-809: is manual page
+string is digit -strict {  }
+>>> 0
+### man-is-811: is manual page
+string is digit "\t"
+>>> 0
+### man-is-812: is manual page
+string is digit -strict "\t"
+>>> 0
+### man-is-814: is manual page
+string is digit "\n"
+>>> 0
+### man-is-815: is manual page
+string is digit -strict "\n"
+>>> 0
+### man-is-817: is manual page
+string is digit {a b}
+>>> 0
+### man-is-818: is manual page
+string is digit -strict {a b}
+>>> 0
+### man-is-820: is manual page
+string is digit {true}
+>>> 0
+### man-is-821: is manual page
+string is digit -strict {true}
+>>> 0
+### man-is-823: is manual page
+string is digit {false}
+>>> 0
+### man-is-824: is manual page
+string is digit -strict {false}
+>>> 0
+### man-is-826: is manual page
+string is digit {True}
+>>> 0
+### man-is-827: is manual page
+string is digit -strict {True}
+>>> 0
+### man-is-829: is manual page
+string is digit {FALSE}
+>>> 0
+### man-is-830: is manual page
+string is digit -strict {FALSE}
+>>> 0
+### man-is-832: is manual page
+string is digit {yes}
+>>> 0
+### man-is-833: is manual page
+string is digit -strict {yes}
+>>> 0
+### man-is-835: is manual page
+string is digit {no}
+>>> 0
+### man-is-836: is manual page
+string is digit -strict {no}
+>>> 0
+### man-is-838: is manual page
+string is digit {on}
+>>> 0
+### man-is-839: is manual page
+string is digit -strict {on}
+>>> 0
+### man-is-841: is manual page
+string is digit {off}
+>>> 0
+### man-is-842: is manual page
+string is digit -strict {off}
+>>> 0
+### man-is-844: is manual page
+string is digit {y}
+>>> 0
+### man-is-845: is manual page
+string is digit -strict {y}
+>>> 0
+### man-is-847: is manual page
+string is digit {n}
+>>> 0
+### man-is-848: is manual page
+string is digit -strict {n}
+>>> 0
+### man-is-850: is manual page
+string is digit {t}
+>>> 0
+### man-is-851: is manual page
+string is digit -strict {t}
+>>> 0
+### man-is-853: is manual page
+string is digit {f}
+>>> 0
+### man-is-854: is manual page
+string is digit -strict {f}
+>>> 0
+### man-is-856: is manual page
+string is digit {Yes}
+>>> 0
+### man-is-857: is manual page
+string is digit -strict {Yes}
+>>> 0
+### man-is-859: is manual page
+string is digit {NO}
+>>> 0
+### man-is-860: is manual page
+string is digit -strict {NO}
+>>> 0
+### man-is-862: is manual page
+string is digit {tru}
+>>> 0
+### man-is-863: is manual page
+string is digit -strict {tru}
+>>> 0
+### man-is-865: is manual page
+string is digit {truee}
+>>> 0
+### man-is-866: is manual page
+string is digit -strict {truee}
+>>> 0
+### man-is-868: is manual page
+string is digit {1.0}
+>>> 0
+### man-is-869: is manual page
+string is digit -strict {1.0}
+>>> 0
+### man-is-871: is manual page
+string is digit {0.0}
+>>> 0
+### man-is-872: is manual page
+string is digit -strict {0.0}
+>>> 0
+### man-is-874: is manual page
+string is digit {Inf}
+>>> 0
+### man-is-875: is manual page
+string is digit -strict {Inf}
+>>> 0
+### man-is-877: is manual page
+string is digit {-Inf}
+>>> 0
+### man-is-878: is manual page
+string is digit -strict {-Inf}
+>>> 0
+### man-is-880: is manual page
+string is digit {NaN}
+>>> 0
+### man-is-881: is manual page
+string is digit -strict {NaN}
+>>> 0
+### man-is-883: is manual page
+string is digit {inf}
+>>> 0
+### man-is-884: is manual page
+string is digit -strict {inf}
+>>> 0
+### man-is-886: is manual page
+string is digit {nan}
+>>> 0
+### man-is-887: is manual page
+string is digit -strict {nan}
+>>> 0
+### man-is-889: is manual page
+string is digit {1e}
+>>> 0
+### man-is-890: is manual page
+string is digit -strict {1e}
+>>> 0
+### man-is-892: is manual page
+string is digit {e1}
+>>> 0
+### man-is-893: is manual page
+string is digit -strict {e1}
+>>> 0
+### man-is-895: is manual page
+string is digit {1e+}
+>>> 0
+### man-is-896: is manual page
+string is digit -strict {1e+}
+>>> 0
+### man-is-898: is manual page
+string is digit {1e+3}
+>>> 0
+### man-is-899: is manual page
+string is digit -strict {1e+3}
+>>> 0
+### man-is-901: is manual page
+string is digit {1e-3}
+>>> 0
+### man-is-902: is manual page
+string is digit -strict {1e-3}
+>>> 0
+### man-is-904: is manual page
+string is digit {--1}
+>>> 0
+### man-is-905: is manual page
+string is digit -strict {--1}
+>>> 0
+### man-is-907: is manual page
+string is digit {+-1}
+>>> 0
+### man-is-908: is manual page
+string is digit -strict {+-1}
+>>> 0
+### man-is-910: is manual page
+string is digit {0x}
+>>> 0
+### man-is-911: is manual page
+string is digit -strict {0x}
+>>> 0
+### man-is-913: is manual page
+string is digit {0b}
+>>> 0
+### man-is-914: is manual page
+string is digit -strict {0b}
+>>> 0
+### man-is-916: is manual page
+string is digit {0o}
+>>> 0
+### man-is-917: is manual page
+string is digit -strict {0o}
+>>> 0
+### man-is-919: is manual page
+string is digit {0xg}
+>>> 0
+### man-is-920: is manual page
+string is digit -strict {0xg}
+>>> 0
+### man-is-922: is manual page
+string is digit {٣}
+>>> 1
+### man-is-923: is manual page
+string is digit -strict {٣}
+>>> 1
+### man-is-925: is manual page
+string is digit {５}
+>>> 1
+### man-is-926: is manual page
+string is digit -strict {５}
+>>> 1
+### man-is-928: is manual page
+string is digit {Ⅷ}
+>>> 0
+### man-is-929: is manual page
+string is digit -strict {Ⅷ}
+>>> 0
+### man-is-931: is manual page
+string is digit {ª}
+>>> 0
+### man-is-932: is manual page
+string is digit -strict {ª}
+>>> 0
+### man-is-934: is manual page
+string is digit {ǅ}
+>>> 0
+### man-is-935: is manual page
+string is digit -strict {ǅ}
+>>> 0
+### man-is-937: is manual page
+string is alpha {}
+>>> 1
+### man-is-938: is manual page
+string is alpha -strict {}
+>>> 0
+### man-is-939: is manual page
+string is alpha -failindex i {}
+>>> 1
+### man-is-940: is manual page
+string is alpha {0}
+>>> 0
+### man-is-941: is manual page
+string is alpha -strict {0}
+>>> 0
+### man-is-942: is manual page
+string is alpha -failindex i {0}
+>>> 0
+### man-is-943: is manual page
+string is alpha {1}
+>>> 0
+### man-is-944: is manual page
+string is alpha -strict {1}
+>>> 0
+### man-is-945: is manual page
+string is alpha -failindex i {1}
+>>> 0
+### man-is-946: is manual page
+string is alpha {-1}
+>>> 0
+### man-is-947: is manual page
+string is alpha -strict {-1}
+>>> 0
+### man-is-948: is manual page
+string is alpha -failindex i {-1}
+>>> 0
+### man-is-949: is manual page
+string is alpha {+1}
+>>> 0
+### man-is-950: is manual page
+string is alpha -strict {+1}
+>>> 0
+### man-is-951: is manual page
+string is alpha -failindex i {+1}
+>>> 0
+### man-is-952: is manual page
+string is alpha {1.5}
+>>> 0
+### man-is-953: is manual page
+string is alpha -strict {1.5}
+>>> 0
+### man-is-954: is manual page
+string is alpha -failindex i {1.5}
+>>> 0
+### man-is-955: is manual page
+string is alpha {-1.5}
+>>> 0
+### man-is-956: is manual page
+string is alpha -strict {-1.5}
+>>> 0
+### man-is-957: is manual page
+string is alpha -failindex i {-1.5}
+>>> 0
+### man-is-958: is manual page
+string is alpha {1e3}
+>>> 0
+### man-is-959: is manual page
+string is alpha -strict {1e3}
+>>> 0
+### man-is-960: is manual page
+string is alpha -failindex i {1e3}
+>>> 0
+### man-is-961: is manual page
+string is alpha {1E3}
+>>> 0
+### man-is-962: is manual page
+string is alpha -strict {1E3}
+>>> 0
+### man-is-963: is manual page
+string is alpha -failindex i {1E3}
+>>> 0
+### man-is-964: is manual page
+string is alpha {.5}
+>>> 0
+### man-is-965: is manual page
+string is alpha -strict {.5}
+>>> 0
+### man-is-966: is manual page
+string is alpha -failindex i {.5}
+>>> 0
+### man-is-967: is manual page
+string is alpha {5.}
+>>> 0
+### man-is-968: is manual page
+string is alpha -strict {5.}
+>>> 0
+### man-is-969: is manual page
+string is alpha -failindex i {5.}
+>>> 0
+### man-is-970: is manual page
+string is alpha {0x10}
+>>> 0
+### man-is-971: is manual page
+string is alpha -strict {0x10}
+>>> 0
+### man-is-972: is manual page
+string is alpha -failindex i {0x10}
+>>> 0
+### man-is-973: is manual page
+string is alpha {0X1F}
+>>> 0
+### man-is-974: is manual page
+string is alpha -strict {0X1F}
+>>> 0
+### man-is-975: is manual page
+string is alpha -failindex i {0X1F}
+>>> 0
+### man-is-976: is manual page
+string is alpha {0b101}
+>>> 0
+### man-is-977: is manual page
+string is alpha -strict {0b101}
+>>> 0
+### man-is-978: is manual page
+string is alpha -failindex i {0b101}
+>>> 0
+### man-is-979: is manual page
+string is alpha {0o17}
+>>> 0
+### man-is-980: is manual page
+string is alpha -strict {0o17}
+>>> 0
+### man-is-981: is manual page
+string is alpha -failindex i {0o17}
+>>> 0
+### man-is-982: is manual page
+string is alpha {017}
+>>> 0
+### man-is-983: is manual page
+string is alpha -strict {017}
+>>> 0
+### man-is-984: is manual page
+string is alpha -failindex i {017}
+>>> 0
+### man-is-985: is manual page
+string is alpha {08}
+>>> 0
+### man-is-986: is manual page
+string is alpha -strict {08}
+>>> 0
+### man-is-987: is manual page
+string is alpha -failindex i {08}
+>>> 0
+### man-is-988: is manual page
+string is alpha {1_0}
+>>> 0
+### man-is-989: is manual page
+string is alpha -strict {1_0}
+>>> 0
+### man-is-990: is manual page
+string is alpha -failindex i {1_0}
+>>> 0
+### man-is-991: is manual page
+string is alpha { 1}
+>>> 0
+### man-is-992: is manual page
+string is alpha -strict { 1}
+>>> 0
+### man-is-993: is manual page
+string is alpha -failindex i { 1}
+>>> 0
+### man-is-994: is manual page
+string is alpha {1 }
+>>> 0
+### man-is-995: is manual page
+string is alpha -strict {1 }
+>>> 0
+### man-is-996: is manual page
+string is alpha -failindex i {1 }
+>>> 0
+### man-is-997: is manual page
+string is alpha "\n1"
+>>> 0
+### man-is-998: is manual page
+string is alpha -strict "\n1"
+>>> 0
+### man-is-999: is manual page
+string is alpha -failindex i "\n1"
+>>> 0
+### man-is-1000: is manual page
+string is alpha "1\n"
+>>> 0
+### man-is-1001: is manual page
+string is alpha -strict "1\n"
+>>> 0
+### man-is-1002: is manual page
+string is alpha -failindex i "1\n"
+>>> 0
+### man-is-1003: is manual page
+string is alpha {a}
+>>> 1
+### man-is-1004: is manual page
+string is alpha -strict {a}
+>>> 1
+### man-is-1005: is manual page
+string is alpha -failindex i {a}
+>>> 1
+### man-is-1006: is manual page
+string is alpha {A}
+>>> 1
+### man-is-1007: is manual page
+string is alpha -strict {A}
+>>> 1
+### man-is-1008: is manual page
+string is alpha -failindex i {A}
+>>> 1
+### man-is-1009: is manual page
+string is alpha {Z}
+>>> 1
+### man-is-1010: is manual page
+string is alpha -strict {Z}
+>>> 1
+### man-is-1011: is manual page
+string is alpha -failindex i {Z}
+>>> 1
+### man-is-1012: is manual page
+string is alpha {z}
+>>> 1
+### man-is-1013: is manual page
+string is alpha -strict {z}
+>>> 1
+### man-is-1014: is manual page
+string is alpha -failindex i {z}
+>>> 1
+### man-is-1015: is manual page
+string is alpha {é}
+>>> 1
+### man-is-1016: is manual page
+string is alpha -strict {é}
+>>> 1
+### man-is-1017: is manual page
+string is alpha -failindex i {é}
+>>> 1
+### man-is-1018: is manual page
+string is alpha {É}
+>>> 1
+### man-is-1019: is manual page
+string is alpha -strict {É}
+>>> 1
+### man-is-1020: is manual page
+string is alpha -failindex i {É}
+>>> 1
+### man-is-1021: is manual page
+string is alpha {€}
+>>> 0
+### man-is-1022: is manual page
+string is alpha -strict {€}
+>>> 0
+### man-is-1023: is manual page
+string is alpha -failindex i {€}
+>>> 0
+### man-is-1024: is manual page
+string is alpha {1a}
+>>> 0
+### man-is-1025: is manual page
+string is alpha -strict {1a}
+>>> 0
+### man-is-1026: is manual page
+string is alpha -failindex i {1a}
+>>> 0
+### man-is-1027: is manual page
+string is alpha {a1}
+>>> 0
+### man-is-1028: is manual page
+string is alpha -strict {a1}
+>>> 0
+### man-is-1029: is manual page
+string is alpha -failindex i {a1}
+>>> 0
+### man-is-1030: is manual page
+string is alpha {abc}
+>>> 1
+### man-is-1031: is manual page
+string is alpha -strict {abc}
+>>> 1
+### man-is-1032: is manual page
+string is alpha -failindex i {abc}
+>>> 1
+### man-is-1033: is manual page
+string is alpha {ABC}
+>>> 1
+### man-is-1034: is manual page
+string is alpha -strict {ABC}
+>>> 1
+### man-is-1035: is manual page
+string is alpha -failindex i {ABC}
+>>> 1
+### man-is-1036: is manual page
+string is alpha {aBc}
+>>> 1
+### man-is-1037: is manual page
+string is alpha -strict {aBc}
+>>> 1
+### man-is-1038: is manual page
+string is alpha -failindex i {aBc}
+>>> 1
+### man-is-1039: is manual page
+string is alpha { }
+>>> 0
+### man-is-1040: is manual page
+string is alpha -strict { }
+>>> 0
+### man-is-1041: is manual page
+string is alpha -failindex i { }
+>>> 0
+### man-is-1042: is manual page
+string is alpha {  }
+>>> 0
+### man-is-1043: is manual page
+string is alpha -strict {  }
+>>> 0
+### man-is-1044: is manual page
+string is alpha -failindex i {  }
+>>> 0
+### man-is-1045: is manual page
+string is alpha "\t"
+>>> 0
+### man-is-1046: is manual page
+string is alpha -strict "\t"
+>>> 0
+### man-is-1047: is manual page
+string is alpha -failindex i "\t"
+>>> 0
+### man-is-1048: is manual page
+string is alpha "\n"
+>>> 0
+### man-is-1049: is manual page
+string is alpha -strict "\n"
+>>> 0
+### man-is-1050: is manual page
+string is alpha -failindex i "\n"
+>>> 0
+### man-is-1051: is manual page
+string is alpha {a b}
+>>> 0
+### man-is-1052: is manual page
+string is alpha -strict {a b}
+>>> 0
+### man-is-1053: is manual page
+string is alpha -failindex i {a b}
+>>> 0
+### man-is-1054: is manual page
+string is alpha {true}
+>>> 1
+### man-is-1055: is manual page
+string is alpha -strict {true}
+>>> 1
+### man-is-1056: is manual page
+string is alpha -failindex i {true}
+>>> 1
+### man-is-1057: is manual page
+string is alpha {false}
+>>> 1
+### man-is-1058: is manual page
+string is alpha -strict {false}
+>>> 1
+### man-is-1059: is manual page
+string is alpha -failindex i {false}
+>>> 1
+### man-is-1060: is manual page
+string is alpha {True}
+>>> 1
+### man-is-1061: is manual page
+string is alpha -strict {True}
+>>> 1
+### man-is-1062: is manual page
+string is alpha -failindex i {True}
+>>> 1
+### man-is-1063: is manual page
+string is alpha {FALSE}
+>>> 1
+### man-is-1064: is manual page
+string is alpha -strict {FALSE}
+>>> 1
+### man-is-1065: is manual page
+string is alpha -failindex i {FALSE}
+>>> 1
+### man-is-1066: is manual page
+string is alpha {yes}
+>>> 1
+### man-is-1067: is manual page
+string is alpha -strict {yes}
+>>> 1
+### man-is-1068: is manual page
+string is alpha -failindex i {yes}
+>>> 1
+### man-is-1069: is manual page
+string is alpha {no}
+>>> 1
+### man-is-1070: is manual page
+string is alpha -strict {no}
+>>> 1
+### man-is-1071: is manual page
+string is alpha -failindex i {no}
+>>> 1
+### man-is-1072: is manual page
+string is alpha {on}
+>>> 1
+### man-is-1073: is manual page
+string is alpha -strict {on}
+>>> 1
+### man-is-1074: is manual page
+string is alpha -failindex i {on}
+>>> 1
+### man-is-1075: is manual page
+string is alpha {off}
+>>> 1
+### man-is-1076: is manual page
+string is alpha -strict {off}
+>>> 1
+### man-is-1077: is manual page
+string is alpha -failindex i {off}
+>>> 1
+### man-is-1078: is manual page
+string is alpha {y}
+>>> 1
+### man-is-1079: is manual page
+string is alpha -strict {y}
+>>> 1
+### man-is-1080: is manual page
+string is alpha -failindex i {y}
+>>> 1
+### man-is-1081: is manual page
+string is alpha {n}
+>>> 1
+### man-is-1082: is manual page
+string is alpha -strict {n}
+>>> 1
+### man-is-1083: is manual page
+string is alpha -failindex i {n}
+>>> 1
+### man-is-1084: is manual page
+string is alpha {t}
+>>> 1
+### man-is-1085: is manual page
+string is alpha -strict {t}
+>>> 1
+### man-is-1086: is manual page
+string is alpha -failindex i {t}
+>>> 1
+### man-is-1087: is manual page
+string is alpha {f}
+>>> 1
+### man-is-1088: is manual page
+string is alpha -strict {f}
+>>> 1
+### man-is-1089: is manual page
+string is alpha -failindex i {f}
+>>> 1
+### man-is-1090: is manual page
+string is alpha {Yes}
+>>> 1
+### man-is-1091: is manual page
+string is alpha -strict {Yes}
+>>> 1
+### man-is-1092: is manual page
+string is alpha -failindex i {Yes}
+>>> 1
+### man-is-1093: is manual page
+string is alpha {NO}
+>>> 1
+### man-is-1094: is manual page
+string is alpha -strict {NO}
+>>> 1
+### man-is-1095: is manual page
+string is alpha -failindex i {NO}
+>>> 1
+### man-is-1096: is manual page
+string is alpha {tru}
+>>> 1
+### man-is-1097: is manual page
+string is alpha -strict {tru}
+>>> 1
+### man-is-1098: is manual page
+string is alpha -failindex i {tru}
+>>> 1
+### man-is-1099: is manual page
+string is alpha {truee}
+>>> 1
+### man-is-1100: is manual page
+string is alpha -strict {truee}
+>>> 1
+### man-is-1101: is manual page
+string is alpha -failindex i {truee}
+>>> 1
+### man-is-1102: is manual page
+string is alpha {1.0}
+>>> 0
+### man-is-1103: is manual page
+string is alpha -strict {1.0}
+>>> 0
+### man-is-1104: is manual page
+string is alpha -failindex i {1.0}
+>>> 0
+### man-is-1105: is manual page
+string is alpha {0.0}
+>>> 0
+### man-is-1106: is manual page
+string is alpha -strict {0.0}
+>>> 0
+### man-is-1107: is manual page
+string is alpha -failindex i {0.0}
+>>> 0
+### man-is-1108: is manual page
+string is alpha {Inf}
+>>> 1
+### man-is-1109: is manual page
+string is alpha -strict {Inf}
+>>> 1
+### man-is-1110: is manual page
+string is alpha -failindex i {Inf}
+>>> 1
+### man-is-1111: is manual page
+string is alpha {-Inf}
+>>> 0
+### man-is-1112: is manual page
+string is alpha -strict {-Inf}
+>>> 0
+### man-is-1113: is manual page
+string is alpha -failindex i {-Inf}
+>>> 0
+### man-is-1114: is manual page
+string is alpha {NaN}
+>>> 1
+### man-is-1115: is manual page
+string is alpha -strict {NaN}
+>>> 1
+### man-is-1116: is manual page
+string is alpha -failindex i {NaN}
+>>> 1
+### man-is-1117: is manual page
+string is alpha {inf}
+>>> 1
+### man-is-1118: is manual page
+string is alpha -strict {inf}
+>>> 1
+### man-is-1119: is manual page
+string is alpha -failindex i {inf}
+>>> 1
+### man-is-1120: is manual page
+string is alpha {nan}
+>>> 1
+### man-is-1121: is manual page
+string is alpha -strict {nan}
+>>> 1
+### man-is-1122: is manual page
+string is alpha -failindex i {nan}
+>>> 1
+### man-is-1123: is manual page
+string is alpha {1e}
+>>> 0
+### man-is-1124: is manual page
+string is alpha -strict {1e}
+>>> 0
+### man-is-1125: is manual page
+string is alpha -failindex i {1e}
+>>> 0
+### man-is-1126: is manual page
+string is alpha {e1}
+>>> 0
+### man-is-1127: is manual page
+string is alpha -strict {e1}
+>>> 0
+### man-is-1128: is manual page
+string is alpha -failindex i {e1}
+>>> 0
+### man-is-1129: is manual page
+string is alpha {1e+}
+>>> 0
+### man-is-1130: is manual page
+string is alpha -strict {1e+}
+>>> 0
+### man-is-1131: is manual page
+string is alpha -failindex i {1e+}
+>>> 0
+### man-is-1132: is manual page
+string is alpha {1e+3}
+>>> 0
+### man-is-1133: is manual page
+string is alpha -strict {1e+3}
+>>> 0
+### man-is-1134: is manual page
+string is alpha -failindex i {1e+3}
+>>> 0
+### man-is-1135: is manual page
+string is alpha {1e-3}
+>>> 0
+### man-is-1136: is manual page
+string is alpha -strict {1e-3}
+>>> 0
+### man-is-1137: is manual page
+string is alpha -failindex i {1e-3}
+>>> 0
+### man-is-1138: is manual page
+string is alpha {--1}
+>>> 0
+### man-is-1139: is manual page
+string is alpha -strict {--1}
+>>> 0
+### man-is-1140: is manual page
+string is alpha -failindex i {--1}
+>>> 0
+### man-is-1141: is manual page
+string is alpha {+-1}
+>>> 0
+### man-is-1142: is manual page
+string is alpha -strict {+-1}
+>>> 0
+### man-is-1143: is manual page
+string is alpha -failindex i {+-1}
+>>> 0
+### man-is-1144: is manual page
+string is alpha {0x}
+>>> 0
+### man-is-1145: is manual page
+string is alpha -strict {0x}
+>>> 0
+### man-is-1146: is manual page
+string is alpha -failindex i {0x}
+>>> 0
+### man-is-1147: is manual page
+string is alpha {0b}
+>>> 0
+### man-is-1148: is manual page
+string is alpha -strict {0b}
+>>> 0
+### man-is-1149: is manual page
+string is alpha -failindex i {0b}
+>>> 0
+### man-is-1150: is manual page
+string is alpha {0o}
+>>> 0
+### man-is-1151: is manual page
+string is alpha -strict {0o}
+>>> 0
+### man-is-1152: is manual page
+string is alpha -failindex i {0o}
+>>> 0
+### man-is-1153: is manual page
+string is alpha {0xg}
+>>> 0
+### man-is-1154: is manual page
+string is alpha -strict {0xg}
+>>> 0
+### man-is-1155: is manual page
+string is alpha -failindex i {0xg}
+>>> 0
+### man-is-1156: is manual page
+string is alpha {٣}
+>>> 0
+### man-is-1157: is manual page
+string is alpha -strict {٣}
+>>> 0
+### man-is-1158: is manual page
+string is alpha -failindex i {٣}
+>>> 0
+### man-is-1159: is manual page
+string is alpha {５}
+>>> 0
+### man-is-1160: is manual page
+string is alpha -strict {５}
+>>> 0
+### man-is-1161: is manual page
+string is alpha -failindex i {５}
+>>> 0
+### man-is-1162: is manual page
+string is alpha {Ⅷ}
+>>> 0
+### man-is-1163: is manual page
+string is alpha -strict {Ⅷ}
+>>> 0
+### man-is-1164: is manual page
+string is alpha -failindex i {Ⅷ}
+>>> 0
+### man-is-1165: is manual page
+string is alpha {ª}
+>>> 1
+### man-is-1166: is manual page
+string is alpha -strict {ª}
+>>> 1
+### man-is-1167: is manual page
+string is alpha -failindex i {ª}
+>>> 1
+### man-is-1168: is manual page
+string is alpha {ǅ}
+>>> 1
+### man-is-1169: is manual page
+string is alpha -strict {ǅ}
+>>> 1
+### man-is-1170: is manual page
+string is alpha -failindex i {ǅ}
+>>> 1
+### man-is-1171: is manual page
+string is alnum {}
+>>> 1
+### man-is-1172: is manual page
+string is alnum -strict {}
+>>> 0
+### man-is-1174: is manual page
+string is alnum {0}
+>>> 1
+### man-is-1175: is manual page
+string is alnum -strict {0}
+>>> 1
+### man-is-1177: is manual page
+string is alnum {1}
+>>> 1
+### man-is-1178: is manual page
+string is alnum -strict {1}
+>>> 1
+### man-is-1180: is manual page
+string is alnum {-1}
+>>> 0
+### man-is-1181: is manual page
+string is alnum -strict {-1}
+>>> 0
+### man-is-1183: is manual page
+string is alnum {+1}
+>>> 0
+### man-is-1184: is manual page
+string is alnum -strict {+1}
+>>> 0
+### man-is-1186: is manual page
+string is alnum {1.5}
+>>> 0
+### man-is-1187: is manual page
+string is alnum -strict {1.5}
+>>> 0
+### man-is-1189: is manual page
+string is alnum {-1.5}
+>>> 0
+### man-is-1190: is manual page
+string is alnum -strict {-1.5}
+>>> 0
+### man-is-1192: is manual page
+string is alnum {1e3}
+>>> 1
+### man-is-1193: is manual page
+string is alnum -strict {1e3}
+>>> 1
+### man-is-1195: is manual page
+string is alnum {1E3}
+>>> 1
+### man-is-1196: is manual page
+string is alnum -strict {1E3}
+>>> 1
+### man-is-1198: is manual page
+string is alnum {.5}
+>>> 0
+### man-is-1199: is manual page
+string is alnum -strict {.5}
+>>> 0
+### man-is-1201: is manual page
+string is alnum {5.}
+>>> 0
+### man-is-1202: is manual page
+string is alnum -strict {5.}
+>>> 0
+### man-is-1204: is manual page
+string is alnum {0x10}
+>>> 1
+### man-is-1205: is manual page
+string is alnum -strict {0x10}
+>>> 1
+### man-is-1207: is manual page
+string is alnum {0X1F}
+>>> 1
+### man-is-1208: is manual page
+string is alnum -strict {0X1F}
+>>> 1
+### man-is-1210: is manual page
+string is alnum {0b101}
+>>> 1
+### man-is-1211: is manual page
+string is alnum -strict {0b101}
+>>> 1
+### man-is-1213: is manual page
+string is alnum {0o17}
+>>> 1
+### man-is-1214: is manual page
+string is alnum -strict {0o17}
+>>> 1
+### man-is-1216: is manual page
+string is alnum {017}
+>>> 1
+### man-is-1217: is manual page
+string is alnum -strict {017}
+>>> 1
+### man-is-1219: is manual page
+string is alnum {08}
+>>> 1
+### man-is-1220: is manual page
+string is alnum -strict {08}
+>>> 1
+### man-is-1222: is manual page
+string is alnum {1_0}
+>>> 0
+### man-is-1223: is manual page
+string is alnum -strict {1_0}
+>>> 0
+### man-is-1225: is manual page
+string is alnum { 1}
+>>> 0
+### man-is-1226: is manual page
+string is alnum -strict { 1}
+>>> 0
+### man-is-1228: is manual page
+string is alnum {1 }
+>>> 0
+### man-is-1229: is manual page
+string is alnum -strict {1 }
+>>> 0
+### man-is-1231: is manual page
+string is alnum "\n1"
+>>> 0
+### man-is-1232: is manual page
+string is alnum -strict "\n1"
+>>> 0
+### man-is-1234: is manual page
+string is alnum "1\n"
+>>> 0
+### man-is-1235: is manual page
+string is alnum -strict "1\n"
+>>> 0
+### man-is-1237: is manual page
+string is alnum {a}
+>>> 1
+### man-is-1238: is manual page
+string is alnum -strict {a}
+>>> 1
+### man-is-1240: is manual page
+string is alnum {A}
+>>> 1
+### man-is-1241: is manual page
+string is alnum -strict {A}
+>>> 1
+### man-is-1243: is manual page
+string is alnum {Z}
+>>> 1
+### man-is-1244: is manual page
+string is alnum -strict {Z}
+>>> 1
+### man-is-1246: is manual page
+string is alnum {z}
+>>> 1
+### man-is-1247: is manual page
+string is alnum -strict {z}
+>>> 1
+### man-is-1249: is manual page
+string is alnum {é}
+>>> 1
+### man-is-1250: is manual page
+string is alnum -strict {é}
+>>> 1
+### man-is-1252: is manual page
+string is alnum {É}
+>>> 1
+### man-is-1253: is manual page
+string is alnum -strict {É}
+>>> 1
+### man-is-1255: is manual page
+string is alnum {€}
+>>> 0
+### man-is-1256: is manual page
+string is alnum -strict {€}
+>>> 0
+### man-is-1258: is manual page
+string is alnum {1a}
+>>> 1
+### man-is-1259: is manual page
+string is alnum -strict {1a}
+>>> 1
+### man-is-1261: is manual page
+string is alnum {a1}
+>>> 1
+### man-is-1262: is manual page
+string is alnum -strict {a1}
+>>> 1
+### man-is-1264: is manual page
+string is alnum {abc}
+>>> 1
+### man-is-1265: is manual page
+string is alnum -strict {abc}
+>>> 1
+### man-is-1267: is manual page
+string is alnum {ABC}
+>>> 1
+### man-is-1268: is manual page
+string is alnum -strict {ABC}
+>>> 1
+### man-is-1270: is manual page
+string is alnum {aBc}
+>>> 1
+### man-is-1271: is manual page
+string is alnum -strict {aBc}
+>>> 1
+### man-is-1273: is manual page
+string is alnum { }
+>>> 0
+### man-is-1274: is manual page
+string is alnum -strict { }
+>>> 0
+### man-is-1276: is manual page
+string is alnum {  }
+>>> 0
+### man-is-1277: is manual page
+string is alnum -strict {  }
+>>> 0
+### man-is-1279: is manual page
+string is alnum "\t"
+>>> 0
+### man-is-1280: is manual page
+string is alnum -strict "\t"
+>>> 0
+### man-is-1282: is manual page
+string is alnum "\n"
+>>> 0
+### man-is-1283: is manual page
+string is alnum -strict "\n"
+>>> 0
+### man-is-1285: is manual page
+string is alnum {a b}
+>>> 0
+### man-is-1286: is manual page
+string is alnum -strict {a b}
+>>> 0
+### man-is-1288: is manual page
+string is alnum {true}
+>>> 1
+### man-is-1289: is manual page
+string is alnum -strict {true}
+>>> 1
+### man-is-1291: is manual page
+string is alnum {false}
+>>> 1
+### man-is-1292: is manual page
+string is alnum -strict {false}
+>>> 1
+### man-is-1294: is manual page
+string is alnum {True}
+>>> 1
+### man-is-1295: is manual page
+string is alnum -strict {True}
+>>> 1
+### man-is-1297: is manual page
+string is alnum {FALSE}
+>>> 1
+### man-is-1298: is manual page
+string is alnum -strict {FALSE}
+>>> 1
+### man-is-1300: is manual page
+string is alnum {yes}
+>>> 1
+### man-is-1301: is manual page
+string is alnum -strict {yes}
+>>> 1
+### man-is-1303: is manual page
+string is alnum {no}
+>>> 1
+### man-is-1304: is manual page
+string is alnum -strict {no}
+>>> 1
+### man-is-1306: is manual page
+string is alnum {on}
+>>> 1
+### man-is-1307: is manual page
+string is alnum -strict {on}
+>>> 1
+### man-is-1309: is manual page
+string is alnum {off}
+>>> 1
+### man-is-1310: is manual page
+string is alnum -strict {off}
+>>> 1
+### man-is-1312: is manual page
+string is alnum {y}
+>>> 1
+### man-is-1313: is manual page
+string is alnum -strict {y}
+>>> 1
+### man-is-1315: is manual page
+string is alnum {n}
+>>> 1
+### man-is-1316: is manual page
+string is alnum -strict {n}
+>>> 1
+### man-is-1318: is manual page
+string is alnum {t}
+>>> 1
+### man-is-1319: is manual page
+string is alnum -strict {t}
+>>> 1
+### man-is-1321: is manual page
+string is alnum {f}
+>>> 1
+### man-is-1322: is manual page
+string is alnum -strict {f}
+>>> 1
+### man-is-1324: is manual page
+string is alnum {Yes}
+>>> 1
+### man-is-1325: is manual page
+string is alnum -strict {Yes}
+>>> 1
+### man-is-1327: is manual page
+string is alnum {NO}
+>>> 1
+### man-is-1328: is manual page
+string is alnum -strict {NO}
+>>> 1
+### man-is-1330: is manual page
+string is alnum {tru}
+>>> 1
+### man-is-1331: is manual page
+string is alnum -strict {tru}
+>>> 1
+### man-is-1333: is manual page
+string is alnum {truee}
+>>> 1
+### man-is-1334: is manual page
+string is alnum -strict {truee}
+>>> 1
+### man-is-1336: is manual page
+string is alnum {1.0}
+>>> 0
+### man-is-1337: is manual page
+string is alnum -strict {1.0}
+>>> 0
+### man-is-1339: is manual page
+string is alnum {0.0}
+>>> 0
+### man-is-1340: is manual page
+string is alnum -strict {0.0}
+>>> 0
+### man-is-1342: is manual page
+string is alnum {Inf}
+>>> 1
+### man-is-1343: is manual page
+string is alnum -strict {Inf}
+>>> 1
+### man-is-1345: is manual page
+string is alnum {-Inf}
+>>> 0
+### man-is-1346: is manual page
+string is alnum -strict {-Inf}
+>>> 0
+### man-is-1348: is manual page
+string is alnum {NaN}
+>>> 1
+### man-is-1349: is manual page
+string is alnum -strict {NaN}
+>>> 1
+### man-is-1351: is manual page
+string is alnum {inf}
+>>> 1
+### man-is-1352: is manual page
+string is alnum -strict {inf}
+>>> 1
+### man-is-1354: is manual page
+string is alnum {nan}
+>>> 1
+### man-is-1355: is manual page
+string is alnum -strict {nan}
+>>> 1
+### man-is-1357: is manual page
+string is alnum {1e}
+>>> 1
+### man-is-1358: is manual page
+string is alnum -strict {1e}
+>>> 1
+### man-is-1360: is manual page
+string is alnum {e1}
+>>> 1
+### man-is-1361: is manual page
+string is alnum -strict {e1}
+>>> 1
+### man-is-1363: is manual page
+string is alnum {1e+}
+>>> 0
+### man-is-1364: is manual page
+string is alnum -strict {1e+}
+>>> 0
+### man-is-1366: is manual page
+string is alnum {1e+3}
+>>> 0
+### man-is-1367: is manual page
+string is alnum -strict {1e+3}
+>>> 0
+### man-is-1369: is manual page
+string is alnum {1e-3}
+>>> 0
+### man-is-1370: is manual page
+string is alnum -strict {1e-3}
+>>> 0
+### man-is-1372: is manual page
+string is alnum {--1}
+>>> 0
+### man-is-1373: is manual page
+string is alnum -strict {--1}
+>>> 0
+### man-is-1375: is manual page
+string is alnum {+-1}
+>>> 0
+### man-is-1376: is manual page
+string is alnum -strict {+-1}
+>>> 0
+### man-is-1378: is manual page
+string is alnum {0x}
+>>> 1
+### man-is-1379: is manual page
+string is alnum -strict {0x}
+>>> 1
+### man-is-1381: is manual page
+string is alnum {0b}
+>>> 1
+### man-is-1382: is manual page
+string is alnum -strict {0b}
+>>> 1
+### man-is-1384: is manual page
+string is alnum {0o}
+>>> 1
+### man-is-1385: is manual page
+string is alnum -strict {0o}
+>>> 1
+### man-is-1387: is manual page
+string is alnum {0xg}
+>>> 1
+### man-is-1388: is manual page
+string is alnum -strict {0xg}
+>>> 1
+### man-is-1390: is manual page
+string is alnum {٣}
+>>> 1
+### man-is-1391: is manual page
+string is alnum -strict {٣}
+>>> 1
+### man-is-1393: is manual page
+string is alnum {５}
+>>> 1
+### man-is-1394: is manual page
+string is alnum -strict {５}
+>>> 1
+### man-is-1396: is manual page
+string is alnum {Ⅷ}
+>>> 0
+### man-is-1397: is manual page
+string is alnum -strict {Ⅷ}
+>>> 0
+### man-is-1399: is manual page
+string is alnum {ª}
+>>> 1
+### man-is-1400: is manual page
+string is alnum -strict {ª}
+>>> 1
+### man-is-1402: is manual page
+string is alnum {ǅ}
+>>> 1
+### man-is-1403: is manual page
+string is alnum -strict {ǅ}
+>>> 1
+### man-is-1405: is manual page
+string is space {}
+>>> 1
+### man-is-1406: is manual page
+string is space -strict {}
+>>> 0
+### man-is-1408: is manual page
+string is space {0}
+>>> 0
+### man-is-1409: is manual page
+string is space -strict {0}
+>>> 0
+### man-is-1411: is manual page
+string is space {1}
+>>> 0
+### man-is-1412: is manual page
+string is space -strict {1}
+>>> 0
+### man-is-1414: is manual page
+string is space {-1}
+>>> 0
+### man-is-1415: is manual page
+string is space -strict {-1}
+>>> 0
+### man-is-1417: is manual page
+string is space {+1}
+>>> 0
+### man-is-1418: is manual page
+string is space -strict {+1}
+>>> 0
+### man-is-1420: is manual page
+string is space {1.5}
+>>> 0
+### man-is-1421: is manual page
+string is space -strict {1.5}
+>>> 0
+### man-is-1423: is manual page
+string is space {-1.5}
+>>> 0
+### man-is-1424: is manual page
+string is space -strict {-1.5}
+>>> 0
+### man-is-1426: is manual page
+string is space {1e3}
+>>> 0
+### man-is-1427: is manual page
+string is space -strict {1e3}
+>>> 0
+### man-is-1429: is manual page
+string is space {1E3}
+>>> 0
+### man-is-1430: is manual page
+string is space -strict {1E3}
+>>> 0
+### man-is-1432: is manual page
+string is space {.5}
+>>> 0
+### man-is-1433: is manual page
+string is space -strict {.5}
+>>> 0
+### man-is-1435: is manual page
+string is space {5.}
+>>> 0
+### man-is-1436: is manual page
+string is space -strict {5.}
+>>> 0
+### man-is-1438: is manual page
+string is space {0x10}
+>>> 0
+### man-is-1439: is manual page
+string is space -strict {0x10}
+>>> 0
+### man-is-1441: is manual page
+string is space {0X1F}
+>>> 0
+### man-is-1442: is manual page
+string is space -strict {0X1F}
+>>> 0
+### man-is-1444: is manual page
+string is space {0b101}
+>>> 0
+### man-is-1445: is manual page
+string is space -strict {0b101}
+>>> 0
+### man-is-1447: is manual page
+string is space {0o17}
+>>> 0
+### man-is-1448: is manual page
+string is space -strict {0o17}
+>>> 0
+### man-is-1450: is manual page
+string is space {017}
+>>> 0
+### man-is-1451: is manual page
+string is space -strict {017}
+>>> 0
+### man-is-1453: is manual page
+string is space {08}
+>>> 0
+### man-is-1454: is manual page
+string is space -strict {08}
+>>> 0
+### man-is-1456: is manual page
+string is space {1_0}
+>>> 0
+### man-is-1457: is manual page
+string is space -strict {1_0}
+>>> 0
+### man-is-1459: is manual page
+string is space { 1}
+>>> 0
+### man-is-1460: is manual page
+string is space -strict { 1}
+>>> 0
+### man-is-1462: is manual page
+string is space {1 }
+>>> 0
+### man-is-1463: is manual page
+string is space -strict {1 }
+>>> 0
+### man-is-1465: is manual page
+string is space "\n1"
+>>> 0
+### man-is-1466: is manual page
+string is space -strict "\n1"
+>>> 0
+### man-is-1468: is manual page
+string is space "1\n"
+>>> 0
+### man-is-1469: is manual page
+string is space -strict "1\n"
+>>> 0
+### man-is-1471: is manual page
+string is space {a}
+>>> 0
+### man-is-1472: is manual page
+string is space -strict {a}
+>>> 0
+### man-is-1474: is manual page
+string is space {A}
+>>> 0
+### man-is-1475: is manual page
+string is space -strict {A}
+>>> 0
+### man-is-1477: is manual page
+string is space {Z}
+>>> 0
+### man-is-1478: is manual page
+string is space -strict {Z}
+>>> 0
+### man-is-1480: is manual page
+string is space {z}
+>>> 0
+### man-is-1481: is manual page
+string is space -strict {z}
+>>> 0
+### man-is-1483: is manual page
+string is space {é}
+>>> 0
+### man-is-1484: is manual page
+string is space -strict {é}
+>>> 0
+### man-is-1486: is manual page
+string is space {É}
+>>> 0
+### man-is-1487: is manual page
+string is space -strict {É}
+>>> 0
+### man-is-1489: is manual page
+string is space {€}
+>>> 0
+### man-is-1490: is manual page
+string is space -strict {€}
+>>> 0
+### man-is-1492: is manual page
+string is space {1a}
+>>> 0
+### man-is-1493: is manual page
+string is space -strict {1a}
+>>> 0
+### man-is-1495: is manual page
+string is space {a1}
+>>> 0
+### man-is-1496: is manual page
+string is space -strict {a1}
+>>> 0
+### man-is-1498: is manual page
+string is space {abc}
+>>> 0
+### man-is-1499: is manual page
+string is space -strict {abc}
+>>> 0
+### man-is-1501: is manual page
+string is space {ABC}
+>>> 0
+### man-is-1502: is manual page
+string is space -strict {ABC}
+>>> 0
+### man-is-1504: is manual page
+string is space {aBc}
+>>> 0
+### man-is-1505: is manual page
+string is space -strict {aBc}
+>>> 0
+### man-is-1507: is manual page
+string is space { }
+>>> 1
+### man-is-1508: is manual page
+string is space -strict { }
+>>> 1
+### man-is-1510: is manual page
+string is space {  }
+>>> 1
+### man-is-1511: is manual page
+string is space -strict {  }
+>>> 1
+### man-is-1513: is manual page
+string is space "\t"
+>>> 1
+### man-is-1514: is manual page
+string is space -strict "\t"
+>>> 1
+### man-is-1516: is manual page
+string is space "\n"
+>>> 1
+### man-is-1517: is manual page
+string is space -strict "\n"
+>>> 1
+### man-is-1519: is manual page
+string is space {a b}
+>>> 0
+### man-is-1520: is manual page
+string is space -strict {a b}
+>>> 0
+### man-is-1522: is manual page
+string is space {true}
+>>> 0
+### man-is-1523: is manual page
+string is space -strict {true}
+>>> 0
+### man-is-1525: is manual page
+string is space {false}
+>>> 0
+### man-is-1526: is manual page
+string is space -strict {false}
+>>> 0
+### man-is-1528: is manual page
+string is space {True}
+>>> 0
+### man-is-1529: is manual page
+string is space -strict {True}
+>>> 0
+### man-is-1531: is manual page
+string is space {FALSE}
+>>> 0
+### man-is-1532: is manual page
+string is space -strict {FALSE}
+>>> 0
+### man-is-1534: is manual page
+string is space {yes}
+>>> 0
+### man-is-1535: is manual page
+string is space -strict {yes}
+>>> 0
+### man-is-1537: is manual page
+string is space {no}
+>>> 0
+### man-is-1538: is manual page
+string is space -strict {no}
+>>> 0
+### man-is-1540: is manual page
+string is space {on}
+>>> 0
+### man-is-1541: is manual page
+string is space -strict {on}
+>>> 0
+### man-is-1543: is manual page
+string is space {off}
+>>> 0
+### man-is-1544: is manual page
+string is space -strict {off}
+>>> 0
+### man-is-1546: is manual page
+string is space {y}
+>>> 0
+### man-is-1547: is manual page
+string is space -strict {y}
+>>> 0
+### man-is-1549: is manual page
+string is space {n}
+>>> 0
+### man-is-1550: is manual page
+string is space -strict {n}
+>>> 0
+### man-is-1552: is manual page
+string is space {t}
+>>> 0
+### man-is-1553: is manual page
+string is space -strict {t}
+>>> 0
+### man-is-1555: is manual page
+string is space {f}
+>>> 0
+### man-is-1556: is manual page
+string is space -strict {f}
+>>> 0
+### man-is-1558: is manual page
+string is space {Yes}
+>>> 0
+### man-is-1559: is manual page
+string is space -strict {Yes}
+>>> 0
+### man-is-1561: is manual page
+string is space {NO}
+>>> 0
+### man-is-1562: is manual page
+string is space -strict {NO}
+>>> 0
+### man-is-1564: is manual page
+string is space {tru}
+>>> 0
+### man-is-1565: is manual page
+string is space -strict {tru}
+>>> 0
+### man-is-1567: is manual page
+string is space {truee}
+>>> 0
+### man-is-1568: is manual page
+string is space -strict {truee}
+>>> 0
+### man-is-1570: is manual page
+string is space {1.0}
+>>> 0
+### man-is-1571: is manual page
+string is space -strict {1.0}
+>>> 0
+### man-is-1573: is manual page
+string is space {0.0}
+>>> 0
+### man-is-1574: is manual page
+string is space -strict {0.0}
+>>> 0
+### man-is-1576: is manual page
+string is space {Inf}
+>>> 0
+### man-is-1577: is manual page
+string is space -strict {Inf}
+>>> 0
+### man-is-1579: is manual page
+string is space {-Inf}
+>>> 0
+### man-is-1580: is manual page
+string is space -strict {-Inf}
+>>> 0
+### man-is-1582: is manual page
+string is space {NaN}
+>>> 0
+### man-is-1583: is manual page
+string is space -strict {NaN}
+>>> 0
+### man-is-1585: is manual page
+string is space {inf}
+>>> 0
+### man-is-1586: is manual page
+string is space -strict {inf}
+>>> 0
+### man-is-1588: is manual page
+string is space {nan}
+>>> 0
+### man-is-1589: is manual page
+string is space -strict {nan}
+>>> 0
+### man-is-1591: is manual page
+string is space {1e}
+>>> 0
+### man-is-1592: is manual page
+string is space -strict {1e}
+>>> 0
+### man-is-1594: is manual page
+string is space {e1}
+>>> 0
+### man-is-1595: is manual page
+string is space -strict {e1}
+>>> 0
+### man-is-1597: is manual page
+string is space {1e+}
+>>> 0
+### man-is-1598: is manual page
+string is space -strict {1e+}
+>>> 0
+### man-is-1600: is manual page
+string is space {1e+3}
+>>> 0
+### man-is-1601: is manual page
+string is space -strict {1e+3}
+>>> 0
+### man-is-1603: is manual page
+string is space {1e-3}
+>>> 0
+### man-is-1604: is manual page
+string is space -strict {1e-3}
+>>> 0
+### man-is-1606: is manual page
+string is space {--1}
+>>> 0
+### man-is-1607: is manual page
+string is space -strict {--1}
+>>> 0
+### man-is-1609: is manual page
+string is space {+-1}
+>>> 0
+### man-is-1610: is manual page
+string is space -strict {+-1}
+>>> 0
+### man-is-1612: is manual page
+string is space {0x}
+>>> 0
+### man-is-1613: is manual page
+string is space -strict {0x}
+>>> 0
+### man-is-1615: is manual page
+string is space {0b}
+>>> 0
+### man-is-1616: is manual page
+string is space -strict {0b}
+>>> 0
+### man-is-1618: is manual page
+string is space {0o}
+>>> 0
+### man-is-1619: is manual page
+string is space -strict {0o}
+>>> 0
+### man-is-1621: is manual page
+string is space {0xg}
+>>> 0
+### man-is-1622: is manual page
+string is space -strict {0xg}
+>>> 0
+### man-is-1624: is manual page
+string is space {٣}
+>>> 0
+### man-is-1625: is manual page
+string is space -strict {٣}
+>>> 0
+### man-is-1627: is manual page
+string is space {５}
+>>> 0
+### man-is-1628: is manual page
+string is space -strict {５}
+>>> 0
+### man-is-1630: is manual page
+string is space {Ⅷ}
+>>> 0
+### man-is-1631: is manual page
+string is space -strict {Ⅷ}
+>>> 0
+### man-is-1633: is manual page
+string is space {ª}
+>>> 0
+### man-is-1634: is manual page
+string is space -strict {ª}
+>>> 0
+### man-is-1636: is manual page
+string is space {ǅ}
+>>> 0
+### man-is-1637: is manual page
+string is space -strict {ǅ}
+>>> 0
+### man-is-1639: is manual page
+string is upper {}
+>>> 1
+### man-is-1640: is manual page
+string is upper -strict {}
+>>> 0
+### man-is-1642: is manual page
+string is upper {0}
+>>> 0
+### man-is-1643: is manual page
+string is upper -strict {0}
+>>> 0
+### man-is-1645: is manual page
+string is upper {1}
+>>> 0
+### man-is-1646: is manual page
+string is upper -strict {1}
+>>> 0
+### man-is-1648: is manual page
+string is upper {-1}
+>>> 0
+### man-is-1649: is manual page
+string is upper -strict {-1}
+>>> 0
+### man-is-1651: is manual page
+string is upper {+1}
+>>> 0
+### man-is-1652: is manual page
+string is upper -strict {+1}
+>>> 0
+### man-is-1654: is manual page
+string is upper {1.5}
+>>> 0
+### man-is-1655: is manual page
+string is upper -strict {1.5}
+>>> 0
+### man-is-1657: is manual page
+string is upper {-1.5}
+>>> 0
+### man-is-1658: is manual page
+string is upper -strict {-1.5}
+>>> 0
+### man-is-1660: is manual page
+string is upper {1e3}
+>>> 0
+### man-is-1661: is manual page
+string is upper -strict {1e3}
+>>> 0
+### man-is-1663: is manual page
+string is upper {1E3}
+>>> 0
+### man-is-1664: is manual page
+string is upper -strict {1E3}
+>>> 0
+### man-is-1666: is manual page
+string is upper {.5}
+>>> 0
+### man-is-1667: is manual page
+string is upper -strict {.5}
+>>> 0
+### man-is-1669: is manual page
+string is upper {5.}
+>>> 0
+### man-is-1670: is manual page
+string is upper -strict {5.}
+>>> 0
+### man-is-1672: is manual page
+string is upper {0x10}
+>>> 0
+### man-is-1673: is manual page
+string is upper -strict {0x10}
+>>> 0
+### man-is-1675: is manual page
+string is upper {0X1F}
+>>> 0
+### man-is-1676: is manual page
+string is upper -strict {0X1F}
+>>> 0
+### man-is-1678: is manual page
+string is upper {0b101}
+>>> 0
+### man-is-1679: is manual page
+string is upper -strict {0b101}
+>>> 0
+### man-is-1681: is manual page
+string is upper {0o17}
+>>> 0
+### man-is-1682: is manual page
+string is upper -strict {0o17}
+>>> 0
+### man-is-1684: is manual page
+string is upper {017}
+>>> 0
+### man-is-1685: is manual page
+string is upper -strict {017}
+>>> 0
+### man-is-1687: is manual page
+string is upper {08}
+>>> 0
+### man-is-1688: is manual page
+string is upper -strict {08}
+>>> 0
+### man-is-1690: is manual page
+string is upper {1_0}
+>>> 0
+### man-is-1691: is manual page
+string is upper -strict {1_0}
+>>> 0
+### man-is-1693: is manual page
+string is upper { 1}
+>>> 0
+### man-is-1694: is manual page
+string is upper -strict { 1}
+>>> 0
+### man-is-1696: is manual page
+string is upper {1 }
+>>> 0
+### man-is-1697: is manual page
+string is upper -strict {1 }
+>>> 0
+### man-is-1699: is manual page
+string is upper "\n1"
+>>> 0
+### man-is-1700: is manual page
+string is upper -strict "\n1"
+>>> 0
+### man-is-1702: is manual page
+string is upper "1\n"
+>>> 0
+### man-is-1703: is manual page
+string is upper -strict "1\n"
+>>> 0
+### man-is-1705: is manual page
+string is upper {a}
+>>> 0
+### man-is-1706: is manual page
+string is upper -strict {a}
+>>> 0
+### man-is-1708: is manual page
+string is upper {A}
+>>> 1
+### man-is-1709: is manual page
+string is upper -strict {A}
+>>> 1
+### man-is-1711: is manual page
+string is upper {Z}
+>>> 1
+### man-is-1712: is manual page
+string is upper -strict {Z}
+>>> 1
+### man-is-1714: is manual page
+string is upper {z}
+>>> 0
+### man-is-1715: is manual page
+string is upper -strict {z}
+>>> 0
+### man-is-1717: is manual page
+string is upper {é}
+>>> 0
+### man-is-1718: is manual page
+string is upper -strict {é}
+>>> 0
+### man-is-1720: is manual page
+string is upper {É}
+>>> 1
+### man-is-1721: is manual page
+string is upper -strict {É}
+>>> 1
+### man-is-1723: is manual page
+string is upper {€}
+>>> 0
+### man-is-1724: is manual page
+string is upper -strict {€}
+>>> 0
+### man-is-1726: is manual page
+string is upper {1a}
+>>> 0
+### man-is-1727: is manual page
+string is upper -strict {1a}
+>>> 0
+### man-is-1729: is manual page
+string is upper {a1}
+>>> 0
+### man-is-1730: is manual page
+string is upper -strict {a1}
+>>> 0
+### man-is-1732: is manual page
+string is upper {abc}
+>>> 0
+### man-is-1733: is manual page
+string is upper -strict {abc}
+>>> 0
+### man-is-1735: is manual page
+string is upper {ABC}
+>>> 1
+### man-is-1736: is manual page
+string is upper -strict {ABC}
+>>> 1
+### man-is-1738: is manual page
+string is upper {aBc}
+>>> 0
+### man-is-1739: is manual page
+string is upper -strict {aBc}
+>>> 0
+### man-is-1741: is manual page
+string is upper { }
+>>> 0
+### man-is-1742: is manual page
+string is upper -strict { }
+>>> 0
+### man-is-1744: is manual page
+string is upper {  }
+>>> 0
+### man-is-1745: is manual page
+string is upper -strict {  }
+>>> 0
+### man-is-1747: is manual page
+string is upper "\t"
+>>> 0
+### man-is-1748: is manual page
+string is upper -strict "\t"
+>>> 0
+### man-is-1750: is manual page
+string is upper "\n"
+>>> 0
+### man-is-1751: is manual page
+string is upper -strict "\n"
+>>> 0
+### man-is-1753: is manual page
+string is upper {a b}
+>>> 0
+### man-is-1754: is manual page
+string is upper -strict {a b}
+>>> 0
+### man-is-1756: is manual page
+string is upper {true}
+>>> 0
+### man-is-1757: is manual page
+string is upper -strict {true}
+>>> 0
+### man-is-1759: is manual page
+string is upper {false}
+>>> 0
+### man-is-1760: is manual page
+string is upper -strict {false}
+>>> 0
+### man-is-1762: is manual page
+string is upper {True}
+>>> 0
+### man-is-1763: is manual page
+string is upper -strict {True}
+>>> 0
+### man-is-1765: is manual page
+string is upper {FALSE}
+>>> 1
+### man-is-1766: is manual page
+string is upper -strict {FALSE}
+>>> 1
+### man-is-1768: is manual page
+string is upper {yes}
+>>> 0
+### man-is-1769: is manual page
+string is upper -strict {yes}
+>>> 0
+### man-is-1771: is manual page
+string is upper {no}
+>>> 0
+### man-is-1772: is manual page
+string is upper -strict {no}
+>>> 0
+### man-is-1774: is manual page
+string is upper {on}
+>>> 0
+### man-is-1775: is manual page
+string is upper -strict {on}
+>>> 0
+### man-is-1777: is manual page
+string is upper {off}
+>>> 0
+### man-is-1778: is manual page
+string is upper -strict {off}
+>>> 0
+### man-is-1780: is manual page
+string is upper {y}
+>>> 0
+### man-is-1781: is manual page
+string is upper -strict {y}
+>>> 0
+### man-is-1783: is manual page
+string is upper {n}
+>>> 0
+### man-is-1784: is manual page
+string is upper -strict {n}
+>>> 0
+### man-is-1786: is manual page
+string is upper {t}
+>>> 0
+### man-is-1787: is manual page
+string is upper -strict {t}
+>>> 0
+### man-is-1789: is manual page
+string is upper {f}
+>>> 0
+### man-is-1790: is manual page
+string is upper -strict {f}
+>>> 0
+### man-is-1792: is manual page
+string is upper {Yes}
+>>> 0
+### man-is-1793: is manual page
+string is upper -strict {Yes}
+>>> 0
+### man-is-1795: is manual page
+string is upper {NO}
+>>> 1
+### man-is-1796: is manual page
+string is upper -strict {NO}
+>>> 1
+### man-is-1798: is manual page
+string is upper {tru}
+>>> 0
+### man-is-1799: is manual page
+string is upper -strict {tru}
+>>> 0
+### man-is-1801: is manual page
+string is upper {truee}
+>>> 0
+### man-is-1802: is manual page
+string is upper -strict {truee}
+>>> 0
+### man-is-1804: is manual page
+string is upper {1.0}
+>>> 0
+### man-is-1805: is manual page
+string is upper -strict {1.0}
+>>> 0
+### man-is-1807: is manual page
+string is upper {0.0}
+>>> 0
+### man-is-1808: is manual page
+string is upper -strict {0.0}
+>>> 0
+### man-is-1810: is manual page
+string is upper {Inf}
+>>> 0
+### man-is-1811: is manual page
+string is upper -strict {Inf}
+>>> 0
+### man-is-1813: is manual page
+string is upper {-Inf}
+>>> 0
+### man-is-1814: is manual page
+string is upper -strict {-Inf}
+>>> 0
+### man-is-1816: is manual page
+string is upper {NaN}
+>>> 0
+### man-is-1817: is manual page
+string is upper -strict {NaN}
+>>> 0
+### man-is-1819: is manual page
+string is upper {inf}
+>>> 0
+### man-is-1820: is manual page
+string is upper -strict {inf}
+>>> 0
+### man-is-1822: is manual page
+string is upper {nan}
+>>> 0
+### man-is-1823: is manual page
+string is upper -strict {nan}
+>>> 0
+### man-is-1825: is manual page
+string is upper {1e}
+>>> 0
+### man-is-1826: is manual page
+string is upper -strict {1e}
+>>> 0
+### man-is-1828: is manual page
+string is upper {e1}
+>>> 0
+### man-is-1829: is manual page
+string is upper -strict {e1}
+>>> 0
+### man-is-1831: is manual page
+string is upper {1e+}
+>>> 0
+### man-is-1832: is manual page
+string is upper -strict {1e+}
+>>> 0
+### man-is-1834: is manual page
+string is upper {1e+3}
+>>> 0
+### man-is-1835: is manual page
+string is upper -strict {1e+3}
+>>> 0
+### man-is-1837: is manual page
+string is upper {1e-3}
+>>> 0
+### man-is-1838: is manual page
+string is upper -strict {1e-3}
+>>> 0
+### man-is-1840: is manual page
+string is upper {--1}
+>>> 0
+### man-is-1841: is manual page
+string is upper -strict {--1}
+>>> 0
+### man-is-1843: is manual page
+string is upper {+-1}
+>>> 0
+### man-is-1844: is manual page
+string is upper -strict {+-1}
+>>> 0
+### man-is-1846: is manual page
+string is upper {0x}
+>>> 0
+### man-is-1847: is manual page
+string is upper -strict {0x}
+>>> 0
+### man-is-1849: is manual page
+string is upper {0b}
+>>> 0
+### man-is-1850: is manual page
+string is upper -strict {0b}
+>>> 0
+### man-is-1852: is manual page
+string is upper {0o}
+>>> 0
+### man-is-1853: is manual page
+string is upper -strict {0o}
+>>> 0
+### man-is-1855: is manual page
+string is upper {0xg}
+>>> 0
+### man-is-1856: is manual page
+string is upper -strict {0xg}
+>>> 0
+### man-is-1858: is manual page
+string is upper {٣}
+>>> 0
+### man-is-1859: is manual page
+string is upper -strict {٣}
+>>> 0
+### man-is-1861: is manual page
+string is upper {５}
+>>> 0
+### man-is-1862: is manual page
+string is upper -strict {５}
+>>> 0
+### man-is-1864: is manual page
+string is upper {Ⅷ}
+>>> 0
+### man-is-1865: is manual page
+string is upper -strict {Ⅷ}
+>>> 0
+### man-is-1867: is manual page
+string is upper {ª}
+>>> 0
+### man-is-1868: is manual page
+string is upper -strict {ª}
+>>> 0
+### man-is-1870: is manual page
+string is upper {ǅ}
+>>> 0
+### man-is-1871: is manual page
+string is upper -strict {ǅ}
+>>> 0
+### man-is-1873: is manual page
+string is lower {}
+>>> 1
+### man-is-1874: is manual page
+string is lower -strict {}
+>>> 0
+### man-is-1876: is manual page
+string is lower {0}
+>>> 0
+### man-is-1877: is manual page
+string is lower -strict {0}
+>>> 0
+### man-is-1879: is manual page
+string is lower {1}
+>>> 0
+### man-is-1880: is manual page
+string is lower -strict {1}
+>>> 0
+### man-is-1882: is manual page
+string is lower {-1}
+>>> 0
+### man-is-1883: is manual page
+string is lower -strict {-1}
+>>> 0
+### man-is-1885: is manual page
+string is lower {+1}
+>>> 0
+### man-is-1886: is manual page
+string is lower -strict {+1}
+>>> 0
+### man-is-1888: is manual page
+string is lower {1.5}
+>>> 0
+### man-is-1889: is manual page
+string is lower -strict {1.5}
+>>> 0
+### man-is-1891: is manual page
+string is lower {-1.5}
+>>> 0
+### man-is-1892: is manual page
+string is lower -strict {-1.5}
+>>> 0
+### man-is-1894: is manual page
+string is lower {1e3}
+>>> 0
+### man-is-1895: is manual page
+string is lower -strict {1e3}
+>>> 0
+### man-is-1897: is manual page
+string is lower {1E3}
+>>> 0
+### man-is-1898: is manual page
+string is lower -strict {1E3}
+>>> 0
+### man-is-1900: is manual page
+string is lower {.5}
+>>> 0
+### man-is-1901: is manual page
+string is lower -strict {.5}
+>>> 0
+### man-is-1903: is manual page
+string is lower {5.}
+>>> 0
+### man-is-1904: is manual page
+string is lower -strict {5.}
+>>> 0
+### man-is-1906: is manual page
+string is lower {0x10}
+>>> 0
+### man-is-1907: is manual page
+string is lower -strict {0x10}
+>>> 0
+### man-is-1909: is manual page
+string is lower {0X1F}
+>>> 0
+### man-is-1910: is manual page
+string is lower -strict {0X1F}
+>>> 0
+### man-is-1912: is manual page
+string is lower {0b101}
+>>> 0
+### man-is-1913: is manual page
+string is lower -strict {0b101}
+>>> 0
+### man-is-1915: is manual page
+string is lower {0o17}
+>>> 0
+### man-is-1916: is manual page
+string is lower -strict {0o17}
+>>> 0
+### man-is-1918: is manual page
+string is lower {017}
+>>> 0
+### man-is-1919: is manual page
+string is lower -strict {017}
+>>> 0
+### man-is-1921: is manual page
+string is lower {08}
+>>> 0
+### man-is-1922: is manual page
+string is lower -strict {08}
+>>> 0
+### man-is-1924: is manual page
+string is lower {1_0}
+>>> 0
+### man-is-1925: is manual page
+string is lower -strict {1_0}
+>>> 0
+### man-is-1927: is manual page
+string is lower { 1}
+>>> 0
+### man-is-1928: is manual page
+string is lower -strict { 1}
+>>> 0
+### man-is-1930: is manual page
+string is lower {1 }
+>>> 0
+### man-is-1931: is manual page
+string is lower -strict {1 }
+>>> 0
+### man-is-1933: is manual page
+string is lower "\n1"
+>>> 0
+### man-is-1934: is manual page
+string is lower -strict "\n1"
+>>> 0
+### man-is-1936: is manual page
+string is lower "1\n"
+>>> 0
+### man-is-1937: is manual page
+string is lower -strict "1\n"
+>>> 0
+### man-is-1939: is manual page
+string is lower {a}
+>>> 1
+### man-is-1940: is manual page
+string is lower -strict {a}
+>>> 1
+### man-is-1942: is manual page
+string is lower {A}
+>>> 0
+### man-is-1943: is manual page
+string is lower -strict {A}
+>>> 0
+### man-is-1945: is manual page
+string is lower {Z}
+>>> 0
+### man-is-1946: is manual page
+string is lower -strict {Z}
+>>> 0
+### man-is-1948: is manual page
+string is lower {z}
+>>> 1
+### man-is-1949: is manual page
+string is lower -strict {z}
+>>> 1
+### man-is-1951: is manual page
+string is lower {é}
+>>> 1
+### man-is-1952: is manual page
+string is lower -strict {é}
+>>> 1
+### man-is-1954: is manual page
+string is lower {É}
+>>> 0
+### man-is-1955: is manual page
+string is lower -strict {É}
+>>> 0
+### man-is-1957: is manual page
+string is lower {€}
+>>> 0
+### man-is-1958: is manual page
+string is lower -strict {€}
+>>> 0
+### man-is-1960: is manual page
+string is lower {1a}
+>>> 0
+### man-is-1961: is manual page
+string is lower -strict {1a}
+>>> 0
+### man-is-1963: is manual page
+string is lower {a1}
+>>> 0
+### man-is-1964: is manual page
+string is lower -strict {a1}
+>>> 0
+### man-is-1966: is manual page
+string is lower {abc}
+>>> 1
+### man-is-1967: is manual page
+string is lower -strict {abc}
+>>> 1
+### man-is-1969: is manual page
+string is lower {ABC}
+>>> 0
+### man-is-1970: is manual page
+string is lower -strict {ABC}
+>>> 0
+### man-is-1972: is manual page
+string is lower {aBc}
+>>> 0
+### man-is-1973: is manual page
+string is lower -strict {aBc}
+>>> 0
+### man-is-1975: is manual page
+string is lower { }
+>>> 0
+### man-is-1976: is manual page
+string is lower -strict { }
+>>> 0
+### man-is-1978: is manual page
+string is lower {  }
+>>> 0
+### man-is-1979: is manual page
+string is lower -strict {  }
+>>> 0
+### man-is-1981: is manual page
+string is lower "\t"
+>>> 0
+### man-is-1982: is manual page
+string is lower -strict "\t"
+>>> 0
+### man-is-1984: is manual page
+string is lower "\n"
+>>> 0
+### man-is-1985: is manual page
+string is lower -strict "\n"
+>>> 0
+### man-is-1987: is manual page
+string is lower {a b}
+>>> 0
+### man-is-1988: is manual page
+string is lower -strict {a b}
+>>> 0
+### man-is-1990: is manual page
+string is lower {true}
+>>> 1
+### man-is-1991: is manual page
+string is lower -strict {true}
+>>> 1
+### man-is-1993: is manual page
+string is lower {false}
+>>> 1
+### man-is-1994: is manual page
+string is lower -strict {false}
+>>> 1
+### man-is-1996: is manual page
+string is lower {True}
+>>> 0
+### man-is-1997: is manual page
+string is lower -strict {True}
+>>> 0
+### man-is-1999: is manual page
+string is lower {FALSE}
+>>> 0
+### man-is-2000: is manual page
+string is lower -strict {FALSE}
+>>> 0
+### man-is-2002: is manual page
+string is lower {yes}
+>>> 1
+### man-is-2003: is manual page
+string is lower -strict {yes}
+>>> 1
+### man-is-2005: is manual page
+string is lower {no}
+>>> 1
+### man-is-2006: is manual page
+string is lower -strict {no}
+>>> 1
+### man-is-2008: is manual page
+string is lower {on}
+>>> 1
+### man-is-2009: is manual page
+string is lower -strict {on}
+>>> 1
+### man-is-2011: is manual page
+string is lower {off}
+>>> 1
+### man-is-2012: is manual page
+string is lower -strict {off}
+>>> 1
+### man-is-2014: is manual page
+string is lower {y}
+>>> 1
+### man-is-2015: is manual page
+string is lower -strict {y}
+>>> 1
+### man-is-2017: is manual page
+string is lower {n}
+>>> 1
+### man-is-2018: is manual page
+string is lower -strict {n}
+>>> 1
+### man-is-2020: is manual page
+string is lower {t}
+>>> 1
+### man-is-2021: is manual page
+string is lower -strict {t}
+>>> 1
+### man-is-2023: is manual page
+string is lower {f}
+>>> 1
+### man-is-2024: is manual page
+string is lower -strict {f}
+>>> 1
+### man-is-2026: is manual page
+string is lower {Yes}
+>>> 0
+### man-is-2027: is manual page
+string is lower -strict {Yes}
+>>> 0
+### man-is-2029: is manual page
+string is lower {NO}
+>>> 0
+### man-is-2030: is manual page
+string is lower -strict {NO}
+>>> 0
+### man-is-2032: is manual page
+string is lower {tru}
+>>> 1
+### man-is-2033: is manual page
+string is lower -strict {tru}
+>>> 1
+### man-is-2035: is manual page
+string is lower {truee}
+>>> 1
+### man-is-2036: is manual page
+string is lower -strict {truee}
+>>> 1
+### man-is-2038: is manual page
+string is lower {1.0}
+>>> 0
+### man-is-2039: is manual page
+string is lower -strict {1.0}
+>>> 0
+### man-is-2041: is manual page
+string is lower {0.0}
+>>> 0
+### man-is-2042: is manual page
+string is lower -strict {0.0}
+>>> 0
+### man-is-2044: is manual page
+string is lower {Inf}
+>>> 0
+### man-is-2045: is manual page
+string is lower -strict {Inf}
+>>> 0
+### man-is-2047: is manual page
+string is lower {-Inf}
+>>> 0
+### man-is-2048: is manual page
+string is lower -strict {-Inf}
+>>> 0
+### man-is-2050: is manual page
+string is lower {NaN}
+>>> 0
+### man-is-2051: is manual page
+string is lower -strict {NaN}
+>>> 0
+### man-is-2053: is manual page
+string is lower {inf}
+>>> 1
+### man-is-2054: is manual page
+string is lower -strict {inf}
+>>> 1
+### man-is-2056: is manual page
+string is lower {nan}
+>>> 1
+### man-is-2057: is manual page
+string is lower -strict {nan}
+>>> 1
+### man-is-2059: is manual page
+string is lower {1e}
+>>> 0
+### man-is-2060: is manual page
+string is lower -strict {1e}
+>>> 0
+### man-is-2062: is manual page
+string is lower {e1}
+>>> 0
+### man-is-2063: is manual page
+string is lower -strict {e1}
+>>> 0
+### man-is-2065: is manual page
+string is lower {1e+}
+>>> 0
+### man-is-2066: is manual page
+string is lower -strict {1e+}
+>>> 0
+### man-is-2068: is manual page
+string is lower {1e+3}
+>>> 0
+### man-is-2069: is manual page
+string is lower -strict {1e+3}
+>>> 0
+### man-is-2071: is manual page
+string is lower {1e-3}
+>>> 0
+### man-is-2072: is manual page
+string is lower -strict {1e-3}
+>>> 0
+### man-is-2074: is manual page
+string is lower {--1}
+>>> 0
+### man-is-2075: is manual page
+string is lower -strict {--1}
+>>> 0
+### man-is-2077: is manual page
+string is lower {+-1}
+>>> 0
+### man-is-2078: is manual page
+string is lower -strict {+-1}
+>>> 0
+### man-is-2080: is manual page
+string is lower {0x}
+>>> 0
+### man-is-2081: is manual page
+string is lower -strict {0x}
+>>> 0
+### man-is-2083: is manual page
+string is lower {0b}
+>>> 0
+### man-is-2084: is manual page
+string is lower -strict {0b}
+>>> 0
+### man-is-2086: is manual page
+string is lower {0o}
+>>> 0
+### man-is-2087: is manual page
+string is lower -strict {0o}
+>>> 0
+### man-is-2089: is manual page
+string is lower {0xg}
+>>> 0
+### man-is-2090: is manual page
+string is lower -strict {0xg}
+>>> 0
+### man-is-2092: is manual page
+string is lower {٣}
+>>> 0
+### man-is-2093: is manual page
+string is lower -strict {٣}
+>>> 0
+### man-is-2095: is manual page
+string is lower {５}
+>>> 0
+### man-is-2096: is manual page
+string is lower -strict {５}
+>>> 0
+### man-is-2098: is manual page
+string is lower {Ⅷ}
+>>> 0
+### man-is-2099: is manual page
+string is lower -strict {Ⅷ}
+>>> 0
+### man-is-2101: is manual page
+string is lower {ª}
+>>> 0
+### man-is-2102: is manual page
+string is lower -strict {ª}
+>>> 0
+### man-is-2104: is manual page
+string is lower {ǅ}
+>>> 0
+### man-is-2105: is manual page
+string is lower -strict {ǅ}
+>>> 0

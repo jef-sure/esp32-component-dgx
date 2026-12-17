@@ -1,0 +1,567 @@
+### lrange-basic: a range of elements
+list [lrange {a b c d e} 1 3] [lrange {a b c d e} 0 0] [lrange {a b c d e} 4 4]
+>>> {b c d} a e
+### lrange-whole: the whole list is written out again
+lrange {a   b  {c d}} 0 end
+>>> a b {c d}
+### lrange-end: end and its offsets
+list [lrange {a b c d e} 2 end] [lrange {a b c d e} end-2 end-1] [lrange {a b c d e} end end] [lrange {a b c d e} 0 end-4]
+>>> {c d e} {c d} e a
+### lrange-clamp: indexes beyond the list
+list [lrange {a b c} -5 1] [lrange {a b c} 1 99] [lrange {a b c} -5 99] [lrange {a b c} 5 9]
+>>> {a b} {b c} {a b c} {}
+### lrange-empty: nothing in the range
+list [lrange {a b c} 2 1] [lrange {a b c} 3 end] [lrange {} 0 end] [lrange {a b c} 0 -1] [lrange {a b c} end 0]
+>>> {} {} {} {} {}
+### lrange-arith: arithmetic in an index
+list [lrange {a b c d e} 1+1 4-1] [lrange {a b c d e} end-1+1 end]
+!!! bad index "end-1+1": must be integer?[+-]integer? or end?[+-]integer?
+### lrange-nested: elements keep their quoting
+lrange {a {b c} {} "d e" f} 1 3
+>>> {b c} {} {d e}
+### lrange-space: white space around an index
+lrange {a b c d} " 1 " " end-1 "
+!!! bad index " end-1 ": must be integer?[+-]integer? or end?[+-]integer?
+### lrange-bad-first: an index that is none
+lrange {a b c} x 1
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lrange-bad-last: an index that is none
+lrange {a b c} 1 end-x
+!!! bad index "end-x": must be integer?[+-]integer? or end?[+-]integer?
+### lrange-bad-end: end with a word after it
+lrange {a b c} 0 endx
+!!! bad index "endx": must be integer?[+-]integer? or end?[+-]integer?
+### lrange-bad-list: a list that is none comes before the indexes
+lrange "a \{" x 1
+!!! unmatched open brace in list
+### lrange-bad-list-quote: an open quote
+lrange {a "b} 0 1
+!!! unmatched open quote in list
+### lrange-args: wrong # args
+lrange {a b} 1
+!!c wrong # args: should be "lrange list first last"
+### lrange-args-run: wrong # args of a command run with {*}
+lrange {*}{a b}
+!!! wrong # args: should be "lrange list first last"
+### lrange-expand: words from {*}
+set a {1 3}
+lrange {a b c d} {*}$a
+>>> b c d
+### lrange-var: a list kept in a variable
+set l {a b c d e}
+list [lrange $l 1 2] [lrange $l 3 end] $l
+>>> {b c} {d e} {a b c d e}
+### linsert-basic: elements inserted before an index
+list [linsert {a b c} 1 X] [linsert {a b c} 0 X Y] [linsert {a b c} 3 X] [linsert {a b c} 1 {X Y}]
+>>> {a X b c} {X Y a b c} {a b c X} {a {X Y} b c}
+### linsert-end: end is the place after the last element
+list [linsert {a b c} end X] [linsert {a b c} end-1 X] [linsert {a b c} end-2 X] [linsert {a b c} end-5 X]
+>>> {a b c X} {a b X c} {a X b c} {X a b c}
+### linsert-clamp: indexes beyond the list
+list [linsert {a b} 10 X] [linsert {a b} -10 X] [linsert {a b} -1 X]
+>>> {a b X} {X a b} {X a b}
+### linsert-none: no element is only the list written out
+linsert {a   b} 1
+>>> a b
+### linsert-empty: into the empty list
+list [linsert {} 0 a b] [linsert {} end a] [linsert {} 5 a]
+>>> {a b} a a
+### linsert-arith: arithmetic in the index
+linsert {a b c d} 1+1 X
+>>> a b X c d
+### linsert-quote: elements are quoted as needed
+linsert {a b} 1 {c d} {} "\{" x\ y
+>>> a {c d} {} \{ {x y} b
+### linsert-bad-index: an index that is none
+linsert {a b} x y
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### linsert-bad-list: a list that is none
+linsert "a \{" 0 x
+!!! unmatched open brace in list
+### linsert-args: too few words
+linsert {a b}
+!!c wrong # args: should be "linsert list index ?element ...?"
+### linsert-expand: elements from {*}
+set e {X Y}
+linsert {a b c} 1 {*}$e Z
+>>> a X Y Z b c
+### lreplace-basic: elements replaced
+list [lreplace {a b c d} 1 2 X] [lreplace {a b c d} 0 0 X Y Z] [lreplace {a b c d} 3 3 X] [lreplace {a b c d} 1 2 X Y Z W]
+>>> {a X d} {X Y Z b c d} {a b c X} {a X Y Z W d}
+### lreplace-delete: no element given removes the range
+list [lreplace {a b c d} 1 2] [lreplace {a b c d} 0 end] [lreplace {a b c d} end end] [lreplace {a b c d} 0 0]
+>>> {a d} {} {a b c} {b c d}
+### lreplace-end: end and its offsets
+list [lreplace {a b c d} end-1 end X] [lreplace {a b c d} end end X Y] [lreplace {a b c d} 1 end-1 X]
+>>> {a b X} {a b c X Y} {a X d}
+### lreplace-clamp: indexes beyond the list
+list [lreplace {a b c} 5 6 X] [lreplace {a b c} 3 3 X] [lreplace {a b c} 4 4 X] [lreplace {a b c} -3 1 X] [lreplace {a b c} 1 99 X]
+>>> {a b c X} {a b c X} {a b c X} {X c} {a X}
+### lreplace-reversed: last before first inserts
+list [lreplace {a b c} 2 0 X] [lreplace {a b c} -1 -1 X] [lreplace {a b c} 0 -1 X] [lreplace {a b c} 1 0 X Y] [lreplace {a b c} 2 end-5 X]
+>>> {a b X c} {X a b c} {X a b c} {a X Y b c} {a b X c}
+### lreplace-empty: in an empty list
+list [lreplace {} 0 0 X] [lreplace {} 0 end] [lreplace {} 1 5 X Y] [lreplace {} end end X]
+>>> X {} {X Y} X
+### lreplace-bad-index: an index that is none
+lreplace {a b c} 1 x y
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lreplace-bad-first: the first index that is none
+lreplace {a b c} first 1
+!!! bad index "first": must be integer?[+-]integer? or end?[+-]integer?
+### lreplace-bad-list: a list that is none
+lreplace "a \{" 0 0
+!!! unmatched open brace in list
+### lreplace-args: too few words
+lreplace {a b} 1
+!!c wrong # args: should be "lreplace list first last ?element ...?"
+### lreplace-expand: all from {*}
+set args {{a b c} 1 1 X}
+lreplace {*}$args
+>>> a X c
+### lreverse-basic: elements in the other order
+list [lreverse {a b c}] [lreverse {a}] [lreverse {}] [lreverse {{a b} c {d e f}}]
+>>> {c b a} a {} {{d e f} c {a b}}
+### lreverse-space: the list is written out again
+lreverse {a   b    c}
+>>> c b a
+### lreverse-twice: twice is the same
+lreverse [lreverse {1 2 3 4 5}]
+>>> 1 2 3 4 5
+### lreverse-bad: a list that is none
+lreverse "a \{"
+!!! unmatched open brace in list
+### lreverse-args: wrong # args
+lreverse a b
+!!c wrong # args: should be "lreverse list"
+### lrepeat-basic: elements repeated
+list [lrepeat 3 x] [lrepeat 2 a b] [lrepeat 1 {a b}] [lrepeat 0 x] [lrepeat 2 {} {}]
+>>> {x x x} {a b a b} {{a b}} {} {{} {} {} {}}
+### lrepeat-none: no element
+list [lrepeat 5] [lrepeat 0]
+>>> {} {}
+### lrepeat-quote: elements are quoted as needed
+lrepeat 2 {a b} "" x
+>>> {a b} {} x {a b} {} x
+### lrepeat-hex: the count read as a number
+lrepeat 0x2 a
+>>> a a
+### lrepeat-negative: a count below 0
+lrepeat -1 x
+!!! bad count "-1": must be integer >= 0
+### lrepeat-bad-count: a count that is no integer
+lrepeat 1.5 a
+!!! expected integer but got "1.5"
+### lrepeat-bad-word: a word that is no number
+lrepeat x
+!!! expected integer but got "x"
+### lrepeat-args: no word
+lrepeat
+!!c wrong # args: should be "lrepeat count ?value ...?"
+### lrepeat-big: many elements
+llength [lrepeat 1000 a b]
+>>> 2000
+### lrepeat-count-overflow [dgx]: a count beyond 32 bits is an integer overflow, where Tcl 8.6 wraps it around
+lrepeat 9999999999 a
+!!! integer overflow
+### lrepeat-count-overflow-code [dgx]: its code, past the largest count by one
+list [catch {lrepeat 2147483648 a} m o] $m [dict get $o -errorcode]
+>>> 1 {integer overflow} {ARITH IOVERFLOW {integer overflow}}
+### lassign-basic: variables take elements
+lassign {1 2 3} a b c
+list $a $b $c
+>>> 1 2 3
+### lassign-fewer: variables beyond the list are empty
+set a old
+lassign {1} a b c
+list $a $b $c
+>>> 1 {} {}
+### lassign-rest: the elements left over are the result
+list [lassign {1 2 3 4 5} a b] $a $b
+>>> {3 4 5} 1 2
+### lassign-exact: no element left
+list [lassign {1 2} a b] [lassign {} a b] [lassign {1} a b]
+>>> {} {} {}
+### lassign-none: no variable returns the whole list
+lassign {a   b c}
+>>> a b c
+### lassign-quote: elements with spaces
+lassign {{a b} {c d} e} x y
+list $x $y
+>>> {a b} {c d}
+### lassign-proc: variables of a procedure
+proc p {l} {lassign $l a b; return "$a-$b"}
+p {x y}
+>>> x-y
+### lassign-global: a variable that is global
+proc p {l} {global g; lassign $l g}
+set g none
+p {x y}
+set g
+>>> x
+### lassign-bad-list: a list that is none
+lassign "a \{" x
+!!! unmatched open brace in list
+### lassign-args: no word
+lassign
+!!c wrong # args: should be "lassign list ?varName ...?"
+### lassign-expand: variables from {*}
+set names {p q}
+lassign {1 2 3} {*}$names
+list $p $q
+>>> 1 2
+### lset-basic: an element replaced
+set l {a b c}
+lset l 1 X
+set l
+>>> a X c
+### lset-result: the result is the new list
+set l {a b c}
+lset l 0 Z
+>>> Z b c
+### lset-end: end and its offsets
+set l {a b c}
+lset l end X
+lset l end-1 Y
+set l
+>>> a Y X
+### lset-append: the index after the last appends
+set l {a b c}
+lset l 3 X
+lset l end+1 Y
+set l
+>>> a b c X Y
+### lset-nested: indexes go down into elements
+set l {{a b} {c d}}
+lset l 1 0 Z
+set l
+>>> {a b} {Z d}
+### lset-nested-append: the last index may append in the inner list
+set l {{a b} {c d}}
+lset l 0 2 Z
+>>> {a b Z} {c d}
+### lset-index-list: one word that is a list of indexes
+set l {{a b} {c d}}
+lset l {1 1} Z
+set l
+>>> {a b} {c Z}
+### lset-index-empty: no index replaces the value
+set l {a b c}
+lset l {} X
+>>> X
+### lset-no-index: no index
+set l {a b c}
+lset l X
+>>> X
+### lset-deep: three levels
+set l {{{a b} c} d}
+lset l 0 0 1 Z
+>>> {{a Z} c} d
+### lset-nine-levels: nine indexes, more than lset has room for without taking memory
+set l {{{{{{{{{a c} c} c} c} c} c} c} c} c}
+lset l 0 0 0 0 0 0 0 0 0 b
+>>> {{{{{{{{b c} c} c} c} c} c} c} c} c
+### lset-grow: an element that was no list becomes one
+set l {a b}
+lset l 0 0 1 Y
+>>> {{a Y}} b
+### lset-quote: the value is quoted as needed
+set l {a b}
+lset l 0 {x y}
+>>> {x y} b
+### lset-copy: other holders of the list are not changed
+set l {a b c}
+set m $l
+lset l 0 X
+list $l $m
+>>> {X b c} {a b c}
+### lset-copy-inner: an inner list shared with another is not changed
+set in {x y}
+set l [list $in $in]
+lset l 0 1 Z
+list $l $in
+>>> {{x Z} {x y}} {x y}
+### lset-self: the value is the list itself
+set l {a b}
+lset l 0 $l
+set l
+>>> {a b} b
+### lset-proc: a variable of a procedure
+proc p {} {set l {1 2 3}; lset l 1 X; return $l}
+p
+>>> 1 X 3
+### lset-global: a global variable of a procedure
+proc p {} {global g; lset g 0 X}
+set g {a b}
+p
+set g
+>>> X b
+### lset-loop: many changes
+set l {}
+for {set i 0} {$i < 20} {incr i} {lappend l $i}
+for {set i 0} {$i < 20} {incr i 2} {lset l $i x}
+set l
+>>> x 1 x 3 x 5 x 7 x 9 x 11 x 13 x 15 x 17 x 19
+### lset-out-of-range: an index beyond the list
+set l {a b c}
+lset l 4 X
+!!! list index out of range
+### lset-negative: an index below 0
+set l {a b c}
+lset l -1 X
+!!! list index out of range
+### lset-inner-after-last: an inner index at the place after the last element makes a list there
+set l {{a b} {c d}}
+lset l 2 0 X
+>>> {a b} {c d} X
+### lset-inner-after-last-deep: two levels made
+set l {a}
+lset l 1 1 1 X
+!!! list index out of range
+### lset-inner-beyond: an outer index beyond the place after the last
+set l {{a b} {c d}}
+lset l 3 0 X
+!!! list index out of range
+### lset-inner-end: the place after the last of an inner list
+set l {{a b} {c d}}
+lset l 1 5 X
+!!! list index out of range
+### lset-bad-index: an index that is none
+set l {a b c}
+lset l x Y
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lset-bad-index-2: the second index that is none
+set l {a b c}
+lset l 0 1x Y
+!!! bad index "1x": must be integer?[+-]integer? or end?[+-]integer?
+### lset-bad-list: a list that is none
+set l "a \{"
+lset l 0 Y
+!!! unmatched open brace in list
+### lset-bad-index-list: an index list that is none
+set l {a b}
+lset l "\{" Y
+!!! bad index "{": must be integer?[+-]integer? or end?[+-]integer?
+### lset-no-var: a variable that does not exist
+lset nonexist 0 X
+!!! can't read "nonexist": no such variable
+### lset-no-var-value: a variable that does not exist, no index
+lset nonexist X
+!!! can't read "nonexist": no such variable
+### lset-args: a word less
+lset l
+!!c wrong # args: should be "lset listVar ?index? ?index ...? value"
+### lset-args-run: wrong # args of a command run with {*}
+lset {*}{l}
+!!! wrong # args: should be "lset listVar ?index? ?index ...? value"
+### lset-expand: indexes from {*}
+set l {{a b} {c d}}
+set ix {1 0}
+lset l {*}$ix Q
+>>> {a b} {Q d}
+### lset-error-keeps: an error leaves the variable as it was
+set l {a b c}
+catch {lset l 7 X} m
+list $l $m
+>>> {a b c} {list index out of range}
+### join-basic: elements joined
+list [join {a b c}] [join {a b c} ,] [join {a b c} {, }] [join {a b c} {}] [join {a} ,] [join {} ,]
+>>> {a b c} a,b,c {a, b, c} abc a {}
+### join-nested: elements that are lists are joined by their text
+join {{a b} c {d e f}} -
+>>> a b-c-d e f
+### join-empty-elements: empty elements
+join {a {} b {} {}} +
+>>> a++b++
+### join-number: elements that are numbers
+join {1 2.5 0x10} ,
+>>> 1,2.5,0x10
+### join-string: a string that is long
+join {a b c} " <> "
+>>> a <> b <> c
+### join-size-past-32-bits [dgx]: a result of more than 4 GB, of one string many times over, is out of memory, where Tcl 8.6 gives a message of its own
+set s [string repeat a 131069]
+set l [lrepeat 16385 $s]
+join $l $s
+!!! out of memory
+### join-size-of-32-bits [dgx]: a result of 4 GB exactly is out of memory too, not the empty string
+set s [string repeat a 65536]
+set l [lrepeat 65536 $s]
+string length [join $l ""]
+!!! out of memory
+### join-bad: a list that is none
+join "a \{" ,
+!!! unmatched open brace in list
+### join-args: too many words
+join a b c
+!!c wrong # args: should be "join list ?joinString?"
+### split-basic: split at blanks
+split "a b  c"
+>>> a b {} c
+### split-chars: split at given characters
+list [split a,b,,c ,] [split "a.b,c" ".,"] [split ,a, ,] [split abc x]
+>>> {a b {} c} {a b c} {{} a {}} abc
+### split-chars-all: every character
+list [split abc {}] [split {} {}] [split "a b" {}]
+>>> {a b c} {} {a { } b}
+### split-empty: nothing to split
+list [split {}] [split {} ,]
+>>> {} {}
+### split-blanks: all of the default blanks
+split "a\tb\nc\rd e"
+>>> a b c d e
+### split-lines: lines of text
+split "one\ntwo\n\nthree\n" "\n"
+>>> one two {} three {}
+### split-utf8: characters of more than one byte
+list [split "añb" ""] [split "a€b€c" "€"] [split "añb" "ñ"]
+>>> {a ñ b} {a b c} {a b}
+### split-quote: pieces are quoted as needed
+split "a b,c d,,e" ,
+>>> {a b} {c d} {} e
+### split-number: a number as a string
+list [split 12345 3] [split 1.5 .]
+>>> {12 45} {1 5}
+### split-sep-number: a number as the characters
+split a1b1c 1
+>>> a b c
+### split-args: no word
+split
+!!c wrong # args: should be "split string ?splitChars?"
+### concat-basic: arguments joined with a space
+list [concat a b] [concat a {b c} d] [concat] [concat a] [concat {} {}]
+>>> {a b} {a b c d} {} a {}
+### concat-trim: white space off the ends of each
+concat " a " "b  " "  c d  "
+>>> a b c d
+### concat-empty: empty arguments are left out
+concat {} a {} {} b {}
+>>> a b
+### concat-list: lists stay lists
+concat {a b} {c {d e}}
+>>> a b c {d e}
+### concat-lists: lists made by list give a list, which eval runs as one command
+set a [list set v]
+set b [list {x y}]
+eval [concat $a $b]
+list $v [llength [concat $a $b {} [list]]] [concat [list] [list]] [concat $a]
+>>> {x y} 3 {} {set v}
+### concat-lists-hash: a list after the first that begins with # is joined as a text, the # in braces, as its own text writes it
+set h #r
+set a [list p x]
+list [concat $a [list $h y]] [concat [list $h] [list $h]] [concat $a [list y $h]] [lindex [concat $a [list $h]] 2]
+>>> {p x {#r} y} {{#r} {#r}} {p x y #r} #r
+### concat-newline: newlines and tabs
+concat "a\n" "\tb" "\n\nc\t\n"
+>>> a b c
+### concat-backslash: white space after a backslash stays
+concat "a\\ " b
+>>> a\  b
+### concat-backslash-two: only one of the white space stays
+concat "a\\   " b
+>>> a\  b
+### concat-backslash-tab: a tab after a backslash
+concat "a\\\t" b
+>>> a\	 b
+### concat-backslash-double: a backslash that is itself escaped
+concat "a\\\\ " b
+>>> a\\  b
+### concat-leading-backslash: a backslash at the start
+concat "\\ a" b
+>>> \ a b
+### concat-unicode-space: a space that is not ASCII stays
+string length [concat " a" b]
+>>> 4
+### concat-only-space: arguments of white space only
+concat "  " a "\n"
+>>> a
+### concat-one: one argument is trimmed
+list [concat " a b "] [concat "x"]
+>>> {a b} x
+### concat-vertical: the vertical tab and the form feed
+concat "\va\f" b
+>>> a b
+### concat-numbers: numbers
+concat 1 2.5 -3
+>>> 1 2.5 -3
+### concat-expand: arguments from {*}
+set l {{a b} c}
+concat {*}$l d
+>>> a b c d
+### list-chain: commands on a list one after another
+lreverse [lrange [linsert {a b c} 1 X Y] 1 3]
+>>> b Y X
+### list-expand-all: every list command by name known at run time
+set cmd lrange
+$cmd {a b c d} 1 2
+>>> b c
+### list-dyn-all: commands called by a name made at run time
+set r {}
+foreach c {lreverse llength} { lappend r [$c {a b c}] }
+set r
+>>> {c b a} 3
+### list-dyn-lmap [dgx] [no compiler]: lmap cannot be called by a name without the compiler on the chip
+set c lmap
+$c x {1 2} {set x}
+!!! cannot run "lmap" by a name known only at run time without the compiler on the chip, DGX_TCL_COMPILER
+### list-dyn-lmap-compiled: with it, it is compiled when it runs
+set c lmap
+$c x {1 2} {expr {$x * 3}}
+>>> 3 6
+### list-expand-one-rewrites: one list after {*} is written out again
+set x {a  b}
+list {*}$x
+>>> a b
+### list-expand-one-quotes: elements quoted as list does
+set x {"a b" c}
+list {*}$x
+>>> {a b} c
+### list-expand-one-star: a word that is only {*}
+list {*}{{*}}
+>>> *
+### list-expand-one-dollar: a dollar sign in an element
+set x {a b}
+list {*}{$x}
+>>> {$x}
+### list-expand-one-backslash: a backslash in an element
+set x {a\ b c}
+list {*}$x
+>>> {a b} c
+### list-expand-one-const: a list of constants
+list {*}{a   b  {c   d}}
+>>> a b {c   d}
+### list-expand-one-empty: nothing to expand
+list {*}{}
+>>>
+### list-expand-one-bad: a list that is none
+list {*}"a \{"
+!!! unmatched open brace in list
+### lset-shared-copy: a list another variable holds is changed in a copy, at each depth
+set s [lrepeat 3 [lrepeat 3 x]]
+set t $s
+set u [lindex $s 1]
+lset s 1 2 y
+lset s 0 z
+list $s $t $u
+>>> {z {x x y} {x x x}} {{x x x} {x x x} {x x x}} {x x x}
+### lset-error-keeps: a bad index leaves the list as it was, its nested lists too
+set s [list [list a b] [list c d]]
+list [catch {lset s 1 5 y} m] $m $s [catch {lset s 0 5 y} m] $m $s [catch {lset s 1 0 x y} m] $s
+>>> 1 {list index out of range} {{a b} {c d}} 1 {list index out of range} {{a b} {c d}} 1 {{a b} {c d}}
+### lset-in-place-repeat: many writes in a loop, nested and at the end, in a procedure
+proc p {} {
+    set s {{0 0} {0 0}}
+    for {set i 0} {$i < 10} {incr i} {lset s [expr {$i % 2}] [expr {$i / 5}] $i}
+    lset s end+1 x
+    lset s 2 end+1 y
+    list $s [llength $s]
+}
+p
+>>> {{4 8} {3 9} {x y}} 3
+### lset-upvar-global: through upvar and global, the variable that stands for another changed
+set g {1 2 3}
+proc p {} {global g; lset g 0 a; upvar 1 l m; lset m end b}
+set l {x y}
+p
+list $g $l
+>>> {a 2 3} {x b}

@@ -1,0 +1,6 @@
+# an owner with parameters, fields read by a function, and a function that writes the parameters
+prefix gown_
+include gen_owner.h
+owner gen_actor_t params 4 set
+field x y
+command frame {image int} {ms int}

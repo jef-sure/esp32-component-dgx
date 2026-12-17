@@ -1,0 +1,466 @@
+### man-append-1: append manual page
+append x a
+>>> a
+### man-append-2: append manual page
+append x a b
+>>> ab
+### man-append-3: append manual page
+append x a b c
+>>> abc
+### man-append-4: append manual page
+append x
+!!! can't read "x": no such variable
+### man-append-5: append manual page
+append x {}
+### man-append-6: append manual page
+append x ""
+### man-append-7: append manual page
+append x {} {}
+### man-append-8: append manual page
+append x a {}
+>>> a
+### man-append-9: append manual page
+append x {} a
+>>> a
+### man-append-10: append manual page
+append x "a b"
+>>> a b
+### man-append-11: append manual page
+append x {a b}
+>>> a b
+### man-append-12: append manual page
+append x "a\nb"
+>>> a
+>>> b
+### man-append-13: append manual page
+append x é
+>>> é
+### man-append-14: append manual page
+append x é €
+>>> é€
+### man-append-15: append manual page
+append x a; append x b
+>>> ab
+### man-append-16: append manual page
+append x a; append x b; append x c; set x
+>>> abc
+### man-append-17: append manual page
+append x a; append x; set x
+>>> a
+### man-append-18: append manual page
+append x a; append x {}; set x
+>>> a
+### man-append-19: append manual page
+append x a; append x ""; set x
+>>> a
+### man-append-20: append manual page
+append x a b; set x
+>>> ab
+### man-append-21: append manual page
+append x a b c; set x
+>>> abc
+### man-append-22: append manual page
+append x "a b" "c d"; set x
+>>> a bc d
+### man-append-23: append manual page
+append x {a b} {c d}; set x
+>>> a bc d
+### man-append-24: append manual page
+append x {a b} {c d}; llength $x
+>>> 3
+### man-append-25: append manual page
+append x a b c; string length $x
+>>> 3
+### man-append-26: append manual page
+append x é €; string length $x
+>>> 2
+### man-append-27: append manual page
+append x {}; string length $x
+>>> 0
+### man-append-28: append manual page
+append x {}; info exists x
+>>> 1
+### man-append-29: append manual page
+append x; info exists x
+!!! can't read "x": no such variable
+### man-append-30: append manual page
+set x a; append x
+>>> a
+### man-append-31: append manual page
+set x a; append x b
+>>> ab
+### man-append-32: append manual page
+set x a; append x b c
+>>> abc
+### man-append-33: append manual page
+set x a; append x {}
+>>> a
+### man-append-34: append manual page
+set x a; append x "b c"
+>>> ab c
+### man-append-35: append manual page
+set x a; append x {b c}
+>>> ab c
+### man-append-36: append manual page
+set x a; append x {b c}; llength $x
+>>> 2
+### man-append-37: append manual page
+set x a; append x " b"; llength $x
+>>> 2
+### man-append-38: append manual page
+set x {}; append x a
+>>> a
+### man-append-39: append manual page
+set x {}; append x {}
+### man-append-40: append manual page
+set x {}; append x {a b}
+>>> a b
+### man-append-41: append manual page
+set x {}; append x {a b}; llength $x
+>>> 2
+### man-append-42: append manual page
+set x ""; append x a
+>>> a
+### man-append-43: append manual page
+set x 1; append x 2
+>>> 12
+### man-append-44: append manual page
+set x 1; append x 2; expr {$x + 1}
+>>> 13
+### man-append-45: append manual page
+set x 1; append x 2; string is integer $x
+>>> 1
+### man-append-46: append manual page
+set x 1; append x .5; expr {$x * 2}
+>>> 3.0
+### man-append-47: append manual page
+set x 1; append x e1; expr {$x}
+>>> 10.0
+### man-append-48: append manual page
+set x 1; append x e1; expr {$x + 0}
+>>> 10.0
+### man-append-49: append manual page
+set x 1; append x 0; expr {$x + 1}
+>>> 11
+### man-append-50: append manual page
+set x 0; append x 1; expr {$x + 1}
+>>> 2
+### man-append-52: append manual page
+set x 0; append x x1; expr {$x + 1}
+>>> 2
+### man-append-53: append manual page
+set x 0x; append x 1; expr {$x + 1}
+>>> 2
+### man-append-54: append manual page
+set x 1; append x a; expr {$x eq "1a"}
+>>> 1
+### man-append-55: append manual page
+set x 12; append x 34; string length $x
+>>> 4
+### man-append-56: append manual page
+set x 12; append x 34; string index $x 2
+>>> 3
+### man-append-57: append manual page
+set x 12; append x 34; string range $x 1 2
+>>> 23
+### man-append-58: append manual page
+set x 1.5; append x 5; set x
+>>> 1.55
+### man-append-59: append manual page
+set x 1.5; append x 5; expr {$x * 2}
+>>> 3.1
+### man-append-60: append manual page
+set x 1.50; append x 0; set x
+>>> 1.500
+### man-append-61: append manual page
+set x 0x10; append x 1; set x
+>>> 0x101
+### man-append-62: append manual page
+set x 0x10; append x 1; expr {$x + 0}
+>>> 257
+### man-append-63: append manual page
+set x 007; append x 1; set x
+>>> 0071
+### man-append-64: append manual page
+set x a; append x $x
+>>> aa
+### man-append-65: append manual page
+set x a; append x $x $x
+>>> aaa
+### man-append-66: append manual page
+set x a; append x $x; append x $x; set x
+>>> aaaa
+### man-append-67: append manual page
+set x ab; append x [string reverse $x]
+>>> abba
+### man-append-68: append manual page
+set x ab; append x [string toupper $x]
+>>> abAB
+### man-append-69: append manual page
+set x ab; append x [string repeat $x 2]
+>>> ababab
+### man-append-70: append manual page
+set x ab; append x [string length $x]
+>>> ab2
+### man-append-71: append manual page
+set x ab; append x [append x c]
+>>> abcabc
+### man-append-72: append manual page
+set x ab; append x [append x c] [append x d]
+>>> abcdabcabcd
+### man-append-73: append manual page
+set x ab; set y [append x c]; list $x $y
+>>> abc abc
+### man-append-74: append manual page
+set x ab; set y [append x c d]; list $x $y
+>>> abcd abcd
+### man-append-75: append manual page
+set x ab; set y [append x]; list $x $y
+>>> ab ab
+### man-append-76: append manual page
+set x ab; set y [append x {}]; list $x $y
+>>> ab ab
+### man-append-77: append manual page
+set x ab; set y [append z c]; list $x $y $z
+>>> ab c c
+### man-append-78: append manual page
+set x ab; string length [append x c]
+>>> 3
+### man-append-79: append manual page
+set x ab; expr {[string length [append x c]] * 2}
+>>> 6
+### man-append-80: append manual page
+set x ab; set l [list [append x 1] [append x 2] [append x 3]]
+>>> ab1 ab12 ab123
+### man-append-81: append manual page
+set x ab; list $x [append x 1] $x
+>>> ab ab1 ab1
+### man-append-82: append manual page
+set x ab; for {set i 0} {$i < 3} {incr i} {append x $i}; set x
+>>> ab012
+### man-append-83: append manual page
+set x ab; foreach i {1 2 3} {append x $i,}; set x
+>>> ab1,2,3,
+### man-append-84: append manual page
+set x ab; foreach i {1 2 3} {append x , $i}; set x
+>>> ab,1,2,3
+### man-append-85: append manual page
+set x ab; foreach i {1 2 3} {append x ", " $i}; set x
+>>> ab, 1, 2, 3
+### man-append-86: append manual page
+set x {}; foreach i {1 2 3} {append x $i ","}; set x
+>>> 1,2,3,
+### man-append-87: append manual page
+set x {}; foreach i {1 2 3} {if {$x ne ""} {append x ","}; append x $i}; set x
+>>> 1,2,3
+### man-append-88: append manual page
+set x {}; foreach i {} {if {$x ne ""} {append x ","}; append x $i}; set x
+### man-append-89: append manual page
+set x {}; foreach i {a} {if {$x ne ""} {append x ","}; append x $i}; set x
+>>> a
+### man-append-90: append manual page
+set x {}; for {set i 0} {$i < 5} {incr i} {append x [expr {$i * $i}] " "}; set x
+>>> 0 1 4 9 16 
+### man-append-91: append manual page
+set x {}; for {set i 0} {$i < 5} {incr i} {append x [expr {$i * $i}] " "}; llength $x
+>>> 5
+### man-append-92: append manual page
+set x {}; for {set i 0} {$i < 5} {incr i} {append x [expr {$i * $i}] " "}; string length $x
+>>> 11
+### man-append-93: append manual page
+set x {}; for {set i 0} {$i < 3} {incr i} {append x "line $i\n"}; set x
+>>> line 0
+>>> line 1
+>>> line 2
+>>> 
+### man-append-94: append manual page
+set x {}; for {set i 0} {$i < 3} {incr i} {append x "line $i\n"}; string length $x
+>>> 21
+### man-append-95: append manual page
+set x {}; for {set i 0} {$i < 3} {incr i} {append x "line $i\n"}; split $x \n
+>>> {line 0} {line 1} {line 2} {}
+### man-append-96: append manual page
+set x {}; for {set i 0} {$i < 3} {incr i} {append x "line $i\n"}; llength [split $x \n]
+>>> 4
+### man-append-97: append manual page
+unset -nocomplain x; append x a; set x
+>>> a
+### man-append-98: append manual page
+unset -nocomplain x; append x; set x
+!!! can't read "x": no such variable
+### man-append-99: append manual page
+unset -nocomplain x; append x {}; set x
+### man-append-100: append manual page
+unset -nocomplain x; append x a b; set x
+>>> ab
+### man-append-101: append manual page
+unset -nocomplain x; append x a; append x b; set x
+>>> ab
+### man-append-102: append manual page
+unset -nocomplain x; append x a; unset x; append x b; set x
+>>> b
+### man-append-103: append manual page
+unset -nocomplain x; set y [append x a]; list $x $y
+>>> a a
+### man-append-104: append manual page
+unset -nocomplain x; set y [append x]; list $x $y
+!!! can't read "x": no such variable
+### man-append-105: append manual page
+unset -nocomplain x; set y [append x {}]; list $x $y
+>>> {} {}
+### man-append-106: append manual page
+unset -nocomplain x; string length [append x]
+!!! can't read "x": no such variable
+### man-append-107: append manual page
+unset -nocomplain x; string length [append x a]
+>>> 1
+### man-append-108: append manual page
+proc p {} {append x a}; p
+>>> a
+### man-append-109: append manual page
+proc p {} {append x a; append x b}; p
+>>> ab
+### man-append-110: append manual page
+proc p {} {append x a b}; p
+>>> ab
+### man-append-111: append manual page
+proc p {} {append x}; p
+!!! can't read "x": no such variable
+### man-append-112: append manual page
+proc p {} {append x {}}; p
+### man-append-113: append manual page
+proc p {} {set x 1; append x 2}; p
+>>> 12
+### man-append-114: append manual page
+proc p {x} {append x 2}; p 1
+>>> 12
+### man-append-115: append manual page
+proc p {x} {append x 2; return $x}; p 1
+>>> 12
+### man-append-116: append manual page
+proc p {x} {append x 2}; set x 10; list [p 1] $x
+>>> 12 10
+### man-append-117: append manual page
+proc p {x} {append x $x}; p ab
+>>> abab
+### man-append-118: append manual page
+proc p {{x a}} {append x b}; p
+>>> ab
+### man-append-119: append manual page
+proc p {{x a}} {append x b}; p c
+>>> cb
+### man-append-120: append manual page
+proc p {args} {set s {}; foreach a $args {append s $a}; set s}; p 1 2 3
+>>> 123
+### man-append-121: append manual page
+proc p {args} {set s {}; foreach a $args {append s $a}; set s}; p
+### man-append-122: append manual page
+proc p {args} {set s {}; foreach a $args {append s $a}; set s}; p {a b} c
+>>> a bc
+### man-append-123: append manual page
+proc p {args} {set s {}; foreach a $args {append s $a ,}; set s}; p 1 2 3
+>>> 1,2,3,
+### man-append-124: append manual page
+proc p {args} {set s {}; foreach a $args {append s [string toupper $a]}; set s}; p a b c
+>>> ABC
+### man-append-125: append manual page
+proc p {n} {set s {}; for {set i 0} {$i < $n} {incr i} {append s *}; set s}; p 5
+>>> *****
+### man-append-126: append manual page
+proc p {n} {set s {}; for {set i 0} {$i < $n} {incr i} {append s *}; set s}; p 0
+### man-append-127: append manual page
+proc p {n} {set s {}; for {set i 0} {$i < $n} {incr i} {append s *}; string length $s}; p 100
+>>> 100
+### man-append-128: append manual page
+proc p {} {global x; append x a}; unset -nocomplain x; p; p; set x
+>>> aa
+### man-append-129: append manual page
+proc p {} {global x; append x a}; set x b; p; set x
+>>> ba
+### man-append-130: append manual page
+proc p {} {append ::x a}; unset -nocomplain x; p; p; set x
+>>> aa
+### man-append-131: append manual page
+proc p {} {append ::x a}; set x b; p; set x
+>>> ba
+### man-append-132: append manual page
+proc p {} {global x; append x}; unset -nocomplain x; p; info exists x
+!!! can't read "x": no such variable
+### man-append-133: append manual page
+proc p {} {global x; append x {}}; unset -nocomplain x; p; info exists x
+>>> 1
+### man-append-135: append manual page
+append {}
+!!! can't read "": no such variable
+### man-append-136: append manual page
+append {} a
+>>> a
+### man-append-137: append manual page
+append ""
+!!! can't read "": no such variable
+### man-append-138: append manual page
+append " " a
+>>> a
+### man-append-139: append manual page
+append é a
+>>> a
+### man-append-140: append manual page
+append é a; set é
+>>> a
+### man-append-141: append manual page
+append a.b c; set a.b
+>>> c
+### man-append-142: append manual page
+append {a b} c; set {a b}
+>>> c
+### man-append-143: append manual page
+append {a b} c
+>>> c
+### man-append-144: append manual page
+append 1 2
+>>> 2
+### man-append-145: append manual page
+append 1 2; set 1
+>>> 2
+### man-append-146: append manual page
+append 0x10 a; set 0x10
+>>> a
+### man-append-148: append manual page
+append ::x a; set x
+>>> a
+### man-append-149: append manual page
+append ::x a; append ::x b; set ::x
+>>> ab
+### man-append-150: append manual page
+append ::x a; append x b; set x
+>>> ab
+### man-append-151: append manual page
+append ::x a b; set x
+>>> ab
+### man-append-152: append manual page
+append ${x} a
+!!! can't read "x": no such variable
+### man-append-153: append manual page
+set x a; append ${x} b
+>>> b
+### man-append-154: append manual page
+set x a; append ${x} b; set x
+>>> a
+### man-append-155: append manual page
+set x a; append {x} b; set x
+>>> ab
+### man-append-156: append manual page
+set x a; append "x" b; set x
+>>> ab
+### man-append-157: append manual page
+set x a; set y x; append $y b; set x
+>>> ab
+### man-append-158: append manual page
+set x a; set y x; append $y b c; set x
+>>> abc
+### man-append-159: append manual page
+set x a; set y x; append $y; set x
+>>> a
+### man-append-160: append manual page
+set x a; set y x; append $y {}; set x
+>>> a

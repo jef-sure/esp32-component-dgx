@@ -1,0 +1,435 @@
+### rename-call: the procedure is called by its new name
+proc a {x} { return a$x }
+rename a b
+b 1
+>>> a1
+### rename-result: rename gives the empty string
+proc a {} {}
+list [rename a b] [rename b {}]
+>>> {} {}
+### rename-old-name: the old name calls nothing
+proc a {} { return A }
+rename a b
+catch {a} m
+set m
+>>> invalid command name "a"
+### rename-old-name-errorcode: as any name no command has
+proc a {} {}
+rename a b
+catch {a} m o
+list $m [dict get $o -errorcode]
+>>> {invalid command name "a"} {TCL LOOKUP COMMAND a}
+### rename-delete: an empty new name takes the procedure away
+proc a {} { return A }
+rename a ""
+list [catch {a} m] $m [info procs a]
+>>> 1 {invalid command name "a"} {}
+### rename-delete-braces: the empty name written in braces
+proc a {} {}
+rename a {}
+info procs a
+>>>
+### rename-no-such: a name no command has
+list [catch {rename nosuch b} m] $m
+>>> 1 {can't rename "nosuch": command doesn't exist}
+### rename-no-such-delete: and to take one away
+list [catch {rename nosuch {}} m] $m
+>>> 1 {can't delete "nosuch": command doesn't exist}
+### rename-no-such-errorcode: its code
+catch {rename nosuch b} m o
+list $m [dict get $o -errorcode]
+>>> {can't rename "nosuch": command doesn't exist} {TCL LOOKUP COMMAND nosuch}
+### rename-no-such-colons: the name is quoted as written
+list [catch {rename ::nosuch b} m] $m
+>>> 1 {can't rename "::nosuch": command doesn't exist}
+### rename-deleted-again: a procedure taken away is no command to rename again
+proc a {} {}
+rename a {}
+list [catch {rename a b} m] $m
+>>> 1 {can't rename "a": command doesn't exist}
+### rename-exists: the new name of another procedure
+proc a {} {}
+proc c {} {}
+list [catch {rename a c} m] $m
+>>> 1 {can't rename to "c": command already exists}
+### rename-exists-errorcode: its code
+proc a {} {}
+proc c {} {}
+catch {rename a c} m o
+list $m [dict get $o -errorcode]
+>>> {can't rename to "c": command already exists} {TCL OPERATION RENAME TARGET_EXISTS}
+### rename-exists-class: the new name of a class, written and made when it runs
+oo::class create a {method m {} {return m}}
+proc bar {} {return bar}
+set n a
+list [catch {rename bar a} m] $m [catch {rename bar $n} m] $m [bar] [[a new] m] [info procs a]
+>>> 1 {can't rename to "a": command already exists} 1 {can't rename to "a": command already exists} bar m {}
+### rename-exists-object: the new name of an object
+oo::class create k {method m {} {return m}}
+k create o
+proc bar {} {return bar}
+set n o
+list [catch {rename bar o} m] $m [catch {rename bar $n} m] $m [bar] [o m]
+>>> 1 {can't rename to "o": command already exists} 1 {can't rename to "o": command already exists} bar m
+### rename-exists-itself: the name it has
+proc a {} {}
+list [catch {rename a a} m] $m
+>>> 1 {can't rename to "a": command already exists}
+### rename-exists-core: a command of the core has the new name
+proc a {} {}
+list [catch {rename a set} m] $m [catch {rename a ::lindex} m] $m
+>>> 1 {can't rename to "set": command already exists} 1 {can't rename to "::lindex": command already exists}
+### rename-exists-kept: the procedure that was not renamed is still there
+proc a {} { return A }
+proc c {} { return C }
+catch {rename a c}
+list [a] [c]
+>>> A C
+### rename-global: ::name is the global name, old or new
+proc a {} { return A }
+rename ::a ::b
+rename b ::c
+list [c] [::c] [info procs c]
+>>> A A c
+### rename-back: renamed and back again
+proc a {} { return A }
+rename a b
+rename b a
+list [a] [info procs b]
+>>> A {}
+### rename-chain: renamed twice
+proc a {} { return A }
+rename a b
+rename b c
+list [c] [catch b] [catch a]
+>>> A 1 1
+### rename-define-old: a procedure defined later under the old name is another one
+proc a {} { return old }
+rename a b
+proc a {} { return new }
+list [a] [b]
+>>> new old
+### rename-define-new: proc defines the new name again
+proc a {} { return 1 }
+rename a b
+proc b {} { return 2 }
+b
+>>> 2
+### rename-define-deleted: and one taken away is defined again by proc
+proc a {} { return 1 }
+rename a {}
+proc a {} { return 2 }
+a
+>>> 2
+### rename-info-procs: info procs and info commands see the new name
+proc a {} {}
+rename a zz9
+list [info procs zz9] [info procs a] [info commands zz9] [info commands a]
+>>> zz9 {} zz9 {}
+### rename-info-args: info args and info default of the new name
+proc a {x {y 2}} {}
+rename a b
+list [info args b] [info default b y v] $v [catch {info args a} m] $m
+>>> {x y} 1 2 1 {"a" isn't a procedure}
+### rename-defaults: the procedure keeps its parameters
+proc a {x {y 2} args} { list $x $y $args }
+rename a b
+list [b 1] [b 1 3] [b 1 3 4 5]
+>>> {1 2 {}} {1 3 {}} {1 3 {4 5}}
+### rename-wrong-args-new: wrong # args names the procedure as it was called
+proc a {x {y 2}} {}
+rename a b
+list [catch {b} m] $m
+>>> 1 {wrong # args: should be "b x ?y?"}
+### rename-wrong-args: rename takes two words
+proc f {args} { rename {*}$args }
+proc a {} {}
+list [catch {f a} m] $m [catch {f a b c} m] $m [catch {f} m] $m
+>>> 1 {wrong # args: should be "rename oldName newName"} 1 {wrong # args: should be "rename oldName newName"} 1 {wrong # args: should be "rename oldName newName"}
+### rename-wrong-args-written [dgx]: the words written as they are are counted when the module is built
+proc a {} {}
+catch {rename a} m
+!!c 2: wrong # args: should be "rename oldName newName"
+### rename-wrong-args-errorcode: the code of the error
+proc f {args} { rename {*}$args }
+catch {f a} m o
+list $m [dict get $o -errorcode]
+>>> {wrong # args: should be "rename oldName newName"} {TCL WRONGARGS}
+### rename-calls-linked: a call compiled before finds the procedure no more, and a call of the new name finds it
+proc a {} { return A }
+proc call {} { a }
+proc callb {} { b }
+set first [call]
+set early [catch callb]
+rename a b
+list $first $early [catch call m] $m [callb]
+>>> A 1 1 {invalid command name "a"} A
+### rename-calls-again: calls linked to the new name find the procedure defined again under it
+proc a {} { return A }
+proc callb {} { b }
+rename a b
+set one [callb]
+rename b {}
+proc b {} { return B }
+list $one [callb]
+>>> A B
+### rename-tailcall: tailcall by the old and by the new name
+proc a {} { return A }
+proc ta {} { tailcall a }
+proc tb {} { tailcall b }
+set first [ta]
+rename a b
+list $first [catch ta m] $m [tb]
+>>> A 1 {invalid command name "a"} A
+### rename-running: a procedure renames itself and runs on
+proc r {} { rename r rr; return [info level 0]-[info procs rr] }
+list [r] [info procs r]
+>>> r-rr {}
+### rename-running-delete: a procedure takes itself away and runs on
+proc w {} { rename w {}; set x 1; incr x; return gone$x }
+list [w] [info procs w]
+>>> gone2 {}
+### rename-caller: the procedure that called the one that renames it runs on
+proc inner {} { rename outer o2; return in }
+proc outer {} { set x [inner]; return $x-out }
+list [outer] [info procs o2] [info procs outer]
+>>> in-out o2 {}
+### rename-recursion: a procedure that renames itself deep in its recursion
+proc f {n} {
+    if {$n == 0} { rename f g; return 0 }
+    expr {[f [expr {$n - 1}]] + 1}
+}
+list [f 3] [info procs g] [info procs f]
+>>> 3 g {}
+### rename-recursion-after: a call of the old name after the rename finds nothing
+proc f {n} {
+    if {$n == 2} { rename f g }
+    if {$n == 0} { return 0 }
+    expr {[f [expr {$n - 1}]] + 1}
+}
+list [catch {f 3} m] $m
+>>> 1 {invalid command name "f"}
+### rename-level-0: info level 0 tells the words of the call, the name as called
+proc z {} { return [info level 0] }
+rename z zz
+zz
+>>> zz
+### rename-chain-error: the chain of an error names the procedure as it was called
+proc e1 {} { error boom }
+rename e1 e2
+catch e2 m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     (procedure "e2" line 1)
+>>>     invoked from within
+>>> "e2"
+### rename-dynamic: names made when it runs
+proc a {} { return dyn }
+set from a
+set to b
+rename $from $to
+list [eval [list $to]] [catch {$from} m] $m
+>>> dyn 1 {invalid command name "a"}
+### rename-dynamic-name: rename itself named when it runs
+proc a {} { return A }
+set r rename
+$r a b
+set n b
+$n
+>>> A
+### rename-list: rename as the command of a list eval runs
+proc a {} { return L }
+eval [list rename a b]
+set n b
+$n
+>>> L
+### rename-eval-text: rename in a text compiled when it runs
+proc a {} { return T }
+set s {rename a b}
+eval $s
+set n b
+$n
+>>> T
+### rename-eval-proc: a procedure a text defines, renamed and taken away
+eval {proc t1 {} { return T1 }}
+set s {proc t2 {} { return T2 }}
+eval $s
+rename t1 u1
+rename t2 u2
+set r [list [u1] [u2]]
+rename u1 {}
+rename u2 {}
+list $r [info procs u?] [info procs t?]
+>>> {T1 T2} {} {}
+### rename-eval-proc-running: a procedure a text defines takes itself away while it runs
+set s {proc t3 {} { rename t3 {}; set v 3; return [incr v] }}
+eval $s
+list [eval [list t3]] [info procs t3]
+>>> 4 {}
+### rename-after [dgx]: a script of after calls the procedure by the name it has when its time comes
+proc a {} { return A }
+after 10 {catch b m; puts $m}
+rename a b
+---
+A
+### rename-catch-try: rename in a script of catch and of try
+proc a {} { return A }
+try { rename a b } on ok r { set r ok }
+set c [catch {rename b c} m]
+list $r $c $m [info procs c]
+>>> ok 0 {} c
+### rename-uplevel: rename in a script of uplevel
+proc a {} { return A }
+proc f {} { uplevel #0 {rename a b} }
+f
+b
+>>> A
+### rename-in-procedure: rename in a procedure, of a procedure defined at the global level
+proc a {} { return A }
+proc f {} { rename a b; return [b] }
+list [f] [info procs a]
+>>> A {}
+### rename-loop: procedures renamed by names made in a loop
+proc p0 {} { return 1 }
+proc p1 {} { return 2 }
+proc p2 {} { return 4 }
+for {set i 0} {$i < 3} {incr i} { rename p$i q$i }
+set s 0
+for {set i 0} {$i < 3} {incr i} { incr s [q$i] }
+list $s [info procs p?] [lsort [info procs q?]]
+>>> 7 {} {q0 q1 q2}
+### rename-library: a procedure of a library renamed: a call of the old name from a module compiled against it finds none
+proc lib {x} { return L$x }
+rename lib lib2
+===
+list [catch {lib 1} m] $m [eval [list lib2 2]]
+>>> 1 {invalid command name "lib"} L2
+### rename-library-later: and renamed by a module loaded after it, before the module that calls it
+proc lib {x} { return L$x }
+===
+rename lib lib2
+===
+list [catch {lib 1} m] $m
+>>> 1 {invalid command name "lib"}
+### rename-library-other: a procedure of other parameters renamed to the name of the procedure of the library
+proc lib {x} { return L$x }
+proc other {x y} { return O$x$y }
+===
+rename lib {}
+rename other lib
+===
+list [catch {lib 1} m] $m [eval [list lib 1 2]]
+>>> 1 {wrong # args: should be "lib x y"} O12
+### rename-library-deleted: a procedure of a library taken away, and defined again
+proc lib {x} { return L$x }
+===
+rename lib {}
+set gone [catch {lib 1} m]
+proc lib {x} { return N$x }
+list $gone $m [lib 2]
+>>> 1 {invalid command name "lib"} N2
+### rename-known: a name rename gives is a command of the module, called before the rename is written
+proc callb {} { b 1 2 3 }
+proc a {args} { return $args }
+rename a b
+callb
+>>> 1 2 3
+### rename-known-words: and its words are not counted against a procedure the files define of that name
+proc b {x} { return old$x }
+rename b {}
+proc a {x y} { return $x$y }
+rename a b
+b 1 2
+>>> 12
+### rename-unknown [dgx]: a name rename gets only when it runs is no command of the module
+proc a {} {}
+set to b
+rename a $to
+b
+!!c 4: invalid command name "b"
+### rename-core [dgx]: a command of the core is no procedure
+rename set s2
+!!c 1: can't rename "set": only procedures can be renamed
+### rename-core-colons [dgx]: written with ::
+rename ::lindex li
+!!c 1: can't rename "::lindex": only procedures can be renamed
+### rename-core-run [dgx]: a name of the core made when it runs
+set n set
+list [catch {rename $n s2} m] $m
+>>> 1 {can't rename "set": only procedures can be renamed}
+### rename-core-delete [dgx]: nor taken away
+set n puts
+list [catch {rename $n {}} m] $m [catch {puts -nonewline {}}]
+>>> 1 {can't rename "puts": only procedures can be renamed} 0
+### rename-c [dgx]: a command in C is no procedure
+rename repeat r2
+!!c 1: can't rename "repeat": only procedures can be renamed
+### rename-c-run [dgx]: nor when its name is made when it runs
+set n repeat
+list [catch {rename $n r2} m] $m
+>>> 1 {can't rename "repeat": only procedures can be renamed}
+### rename-c-exists [dgx]: the new name of a command in C
+proc a {} {}
+list [catch {rename a repeat} m] $m
+>>> 1 {can't rename to "repeat": command already exists}
+### rename-c-class-exists [dgx]: the new name of a class in C, and of an object of one
+proc bar {} {return bar}
+meter create m1
+set n meter
+set o m1
+list [catch {rename bar meter} m] $m [catch {rename bar $n} m] $m [catch {rename bar $o} m] $m [bar] [m1 read]
+>>> 1 {can't rename to "meter": command already exists} 1 {can't rename to "meter": command already exists} 1 {can't rename to "m1": command already exists} bar 0
+### rename-struct [dgx]: a struct is no procedure
+struct pt {x y}
+rename pt q
+!!c 2: can't rename "pt": only procedures can be renamed
+### rename-struct-run [dgx]: nor when its name is made when it runs
+struct pt {x y}
+set n pt
+list [catch {rename $n q} m] $m
+>>> 1 {can't rename "pt": only procedures can be renamed}
+### rename-struct-exists [dgx]: the new name of a struct
+struct pt {x y}
+proc a {} {}
+list [catch {rename a pt} m] $m
+>>> 1 {can't rename to "pt": command already exists}
+### rename-path [dgx]: the path of an instance is no procedure
+rename .w x
+!!c 1: can't rename ".w": only procedures can be renamed
+### rename-path-run [dgx]: nor when it is made when it runs
+set n .w
+list [catch {rename $n x} m] $m
+>>> 1 {can't rename ".w": only procedures can be renamed}
+### rename-namespace-old [dgx]: no namespaces
+rename a::b c
+!!c 1: namespaces are not supported
+### rename-namespace-new [dgx]: in the new name either
+proc a {} {}
+rename a x::y
+!!c 2: namespaces are not supported
+### rename-namespace-run [dgx]: nor in names made when it runs
+proc a {} {}
+set o a::b
+set n x::y
+list [catch {rename $o c} m] $m [catch {rename a $n} m] $m [info procs a]
+>>> 1 {namespaces are not supported} 1 {namespaces are not supported} a
+### rename-reference [dgx]: a new name that begins with & is a reference
+proc a {} {}
+rename a &r
+!!c 2: "&r" cannot be a command: a name that begins with & is a reference, which is a value
+### rename-reference-run [dgx]: and when it is made when it runs
+proc a {} {}
+set n &r
+list [catch {rename a $n} m] $m [info procs a]
+>>> 1 {"&r" cannot be a command: a name that begins with & is a reference, which is a value} a
+### rename-dot [dgx]: a new name that begins with a dot is the path of an instance
+proc a {} {}
+rename a .p
+!!c 2: ".p" cannot be a procedure or a struct: a name that begins with . is the path of an instance
+### rename-dot-run [dgx]: and when it is made when it runs
+proc a {} {}
+set n ::.p
+list [catch {rename a $n} m] $m [info procs a]
+>>> 1 {".p" cannot be a procedure or a struct: a name that begins with . is the path of an instance} a

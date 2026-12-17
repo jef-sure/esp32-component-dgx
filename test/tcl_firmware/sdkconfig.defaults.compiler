@@ -1,0 +1,4 @@
+# the compiler of scripts on the chip, and the firmware optimized for speed, -O2, in place of size
+CONFIG_DGX_TCL_COMPILER=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# CONFIG_COMPILER_OPTIMIZATION_SIZE is not set

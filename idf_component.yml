@@ -86,6 +86,8 @@ files:
     - "LICENSE"
     - "src/**/*.c"
     - "src/**/*.h"
+    # the descriptions of the commands in C of the Tcl scripts that DGX carries, made into C at build time
+    - "src/**/*.tcmd"
     # code of the vector instructions of a chip
     - "src/**/*.S"
     - "include/**/*.h"
@@ -106,6 +108,9 @@ files:
     # the platform-independent part built on a PC: dgx_host.mk and the stubs
     - "host/dgx_host.mk"
     - "host/stubs/**/*.h"
+    # the ring of the messages of the Tcl methods called from C, on pthreads
+    - "host/tcl/*.c"
+    - "host/tcl/*.h"
     # the window on the computer in place of the display of a board
     - "host/window/*.c"
     - "host/window/*.h"
@@ -135,6 +140,11 @@ files:
     - "docs/pen-??.md"
     - "docs/pictures-??.md"
     - "docs/rgb-display-??.md"
+    - "docs/tcl-??.md"
+    - "docs/tcl-basics-??.md"
+    - "docs/tcl-c-api-??.md"
+    - "docs/tcl-reference-??.md"
+    - "docs/tcl-start-??.md"
     # one level each, so that nothing comes from the build directories of the examples
     - "examples/*/CMakeLists.txt"
     # the build of an example for the window on the computer
@@ -157,6 +167,14 @@ files:
     - "examples/*/main/*.jpg"
     # the pictures examples make at build time from their PNG files
     - "examples/*/main/*.png"
+    # the Tcl scripts examples compile with the firmware
+    - "examples/*/main/*.tcl"
+    # tcl_host, a program in C on the computer that runs a Tcl script, built by its Makefile with no ESP-IDF: its
+    # sources, its script and the descriptions of its commands
+    - "examples/tcl_host/*.c"
+    - "examples/tcl_host/*.h"
+    - "examples/tcl_host/*.tcl"
+    - "examples/tcl_host/*.tcmd"
     - "test/docs/Makefile"
     - "test/docs/test_docs.py"
     - "test/fonts/Makefile"
@@ -182,3 +200,8 @@ files:
     - "tools/dgx_images.py"
     # the snapshots of a device's screens read off its console
     - "tools/dgx_snapshot.py"
+    # the compiler of Tcl scripts and what builds it for the computer, which a build with dgx_tcl_need() runs, and the
+    # Tcl of DGX on the computer, which examples/tcl_host builds as well
+    - "tools/dgx_tclc.c"
+    - "tools/dgx_tclc_build.py"
+    - "tools/dgx_tclsh.c"

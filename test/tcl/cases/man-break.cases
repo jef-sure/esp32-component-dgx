@@ -1,0 +1,150 @@
+### man-break-1: break leaves a while
+set i 0
+while {1} {incr i; if {$i == 3} break}
+set i
+>>> 3
+### man-break-2: break leaves a for
+for {set i 0} {$i < 10} {incr i} {if {$i == 4} break}
+set i
+>>> 4
+### man-break-3: break leaves a foreach
+set r {}
+foreach x {a b c d} {if {$x eq "c"} break; lappend r $x}
+set r
+>>> a b
+### man-break-4: break leaves only the innermost loop
+set r {}
+foreach x {1 2} {foreach y {a b c} {if {$y eq "b"} break; lappend r $x$y}}
+set r
+>>> 1a 2a
+### man-break-5: break in the first iteration
+set r {}
+foreach x {1 2 3} {break; lappend r $x}
+set r
+### man-break-6: the result of a loop with break is empty
+foreach x {1 2 3} {break}
+### man-break-7: the loop variable keeps the value at break
+foreach x {a b c} {if {$x eq "b"} break}
+set x
+>>> b
+### man-break-8: break in the next of a for is the end of the loop
+set r {}
+for {set i 0} {$i < 5} {break} {lappend r $i; incr i}
+set r
+>>> 0
+### man-break-9: break in the condition-free loop with a counter
+set n 0
+while 1 {if {[incr n] >= 5} break}
+set n
+>>> 5
+### man-break-10: break in if inside a loop
+set r {}
+foreach x {1 2 3 4} {if {$x > 2} {break} else {lappend r $x}}
+set r
+>>> 1 2
+### man-break-11: break in a switch body leaves the loop
+set r {}
+foreach x {a b c} {switch $x {b break default {lappend r $x}}}
+set r
+>>> a
+### man-break-12: break in a catch inside a loop, catch returns 3
+set r {}
+foreach x {a b c} {set c [catch {break} m]; lappend r $c}
+set r
+>>> 3 3 3
+### man-break-13: catch returns code 3 for break
+catch {break}
+>>> 3
+### man-break-14: break in try with finally runs finally
+set r {}
+foreach x {a b} {try {break} finally {lappend r fin}}
+set r
+>>> fin
+### man-break-15: break in try on break
+try {break} on break {} {format caught}
+>>> caught
+### man-break-16: break in a procedure called from a loop is an error code 3 of the proc
+proc p {} {break}
+set r {}
+foreach x {a b} {lappend r [catch p m]; break}
+set r
+>>> 1
+### man-break-17: break outside of a loop is the error of the script level
+catch {break} m o
+dict get $o -code
+>>> 3
+### man-break-18: break in a proc with no loop passes the code 3 to catch
+proc p {} {break}
+list [catch p m] $m
+>>> 1 {invoked "break" outside of a loop}
+### man-break-19 [dgx]: break with an argument is an error
+catch {break 1}
+!!c 1: wrong # args: should be "break"
+### man-break-20: break at the top level of a script
+break
+!!! invoked "break" outside of a loop
+### man-break-21: break in a proc outside a loop at the top
+proc p {} {break}
+p
+!!! invoked "break" outside of a loop
+### man-break-22: break after a loop ends does nothing special
+set r {}
+foreach x {1 2} {lappend r $x}
+catch {break} c
+list $r $c
+>>> {1 2} {}
+### man-break-23: break in a nested while inside a foreach
+set r {}
+foreach x {1 2} {set i 0; while 1 {incr i; if {$i == 2} break}; lappend r $x$i}
+set r
+>>> 12 22
+### man-break-24: break and the options of catch
+catch {break} m o
+list $m [dict get $o -code] [dict get $o -level]
+>>> {} 3 0
+### man-break-25: return -code break in a proc breaks the caller's loop
+proc p {} {return -code break}
+set r {}
+foreach x {1 2 3} {p; lappend r $x}
+set r
+### man-break-26: return -code 3 is a break
+proc p {} {return -code 3}
+set r {}
+foreach x {1 2 3} {p; lappend r $x}
+set r
+### man-break-27: a break in a deep proc chain
+proc a {} {b}
+proc b {} {return -code break}
+set r {}
+foreach x {1 2} {a; lappend r $x}
+set r
+!!! invoked "break" outside of a loop
+### man-break-28: break inside if inside while with a body in braces
+set i 0
+while {$i < 10} {
+    incr i
+    if {$i == 2} {
+        break
+    }
+}
+set i
+>>> 2
+### man-break-29: break as the word of a list given to a command
+set r [catch {break} m]
+set r
+>>> 3
+### man-break-30 [dgx]: a break with extra words in a procedure
+proc p {} {break now}
+catch p m
+set m
+!!c 1: wrong # args: should be "break"
+### man-break-31: break is no error for while whose body is a break
+set i 0
+while {$i < 3} {incr i; break}
+set i
+>>> 1
+### man-break-32: the for loop's start runs, the body breaks, the condition is not checked again
+set r {}
+for {set i 0} {[lappend r c$i; expr {$i < 3}]} {incr i; lappend r n} {lappend r b; break}
+set r
+>>> c0 b

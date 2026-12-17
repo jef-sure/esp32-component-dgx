@@ -1,0 +1,694 @@
+### ccmd-set-get [dgx]: a command in C with a subcommand, its words converted
+pins set 3 1; pins set 4 yes; list [pins get 3] [pins get 4] [pins get 5]
+>>> 1 1 0
+### ccmd-subcommand-prefix [dgx]: a subcommand by any unambiguous prefix, as Tcl takes that of an ensemble
+pins se 3 1; pins g 3
+>>> 1
+### ccmd-defaults [dgx]: options left out take their values from the description
+label hi
+>>> hi 0 white 0
+### ccmd-options [dgx]: options and a flag after the words in their places
+label hi -pad 4 -bold -color red
+>>> hi 4 red 1
+### ccmd-options-anywhere [dgx]: options before and among the words in their places, their values substituted in order
+set n 1
+label -color [incr n] hi -pad [incr n]
+>>> hi 3 2 0
+### ccmd-option-twice [dgx]: an option given twice keeps the later value
+label hi -pad 1 -pad 2
+>>> hi 2 white 0
+### ccmd-option-word-substituted [dgx]: a word that comes from a substitution is a value, even when it looks like an option
+set t -pad
+label $t
+>>> -pad 0 white 0
+### ccmd-options-list [dgx]: after -options the words are pairs of options and values, a flag taking a boolean
+set style {-pad 7 -bold yes}
+label hi -options {*}$style
+>>> hi 7 white 1
+### ccmd-options-literal-pairs [dgx]: pairs after -options may be written as they are
+label hi -options -color blue -bold 0
+>>> hi 0 blue 0
+### ccmd-options-unknown [dgx]: an option after -options that the description does not have
+set o -size
+label hi -options $o 3
+!!! bad option "-size": must be -pad, -color, or -bold
+### ccmd-options-odd [dgx]: an option after -options without its value
+set o -pad
+label hi -options $o
+!!! value for "-pad" missing
+### ccmd-option-misspelt [dgx]: a word written as an option the command has not, in a call that does not fit, is the error
+label hi -sise 3
+!!c 1: bad option "-sise": must be -pad, -color, or -bold
+### ccmd-option-misspelt-in-place [dgx]: one that took a place, the words after it not fitting
+pins wait 2 -timout 5
+!!c 1: bad option "-timout": must be -timeout
+### ccmd-option-negative-number [dgx]: a negative number in a place is a value, the count the error
+label -5 6
+!!c 1: wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"
+### ccmd-option-value-dash [dgx]: the value of an option written with a - is no option to blame
+label -color -red
+!!c 1: wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"
+### ccmd-option-missing-value: an option written last without its value
+label hi -pad
+!!c 1: value for "-pad" missing
+### ccmd-option-value-spread: the value of an option cannot come from {*}
+set v {1 2}
+label hi -pad {*}$v
+!!c 2: the value of option "-pad" cannot come from {*}
+### ccmd-args [dgx]: args takes the words left over as a list
+list [collect 1] [collect 1 a b {c d}]
+>>> 1 {1 a b {c d}}
+### ccmd-args-spread [dgx]: the words of {*} take places, those left over going to args
+set l {x y}
+collect 1 {*}$l z
+>>> 1 x y z
+### ccmd-spread-places [dgx]: the words of {*} fill the places of a command too
+set l {7 1}
+pins set {*}$l
+pins get 7
+>>> 1
+### ccmd-spread-too-few [dgx]: words of {*} too few for the places, known only when it runs
+set l {7}
+pins set {*}$l
+!!! wrong # args: should be "pins set pin level"
+### ccmd-enum [dgx]: a word of an enum as its number in the list, its beginning enough
+list [pick] [pick gam] [pick alpha]
+>>> 1 2 0
+### ccmd-enum-substituted [dgx]: a word of an enum from a substitution is read when it runs
+set w gamma
+pick $w
+>>> 2
+### ccmd-enum-bad [dgx]: a word of an enum not in its list, when it runs
+set m sideways
+catch {pins mode 1 $m} r o
+list $r [dict get $o -errorcode]
+>>> {bad mode "sideways": must be input, output, pullup, or opendrain} {TCL LOOKUP INDEX mode sideways}
+### ccmd-enum-number [dgx]: an integer is no word of an enum
+set m 2
+pins mode 1 $m
+!!! bad mode "2": must be input, output, pullup, or opendrain
+### ccmd-enum-literal-bad: a literal word of an enum not in its list
+pins mode 1 sideways
+!!c 1: bad mode "sideways": must be input, output, pullup, or opendrain
+### ccmd-enum-literal-ambiguous: a literal word of an enum that begins several
+pick ""
+!!c 1: ambiguous which "": must be alpha, beta, or gamma
+### ccmd-wrong-args: too few words of a command with a description
+pins set 1
+!!c 1: wrong # args: should be "pins set pin level"
+### ccmd-wrong-args-many: too many words
+pins get 1 2
+!!c 1: wrong # args: should be "pins get pin"
+### ccmd-wrong-args-usage: the usage shows what may be left out, options, flags and args
+collect
+!!c 1: wrong # args: should be "collect first ?arg ...?"
+### ccmd-wrong-args-options: the usage of a command with options
+label
+!!c 1: wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"
+### ccmd-no-subcommand: a command with subcommands given none
+pins
+!!c 1: wrong # args: should be "pins subcommand ?arg ...?"
+### ccmd-bad-subcommand: a subcommand the description does not have
+puts a
+pins frob 1
+!!c 2: unknown or ambiguous subcommand "frob": must be get, mode, on, set, or wait
+### ccmd-ambiguous-subcommand: a prefix of several subcommands
+pins "" 1
+!!c 1: unknown or ambiguous subcommand "": must be get, mode, on, set, or wait
+### ccmd-subcommand-substituted [dgx]: a subcommand from a substitution is found when it runs
+set s ge
+pins set 2 1
+pins $s 2
+>>> 1
+### ccmd-subcommand-substituted-bad [dgx]: one that is no subcommand, with the code Tcl gives
+set s frob
+catch {pins $s 1} r o
+list $r [dict get $o -errorcode]
+>>> {unknown or ambiguous subcommand "frob": must be get, mode, on, set, or wait} {TCL LOOKUP SUBCOMMAND frob}
+### ccmd-name-substituted [dgx]: a command named by a variable has its words laid out when it runs
+set c pins
+$c set 6 1
+list [$c get 6] [catch {$c set} r o] $r [dict get $o -errorcode]
+>>> 1 1 {wrong # args: should be "pins set pin level"} {TCL WRONGARGS}
+### ccmd-name-substituted-options [dgx]: by a name known only when it runs, a word -options begins the pairs
+set c label
+$c hi -options -pad 3
+>>> hi 3 white 0
+### ccmd-name-substituted-option-value [dgx]: by a name known only when it runs, an option before -options is a word in its place
+set c label
+catch {$c hi -pad 3} m
+set m
+>>> wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"
+### ccmd-int-literal-bad: a literal that is no integer
+pins set two 1
+!!c 1: expected integer but got "two"
+### ccmd-int-literal-overflow: a literal outside 32 bits
+pins get 3000000000
+!!c 1: integer overflow
+### ccmd-int-substituted-bad [dgx]: a word that is no integer, when it runs
+set x abc
+pins get $x
+!!! expected integer but got "abc"
+### ccmd-bool-literal-bad: a literal that is no boolean
+pins set 1 maybe
+!!c 1: expected boolean value but got "maybe"
+### ccmd-bool-substituted-bad [dgx]: a word that is no boolean, when it runs
+set b maybe
+pins set 1 $b
+!!! expected boolean value but got "maybe"
+### ccmd-uint32 [dgx]: 32 bits without a sign: -1 and 4294967295 alike
+set x 4294967295
+list [mask -1] [mask 0xFFFFFFFF] [mask $x] [mask 0x80]
+>>> 0xffffffff 0xffffffff 0xffffffff 0x00000080
+### ccmd-uint32-overflow: a literal above 32 bits
+mask 4294967296
+!!c 1: integer overflow
+### ccmd-uint32-overflow-substituted [dgx]: a word above 32 bits, when it runs
+set x 4294967296
+mask $x
+!!! integer overflow
+### ccmd-float [dgx]: floats and integers as floats, a value of its own left out
+set z 4
+list [scale 1.5] [scale 2 3] [scale 1e3 0.5] [scale $z]
+>>> 3.0 6.0 500.0 8.0
+### ccmd-float-bad [dgx]: a word that is no number, when it runs
+set z x
+scale $z
+!!! expected floating-point number but got "x"
+### ccmd-float-literal-bad: a literal that is no number
+scale x
+!!c 1: expected floating-point number but got "x"
+### ccmd-any-number [dgx]: a number given as text has a text that stays
+set i 5
+incr i
+list [label 42] [label $i] [label [expr {1.5 * 2}]]
+>>> {42 0 white 0} {6 0 white 0} {3.0 0 white 0}
+### ccmd-any-list [dgx]: a list given as text
+set l [list a {b c}]
+llength $l
+label $l
+>>> {a {b c}} 0 white 0
+### ccmd-list [dgx]: a list read by the command, its elements as numbers
+stats {1 5 3}
+>>> 1 5 3.0
+### ccmd-list-literal-bad: a literal that is no list
+stats "a \{"
+!!c 1: unmatched open brace in list
+### ccmd-list-bad [dgx]: a word that is no list, when it runs
+set l "a \{"
+stats $l
+!!! unmatched open brace in list
+### ccmd-list-element-bad [dgx]: an element that is no integer, with the error Tcl gives
+stats {1 x}
+!!! expected integer but got "x"
+### ccmd-dict [dgx]: a structure and a dictionary read alike
+struct point {x y}
+dist [point 0 0] {x 3 y 4}
+>>> 5.0
+### ccmd-dict-missing-key [dgx]: a key not there
+dist {x 3} {x 0 y 0}
+!!! key "y" not known in dictionary
+### ccmd-dict-not-dict [dgx]: a value that is no dictionary
+dist {x 3 y} {x 0 y 0}
+!!! missing value to go with key
+### ccmd-var [dgx]: a variable of the caller written and read, a local in a procedure
+proc p {} {poke v 9; list [peek v] $v}
+p
+>>> 9 9
+### ccmd-var-global [dgx]: a variable at the global level
+list [poke g 3] [peek g] $g
+>>> 3 3 3
+### ccmd-var-field [dgx]: a field of a structure, written and read
+struct point {x y}
+set q [point 1 2]
+poke q(y) 5
+list [peek q(x)] $q
+>>> 1 {x 1 y 5}
+### ccmd-var-missing [dgx]: a variable that is not there
+proc p {} {peek nosuch}
+p
+!!! can't read "nosuch": no such variable
+### ccmd-errorf [dgx]: an error made by the format of its own
+fail -5 hello
+!!! -5 4294967291 fffffffb [hello] 1.5 Ж %
+### ccmd-body [dgx]: a body run by the command, in the variables of its caller at the global level
+set n 1
+repeat 3 {incr n}
+set n
+>>> 4
+### ccmd-body-proc [dgx]: a body in the locals of a procedure, break as for
+proc p {k} {set n 0; repeat $k {incr n; if {$n == 2} break}; return $n}
+p 5
+>>> 2
+### ccmd-body-continue [dgx]: continue comes to the command as its code
+set n 0
+set k 0
+repeat 4 {incr n; if {$n % 2} continue; incr k}
+list $n $k
+>>> 4 2
+### ccmd-body-pause [dgx]: a body pauses as any code does
+set n 0
+repeat 3 {after 10; incr n}
+set n
+>>> 3
+### ccmd-body-nested [dgx]: a body in a body
+proc p {} {set n 0; repeat 2 {repeat 3 {incr n}}; return $n}
+p
+>>> 6
+### ccmd-body-break-passes [dgx]: break given on by the command breaks the loop around it
+set n 0
+while 1 {repeat 5 {incr n; if {$n == 3} break}; incr n 10; break}
+set n
+>>> 13
+### ccmd-body-return [dgx]: return in a body ends the procedure, the command giving it on
+proc p {} {repeat 3 {return inner}; return outer}
+p
+>>> inner
+### ccmd-body-return-error [dgx]: return -code error in a body keeps its options
+proc p {} {repeat 1 {return -code error -errorcode {MY CODE} bad}}
+catch p m o
+list $m [dict get $o -errorcode]
+>>> bad {MY CODE}
+### ccmd-body-error [dgx]: an error of a body goes on from the call of the command
+proc f {} {repeat 2 {error boom}}
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     invoked from within
+>>> "repeat 2 {error boom}"
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ccmd-body-error-place [dgx]: the error of a body is told at the place it began
+proc f {} {
+    repeat 2 {
+        set a 1
+        error boom
+    }
+}
+f
+!!! boom
+### ccmd-body-info-level [dgx]: a body that writes a parameter leaves the words of the call as they were
+proc p {a} {repeat 1 {set r [info level 0]; set a 9}; list $r $a}
+p 5
+>>> {p 5} 9
+### ccmd-body-global [dgx]: global in a body of a procedure
+set g 1
+proc p {} {repeat 1 {global g; incr g}}
+p
+set g
+>>> 2
+### ccmd-body-upvar [dgx]: upvar in a body of a procedure, levels counted from the procedure
+proc q {} {set x 1; p; set x}
+proc p {} {repeat 1 {upvar 1 x y; incr y 10}}
+q
+>>> 11
+### ccmd-body-names [dgx]: a variable named while the body runs is a local of the procedure
+proc p {} {repeat 1 {set name v; set $name 4}; set v}
+p
+>>> 4
+### ccmd-body-substituted: a body that is no literal word
+set b {incr n}
+repeat 2 $b
+!!c 2: body of "repeat" must be in braces or have no substitution
+### ccmd-body-by-name [dgx]: a body cannot come to a command named while it runs
+set c repeat
+$c 2 {incr n}
+!!! cannot run "incr n" as a body: a body is compiled where the command is written
+### ccmd-expr [dgx]: an expression evaluated by the command, in the locals of a procedure
+proc p {a} {dbl {$a * 2}}
+set b 1
+list [p 3] [dbl {$b + 1}] [dbl {"a" eq "a"}]
+>>> {6 12.0} {2 4.0} {1 2.0}
+### ccmd-expr-error [dgx]: an error of the expression comes to the command, which gives it on
+dbl {1 / 0}
+!!! divide by zero
+### ccmd-expr-substituted: an expression that is no literal word
+set e {1 + 1}
+dbl $e
+!!c 2: expression of "dbl" must be in braces or have no substitution
+### ccmd-script [dgx]: a script for later runs as a script of its own at the global level
+set v 1
+defer 10 {puts "later $v"}
+puts now
+---
+now
+later 1
+### ccmd-script-list [dgx]: a script made while a script runs is a list
+defer 1 [list puts {a b}]
+---
+a b
+### ccmd-script-not-list [dgx] [no compiler]: any other text cannot run later without the compiler on the chip
+set s {puts "a b}
+defer 1 $s
+!!! cannot run "puts "a b" later: a script made while a script runs must be a list, run as one command
+### ccmd-script-compiled [dgx]: with it, it is compiled when it is given
+set s {puts "a b"; puts c}
+defer 1 $s
+---
+a b
+c
+### ccmd-script-compiled-error [dgx]: an error of compiling it is that of the command
+set s {puts "a b}
+defer 1 $s
+!!! missing "
+### ccmd-script-literal-bad: a literal script is compiled with the module
+defer 1 {puts [}
+!!c 1: missing close-bracket
+### ccmd-wait [dgx]: a command that waits for an event, which another script makes
+after 10 {pins set 4 1}
+pins wait 4 rising
+>>> 1
+### ccmd-wait-timeout [dgx]: a wait whose time runs out
+pins wait 4 rising -timeout 30
+>>>
+### ccmd-wait-edge [dgx]: a wait for an edge goes on at that edge only
+after 5 {pins set 4 1}
+after 10 {pins set 4 0}
+list [pins wait 4 falling] [pins get 4]
+>>> 0 0
+### ccmd-handler [dgx]: a callback runs at each event no script waits for, the value its last word
+proc h {v} {puts "h $v"}
+pins on 5 any h
+pins set 5 1
+after 5
+pins set 5 0
+after 5
+---
+h 1
+h 0
+### ccmd-handler-words [dgx]: a callback with words of its own
+pins on 3 rising {puts stdout}
+pins set 3 1
+after 1
+---
+1
+### ccmd-handler-options [dgx]: the words of a callback are words in their places, but for pairs after -options
+proc h {args} {}
+pins on 2 rising {label got -options -pad}
+pins set 2 1
+after 1
+### ccmd-callback-option-literal: a callback whose literal word is the name of an option is checked as it runs, each word in its place
+proc h {args} {}
+pins on 2 rising {label got -pad}
+!!c 2: wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"
+### ccmd-callback-wrong-args: a callback whose command takes no more words
+pins on 1 any {pins set 2 1}
+!!c 1: wrong # args: should be "pins set pin level"
+### ccmd-callback-proc-later: a callback of a procedure defined later, which takes no word
+pins on 1 any h
+proc h {} {}
+!!c 1: wrong # args: should be "h"
+### ccmd-callback-proc-optional [dgx]: a procedure that takes the value as a word of its own
+pins on 1 any h
+proc h {{v 0} args} {}
+>>>
+### ccmd-callback-unknown: a callback of no command
+pins on 1 any nosuch
+!!c 1: invalid command name "nosuch"
+### ccmd-callback-body: a callback that would give its command a body
+pins on 1 any {repeat 2}
+!!c 1: a callback cannot give a command its body: it is compiled where the command is written
+### ccmd-callback-literal-bad: a callback whose literal word is not of its kind
+pins on 1 any {pins mode x}
+!!c 1: expected integer but got "x"
+### ccmd-callback-compiled-core: a command of the core that runs only compiled
+pins on 1 any {if 1}
+!!c 1: "if" runs only compiled and cannot be a callback
+### ccmd-callback-not-list: a callback that is no list
+pins on 1 any "a \{"
+!!c 1: unmatched open brace in list
+### ccmd-snooze [dgx]: a command that waits a time and is called again
+snooze 20
+>>> done
+### ccmd-spin [dgx]: a command that gives the turn, called again at its next one
+spin 3
+>>> 3
+### ccmd-stash [dgx]: a value held past its command
+proc p {} {set l [list a b]; stash $l; lappend l c; return $l}
+list [p] [unstash]
+>>> {a b c} {a b}
+### ccmd-watch [dgx]: a global variable held past its command, written by a later one
+set g 5
+watch g
+proc p {} {bump}
+list [bump] [p] $g
+>>> 6 7 7
+### ccmd-watch-field [dgx]: a field of a global structure held
+struct point {x y}
+set q [point 1 2]
+watch q(x)
+bump
+set q
+>>> x 2 y 2
+### ccmd-watch-local [dgx]: a local variable cannot be held
+proc p {} {set v 1; watch v}
+p
+!!! can't keep "v": only a global variable, or a field of one, can be kept
+### ccmd-watch-alias [dgx]: a local that stands for a global variable is held as that one
+set g 1
+proc p {} {global g; watch g}
+p
+bump
+set g
+>>> 2
+### ccmd-proc-name: a procedure cannot take the name of a command in C
+proc label {} {}
+!!c 1: "label" is a command in C and cannot be redefined
+### ccmd-struct-name: nor can a struct
+struct pins {a}
+!!c 1: "pins" is a command in C and cannot be redefined
+### ccmd-info-commands [dgx]: commands in C are commands
+lsort [info commands pin*]
+>>> pins
+### ccmd-catch [dgx]: catch takes the error of a command in C
+list [catch {pins get 40} m] $m
+>>> 1 {no such pin 40}
+### ccmd-var-not-kept [dgx]: a variable given to a command and not kept cannot be used by a later one, at the same depth either
+set ab 5
+set n [string cat a b]
+savevar $n
+set n other
+usevar
+!!! a variable given to another command cannot be used here unless it is kept
+### ccmd-body-after [dgx]: a body given back as a value does not run as a script of after
+proc p {} {after 0 [getbody {set x 1}]}
+p
+!!! cannot run a body or an expression later: it runs only where it is written
+### ccmd-body-after-global [dgx]: nor at the global level
+set b [getbody {puts never}]
+after 0 $b
+!!! cannot run a body or an expression later: it runs only where it is written
+### ccmd-body-start [dgx]: nor does a program start one as a script
+launch [getbody {puts never}]
+!!! not started: no script, or out of memory
+### ccmd-script-start [dgx]: a script compiled for later does start
+launch [list puts started]
+after 1
+---
+started
+### ccmd-run-refused [dgx]: a request to run what is no body is refused, the result set before it let go
+leakrun {set x 1}
+!!! cannot run the body: not a body
+### ccmd-errorf-width [dgx]: widths, flags and zeros
+fmtf 0
+!!!    42|42   |-0042|7
+### ccmd-errorf-long [dgx]: l and ll take their arguments
+fmtf 1
+!!! -1 3 ff -5
+### ccmd-errorf-precision [dgx]: a precision of a float is taken and the float written as Tcl writes it
+fmtf 2
+!!! 1.5|    2.25|0.1
+### ccmd-errorf-star [dgx]: widths and precisions from arguments, a precision of a text cutting it
+fmtf 3
+!!!    7|ab |hel
+### ccmd-errorf-hex [dgx]: hex in both cases, # and +, a large unsigned
+fmtf 4
+!!! ff FF 0xff +5 4000000000
+### ccmd-errorf-char [dgx]: characters and the percent sign
+fmtf 5
+!!! AЖ x %
+### ccmd-errorf-e-g [dgx]: %e and %g as %f, texts padded either side
+fmtf 6
+!!! 1.5 2.0|ab    |    cd
+### ccmd-errorf-h-z [dgx]: h, hh and z take their arguments
+fmtf 7
+!!! -3 250 9
+### ccmd-errorf-null [dgx]: a null text
+fmtf 8
+!!! (null)
+### ccmd-spread-body-last [dgx]: a body that is the last word may follow {*}
+set n {2}
+set i 0
+repeat {*}$n {incr i}
+set i
+>>> 2
+### ccmd-spread-literal-body-last [dgx]: after {*} of a literal too
+set i 0
+repeat {*}{3} {incr i}
+set i
+>>> 3
+### ccmd-spread-after-body [dgx]: {*} after a body is no matter
+set l {done}
+set i 0
+list [pass {incr i} {*}$l] $i
+>>> done 1
+### ccmd-spread-before-body-not-last: a body that is not the last word cannot follow {*}
+set l {}
+pass {*}$l {incr i} x
+!!c 2: {*} cannot come before the body of "pass" unless it is the last word
+### ccmd-spread-body-spread: a body that comes from {*}
+set l {2 {incr i}}
+repeat {*}$l
+!!c 2: {*} cannot come before the body of "repeat" unless it is the last word
+### ccmd-script-option [dgx]: an option of the kind script, written as it is, compiled with the module
+set v 1
+button hi -command {puts "pressed $v"}
+after 1
+---
+pressed 1
+### ccmd-script-option-list [dgx]: one from a substitution runs when it is a list
+set c [list puts listed]
+button hi -command $c
+after 1
+---
+listed
+### ccmd-script-option-not-list [dgx] [no compiler]: any other text cannot run later without the compiler on the chip
+set c {puts "a b}
+button hi -command $c
+!!! cannot run "puts "a b" later: a script made while a script runs must be a list, run as one command
+### ccmd-script-option-compiled [dgx]: with it, it is compiled
+set c {puts "a b"; puts c}
+button hi -command $c
+after 1
+---
+a b
+c
+### ccmd-script-option-pairs [dgx]: after -options too
+button hi -options -command {puts paired}
+after 1
+---
+paired
+### ccmd-script-option-bad: a literal script is compiled
+button hi -command {puts [}
+!!c 1: missing close-bracket
+### ccmd-callback-option-bad: a literal callback is checked
+button hi -on {pins set 1 1}
+!!c 1: wrong # args: should be "pins set pin level"
+### ccmd-missing-value-code [dgx]: a value missing after -options, with the code Tcl gives
+set o -pad
+catch {label hi -options $o} r o
+list $r [dict get $o -errorcode]
+>>> {value for "-pad" missing} {TCL ARGUMENT MISSING}
+### ccmd-enum-one-empty [dgx]: an empty word of an enum of one word is bad, as in Tcl
+set e ""
+lone $e
+!!! bad w "": must be only
+### ccmd-enum-one-empty-literal: when written as it is too
+lone ""
+!!c 1: bad w "": must be only
+### ccmd-enum-many-empty [dgx]: of several words it is ambiguous
+set e ""
+pick $e
+!!! ambiguous which "": must be alpha, beta, or gamma
+### ccmd-one-subcommand-empty [dgx]: an empty subcommand of a command with one names it, as in Tcl
+list [solo ""] [solo i]
+>>> it it
+### ccmd-many-words [dgx]: a call of more than 255 words
+llength [collect 1 a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a]
+>>> 301
+### ccmd-many-words-options [dgx]: and with options among them, more than 255
+label hi -pad 2 -color c1 -color c2 -color c3 -color c4 -color c5 -color c6 -color c7 -color c8 -color c9 -color c10 -color c11 -color c12 -color c13 -color c14 -color c15 -color c16 -color c17 -color c18 -color c19 -color c20 -color c21 -color c22 -color c23 -color c24 -color c25 -color c26 -color c27 -color c28 -color c29 -color c30 -color c31 -color c32 -color c33 -color c34 -color c35 -color c36 -color c37 -color c38 -color c39 -color c40 -color c41 -color c42 -color c43 -color c44 -color c45 -color c46 -color c47 -color c48 -color c49 -color c50 -color c51 -color c52 -color c53 -color c54 -color c55 -color c56 -color c57 -color c58 -color c59 -color c60 -color c61 -color c62 -color c63 -color c64 -color c65 -color c66 -color c67 -color c68 -color c69 -color c70 -color c71 -color c72 -color c73 -color c74 -color c75 -color c76 -color c77 -color c78 -color c79 -color c80 -color c81 -color c82 -color c83 -color c84 -color c85 -color c86 -color c87 -color c88 -color c89 -color c90 -color c91 -color c92 -color c93 -color c94 -color c95 -color c96 -color c97 -color c98 -color c99 -color c100 -color c101 -color c102 -color c103 -color c104 -color c105 -color c106 -color c107 -color c108 -color c109 -color c110 -color c111 -color c112 -color c113 -color c114 -color c115 -color c116 -color c117 -color c118 -color c119 -color c120 -color c121 -color c122 -color c123 -color c124 -color c125 -color c126 -color c127 -color c128 -color c129 -color c130 -color c131 -color c132 -color c133 -color c134 -color c135 -color c136 -color c137 -color c138 -color c139 -color c140 -color c141 -color c142 -color c143 -color c144 -color c145 -color c146 -color c147 -color c148 -color c149 -color c150 -color c151 -color c152 -color c153 -color c154 -color c155 -color c156 -color c157 -color c158 -color c159 -color c160 -color c161 -color c162 -color c163 -color c164 -color c165 -color c166 -color c167 -color c168 -color c169 -color c170 -color c171 -color c172 -color c173 -color c174 -color c175 -color c176 -color c177 -color c178 -color c179 -color c180 -color c181 -color c182 -color c183 -color c184 -color c185 -color c186 -color c187 -color c188 -color c189 -color c190 -color c191 -color c192 -color c193 -color c194 -color c195 -color c196 -color c197 -color c198 -color c199 -color c200 -color c201 -color c202 -color c203 -color c204 -color c205 -color c206 -color c207 -color c208 -color c209 -color c210 -color c211 -color c212 -color c213 -color c214 -color c215 -color c216 -color c217 -color c218 -color c219 -color c220 -color c221 -color c222 -color c223 -color c224 -color c225 -color c226 -color c227 -color c228 -color c229 -color c230 -color c231 -color c232 -color c233 -color c234 -color c235 -color c236 -color c237 -color c238 -color c239 -color c240 -color c241 -color c242 -color c243 -color c244 -color c245 -color c246 -color c247 -color c248 -color c249 -color c250 -color c251 -color c252 -color c253 -color c254 -color c255 -color c256 -color c257 -color c258 -color c259 -color c260 -color c261 -color c262 -color c263 -color c264 -color c265 -color c266 -color c267 -color c268 -color c269 -color c270 -color c271 -color c272 -color c273 -color c274 -color c275 -color c276 -color c277 -color c278 -color c279 -color c280 -color c281 -color c282 -color c283 -color c284 -color c285 -color c286 -color c287 -color c288 -color c289 -color c290 -color c291 -color c292 -color c293 -color c294 -color c295 -color c296 -color c297 -color c298 -color c299 -color c300 -bold
+>>> hi 2 c300 1
+### ccmd-many-words-options-spread [dgx]: and with {*} among them
+label hi -pad 2 {*}[lrepeat 0 x] -bold -color c1 -color c2 -color c3 -color c4 -color c5 -color c6 -color c7 -color c8 -color c9 -color c10 -color c11 -color c12 -color c13 -color c14 -color c15 -color c16 -color c17 -color c18 -color c19 -color c20 -color c21 -color c22 -color c23 -color c24 -color c25 -color c26 -color c27 -color c28 -color c29 -color c30 -color c31 -color c32 -color c33 -color c34 -color c35 -color c36 -color c37 -color c38 -color c39 -color c40 -color c41 -color c42 -color c43 -color c44 -color c45 -color c46 -color c47 -color c48 -color c49 -color c50 -color c51 -color c52 -color c53 -color c54 -color c55 -color c56 -color c57 -color c58 -color c59 -color c60 -color c61 -color c62 -color c63 -color c64 -color c65 -color c66 -color c67 -color c68 -color c69 -color c70 -color c71 -color c72 -color c73 -color c74 -color c75 -color c76 -color c77 -color c78 -color c79 -color c80 -color c81 -color c82 -color c83 -color c84 -color c85 -color c86 -color c87 -color c88 -color c89 -color c90 -color c91 -color c92 -color c93 -color c94 -color c95 -color c96 -color c97 -color c98 -color c99 -color c100 -color c101 -color c102 -color c103 -color c104 -color c105 -color c106 -color c107 -color c108 -color c109 -color c110 -color c111 -color c112 -color c113 -color c114 -color c115 -color c116 -color c117 -color c118 -color c119 -color c120 -color c121 -color c122 -color c123 -color c124 -color c125 -color c126 -color c127 -color c128 -color c129 -color c130 -color c131 -color c132 -color c133 -color c134 -color c135 -color c136 -color c137 -color c138 -color c139 -color c140 -color c141 -color c142 -color c143 -color c144 -color c145 -color c146 -color c147 -color c148 -color c149 -color c150 -color c151 -color c152 -color c153 -color c154 -color c155 -color c156 -color c157 -color c158 -color c159 -color c160 -color c161 -color c162 -color c163 -color c164 -color c165 -color c166 -color c167 -color c168 -color c169 -color c170 -color c171 -color c172 -color c173 -color c174 -color c175 -color c176 -color c177 -color c178 -color c179 -color c180 -color c181 -color c182 -color c183 -color c184 -color c185 -color c186 -color c187 -color c188 -color c189 -color c190 -color c191 -color c192 -color c193 -color c194 -color c195 -color c196 -color c197 -color c198 -color c199 -color c200 -color c201 -color c202 -color c203 -color c204 -color c205 -color c206 -color c207 -color c208 -color c209 -color c210 -color c211 -color c212 -color c213 -color c214 -color c215 -color c216 -color c217 -color c218 -color c219 -color c220 -color c221 -color c222 -color c223 -color c224 -color c225 -color c226 -color c227 -color c228 -color c229 -color c230 -color c231 -color c232 -color c233 -color c234 -color c235 -color c236 -color c237 -color c238 -color c239 -color c240 -color c241 -color c242 -color c243 -color c244 -color c245 -color c246 -color c247 -color c248 -color c249 -color c250 -color c251 -color c252 -color c253 -color c254 -color c255 -color c256 -color c257 -color c258 -color c259 -color c260 -color c261 -color c262 -color c263 -color c264 -color c265 -color c266 -color c267 -color c268 -color c269 -color c270 -color c271 -color c272 -color c273 -color c274 -color c275 -color c276 -color c277 -color c278 -color c279 -color c280 -color c281 -color c282 -color c283 -color c284 -color c285 -color c286 -color c287 -color c288 -color c289 -color c290 -color c291 -color c292 -color c293 -color c294 -color c295 -color c296 -color c297 -color c298 -color c299 -color c300
+>>> hi 2 c300 1
+### ccmd-numbers-literal [dgx]: numbers written as they are, and those left out, of each kind
+list [scale 1.5] [scale 1.5 3] [pick] [pick gamma] [mask 0xff] [mask -1] [pins set 6 on] [pins get 6]
+>>> 3.0 4.5 1 2 0x000000ff 0xffffffff {} 1
+### ccmd-numbers-after-words [dgx]: numbers that end a call after words that come from substitutions
+set x 2
+list [scale $x] [pins set $x 1] [pins get $x] [pins mode $x output] [label [string repeat a 3]]
+>>> 4.0 {} 1 {} {aaa 0 white 0}
+### ccmd-numbers-flag [dgx]: a flag written is the number 1 at the end of a call
+label x -bold
+>>> x 0 white 1
+### ccmd-numbers-after-bad-word [dgx]: a word before the numbers that is not of its kind
+set x abc
+pins set $x 1
+!!! expected integer but got "abc"
+### ccmd-numbers-error [dgx]: a command of numbers alone that ends with an error
+pins set 40 1
+!!! no such pin 40
+### ccmd-numbers-wait [dgx]: a command of numbers alone that waits, its numbers on the stack while it waits
+list [snooze 5] [pins wait 3 any -timeout 5] [snooze 0]
+>>> done {} done
+### ccmd-numbers-in-proc [dgx]: in a procedure, and the result of each let go
+proc p {n} {pins set 2 1; pins set $n 0; scale 2; list [pins get 2] [pins get $n]}
+p 9
+>>> 1 0
+### ccmd-lset-program-field [dgx]: an lset whose new list does not fit a field of the program leaves the field as it was
+set dev(s) {a b}
+changes
+list [catch {lset dev(s) 1 abcdefghij} m] $m $dev(s) [catch {dict set dev(s) a b c} m] $m $dev(s) [changes]
+>>> 1 {can't set "dev(s)": a text of 12 bytes does not fit string 8, which holds at most 7} {a b} 1 {missing value to go with key} {a b} {}
+### ccmd-body-code [dgx]: a command gives on the code a body ended with, whatever integer it is
+proc g {c} {return -code $c x}
+set r {}
+foreach c {7 -1 -2 -3 -4 -5} {lappend r [catch {repeat 1 {g $c}} m] $m}
+set r
+>>> 7 x -1 x -2 x -3 x -4 x -5 x
+### ccmd-body-code-level [dgx]: and one a return of no level gives in the body itself
+set r {}
+foreach c {6 -2 -3 -4 2147483647 -2147483648} {lappend r [catch {repeat 2 {return -level 0 -code $c y}} m] $m}
+set r
+>>> 6 y -2 y -3 y -4 y 2147483647 y -2147483648 y
+### ccmd-body-global-field [dgx]: global in a body, of a local that stands for a field: the record of the link is that of the procedure
+struct point {x y}
+proc t {} { upvar 1 s(x) v; repeat 1 { global v }; set ::v 5; set v }
+proc u {} { set s [point 1 2]; t }
+u
+>>> 5
+### ccmd-body-global-field-global [dgx]: and of a global variable that stands for a field
+struct point {x y}
+set s [point 1 2]
+upvar #0 s(x) gx
+proc t {} { repeat 1 { global gx }; set gx 7; list $gx $::s(x) }
+t
+>>> 7 7
+### ccmd-body-text [dgx]: a body that is no plain text: the command of the error is quoted, from a text of its own
+proc f {} {
+    set z 0
+    repeat 1 "set q 1\nerror E"
+}
+catch {f} m o
+dict get $o -errorinfo
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "repeat 1 "set q 1\nerror E""
+>>>     (procedure "f" line 3)
+>>>     invoked from within
+>>> "f"
+### ccmd-expr-text [dgx]: and a command an expression of several lines calls
+proc f {} {
+    set z 0
+    dbl "1 +\n \[error E\]"
+}
+catch {f} m o
+dict get $o -errorinfo
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "dbl "1 +\n \[error E\]""
+>>>     (procedure "f" line 3)
+>>>     invoked from within
+>>> "f"
+### ccmd-body-text-flow [dgx]: such a body runs as any
+proc f {} { set n 0; repeat 3 "incr n\nif {\$n == 2} break"; list $n [pass "set q 1\nincr q" t] }
+f
+>>> 2 t

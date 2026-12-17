@@ -1,0 +1,602 @@
+### catch-ok: catch of a script that ends normally gives 0
+list [catch {set x 1} m] $m
+>>> 0 1
+### catch-error: catch of an error gives 1
+catch {error boom}
+>>> 1
+### catch-result: the result or the message goes to the variable
+list [catch {set x 5} r] $r [catch {error oops} m] $m
+>>> 0 5 1 oops
+### catch-runtime: catch takes an error of the interpreter
+catch {expr {1 / 0}} m
+set m
+>>> divide by zero
+### catch-nested: catch inside catch
+list [catch { catch {error inner} m1; error "outer $m1" } m2] $m2
+>>> 1 {outer inner}
+### catch-deep: an error from deep calls
+proc a {} { b }
+proc b {} { c }
+proc c {} { error deep }
+list [catch a m] $m
+>>> 1 deep
+### catch-loop: catch inside a loop, the loop going on after errors
+set s {}
+foreach x {1 0 2} { if {[catch {expr {10 / $x}} r]} { lappend s err } else { lappend s $r } }
+set s
+>>> 10 err 5
+### catch-in-proc-var: the result variable of catch in a procedure is a local
+proc f {} { catch {error x} msg; set msg }
+f
+>>> x
+### catch-global-var: and at the global level a global variable
+catch {error y} msg
+proc f {} { global msg; set msg }
+f
+>>> y
+### catch-var-subst: the name of the variable made at run time
+set n res
+catch {error z} $n
+set res
+>>> z
+### catch-var-order: the words of catch are substituted before the script runs
+set n a
+catch {set n b} $n
+list $n $a
+>>> b b
+### catch-options: the dictionary of options of an error has -code and -level
+catch {error x} m o
+list [lindex $o 0] [lindex $o 1] [lindex $o 2] [lindex $o 3]
+>>> -code 1 -level 0
+### catch-options-ok: and of a normal end
+catch {set x 1} m o
+set o
+>>> -code 0 -level 0
+### catch-options-return: and of a return
+catch {return 5} m o
+set o
+>>> -code 0 -level 1
+### catch-options-return-error: and of return -code error
+catch {return -code error x} m o
+set o
+>>> -code 1 -level 1 -errorcode NONE
+### catch-options-break: and of a break
+catch {break} m o
+set o
+>>> -code 3 -level 0
+### catch-break-loop: a break in a catch in a loop: the catch takes it
+set n 0
+while {$n < 3} { incr n; catch {break} }
+set n
+>>> 3
+### catch-args: catch with too many words
+catch {} a b c
+!!c wrong # args: should be "catch script ?resultVarName? ?optionVarName?"
+### catch-bare-script: a script with a substitution is not compiled
+set s {set x 1}
+catch $s
+!!c script of "catch" must be in braces or have no substitution
+### catch-quoted-script: a script in quotes without substitutions is
+catch "error q" m
+set m
+>>> q
+### error-message: error raises an error with the message
+error "something bad"
+!!! something bad
+### error-info: error takes errorInfo and errorCode too, and keeps them
+list [catch {error msg info CODE} m o] $m [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> 1 msg info CODE
+### error-args: error with too many words
+error a b c d
+!!c wrong # args: should be "error message ?errorInfo? ?errorCode?"
+### error-empty: error with an empty message
+list [catch {error ""} m] $m
+>>> 1 {}
+### error-dyn: error by a substituted name
+set c error
+list [catch {$c dyn} m] $m
+>>> 1 dyn
+### error-list-message: a message that is a list stays as it is
+list [catch {error [list a b]} m] $m
+>>> 1 {a b}
+### error-list-info: a message that is a list, with errorInfo given
+set y b
+error [list a $y] info
+!!! a b
+### error-after-output: output before an error stays
+puts before
+error after
+!!! after
+---
+before
+### error-in-condition: an error in a condition
+if {[error cond]} {}
+!!! cond
+### error-in-word: an error while words are substituted leaves the command unrun
+set x 1
+catch {set x [error w]}
+set x
+>>> 1
+### error-unwinds-loops: an error leaves the loops it is in
+set n 0
+catch { foreach i {1 2 3} { while {1} { incr n; error stop } } } m
+list $n $m
+>>> 1 stop
+### error-keeps-going: after an error that was caught, the script runs on
+catch {error a}
+set x ok
+>>> ok
+### out-of-memory-name: the message of the interpreter when memory runs out
+catch {error "out of memory"} m
+set m
+>>> out of memory
+### catch-continue-loop: a continue in a catch in a loop is taken by the catch
+set s {}
+foreach i {1 2 3} { set c [catch { continue }]; lappend s $i$c }
+set s
+>>> 14 24 34
+### catch-deep-locals: an error deep in procedures with locals and loops
+proc a {n} { set l {}; foreach x {1 2 3} { lappend l [b $x $n] }; return $l }
+proc b {x n} { if {$x == $n} { error "stop at $x" }; return $x }
+list [catch {a 2} m] $m [a 9]
+>>> 1 {stop at 2} {1 2 3}
+### catch-return-proc: a return from inside a catch in a procedure goes through
+proc f {} { catch { return inner } r; return "after $r" }
+f
+>>> after inner
+### catch-error-after-catch: a second error after a first was caught
+proc f {} { catch {error one}; error two }
+list [catch f m] $m
+>>> 1 two
+### error-in-args-default: an error while words are made for a procedure
+proc f {a b} { return $a$b }
+catch {f 1 [error inner]} m
+set m
+>>> inner
+### error-message-number: a number as a message
+list [catch {error 42} m] $m [expr {$m + 1}]
+>>> 1 42 43
+### errorline-call: -errorline is the line in the script of catch, an error of a procedure at the line of its call
+proc f {} {
+    error inner
+}
+catch {
+    set b 2
+    f
+} m o
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+list $m [opt $o -errorline]
+>>> inner 3
+### errorline-one: on the line of catch itself
+proc f {} { error inner }
+catch {f} m o
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+opt $o -errorline
+>>> 1
+### errorline-blank: lines without commands count
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {
+    set b 2
+
+    expr {1/0}
+} m o
+list $m [opt $o -errorline]
+>>> {divide by zero} 4
+### errorline-nested: an error in a command inside a word, on a line of its own
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {set x [
+    expr {1/0}]} m o
+opt $o -errorline
+>>> 2
+### errorline-proc: in a procedure the line counts from its body
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc g {} {
+    if {1} {
+        catch {
+            error x
+        } m o
+    }
+    opt $o -errorline
+}
+g
+>>> 4
+### errorline-nested-catch: at the global level from the script of the innermost catch
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set inner {}
+catch {
+    catch {
+        error x
+    } m o
+    set inner [list $m [opt $o -errorline]]
+    error y
+} m o
+list $m [opt $o -errorline] $inner
+>>> y 6 {x 2}
+### errorline-in-if: also when the catch is in a body of if
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+if {1} {
+    set a 1
+    catch {
+        error x
+    } m o
+}
+opt $o -errorline
+>>> 2
+### errorcode-overflow [dgx]: of an integer overflow, an error Tcl does not have
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {2147483647 + 1}} m o
+list $m [opt $o -errorcode]
+>>> {integer overflow} {ARITH IOVERFLOW {integer overflow}}
+### errorcode-overflow-every [dgx]: every integer overflow of a command has the same -errorcode
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set big 99999999999
+set v 2147483647
+set n v
+set r {}
+catch {incr v} m o; lappend r [list $m [opt $o -errorcode]]
+catch {incr $n} m o; lappend r [list $m [opt $o -errorcode]]
+catch {incr v $big} m o; lappend r [list $m [opt $o -errorcode]]
+catch {lsort -integer [list 1 $big]} m o; lappend r [list $m [opt $o -errorcode]]
+catch {lsort -stride $big {a b}} m o; lappend r [list $m [opt $o -errorcode]]
+catch {scan $big %d} m o; lappend r [list $m [opt $o -errorcode]]
+catch {format %d $big} m o; lappend r [list $m [opt $o -errorcode]]
+catch {dict incr d k $big} m o; lappend r [list $m [opt $o -errorcode]]
+list [llength $r] [lsort -unique $r]
+>>> 8 {{{integer overflow} {ARITH IOVERFLOW {integer overflow}}}}
+### errorcode-overflow-trap [dgx]: a script that wants a count to stop at the edge traps the overflow
+proc add {hp amount} {
+    try {incr hp $amount} trap {ARITH IOVERFLOW} {} {set hp [expr {$amount > 0 ? 2147483647 : -2147483648}]}
+    return $hp
+}
+list [add 5 -3] [add -2147483000 -1000] [add 2147483000 1000]
+>>> 2 -2147483648 2147483647
+### errorcode-divzero: the -errorcode of divide by zero
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {1 / 0}} m o
+list $m [opt $o -errorcode]
+>>> {divide by zero} {ARITH DIVZERO {divide by zero}}
+### errorcode-non-numeric: the -errorcode of a string as an operand
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {"a" + 1}} m o
+list $m [opt $o -errorcode]
+>>> {can't use non-numeric string as operand of "+"} {ARITH DOMAIN {non-numeric string}}
+### errorcode-empty: the -errorcode of the empty string as an operand
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {"" + 1}} m o
+list $m [opt $o -errorcode]
+>>> {can't use empty string as operand of "+"} {ARITH DOMAIN {empty string}}
+### errorcode-float-operand: the -errorcode of a float where an integer is needed
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {1.5 % 2}} m o
+list $m [opt $o -errorcode]
+>>> {can't use floating-point value as operand of "%"} {ARITH DOMAIN {floating-point value}}
+### errorcode-nan-operand: the -errorcode of NaN as an operand
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {"NaN" + 1}} m o
+list $m [opt $o -errorcode]
+>>> {can't use non-numeric floating-point value as operand of "+"} {ARITH DOMAIN {non-numeric floating-point value}}
+### errorcode-domain: the -errorcode of a domain error
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {sqrt(-1)}} m o
+list $m [opt $o -errorcode]
+>>> {domain error: argument not in valid range} {ARITH DOMAIN {domain error: argument not in valid range}}
+### errorcode-zeropow: the -errorcode of zero to a negative power
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {0 ** -1}} m o
+list $m [opt $o -errorcode]
+>>> {exponentiation of zero by negative power} {ARITH DOMAIN {exponentiation of zero by negative power}}
+### errorcode-negshift: the -errorcode of a negative shift, which has none
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {1 << -1}} m o
+list $m [opt $o -errorcode]
+>>> {negative shift argument} NONE
+### errorcode-boolean: the -errorcode of a condition that is no boolean
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {if {"x"} {}} m o
+list $m [opt $o -errorcode]
+>>> {expected boolean value but got "x"} {TCL VALUE NUMBER}
+### errorcode-integer: the -errorcode of incr of no integer
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {incr y foo} m o
+list $m [opt $o -errorcode]
+>>> {expected integer but got "foo"} {TCL VALUE INTEGER}
+### errorcode-number: the -errorcode of a function of no number
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {int("x")}} m o
+list $m [opt $o -errorcode]
+>>> {expected number but got "x"} {TCL VALUE NUMBER}
+### errorcode-nan-arg: the -errorcode of a function of NaN
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set n nan
+catch {expr {sin($n)}} m o
+list $m [opt $o -errorcode]
+>>> {floating point value is Not a Number} {TCL VALUE DOUBLE NAN}
+### errorcode-srand-float: the -errorcode of srand of a float
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {srand(1.5)}} m o
+list $m [opt $o -errorcode]
+>>> {expected integer but got "1.5"} {TCL VALUE INTEGER}
+### errorcode-srand-string: the -errorcode of srand of a string
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {srand("x")}} m o
+list $m [opt $o -errorcode]
+>>> {expected integer but got "x"} {TCL VALUE NUMBER}
+### errorcode-index: the -errorcode of a bad index
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {lindex {a b} x} m o
+list $m [opt $o -errorcode]
+>>> {bad index "x": must be integer?[+-]integer? or end?[+-]integer?} {TCL VALUE INDEX}
+### errorcode-list-brace: the -errorcode of a brace left open in a list
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {llength "a \{"} m o
+list $m [opt $o -errorcode]
+>>> {unmatched open brace in list} {TCL VALUE LIST BRACE}
+### errorcode-list-quote: the -errorcode of a quote left open in a list
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {llength "\"a"} m o
+list $m [opt $o -errorcode]
+>>> {unmatched open quote in list} {TCL VALUE LIST QUOTE}
+### errorcode-list-junk: the -errorcode of a character after an element in braces
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {llength {{a}b}} m o
+list $m [opt $o -errorcode]
+>>> {list element in braces followed by "b" instead of space} {TCL VALUE LIST JUNK}
+### errorcode-varname: the -errorcode of a variable that has no value
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {set nope} m o
+list $m [opt $o -errorcode]
+>>> {can't read "nope": no such variable} {TCL LOOKUP VARNAME nope}
+### errorcode-varname-colons: the -errorcode of one named with ::
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {set ::nope} m o
+list $m [opt $o -errorcode]
+>>> {can't read "::nope": no such variable} {TCL LOOKUP VARNAME ::nope}
+### errorcode-varname-element: the -errorcode of an element, the code naming the variable
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set x 1
+catch {set x(a)} m o
+list $m [opt $o -errorcode]
+>>> {can't read "x(a)": variable isn't array} {TCL LOOKUP VARNAME x}
+### errorcode-unset: the -errorcode of unset of a variable that has no value
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {unset nope} m o
+list $m [opt $o -errorcode]
+>>> {can't unset "nope": no such variable} {TCL LOOKUP VARNAME nope}
+### errorcode-command: the -errorcode of a command no one defined
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set c nosuch
+catch {$c 1} m o
+list $m [opt $o -errorcode]
+>>> {invalid command name "nosuch"} {TCL LOOKUP COMMAND nosuch}
+### errorcode-channel: the -errorcode of a channel that is not there
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {puts foo bar} m o
+list $m [opt $o -errorcode]
+>>> {can not find channel named "foo"} {TCL LOOKUP CHANNEL foo}
+### errorcode-subcommand: the -errorcode of a subcommand of info that is not there
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set i info
+catch {$i e x} m o
+if {$m eq "out of memory"} { set m } else { opt $o -errorcode }
+>>> TCL LOOKUP SUBCOMMAND e
+### errorcode-wrongargs-proc: the -errorcode of wrong # args of a procedure
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc f {a} {}
+catch {f} m o
+list $m [opt $o -errorcode]
+>>> {wrong # args: should be "f a"} {TCL WRONGARGS}
+### errorcode-wrongargs-core: the -errorcode of wrong # args of a core command
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+set s set
+catch {$s} m o
+list $m [opt $o -errorcode]
+>>> {wrong # args: should be "set varName ?newValue?"} {TCL WRONGARGS}
+### errorcode-stack: the -errorcode of a stack that runs out
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc g {} { g }
+catch {g} m o
+list $m [opt $o -errorcode]
+>>> {too many nested evaluations (infinite loop?)} {TCL LIMIT STACK}
+### errorcode-unexpected: the -errorcode of a break no loop takes
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc h {} { break }
+catch {h} m o
+list $m [opt $o -errorcode]
+>>> {invoked "break" outside of a loop} {TCL RESULT UNEXPECTED}
+### errorcode-return-error: the -errorcode of return -code error, which has none
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc e {} { return -code error x }
+catch {e} m o
+list $m [opt $o -errorcode]
+>>> x NONE
+### errorcode-upvar-exists: the -errorcode of global of a local that has a value
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+proc k {x} { global x }
+catch {k 1} m o
+list $m [opt $o -errorcode]
+>>> {variable "x" already exists} {TCL UPVAR EXISTS}
+### errorcode-illegal-code: the -errorcode of a bad code of return
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {return -code foo} m o
+list $m [opt $o -errorcode]
+>>> {bad completion code "foo": must be ok, error, return, break, continue, or an integer} {TCL RESULT ILLEGAL_CODE}
+### errorcode-illegal-level: the -errorcode of a bad level of return
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {return -level x} m o
+list $m [opt $o -errorcode]
+>>> {bad -level value: expected non-negative integer but got "x"} {TCL RESULT ILLEGAL_LEVEL}
+### errorcode-error-none: the -errorcode of error without a code
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {error a} m o
+list $m [opt $o -errorcode]
+>>> a NONE
+### errorcode-error-info-only: the -errorcode of error with errorInfo only
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {error a b} m o
+list $m [opt $o -errorcode]
+>>> a NONE
+### errorcode-error-given: the -errorcode of error with a code
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {error a b {APP BAD}} m o
+list $m [opt $o -errorcode]
+>>> a {APP BAD}
+### return-options-kept: options of return other than its own are kept in the options
+catch {return -foo bar x} m o
+set o
+>>> -foo bar -code 0 -level 1
+### return-options-error: and of return -code error
+catch {return -code error -foo bar x} m o
+set o
+>>> -foo bar -code 1 -level 1 -errorcode NONE
+### return-errorinfo-errorcode: -errorinfo and -errorcode of return -code error
+catch {return -code error -errorinfo XX -errorcode {A B} x} m o
+set o
+>>> -errorinfo XX -errorcode {A B} -code 1 -level 1 -errorline 1
+### return-errorcode-only: -errorcode alone gives no -errorinfo
+catch {return -code error -errorcode {A} x} m o
+set o
+>>> -errorcode A -code 1 -level 1
+### return-code-return: return -code return is return -code ok one level up
+catch {return -code return -level 1 x} m o
+set o
+>>> -code 0 -level 2
+### return-code-return-0: and at level 0, return
+catch {return -code return -level 0 x} m o
+set o
+>>> -code 0 -level 1
+### return-options-dict: -options gives options as a dictionary
+catch {return -options {-code error -level 0 -errorcode {Q}} x} m o
+list $m [dict get $o -errorcode] [dict get $o -code] [dict get $o -level]
+>>> x Q 1 0
+### return-options-nested: -options inside -options
+catch {return -options {-options {-code 3}} x} m o
+list $m $o
+>>> x {-code 3 -level 1}
+### return-options-later-wins: a later option replaces an earlier one
+catch {return -code ok -code error x} m o
+list $m $o
+>>> x {-code 1 -level 1 -errorcode NONE}
+### return-options-var: options from a variable
+set opts {-code error -errorcode {V W}}
+catch {return -options $opts -level 0 v} m o
+list $m [dict get $o -errorcode]
+>>> v {V W}
+### return-options-not-dict: -options of no dictionary
+list [catch {return -options {a b c} x} m o] $m [dict get $o -errorcode]
+>>> 1 {expected dict but got "a b c"} {TCL RESULT ILLEGAL_OPTIONS}
+### return-options-not-dict-alone: -options with no result, read with the other options
+list [catch {return -options a} m o] $m [dict get $o -errorcode]
+>>> 1 {bad -options value: expected dictionary but got "a"} {TCL RESULT ILLEGAL_OPTIONS}
+### return-options-not-dict-more: -options among other options
+list [catch {return -code error -options a x} m o] $m [dict get $o -errorcode] [catch {return -options a -level 0} m] $m
+>>> 1 {bad -options value: expected dictionary but got "a"} {TCL RESULT ILLEGAL_OPTIONS} 1 {bad -options value: expected dictionary but got "a"}
+### return-errorcode-not-list: an -errorcode that is no list
+list [catch {return -errorcode "\{" x} m o] $m [dict get $o -errorcode]
+>>> 1 bad\ -errorcode\ value:\ expected\ a\ list\ but\ got\ \"\{\" {TCL RESULT ILLEGAL_ERRORCODE}
+### return-errorstack-odd: an -errorstack of an odd number of elements
+list [catch {return -errorstack "a" x} m o] $m [dict get $o -errorcode]
+>>> 1 {forbidden odd-sized list for -errorstack: "a"} {TCL RESULT ODDSIZEDLIST_ERRORSTACK}
+### return-errorstack-not-list: and of no list
+list [catch {return -errorstack "\{" x} m o] $m [dict get $o -errorcode]
+>>> 1 bad\ -errorstack\ value:\ expected\ a\ list\ but\ got\ \"\{\" {TCL RESULT NONLIST_ERRORSTACK}
+### return-level-negative: a negative level
+list [catch {return -level -1 x} m o] $m [dict get $o -errorcode]
+>>> 1 {bad -level value: expected non-negative integer but got "-1"} {TCL RESULT ILLEGAL_LEVEL}
+### return-code-number: a code as a number in any of its ways
+catch {return -code 0x1 x} m o
+list $m $o
+>>> x {-code 1 -level 1 -errorcode NONE}
+### return-code-negative: and a negative one
+catch {return -code -1 x} m o
+list $m $o
+>>> x {-code -1 -level 1}
+### return-code-level0-other: a code of its own at level 0 is that code at once
+list [catch {return -code 5 -level 0 x} m o] $m $o
+>>> 5 x {-code 5 -level 0}
+### return-code-prefix: a code is not taken by a beginning of its name
+list [catch {return -code e x} m] $m
+>>> 1 {bad completion code "e": must be ok, error, return, break, continue, or an integer}
+### return-code-checked-first: -code is checked before -level
+list [catch {return -code foo -level x x} m] $m
+>>> 1 {bad completion code "foo": must be ok, error, return, break, continue, or an integer}
+### return-errorline-logged: -errorline given is replaced where the error is logged, with no -errorinfo given
+catch {return -level 0 -code error -errorline 9 b} m o
+list $m [dict get $o -errorline]
+>>> b 1
+### return-error-proc-code: the -errorcode of a return of an error from a procedure
+proc e2 {} { return -code error -errorcode {X Y} x }
+catch e2 m o
+list $m [dict get $o -errorcode]
+>>> x {X Y}
+### return-error-info-proc: and its -errorinfo, as the call goes on with it
+proc g {} { return -code error -errorinfo INF b }
+catch g m o
+list $m [dict get $o -errorinfo]
+>>> b {INF
+>>>     invoked from within
+>>> "g"}
+### return-level2-options: return -level 2 caught at level 2
+catch {return -level 2 -code error x} m o
+set o
+>>> -code 1 -level 2 -errorcode NONE
+### error-info-kept: error keeps its errorInfo as the chain
+catch {error msg INFO CODE} m o
+list $m [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> msg INFO CODE
+### error-options-order: the options of error, those given first
+catch {error a b c} m o
+list $m [lrange $o 0 3] [dict get $o -code] [dict get $o -level]
+>>> a {-errorinfo b -errorcode c} 1 0
+### error-code-empty: an empty errorCode is empty
+catch {error x "" ""} m o
+list $m [dict get $o -errorcode] $::errorCode
+>>> x {} {}
+### error-code-not-checked: error takes a code that is no list as it is
+catch {error x "" "\{"} m o
+list $m [dict get $o -errorcode]
+>>> x \{
+### return-options-nested-not-dict: -options within -options of no dictionary
+list [catch {return -options {-options x} y} m o] $m [dict get $o -errorcode]
+>>> 1 {bad -options value: expected dictionary but got "x"} {TCL RESULT ILLEGAL_OPTIONS}
+### return-code-any: a code that is none of the five is any integer, and catch gives it as it is
+proc b {c} { list [catch {return -level 0 -code $c x} m] $m }
+list [b -1] [b -2] [b -3] [b -4] [b -5] [b 5] [b 2147483647] [b -2147483648]
+>>> {-1 x} {-2 x} {-3 x} {-4 x} {-5 x} {5 x} {2147483647 x} {-2147483648 x}
+### return-code-any-proc: the same of a procedure that returns it
+proc p {c} { return -code $c y }
+proc b {c} { list [catch {p $c} m] $m }
+list [b -2] [b -3] [b -4] [b 7]
+>>> {-2 y} {-3 y} {-4 y} {7 y}
+### return-code-any-level: and of a return of two levels
+proc lvl2 {c} { return -level 2 -code $c deep }
+proc mid {c} { lvl2 $c; set never 1 }
+proc top {c} { list [catch {mid $c} m] $m }
+list [top -3] [top -2] [top 7]
+>>> {-3 deep} {-2 deep} {7 deep}
+### return-code-any-eval: through eval, a list and a text
+proc b {c} { set s "return -level 0 -code $c t"; list [catch {eval [list return -level 0 -code $c l]} m] $m [catch {eval $s} m] $m }
+list [b -2] [b -3] [b -4]
+>>> {-2 l -2 t} {-3 l -3 t} {-4 l -4 t}
+### return-code-any-tailcall: through tailcall
+proc inproc {c} { return -code $c y }
+proc t1 {c} { tailcall return -level 0 -code $c t }
+proc t2 {c} { tailcall inproc $c }
+proc b {c} { list [catch {t1 $c} m] $m [catch {t2 $c} m] $m }
+list [b -2] [b -3] [b -4]
+>>> {-2 t -2 y} {-3 t -3 y} {-4 t -4 y}
+### return-code-any-try: try takes it by its number, and finally lets it go on
+proc b {c} { try { return -level 0 -code $c q } on -3 {m o} { list on $m [dict get $o -code] } }
+proc f {c} { list [catch { try { return -level 0 -code $c f } finally { set z 1 } } m o] $m [dict get $o -code] }
+list [b -3] [catch {b -4} m] $m [f -3] [f -2]
+>>> {on q -3} -4 q {-3 f -3} {-2 f -2}
+### return-code-any-options: given again by return -options
+proc b {c} { catch {return -level 0 -code $c o} m o; list [catch {return -options $o $m} m2 o2] $m2 [dict get $o2 -code] [dict get $o2 -level] }
+list [b -3] [b -2]
+>>> {-3 o -3 0} {-2 o -2 0}
+### return-code-any-loop: no loop takes it
+proc b {c} { list [catch {foreach i {1 2} {return -level 0 -code $c l}} m] $m }
+list [b -3] [b -4]
+>>> {-3 l} {-4 l}
+### return-code-any-top: at the top level of a file it is an error
+return -level 0 -code -3 topcode
+!!! command returned bad code: -3

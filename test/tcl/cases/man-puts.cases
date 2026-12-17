@@ -1,0 +1,687 @@
+### man-puts-1: puts manual page
+puts a
+---
+a
+### man-puts-2: puts manual page
+puts {}
+### man-puts-3: puts manual page
+puts ""
+### man-puts-4: puts manual page
+puts a\ b
+---
+a b
+### man-puts-5: puts manual page
+puts "a b"
+---
+a b
+### man-puts-6: puts manual page
+puts {a b}
+---
+a b
+### man-puts-7: puts manual page
+puts "a\nb"
+---
+a
+b
+### man-puts-8: puts manual page
+puts "a\tb"
+---
+a	b
+### man-puts-9: puts manual page
+puts é€
+---
+é€
+### man-puts-10: puts manual page
+puts 1.50
+---
+1.50
+### man-puts-11: puts manual page
+puts 0x10
+---
+0x10
+### man-puts-12: puts manual page
+puts -nonewline a
+---
+a
+### man-puts-13: puts manual page
+puts -nonewline a; puts b
+---
+ab
+### man-puts-14: puts manual page
+puts -nonewline a; puts -nonewline b
+---
+ab
+### man-puts-15: puts manual page
+puts -nonewline {}
+### man-puts-16: puts manual page
+puts -nonewline {}; puts a
+---
+a
+### man-puts-17: puts manual page
+puts -nonewline "a\n"
+---
+a
+### man-puts-18: puts manual page
+puts -nonewline "a\n"; puts b
+---
+a
+b
+### man-puts-19: puts manual page
+puts stdout a
+---
+a
+### man-puts-20: puts manual page
+puts stdout {}
+### man-puts-21: puts manual page
+puts stdout "a b"
+---
+a b
+### man-puts-22: puts manual page
+puts -nonewline stdout a
+---
+a
+### man-puts-23: puts manual page
+puts -nonewline stdout a; puts stdout b
+---
+ab
+### man-puts-24: puts manual page
+puts [list a b]
+---
+a b
+### man-puts-25: puts manual page
+puts [list a {b c}]
+---
+a {b c}
+### man-puts-26: puts manual page
+puts [list {}]
+---
+{}
+### man-puts-27: puts manual page
+puts [list]
+### man-puts-28: puts manual page
+puts [expr {1 + 2}]
+---
+3
+### man-puts-29: puts manual page
+puts [string length abc]
+---
+3
+### man-puts-30: puts manual page
+puts [string toupper é]
+---
+É
+### man-puts-31: puts manual page
+puts "[string length abc] [string length abcd]"
+---
+3 4
+### man-puts-32: puts manual page
+puts a; puts b; puts c
+---
+a
+b
+c
+### man-puts-33: puts manual page
+puts a;puts b
+---
+a
+b
+### man-puts-34: puts manual page
+puts a ; puts b
+---
+a
+b
+### man-puts-35: puts manual page
+puts $x
+!!! can't read "x": no such variable
+### man-puts-36: puts manual page
+set x 5; puts $x
+---
+5
+### man-puts-37: puts manual page
+set x 5; puts "x=$x"
+---
+x=5
+### man-puts-38: puts manual page
+set x 5; puts "x=${x}y"
+---
+x=5y
+### man-puts-39: puts manual page
+set x 5; puts {x=$x}
+---
+x=$x
+### man-puts-40: puts manual page
+set x 5; puts x=$x
+---
+x=5
+### man-puts-41: puts manual page
+set x {a b}; puts $x
+---
+a b
+### man-puts-42: puts manual page
+set x {a b}; puts "$x"
+---
+a b
+### man-puts-43: puts manual page
+set x {a b}; puts [list $x]
+---
+{a b}
+### man-puts-44: puts manual page
+set x {}; puts $x
+### man-puts-45: puts manual page
+set x {}; puts <$x>
+---
+<>
+### man-puts-46: puts manual page
+set x {}; puts "<$x>"
+---
+<>
+### man-puts-47: puts manual page
+set x 1; set y 2; puts "$x$y"
+---
+12
+### man-puts-48: puts manual page
+set x 1; set y 2; puts "$x $y"
+---
+1 2
+### man-puts-49: puts manual page
+set x 1; set y 2; puts $x$y
+---
+12
+### man-puts-50: puts manual page
+set x 1; set y 2; puts $x,$y
+---
+1,2
+### man-puts-51: puts manual page
+set x 1; set y 2; puts "[expr {$x + $y}]"
+---
+3
+### man-puts-52: puts manual page
+set x 1; set y 2; puts "$x + $y = [expr {$x + $y}]"
+---
+1 + 2 = 3
+### man-puts-53: puts manual page
+foreach i {1 2 3} {puts $i}
+---
+1
+2
+3
+### man-puts-54: puts manual page
+foreach i {1 2 3} {puts -nonewline $i}
+---
+123
+### man-puts-55: puts manual page
+foreach i {1 2 3} {puts -nonewline $i}; puts {}
+---
+123
+### man-puts-56: puts manual page
+foreach i {1 2 3} {puts -nonewline "$i "}; puts {}
+---
+1 2 3 
+### man-puts-57: puts manual page
+for {set i 0} {$i < 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-puts-58: puts manual page
+puts "é"
+---
+é
+### man-puts-59: puts manual page
+puts "\x41"
+---
+A
+### man-puts-60: puts manual page
+puts \x41
+---
+A
+### man-puts-61: puts manual page
+puts "\101"
+---
+A
+### man-puts-62: puts manual page
+puts \101
+---
+A
+### man-puts-64: puts manual page
+puts "a\\b"
+---
+a\b
+### man-puts-65: puts manual page
+puts {a\b}
+---
+a\b
+### man-puts-66: puts manual page
+puts {a\\b}
+---
+a\\b
+### man-puts-67: puts manual page
+puts "a\"b"
+---
+a"b
+### man-puts-68: puts manual page
+puts {a"b}
+---
+a"b
+### man-puts-69: puts manual page
+puts "a{b"
+---
+a{b
+### man-puts-70: puts manual page
+puts {a[b}
+---
+a[b
+### man-puts-71: puts manual page
+puts "a;b"
+---
+a;b
+### man-puts-72: puts manual page
+puts {a;b}
+---
+a;b
+### man-puts-73: puts manual page
+puts "a#b"
+---
+a#b
+### man-puts-74: puts manual page
+puts #
+---
+#
+### man-puts-75: puts manual page
+puts #a
+---
+#a
+### man-puts-76: puts manual page
+puts a#
+---
+a#
+### man-puts-77: puts manual page
+puts "#"
+---
+#
+### man-puts-78: puts manual page
+puts {#}
+---
+#
+### man-puts-80: puts manual page
+puts a b
+!!! can not find channel named "a"
+### man-puts-86: puts manual page
+puts -bogus a
+!!! can not find channel named "-bogus"
+### man-puts-87: puts manual page
+puts -nonewline -bogus a
+!!! can not find channel named "-bogus"
+### man-puts-89: puts manual page
+puts stdout a b
+!!! wrong # args: should be "puts ?-nonewline? ?channelId? string"
+### man-puts-90: puts manual page
+puts stderr a
+---
+a
+### man-puts-91: puts manual page
+puts stderr
+---
+stderr
+### man-puts-92: puts manual page
+puts bogus a
+!!! can not find channel named "bogus"
+### man-puts-93: puts manual page
+puts bogus
+---
+bogus
+### man-puts-94: puts manual page
+puts {} a
+!!! can not find channel named ""
+### man-puts-95: puts manual page
+puts -nonewline {} a
+!!! can not find channel named ""
+### man-puts-96: puts manual page
+puts "" a
+!!! can not find channel named ""
+### man-puts-97: puts manual page
+puts a ""
+!!! can not find channel named "a"
+### man-puts-98: puts manual page
+puts "" ""
+!!! can not find channel named ""
+### man-puts-99: puts manual page
+puts 1 a
+!!! can not find channel named "1"
+### man-puts-100: puts manual page
+puts 0 a
+!!! can not find channel named "0"
+### man-puts-102: puts manual page
+puts -newline a
+!!! can not find channel named "-newline"
+### man-puts-103: puts manual page
+puts -nonewline stdout
+---
+stdout
+### man-puts-105: puts manual page
+puts stdout -nonewline a
+!!! wrong # args: should be "puts ?-nonewline? ?channelId? string"
+### man-puts-106: puts manual page
+puts stdout -nonewline
+---
+-nonewline
+### man-puts-107: puts manual page
+puts -- a
+!!! can not find channel named "--"
+### man-puts-108: puts manual page
+puts -- -a
+!!! can not find channel named "--"
+### man-puts-109: puts manual page
+puts -nonewline -- a
+!!! can not find channel named "--"
+### man-puts-110: puts manual page
+puts "a b c" 
+---
+a b c
+### man-puts-111: puts manual page
+puts "  a  "
+---
+  a  
+### man-puts-112: puts manual page
+puts {  a  }
+---
+  a  
+### man-puts-113: puts manual page
+puts "a   b"
+---
+a   b
+### man-puts-114: puts manual page
+puts "\ta\t"
+---
+	a	
+### man-puts-115: puts manual page
+puts "\n"
+### man-puts-116: puts manual page
+puts "\n\n"
+### man-puts-117: puts manual page
+puts "a\n"
+---
+a
+### man-puts-119: puts manual page
+puts -nonewline "\n"
+### man-puts-120: puts manual page
+puts [format %5.2f 3.14159]
+---
+ 3.14
+### man-puts-121: puts manual page
+puts [format %d 42]
+---
+42
+### man-puts-122: puts manual page
+puts [format %s-%s a b]
+---
+a-b
+### man-puts-123: puts manual page
+puts [format %x 255]
+---
+ff
+### man-puts-124: puts manual page
+puts [format %c 65]
+---
+A
+### man-puts-125: puts manual page
+puts [format %05d 42]
+---
+00042
+### man-puts-126: puts manual page
+puts [format %-5d| 42]
+---
+42   |
+### man-puts-127: puts manual page
+puts [string repeat - 20]
+---
+--------------------
+### man-puts-128: puts manual page
+puts [string repeat ab 3]
+---
+ababab
+### man-puts-129: puts manual page
+puts [string repeat {} 3]
+### man-puts-130: puts manual page
+puts [join {a b c} ,]
+---
+a,b,c
+### man-puts-131: puts manual page
+puts [join {a b c} {}]
+---
+abc
+### man-puts-132: puts manual page
+puts [split a,b,c ,]
+---
+a b c
+### man-puts-133: puts manual page
+puts [lsort {c a b}]
+---
+a b c
+### man-puts-134: puts manual page
+puts [lreverse {a b c}]
+---
+c b a
+### man-puts-135: puts manual page
+puts [lrange {a b c d} 1 2]
+---
+b c
+### man-puts-136: puts manual page
+puts [lindex {a b c} 1]
+---
+b
+### man-puts-137: puts manual page
+puts [llength {a b c}]
+---
+3
+### man-puts-138: puts manual page
+puts [concat a b]
+---
+a b
+### man-puts-139: puts manual page
+puts [dict create a 1 b 2]
+---
+a 1 b 2
+### man-puts-140: puts manual page
+puts [dict get {a 1 b 2} b]
+---
+2
+### man-puts-141: puts manual page
+puts [dict keys {a 1 b 2}]
+---
+a b
+### man-puts-142: puts manual page
+puts [dict values {a 1 b 2}]
+---
+1 2
+### man-puts-143: puts manual page
+puts [dict size {a 1 b 2}]
+---
+2
+### man-puts-144: puts manual page
+puts [string map {a b} aaa]
+---
+bbb
+### man-puts-145: puts manual page
+puts [string trim "  a  "]
+---
+a
+### man-puts-146: puts manual page
+puts <[string trim "  a  "]>
+---
+<a>
+### man-puts-147: puts manual page
+puts [string index abc 1]
+---
+b
+### man-puts-148: puts manual page
+puts [string range abc 1 end]
+---
+bc
+### man-puts-149: puts manual page
+puts [string first b abc]
+---
+1
+### man-puts-150: puts manual page
+puts [string match a* abc]
+---
+1
+### man-puts-151: puts manual page
+puts [string equal a a]
+---
+1
+### man-puts-152: puts manual page
+puts [string compare a b]
+---
+-1
+### man-puts-153: puts manual page
+puts [scan 5 %d]
+---
+5
+### man-puts-154: puts manual page
+puts [scan 5 %d x]
+---
+1
+### man-puts-155: puts manual page
+puts [scan 5 %d x]; puts $x
+---
+1
+5
+### man-puts-156: puts manual page
+puts [catch {error x} r]; puts $r
+---
+1
+x
+### man-puts-157: puts manual page
+puts [catch {set x 1} r]; puts $r
+---
+0
+1
+### man-puts-158: puts manual page
+puts [info exists nosuch]
+---
+0
+### man-puts-159: puts manual page
+puts [info exists puts]
+---
+0
+### man-puts-160: puts manual page
+puts [expr {1 == 1}]
+---
+1
+### man-puts-161: puts manual page
+puts [expr {1 == 2}]
+---
+0
+### man-puts-162: puts manual page
+puts [expr {"a" eq "a"}]
+---
+1
+### man-puts-163: puts manual page
+puts [expr {5 > 3 ? "yes" : "no"}]
+---
+yes
+### man-puts-164: puts manual page
+puts [expr {int(5.5)}]
+---
+5
+### man-puts-165: puts manual page
+puts [expr {abs(-5)}]
+---
+5
+### man-puts-166: puts manual page
+puts [expr {max(1, 2, 3)}]
+---
+3
+### man-puts-167: puts manual page
+puts [expr {10 / 3}]
+---
+3
+### man-puts-168: puts manual page
+puts [expr {10 % 3}]
+---
+1
+### man-puts-169: puts manual page
+puts [expr {2 ** 8}]
+---
+256
+### man-puts-170: puts manual page
+puts [expr {1 << 8}]
+---
+256
+### man-puts-171: puts manual page
+puts [expr {0xff}]
+---
+255
+### man-puts-172: puts manual page
+puts [expr {5 & 3}]
+---
+1
+### man-puts-173: puts manual page
+puts [expr {5 | 3}]
+---
+7
+### man-puts-174: puts manual page
+puts [expr {5 ^ 3}]
+---
+6
+### man-puts-175: puts manual page
+puts [expr {~5}]
+---
+-6
+### man-puts-176: puts manual page
+puts [expr {!5}]
+---
+0
+### man-puts-177: puts manual page
+puts [expr {-5}]
+---
+-5
+### man-puts-178: puts manual page
+puts [expr {1.5 + 1.5}]
+---
+3.0
+### man-puts-179: puts manual page
+puts [expr {3 * 1.5}]
+---
+4.5
+### man-puts-180: puts manual page
+puts [expr {1e3}]
+---
+1000.0
+### man-puts-181: puts manual page
+puts [expr {sqrt(16)}]
+---
+4.0
+### man-puts-182: puts manual page
+puts [expr {round(2.5)}]
+---
+3
+### man-puts-183: puts manual page
+puts [expr {floor(2.5)}]
+---
+2.0
+### man-puts-184: puts manual page
+puts [expr {ceil(2.5)}]
+---
+3.0
+### man-puts-185: puts manual page
+puts [expr {double(5)}]
+---
+5.0
+### man-puts-186: puts manual page
+puts [expr {5 / 2.0}]
+---
+2.5
+### man-puts-187: puts manual page
+puts [expr {5 / 2}]
+---
+2
+### man-puts-188: puts manual page
+puts [expr {-5 / 2}]
+---
+-3
+### man-puts-189: puts manual page
+puts [expr {-5 % 2}]
+---
+1

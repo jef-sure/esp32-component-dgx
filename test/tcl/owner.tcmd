@@ -1,0 +1,45 @@
+# The commands in C of test_tcl_owner.c: the actors of a made-up game, each the
+# owner of its light context, the object of the class whose methods run for it,
+# which read its fields and own the variables of the class.
+prefix ow_
+include owner_app.h
+
+# the actor holds 4 variables of its class; a function of the set writes them
+owner actor_t params 4 set
+
+# the fields the scripts read, by these numbers
+field x vy now
+
+# the state of the game, a variable of the scripts in the memory of the program
+struct world world_t {score int32} {speed float} {name string 8}
+
+# keeps a variable of the scripts, which the test then writes from C
+command bind {name var}
+
+# a step of the actor: the image it shows, and how long the step lasts, which pauses its light context
+command frame {image int} {ms int}
+
+# goes on in another procedure
+command goto {target proc}
+
+# goes on in another method of the class of the actor
+command go {target method}
+
+# runs a body once
+command run {body body}
+
+# runs a body, then goes on in another procedure, or method
+command then {target proc} {body body}
+command then_go {target method} {body body}
+
+# the events of the game, whose members each file of the actors gives
+enum event file
+
+# what an actor does, said to the tool that packs the game: groups of methods, the method an event leads to from a
+# method or a group and when, the method the keys run each turn with the scripts it starts, what an event takes, and
+# the pockets of an actor
+declare group {name new group} {args method}
+declare on {event event} {from method group} {to method} {when enum now branch end}
+declare keys {tick method} {args method group}
+declare take {event event} args
+declare pockets {n int}

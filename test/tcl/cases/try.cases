@@ -1,0 +1,365 @@
+### try-ok: a body that ends normally gives its result
+try {set x 5}
+>>> 5
+### try-error-on: on error takes an error, its variables the message and the options
+try {error oops} on error {m o} {list $m [dict get $o -code] [dict get $o -level]}
+>>> oops 1 0
+### try-no-vars: a handler may set no variable
+try {error oops} on error {} {set r handled}
+>>> handled
+### try-one-var: or the result only
+try {error oops} on error {m} {set m}
+>>> oops
+### try-on-ok: on ok takes a normal end
+try {set x 5} on ok {r o} {list $r $o}
+>>> 5 {-code 0 -level 0}
+### try-ok-no-handler: a normal end passes handlers of errors by
+try {set x 5} on error {m} {set m}
+>>> 5
+### try-error-passes: an error no handler takes goes on
+proc p {} { try {error a} on break {} {set r no} }
+list [catch p m] $m
+>>> 1 a
+### try-break: on break takes a break
+try {break} on break {r o} {list $r $o}
+>>> {} {-code 3 -level 0}
+### try-continue-number: a code as a number
+try {continue} on 4 {r o} {list $r $o}
+>>> {} {-code 4 -level 0}
+### try-return-level: return at level 1 is code 2
+proc p {} { try {return -code 7 x} on 7 {r} {return seven} on return {r o} {return [list $r $o]} }
+p
+>>> x {-code 7 -level 1}
+### try-return-level0: return -level 0 gives its code at once
+try {return -level 0 -code 7 x} on 7 {r o} {list $r $o}
+>>> x {-code 7 -level 0}
+### try-return-passes: a return no handler takes returns from the procedure
+proc p {} { try {return early} on error {} {}; return late }
+p
+>>> early
+### try-break-loop: a break no handler takes leaves the loop
+set n 0
+foreach i {1 2 3} { incr n; try {break} on error {} {} }
+set n
+>>> 1
+### try-continue-loop: a continue no handler takes goes to the next turn
+set s {}
+foreach i {1 2 3} { try {if {$i == 2} continue} on error {} {}; lappend s $i }
+set s
+>>> 1 3
+### try-trap-prefix: trap takes an error whose code begins with its pattern
+try {error a b {A B C}} trap {A B} {m} {list trapped $m}
+>>> trapped a
+### try-trap-miss: a pattern that does not match passes to the next handler
+try {error a b {A B C}} trap {A X} {m} {list trapped $m} on error {m} {list err $m}
+>>> err a
+### try-trap-empty: an empty pattern takes any error
+try {error a b {A B C}} trap {} {m} {list trapped $m}
+>>> trapped a
+### try-trap-longer: a pattern longer than the code does not match
+try {throw {X Y} msg} trap {X Y Z} {m o} {list $m} on error m {list e $m}
+>>> e msg
+### try-trap-throw: throw gives the code trap matches
+try {throw {X Y} msg} trap X {m o} {list $m [dict get $o -errorcode]}
+>>> msg {X Y}
+### try-trap-internal: the code of an error of the interpreter
+try {expr {1 / 0}} trap {ARITH DIVZERO} {m} {list div $m}
+>>> div {divide by zero}
+### try-trap-varname: and of a variable that has none
+try {set nope} trap {TCL LOOKUP VARNAME} {m o} {list $m [dict get $o -errorcode]}
+>>> {can't read "nope": no such variable} {TCL LOOKUP VARNAME nope}
+### try-trap-list-word: a code whose first word is a list made at run time
+set y b
+try {throw [list [list A $y] C] msg} trap {{A b}} {} {list caught}
+>>> caught
+### try-trap-not-error: trap takes only errors
+proc p {} { try {return -code error x} trap {} {m} {set m trapped} }
+list [catch p m] $m
+>>> 1 x
+### try-first-wins: the first handler that matches runs
+try {error a} on error {m} {set r first} on error {m} {set r second}
+>>> first
+### try-fallthrough: a script "-" runs the script of the next handler
+try {error a b {A}} trap {A} {m} - on break {m} {list fell $m}
+>>> fell a
+### try-fallthrough-vars: the variables are those of the handler whose script runs
+try {error a} on error {x} - on break {y} {list [info exists x] $y}
+>>> 0 a
+### try-finally-ok: finally runs after a normal end, its result dropped
+set r {}
+list [try {set a 1} finally {lappend r f; set b 2}] $r
+>>> 1 f
+### try-finally-error: finally runs after an error, which goes on
+set r {}
+list [catch {try {error a} finally {lappend r f}} m] $m $r
+>>> 1 a f
+### try-finally-handler: finally runs after a handler
+set r {}
+list [try {error a} on error {m} {lappend r h; set m} finally {lappend r f}] $r
+>>> a {h f}
+### try-finally-break: finally runs when a break leaves the loop
+set r {}
+foreach i {1 2} { try {break} finally {lappend r f$i} }
+set r
+>>> f1
+### try-finally-replaces: an error of finally replaces the outcome
+list [catch {try {error a} finally {error fin}} m] $m
+>>> 1 fin
+### try-finally-break-replaces: and so does a break of finally
+proc p {} { foreach i {1} { try {error a} finally {break} }; return after }
+p
+>>> after
+### try-handler-error: an error of a handler goes on
+list [catch {try {error a} on error {m} {error b}} m] $m
+>>> 1 b
+### try-handler-during: and has the options of the error it interrupted under -during
+proc p {} { try {error a} on error {m} {error b} }
+catch p m o
+if {$m eq "out of memory"} { set m } else { dict get [dict get $o -during] -code }
+>>> 1
+### try-handler-during-ok: a handler of a normal end that fails has -during of it
+proc p {} { try {set x 1} on ok {r} {error b} }
+catch p m o
+if {$m eq "out of memory"} { set m } else { dict get $o -during }
+>>> -code 0 -level 0
+### try-finally-during: an error of finally has -during too
+proc p {} { try {error a} finally {error fin} }
+catch p m o
+if {$m eq "out of memory"} { set m } else { list $m [dict get [dict get $o -during] -errorinfo] }
+>>> fin {a
+>>>     while executing
+>>> "error a"}
+### try-finally-during-chain: -during within -during
+proc p {} { try {error a} on error {} {error b} finally {error c} }
+catch p m o
+if {$m eq "out of memory"} { set m } else { list $m [dict get $o -during -during -errorinfo] }
+>>> c {a
+>>>     while executing
+>>> "error a"}
+### try-handler-break-no-during: a break of a handler has no -during
+proc p {} { foreach i {1} { try {error a} on error {} {break} }; return done }
+p
+>>> done
+### try-result-var-local: the variables of a handler are locals of a procedure
+proc p {} { try {error a} on error {m o} {}; list $m [dict get $o -code] }
+p
+>>> a 1
+### try-var-field [dgx]: a variable may be a field of a structure
+struct pt {x y}
+set p [pt 1 2]
+try {error boom} on error {p(x)} {}
+set p(x)
+>>> boom
+### try-errorcode-option: the options of an error have its -errorcode
+try {error a b {C D}} on error {m o} {list $m [dict get $o -errorcode]}
+>>> a {C D}
+### try-errorinfo-proc: and its chain of calls
+proc f {} { error deep }
+proc p {} { try {f} on error {m o} {return [dict get $o -errorinfo]} }
+p
+>>> deep
+>>>     while executing
+>>> "error deep "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### try-reraise-chain: an error no handler takes keeps its chain
+proc f {} { error deep }
+proc p {} { try {
+    f
+  } finally {set x 1}
+}
+catch p m o
+dict get $o -errorinfo
+>>> deep
+>>>     while executing
+>>> "error deep "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+>>>     (procedure "p" line 2)
+>>>     invoked from within
+>>> "p"
+### try-nested: a try inside another
+try {try {error inner} on break {} {}} on error {m} {list outer $m}
+>>> outer inner
+### try-in-catch: catch takes what try lets go
+list [catch {try {error a} on break {} {}} m] $m
+>>> 1 a
+### try-args: try needs a body
+try
+!!c wrong # args: should be "try body ?handler ...? ?finally script?"
+### try-bad-handler: a handler of no kind Tcl knows
+try {} x y z
+!!c bad handler type "x": must be finally, on, or trap
+### try-ambiguous-handler: the empty word begins every kind
+try {} "" x y z
+!!c ambiguous handler type "": must be finally, on, or trap
+### try-handler-prefix: a kind may be written by a beginning of it
+try {error a} o error {m} {set m}
+>>> a
+### try-finally-prefix: finally too
+set r {}
+try {set x 1} f {set r f}
+set r
+>>> f
+### try-finally-args: finally with no script
+try {} finally
+!!c wrong # args to finally clause: must be "... finally script"
+### try-finally-last: finally must be last
+try {} finally {} on error {} {}
+!!c finally clause must be last
+### try-finally-twice: and comes once
+try {} finally x finally y
+!!c finally clause must be last
+### try-on-args: on with too few words
+try {} on error {m}
+!!c wrong # args to on clause: must be "... on code variableList script"
+### try-trap-args: trap with too few words
+try {} trap
+!!c wrong # args to trap clause: must be "... trap pattern variableList script"
+### try-on-code: a code that is no code
+try {} on foo {m} {}
+!!c bad completion code "foo": must be ok, error, return, break, continue, or an integer
+### try-on-code-number: codes in any way an integer is written
+list [try {return -level 0 -code 2 x} on 0x2 {r} {list two $r}] [try {set y 1} on " 0" {r} {list zero $r}]
+>>> {two x} {zero 1}
+### try-trap-pattern: a pattern that is no list
+try {} trap "\{" {m} {}
+!!c bad prefix '{': must be a list
+### try-vars-list: variables that are no list
+try {} on error "\{" {}
+!!c unmatched open brace in list
+### try-last-fallthrough: the last handler cannot be "-"
+try {} on error {m} -
+!!c last non-finally clause must not have a body of "-"
+### try-last-fallthrough-finally: nor the last before finally
+try {} on error {m} - finally {}
+!!c last non-finally clause must not have a body of "-"
+### try-fallthrough-before: "-" before a handler with a script is fine
+try {error a} on error {m} - on ok {} {list fell}
+>>> fell
+### try-extra-vars: variables past the second are left alone
+proc p {} { set x keep; try {error a} on error {m o x} {list $m [dict get $o -code] $x} }
+p
+>>> a 1 keep
+### try-body-braces: the body must be in braces or have no substitution
+set b {set x 1}
+try $b
+!!c body of "try" must be in braces or have no substitution
+### try-script-braces: and so must a script of a handler
+set s {set x 1}
+try {} on ok {} $s
+!!c script of "try" must be in braces or have no substitution
+### try-code-constant: a code must have no substitution
+set c error
+try {} on $c {} {}
+!!c code of "try" must be in braces or have no substitution
+### try-pattern-constant: a pattern too
+set p A
+try {} trap $p {} {}
+!!c pattern of "try" must be in braces or have no substitution
+### try-vars-constant: and the variables
+set v m
+try {} on error $v {}
+!!c variableList of "try" must be in braces or have no substitution
+### try-handler-constant: and the kind of a handler
+set k on
+try {} $k error {} {}
+!!c handler of "try" must be in braces or have no substitution
+### try-expand: {*} is not taken
+try {*}{{set x 1}}
+!!c {*} cannot be used with "try"
+### try-dyn [dgx] [no compiler]: try by a name known when it runs cannot run without the compiler on the chip
+set t try
+list [catch {$t {set x 1}} m] $m
+>>> 1 {cannot run "try" by a name known only at run time without the compiler on the chip, DGX_TCL_COMPILER}
+### try-dyn-compiled: with it, it is compiled when it runs
+set t try
+list [$t {set x 1}] [$t {error e} on error {m} {set m}]
+>>> 1 e
+### try-fallthrough-vars-proc: compiled in a procedure, the variables are those of the handler that took it
+proc p {} { try {error a} on error {x} - on break {y} {list [info exists x] [info exists y]} }
+p
+>>> 1 0
+### try-fallthrough-ok-proc: and so on a normal end
+proc p {} { try {set x 5} on ok {r} - on break {} {list [info exists r] $r} }
+p
+>>> 1 5
+### try-vars-fail: an error setting a variable of a handler runs finally and has -during
+proc p {} { set s 1; try { error a } on error {s(x)} { set r no } finally { set ::f fin } }
+set f {}
+catch p m o
+if {$m eq "out of memory"} { set m } else { list $m $f [dict get $o -during -code] [dict get $o -errorinfo] }
+>>> {can't set "s(x)": variable isn't array} fin 1 {can't set "s(x)": variable isn't array
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p"}
+### try-vars-fail-second: and so does the second variable
+proc q {} { set s 1; try { error a } on error {m s(x)} { set r no } finally { set ::f fin2 } }
+set f {}
+catch q m o
+if {$m eq "out of memory"} { set m } else { list $m $f [dict exists $o -during] }
+>>> {can't set "s(x)": variable isn't array} fin2 1
+### try-var-qualified: a handler of a variable that is no simple name is uncompiled in a procedure too
+proc p {} {
+  try {
+    error a
+  } on error {::gm} {
+    set x 1
+    error "b $::gm"
+  }
+}
+catch p m o
+list $m [dict get $o -errorinfo]
+>>> {b a} {b a
+>>>     while executing
+>>> "error "b $::gm""
+>>>     ("try ... on" handler line 3)
+>>>     (procedure "p" line 3)
+>>>     invoked from within
+>>> "p"}
+### try-trap-code-no-list: trap of an error whose code is no list is an error
+proc p {} { try { error m {} "a \{b" } trap {a} {} {list a} on error {mm o} {list other $mm} }
+list [catch p r] $r
+>>> 1 {unmatched open brace in list}
+### try-errorline-global: a try compiled at the global level counts its lines as the script around it
+catch {
+  set x 1
+  try {
+    error e
+  } finally {}
+} m o
+list $m [dict get $o -errorline]
+>>> e 4
+### try-errorline-global-finally: and those of its finally
+catch {
+  set x 1
+  try {
+    set y 2
+  } finally {
+    set z 3
+    error ef
+  }
+} m o
+list $m [dict get $o -errorline]
+>>> ef 7
+### try-errorline-foreach: in a foreach of the global level, from its body
+catch {
+  foreach i {1} {
+    try {
+      error x
+    } finally {}
+  }
+} m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x"
+>>>     ("foreach" body line 3)
+>>>     invoked from within
+>>> "foreach i {1} {
+>>>     try {
+>>>       error x
+>>>     } finally {}
+>>>   }"

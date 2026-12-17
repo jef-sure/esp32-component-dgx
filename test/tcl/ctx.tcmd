@@ -1,0 +1,24 @@
+# The commands in C of test_tcl_ctx.c: each waits for something, or holds
+# memory of the interpreter while it waits, or fails on a later entry.
+prefix ctx_
+
+# waits for an event, its number given, and gives its value, or "expired"
+command waitev {event int} {timeout int -1}
+
+# makes the handler of an event
+command onev {event int} {handler callback}
+
+# the same from any value, which C gives as a callback without reading it as a list first
+command onvalue {event int} {handler value}
+
+# called again at its next turn, then after 10 ms, keeping memory as its state; gives its entries
+command entries {args}
+
+# waits for event 99 for ever, holding memory, which it lets go when its script ends
+command hold
+
+# an error on its second entry, 5 ms later
+command late
+
+# busy for ms milliseconds: the made-up clock goes on by them while it runs
+command busy {ms int}

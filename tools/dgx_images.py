@@ -7,9 +7,10 @@ built.
     dgx_images.py build NEEDS OUTDIR [--no-assets]      the files of the needs, their list, dgx_assets.S and .h
     dgx_images.py png IN.dgxi OUT.png [INDEX]           a picture of a file as a PNG, as DGX draws it
     dgx_images.py measure SVG [SIZE <w> <h> | SCALE <k>] the size in pixels an SVG is drawn at, WxH, without drawing
-    dgx_images.py assets OUTDIR [--images LIST] [--fonts LIST]
-                                                        dgx_assets.S and .h of the files of the lists of images and
-                                                        fonts, dgx_images-files.txt and dgx_fonts-files.txt
+    dgx_images.py assets OUTDIR [--images LIST] [--fonts LIST] [--modules LIST]
+                                                        dgx_assets.S and .h of the files of the lists of images,
+                                                        fonts and Tcl modules, dgx_images-files.txt,
+                                                        dgx_fonts-files.txt and dgx_tcl-files.txt
 
 The words of a picture are those dgx_image_need() takes in CMake and a line of a file of needs takes:
 
@@ -1538,7 +1539,7 @@ def write_assets(outdir, assets):
 
 
 def read_list(path):
-    """the files of a list of dgx_images-files.txt or dgx_fonts-files.txt, a line "<name> <file>": [(stem, path)], a file once"""
+    """the files of a list of dgx_images-files.txt, dgx_fonts-files.txt or dgx_tcl-files.txt, a line "<name> <file>": [(stem, path)], a file once"""
     base = os.path.dirname(os.path.abspath(path))
     out, seen = [], set()
     with open(path, encoding="utf-8") as f:
@@ -1654,13 +1655,13 @@ def main(argv):
             build(argv[2], argv[3], assets=len(argv) == 4, board=display)
             return 0
         if len(argv) >= 3 and argv[1] == "assets" and len(argv) % 2 == 1:
-            lists = {"--images": None, "--fonts": None}
+            lists = {"--images": None, "--fonts": None, "--modules": None}
             for k in range(3, len(argv), 2):
                 if argv[k] not in lists:
-                    raise DgxiError("assets OUTDIR [--images LIST] [--fonts LIST]")
+                    raise DgxiError("assets OUTDIR [--images LIST] [--fonts LIST] [--modules LIST]")
                 lists[argv[k]] = argv[k + 1]
             os.makedirs(argv[2], exist_ok=True)
-            write_assets(argv[2], [a for key in ("--images", "--fonts") if lists[key] for a in read_list(lists[key])])
+            write_assets(argv[2], [a for key in ("--images", "--fonts", "--modules") if lists[key] for a in read_list(lists[key])])
             return 0
     except DgxiError as e:
         print("dgx_images: %s" % e, file=sys.stderr)

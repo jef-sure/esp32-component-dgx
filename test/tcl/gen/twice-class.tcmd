@@ -1,0 +1,4 @@
+prefix tc_
+type w {void *}
+class pane w
+command pane_class

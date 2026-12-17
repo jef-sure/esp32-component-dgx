@@ -1,0 +1,544 @@
+### man-lsort-1: lsort manual page
+lsort {c a b}
+>>> a b c
+### man-lsort-2: lsort manual page
+lsort {}
+### man-lsort-3: lsort manual page
+lsort {a}
+>>> a
+### man-lsort-4: lsort manual page
+lsort {b a b a}
+>>> a a b b
+### man-lsort-5: lsort manual page
+lsort {10 9 100 1}
+>>> 1 10 100 9
+### man-lsort-6: lsort manual page
+lsort -integer {10 9 100 1}
+>>> 1 9 10 100
+### man-lsort-7: lsort manual page
+lsort -integer -decreasing {10 9 100 1}
+>>> 100 10 9 1
+### man-lsort-8: lsort manual page
+lsort -real {1.5 1.25 10 -2}
+>>> -2 1.25 1.5 10
+### man-lsort-9: lsort manual page
+lsort -real {1e2 99 100.5}
+>>> 99 1e2 100.5
+### man-lsort-10: lsort manual page
+lsort -dictionary {a10 a9 a100 A1 b}
+>>> A1 a9 a10 a100 b
+### man-lsort-11: lsort manual page
+lsort -dictionary {x1 x01 x001}
+>>> x1 x01 x001
+### man-lsort-12: lsort manual page
+lsort -dictionary {a1b2 a1b10 a1b1}
+>>> a1b1 a1b2 a1b10
+### man-lsort-13: lsort manual page
+lsort -dictionary {B a C d}
+>>> a B C d
+### man-lsort-14: lsort manual page
+lsort -dictionary {a_b a-b ab a.b}
+>>> a-b a.b a_b ab
+### man-lsort-15: lsort manual page
+lsort -dictionary {1 -1 0 -10 10}
+>>> -1 -10 0 1 10
+### man-lsort-16: lsort manual page
+lsort -dictionary {a1 A1 a01}
+>>> A1 a1 a01
+### man-lsort-17: lsort manual page
+lsort -dictionary {abc ABC Abc}
+>>> ABC Abc abc
+### man-lsort-18: lsort manual page
+lsort -nocase {b A c B a}
+>>> A a b B c
+### man-lsort-19: lsort manual page
+lsort -nocase -unique {b A c B a}
+>>> a B c
+### man-lsort-20: lsort manual page
+lsort -unique {b a b a c}
+>>> a b c
+### man-lsort-21: lsort manual page
+lsort -unique -integer {3 1 3 2 1}
+>>> 1 2 3
+### man-lsort-22: lsort manual page
+lsort -unique -decreasing {3 1 3 2 1}
+>>> 3 2 1
+### man-lsort-23: lsort manual page
+lsort -decreasing {b a c}
+>>> c b a
+### man-lsort-24: lsort manual page
+lsort -increasing {b a c}
+>>> a b c
+### man-lsort-25: lsort manual page
+lsort -decreasing -increasing {b a c}
+>>> a b c
+### man-lsort-26: lsort manual page
+lsort -increasing -decreasing {b a c}
+>>> c b a
+### man-lsort-27: lsort manual page
+lsort -ascii {b B a A}
+>>> A B a b
+### man-lsort-28: lsort manual page
+lsort -ascii -nocase {b B a A}
+>>> a A b B
+### man-lsort-30: lsort manual page
+lsort -index 0 {{b 1} {a 2}}
+>>> {a 2} {b 1}
+### man-lsort-31: lsort manual page
+lsort -index end {{a 3} {b 1} {c 2}}
+>>> {b 1} {c 2} {a 3}
+### man-lsort-33: lsort manual page
+lsort -index {0 1} {{{a 3}} {{b 1}} {{c 2}}}
+>>> {{b 1}} {{c 2}} {{a 3}}
+### man-lsort-34: lsort manual page
+lsort -index {1 0} {{a {3 x}} {b {1 y}} {c {2 z}}}
+>>> {b {1 y}} {c {2 z}} {a {3 x}}
+### man-lsort-35: lsort manual page
+lsort -index 1 -integer {{a 10} {b 9} {c 100}}
+>>> {b 9} {a 10} {c 100}
+### man-lsort-36: lsort manual page
+lsort -index 5 {{a 3} {b 1}}
+!!! element 5 missing from sublist "a 3"
+### man-lsort-37: lsort manual page
+lsort -index 1 {{a 3} {b}}
+!!! element 1 missing from sublist "b"
+### man-lsort-38: lsort manual page
+lsort -index 1 {{a 3} {b} {c 1}}
+!!! element 1 missing from sublist "b"
+### man-lsort-39: lsort manual page
+lsort -index x {{a 3} {b 1}}
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lsort-41: lsort manual page
+lsort -index 0 {c a b}
+>>> a b c
+### man-lsort-42: lsort manual page
+lsort -index 1 {c a b}
+!!! element 1 missing from sublist "c"
+### man-lsort-43: lsort manual page
+lsort -index end {c a b}
+>>> a b c
+### man-lsort-45: lsort manual page
+lsort -indices -integer {10 2 33 1}
+>>> 3 1 0 2
+### man-lsort-46: lsort manual page
+lsort -indices -decreasing {c a b}
+>>> 0 2 1
+### man-lsort-48: lsort manual page
+lsort -indices -unique {b a b a}
+>>> 3 2
+### man-lsort-49: lsort manual page
+lsort -stride 2 {c 1 a 2 b 3}
+>>> a 2 b 3 c 1
+### man-lsort-51: lsort manual page
+lsort -stride 2 -decreasing {c 1 a 2 b 3}
+>>> c 1 b 3 a 2
+### man-lsort-52: lsort manual page
+lsort -stride 3 {c 1 x a 2 y b 3 z}
+>>> a 2 y b 3 z c 1 x
+### man-lsort-53: lsort manual page
+lsort -stride 3 -index 1 -integer {c 3 x a 1 y b 2 z}
+>>> a 1 y b 2 z c 3 x
+### man-lsort-55: lsort manual page
+lsort -stride 0 {a b}
+!!! stride length must be at least 2
+### man-lsort-56: lsort manual page
+lsort -stride 1 {b a}
+!!! stride length must be at least 2
+### man-lsort-57: lsort manual page
+lsort -stride -1 {b a}
+!!! stride length must be at least 2
+### man-lsort-58: lsort manual page
+lsort -stride x {b a}
+!!! expected integer but got "x"
+### man-lsort-59: lsort manual page
+lsort -stride 2 -index 2 {a b c d}
+!!! when used with "-stride", the leading "-index" value must be within the group
+### man-lsort-61: lsort manual page
+lsort -stride 2 -indices {c 1 a 2}
+>>> 2 3 0 1
+### man-lsort-62: lsort manual page
+lsort -stride 2 -unique {c 1 a 2 c 3}
+>>> a 2 c 3
+### man-lsort-63: lsort manual page
+lsort -stride 2 -integer -index 1 {a 3 b 1 c 2}
+>>> b 1 c 2 a 3
+### man-lsort-64: lsort manual page
+lsort -integer {1 a}
+!!! expected integer but got "a"
+### man-lsort-65: lsort manual page
+lsort -integer {1.5 2}
+!!! expected integer but got "1.5"
+### man-lsort-66: lsort manual page
+lsort -integer {0x10 5 0b11}
+>>> 0b11 5 0x10
+### man-lsort-67: lsort manual page
+lsort -integer {+5 -5 5}
+>>> -5 +5 5
+### man-lsort-68: lsort manual page
+lsort -integer { 3 2 }
+>>> 2 3
+### man-lsort-69: lsort manual page
+lsort -integer {1e2 5}
+!!! expected integer but got "1e2"
+### man-lsort-70: lsort manual page
+lsort -real {a 1}
+!!! expected floating-point number but got "a"
+### man-lsort-71: lsort manual page
+lsort -real {0x10 5}
+>>> 5 0x10
+### man-lsort-72: lsort manual page
+lsort -real {{} 1}
+!!! expected floating-point number but got ""
+### man-lsort-73: lsort manual page
+lsort -integer {{} 1}
+!!! expected integer but got ""
+### man-lsort-74: lsort manual page
+lsort -integer {2 10 1}
+>>> 1 2 10
+### man-lsort-75: lsort manual page
+lsort -real {2 10 1.5}
+>>> 1.5 2 10
+### man-lsort-76: lsort manual page
+lsort -real -decreasing {2 10 1.5}
+>>> 10 2 1.5
+### man-lsort-77: lsort manual page
+lsort -real {Inf -Inf 0}
+>>> -Inf 0 Inf
+### man-lsort-79: lsort manual page
+lsort {a b} {c}
+!!! bad option "a b": must be -ascii, -command, -decreasing, -dictionary, -increasing, -index, -indices, -integer, -nocase, -real, -stride, or -unique
+### man-lsort-81: lsort manual page
+lsort -foo {a b}
+!!! bad option "-foo": must be -ascii, -command, -decreasing, -dictionary, -increasing, -index, -indices, -integer, -nocase, -real, -stride, or -unique
+### man-lsort-82: lsort manual page
+lsort -integer -real {10 9 2.5}
+>>> 2.5 9 10
+### man-lsort-83: lsort manual page
+lsort -real -integer {10 9 2.5}
+!!! expected integer but got "2.5"
+### man-lsort-84: lsort manual page
+lsort -ascii -dictionary {B a}
+>>> a B
+### man-lsort-85: lsort manual page
+lsort -dictionary -ascii {B a}
+>>> B a
+### man-lsort-86: lsort manual page
+lsort -integer -nocase {3 2 1}
+>>> 1 2 3
+### man-lsort-87: lsort manual page
+lsort -dictionary -integer {3 2 1}
+>>> 1 2 3
+### man-lsort-88: lsort manual page
+lsort -nocase -dictionary {B a C}
+>>> a B C
+### man-lsort-89: lsort manual page
+lsort -ascii {é e z E}
+>>> E e z é
+### man-lsort-90: lsort manual page
+lsort {é e z E}
+>>> E e z é
+### man-lsort-91: lsort manual page
+lsort {€ é z}
+>>> z é €
+### man-lsort-92: lsort manual page
+lsort -dictionary {é e z E}
+>>> E e z é
+### man-lsort-95: lsort manual page
+lsort -nocase -unique {a A b B}
+>>> A B
+### man-lsort-96: lsort manual page
+lsort -unique -nocase {A a b B}
+>>> a B
+### man-lsort-97: lsort manual page
+lsort -unique {a A b B}
+>>> A B a b
+### man-lsort-98: lsort manual page
+lsort -unique -dictionary {a1 a01 a1}
+>>> a1 a01
+### man-lsort-99: lsort manual page
+lsort -unique -dictionary {a b A B}
+>>> A a B b
+### man-lsort-100: lsort manual page
+lsort -unique -integer {1 01 1}
+>>> 1
+### man-lsort-101: lsort manual page
+lsort -unique -real {1 1.0 1.00}
+>>> 1.00
+### man-lsort-102: lsort manual page
+lsort -unique -index 1 {{a 1} {b 1} {c 2}}
+>>> {b 1} {c 2}
+### man-lsort-103: lsort manual page
+lsort -unique -index 1 {{a 1} {b 1} {c 2}}
+>>> {b 1} {c 2}
+### man-lsort-104: lsort manual page
+lsort -unique -index 0 {{a 1} {a 2} {b 3}}
+>>> {a 2} {b 3}
+### man-lsort-105: lsort manual page
+lsort -integer -unique -index 0 {{3 1} {3 2} {1 3}}
+>>> {1 3} {3 2}
+### man-lsort-106: lsort manual page
+lsort -decreasing -unique -index 0 {{3 1} {3 2} {1 3}}
+>>> {3 2} {1 3}
+### man-lsort-107: lsort manual page
+lsort {{b 1} {a 2}}
+>>> {a 2} {b 1}
+### man-lsort-108: lsort manual page
+lsort {{a b} a {a c}}
+>>> a {a b} {a c}
+### man-lsort-109: lsort manual page
+lsort {a\ b a c}
+>>> a {a b} c
+### man-lsort-110: lsort manual page
+lsort [list {a b} a]
+>>> a {a b}
+### man-lsort-111: lsort manual page
+lsort -index 0 [list {a b} a]
+>>> {a b} a
+### man-lsort-112: lsort manual page
+lsort {{} a b}
+>>> {} a b
+### man-lsort-113: lsort manual page
+lsort -index 0 {{} a b}
+!!! element 0 missing from sublist ""
+### man-lsort-114: lsort manual page
+lsort -index 0 {{a b} {} {a}}
+!!! element 0 missing from sublist ""
+### man-lsort-115: lsort manual page
+lsort {a {}}
+>>> {} a
+### man-lsort-116: lsort manual page
+lsort -stride 2 -index 0 {b 1 a 2}
+>>> a 2 b 1
+### man-lsort-117: lsort manual page
+lsort -stride 2 -index end {b 1 a 2}
+>>> b 1 a 2
+### man-lsort-118: lsort manual page
+lsort -stride 2 -index {0 0} {{b 1} 1 {a 2} 2}
+>>> {a 2} 2 {b 1} 1
+### man-lsort-119: lsort manual page
+lsort -stride 2 -index {1} {b 2 a 1}
+>>> a 1 b 2
+### man-lsort-120: lsort manual page
+lsort -stride 2 -index 1 {b {} a 1}
+>>> b {} a 1
+### man-lsort-121: lsort manual page
+lsort -stride 2 -index 2 {b 2 a 1}
+!!! when used with "-stride", the leading "-index" value must be within the group
+### man-lsort-122: lsort manual page
+lsort -stride 2 -index 1 -integer {b x a 1}
+!!! expected integer but got "x"
+### man-lsort-123: lsort manual page
+lsort -decreasing -dictionary {a1 a10 a2}
+>>> a10 a2 a1
+### man-lsort-124: lsort manual page
+lsort -decreasing -nocase {b A c}
+>>> c b A
+### man-lsort-125: lsort manual page
+lsort -decreasing -integer {1 22 3}
+>>> 22 3 1
+### man-lsort-126: lsort manual page
+lsort -decreasing -real {1.5 22 3}
+>>> 22 3 1.5
+### man-lsort-127: lsort manual page
+lsort -decreasing -index 1 {{a 1} {b 2}}
+>>> {b 2} {a 1}
+### man-lsort-128: lsort manual page
+lsort -decreasing -index 1 -integer {{a 10} {b 2}}
+>>> {a 10} {b 2}
+### man-lsort-129: lsort manual page
+lsort -decreasing {}
+### man-lsort-130: lsort manual page
+lsort -decreasing {a}
+>>> a
+### man-lsort-131: lsort manual page
+lsort -integer {}
+### man-lsort-132: lsort manual page
+lsort -index 1 {}
+### man-lsort-133: lsort manual page
+lsort -indices {}
+### man-lsort-134: lsort manual page
+lsort -indices {a}
+>>> 0
+### man-lsort-135: lsort manual page
+lsort -indices {b a}
+>>> 1 0
+### man-lsort-136: lsort manual page
+lsort -stride 2 -indices {b 1 a 2}
+>>> 2 3 0 1
+### man-lsort-137: lsort manual page
+lsort -stride 2 -indices -decreasing {b 1 a 2}
+>>> 0 1 2 3
+### man-lsort-138: lsort manual page
+lsort -stride 2 -indices -index 1 {b 2 a 1}
+>>> 2 3 0 1
+### man-lsort-139: lsort manual page
+lsort -indices -nocase {b A c}
+>>> 1 0 2
+### man-lsort-140: lsort manual page
+lsort -integer -index 0 {{2 a} {10 b} {1 c}}
+>>> {1 c} {2 a} {10 b}
+### man-lsort-141: lsort manual page
+lsort -index 0 -integer {{2 a} {10 b} {1 c}}
+>>> {1 c} {2 a} {10 b}
+### man-lsort-142: lsort manual page
+lsort -dictionary {a-1 a1 a_1}
+>>> a-1 a1 a_1
+### man-lsort-143: lsort manual page
+lsort -dictionary {a 1 A 1a}
+>>> 1 1a A a
+### man-lsort-144: lsort manual page
+lsort -dictionary {10 9 2 1.5}
+>>> 1.5 2 9 10
+### man-lsort-145: lsort manual page
+lsort -dictionary {0x10 0x9}
+>>> 0x9 0x10
+### man-lsort-146: lsort manual page
+lsort -dictionary {abc10 abc9 abc 10 9}
+>>> 9 10 abc abc9 abc10
+### man-lsort-147: lsort manual page
+lsort -dictionary {a b A B}
+>>> A a B b
+### man-lsort-148: lsort manual page
+lsort -dictionary {A a B b}
+>>> A a B b
+### man-lsort-149: lsort manual page
+lsort -dictionary {a A b B}
+>>> A a B b
+### man-lsort-150: lsort manual page
+lsort -dictionary {  a b}
+>>> a b
+### man-lsort-151: lsort manual page
+lsort -dictionary {a1b a1B}
+>>> a1B a1b
+### man-lsort-152: lsort manual page
+lsort -dictionary {a01 a1 a001}
+>>> a1 a01 a001
+### man-lsort-153: lsort manual page
+lsort -dictionary {a001 a01 a1}
+>>> a1 a01 a001
+### man-lsort-154: lsort manual page
+lsort -dictionary {000 00 0}
+>>> 0 00 000
+### man-lsort-155: lsort manual page
+lsort -dictionary {1 01 001}
+>>> 1 01 001
+### man-lsort-156: lsort manual page
+lsort -dictionary {1.5 1.25}
+>>> 1.5 1.25
+### man-lsort-157: lsort manual page
+lsort -dictionary {1-2 1-10 1-1}
+>>> 1-1 1-2 1-10
+### man-lsort-158: lsort manual page
+lsort -dictionary {a9z a10z}
+>>> a9z a10z
+### man-lsort-159: lsort manual page
+lsort -dictionary {a9 a10 a}
+>>> a a9 a10
+### man-lsort-160: lsort manual page
+lsort -dictionary {é e f}
+>>> e f é
+### man-lsort-161: lsort manual page
+lsort -ascii {a1 a10 a2}
+>>> a1 a10 a2
+### man-lsort-162: lsort manual page
+lsort {a1 a10 a2}
+>>> a1 a10 a2
+### man-lsort-163: lsort manual page
+lsort -integer -increasing {3 1 2}
+>>> 1 2 3
+### man-lsort-164: lsort manual page
+lsort -integer -decreasing -increasing {3 1 2}
+>>> 1 2 3
+### man-lsort-165: lsort manual page
+lsort -real -stride 2 {1.5 a 1.25 b}
+>>> 1.25 b 1.5 a
+### man-lsort-166: lsort manual page
+lsort -real -stride 2 -index 1 {a 1.5 b 1.25}
+>>> b 1.25 a 1.5
+### man-lsort-167: lsort manual page
+lsort -unique -stride 2 -index 1 {a 1 b 1 c 2}
+>>> b 1 c 2
+### man-lsort-168: lsort manual page
+lsort -nocase -stride 2 {b 1 A 2}
+>>> A 2 b 1
+### man-lsort-169: lsort manual page
+lsort -ascii -stride 2 {b 1 A 2}
+>>> A 2 b 1
+### man-lsort-170: lsort manual page
+lsort -index 0 -stride 2 {{b 1} x {a 2} y}
+>>> {a 2} y {b 1} x
+### man-lsort-171: lsort manual page
+set l {c a b}; lsort $l; set l
+>>> c a b
+### man-lsort-172: lsort manual page
+set l {c a b}; lsort -decreasing $l
+>>> c b a
+### man-lsort-173: lsort manual page
+set l [list c a b]; set s [lsort $l]; list $l $s
+>>> {c a b} {a b c}
+### man-lsort-174: lsort manual page
+set l {3 1 2}; lsort -integer $l
+>>> 1 2 3
+### man-lsort-175: lsort manual page
+lsort [list b a]
+>>> a b
+### man-lsort-176: lsort manual page
+lsort -integer [list 3 1 2]
+>>> 1 2 3
+### man-lsort-177: lsort manual page
+lsort -index 1 [list {a 3} {b 1}]
+>>> {b 1} {a 3}
+### man-lsort-178: lsort manual page
+lsort [lsort {c b a}]
+>>> a b c
+### man-lsort-179: lsort manual page
+llength [lsort {c b a b}]
+>>> 4
+### man-lsort-180: lsort manual page
+llength [lsort -unique {c b a b}]
+>>> 3
+### man-lsort-181: lsort manual page
+lindex [lsort -integer {5 3 8}] 0
+>>> 3
+### man-lsort-182: lsort manual page
+lindex [lsort -integer -decreasing {5 3 8}] 0
+>>> 8
+### man-lsort-183: lsort manual page
+lsort -index 0 {{a} {b}}
+>>> a b
+### man-lsort-184: lsort manual page
+lsort -index 0 {{b c} {a d}}
+>>> {a d} {b c}
+### man-lsort-185: lsort manual page
+lsort -index 1 {{b c} {a d}}
+>>> {b c} {a d}
+### man-lsort-186: lsort manual page
+lsort -index 2 {{b c} {a d}}
+!!! element 2 missing from sublist "b c"
+### man-lsort-187: lsort manual page
+lsort -index end {{b c} {a d}}
+>>> {b c} {a d}
+### man-lsort-188: lsort manual page
+lsort -index end-1 {{b c} {a d}}
+>>> {a d} {b c}
+### man-lsort-189: lsort manual page
+lsort -index end-2 {{b c} {a d}}
+!!! element -1 missing from sublist "b c"
+### man-lsort-192: lsort manual page
+lsort -index 1+1 {{b c d} {a d e}}
+>>> {b c d} {a d e}
+### man-lsort-193: lsort manual page
+lsort -index {0 end} {{{b c}} {{a d}}}
+>>> {{b c}} {{a d}}
+### man-lsort-194: lsort manual page
+lsort -index {end 0} {{b {c d}} {a {e f}}}
+>>> {b {c d}} {a {e f}}
+### man-lsort-195: lsort manual page
+lsort -index {0 0 0} {{{{b}}} {{{a}}}}
+>>> {{{a}}} {{{b}}}
+### man-lsort-196: lsort manual page
+lsort -index {0 1} {{b c} {a d}}
+!!! element 1 missing from sublist "b"
+### man-lsort-197: lsort manual page
+lsort -index {0 1} {{{b c}} {{a d}}}
+>>> {{b c}} {{a d}}

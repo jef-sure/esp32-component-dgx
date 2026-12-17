@@ -504,7 +504,7 @@ endif()
 # again when a PNG, a need or the tool changes; a file of needs changed configures the project again. The pictures
 # are read with dgx_image_file.h.
 #
-# Every file of a picture, and with dgx_fonts_files() every file of a font, is embedded by build/dgx_assets/dgx_assets.S
+# Every file of a picture, every Tcl module of dgx_tcl_need(), and with dgx_fonts_files() every file of a font, is embedded by build/dgx_assets/dgx_assets.S
 # as dgx_asset_<name>, its length dgx_asset_<name>_size, declared in dgx_assets.h: at an address divisible by 4, on any
 # version of ESP-IDF, and in a section of its own, which the linker leaves out when the program does not name it. A
 # font is named by its file, dgx_asset_TerminusTTFMedium12; two files of one name stop the build.
@@ -626,15 +626,17 @@ function(_dgx_images_finish)
     message(STATUS "DGX images: ${count} need(s), made into ${out}; dgx_assets.h names them")
 endfunction()
 
-# The rule that embeds the files of the pictures and of the fonts, created after the rules that make them.
+# The rule that embeds the files of the pictures, of the fonts and of the Tcl modules, created after the rules that make them.
 function(_dgx_assets_finish)
     get_property(images GLOBAL PROPERTY DGX_ASSETS_IMAGES)
     get_property(fonts GLOBAL PROPERTY DGX_ASSETS_FONTS)
-    if(NOT images AND NOT fonts)
+    get_property(modules GLOBAL PROPERTY DGX_ASSETS_MODULES)
+    if(NOT images AND NOT fonts AND NOT modules)
         return()
     endif()
     get_property(images_made GLOBAL PROPERTY DGX_ASSETS_IMAGES_MADE)
     get_property(fonts_made GLOBAL PROPERTY DGX_ASSETS_FONTS_MADE)
+    get_property(modules_made GLOBAL PROPERTY DGX_ASSETS_MODULES_MADE)
     set(out "${CMAKE_BINARY_DIR}/dgx_assets")
     set(tool "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_images.py")
     file(MAKE_DIRECTORY "${out}")
@@ -645,11 +647,14 @@ function(_dgx_assets_finish)
     if(fonts)
         list(APPEND lists --fonts "${fonts}")
     endif()
+    if(modules)
+        list(APPEND lists --modules "${modules}")
+    endif()
     idf_build_get_property(python PYTHON)
     add_custom_command(OUTPUT "${out}/dgx_assets.S" "${out}/dgx_assets.h"
         COMMAND ${python} "${tool}" assets "${out}" ${lists}
-        DEPENDS "${tool}" ${images_made} ${fonts_made}
-        COMMENT "DGX: the files of the pictures and the fonts embedded"
+        DEPENDS "${tool}" ${images_made} ${fonts_made} ${modules_made}
+        COMMENT "DGX: the files of the pictures, the fonts and the Tcl modules embedded"
         VERBATIM)
     add_custom_target(dgx_assets_made DEPENDS "${out}/dgx_assets.S" "${out}/dgx_assets.h")
     idf_component_get_property(lib ${DGX_FONTS_COMPONENT_NAME} COMPONENT_LIB)
@@ -661,7 +666,415 @@ function(_dgx_assets_finish)
     add_dependencies(${lib} dgx_assets_made)
 endfunction()
 
+# ---- DGX: the Tcl scripts a project needs, compiled with the firmware ----
+#
+#     dgx_tcl_need(lamp.tcl menu.tcl)                     # one module of both files, embedded as dgx_asset_lamp
+#     dgx_tcl_need(blink.tcl)                             # a library of procedures, dgx_asset_blink
+#     dgx_tcl_need(lamp.tcl LIBRARIES blink)              # a module that calls the procedures of the library blink
+#     dgx_tcl_need(guard.tcl CONSTANTS level1.tcmd)       # with the constants and the members of enums of level1.tcmd
+#     dgx_tcl_need(menu.tcl KEEP lsort pressed)           # the commands the files may call by a name made when they run
+#     dgx_tcl_need(console.tcl KEEP ALL)                  # every command, for scripts that come while the program runs
+#
+#     dgx_tcl_commands(adc.tcmd)                          # the commands in C of a file of descriptions, added by dgx_tcl_init()
+#     dgx_tcl_commands(gpio.tcmd INIT dgx_tcl_gpio_init)  # added by a function of the component, which sets up what they need
+#     dgx_tcl_commands(adc.tcmd MANUAL)                   # added by the program, dgx_tcl_add_commands() with a ctx of its own
+#
+# A need is declared in the CMakeLists of the program, a file of descriptions in that of the component whose functions
+# its commands call, both after idf_component_register(), with DGX_ENABLE_TCL on. Paths are resolved from the
+# CMakeLists that gives them.
+#
+# The files of a need are compiled together into one module, named by the first file, with the descriptions of every
+# dgx_tcl_commands() of the build: a call of a command in C is checked and laid out by its description. LIBRARIES
+# names needs whose modules the module calls the procedures of, in the order the program loads them (dgx_tclc -m).
+# CONSTANTS names files of descriptions of lines const and enum only, whose constants and members every file of the module
+# sees; they are read after those of the sets, which declare the enums. Each makes build/dgx_tcl/constants/<name>_tcl.h,
+# the same constants as macros of C, for the component that declares the need. An error in a script stops the build with its file and line. Every module is embedded by build/dgx_assets/dgx_assets.S
+# as dgx_asset_<name>, its length dgx_asset_<name>_size, declared in dgx_assets.h, as the pictures and the fonts are.
+# With DGX_TCL_RELEASE the modules leave out their tables of lines, an error naming places in the module instead, and
+# the build writes the tables beside each module, build/dgx_tcl/<name>.lines, for dgx_tclc -w to turn such an error
+# back into lines. The modules never keep the text of their scripts (dgx_tclc -g).
+#
+# From each file of descriptions the build makes <name>_tcl.h and <name>_tcl.c in build/dgx_tcl/<component>/, the
+# header of the functions of its commands and their table, compiled with the component that declares it. With needs,
+# the firmware keeps only the commands the modules of the build call: the table of a set holds only those, and the
+# commands of the core are those of a table made in the component of the first need, build/dgx_tcl/dgx_tcl_build.c,
+# so the linker leaves the functions of the others out. A command that a script names only when it runs ($cmd, a
+# callback or a script made at run time) is not known at build time: the build warns of such a call, and KEEP names
+# the commands it may reach, a command of the core or in C (a command with subcommands: all of them), or ALL; naming
+# the procedures it calls tells that it needs nothing more, and a name that is none of them stops the build. With
+# DGX_TCL_RELEASE a module keeps the names of only the procedures a name reaches while the scripts run: KEEP also
+# names those the program finds by their names, dgx_tcl_proc_find(); a library keeps all of its own. The
+# subcommands of a class of instances the modules call are kept as the commands are: KEEP names one as "label
+# configure", and a class whole by its name, label, which keeps the command label with all its subcommands too. A
+# module from elsewhere that calls a command left out is refused when it is loaded, with the name of the command. With
+# the compiler on the chip, DGX_TCL_COMPILER, the firmware keeps every command of the core, as a text compiled there
+# may call any of them; the commands in C a text that comes then may call are those kept, and KEEP names more.
+# dgx_tcl_init() adds every set of the table that has a command kept: by the function INIT names, dgx_tcl_status_t
+# function(dgx_tcl_t *tcl), called by every dgx_tcl_init() of the program, or else with no ctx; MANUAL leaves the set
+# to the program. Without needs every command is kept, and the program adds the sets itself.
+#
+# The compiler, dgx_tclc, is built from the sources of DGX into build/dgx_tcl/ by a C compiler of the computer (cc,
+# or the one CC names); a module is compiled again when one of its files, a file of descriptions or a library
+# changes, and a file made is written only when what it holds changes.
+
+function(_dgx_tcl_absolute out path)
+    get_filename_component(abs "${path}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_LIST_DIR}")
+    set(${out} "${abs}" PARENT_SCOPE)
+endfunction()
+
+# Scripts the program needs, compiled into one module: the files, then LIBRARIES, CONSTANTS and KEEP.
+function(dgx_tcl_need)
+    if(DGX_FONTS_TOO_OLD)
+        message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): the scripts compiled at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")
+    endif()
+    if(NOT CONFIG_DGX_ENABLE_TCL)
+        message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): the Tcl interpreter is off; turn on DGX_ENABLE_TCL in the menu of DGX")
+    endif()
+    if(NOT COMPONENT_LIB)
+        message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): declared before idf_component_register(); it comes after it")
+    endif()
+    set(files "")
+    set(libraries "")
+    set(constants "")
+    set(keep "")
+    set(keep_given FALSE)
+    set(into files)
+    foreach(word IN LISTS ARGN)
+        if(word STREQUAL "LIBRARIES")
+            set(into libraries)
+        elseif(word STREQUAL "CONSTANTS")
+            set(into constants)
+        elseif(word STREQUAL "KEEP")
+            set(into keep)
+            set(keep_given TRUE)
+        elseif(into STREQUAL "files" OR into STREQUAL "constants")
+            _dgx_tcl_absolute(abs "${word}")
+            if(NOT EXISTS "${abs}")
+                message(FATAL_ERROR "dgx_tcl_need: ${abs} does not exist")
+            endif()
+            list(APPEND ${into} "${abs}")
+        else()
+            list(APPEND ${into} "${word}")
+        endif()
+    endforeach()
+    if(NOT files)
+        message(FATAL_ERROR "dgx_tcl_need(): no file of a script")
+    endif()
+    if(keep_given AND NOT keep)
+        message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): KEEP without the commands the files may call by names made when they run")
+    endif()
+    list(GET files 0 first)
+    get_filename_component(name "${first}" NAME_WE)
+    if(NOT name MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "dgx_tcl_need: the module is named by its first file, ${first}, and dgx_asset_${name} is no name in C")
+    endif()
+    get_property(needs GLOBAL PROPERTY DGX_TCL_NEEDS)
+    if(name IN_LIST needs)
+        get_property(other GLOBAL PROPERTY DGX_TCL_NEED_${name}_FROM)
+        message(FATAL_ERROR "dgx_tcl_need: two modules named ${name}, of ${CMAKE_CURRENT_LIST_FILE} and of ${other}")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DGX_TCL_NEEDS "${name}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_FILES "${files}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIBRARIES "${libraries}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_CONSTANTS "${constants}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_KEEP "${keep}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_FROM "${CMAKE_CURRENT_LIST_FILE}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIB "${COMPONENT_LIB}")
+    # the table of the commands kept goes into the component of the first need
+    get_property(holder GLOBAL PROPERTY DGX_TCL_HOLDER)
+    if(NOT holder)
+        set_property(GLOBAL PROPERTY DGX_TCL_HOLDER "${COMPONENT_LIB}")
+    endif()
+endfunction()
+
+# A file of descriptions of commands in C of a component, made into its C files: then INIT function or MANUAL.
+function(dgx_tcl_commands path)
+    if(DGX_FONTS_TOO_OLD)
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): the commands made at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")
+    endif()
+    if(NOT CONFIG_DGX_ENABLE_TCL)
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): the Tcl interpreter is off; turn on DGX_ENABLE_TCL in the menu of DGX")
+    endif()
+    if(NOT COMPONENT_LIB)
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): declared before idf_component_register(); it comes after it")
+    endif()
+    cmake_parse_arguments(PARSE_ARGV 1 C "MANUAL" "INIT" "")
+    if(C_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): unknown words ${C_UNPARSED_ARGUMENTS}; expected INIT <function> or MANUAL")
+    endif()
+    if(C_MANUAL AND C_INIT)
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): INIT and MANUAL together; a set is added by its function or by the program")
+    endif()
+    if(DEFINED C_INIT AND NOT C_INIT MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): INIT takes the name of a function in C, not '${C_INIT}'")
+    endif()
+    _dgx_tcl_absolute(abs "${path}")
+    if(NOT EXISTS "${abs}")
+        message(FATAL_ERROR "dgx_tcl_commands: ${abs} does not exist")
+    endif()
+    get_property(all GLOBAL PROPERTY DGX_TCL_COMMANDS)
+    if(abs IN_LIST all)
+        message(FATAL_ERROR "dgx_tcl_commands: ${abs} declared twice")
+    endif()
+    get_filename_component(stem "${abs}" NAME_WE)
+    foreach(other IN LISTS all)
+        get_property(other_lib GLOBAL PROPERTY DGX_TCL_COMMANDS_${other}_LIB)
+        get_filename_component(other_stem "${other}" NAME_WE)
+        if(other_lib STREQUAL COMPONENT_LIB AND other_stem STREQUAL stem)
+            message(FATAL_ERROR "dgx_tcl_commands: ${abs} and ${other} would both make ${stem}_tcl.c in one component")
+        endif()
+    endforeach()
+    set_property(GLOBAL APPEND PROPERTY DGX_TCL_COMMANDS "${abs}")
+    set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_LIB "${COMPONENT_LIB}")
+    set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_COMPONENT "${COMPONENT_NAME}")
+    set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_INIT "${C_INIT}")
+    set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_MANUAL "${C_MANUAL}")
+endfunction()
+
+# The rules of the scripts and of the descriptions, created at the end of the configure step.
+function(_dgx_tcl_finish)
+    get_property(needs GLOBAL PROPERTY DGX_TCL_NEEDS)
+    get_property(described GLOBAL PROPERTY DGX_TCL_COMMANDS)
+    idf_component_get_property(dgx_lib ${DGX_FONTS_COMPONENT_NAME} COMPONENT_LIB)
+    set(dgx "${DGX_FONTS_COMPONENT_DIR}")
+    if(NOT needs)
+        # every command kept, and no set added by dgx_tcl_init(): src/tcl/dgx_tcl_build.h
+        if(CONFIG_DGX_ENABLE_TCL)
+            target_sources(${dgx_lib} PRIVATE "${dgx}/src/tcl/build_all.c")
+        endif()
+        if(NOT described)
+            return()
+        endif()
+    endif()
+    set(out "${CMAKE_BINARY_DIR}/dgx_tcl")
+    file(MAKE_DIRECTORY "${out}")
+
+    # the compiler, for the computer, from the sources of the interpreter but the queue of FreeRTOS and the commands gpio
+    idf_build_get_property(python PYTHON)
+    set(tclc "${out}/dgx_tclc${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+    set(builder "${dgx}/tools/dgx_tclc_build.py")
+    file(GLOB sources CONFIGURE_DEPENDS "${dgx}/src/tcl/*.c" "${dgx}/src/tcl/*.h")
+    add_custom_command(OUTPUT "${tclc}"
+        COMMAND ${python} "${builder}" "${dgx}" "${tclc}"
+        DEPENDS "${builder}" "${dgx}/tools/dgx_tclc.c" "${dgx}/include/dgx_tcl.h" ${sources}
+        COMMENT "DGX: the compiler of Tcl scripts, dgx_tclc, built for the computer"
+        VERBATIM)
+
+    # every file of descriptions, given to each module and to each made file
+    set(cargs "")
+    foreach(file IN LISTS described)
+        list(APPEND cargs -c "${file}")
+    endforeach()
+    # what the modules call, and the commands kept
+    set(used "")
+    set(kargs "")
+    set(modules "")
+    set(index "")
+    foreach(name IN LISTS needs)
+        get_property(keep GLOBAL PROPERTY DGX_TCL_NEED_${name}_KEEP)
+        foreach(k IN LISTS keep)
+            list(APPEND kargs -k "${k}")
+        endforeach()
+    endforeach()
+    # with the compiler on the chip a text that comes later may call any command of the core
+    if(CONFIG_DGX_TCL_COMPILER)
+        list(APPEND kargs -k CORE)
+    endif()
+    # the needs others name among their LIBRARIES, whose procedures keep their names for those to call
+    set(library_needs "")
+    foreach(name IN LISTS needs)
+        get_property(libraries GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIBRARIES)
+        list(APPEND library_needs ${libraries})
+    endforeach()
+    foreach(name IN LISTS needs)
+        get_property(files GLOBAL PROPERTY DGX_TCL_NEED_${name}_FILES)
+        get_property(libraries GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIBRARIES)
+        get_property(constants GLOBAL PROPERTY DGX_TCL_NEED_${name}_CONSTANTS)
+        get_property(keep GLOBAL PROPERTY DGX_TCL_NEED_${name}_KEEP)
+        get_property(from GLOBAL PROPERTY DGX_TCL_NEED_${name}_FROM)
+        set(margs "")
+        set(mdeps "")
+        foreach(library IN LISTS libraries)
+            if(NOT library IN_LIST needs)
+                message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): LIBRARIES ${library} is no need of the project; a library is a need of its own")
+            endif()
+            if(library STREQUAL name)
+                message(FATAL_ERROR "${from}: dgx_tcl_need(${name}) names itself among its LIBRARIES")
+            endif()
+            # a library compiled after the module that names it would make a loop of needs
+            set(seen "${name}")
+            set(next "${library}")
+            while(next)
+                list(POP_FRONT next n)
+                if(n IN_LIST seen)
+                    message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): the LIBRARIES of the needs go round to ${n}")
+                endif()
+                list(APPEND seen "${n}")
+                get_property(more GLOBAL PROPERTY DGX_TCL_NEED_${n}_LIBRARIES)
+                list(APPEND next ${more})
+            endwhile()
+            list(APPEND margs -m "${out}/${library}.dgxt")
+            list(APPEND mdeps "${out}/${library}.dgxt")
+        endforeach()
+        set(own "")
+        foreach(k IN LISTS keep)
+            list(APPEND own -k "${k}")
+        endforeach()
+        # every procedure keeps its name in a library, and where a text compiled on the chip may call it
+        if(name IN_LIST library_needs OR CONFIG_DGX_TCL_COMPILER)
+            list(APPEND own -L)
+        endif()
+        # the constants and the members of enums of the module, after the descriptions of the sets that declare the enums
+        foreach(file IN LISTS constants)
+            list(APPEND own -c "${file}")
+        endforeach()
+        # the scripts by their paths in the project, as the module keeps them for its errors, so that no path of the
+        # machine that built it goes into the flash; a script outside the project keeps its whole path
+        set(names "")
+        foreach(file IN LISTS files)
+            file(RELATIVE_PATH rel "${CMAKE_SOURCE_DIR}" "${file}")
+            if(rel MATCHES "^\\.\\./")
+                set(rel "${file}")
+            endif()
+            list(APPEND names "${rel}")
+        endforeach()
+        # a release build leaves the tables of lines out of the module, and writes them beside it for dgx_tclc -w
+        set(lines "")
+        set(lines_out "")
+        if(CONFIG_DGX_TCL_RELEASE)
+            set(lines -l "${out}/${name}.lines")
+            set(lines_out "${out}/${name}.lines")
+        endif()
+        add_custom_command(OUTPUT "${out}/${name}.dgxt" "${out}/${name}.used" ${lines_out}
+            COMMAND "${tclc}" ${cargs} ${margs} ${own} -u "${out}/${name}.used" ${lines} -o "${out}/${name}.dgxt" ${names}
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            DEPENDS "${tclc}" ${files} ${constants} ${described} ${mdeps}
+            COMMENT "DGX: the Tcl module ${name}"
+            VERBATIM)
+        list(APPEND used -u "${out}/${name}.used")
+        list(APPEND modules "${out}/${name}.dgxt" "${out}/${name}.used")
+        string(APPEND index "${name} ${name}.dgxt\n")
+    endforeach()
+    set(uses "")
+    foreach(name IN LISTS needs)
+        list(APPEND uses "${out}/${name}.used")
+    endforeach()
+
+    # the header of each file of constants, its constants and the members it gives as macros for the C of the
+    # component whose need names it, read after the descriptions and the files of constants before it in the need
+    set(cdir "${out}/constants")
+    foreach(name IN LISTS needs)
+        get_property(constants GLOBAL PROPERTY DGX_TCL_NEED_${name}_CONSTANTS)
+        get_property(lib GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIB)
+        get_property(from GLOBAL PROPERTY DGX_TCL_NEED_${name}_FROM)
+        set(before "")
+        set(before_files "")
+        foreach(file IN LISTS constants)
+            get_filename_component(stem "${file}" NAME_WE)
+            get_property(made_from GLOBAL PROPERTY DGX_TCL_CONSTANTS_${stem}_FILE)
+            if(NOT made_from)
+                foreach(other IN LISTS described)
+                    get_filename_component(other_stem "${other}" NAME_WE)
+                    if(other_stem STREQUAL stem)
+                        message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): CONSTANTS ${file} and the description ${other} would both make ${stem}_tcl.h")
+                    endif()
+                endforeach()
+                set_property(GLOBAL PROPERTY DGX_TCL_CONSTANTS_${stem}_FILE "${file}")
+                file(MAKE_DIRECTORY "${cdir}")
+                add_custom_command(OUTPUT "${cdir}/${stem}_tcl.h"
+                    COMMAND "${tclc}" -H "${file}" ${cargs} ${before} -o "${cdir}/${stem}_tcl"
+                    DEPENDS "${tclc}" ${described} ${before_files} "${file}"
+                    COMMENT "DGX: the constants in C of ${stem}.tcmd"
+                    VERBATIM)
+                add_custom_target(dgx_tcl_constants_${stem}_made DEPENDS "${cdir}/${stem}_tcl.h")
+            elseif(NOT made_from STREQUAL file)
+                message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): CONSTANTS ${file} and ${made_from} would both make ${stem}_tcl.h")
+            endif()
+            target_include_directories(${lib} PUBLIC "${cdir}")
+            add_dependencies(${lib} dgx_tcl_constants_${stem}_made)
+            list(APPEND before -c "${file}")
+            list(APPEND before_files "${file}")
+        endforeach()
+    endforeach()
+
+    # the C files of each file of descriptions, compiled with its component
+    set(made ${modules})
+    set(targs "")
+    foreach(file IN LISTS described)
+        get_property(lib GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_LIB)
+        get_property(component GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_COMPONENT)
+        get_property(init GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_INIT)
+        get_property(manual GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_MANUAL)
+        get_filename_component(stem "${file}" NAME_WE)
+        set(dir "${out}/${component}")
+        file(MAKE_DIRECTORY "${dir}")
+        set(others "")
+        foreach(other IN LISTS described)
+            if(NOT other STREQUAL file)
+                list(APPEND others -c "${other}")
+            endif()
+        endforeach()
+        add_custom_command(OUTPUT "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h"
+            COMMAND "${tclc}" -H "${file}" ${others} ${used} ${kargs} -o "${dir}/${stem}_tcl"
+            DEPENDS "${tclc}" ${described} ${uses}
+            COMMENT "DGX: the commands in C of ${stem}.tcmd"
+            VERBATIM)
+        add_custom_target(dgx_tcl_${component}_${stem}_made DEPENDS "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h")
+        set_source_files_properties("${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)
+        target_sources(${lib} PRIVATE "${dir}/${stem}_tcl.c")
+        target_include_directories(${lib} PUBLIC "${dir}")
+        add_dependencies(${lib} dgx_tcl_${component}_${stem}_made)
+        list(APPEND targs -c "${file}")
+        if(init)
+            list(APPEND targs -i "${init}")
+        elseif(manual)
+            list(APPEND targs -n)
+        endif()
+    endforeach()
+
+    if(needs)
+        # the commands kept, and the sets dgx_tcl_init() adds, in the component of the first need
+        get_property(holder GLOBAL PROPERTY DGX_TCL_HOLDER)
+        set(table "${out}/dgx_tcl_build.c")
+        add_custom_command(OUTPUT "${table}"
+            COMMAND "${tclc}" -T "${table}" ${targs} ${used} ${kargs}
+            DEPENDS "${tclc}" ${described} ${uses}
+            COMMENT "DGX: the commands of Tcl the modules call"
+            VERBATIM)
+        list(APPEND made "${table}")
+        set_source_files_properties("${table}" TARGET_DIRECTORY ${holder} PROPERTIES GENERATED TRUE
+            INCLUDE_DIRECTORIES "${dgx}/src/tcl;${dgx}/include")
+        target_sources(${holder} PRIVATE "${table}")
+        # the table is linked whatever the order of the libraries: DGX takes it, and nothing of the component names it
+        idf_build_get_property(target IDF_TARGET)
+        if(target STREQUAL "linux" AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+            target_link_libraries(${holder} INTERFACE "-Wl,-u,_dgxt_build")
+        else()
+            target_link_libraries(${holder} INTERFACE "-u dgxt_build")
+        endif()
+        # the modules, embedded as dgx_asset_<name> by the rule of _dgx_assets_finish
+        set(list "${out}/dgx_tcl-files.txt")
+        set(old "")
+        if(EXISTS "${list}")
+            file(READ "${list}" old)
+        endif()
+        if(NOT old STREQUAL index)
+            file(WRITE "${list}" "${index}")
+        endif()
+        set_property(GLOBAL PROPERTY DGX_ASSETS_MODULES "${list}")
+        set_property(GLOBAL PROPERTY DGX_ASSETS_MODULES_MADE ${modules})
+    endif()
+    if(needs)
+        add_custom_target(dgx_tcl_made DEPENDS ${made})
+        add_dependencies(${holder} dgx_tcl_made)
+    endif()
+    list(LENGTH needs count)
+    list(LENGTH described ndescribed)
+    message(STATUS "DGX Tcl: ${count} module(s) and ${ndescribed} file(s) of descriptions, made into ${out}")
+endfunction()
+
 if(NOT DGX_FONTS_TOO_OLD)
+    cmake_language(DEFER CALL _dgx_tcl_finish)
     cmake_language(DEFER CALL _dgx_images_finish)
     cmake_language(DEFER CALL _dgx_assets_finish)
 endif()

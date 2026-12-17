@@ -1,0 +1,7 @@
+# Constants and the members of the enum level of cmds.tcmd, as the description of a module of a program gives them:
+# every case compiled with both sees them.
+const TICK_MS 12
+const HZ [expr {1000.0 / $TICK_MS}]
+const LABEL "a b"
+const PINS {1 2 3}
+enum level {LOW 0} {HIGH 1} {OFF -1}

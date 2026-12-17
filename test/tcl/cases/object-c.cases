@@ -1,0 +1,173 @@
+### object-c-new [dgx]: new makes an object of a class in C by its constructor, the object a command whose methods are those of the class
+set m [meter new -unit kg -scale 2]
+$m add 3
+$m add 4
+list [$m read] [$m unit] [$m unit -upper] [string match meter#* $m]
+>>> 14 kg KG 1
+### object-c-new-name-taken [dgx]: new passes over a number whose name a procedure has, as create would refuse the name
+proc meter#1 {args} {return proc}
+set m [meter new]
+$m add 2
+list $m [$m read] [meter#1]
+>>> meter#2 2 proc
+### object-c-create [dgx]: create names the object, which a call by the name lays out by the description of its method
+meter create weigher -unit g
+weigher add 5
+list [weigher read] [weigher unit] [meters]
+>>> 5 g {1 0}
+### object-c-before [dgx]: a procedure before the create of an object calls it, and gives it to a word of the type of its class
+proc show {} {w add 2; reading w}
+meter create w -unit g
+show
+>>> 2
+### object-c-defaults [dgx]: the options of the constructor left out take their values
+meter create m
+m add 2
+list [m read] [m unit]
+>>> 2 {}
+### object-c-option-order [dgx]: the options of new and create in any order, after -options, and from {*}
+set a [meter new -scale 2 -unit kg]
+set b [meter new -options -scale 3 -unit g]
+set c [meter new -options -unit t]
+meter create d -scale 4 -unit lb
+set o {-unit oz -scale 5}
+set e [meter new -scale 6 {*}$o]
+foreach m [list $a $b $c d $e] {$m add 1; lappend r [$m read] [$m unit]}
+set r
+>>> 2 kg 3 g 1 t 4 lb 5 oz
+### object-c-option-order-eval [dgx]: and in texts compiled while the scripts run
+eval {set a [meter new -scale 2 -unit kg]}
+set b [eval {meter new -options -scale 3 -unit g}]
+list [$a add 1] [$a unit] [$b add 1] [$b unit]
+>>> 2 kg 3 g
+### object-c-option-order-long [dgx]: in calls of more words than an instruction counts
+set a [meter new -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -unit kg -scale 2]
+set b [meter new -options -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -scale 3 -unit g]
+meter create c -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -scale 5 -unit x -unit lb
+set w [c weigh -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 -plus 1 2 -times 3]
+foreach m [list $a $b c] {$m add 1; lappend r [$m read] [$m unit]}
+lappend r $w [[eval {meter new -unit q -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 -scale 7 }] unit]
+>>> 2 kg 3 g 5 lb 31 q
+### object-c-method-options [dgx]: the options of a method in any order, before and after its words in their places, and after -options
+meter create m -scale 2
+set n m
+list [m weigh 3 -plus 1 -times 2] [m weigh -plus 1 3] [m weigh -times 2 -plus 1 3] [$n weigh -plus 1 -times 2 3] \
+    [m weigh 3 -options -plus 1 -times 2] [$n weigh 3 -options -times 2 -plus 1]
+>>> 13 7 13 13 13 13
+### object-c-word [dgx]: a word of the type of the class takes the object by its name, or by its reference
+meter create a
+set b [meter new -scale 3]
+a add 1
+$b add 1
+set n a
+list [reading a] [reading $b] [reading $n]
+>>> 1 3 1
+### object-c-destroy [dgx]: destroy lets the object go by its type, and the name calls nothing then
+meter create a
+set b [meter new]
+set r [meters]
+a destroy
+$b destroy
+list $r [meters] [catch {a read} m] $m [catch {$b read} m] $m
+>>> {2 0} {2 2} 1 {invalid command name "a"} 1 {invalid command name "meter#1"}
+### object-c-constructor-fails [dgx]: a constructor that fails makes no object, and the name stays free
+set r [list [catch {meter create a -scale 0} m] $m [catch {a read} m] $m]
+meter create a -scale 1
+lappend r [meters]
+>>> 1 {a meter of scale 0 counts nothing} 1 {invalid command name "a"} {1 0}
+### object-c-unknown-method [dgx]: a method the class has not, by its whole name, as TclOO takes it
+meter create a
+set p a
+list [catch {$p rea} m] $m [catch {$p bogus} m] $m
+>>> 1 {unknown method "rea": must be add, destroy, read, unit or weigh} 1 {unknown method "bogus": must be add, destroy, read, unit or weigh}
+### object-c-unknown-method-build [dgx]: when the build sees it
+meter create a
+a rea
+!!c 2: unknown method "rea": must be add, destroy, read, unit or weigh
+### object-c-wrong-args [dgx]: the words of a method checked by its description, named by the object
+meter create a
+set p a
+list [catch {$p add} m] $m [catch {$p add 1 2} m] $m
+>>> 1 {wrong # args: should be "a add count"} 1 {wrong # args: should be "a add count"}
+### object-c-wrong-args-build [dgx]: when the build sees it
+meter create a
+a add
+!!c 2: wrong # args: should be "a add count"
+### object-c-option-build [dgx]: an option the constructor has not, when the build sees it
+meter create a -unti kg
+!!c 1: bad option "-unti": must be -unit or -scale
+### object-c-constructor-wrong-args [dgx]: the words of the constructor checked when the call runs
+set c meter
+list [catch {$c new -unit} m] $m [catch {$c create} m] $m [catch {$c create x y} m] $m
+>>> 1 {value for "-unit" missing} 1 {wrong # args: should be "meter create objectName ?arg ...?"} 1 {wrong # args: should be "meter create name ?-unit value? ?-scale value?"}
+### object-c-class-by-name [dgx]: a class in C named when the script runs
+set c meter
+set a [$c new -scale 2]
+$c create b -scale 3
+set q b
+$a add 1
+$q add 1
+list [$a read] [$q read]
+>>> 2 3
+### object-c-class-subcommand [dgx]: a class in C has new and create
+set c meter
+list [catch {$c} m] $m [catch {$c make} m] $m
+>>> 1 {wrong # args: should be "meter method ?arg ...?"} 1 {unknown method "make": must be create or new}
+### object-c-create-taken [dgx]: create of a name taken, as TclOO says it
+meter create a
+set n a
+set s set
+set d a.b
+set k meter
+list [catch {meter create $n} m] $m [catch {meter create $s} m] $m [catch {meter create $d} m] $m [catch {meter create $k} m] $m
+>>> 1 {can't create object "a": command already exists with that name} 1 {can't create object "set": command already exists with that name} 1 {can't create object "a.b": an object is named by letters, digits and _} 1 {can't create object "meter": command already exists with that name}
+### object-c-destroy-args [dgx]: destroy takes no words
+meter create a
+a destroy 1
+!!c 2: wrong # args: should be "a destroy"
+### object-c-two-kinds [dgx]: a name made an object of a class in C and of a class of the module
+oo::class create k
+meter create o
+proc p {} {k create o}
+!!c 3: "o" is made a k here, and a meter at object-c-two-kinds:2
+### object-c-and-module [dgx]: objects of a class in C and of a class of the module together, the one held by the other
+oo::class create holder {
+    variable m
+    constructor {} {set m [meter new -scale 10]}
+    destructor {$m destroy}
+    method add {n} {$m add $n}
+}
+set h [holder new]
+$h add 1
+$h add 2
+set r [list [$h add 0] [meters]]
+$h destroy
+lappend r [meters]
+>>> 30 {1 0} {1 1}
+### object-c-tcl-word [dgx]: a word of the type of a class in C takes no object of a class of the module
+oo::class create k
+k create o
+set n o
+list [catch {reading $n} m] $m
+>>> 1 {expected reference to meter but "o" refers to object}
+### object-c-callback [dgx]: an object of a class in C names a callback, its method checked
+meter create a
+after 0 {a ad 1}
+!!c 2: unknown method "ad": must be add, destroy, read, unit or weigh
+### object-c-after [dgx]: a script of after calls it
+meter create a
+after 0 {a add 2}
+after 0 {puts [a read]}
+list
+---
+2
+### object-c-proc-name [dgx]: a procedure has no name of an object of a class in C
+meter create a
+proc a {} {}
+!!c 2: "a" is an object and cannot be redefined as a procedure
+### object-c-class-proc [dgx]: nor the name of a class of objects in C
+proc meter {} {}
+!!c 1: "meter" is a class and cannot be redefined as a procedure
+### object-c-create-taken-build [dgx]: one written as it is, when the build sees it
+meter create meter
+!!c 1: can't create object "meter": command already exists with that name

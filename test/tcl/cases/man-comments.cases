@@ -1,0 +1,179 @@
+### man-comments-1: comments manual page
+# comment
+### man-comments-2: comments manual page
+# comment
+### man-comments-3: comments manual page
+set x 1
+>>> 1
+### man-comments-4: comments manual page
+set x 1 ;# comment
+>>> 1
+### man-comments-5: comments manual page
+set x 1; # comment
+>>> 1
+### man-comments-6: comments manual page
+set x 1;# comment
+>>> 1
+### man-comments-9: comments manual page
+set x 1;#comment
+>>> 1
+### man-comments-10: comments manual page
+set x 1 ; #comment
+>>> 1
+### man-comments-11: comments manual page
+ # comment
+### man-comments-12: comments manual page
+	# comment
+### man-comments-13: comments manual page
+   set x 1
+>>> 1
+### man-comments-14: comments manual page
+# comment \
+### man-comments-16: comments manual page
+# comment \
+### man-comments-18: comments manual page
+set x 1
+>>> 1
+### man-comments-19: comments manual page
+# comment \\
+### man-comments-20: comments manual page
+set x 1
+>>> 1
+### man-comments-21: comments manual page
+#
+### man-comments-22: comments manual page
+#
+### man-comments-23: comments manual page
+set x 1
+>>> 1
+### man-comments-24: comments manual page
+set x 1
+>>> 1
+### man-comments-25: comments manual page
+# set x 2
+### man-comments-26: comments manual page
+set x
+!!! can't read "x": no such variable
+### man-comments-27: comments manual page
+set x 1; # set x 2
+>>> 1
+### man-comments-28: comments manual page
+set x
+!!! can't read "x": no such variable
+### man-comments-29: comments manual page
+#set x 1
+### man-comments-30: comments manual page
+#;set x 1
+### man-comments-31: comments manual page
+set x 1;#;set x 2
+>>> 1
+### man-comments-32: comments manual page
+set x
+!!! can't read "x": no such variable
+### man-comments-33: comments manual page
+set x 1;# }
+>>> 1
+### man-comments-34: comments manual page
+set x
+!!! can't read "x": no such variable
+### man-comments-35: comments manual page
+set x 1;# {
+>>> 1
+### man-comments-36: comments manual page
+set x
+!!! can't read "x": no such variable
+### man-comments-37: comments manual page
+{set} x 1
+>>> 1
+### man-comments-38: comments manual page
+{set} x
+!!! can't read "x": no such variable
+### man-comments-40: comments manual page
+set {x} 1
+>>> 1
+### man-comments-42: comments manual page
+set "x" 1
+>>> 1
+### man-comments-43: comments manual page
+"set" x 1
+>>> 1
+### man-comments-45: comments manual page
+set x {a # b}; set x
+>>> a # b
+### man-comments-46: comments manual page
+set x "a # b"; set x
+>>> a # b
+### man-comments-47: comments manual page
+set x a#b; set x
+>>> a#b
+### man-comments-49: comments manual page
+set x a;#b
+>>> a
+### man-comments-50: comments manual page
+set x #; set x
+>>> #
+### man-comments-51: comments manual page
+set x {#}; set x
+>>> #
+### man-comments-52: comments manual page
+set x "#"; set x
+>>> #
+### man-comments-53: comments manual page
+set x ##; set x
+>>> ##
+### man-comments-65: comments manual page
+expr {1 + 1} ;# comment
+>>> 2
+### man-comments-68: comments manual page
+expr {1 + 1}; # comment
+>>> 2
+### man-comments-69: comments manual page
+if {1} {set x a} ;# comment
+>>> a
+### man-comments-74: comments manual page
+set x a}
+>>> a}
+### man-comments-76: comments manual page
+set x a}
+>>> a}
+### man-comments-78: comments manual page
+# comment
+### man-comments-79: comments manual page
+set x a
+>>> a
+### man-comments-82: comments manual page
+    # comment
+### man-comments-83: comments manual page
+    set x a
+>>> a
+### man-comments-86: comments manual page
+    # comment }
+### man-comments-87: comments manual page
+    set x a
+>>> a
+### man-comments-90: comments manual page
+    # comment {
+### man-comments-91: comments manual page
+    set x a
+>>> a
+### man-comments-94: comments manual page
+    set x a ;# comment }
+>>> a
+### man-comments-97: comments manual page
+    set x a ;# comment {
+>>> a
+### man-comments-100: comments manual page
+    set x "a }"
+>>> a }
+### man-comments-103: comments manual page
+    set x "a {"
+>>> a {
+### man-comments-106: comments manual page
+    set x {a }
+>>> a 
+### man-comments-109: comments manual page
+    set x a\}
+>>> a}
+### man-comments-112: comments manual page
+    set x a\{
+>>> a{

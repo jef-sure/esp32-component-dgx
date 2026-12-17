@@ -1,0 +1,22 @@
+# Tcl scripts
+
+[Русская версия](tcl-ru.md)
+
+DGX includes an interpreter for a subset of Tcl 8.6, enabled by the option
+`DGX_ENABLE_TCL`. Scripts are compiled to bytecode when the firmware is
+built and run from flash. The interpreter works in a task of the program,
+and a script that pauses pauses only itself.
+
+- [Getting started](tcl-start-en.md): Tcl on the computer, a console on
+  the board, a first firmware and what its C part does, a command of your
+  own written in C.
+- [Tcl basics](tcl-basics-en.md): the language lesson by lesson.
+- [Tcl reference](tcl-reference-en.md): every command and rule of the
+  language, the differences from Tcl 8.6, the errors found at build time.
+- [C API](tcl-c-api-en.md): the interpreter, modules, running scripts,
+  light contexts, commands and classes written in C, the tools on the
+  computer.
+
+The examples: [tcl_host](../examples/tcl_host) on the computer;
+[tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw) and
+[tcl_console](../examples/tcl_console) on the CYD.

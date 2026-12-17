@@ -1,0 +1,48 @@
+# The commands in C of test_tcl_pcall.c: those of the things of a made-up game whose
+# procedures the game calls from C to their ends, and of the actors it steps through.
+prefix pc_
+
+# the image the owner shows
+command image
+
+# whether key k of the owner was pressed afresh
+command key {k int}
+
+# the owner takes key k, which is no longer fresh
+command use {k int}
+
+# the owner, an actor, starts a move: the game runs its first step at once
+command send {what int}
+
+# how alert the owner, a guard, is
+command alert
+
+# a field of the owner, a thing found
+command its {field int}
+
+# the things around the owner that a procedure of the game, called for each of them, picks: how many
+command sense {pick proc}
+
+# calls a procedure from C with one integer word: its result, or -1 when it gave no number
+command pcall {target proc} {a int}
+
+# a step of an actor: the image it shows, and how long the step lasts, which pauses its light context
+command frame {image int} {ms int}
+
+# asks to be called again later, which a procedure called from C does not do
+command later
+
+# goes on in another procedure
+command goto {target proc}
+
+# runs a body once; when it is cancelled, calls the procedure the game set from C
+command run {body body}
+
+# ends the interpreter, which a command may not do
+command quit
+
+# the number of the owner, -1 for none
+command who
+
+# keeps the record the working context that runs the command names, for the game to look at
+command record

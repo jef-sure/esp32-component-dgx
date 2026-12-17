@@ -1,0 +1,205 @@
+### cmp-numbers: < > <= >= compare numbers: integers, floats, and texts that read as numbers
+list [expr {1 < 2}] [expr {2 > 1.5}] [expr {1.5 <= 1.5}] [expr {-3 >= -2}] [expr {"10" < "9"}] [expr {" 5 " < 6}] [expr {0x10 > 15}] [expr {1e1 >= 10}]
+>>> 1 1 1 0 0 1 1 1
+### cmp-numbers-vars: and the same from variables
+set a 10
+set b 9
+set c " 5 "
+list [expr {$a < $b}] [expr {$a > $b}] [expr {$c <= 5}] [expr {$c >= 5.5}]
+>>> 0 1 1 0
+### cmp-equal-strings: == and != still compare strings when either operand is no number
+set a abc
+list [expr {$a == "abc"}] [expr {$a != 1}] [expr {"" == ""}] [expr {"" == 0}] [expr {NaN == NaN}] [expr {NaN != NaN}]
+>>> 1 1 1 0 0 1
+### cmp-string-error [dgx]: a string that is no number is the error of the operator
+set a abc
+set r {}
+lappend r [catch {expr {$a < 1}} m] $m
+lappend r [catch {expr {$a > 1}} m] $m
+lappend r [catch {expr {$a <= 1}} m] $m
+lappend r [catch {expr {$a >= 1}} m] $m
+join $r \n
+>>> 1
+>>> can't use non-numeric string as operand of "<"
+>>> 1
+>>> can't use non-numeric string as operand of ">"
+>>> 1
+>>> can't use non-numeric string as operand of "<="
+>>> 1
+>>> can't use non-numeric string as operand of ">="
+### cmp-string-right [dgx]: on the right as well
+set a abc
+list [catch {expr {1 < $a}} m] $m
+>>> 1 {can't use non-numeric string as operand of "<"}
+### cmp-string-code [dgx]: the -errorcode is that of the same error of +
+set a abc
+catch {expr {$a < 1}} m o
+catch {expr {$a + 1}} m2 o2
+list $m [dict get $o -errorcode] $m2 [dict get $o2 -errorcode]
+>>> {can't use non-numeric string as operand of "<"} {ARITH DOMAIN {non-numeric string}} {can't use non-numeric string as operand of "+"} {ARITH DOMAIN {non-numeric string}}
+### cmp-empty [dgx]: an empty string is the error of the empty string
+set e {}
+catch {expr {$e >= 1}} m o
+catch {expr {$e + 1}} m2 o2
+list $m [dict get $o -errorcode] $m2 [dict get $o2 -errorcode]
+>>> {can't use empty string as operand of ">="} {ARITH DOMAIN {empty string}} {can't use empty string as operand of "+"} {ARITH DOMAIN {empty string}}
+### cmp-nan [dgx]: NaN is the error of NaN in arithmetic
+set n NaN
+catch {expr {$n < 1}} m o
+catch {expr {$n + 1}} m2 o2
+list $m [dict get $o -errorcode] $m2 [dict get $o2 -errorcode]
+>>> {can't use non-numeric floating-point value as operand of "<"} {ARITH DOMAIN {non-numeric floating-point value}} {can't use non-numeric floating-point value as operand of "+"} {ARITH DOMAIN {non-numeric floating-point value}}
+### cmp-nan-right [dgx]: on the right too, and against NaN
+set n NaN
+list [catch {expr {1 > $n}} m] $m [catch {expr {$n <= $n}} m] $m
+>>> 1 {can't use non-numeric floating-point value as operand of ">"} 1 {can't use non-numeric floating-point value as operand of "<="}
+### cmp-overflow [dgx]: an integer wider than 32 bits is an integer overflow, as everywhere
+set w 99999999999
+catch {expr {$w < 1}} m o
+catch {expr {$w + 1}} m2 o2
+list $m [dict get $o -errorcode] $m2 [dict get $o2 -errorcode]
+>>> {integer overflow} {ARITH IOVERFLOW {integer overflow}} {integer overflow} {ARITH IOVERFLOW {integer overflow}}
+### cmp-first-operand [dgx]: of two operands that are no numbers, the left one is reported
+set a abc
+set e {}
+list [catch {expr {$a < $e}} m] $m [catch {expr {$e < $a}} m] $m
+>>> 1 {can't use non-numeric string as operand of "<"} 1 {can't use empty string as operand of "<"}
+### cmp-jumps [dgx]: every form of a comparison that jumps refuses a string, naming the operator written
+proc f {a b} {
+    set r {}
+    lappend r [catch {if {$a < $b} {}} m] $m
+    lappend r [catch {if {$a <= 5} {}} m] $m
+    lappend r [catch {if {5 < $a} {}} m] $m
+    lappend r [catch {if {[set a] > 5} {}} m] $m
+    lappend r [catch {if {5 >= [set a]} {}} m] $m
+    lappend r [catch {if {[set a] >= [set b]} {}} m] $m
+    lappend r [catch {while {$a > 0} {break}} m] $m
+    lappend r [catch {expr {$b > 2 || $a < 2}} m] $m
+    return $r
+}
+join [f abc 1] \n
+>>> 1
+>>> can't use non-numeric string as operand of "<"
+>>> 1
+>>> can't use non-numeric string as operand of "<="
+>>> 1
+>>> can't use non-numeric string as operand of "<"
+>>> 1
+>>> can't use non-numeric string as operand of ">"
+>>> 1
+>>> can't use non-numeric string as operand of ">="
+>>> 1
+>>> can't use non-numeric string as operand of ">="
+>>> 1
+>>> can't use non-numeric string as operand of ">"
+>>> 1
+>>> can't use non-numeric string as operand of "<"
+### cmp-jumps-global [dgx]: and at the global level
+set a {}
+set r {}
+lappend r [catch {if {$a < 1} {}} m] $m
+lappend r [catch {if {1 > $a} {}} m] $m
+>>> 1 {can't use empty string as operand of "<"} 1 {can't use empty string as operand of ">"}
+### cmp-jumps-numbers: the same jumps go on with numbers of every kind
+proc f {a b} {
+    set r {}
+    if {$a < $b} {lappend r lt}
+    if {$a <= 5} {lappend r le5}
+    if {5 < $a} {lappend r gt5}
+    if {[set a] > 5} {lappend r gt5}
+    if {5 >= [set a]} {lappend r le5}
+    if {[set a] >= [set b]} {lappend r ge}
+    return $r
+}
+list [f 1 2] [f 7.5 7] [f 0x10 1e2] [f " 3 " 3]
+>>> {lt le5 le5} {gt5 gt5 ge} {lt gt5 gt5} {le5 le5 ge}
+### cmp-literal [dgx]: a literal operand that is no number does not compile
+expr {"abc" < 1}
+!!c 1: can't use non-numeric string as operand of "<"
+### cmp-literal-right [dgx]: on the right, in braces
+set x 1
+expr {$x >= {abc}}
+!!c 2: can't use non-numeric string as operand of ">="
+### cmp-literal-empty [dgx]: an empty literal
+expr {1 > ""}
+!!c 1: can't use empty string as operand of ">"
+### cmp-literal-boolean [dgx]: a boolean word is no number
+if {true <= 1} {}
+!!c 1: can't use non-numeric string as operand of "<="
+### cmp-literal-nan [dgx]: NaN written as a number
+expr {NaN < 1}
+!!c 1: can't use non-numeric floating-point value as operand of "<"
+### cmp-literal-overflow [dgx]: an integer wider than 32 bits in quotes
+expr {"99999999999" < 1}
+!!c 1: integer overflow
+### cmp-literal-never-run [dgx]: found when compiling, even where the script never goes
+proc f {} {
+    if {0} {
+        return [expr {1 < "x"}]
+    }
+}
+!!c 3: can't use non-numeric string as operand of "<"
+### cmp-literal-number: a literal that reads as a number compiles and compares as one
+list [expr {"10" < 9}] [expr {{0x10} > 15}] [expr {" 2 " <= 2}]
+>>> 0 1 1
+### cmp-str-order [dgx]: lt gt le ge order strings
+list [expr {"a" lt "b"}] [expr {"b" gt "a"}] [expr {"a" le "a"}] [expr {"a" ge "b"}] [expr {"" lt "a"}] [expr {"" ge ""}] [expr {"ab" lt "abc"}]
+>>> 1 1 1 0 1 1 1
+### cmp-str-numbers [dgx]: numbers too are ordered as strings
+list [expr {"10" lt "9"}] [expr {10 gt 9}] [expr {1.0 le 1}] [expr {0x10 ge 16}] [expr {"1e3" lt "1000"}] [expr {-1 lt 0}]
+>>> 1 0 0 0 0 1
+### cmp-str-vars [dgx]: of values in variables: numbers, lists, strings
+set n 10
+set l {a b}
+set s abc
+list [expr {$n lt 9}] [expr {$l lt "a c"}] [expr {$s ge "abc"}] [expr {$s gt $n}]
+>>> 1 1 1 1
+### cmp-str-utf8 [dgx]: by characters, as string compare orders them
+list [expr {"é" gt "z"}] [string compare é z] [expr {"я" gt "а"}] [expr {"Привет" lt "привет"}] [expr {"\U0001F600" gt "￿"}] [expr {"ÿ" lt "Ā"}]
+>>> 1 1 1 1 1 1
+### cmp-str-precedence [dgx]: lt gt le ge bind as < and > do: tighter than ==, looser than +
+list [expr {"a" lt "b" == 1}] [expr {1 + 1 lt 3}] [expr {"b" lt "c" ? "yes" : "no"}] [expr {"x" eq "y" lt "z"}]
+>>> 1 1 yes 0
+### cmp-str-written-together [dgx]: written against their operands, as eq is
+list [expr {"a"lt"b"}] [expr {1lt2}] [expr {{b}ge{a}}]
+>>> 1 1 1
+### cmp-str-conditions [dgx]: in conditions and in procedures
+proc first {list} {
+    set m [lindex $list 0]
+    foreach s $list {
+        if {$s lt $m} {set m $s}
+    }
+    return $m
+}
+set i 0
+set w b
+while {$w le "d"} {
+    incr i
+    set w [format %c [expr {[scan $w %c] + 1}]]
+}
+list [first {pear apple fig}] $i
+>>> apple 3
+### cmp-eq-strings: eq and ne of the same text of the module, of different texts, of texts made when it runs, numbers and lists
+proc f {a b} { list [expr {$a eq $b}] [expr {$a ne $b}] }
+set x tick
+list [f tick tick] [f tick tock] [f $x tick] [f $x [string cat ti ck]] [f [string cat ti ck] tick] [f 1 1.0] [f 1 [expr {0 + 1}]] [f 01 1] [f {} {}] [f {a b} [list a b]] [f tick Tick]
+>>> {1 0} {0 1} {1 0} {1 0} {1 0} {0 1} {1 0} {0 1} {1 0} {1 0} {0 1}
+### cmp-eq-conditions: eq and ne of strings of the module in conditions, on either side, in a procedure and at the global level
+proc f {at} {
+    set r {}
+    if {$at eq "tick"} { lappend r T }
+    if {"tock" eq $at} { lappend r O }
+    if {$at ne "tick"} { lappend r N }
+    while {$at ne "again"} { set at again; lappend r W }
+    return $r
+}
+set g tock
+list [f tick] [f tock] [f again] [expr {$g eq "tock"}] [expr {$g ne "tock"}] [expr {$g eq {tick}}]
+>>> {T W} {O N W} N 1 0 0
+### cmp-eq-modules: a string of a module before compares by its text
+set ::w tick
+set ::l {tick tock}
+===
+proc f {a} { list [expr {$a eq "tick"}] [expr {$a ne "tick"}] }
+list [f $::w] [f [lindex $::l 1]] [expr {"tick" eq $::w}] [expr {[lindex $::l 0] eq $::w}]
+>>> {1 0} {0 1} 1 1

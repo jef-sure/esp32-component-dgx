@@ -1,0 +1,1418 @@
+### uplevel-caller: the script runs in the variables of the caller
+proc up1 {} { uplevel 1 {incr x} }
+proc f {} { set x 10; up1; up1; set x }
+f
+>>> 12
+### uplevel-default-level: without a level it is the caller's
+proc up1 {} { uplevel {incr x 5} }
+proc f {} { set x 1; up1; set x }
+f
+>>> 6
+### uplevel-result: its result is that of the script
+proc twice {} { uplevel 1 {expr {$a * 2}} }
+proc f {} { set a 21; twice }
+f
+>>> 42
+### uplevel-new-variable: a variable the script makes is one of the caller
+proc mk {} { uplevel 1 {set fresh 7} }
+proc f {} { mk; list [info exists fresh] $fresh [info locals] }
+f
+>>> 1 7 fresh
+### uplevel-unset: and one it unsets is gone there
+proc un {} { uplevel 1 {unset x} }
+proc f {} { set x 1; un; info exists x }
+f
+>>> 0
+### uplevel-own-variables: the variables of the procedure that calls uplevel are not those of the script
+proc g {} { set x mine; uplevel 1 {set x theirs}; set x }
+proc f {} { set x 0; list [g] $x }
+f
+>>> mine theirs
+### uplevel-level-0: level 0 is the procedure itself
+proc f {} { set q 1; uplevel 0 {incr q 4}; set q }
+f
+>>> 5
+### uplevel-hash-0: #0 is the global level
+proc f {} { set gv local; uplevel #0 {set gv 11}; uplevel #0 {incr gv}; set gv }
+list [f] $gv
+>>> local 12
+### uplevel-hash-1: #1 is the first procedure called
+proc a {} { set acc a; b; set acc }
+proc b {} { set acc b; c }
+proc c {} { uplevel #1 {lappend acc first} }
+a
+>>> a first
+### uplevel-level-2: two levels up
+proc a {} { set acc a; b; set acc }
+proc b {} { set acc b; c; set acc }
+proc c {} { uplevel 2 {lappend acc two} }
+a
+>>> a two
+### uplevel-level-forms: a level in the other ways Tcl writes an integer
+proc a {} { set n 0; b; set n }
+proc b {} { uplevel 0x1 {incr n}; uplevel " 1" {incr n}; uplevel +1 {incr n}; uplevel #+1 {incr n}; uplevel "1 " {incr n}; uplevel #-0 {set g 1} }
+list [a] $g
+>>> 5 1
+### uplevel-level-value: a level that is a number made when it runs
+proc a {} { set n 0; b; set n }
+proc b {} { set one [expr {2 - 1}]; uplevel $one {incr n}; uplevel [expr {0 + 1}] {incr n} }
+a
+>>> 2
+### uplevel-info-level: info level in the script is the level it runs at
+proc il {} { uplevel 1 {info level} }
+proc one {} { il }
+proc two {} { one }
+list [il] [one] [two]
+>>> 0 1 2
+### uplevel-info-level-0: and the words there are those of the call of that level
+proc il0 {args} { uplevel 1 {info level 0} }
+proc f {p q} { il0 x y }
+f 1 2
+>>> f 1 2
+### uplevel-called-level: a procedure the script calls is one level above its level
+proc lv {} { info level }
+proc deep {} { uplevel #0 {lv} }
+proc deeper {} { deep }
+list [deep] [deeper]
+>>> 1 1
+### uplevel-called-words: and info level there tells the words the script gave it
+proc who {args} { info level 0 }
+proc callwho {} { uplevel 1 {who a b} }
+proc f {} { callwho }
+f
+>>> who a b
+### uplevel-upvar-inside: upvar in the script counts from its level
+proc upv {} { uplevel 1 {upvar 1 v w; set w changed} }
+proc mid {} { upv; info exists w }
+proc top {} { set v orig; list [mid] $v }
+top
+>>> 1 changed
+### uplevel-upvar-called: upvar in a procedure the script calls reaches the level of the script
+proc setv {name val} { upvar 1 $name v; set v $val }
+proc viaup {} { uplevel 1 {setv k 9} }
+proc f {} { viaup; set k }
+f
+>>> 9
+### uplevel-nested: an uplevel in the script counts from its level too
+proc n3 {} { uplevel 1 {uplevel 1 {set nn deep}} }
+proc n2 {} { n3; info exists nn }
+proc n1 {} { list [n2] $nn }
+n1
+>>> 0 deep
+### uplevel-nested-forms: #0 and 0 in the script of an uplevel
+proc n4 {} { uplevel 1 {uplevel #0 {set ng 1}; uplevel 0 {set here 2}} }
+proc n5 {} { n4; set here }
+list [n5] $ng
+>>> 2 1
+### uplevel-global-variables: global in the script links a variable of the level
+proc gl {} { uplevel 1 {global shared; set shared 5} }
+proc f {} { gl; info exists shared }
+list [f] $shared
+>>> 1 5
+### uplevel-info-exists: info exists and the names of the level
+proc ex {} { uplevel 1 {list [info exists p] [info exists nope] [lsort [info vars]]} }
+proc f {p} { set q 1; ex }
+f 1
+>>> 1 0 {p q}
+### uplevel-parameter: a parameter the script changes keeps the words of its call for info level
+proc ch {} { uplevel 1 {set p changed} }
+proc f {p} { ch; list $p [info level 0] }
+f given
+>>> changed {f given}
+### uplevel-flow: loops and conditions of the script use the variables of the level
+proc sum {} { uplevel 1 { set t 0; foreach v $vals { if {$v > 1} { incr t $v } }; set t } }
+proc f {} { set vals {1 2 3 4}; list [sum] $t $v }
+f
+>>> 9 9 4
+### uplevel-loops: while, for, switch, lmap and dict for in the script
+proc body {} {
+    uplevel 1 {
+        while {$i < 3} { incr i }
+        for {set k 0} {$k < 4} {incr k} { lappend ks $k }
+        switch -- $what { a { set r A } default { set r D } }
+        set m [lmap e $ks { expr {$e * $i} }]
+        dict for {dk dv} {x 1 y 2} { lappend pairs $dk=$dv }
+    }
+}
+proc f {what} { set i 0; body; list $i $ks $r $m $pairs }
+f a
+>>> 3 {0 1 2 3} A {0 3 6 9} {x=1 y=2}
+### uplevel-proc-inside: a procedure the script defines is a command as any other
+proc def {} { uplevel 1 {proc inner {x} { expr {$x + 1} }} }
+proc f {} { def; inner 4 }
+f
+>>> 5
+### uplevel-words: several words are joined as concat joins them
+proc f {} { uplevel 1 set jv 5; uplevel 1 { set jx } "  6  " { ; incr jx } }
+proc g {} { f; list $jv $jx }
+g
+>>> 5 7
+### uplevel-words-no-level: a first word that is no level is the first of the script
+proc f {} { uplevel set jw 5; uplevel {set jy} 6 }
+proc g {} { f; list $jw $jy }
+g
+>>> 5 6
+### uplevel-words-value: words from substitutions are joined when it runs
+proc f {} { set w {a b}; uplevel 1 set jv $w }
+proc g {} { f }
+g
+!!! wrong # args: should be "set varName ?newValue?"
+### uplevel-words-lists: lists joined are one command
+proc f {} { uplevel 1 [list lappend kl x] [list {y z}] }
+proc g {} { f; f; set kl }
+g
+>>> x {y z} x {y z}
+### uplevel-empty-first: an empty first word is no level
+proc f {} { set e {}; uplevel $e {info level} }
+proc g {} { f }
+g
+>>> 1
+### uplevel-negative: a negative number is no level but the first word of the script
+proc f {} { set m -1; uplevel $m {info level} }
+proc g {} { f }
+g
+!!! invalid command name "-1"
+### uplevel-text: a text made when the script runs is compiled then
+proc t1 {} { set s "set tv 3; incr tv 4"; uplevel 1 $s }
+proc t2 {} { list [t1] $tv }
+t2
+>>> 7 7
+### uplevel-text-global: and one for the global level reads the global variables
+proc t3 {} { set s {set tg [info level]}; uplevel #0 $s }
+proc t4 {} { t3 }
+list [t4] $tg
+>>> 0 0
+### uplevel-text-again: the same text is compiled once and runs each time
+proc again {s} { uplevel 1 $s }
+proc f {} { set n 0; for {set i 0} {$i < 50} {incr i} { again {incr n} }; set n }
+f
+>>> 50
+### uplevel-text-many: texts that differ each time are compiled each time
+proc again {s} { uplevel 1 $s }
+proc f {} { set n 0; for {set i 0} {$i < 50} {incr i} { again "incr n $i" }; set n }
+f
+>>> 1225
+### uplevel-text-levels: one text for the frame of a procedure and for the global level
+proc run {lv s} { uplevel $lv $s }
+proc f {} { set v local; list [run 1 {set v}] [run #0 {set v}] }
+set v global
+f
+>>> local global
+### uplevel-list: a list runs as one command, its elements the words
+proc k1 {} { uplevel 1 [list set kv "a b \{"] }
+proc k2 {} { k1; set kv }
+k2
+>>> a b {
+### uplevel-list-no-level: a list of several elements alone is never read as a level
+proc f {} { uplevel [list set lv 3] }
+proc g {} { f; set lv }
+g
+>>> 3
+### uplevel-list-digit: so one that begins with a number is a command of that name
+proc f {} { uplevel [list 1 info level] }
+proc g {} { f }
+g
+!!! invalid command name "1"
+### uplevel-text-digit: while a text that begins with one is a bad level
+proc f {} { set s {1 info level}; uplevel $s }
+proc g {} { f }
+g
+!!! bad level "1 info level"
+### uplevel-list-one: a list of one element is read as a level
+proc f {} { uplevel [list 1] }
+proc g {} { f }
+g
+!!! wrong # args: should be "uplevel ?level? command ?arg ...?"
+### uplevel-list-hash: and the text of a list of one that begins with # is no level
+proc f {} { uplevel [list #0] }
+proc g {} { f }
+g
+!!! invalid command name "#0"
+### uplevel-list-proc: a procedure a list calls runs a level above the level of uplevel
+proc lv {args} { list [info level] [info level 0] }
+proc f {} { uplevel #0 [list lv a {b c}] }
+proc g {} { f }
+g
+>>> 1 {lv a {b c}}
+### uplevel-list-upvar: and its upvar reaches that level
+proc setv {name val} { upvar 1 $name v; set v $val }
+proc f {} { uplevel 1 [list setv k {a b}] }
+proc g {} { f; set k }
+g
+>>> a b
+### uplevel-list-uplevel: a list that calls uplevel again
+proc f {} { uplevel 1 [list uplevel 1 [list set far 1]] }
+proc g {} { f; info exists far }
+proc h {} { list [g] $far }
+h
+>>> 0 1
+### uplevel-list-nested: lists of uplevel and of eval one inside another
+proc f {} {
+    set l [list lappend acc x]
+    for {set i 0} {$i < 20} {incr i} { set l [list uplevel 0 [list eval $l]] }
+    uplevel 1 $l
+}
+proc g {} { f; set acc }
+g
+>>> x
+### uplevel-list-nested-error: and the chain of an error at the bottom of such lists
+proc f {} { uplevel 1 [list uplevel 1 [list uplevel 0 [list error far]]] }
+proc g {} { f }
+proc h {} { g }
+catch {h} m o
+dict get $o -errorinfo
+>>> far
+>>>     while executing
+>>> "error far"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 {error far}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {uplevel 0 {error far}}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list uplevel 1 [list uplevel 0 [list error far]]] "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g "
+>>>     (procedure "h" line 1)
+>>>     invoked from within
+>>> "h"
+### uplevel-list-eval: a list of eval in a list of uplevel
+proc f {} { uplevel 1 [list eval {set a 1; incr a}] }
+proc g {} { list [f] $a }
+g
+>>> 2 2
+### uplevel-list-eval-error: and the chain of its error
+proc f {} { uplevel 1 [list eval {error inner}] }
+proc g {} { f }
+catch {g} m o
+dict get $o -errorinfo
+>>> inner
+>>>     while executing
+>>> "error inner"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error inner}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list eval {error inner}] "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### uplevel-pause [dgx]: a script of uplevel pauses as any code does, and a list of after too
+proc p {} { uplevel 1 {after 5; set done 1}; uplevel 1 [list after 5]; uplevel #0 {after 1} }
+proc q {} { p; set done }
+q
+>>> 1
+### uplevel-deep: scripts of uplevel that call one another without end
+proc r {} { uplevel 1 r }
+list [catch {r} m] $m
+>>> 1 {too many nested evaluations (infinite loop?)}
+### uplevel-deep-list: and lists that do
+proc r {} { uplevel 1 [list r] }
+list [catch {r} m] $m
+>>> 1 {too many nested evaluations (infinite loop?)}
+### uplevel-tailcall: tailcall in a script of uplevel is one of the procedure of its level
+proc foo {args} { list foo $args [info level] }
+proc t {} { uplevel 1 {tailcall foo a}; set never 1 }
+proc c {} { set r [t]; set ::after "after <$r>"; set never 1 }
+list [c] $after
+>>> {foo a 1} {after <>}
+### uplevel-tailcall-global: which the global level is not
+proc foo {} {}
+uplevel #0 {tailcall foo}
+!!! tailcall can only be called from a proc, lambda or method
+### uplevel-tailcall-of: uplevel called by tailcall, by a name known when it runs, counts its level from the caller of the procedure
+proc t {} { set u uplevel; tailcall $u 1 {set v 3} }
+proc c {} { t; info exists v }
+proc d {} { list [c] [info exists v] }
+d
+>>> 0 1
+### uplevel-empty: an empty script gives the empty result
+proc f {} { list [uplevel 1 {}] [uplevel 1 { }] [uplevel 1 [list]] [uplevel #0 "" ""] }
+f
+>>> {} {} {} {}
+### uplevel-return: return in the script ends the procedure that called uplevel
+proc r {} { uplevel 1 {return 7}; set never 1 }
+proc s {} { set v [r]; list s $v }
+s
+>>> s 7
+### uplevel-return-code: as the code 2 of uplevel itself
+proc r {} { set c [catch {uplevel 1 {return 8}} m]; list $c $m }
+r
+>>> 2 8
+### uplevel-return-error: a return of an error is the error of that procedure
+proc r {} { uplevel 1 {return -code error boom} }
+proc s {} { list [catch {r} m] $m }
+s
+>>> 1 boom
+### uplevel-return-break: a return of break ends a loop of the caller of that procedure
+proc r {} { uplevel 1 {return -code break} }
+proc s {} { set out {}; foreach i {1 2 3} { lappend out $i; r }; set out }
+s
+>>> 1
+### uplevel-return-level: a return of two levels ends two procedures
+proc r {} { uplevel 1 {return -level 2 far} }
+proc s {} { r; set near 1 }
+proc t {} { set v [s]; list t $v }
+t
+>>> t far
+### uplevel-return-list: return as a list
+proc r {} { uplevel 1 [list return listed]; set never 1 }
+proc s {} { list s [r] }
+s
+>>> s listed
+### uplevel-break: break in the script is the code of uplevel, no break of a loop of the level
+proc b {} { uplevel 1 break }
+proc lp {} { foreach i {1 2 3} { b }; set done 1 }
+lp
+!!! invoked "break" outside of a loop
+### uplevel-break-loop: so it ends a loop around uplevel
+proc b {} { foreach i {1 2 3} { uplevel 1 break; set never 1 }; list b $i }
+proc lp {} { set out {}; foreach j {a b} { lappend out [b] }; set out }
+lp
+>>> {b 1} {b 1}
+### uplevel-continue-loop: and continue goes on with it
+proc b {} { set n 0; foreach i {1 2 3} { incr n; uplevel 1 continue; incr n 100 }; set n }
+b
+>>> 3
+### uplevel-break-list: break and continue as lists
+proc b {} { set n 0; while {$n < 5} { incr n; uplevel 1 [list continue]; incr n 100 }; while 1 { uplevel 1 [list break] }; set n }
+b
+>>> 5
+### uplevel-codes: the codes catch takes from uplevel
+proc b {} {
+    list [catch {uplevel 1 break} m] $m [catch {uplevel 1 continue} m] $m [catch {uplevel 1 {error e}} m] $m [catch {uplevel 1 {set ok 1}} m] $m
+}
+b
+>>> 3 {} 4 {} 1 e 0 1
+### uplevel-catch-inside: catch in the script
+proc c1 {} { uplevel 1 {catch {error inner} m; set m} }
+proc c2 {} { list [c1] $m }
+c2
+>>> inner inner
+### uplevel-try-around: try around uplevel takes its error
+proc c {} { try { uplevel 1 {error tried} } on error {m} { list caught $m } }
+c
+>>> caught tried
+### uplevel-try-inside: try in the script, its handler and finally in the variables of the level
+proc c4 {} { uplevel 1 { try { error t2 } on error {m} { set r "in $m" } finally { set f fin } } }
+proc c5 {} { list [c4] $r $f }
+c5
+>>> {in t2} {in t2} fin
+### uplevel-throw: the -errorcode of an error of the script
+proc c {} { try { uplevel 1 {throw {MY CODE} thrown} } trap {MY} {m o} { list $m [dict get $o -errorcode] } }
+c
+>>> thrown {MY CODE}
+### uplevel-global: at the global level of a file
+uplevel 0 {set a 1}
+uplevel #0 {incr a}
+list $a [uplevel 0 {set a}] [uplevel #0 {info level}] [uplevel #0 set a]
+>>> 2 2 0 2
+### uplevel-global-level-1: there is no level 1 there
+uplevel 1 {set a 1}
+!!! bad level "1"
+### uplevel-global-default: nor a caller
+uplevel {set a 1}
+!!! bad level "1"
+### uplevel-global-value: nor for a level made when it runs
+set one 1
+uplevel $one {set a 1}
+!!! bad level "1"
+### uplevel-global-foreach: in the body of foreach of a file
+foreach i {1 2 3} { uplevel 0 {lappend acc $i}; uplevel #0 [list lappend acc -] }
+set acc
+>>> 1 - 2 - 3 -
+### uplevel-global-break: break and continue there are those of the loop around uplevel
+foreach i {1 2 3 4} {
+    if {$i == 2} { uplevel #0 continue }
+    if {$i == 4} { uplevel 0 break }
+    lappend acc $i
+}
+set acc
+>>> 1 3
+### uplevel-global-try: in the scripts of try of a file
+try { uplevel 0 {error intry} } on error {m} { uplevel #0 {set seen $m} } finally { uplevel 0 {lappend seen fin} }
+set seen
+>>> intry fin
+### uplevel-global-codes: the codes of uplevel at the global level
+list [catch {uplevel 0 {return 5}} m] $m [catch {uplevel 0 {break}} m] $m [catch {uplevel #0 {error e}} m] $m
+>>> 2 5 3 {} 1 e
+### uplevel-global-text: a text and a list at the global level
+set s {set fromtext 3}
+list [uplevel 0 $s] [uplevel #0 $s] [uplevel 0 [list set fromlist {a b}]] $fromtext $fromlist
+>>> 3 3 {a b} 3 {a b}
+### uplevel-proc-loops: in the bodies of foreach and try of a procedure
+proc p {} {
+    foreach i {1 2} { uplevel 1 [list lappend pl $i] }
+    try { uplevel 1 {error x} } on error {m} { uplevel 1 {lappend pl caught} } finally { uplevel 1 {lappend pl fin} }
+}
+p
+set pl
+>>> 1 2 caught fin
+### uplevel-by-name: uplevel by a name known only when it runs
+proc f {} { set u uplevel; $u 1 {set byname 1}; $u 1 [list set bylist 2] }
+proc g {} { f; list $byname $bylist }
+g
+>>> 1 2
+### uplevel-expand: its words after {*}
+proc f {args} { uplevel {*}$args }
+proc g {} { f 1 {set e1 1}; f {set e2 2}; f #0 set e3 3; list $e1 $e2 }
+list [g] $e3
+>>> {1 2} 3
+### uplevel-no-words: no words at all
+set u uplevel
+$u
+!!! wrong # args: should be "uplevel ?level? command ?arg ...?"
+### uplevel-no-words-written: which a call written as it is tells when it is compiled
+uplevel
+!!c wrong # args: should be "uplevel ?level? command ?arg ...?"
+### uplevel-level-alone: a level and no script
+proc f {} { uplevel 1 }
+f
+!!! wrong # args: should be "uplevel ?level? command ?arg ...?"
+### uplevel-level-alone-global: the level is looked at first
+uplevel 1
+!!! bad level "1"
+### uplevel-bad-level: a level past the global one
+proc f {} { uplevel 2 {set a 1} }
+f
+!!! bad level "2"
+### uplevel-bad-hash: a level above the one that runs
+proc f {} { uplevel #2 {set a 1} }
+f
+!!! bad level "#2"
+### uplevel-bad-number: a word that begins with a digit and is no integer
+proc f {} { uplevel 1x {set a 1} }
+f
+!!! bad level "1x"
+### uplevel-bad-float: a number that is no integer
+proc f {} { uplevel 1.0 {set a 1} }
+f
+!!! bad level "1.0"
+### uplevel-bad-hash-text: # with no number after it
+proc f {} { uplevel #x {set a 1} }
+f
+!!! bad level "#x"
+### uplevel-bad-level-code: the -errorcode of a bad level
+proc f {} { uplevel #x {set a 1} }
+catch {f} m o
+list $m [dict get $o -errorcode]
+>>> {bad level "#x"} {TCL LOOKUP LEVEL #x}
+### uplevel-ei-script: the chain of an error in a script written as it is
+proc e {} { uplevel 1 {error oops} }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> oops
+>>>     while executing
+>>> "error oops"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error oops} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-lines: the line of the error counts from the script
+proc e {} {
+    uplevel 1 {
+        set a 1
+        error multi
+    }
+}
+proc f {} { e }
+catch {f} m o
+list [dict get $o -errorinfo] [dict get $o -errorline]
+>>> {multi
+>>>     while executing
+>>> "error multi"
+>>>     ("uplevel" body line 3)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>         set a 1
+>>>         error multi
+>>>     }"
+>>>     (procedure "e" line 2)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"} 1
+### uplevel-ei-proc: a procedure the script calls
+proc foo {a b} { error bad }
+proc e {} { uplevel 1 {foo 1 2} }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> bad
+>>>     while executing
+>>> "error bad "
+>>>     (procedure "foo" line 1)
+>>>     invoked from within
+>>> "foo 1 2"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {foo 1 2} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-foreach: a loop of the script tells of its body, as Tcl runs it uncompiled there
+proc e {} { uplevel #0 {foreach i {1 2} {error inloop}} }
+catch {e} m o
+dict get $o -errorinfo
+>>> inloop
+>>>     while executing
+>>> "error inloop"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1 2} {error inloop}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel #0 {foreach i {1 2} {error inloop}} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-nested: an uplevel in the script of an uplevel
+proc e {} { uplevel 1 {uplevel 1 {error nested}} }
+proc f {} { e }
+proc g {} { f }
+catch {g} m o
+dict get $o -errorinfo
+>>> nested
+>>>     while executing
+>>> "error nested"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error nested}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {uplevel 1 {error nested}} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### uplevel-ei-text: a text compiled when it runs
+proc e {} { set s "set a 1\nerror fromtext"; uplevel 1 $s }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> fromtext
+>>>     while executing
+>>> "error fromtext"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 $s "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-text-syntax: a text that does not parse
+proc e {} { set s "set a 1\nset b \{"; uplevel 1 $s }
+catch {e} m o
+dict get $o -errorinfo
+>>> missing close-brace
+>>>     while executing
+>>> "set b {"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 $s "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list: the command of a list is quoted
+proc e {} { uplevel 1 [list error oops] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> oops
+>>>     while executing
+>>> "error oops"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list error oops] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-unknown: a list of a command that is none
+proc e {} { uplevel 1 [list nosuch a] }
+catch {e} m o
+list [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> {invalid command name "nosuch"
+>>>     while executing
+>>> "nosuch a"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list nosuch a] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"} {TCL LOOKUP COMMAND nosuch}
+### uplevel-ei-list-proc: a procedure a list calls
+proc foo {a b} { error bad }
+proc e {} { uplevel 1 [list foo a {b c}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> bad
+>>>     while executing
+>>> "error bad "
+>>>     (procedure "foo" line 1)
+>>>     invoked from within
+>>> "foo a {b c}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list foo a {b c}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-args: a procedure a list calls with the wrong words
+proc foo {a b} { error bad }
+proc e {} { uplevel 1 [list foo a] }
+catch {e} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "foo a b"
+>>>     while executing
+>>> "foo a"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list foo a] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-given: an error whose chain a list gives is not quoted again
+proc e {} { uplevel 1 [list error oops "given chain"] }
+catch {e} m o
+dict get $o -errorinfo
+>>> given chain
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list error oops "given chain"] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-uplevel: a list that calls uplevel
+proc e {} { uplevel 1 [list uplevel 1 {error far}] }
+proc f {} { e }
+proc g {} { f }
+catch {g} m o
+dict get $o -errorinfo
+>>> far
+>>>     while executing
+>>> "error far"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error far}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list uplevel 1 {error far}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### uplevel-ei-level: the error of a level is that of uplevel itself
+proc e {} { uplevel 1x {set a 1} }
+catch {e} m o
+dict get $o -errorinfo
+>>> bad level "1x"
+>>>     while executing
+>>> "uplevel 1x {set a 1} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-file: at the top level of a file
+uplevel 0 {
+    error top
+}
+!!! top
+### uplevel-ei-file-chain: and its chain there
+catch {
+    uplevel #0 {error top}
+} m o
+dict get $o -errorinfo
+>>> top
+>>>     while executing
+>>> "error top"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel #0 {error top}"
+### uplevel-ei-words: the commands of words joined are quoted, from a text of their own
+proc e {} { uplevel 1 set a 1 \; error joined }
+catch {e} m o
+dict get $o -errorinfo
+>>> joined
+>>>     while executing
+>>> "error joined"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 set a 1 \; error joined "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-words-first: the first of them, quoted up to the semicolon
+proc e {} { uplevel 1 error first \; set b 2 }
+catch {e} m o
+dict get $o -errorinfo
+>>> first
+>>>     while executing
+>>> "error first "
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 error first \; set b 2 "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-words-lines: when a word of them has several lines, the lines of the script they make are counted
+proc e {} {
+    uplevel 1 set a 1 \; {if 1 {
+        error deep
+    }}
+}
+catch {e} m o
+dict get $o -errorinfo
+>>> deep
+>>>     while executing
+>>> "error deep"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 set a 1 \; {if 1 {
+>>>         error deep
+>>>     }}"
+>>>     (procedure "e" line 2)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-word-lines: and those of a word with backslash sequences
+proc e {} { uplevel 1 "set a 1\n\nerror quoted" }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> quoted
+>>>     while executing
+>>> "error quoted"
+>>>     ("uplevel" body line 3)
+>>>     invoked from within
+>>> "uplevel 1 "set a 1\n\nerror quoted" "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-words-proc: a procedure words joined call
+proc perr {} { error inperr }
+proc e {} { uplevel 0 set a 1 \; perr }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 set a 1 \; perr "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-words-nested: a command in brackets in words joined
+proc perr {} { error inperr }
+proc e {} { uplevel #0 set a {[list 1 [perr]]} }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel #0 set a {[list 1 [perr]]} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-words-loop: a loop of words joined, which Tcl runs uncompiled
+proc e {} { uplevel 1 foreach i {{1 2}} {{error inloop}} }
+catch {e} m o
+dict get $o -errorinfo
+>>> inloop
+>>>     while executing
+>>> "error inloop"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1 2} {error inloop}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 foreach i {{1 2}} {{error inloop}} "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-words-file: words joined at the top level of a file
+catch {
+    uplevel #0 set a 1 \; error top
+} m o
+dict get $o -errorinfo
+>>> top
+>>>     while executing
+>>> "error top"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel #0 set a 1 \; error top"
+### uplevel-ei-list-return: a procedure of a list that returns an error is quoted as the list
+proc pret {} { return -code error inpret }
+proc e {} { uplevel 1 [list pret] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list pret] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-return-0: at level 0 too
+proc pret {} { return -code error inpret }
+proc e {} { uplevel 0 [list pret] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 [list pret] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-return-code: a list of return -code error
+proc e {} { uplevel 1 [list return -code error r19] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> r19
+>>>     while executing
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-tail: a procedure of a list that ends with tailcall: the error of the procedure called in its place
+proc p2 {a} { error inp2 }
+proc p1 {a} { tailcall p2 x4 }
+proc e {} { uplevel #0 [list p1 x8] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inp2
+>>>     while executing
+>>> "error inp2 "
+>>>     (procedure "p2" line 1)
+>>>     invoked from within
+>>> "p2 x4"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel #0 [list p1 x8] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-tail-return: the same of one that returns an error
+proc pret {} { return -code error inpret }
+proc ptail {} { tailcall pret }
+proc e {} { uplevel 1 [list ptail] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-tail-core: of a core command called in its place
+proc ptail {} { tailcall error intail }
+proc e {} { uplevel 1 [list ptail] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> intail
+>>>     while executing
+>>> "error intail"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-tail-unknown: of a command that is none
+proc ptail {} { set n nosuchcmd; tailcall $n a }
+proc e {} { uplevel 0 [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> invalid command name "nosuchcmd"
+>>>     while executing
+>>> "nosuchcmd a"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-tail-break: of a procedure that ends with break
+proc pbrk {} { break }
+proc ptail {} { tailcall pbrk }
+proc e {} { uplevel 1 [list ptail] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> invoked "break" outside of a loop
+>>>     (procedure "pbrk" line 1)
+>>>     invoked from within
+>>> "pbrk"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-tail-args: and of one called with the wrong words
+proc pw {a} {}
+proc ptail {} { set n pw; tailcall $n }
+proc e {} { uplevel 1 [list ptail] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "pw a"
+>>>     while executing
+>>> "pw"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-eval: a list that calls eval: both scripts are told
+proc e {} { uplevel 1 [list eval {error x3}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x3
+>>>     while executing
+>>> "error x3"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error x3}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list eval {error x3}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-if: a list of if, whose script Tcl runs uncompiled
+proc e {} { uplevel 1 [list if 1 {error x6}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x6
+>>>     while executing
+>>> "error x6"
+>>>     invoked from within
+>>> "if 1 {error x6}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list if 1 {error x6}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-foreach: of foreach
+proc e {} { uplevel 1 [list foreach i {1 2} {error x7}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x7
+>>>     while executing
+>>> "error x7"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1 2} {error x7}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list foreach i {1 2} {error x7}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-expr: of expr
+proc e {} { uplevel 1 [list expr {1/0}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> divide by zero
+>>>     while executing
+>>> "expr 1/0"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list expr {1/0}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-nested: lists of uplevel and eval in one another
+proc perr {} { error inperr }
+proc e {} { uplevel 0 [list eval [list uplevel 0 [list eval [list perr]]]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 {eval perr}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {uplevel 0 {eval perr}}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 [list eval [list uplevel 0 [list eval [list perr]]]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-nested-script: a list of uplevel of a list of uplevel of a script
+proc e {} { eval [list uplevel 1 [list uplevel 0 {error x13}]] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x13
+>>>     while executing
+>>> "error x13"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 {error x13}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {uplevel 0 {error x13}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list uplevel 1 [list uplevel 0 {error x13}]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-nested-return: and of a script that returns an error
+proc e {} { uplevel 1 [list uplevel 1 {return -code error r17}] }
+proc f {} { e }
+proc g {} { f }
+catch {g} m o
+dict get $o -errorinfo
+>>> r17
+>>>     while executing
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### uplevel-ei-tail: uplevel called by tailcall, its name a value
+proc foo {} { error infoo }
+proc e {} { set u uplevel; tailcall $u 1 [list foo] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> infoo
+>>>     while executing
+>>> "error infoo "
+>>>     (procedure "foo" line 1)
+>>>     invoked from within
+>>> "foo"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 foo"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-tail-script: the same with a script
+proc e {} { set u uplevel; tailcall $u 1 {error x9} }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x9
+>>>     while executing
+>>> "error x9"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error x9}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-tail-list: and with a list of a core command
+proc e {} { set u uplevel; tailcall $u 1 [list error x10] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x10
+>>>     while executing
+>>> "error x10"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error x10}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-caught: an error a list of catch takes leaves no trace in the next
+proc e {} { uplevel 0 [list catch {error c20} m]; uplevel 0 [list error [uplevel 0 [list set m]]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> c20
+>>>     while executing
+>>> "error c20"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 [list error [uplevel 0 [list set m]]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### uplevel-ei-list-command [dgx]: a command in C of a list that fails after it was called is quoted as the list
+proc e {} { uplevel 1 [list repeat 1 {error inbody}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> cannot run "error inbody" as a body: a body is compiled where the command is written
+>>>     while executing
+>>> "repeat 1 {error inbody}"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list repeat 1 {error inbody}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-ei-list-command-now [dgx]: and one that fails at once
+proc e {} { uplevel 1 [list fail 3 boom] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> 3 3 3 [boom] 1.5 Ж %
+>>>     while executing
+>>> "fail 3 boom"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list fail 3 boom] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### uplevel-error-line: the line of an error that ends the file in a script of uplevel
+set a 1
+uplevel 0 {
+    set b 2
+    error here
+}
+!!! here
+### uplevel-unknown-written [dgx]: a command no file defines in a script written as it is, found when it is compiled
+proc e {} { uplevel 1 {nosuch a} }
+!!c 1: invalid command name "nosuch"
+### uplevel-syntax-written [dgx]: and a script written as it is that does not parse
+proc e {} {
+    uplevel 1 {set a [}
+}
+!!c 2: missing close-bracket
+### uplevel-tailcall-written [dgx]: tailcall of uplevel, which takes a script
+proc e {} { tailcall uplevel 1 {set a 1} }
+!!c "uplevel" takes a script and cannot be called by tailcall
+### uplevel-text-eval: uplevel in a text of eval, and eval in a script of uplevel
+proc e {} { eval {uplevel 1 {set fromeval 1}}; set s {uplevel 1 {set fromtext 2}}; eval $s; uplevel 1 {eval {set ineval 3}; eval [list set inlist 4]} }
+proc f {} { e; list $fromeval $fromtext $ineval $inlist }
+f
+>>> 1 2 3 4
+### uplevel-text-uplevel: an uplevel in a text compiled when it runs
+proc e {} { set s {uplevel 1 {set far 1}; set near 2}; uplevel 1 $s }
+proc f {} { e; info exists far }
+proc g {} { list [f] $far }
+g
+>>> 0 1
+### uplevel-after [dgx]: in a script of after, which runs at the global level
+proc later {} { uplevel #0 {set seen global}; uplevel 0 {set here 1}; puts [list $::seen [info exists here] [uplevel 1 {info level}]] }
+after 10 {later; uplevel 0 {puts $seen}}
+>>> after#0
+---
+global 1 0
+global
+### uplevel-command-body [dgx]: in the body a command in C runs, and such a command in the script
+proc inc {} { uplevel 1 {incr n} }
+proc f {} { set n 0; repeat 3 { inc; uplevel 0 {incr n 10} }; set n }
+proc g {} { uplevel 1 { repeat 2 { incr m 5 } } }
+proc h {} { set m 1; g; set m }
+list [f] [h]
+>>> 33 11
+### uplevel-command-break [dgx]: break in a script of uplevel ends the loop of a command in C around it
+proc f {} { set n 0; repeat 5 { incr n; if {$n == 2} { uplevel 0 break } }; set n }
+f
+>>> 2
+### uplevel-command-expr [dgx]: an expression a command in C evaluates in a script of uplevel reads the variables of the level
+proc d {} { uplevel 1 { dbl {$v + 1} } }
+proc f {} { set v 4; d }
+f
+>>> 5 10.0
+### uplevel-body-value [dgx]: the body of a command in C is no script of uplevel
+proc f {} { set b [getbody {set a 1}]; uplevel 1 $b }
+f
+!!! cannot run the body: it runs only where it is written
+### uplevel-concat-lists: words that are lists join to a list, which runs as one command
+proc e {args} { uplevel 1 [list set] $args }
+proc f {} { e v {a b}; set v }
+proc g {} { set r [list 1]; list [catch {uplevel 1 $r [list 2]} m] $m [catch {uplevel $r $r} m] $m }
+list [f] [g]
+>>> {a b} {1 {invalid command name "1"} 1 {invalid command name "1"}}
+### uplevel-concat-lists-level: two lists: the first is the level when it reads as one
+proc e {} { set l [list 1]; uplevel $l [list set z 5] }
+proc f {} { e; set z }
+f
+>>> 5
+### uplevel-code-any: a code that is none of the five passes through a script of uplevel, a list and a text
+proc b {c} {
+    set s "return -level 0 -code $c t"
+    list [catch {uplevel 0 {return -level 0 -code $c b}} m] $m [catch {uplevel 0 [list return -level 0 -code $c l]} m] $m [catch {uplevel 0 $s} m] $m
+}
+list [b -2] [b -3] [b -4] [b 9]
+>>> {-2 b -2 l -2 t} {-3 b -3 l -3 t} {-4 b -4 l -4 t} {9 b 9 l 9 t}
+### uplevel-code-any-proc: and from a procedure a list calls at another level
+proc p {c} { return -code $c y }
+proc e {c} { uplevel 1 [list p $c] }
+proc b {c} { list [catch {e $c} m] $m }
+list [b -2] [b -3] [b -4]
+>>> {-2 y} {-3 y} {-4 y}
+### uplevel-info-level-changed: info level 0 in a script of uplevel, after the parameter was changed by lset
+proc e {} { uplevel 1 {info level 0} }
+proc f {p q} { lset q 0 Z; dict set p k v; list $q [e] }
+f {a 1} {2 3}
+>>> {Z 3} {f {a 1} {2 3}}
+### uplevel-info-level-taken: a parameter of the level changed by lset and by dict in a script of uplevel keeps the words of its call
+proc ch {} { uplevel 1 {lset q 0 Z; dict set p k v} }
+proc a5 {p q args} { ch; list $q $p [info level 0] }
+a5 {a 1} {2 3} k v
+>>> {Z 3} {a 1 k v} {a5 {a 1} {2 3} k v}
+### uplevel-global-field [dgx]: global in a script of uplevel, of a local of the level that stands for a field: the record of the link is that of the level
+struct point {x y}
+proc g {} { uplevel 1 {global v} }
+proc t {} { upvar 1 s(x) v; g; set ::v 5; set v }
+proc u {} { set s [point 1 2]; t }
+u
+>>> 5
+### uplevel-global-field-global [dgx]: and of a global variable that stands for a field
+struct point {x y}
+set s [point 1 2]
+upvar #0 s(x) gx
+proc g {} { uplevel 1 {global gx} }
+proc t {} { g; set gx 7; list $gx $::s(x) }
+t
+>>> 7 7
+### uplevel-global-field-again [dgx]: twice, and the procedure of the level called again
+struct point {x y}
+proc g {} { uplevel 1 {global v; global v} }
+proc t {n} { upvar 1 s(x) v; g; set ::v $n; set v }
+proc u {} { set s [point 1 2]; list [t 5] [t 6] $s(x) }
+u
+>>> 5 6 1
+### uplevel-list-command-waits [dgx]: a command in C of a list that waits, in a list, a text and a script
+proc e {} { set s "snooze 3"; list [uplevel 1 [list snooze 2]] [uplevel 1 $s] [uplevel 1 {snooze 1}] [uplevel 1 [list spin 2]] }
+proc f {} { e }
+f
+>>> done done done 2
+### uplevel-global-const [dgx]: global of a constant in a script written as it is stops the build, as in a procedure
+const LIMIT 10
+proc up {} { uplevel 1 { global LIMIT; set n LIMIT; set $n 7 } }
+!!c "LIMIT" is a constant and cannot be global
+### uplevel-global-const-0 [dgx]: at the global level too, where global does nothing
+const LIMIT 10
+uplevel #0 { global LIMIT }
+!!c "LIMIT" is a constant and cannot be global
+### uplevel-global-namespace [dgx]: and a name of a namespace
+proc up {} { uplevel 1 { global a::b } }
+!!c namespaces are not supported
+### uplevel-text-no-compiler [no compiler]: without the compiler on the chip a text that is no list does not run
+proc f {} { set s "set a 1; set b 2"; uplevel 1 $s }
+f
+!!! cannot run "set a 1; set b 2" with uplevel: a text that is no list needs the compiler on the chip, DGX_TCL_COMPILER
+### uplevel-list-no-compiler [no compiler]: while a script written as it is, a list, and a text that reads as one do
+proc f {} { uplevel 1 {set a 1; incr a}; uplevel 1 [list incr a]; set s {incr a 10}; uplevel 1 $s }
+proc g {} { f; set a }
+g
+>>> 13

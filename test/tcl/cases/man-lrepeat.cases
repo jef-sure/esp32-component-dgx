@@ -1,0 +1,141 @@
+### man-lrepeat-1: lrepeat manual page
+lrepeat 3 a
+>>> a a a
+### man-lrepeat-2: lrepeat manual page
+lrepeat 0 a
+### man-lrepeat-3: lrepeat manual page
+lrepeat 1 a
+>>> a
+### man-lrepeat-4: lrepeat manual page
+lrepeat 3 a b
+>>> a b a b a b
+### man-lrepeat-5: lrepeat manual page
+lrepeat 2 {a b}
+>>> {a b} {a b}
+### man-lrepeat-6: lrepeat manual page
+lrepeat 2 {}
+>>> {} {}
+### man-lrepeat-7: lrepeat manual page
+lrepeat 0
+### man-lrepeat-8: lrepeat manual page
+lrepeat 1
+### man-lrepeat-9: lrepeat manual page
+lrepeat 3
+### man-lrepeat-10: lrepeat manual page
+lrepeat 2 a b c
+>>> a b c a b c
+### man-lrepeat-11: lrepeat manual page
+lrepeat 2 {a b} c
+>>> {a b} c {a b} c
+### man-lrepeat-12: lrepeat manual page
+lrepeat -1 a
+!!! bad count "-1": must be integer >= 0
+### man-lrepeat-13: lrepeat manual page
+lrepeat x a
+!!! expected integer but got "x"
+### man-lrepeat-16: lrepeat manual page
+lrepeat 0b11 a
+>>> a a a
+### man-lrepeat-17: lrepeat manual page
+lrepeat +2 a
+>>> a a
+### man-lrepeat-18: lrepeat manual page
+lrepeat " 2" a
+>>> a a
+### man-lrepeat-19: lrepeat manual page
+lrepeat {2 } a
+>>> a a
+### man-lrepeat-20: lrepeat manual page
+lrepeat 00 a
+### man-lrepeat-21: lrepeat manual page
+lrepeat 02 a
+>>> a a
+### man-lrepeat-23: lrepeat manual page
+lrepeat {} a
+!!! expected integer but got ""
+### man-lrepeat-24: lrepeat manual page
+lrepeat end a
+!!! expected integer but got "end"
+### man-lrepeat-25: lrepeat manual page
+lrepeat 2+1 a
+!!! expected integer but got "2+1"
+### man-lrepeat-27: lrepeat manual page
+lrepeat 2 é
+>>> é é
+### man-lrepeat-28: lrepeat manual page
+lrepeat 2 é€
+>>> é€ é€
+### man-lrepeat-29: lrepeat manual page
+lrepeat 2 "a b"
+>>> {a b} {a b}
+### man-lrepeat-30: lrepeat manual page
+lrepeat 2 "a\nb"
+>>> {a
+>>> b} {a
+>>> b}
+### man-lrepeat-31: lrepeat manual page
+lrepeat 2 {$x}
+>>> {$x} {$x}
+### man-lrepeat-32: lrepeat manual page
+lrepeat 2 {[x]}
+>>> {[x]} {[x]}
+### man-lrepeat-33: lrepeat manual page
+lrepeat 2 a\{b
+>>> a\{b a\{b
+### man-lrepeat-34: lrepeat manual page
+lrepeat 2 {"}
+>>> {"} {"}
+### man-lrepeat-35: lrepeat manual page
+lrepeat 2 \\
+>>> \\ \\
+### man-lrepeat-36: lrepeat manual page
+lrepeat 2 #
+>>> {#} #
+### man-lrepeat-37: lrepeat manual page
+lrepeat 2 #a
+>>> {#a} #a
+### man-lrepeat-38: lrepeat manual page
+lrepeat 3 {a {b c}}
+>>> {a {b c}} {a {b c}} {a {b c}}
+### man-lrepeat-39: lrepeat manual page
+lrepeat 3 [list a b]
+>>> {a b} {a b} {a b}
+### man-lrepeat-40: lrepeat manual page
+lrepeat 3 [list]
+>>> {} {} {}
+### man-lrepeat-41: lrepeat manual page
+lrepeat 3 [list {}]
+>>> {{}} {{}} {{}}
+### man-lrepeat-42: lrepeat manual page
+lrepeat 1 [list a b] [list c]
+>>> {a b} c
+### man-lrepeat-43: lrepeat manual page
+lrepeat 2 [list a b] [list c]
+>>> {a b} c {a b} c
+### man-lrepeat-44: lrepeat manual page
+llength [lrepeat 100 a]
+>>> 100
+### man-lrepeat-46: lrepeat manual page
+lindex [lrepeat 5 a b] 9
+>>> b
+### man-lrepeat-47: lrepeat manual page
+lindex [lrepeat 5 a b] 10
+### man-lrepeat-48: lrepeat manual page
+string length [lrepeat 10 abc]
+>>> 39
+### man-lrepeat-49: lrepeat manual page
+string length [lrepeat 10 {}]
+>>> 29
+### man-lrepeat-50: lrepeat manual page
+lrepeat 2 {*}{a b}
+>>> a b a b
+### man-lrepeat-51: lrepeat manual page
+lrepeat 2 {*}{}
+### man-lrepeat-52: lrepeat manual page
+lrepeat {*}{2 a}
+>>> a a
+### man-lrepeat-53: lrepeat manual page
+lrepeat {*}{2}
+### man-lrepeat-54: lrepeat manual page
+lrepeat {*}{}
+!!! wrong # args: should be "lrepeat count ?value ...?"

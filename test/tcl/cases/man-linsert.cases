@@ -1,0 +1,341 @@
+### man-linsert-1: linsert manual page
+linsert {a b c} 0 X
+>>> X a b c
+### man-linsert-2: linsert manual page
+linsert {a b c} 1 X
+>>> a X b c
+### man-linsert-3: linsert manual page
+linsert {a b c} 2 X
+>>> a b X c
+### man-linsert-4: linsert manual page
+linsert {a b c} 3 X
+>>> a b c X
+### man-linsert-5: linsert manual page
+linsert {a b c} 4 X
+>>> a b c X
+### man-linsert-6: linsert manual page
+linsert {a b c} 100 X
+>>> a b c X
+### man-linsert-7: linsert manual page
+linsert {a b c} -1 X
+>>> X a b c
+### man-linsert-8: linsert manual page
+linsert {a b c} -5 X
+>>> X a b c
+### man-linsert-9: linsert manual page
+linsert {a b c} end X
+>>> a b c X
+### man-linsert-10: linsert manual page
+linsert {a b c} end-1 X
+>>> a b X c
+### man-linsert-11: linsert manual page
+linsert {a b c} end-2 X
+>>> a X b c
+### man-linsert-12: linsert manual page
+linsert {a b c} end-3 X
+>>> X a b c
+### man-linsert-13: linsert manual page
+linsert {a b c} end-4 X
+>>> X a b c
+### man-linsert-14: linsert manual page
+linsert {a b c} end-100 X
+>>> X a b c
+### man-linsert-15: linsert manual page
+linsert {a b c} end+1 X
+>>> a b c X
+### man-linsert-16: linsert manual page
+linsert {a b c} end+5 X
+>>> a b c X
+### man-linsert-17: linsert manual page
+linsert {a b c} 1+1 X
+>>> a b X c
+### man-linsert-18: linsert manual page
+linsert {a b c} 2-1 X
+>>> a X b c
+### man-linsert-19: linsert manual page
+linsert {a b c} 1 X Y Z
+>>> a X Y Z b c
+### man-linsert-20: linsert manual page
+linsert {a b c} 1 {X Y}
+>>> a {X Y} b c
+### man-linsert-21: linsert manual page
+linsert {a b c} 1 {}
+>>> a {} b c
+### man-linsert-22: linsert manual page
+linsert {a b c} 1 {} {}
+>>> a {} {} b c
+### man-linsert-23: linsert manual page
+linsert {a b c} 1
+>>> a b c
+### man-linsert-24: linsert manual page
+linsert {a b c} end
+>>> a b c
+### man-linsert-25: linsert manual page
+linsert {a b c} 0
+>>> a b c
+### man-linsert-26: linsert manual page
+linsert {a b c} x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-28: linsert manual page
+linsert {a b c} x X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-29: linsert manual page
+linsert {a b c} 1.0 X
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-30: linsert manual page
+linsert {a b c} {} X
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-31: linsert manual page
+linsert {a b c} { 1} X
+>>> a X b c
+### man-linsert-32: linsert manual page
+linsert {a b c} {1 } X
+>>> a X b c
+### man-linsert-33: linsert manual page
+linsert {} 0 X
+>>> X
+### man-linsert-34: linsert manual page
+linsert {} 1 X
+>>> X
+### man-linsert-35: linsert manual page
+linsert {} end X
+>>> X
+### man-linsert-36: linsert manual page
+linsert {} end-1 X
+>>> X
+### man-linsert-37: linsert manual page
+linsert {} -1 X
+>>> X
+### man-linsert-38: linsert manual page
+linsert {} 0 X Y
+>>> X Y
+### man-linsert-39: linsert manual page
+linsert {} 0 {}
+>>> {}
+### man-linsert-40: linsert manual page
+linsert {} 0 {} {}
+>>> {} {}
+### man-linsert-41: linsert manual page
+linsert {} 0
+### man-linsert-42: linsert manual page
+linsert a 0 X
+>>> X a
+### man-linsert-43: linsert manual page
+linsert a 1 X
+>>> a X
+### man-linsert-44: linsert manual page
+linsert a end X
+>>> a X
+### man-linsert-45: linsert manual page
+linsert a end+1 X
+>>> a X
+### man-linsert-46: linsert manual page
+linsert {a b} 1 {c d}
+>>> a {c d} b
+### man-linsert-47: linsert manual page
+linsert {a b} 1 c d
+>>> a c d b
+### man-linsert-48: linsert manual page
+linsert {a b} 1 {c d} e
+>>> a {c d} e b
+### man-linsert-49: linsert manual page
+linsert {{a b} c} 1 d
+>>> {a b} d c
+### man-linsert-50: linsert manual page
+linsert {{a b} c} 0 d
+>>> d {a b} c
+### man-linsert-51: linsert manual page
+linsert {{a b} c} end d
+>>> {a b} c d
+### man-linsert-52: linsert manual page
+linsert {"a b" c} 1 d
+>>> {a b} d c
+### man-linsert-53: linsert manual page
+linsert {a\ b c} 1 d
+>>> {a b} d c
+### man-linsert-54: linsert manual page
+linsert {a  b} 1 c
+>>> a c b
+### man-linsert-55: linsert manual page
+linsert {  a  b  } 1 c
+>>> a c b
+### man-linsert-56: linsert manual page
+linsert {  a  b  } 0 c
+>>> c a b
+### man-linsert-57: linsert manual page
+linsert {  a  b  } end c
+>>> a b c
+### man-linsert-58: linsert manual page
+linsert {a b} 1 é
+>>> a é b
+### man-linsert-59: linsert manual page
+linsert é€ 0 x
+>>> x é€
+### man-linsert-60: linsert manual page
+linsert {é €} 1 x
+>>> é x €
+### man-linsert-61: linsert manual page
+linsert [list a b] 1 c
+>>> a c b
+### man-linsert-62: linsert manual page
+linsert [list {a b} c] 1 d
+>>> {a b} d c
+### man-linsert-63: linsert manual page
+linsert [list] 0 a
+>>> a
+### man-linsert-64: linsert manual page
+linsert [list] 0 {}
+>>> {}
+### man-linsert-65: linsert manual page
+linsert {a b} 1 $x
+!!! can't read "x": no such variable
+### man-linsert-66: linsert manual page
+linsert {a b} 1 {$x}
+>>> a {$x} b
+### man-linsert-67: linsert manual page
+linsert {a b} 1 {[x]}
+>>> a {[x]} b
+### man-linsert-69: linsert manual page
+linsert {a b} 1 a\{b
+>>> a a\{b b
+### man-linsert-70: linsert manual page
+linsert {a b} 1 {"}
+>>> a {"} b
+### man-linsert-71: linsert manual page
+linsert {a b} 1 \"
+>>> a {"} b
+### man-linsert-73: linsert manual page
+linsert {a b} 1 #
+>>> a # b
+### man-linsert-74: linsert manual page
+linsert {a b} 1 {#a}
+>>> a #a b
+### man-linsert-75: linsert manual page
+linsert {# b} 1 c
+>>> {#} c b
+### man-linsert-76: linsert manual page
+linsert {#a b} 1 c
+>>> {#a} c b
+### man-linsert-77: linsert manual page
+linsert {a #b} 1 c
+>>> a c #b
+### man-linsert-78: linsert manual page
+linsert {a {#b}} 1 c
+>>> a c #b
+### man-linsert-79: linsert manual page
+linsert {a b} 0 #x
+>>> {#x} a b
+### man-linsert-80: linsert manual page
+linsert {a b} end #x
+>>> a b #x
+### man-linsert-81: linsert manual page
+set l {a b}; linsert $l 1 X; set l
+>>> a b
+### man-linsert-82: linsert manual page
+set l {a b}; set m [linsert $l 1 X]; list $l $m
+>>> {a b} {a X b}
+### man-linsert-83: linsert manual page
+set l {a b}; set l [linsert $l 1 X]; set l
+>>> a X b
+### man-linsert-84: linsert manual page
+set l {a b}; linsert $l end c d
+>>> a b c d
+### man-linsert-85: linsert manual page
+set l {a b}; linsert $l end {*}{c d}
+>>> a b c d
+### man-linsert-86: linsert manual page
+set l {a b}; linsert $l {*}{1 c d}
+>>> a c d b
+### man-linsert-87: linsert manual page
+set l {a b}; linsert {*}$l 1 X
+!!! bad index "b": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-88: linsert manual page
+set l {a b}; linsert $l [llength $l] X
+>>> a b X
+### man-linsert-89: linsert manual page
+set l {a b}; linsert $l [expr {[llength $l] - 1}] X
+>>> a X b
+### man-linsert-90: linsert manual page
+set l {a b}; linsert $l end-[llength $l] X
+>>> X a b
+### man-linsert-91: linsert manual page
+linsert {a b c} 0 {*}{}
+>>> a b c
+### man-linsert-92: linsert manual page
+linsert {a b c} 0 {*}{} X
+>>> X a b c
+### man-linsert-93: linsert manual page
+linsert {a b c} 0 a b c d e f g h i j
+>>> a b c d e f g h i j a b c
+### man-linsert-94: linsert manual page
+linsert {a b c} 3 a b c d e f g h i j
+>>> a b c a b c d e f g h i j
+### man-linsert-95: linsert manual page
+linsert {} 0 a b c d e f g h i j
+>>> a b c d e f g h i j
+### man-linsert-96: linsert manual page
+linsert {a b c} 0x1 X
+>>> a X b c
+### man-linsert-97: linsert manual page
+linsert {a b c} 0b1 X
+>>> a X b c
+### man-linsert-98: linsert manual page
+linsert {a b c} 0o1 X
+>>> a X b c
+### man-linsert-99: linsert manual page
+linsert {a b c} +1 X
+>>> a X b c
+### man-linsert-100: linsert manual page
+linsert {a b c} -0 X
+>>> X a b c
+### man-linsert-101: linsert manual page
+linsert {a b c} 00 X
+>>> X a b c
+### man-linsert-102: linsert manual page
+linsert {a b c} 01 X
+>>> a X b c
+### man-linsert-103: linsert manual page
+linsert {a b c} 1e0 X
+!!! bad index "1e0": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-104: linsert manual page
+linsert {a b c} 1_0 X
+!!! bad index "1_0": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-105: linsert manual page
+linsert {a b c} end-0 X
+>>> a b c X
+### man-linsert-106: linsert manual page
+linsert {a b c} end+0 X
+>>> a b c X
+### man-linsert-107: linsert manual page
+linsert {a b c} end-+1 X
+>>> a b X c
+### man-linsert-108: linsert manual page
+linsert {a b c} end--1 X
+>>> a b c X
+### man-linsert-109: linsert manual page
+linsert {a b c} end+-1 X
+>>> a b X c
+### man-linsert-110: linsert manual page
+linsert {a b c} 1+-1 X
+>>> X a b c
+### man-linsert-111: linsert manual page
+linsert {a b c} 1--1 X
+>>> a b X c
+### man-linsert-112: linsert manual page
+linsert {a b c} -1+2 X
+>>> a X b c
+### man-linsert-113: linsert manual page
+linsert {a b c} -1-1 X
+>>> X a b c
+### man-linsert-114: linsert manual page
+linsert {a b c} 5-10 X
+>>> X a b c
+### man-linsert-115: linsert manual page
+linsert {a b c} END X
+!!! bad index "END": must be integer?[+-]integer? or end?[+-]integer?
+### man-linsert-116: linsert manual page
+linsert {a b c} en X
+>>> a b c X
+### man-linsert-117: linsert manual page
+linsert {a b c} e X
+>>> a b c X

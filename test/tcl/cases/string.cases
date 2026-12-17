@@ -1,0 +1,1275 @@
+### string-length-1: string length
+string length
+!!! wrong # args: should be "string length string"
+### string-length-2: string length
+string length a b
+!!! wrong # args: should be "string length string"
+### string-index-1: string index
+string index a
+!!! wrong # args: should be "string index string charIndex"
+### string-index-2: string index
+string index abc 5
+### string-index-3: string index
+string index abc end
+>>> c
+### string-index-4: string index
+string index abc end-5
+### string-index-5: string index
+string index abc x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-index-6: string index
+string index abc 1+1
+>>> c
+### string-index-7: string index
+string index abc " 1 "
+>>> b
+### string-range-1: string range
+string range abc 1 end
+>>> bc
+### string-range-2: string range
+string range abc -5 1
+>>> ab
+### string-range-3: string range
+string range abc 2 1
+### string-range-4: string range
+string range abc 0 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-range-5: string range
+string range abc 1
+!!! wrong # args: should be "string range string first last"
+### string-equal-1: string equal
+string equal a a
+>>> 1
+### string-equal-2: string equal
+string equal -nocase A a
+>>> 1
+### string-equal-3: string equal
+string equal -length 2 abc abd
+>>> 1
+### string-equal-4: string equal
+string equal -length -1 abc abd
+>>> 0
+### string-equal-5: string equal
+string equal -length x a a
+!!! expected integer but got "x"
+### string-equal-6: string equal
+string equal -foo a a
+!!! bad option "-foo": must be -nocase or -length
+### string-equal-7: string equal
+string equal a
+!!! wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"
+### string-equal-8: string equal
+string equal -nocase -length 2 ABc abD
+>>> 1
+### string-compare-1: string compare
+string compare a b
+>>> -1
+### string-compare-2: string compare
+string compare b a
+>>> 1
+### string-compare-3: string compare
+string compare -length 1 abc abd
+>>> 0
+### string-compare-4: string compare
+string compare ä z
+>>> 1
+### string-compare-5: string compare
+string compare -nocase A b
+>>> -1
+### string-compare-6: string compare
+string compare "" a
+>>> -1
+### string-first-1: string first
+string first a banana
+>>> 1
+### string-first-2: string first
+string first a banana 2
+>>> 3
+### string-first-3: string first
+string first a banana end
+>>> 5
+### string-first-4: string first
+string first "" abc
+>>> -1
+### string-first-5: string first
+string first a banana -5
+>>> 1
+### string-first-6: string first
+string first a banana 10
+>>> -1
+### string-first-7: string first
+string first a banana x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-first-8: string first
+string first ñ añaña
+>>> 1
+### string-last-1: string last
+string last a banana
+>>> 5
+### string-last-2: string last
+string last a banana 4
+>>> 3
+### string-last-3: string last
+string last a banana end-3
+>>> 1
+### string-last-4: string last
+string last a banana -1
+>>> -1
+### string-last-5: string last
+string last "" abc
+>>> -1
+### string-last-6: string last
+string last aa aaaa
+>>> 2
+### string-match-1: string match
+string match a* abc
+>>> 1
+### string-match-2: string match
+string match {a?c} abc
+>>> 1
+### string-match-3: string match
+string match {[a-c]*} bcd
+>>> 1
+### string-match-4: string match
+string match {[^a-c]*} bcd
+>>> 1
+### string-match-5: string match
+string match {a\*} {a*}
+>>> 1
+### string-match-6: string match
+string match -nocase A* abc
+>>> 1
+### string-match-7: string match
+string match {[a} a
+>>> 1
+### string-match-8: string match
+string match * ""
+>>> 1
+### string-match-9: string match
+string match ?? ü
+>>> 0
+### string-match-10: string match
+string match {[ä-ü]} ö
+>>> 1
+### string-match-11: string match
+string match -foo a a
+!!! bad option "-foo": must be -nocase
+### string-match-12: string match
+string match a
+!!! wrong # args: should be "string match ?-nocase? pattern string"
+### string-match-13: string match
+string match {*a*b*c} xaxbxcx
+>>> 0
+### string-match-14: string match
+string match {[z-a]} m
+>>> 1
+### string-match-15: string match
+string match {[\]]} ]
+>>> 0
+### string-map-1: string map
+string map {a b} banana
+>>> bbnbnb
+### string-map-2: string map
+string map {a b b a} abab
+>>> baba
+### string-map-3: string map
+string map {a} abc
+!!! char map list unbalanced
+### string-map-4: string map
+string map {} abc
+>>> abc
+### string-map-5: string map
+string map {"" x} abc
+>>> abc
+### string-map-6: string map
+string map {ab X a Y} abab
+>>> XX
+### string-map-7: string map
+string map -nocase {A x} banana
+>>> bxnxnx
+### string-map-8: string map
+string map {a b} ""
+### string-map-9: string map
+string map -foo {a b} x
+!!! bad option "-foo": must be -nocase
+### string-map-10: string map
+string map {ü u} äüö
+>>> äuö
+### string-map-11: string map
+string map {aa b} aaa
+>>> ba
+### string-map-list-keys: string map with keys made as lists
+set x b
+string map [list [list a $x] X] "a b c"
+>>> X c
+### string-repeat-1: string repeat
+string repeat ab 3
+>>> ababab
+### string-repeat-2: string repeat
+string repeat ab 0
+### string-repeat-3: string repeat
+string repeat ab -1
+### string-repeat-4: string repeat
+string repeat ab x
+!!! expected integer but got "x"
+### string-repeat-5: string repeat
+string repeat "" 5
+### string-reverse-1: string reverse
+string reverse abc
+>>> cba
+### string-reverse-2: string reverse
+string reverse äb
+>>> bä
+### string-reverse-3: string reverse
+string reverse ""
+### string-toupper-1: string toupper
+string toupper abc
+>>> ABC
+### string-toupper-2: string toupper
+string toupper abc 1
+>>> aBc
+### string-toupper-3: string toupper
+string toupper abcdef 1 end-1
+>>> aBCDEf
+### string-toupper-4: string toupper
+string toupper abc x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-toupper-5: string toupper
+string toupper abcd 2 1
+>>> abcd
+### string-toupper-6: string toupper
+string toupper abc -1 1
+>>> ABc
+### string-toupper-7: string toupper
+string toupper àéÿµ
+>>> ÀÉŸΜ
+### string-toupper-8: string toupper
+string toupper ß
+>>> ß
+### string-toupper-9: string toupper
+string toupper привет
+>>> ПРИВЕТ
+### string-toupper-10: string toupper
+string toupper ς
+>>> Σ
+### string-toupper-11: string toupper
+string toupper ı
+>>> I
+### string-tolower-1: string tolower
+string tolower ABC 5 6
+>>> ABC
+### string-tolower-2: string tolower
+string tolower ÀÉ
+>>> àé
+### string-tolower-3: string tolower
+string tolower ΑΣ
+>>> ασ
+### string-tolower-4: string tolower
+string tolower ПРИВЕТ
+>>> привет
+### string-tolower-5: string tolower
+string tolower İ
+>>> i
+### string-totitle-1: string totitle
+string totitle hello
+>>> Hello
+### string-totitle-2: string totitle
+string totitle hELLO
+>>> Hello
+### string-totitle-3: string totitle
+string totitle ǆ
+>>> ǅ
+### string-trim-1: string trim
+string trim "  a  "
+>>> a
+### string-trim-2: string trim
+string trim xxaxx x
+>>> a
+### string-trim-3: string trim
+string trim " a "
+>>> a
+### string-trim-4: string trim
+string trim "\u0085a"
+>>> a
+### string-trim-5: string trim
+string trim "\va\f"
+>>> a
+### string-trim-6: string trim
+string trim aaa a
+### string-trim-7: string trim
+string trim abc ""
+>>> abc
+### string-trim-8: string trim
+string trim abc a b
+!!! wrong # args: should be "string trim string ?chars?"
+### string-trim-9: string trim
+string trim "　a"
+>>> a
+### string-trim-10: string trim
+string trim " a"
+>>> a
+### string-trim-11: string trim
+string trim "\0a\0"
+>>> a
+### string-trim-12: string trim
+string trim ü ü
+### string-trimleft-1: string trimleft
+string trimleft xxaxx x
+>>> axx
+### string-trimright-1: string trimright
+string trimright xxaxx x
+>>> xxa
+### string-replace-1: string replace
+string replace abcde 1 2 XY
+>>> aXYde
+### string-replace-2: string replace
+string replace abcde 1 2
+>>> ade
+### string-replace-3: string replace
+string replace abcde 2 1 X
+>>> abcde
+### string-replace-4: string replace
+string replace abcde -1 1 X
+>>> Xcde
+### string-replace-5: string replace
+string replace abcde 3 10 X
+>>> abcX
+### string-replace-6: string replace
+string replace abcde 10 12 X
+>>> abcde
+### string-replace-7: string replace
+string replace abcde end end X
+>>> abcdX
+### string-replace-8: string replace
+string replace abc x 1
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-replace-9: string replace
+string replace abcde 1 1 a b
+!!! wrong # args: should be "string replace string first last ?string?"
+### string-cat-1: string cat
+string cat
+### string-cat-2: string cat
+string cat a b c
+>>> abc
+### string-cat-3: string cat
+string cat a
+>>> a
+### string-bytelength-1: string bytelength counts bytes of the UTF-8 text
+string bytelength abc
+>>> 3
+### string-bytelength-2: string bytelength counts bytes of the UTF-8 text
+string bytelength äb€
+>>> 6
+### string-bytelength-3: string bytelength counts bytes of the UTF-8 text
+string bytelength ""
+>>> 0
+### string-bytelength-4: string bytelength counts bytes of the UTF-8 text
+string bytelength a b
+!!! wrong # args: should be "string bytelength string"
+### string-subcommand-1: unknown and ambiguous subcommands, and the shortest names
+string foo
+!!! unknown or ambiguous subcommand "foo": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### string-subcommand-2: unknown and ambiguous subcommands, and the shortest names
+string t abc
+!!! unknown or ambiguous subcommand "t": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### string-subcommand-3: unknown and ambiguous subcommands, and the shortest names
+string l abc
+!!! unknown or ambiguous subcommand "l": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### string-subcommand-4: unknown and ambiguous subcommands, and the shortest names
+string len abc
+>>> 3
+### string-subcommand-5: unknown and ambiguous subcommands, and the shortest names
+string leng abc
+>>> 3
+### string-subcommand-6: unknown and ambiguous subcommands, and the shortest names
+string tolow ABC
+>>> abc
+### string-subcommand-7: unknown and ambiguous subcommands, and the shortest names
+string trimr xx
+>>> xx
+### string-subcommand-8: unknown and ambiguous subcommands, and the shortest names
+string ra abcdef 1 2
+>>> bc
+### string-subcommand-9 [dgx]: unknown and ambiguous subcommands, and the shortest names
+string wordend abc 0
+!!! this string subcommand is not available
+### string-bare-1: string without a subcommand does not compile
+string
+!!c wrong # args: should be "string subcommand ?arg ...?"
+### string-length-utf8-1: length counts characters, not bytes
+string length häuser
+>>> 6
+### string-length-utf8-2: length counts characters, not bytes
+string length €uro
+>>> 4
+### string-length-utf8-3: length counts characters, not bytes
+string length "é€"
+>>> 2
+### string-length-utf8-4: length counts characters, not bytes
+string length ""
+>>> 0
+### string-length-utf8-5: length counts characters, not bytes
+string length 12345
+>>> 5
+### string-index-utf8-1: indexes count characters
+string index häuser 1
+>>> ä
+### string-index-utf8-2: indexes count characters
+string index häuser end
+>>> r
+### string-index-utf8-3: indexes count characters
+string index "a€b" 1
+>>> €
+### string-index-utf8-4: indexes count characters
+string index "a€b" end-1
+>>> €
+### string-index-utf8-5: indexes count characters
+string index abc end+1
+### string-index-utf8-6: indexes count characters
+string index abc -1
+### string-index-utf8-7: indexes count characters
+string index abc 3
+### string-index-utf8-8: indexes count characters
+string index abc 0+2
+>>> c
+### string-index-utf8-9: indexes count characters
+string index abc end-0
+>>> c
+### string-index-utf8-10: indexes count characters
+string index {} 0
+### string-range-utf8-1: range of characters
+string range häuser 1 2
+>>> äu
+### string-range-utf8-2: range of characters
+string range "a€b" 1 1
+>>> €
+### string-range-utf8-3: range of characters
+string range abc end end
+>>> c
+### string-range-utf8-4: range of characters
+string range abc end-1 end
+>>> bc
+### string-range-utf8-5: range of characters
+string range abc -2 -1
+### string-range-utf8-6: range of characters
+string range abc 5 6
+### string-range-utf8-7: range of characters
+string range abc 0 0
+>>> a
+### string-range-utf8-8: range of characters
+string range abc 1 1+0
+>>> b
+### string-range-utf8-9: range of characters
+string range {} 0 end
+### string-index-bad-1: index errors
+string index abc end-x
+!!! bad index "end-x": must be integer?[+-]integer? or end?[+-]integer?
+### string-index-bad-2: index errors
+string index abc 1.5
+!!! bad index "1.5": must be integer?[+-]integer? or end?[+-]integer?
+### string-index-bad-3: index errors
+string index abc {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### string-index-bad-4: index errors
+string range abc a 1
+!!! bad index "a": must be integer?[+-]integer? or end?[+-]integer?
+### string-index-bad-5: index errors
+string range abc 1 end--1
+>>> bc
+### string-equal-utf8-1: comparison of characters
+string equal häuser häuser
+>>> 1
+### string-equal-utf8-2: comparison of characters
+string equal häuser hAuser
+>>> 0
+### string-equal-utf8-3: comparison of characters
+string equal -nocase HÄUSER häuser
+>>> 1
+### string-equal-utf8-4: comparison of characters
+string equal -nocase ПРИВЕТ привет
+>>> 1
+### string-equal-utf8-5: comparison of characters
+string equal -length 3 häuser häusx
+>>> 1
+### string-equal-utf8-6: comparison of characters
+string equal -length 0 a b
+>>> 1
+### string-equal-utf8-7: comparison of characters
+string equal -length 10 abc abc
+>>> 1
+### string-equal-utf8-8: comparison of characters
+string equal "" ""
+>>> 1
+### string-equal-utf8-9: comparison of characters
+string equal -len 2 abc abd
+>>> 1
+### string-equal-utf8-10: comparison of characters
+string equal -n A a
+>>> 1
+### string-equal-utf8-11: comparison of characters
+string equal -l 1 a a
+>>> 1
+### string-equal-utf8-12: comparison of characters
+string equal -length 2 a
+!!! wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"
+### string-equal-utf8-13: comparison of characters
+string equal -length
+!!! wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"
+### string-equal-utf8-14: comparison of characters
+string equal - a a
+!!! bad option "-": must be -nocase or -length
+### string-equal-utf8-15: comparison of characters
+string compare -length 2 abc abd
+>>> 0
+### string-equal-utf8-16: comparison of characters
+string compare -length -1 abc abd
+>>> -1
+### string-equal-utf8-17: comparison of characters
+string compare abc abcd
+>>> -1
+### string-equal-utf8-18: comparison of characters
+string compare abcd abc
+>>> 1
+### string-equal-utf8-19: comparison of characters
+string compare "" ""
+>>> 0
+### string-equal-utf8-20: comparison of characters
+string compare € z
+>>> 1
+### string-equal-utf8-21: comparison of characters
+string compare -nocase ABC abd
+>>> -1
+### string-equal-utf8-22: comparison of characters
+string compare a
+!!! wrong # args: should be "string compare ?-nocase? ?-length int? string1 string2"
+### string-find-utf8-1: first and last, positions in characters
+string first b abcabc
+>>> 1
+### string-find-utf8-2: first and last, positions in characters
+string first b abcabc 2
+>>> 4
+### string-find-utf8-3: first and last, positions in characters
+string first b abcabc 4
+>>> 4
+### string-find-utf8-4: first and last, positions in characters
+string first bc abcabc
+>>> 1
+### string-find-utf8-5: first and last, positions in characters
+string first x abc
+>>> -1
+### string-find-utf8-6: first and last, positions in characters
+string first abcd abc
+>>> -1
+### string-find-utf8-7: first and last, positions in characters
+string first "" ""
+>>> -1
+### string-find-utf8-8: first and last, positions in characters
+string first € a€b€
+>>> 1
+### string-find-utf8-9: first and last, positions in characters
+string first € a€b€ 2
+>>> 3
+### string-find-utf8-10: first and last, positions in characters
+string last € a€b€
+>>> 3
+### string-find-utf8-11: first and last, positions in characters
+string last b abcabc
+>>> 4
+### string-find-utf8-12: first and last, positions in characters
+string last b abcabc 3
+>>> 1
+### string-find-utf8-13: first and last, positions in characters
+string last b abcabc 0
+>>> -1
+### string-find-utf8-14: first and last, positions in characters
+string last bc abcabc end-2
+>>> 1
+### string-find-utf8-15: first and last, positions in characters
+string last b abc end+5
+>>> 1
+### string-find-utf8-16: first and last, positions in characters
+string first a abc end-5
+>>> 0
+### string-find-utf8-17: first and last, positions in characters
+string first a abc end+5
+>>> -1
+### string-find-utf8-18: first and last, positions in characters
+string first a
+!!! wrong # args: should be "string first needleString haystackString ?startIndex?"
+### string-find-utf8-19: first and last, positions in characters
+string last a b c d
+!!! wrong # args: should be "string last needleString haystackString ?startIndex?"
+### string-match-glob-1: glob patterns
+string match * abc
+>>> 1
+### string-match-glob-2: glob patterns
+string match a*c abc
+>>> 1
+### string-match-glob-3: glob patterns
+string match a*b*c axxbxxc
+>>> 1
+### string-match-glob-4: glob patterns
+string match *abc abc
+>>> 1
+### string-match-glob-5: glob patterns
+string match abc* abc
+>>> 1
+### string-match-glob-6: glob patterns
+string match a?c abc
+>>> 1
+### string-match-glob-7: glob patterns
+string match ?? a
+>>> 0
+### string-match-glob-8: glob patterns
+string match ?? abc
+>>> 0
+### string-match-glob-9: glob patterns
+string match {[abc]} b
+>>> 1
+### string-match-glob-10: glob patterns
+string match {[a-c]} d
+>>> 0
+### string-match-glob-11: glob patterns
+string match {[a-c][0-9]} b5
+>>> 1
+### string-match-glob-12: glob patterns
+string match {[^abc]} d
+>>> 0
+### string-match-glob-13: glob patterns
+string match {*[0-9]} abc1
+>>> 1
+### string-match-glob-14: glob patterns
+string match {a\*b} {a*b}
+>>> 1
+### string-match-glob-15: glob patterns
+string match {a\*b} axb
+>>> 0
+### string-match-glob-16: glob patterns
+string match {a\?} {a?}
+>>> 1
+### string-match-glob-17: glob patterns
+string match {\[a\]} {[a]}
+>>> 1
+### string-match-glob-18: glob patterns
+string match {a**b} ab
+>>> 1
+### string-match-glob-19: glob patterns
+string match {*} {}
+>>> 1
+### string-match-glob-20: glob patterns
+string match {} {}
+>>> 1
+### string-match-glob-21: glob patterns
+string match {} a
+>>> 0
+### string-match-glob-22: glob patterns
+string match a {}
+>>> 0
+### string-match-glob-23: glob patterns
+string match {*a*a*a*} banana
+>>> 1
+### string-match-glob-24: glob patterns
+string match {*a*a*a*b} banana
+>>> 0
+### string-match-glob-25: glob patterns
+string match {x*} {}
+>>> 0
+### string-match-glob-26: glob patterns
+string match -nocase ABC abc
+>>> 1
+### string-match-glob-27: glob patterns
+string match -nocase {[A-C]*} bcd
+>>> 1
+### string-match-glob-28: glob patterns
+string match -nocase {a*B} AxXb
+>>> 1
+### string-match-glob-29: glob patterns
+string match -n a A
+>>> 1
+### string-match-glob-30: glob patterns
+string match {*é} café
+>>> 1
+### string-match-glob-31: glob patterns
+string match {caf?} café
+>>> 1
+### string-match-glob-32: glob patterns
+string match {[à-ü]} é
+>>> 1
+### string-match-glob-33: glob patterns
+string match {[z-a]} m
+>>> 1
+### string-match-glob-34: glob patterns
+string match {[a-]} -
+>>> 0
+### string-match-glob-35: glob patterns
+string match {[a-]} b
+>>> 0
+### string-match-glob-36: glob patterns
+string match {[]a]} a
+>>> 0
+### string-match-glob-37: glob patterns
+string match {[ab} b
+>>> 1
+### string-match-glob-38: glob patterns
+string match {a[b} ab
+>>> 1
+### string-match-glob-40: glob patterns
+string match ?? €€
+>>> 1
+### string-match-glob-41: glob patterns
+string match a
+!!! wrong # args: should be "string match ?-nocase? pattern string"
+### string-match-glob-42: glob patterns
+string match -x a b
+!!! bad option "-x": must be -nocase
+### string-map-utf8-1: mapping
+string map {a A b B} abcabc
+>>> ABcABc
+### string-map-utf8-2: mapping
+string map {é e ü u} über-café
+>>> uber-cafe
+### string-map-utf8-3: mapping
+string map {€ EUR} {5€ and 6€}
+>>> 5EUR and 6EUR
+### string-map-utf8-4: mapping
+string map {aa x a y} aaaa
+>>> xx
+### string-map-utf8-5: mapping
+string map {a aa} banana
+>>> baanaanaa
+### string-map-utf8-6: mapping
+string map {ab X abc Y} abcd
+>>> Xcd
+### string-map-utf8-7: mapping
+string map {abc Y ab X} abcd
+>>> Yd
+### string-map-utf8-8: mapping
+string map -nocase {ABC x} aBcabc
+>>> xx
+### string-map-utf8-9: mapping
+string map -nocase {é E} CAFÉ
+>>> CAFE
+### string-map-utf8-10: mapping
+string map {a {}} banana
+>>> bnn
+### string-map-utf8-11: mapping
+string map {{} x} abc
+>>> abc
+### string-map-utf8-12: mapping
+string map [list a b] abc
+>>> bbc
+### string-map-utf8-13: mapping
+string map {a b c} abc
+!!! char map list unbalanced
+### string-map-utf8-14: mapping
+string map "a \{" abc
+!!! unmatched open brace in list
+### string-map-utf8-15: mapping
+string map {x y} {}
+### string-map-utf8-16: mapping
+string map -nocase
+!!! wrong # args: should be "string map ?-nocase? charMap string"
+### string-map-utf8-17: mapping
+string map {a b}
+!!! wrong # args: should be "string map ?-nocase? charMap string"
+### string-repeat-1: repeat
+string repeat a 5
+>>> aaaaa
+### string-repeat-2: repeat
+string repeat ab 1
+>>> ab
+### string-repeat-3: repeat
+string repeat € 3
+>>> €€€
+### string-repeat-4: repeat
+string repeat {} 100
+### string-repeat-5: repeat
+string repeat abc 0
+### string-repeat-6: repeat
+string repeat abc -3
+### string-repeat-7: repeat
+string repeat a 1000
+>>> aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+### string-repeat-8: repeat
+string repeat a 2.5
+!!! expected integer but got "2.5"
+### string-repeat-9: repeat
+string repeat a
+!!! wrong # args: should be "string repeat string count"
+### string-reverse-utf8-1: reverse
+string reverse abc
+>>> cba
+### string-reverse-utf8-2: reverse
+string reverse häuser
+>>> resuäh
+### string-reverse-utf8-3: reverse
+string reverse a€b
+>>> b€a
+### string-reverse-utf8-4: reverse
+string reverse a
+>>> a
+### string-reverse-utf8-5: reverse
+string reverse {}
+### string-reverse-utf8-6: reverse
+string reverse "hello world"
+>>> dlrow olleh
+### string-case-ascii-1: case conversion
+string toupper "hello World 123"
+>>> HELLO WORLD 123
+### string-case-ascii-2: case conversion
+string tolower "HELLO World 123"
+>>> hello world 123
+### string-case-ascii-3: case conversion
+string totitle "hello World"
+>>> Hello world
+### string-case-ascii-4: case conversion
+string totitle "HELLO"
+>>> Hello
+### string-case-ascii-5: case conversion
+string totitle ""
+### string-case-ascii-6: case conversion
+string toupper abcdef 2 3
+>>> abCDef
+### string-case-ascii-7: case conversion
+string toupper abcdef 2 end
+>>> abCDEF
+### string-case-ascii-8: case conversion
+string toupper abcdef end end
+>>> abcdeF
+### string-case-ascii-9: case conversion
+string toupper abcdef end-1
+>>> abcdEf
+### string-case-ascii-10: case conversion
+string tolower ABCDEF 1 end-1
+>>> AbcdeF
+### string-case-ascii-11: case conversion
+string totitle hello 1 3
+>>> hEllo
+### string-case-ascii-12: case conversion
+string totitle HELLO 0 2
+>>> HelLO
+### string-case-ascii-13: case conversion
+string toupper abcdef -3 1
+>>> ABcdef
+### string-case-ascii-14: case conversion
+string toupper abcdef 3 100
+>>> abcDEF
+### string-case-ascii-15: case conversion
+string toupper abcdef 100 200
+>>> abcdef
+### string-case-ascii-16: case conversion
+string toupper abcdef 4 2
+>>> abcdef
+### string-case-ascii-17: case conversion
+string toupper abc 1 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### string-case-ascii-18: case conversion
+string toupper
+!!! wrong # args: should be "string toupper string ?first? ?last?"
+### string-case-ascii-19: case conversion
+string tolower a 1 2 3
+!!! wrong # args: should be "string tolower string ?first? ?last?"
+### string-case-latin-1: case conversion of Latin letters
+string toupper "àéîõü ÿ ñ"
+>>> ÀÉÎÕÜ Ÿ Ñ
+### string-case-latin-2: case conversion of Latin letters
+string tolower "ÀÉÎÕÜ Ÿ Ñ"
+>>> àéîõü ÿ ñ
+### string-case-latin-3: case conversion of Latin letters
+string toupper "ǆ ǉ ǌ"
+>>> Ǆ Ǉ Ǌ
+### string-case-latin-4: case conversion of Latin letters
+string totitle "ǆ ǉ ǌ"
+>>> ǅ ǉ ǌ
+### string-case-latin-5: case conversion of Latin letters
+string totitle "ǅ Ǆ"
+>>> ǅ ǆ
+### string-case-latin-6: case conversion of Latin letters
+string tolower "Ǆ ǅ"
+>>> ǆ ǆ
+### string-case-latin-7: case conversion of Latin letters
+string toupper "ß"
+>>> ß
+### string-case-latin-8: case conversion of Latin letters
+string toupper "ŉ"
+>>> ŉ
+### string-case-latin-9: case conversion of Latin letters
+string tolower "İ"
+>>> i
+### string-case-latin-10: case conversion of Latin letters
+string toupper "ı"
+>>> I
+### string-case-latin-11: case conversion of Latin letters
+string toupper "ſ"
+>>> S
+### string-case-latin-12: case conversion of Latin letters
+string tolower "K"
+>>> k
+### string-case-latin-13: case conversion of Latin letters
+string toupper "µ"
+>>> Μ
+### string-case-latin-14: case conversion of Latin letters
+string toupper "ẞ ß"
+>>> ẞ ß
+### string-case-latin-15: case conversion of Latin letters
+string tolower "ẞ"
+>>> ß
+### string-case-latin-16: case conversion of Latin letters
+string toupper "ấ ề ỳ ỹ"
+>>> Ấ Ề Ỳ Ỹ
+### string-case-latin-17: case conversion of Latin letters
+string tolower "Ấ Ề Ỳ Ỹ"
+>>> ấ ề ỳ ỹ
+### string-case-latin-18: case conversion of Latin letters
+string toupper "ａｂｃ"
+>>> ＡＢＣ
+### string-case-latin-19: case conversion of Latin letters
+string tolower "ＡＢＣ"
+>>> ａｂｃ
+### string-case-latin-20: case conversion of Latin letters
+string toupper "ŝ ĝ ĥ ĵ"
+>>> Ŝ Ĝ Ĥ Ĵ
+### string-case-latin-21: case conversion of Latin letters
+string toupper "ł ž ć š"
+>>> Ł Ž Ć Š
+### string-case-latin-22: case conversion of Latin letters
+string tolower "Ł Ž Ć Š"
+>>> ł ž ć š
+### string-case-greek-1: case conversion of Greek letters
+string toupper "αβγδ ςσ άέήίόύώ ϊϋ"
+>>> ΑΒΓΔ ΣΣ ΆΈΉΊΌΎΏ ΪΫ
+### string-case-greek-2: case conversion of Greek letters
+string tolower "ΑΒΓΔ ΣΩ ΆΈΉΊΌΎΏ ΪΫ"
+>>> αβγδ σω άέήίόύώ ϊϋ
+### string-case-greek-3: case conversion of Greek letters
+string totitle "ωmega"
+>>> Ωmega
+### string-case-greek-4: case conversion of Greek letters
+string toupper "ΐ"
+>>> ΐ
+### string-case-greek-5: case conversion of Greek letters
+string toupper "ϐ ϑ ϕ ϖ"
+>>> Β Θ Φ Π
+### string-case-cyrillic-1: case conversion of Cyrillic letters
+string toupper "привет, мир ё ђ ѣ"
+>>> ПРИВЕТ, МИР Ё Ђ Ѣ
+### string-case-cyrillic-2: case conversion of Cyrillic letters
+string tolower "ПРИВЕТ, МИР Ё Ђ Ѣ"
+>>> привет, мир ё ђ ѣ
+### string-case-cyrillic-3: case conversion of Cyrillic letters
+string totitle "привет мир"
+>>> Привет мир
+### string-case-cyrillic-4: case conversion of Cyrillic letters
+string toupper "ѐ ѝ ў"
+>>> Ѐ Ѝ Ў
+### string-case-cyrillic-5: case conversion of Cyrillic letters
+string toupper "ӑ ӓ ӕ"
+>>> Ӑ Ӓ Ӕ
+### string-case-cyrillic-6: case conversion of Cyrillic letters
+string toupper "ա բ գ"
+>>> Ա Բ Գ
+### string-case-cyrillic-7: case conversion of Cyrillic letters
+string tolower "Ա Բ Գ"
+>>> ա բ գ
+### string-case-cyrillic-8: case conversion of Cyrillic letters
+string toupper "中文 日本語 العربية"
+>>> 中文 日本語 العربية
+### string-case-all-1: every letter of the covered ranges, upper and lower
+set s {}; for {set i 0x20} {$i < 0x590} {incr i} {append s [format %c $i]}; list [string length [string toupper $s]] [string length [string tolower $s]] [string totitle $s]
+>>> 1392 1392 { !"#$%&'()*+,-./0123456789:;<=>?@abcdefghijklmnopqrstuvwxyz[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿àáâãäåæçèéêëìíîïðñòóôõö×øùúûüýþßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿāāăăąąććĉĉċċččďďđđēēĕĕėėęęěěĝĝğğġġģģĥĥħħĩĩīīĭĭįįiıĳĳĵĵķķĸĺĺļļľľŀŀłłńńņņňňŉŋŋōōŏŏőőœœŕŕŗŗřřśśŝŝşşššţţťťŧŧũũūūŭŭůůűűųųŵŵŷŷÿźźżżžžſƀɓƃƃƅƅɔƈƈɖɗƌƌƍǝəɛƒƒɠɣƕɩɨƙƙƚƛɯɲƞɵơơƣƣƥƥʀƨƨʃƪƫƭƭʈưưʊʋƴƴƶƶʒƹƹƺƻƽƽƾƿǀǁǂǃǆǆǆǉǉǉǌǌǌǎǎǐǐǒǒǔǔǖǖǘǘǚǚǜǜǝǟǟǡǡǣǣǥǥǧǧǩǩǫǫǭǭǯǯǰǳǳǳǵǵƕƿǹǹǻǻǽǽǿǿȁȁȃȃȅȅȇȇȉȉȋȋȍȍȏȏȑȑȓȓȕȕȗȗșșțțȝȝȟȟƞȡȣȣȥȥȧȧȩȩȫȫȭȭȯȯȱȱȳȳȴȵȶȷȸȹȺȼȼƚȾȿɀɂɂƀʉʌɇɇɉɉɋɋɍɍɏɏɐɑɒɓɔɕɖɗɘəɚɛɜɝɞɟɠɡɢɣɤɥɦɧɨɩɪɫɬɭɮɯɰɱɲɳɴɵɶɷɸɹɺɻɼɽɾɿʀʁʂʃʄʅʆʇʈʉʊʋʌʍʎʏʐʑʒʓʔʕʖʗʘʙʚʛʜʝʞʟʠʡʢʣʤʥʦʧʨʩʪʫʬʭʮʯʰʱʲʳʴʵʶʷʸʹʺʻʼʽʾʿˀˁ˂˃˄˅ˆˇˈˉˊˋˌˍˎˏːˑ˒˓˔˕˖˗˘˙˚˛˜˝˞˟ˠˡˢˣˤ˥˦˧˨˩˪˫ˬ˭ˮ˯˰˱˲˳˴˵˶˷˸˹˺˻˼˽˾˿̴̵̶̷̸̡̢̧̨̛̖̗̘̙̜̝̞̟̠̣̤̥̦̩̪̫̬̭̮̯̰̱̲̳̹̺̻̼͇͈͉͍͎̀́̂̃̄̅̆̇̈̉̊̋̌̍̎̏̐̑̒̓̔̽̾̿̀́͂̓̈́͆͊͋͌̕̚ͅ͏͓͔͕͖͙͚͐͑͒͗͛ͣͤͥͦͧͨͩͪͫͬͭͮͯ͘͜͟͢͝͞͠͡ͱͱͳͳʹ͵ͷͷ͸͹ͺͻͼͽ;ϳ΀΁΂΃΄΅ά·έήί΋ό΍ύώΐαβγδεζηθικλμνξοπρ΢στυφχψωϊϋάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώϗϐϑϒϓϔϕϖϗϙϙϛϛϝϝϟϟϡϡϣϣϥϥϧϧϩϩϫϫϭϭϯϯϰϱϲϳθϵ϶ϸϸϲϻϻϼͻͼͽѐёђѓєѕіїјљњћќѝўџабвгдежзийклмнопрстуфхцчшщъыьэюяабвгдежзийклмнопрстуфхцчшщъыьэюяѐёђѓєѕіїјљњћќѝўџѡѡѣѣѥѥѧѧѩѩѫѫѭѭѯѯѱѱѳѳѵѵѷѷѹѹѻѻѽѽѿѿҁҁ҂҃҄҅҆҇҈҉ҋҋҍҍҏҏґґғғҕҕҗҗҙҙққҝҝҟҟҡҡңңҥҥҧҧҩҩҫҫҭҭүүұұҳҳҵҵҷҷҹҹһһҽҽҿҿӏӂӂӄӄӆӆӈӈӊӊӌӌӎӎӏӑӑӓӓӕӕӗӗәәӛӛӝӝӟӟӡӡӣӣӥӥӧӧөөӫӫӭӭӯӯӱӱӳӳӵӵӷӷӹӹӻӻӽӽӿӿԁԁԃԃԅԅԇԇԉԉԋԋԍԍԏԏԑԑԓԓԕԕԗԗԙԙԛԛԝԝԟԟԡԡԣԣԥԥԧԧԩԩԫԫԭԭԯԯ԰աբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆ՗՘ՙ՚՛՜՝՞՟ՠաբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆևֈ։֊֋֌֍֎֏}
+### string-case-all-2a: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0x100} {$i < 0x220} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ĀĀĂĂĄĄĆĆĈĈĊĊČČĎĎĐĐĒĒĔĔĖĖĘĘĚĚĜĜĞĞĠĠĢĢĤĤĦĦĨĨĪĪĬĬĮĮİIĲĲĴĴĶĶĸĹĹĻĻĽĽĿĿŁŁŃŃŅŅŇŇŉŊŊŌŌŎŎŐŐŒŒŔŔŖŖŘŘŚŚŜŜŞŞŠŠŢŢŤŤŦŦŨŨŪŪŬŬŮŮŰŰŲŲŴŴŶŶŸŹŹŻŻŽŽSɃƁƂƂƄƄƆƇƇƉƊƋƋƍƎƏƐƑƑƓƔǶƖƗƘƘȽƛƜƝȠƟƠƠƢƢƤƤƦƧƧƩƪƫƬƬƮƯƯƱƲƳƳƵƵƷƸƸƺƻƼƼƾǷǀǁǂǃǄǄǄǇǇǇǊǊǊǍǍǏǏǑǑǓǓǕǕǗǗǙǙǛǛƎǞǞǠǠǢǢǤǤǦǦǨǨǪǪǬǬǮǮǰǱǱǱǴǴǶǷǸǸǺǺǼǼǾǾȀȀȂȂȄȄȆȆȈȈȊȊȌȌȎȎȐȐȒȒȔȔȖȖȘȘȚȚȜȜȞȞ āāăăąąććĉĉċċččďďđđēēĕĕėėęęěěĝĝğğġġģģĥĥħħĩĩīīĭĭįįiıĳĳĵĵķķĸĺĺļļľľŀŀłłńńņņňňŉŋŋōōŏŏőőœœŕŕŗŗřřśśŝŝşşššţţťťŧŧũũūūŭŭůůűűųųŵŵŷŷÿźźżżžžſƀɓƃƃƅƅɔƈƈɖɗƌƌƍǝəɛƒƒɠɣƕɩɨƙƙƚƛɯɲƞɵơơƣƣƥƥʀƨƨʃƪƫƭƭʈưưʊʋƴƴƶƶʒƹƹƺƻƽƽƾƿǀǁǂǃǆǆǆǉǉǉǌǌǌǎǎǐǐǒǒǔǔǖǖǘǘǚǚǜǜǝǟǟǡǡǣǣǥǥǧǧǩǩǫǫǭǭǯǯǰǳǳǳǵǵƕƿǹǹǻǻǽǽǿǿȁȁȃȃȅȅȇȇȉȉȋȋȍȍȏȏȑȑȓȓȕȕȗȗșșțțȝȝȟȟ
+### string-case-all-2b: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0x220} {$i < 0x340} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ȠȡȢȢȤȤȦȦȨȨȪȪȬȬȮȮȰȰȲȲȴȵȶȷȸȹȺȻȻȽȾȿɀɁɁɃɄɅɆɆɈɈɊɊɌɌɎɎɐɑɒƁƆɕƉƊɘƏɚƐɜɝɞɟƓɡɢƔɤɥɦɧƗƖɪɫɬɭɮƜɰɱƝɳɴƟɶɷɸɹɺɻɼɽɾɿƦʁʂƩʄʅʆʇƮɄƱƲɅʍʎʏʐʑƷʓʔʕʖʗʘʙʚʛʜʝʞʟʠʡʢʣʤʥʦʧʨʩʪʫʬʭʮʯʰʱʲʳʴʵʶʷʸʹʺʻʼʽʾʿˀˁ˂˃˄˅ˆˇˈˉˊˋˌˍˎˏːˑ˒˓˔˕˖˗˘˙˚˛˜˝˞˟ˠˡˢˣˤ˥˦˧˨˩˪˫ˬ˭ˮ˯˰˱˲˳˴˵˶˷˸˹˺˻˼˽˾˿̴̵̶̷̸̡̢̧̨̛̖̗̘̙̜̝̞̟̠̣̤̥̦̩̪̫̬̭̮̯̰̱̲̳̹̺̻̼̀́̂̃̄̅̆̇̈̉̊̋̌̍̎̏̐̑̒̓̔̽̾̿̕̚ ƞȡȣȣȥȥȧȧȩȩȫȫȭȭȯȯȱȱȳȳȴȵȶȷȸȹȺȼȼƚȾȿɀɂɂƀʉʌɇɇɉɉɋɋɍɍɏɏɐɑɒɓɔɕɖɗɘəɚɛɜɝɞɟɠɡɢɣɤɥɦɧɨɩɪɫɬɭɮɯɰɱɲɳɴɵɶɷɸɹɺɻɼɽɾɿʀʁʂʃʄʅʆʇʈʉʊʋʌʍʎʏʐʑʒʓʔʕʖʗʘʙʚʛʜʝʞʟʠʡʢʣʤʥʦʧʨʩʪʫʬʭʮʯʰʱʲʳʴʵʶʷʸʹʺʻʼʽʾʿˀˁ˂˃˄˅ˆˇˈˉˊˋˌˍˎˏːˑ˒˓˔˕˖˗˘˙˚˛˜˝˞˟ˠˡˢˣˤ˥˦˧˨˩˪˫ˬ˭ˮ˯˰˱˲˳˴˵˶˷˸˹˺˻˼˽˾˿̴̵̶̷̸̡̢̧̨̛̖̗̘̙̜̝̞̟̠̣̤̥̦̩̪̫̬̭̮̯̰̱̲̳̹̺̻̼̀́̂̃̄̅̆̇̈̉̊̋̌̍̎̏̐̑̒̓̔̽̾̿̕̚
+### string-case-all-2c: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0x340} {$i < 0x460} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ̀́͂̓̈́Ι͇͈͉͍͎͆͊͋͌͏͓͔͕͖͙͚͐͑͒͗͛ͣͤͥͦͧͨͩͪͫͬͭͮͯ͘͜͟͢͝͞͠͡ͰͰͲͲʹ͵ͶͶ͸͹ͺϽϾϿ;Ϳ΀΁΂΃΄΅Ά·ΈΉΊ΋Ό΍ΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ΢ΣΤΥΦΧΨΩΪΫΆΈΉΊΰΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΣΤΥΦΧΨΩΪΫΌΎΏϏΒΘϒϓϔΦΠϏϘϘϚϚϜϜϞϞϠϠϢϢϤϤϦϦϨϨϪϪϬϬϮϮΚΡϹͿϴΕ϶ϷϷϹϺϺϼϽϾϿЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏ ͇͈͉͍͎̀́͂̓̈́͆͊͋͌ͅ͏͓͔͕͖͙͚͐͑͒͗͛ͣͤͥͦͧͨͩͪͫͬͭͮͯ͘͜͟͢͝͞͠͡ͱͱͳͳʹ͵ͷͷ͸͹ͺͻͼͽ;ϳ΀΁΂΃΄΅ά·έήί΋ό΍ύώΐαβγδεζηθικλμνξοπρ΢στυφχψωϊϋάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώϗϐϑϒϓϔϕϖϗϙϙϛϛϝϝϟϟϡϡϣϣϥϥϧϧϩϩϫϫϭϭϯϯϰϱϲϳθϵ϶ϸϸϲϻϻϼͻͼͽѐёђѓєѕіїјљњћќѝўџабвгдежзийклмнопрстуфхцчшщъыьэюяабвгдежзийклмнопрстуфхцчшщъыьэюяѐёђѓєѕіїјљњћќѝўџ
+### string-case-all-2d: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0x460} {$i < 0x590} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ѠѠѢѢѤѤѦѦѨѨѪѪѬѬѮѮѰѰѲѲѴѴѶѶѸѸѺѺѼѼѾѾҀҀ҂҃҄҅҆҇҈҉ҊҊҌҌҎҎҐҐҒҒҔҔҖҖҘҘҚҚҜҜҞҞҠҠҢҢҤҤҦҦҨҨҪҪҬҬҮҮҰҰҲҲҴҴҶҶҸҸҺҺҼҼҾҾӀӁӁӃӃӅӅӇӇӉӉӋӋӍӍӀӐӐӒӒӔӔӖӖӘӘӚӚӜӜӞӞӠӠӢӢӤӤӦӦӨӨӪӪӬӬӮӮӰӰӲӲӴӴӶӶӸӸӺӺӼӼӾӾԀԀԂԂԄԄԆԆԈԈԊԊԌԌԎԎԐԐԒԒԔԔԖԖԘԘԚԚԜԜԞԞԠԠԢԢԤԤԦԦԨԨԪԪԬԬԮԮ԰ԱԲԳԴԵԶԷԸԹԺԻԼԽԾԿՀՁՂՃՄՅՆՇՈՉՊՋՌՍՎՏՐՑՒՓՔՕՖ՗՘ՙ՚՛՜՝՞՟ՠԱԲԳԴԵԶԷԸԹԺԻԼԽԾԿՀՁՂՃՄՅՆՇՈՉՊՋՌՍՎՏՐՑՒՓՔՕՖևֈ։֊֋֌֍֎֏ ѡѡѣѣѥѥѧѧѩѩѫѫѭѭѯѯѱѱѳѳѵѵѷѷѹѹѻѻѽѽѿѿҁҁ҂҃҄҅҆҇҈҉ҋҋҍҍҏҏґґғғҕҕҗҗҙҙққҝҝҟҟҡҡңңҥҥҧҧҩҩҫҫҭҭүүұұҳҳҵҵҷҷҹҹһһҽҽҿҿӏӂӂӄӄӆӆӈӈӊӊӌӌӎӎӏӑӑӓӓӕӕӗӗәәӛӛӝӝӟӟӡӡӣӣӥӥӧӧөөӫӫӭӭӯӯӱӱӳӳӵӵӷӷӹӹӻӻӽӽӿӿԁԁԃԃԅԅԇԇԉԉԋԋԍԍԏԏԑԑԓԓԕԕԗԗԙԙԛԛԝԝԟԟԡԡԣԣԥԥԧԧԩԩԫԫԭԭԯԯ԰աբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆ՗՘ՙ՚՛՜՝՞՟ՠաբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆևֈ։֊֋֌֍֎֏
+### string-case-all-3: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0x1e00} {$i < 0x1f00} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ḀḀḂḂḄḄḆḆḈḈḊḊḌḌḎḎḐḐḒḒḔḔḖḖḘḘḚḚḜḜḞḞḠḠḢḢḤḤḦḦḨḨḪḪḬḬḮḮḰḰḲḲḴḴḶḶḸḸḺḺḼḼḾḾṀṀṂṂṄṄṆṆṈṈṊṊṌṌṎṎṐṐṒṒṔṔṖṖṘṘṚṚṜṜṞṞṠṠṢṢṤṤṦṦṨṨṪṪṬṬṮṮṰṰṲṲṴṴṶṶṸṸṺṺṼṼṾṾẀẀẂẂẄẄẆẆẈẈẊẊẌẌẎẎẐẐẒẒẔẔẖẗẘẙẚṠẜẝẞẟẠẠẢẢẤẤẦẦẨẨẪẪẬẬẮẮẰẰẲẲẴẴẶẶẸẸẺẺẼẼẾẾỀỀỂỂỄỄỆỆỈỈỊỊỌỌỎỎỐỐỒỒỔỔỖỖỘỘỚỚỜỜỞỞỠỠỢỢỤỤỦỦỨỨỪỪỬỬỮỮỰỰỲỲỴỴỶỶỸỸỺỺỼỼỾỾ ḁḁḃḃḅḅḇḇḉḉḋḋḍḍḏḏḑḑḓḓḕḕḗḗḙḙḛḛḝḝḟḟḡḡḣḣḥḥḧḧḩḩḫḫḭḭḯḯḱḱḳḳḵḵḷḷḹḹḻḻḽḽḿḿṁṁṃṃṅṅṇṇṉṉṋṋṍṍṏṏṑṑṓṓṕṕṗṗṙṙṛṛṝṝṟṟṡṡṣṣṥṥṧṧṩṩṫṫṭṭṯṯṱṱṳṳṵṵṷṷṹṹṻṻṽṽṿṿẁẁẃẃẅẅẇẇẉẉẋẋẍẍẏẏẑẑẓẓẕẕẖẗẘẙẚẛẜẝßẟạạảảấấầầẩẩẫẫậậắắằằẳẳẵẵặặẹẹẻẻẽẽếếềềểểễễệệỉỉịịọọỏỏốốồồổổỗỗộộớớờờởởỡỡợợụụủủứứừừửửữữựựỳỳỵỵỷỷỹỹỻỻỽỽỿỿ
+### string-case-all-4: every letter of the covered ranges, upper and lower
+set u {}; set l {}; for {set i 0xff21} {$i < 0xff5b} {incr i} {set c [format %c $i]; append u [string toupper $c]; append l [string tolower $c]}; list $u $l
+>>> ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ［＼］＾＿｀ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ［＼］＾＿｀ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ
+### string-case-all-5a: every letter of the covered ranges, upper and lower
+set t {}; for {set i 0x20} {$i < 0x180} {incr i} {append t [string totitle [format %c $i]]}; set t
+>>>  !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`ABCDEFGHIJKLMNOPQRSTUVWXYZ{|}~ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´Μ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ÷ØÙÚÛÜÝÞŸĀĀĂĂĄĄĆĆĈĈĊĊČČĎĎĐĐĒĒĔĔĖĖĘĘĚĚĜĜĞĞĠĠĢĢĤĤĦĦĨĨĪĪĬĬĮĮİIĲĲĴĴĶĶĸĹĹĻĻĽĽĿĿŁŁŃŃŅŅŇŇŉŊŊŌŌŎŎŐŐŒŒŔŔŖŖŘŘŚŚŜŜŞŞŠŠŢŢŤŤŦŦŨŨŪŪŬŬŮŮŰŰŲŲŴŴŶŶŸŹŹŻŻŽŽS
+### string-case-all-5b: every letter of the covered ranges, upper and lower
+set t {}; for {set i 0x180} {$i < 0x2e0} {incr i} {append t [string totitle [format %c $i]]}; set t
+>>> ɃƁƂƂƄƄƆƇƇƉƊƋƋƍƎƏƐƑƑƓƔǶƖƗƘƘȽƛƜƝȠƟƠƠƢƢƤƤƦƧƧƩƪƫƬƬƮƯƯƱƲƳƳƵƵƷƸƸƺƻƼƼƾǷǀǁǂǃǅǅǅǈǈǈǋǋǋǍǍǏǏǑǑǓǓǕǕǗǗǙǙǛǛƎǞǞǠǠǢǢǤǤǦǦǨǨǪǪǬǬǮǮǰǲǲǲǴǴǶǷǸǸǺǺǼǼǾǾȀȀȂȂȄȄȆȆȈȈȊȊȌȌȎȎȐȐȒȒȔȔȖȖȘȘȚȚȜȜȞȞȠȡȢȢȤȤȦȦȨȨȪȪȬȬȮȮȰȰȲȲȴȵȶȷȸȹȺȻȻȽȾȿɀɁɁɃɄɅɆɆɈɈɊɊɌɌɎɎɐɑɒƁƆɕƉƊɘƏɚƐɜɝɞɟƓɡɢƔɤɥɦɧƗƖɪɫɬɭɮƜɰɱƝɳɴƟɶɷɸɹɺɻɼɽɾɿƦʁʂƩʄʅʆʇƮɄƱƲɅʍʎʏʐʑƷʓʔʕʖʗʘʙʚʛʜʝʞʟʠʡʢʣʤʥʦʧʨʩʪʫʬʭʮʯʰʱʲʳʴʵʶʷʸʹʺʻʼʽʾʿˀˁ˂˃˄˅ˆˇˈˉˊˋˌˍˎˏːˑ˒˓˔˕˖˗˘˙˚˛˜˝˞˟
+### string-case-all-5c: every letter of the covered ranges, upper and lower
+set t {}; for {set i 0x2e0} {$i < 0x440} {incr i} {append t [string totitle [format %c $i]]}; set t
+>>> ˠˡˢˣˤ˥˦˧˨˩˪˫ˬ˭ˮ˯˰˱˲˳˴˵˶˷˸˹˺˻˼˽˾˿̴̵̶̷̸̡̢̧̨̛̖̗̘̙̜̝̞̟̠̣̤̥̦̩̪̫̬̭̮̯̰̱̲̳̹̺̻̼̀́̂̃̄̅̆̇̈̉̊̋̌̍̎̏̐̑̒̓̔̽̾̿̀́͂̓̈́̕̚Ι͇͈͉͍͎͆͊͋͌͏͓͔͕͖͙͚͐͑͒͗͛ͣͤͥͦͧͨͩͪͫͬͭͮͯ͘͜͟͢͝͞͠͡ͰͰͲͲʹ͵ͶͶ͸͹ͺϽϾϿ;Ϳ΀΁΂΃΄΅Ά·ΈΉΊ΋Ό΍ΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ΢ΣΤΥΦΧΨΩΪΫΆΈΉΊΰΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΣΤΥΦΧΨΩΪΫΌΎΏϏΒΘϒϓϔΦΠϏϘϘϚϚϜϜϞϞϠϠϢϢϤϤϦϦϨϨϪϪϬϬϮϮΚΡϹͿϴΕ϶ϷϷϹϺϺϼϽϾϿЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯАБВГДЕЖЗИЙКЛМНОП
+### string-case-all-5d: every letter of the covered ranges, upper and lower
+set t {}; for {set i 0x440} {$i < 0x590} {incr i} {append t [string totitle [format %c $i]]}; set t
+>>> РСТУФХЦЧШЩЪЫЬЭЮЯЀЁЂЃЄЅІЇЈЉЊЋЌЍЎЏѠѠѢѢѤѤѦѦѨѨѪѪѬѬѮѮѰѰѲѲѴѴѶѶѸѸѺѺѼѼѾѾҀҀ҂҃҄҅҆҇҈҉ҊҊҌҌҎҎҐҐҒҒҔҔҖҖҘҘҚҚҜҜҞҞҠҠҢҢҤҤҦҦҨҨҪҪҬҬҮҮҰҰҲҲҴҴҶҶҸҸҺҺҼҼҾҾӀӁӁӃӃӅӅӇӇӉӉӋӋӍӍӀӐӐӒӒӔӔӖӖӘӘӚӚӜӜӞӞӠӠӢӢӤӤӦӦӨӨӪӪӬӬӮӮӰӰӲӲӴӴӶӶӸӸӺӺӼӼӾӾԀԀԂԂԄԄԆԆԈԈԊԊԌԌԎԎԐԐԒԒԔԔԖԖԘԘԚԚԜԜԞԞԠԠԢԢԤԤԦԦԨԨԪԪԬԬԮԮ԰ԱԲԳԴԵԶԷԸԹԺԻԼԽԾԿՀՁՂՃՄՅՆՇՈՉՊՋՌՍՎՏՐՑՒՓՔՕՖ՗՘ՙ՚՛՜՝՞՟ՠԱԲԳԴԵԶԷԸԹԺԻԼԽԾԿՀՁՂՃՄՅՆՇՈՉՊՋՌՍՎՏՐՑՒՓՔՕՖևֈ։֊֋֌֍֎֏
+### string-trim-1: trimming
+string trim "  \t\n abc \r\n "
+>>> abc
+### string-trim-2: trimming
+string trimleft "  abc  "
+>>> abc  
+### string-trim-3: trimming
+string trimright "  abc  "
+>>>   abc
+### string-trim-4: trimming
+string trim xxabcxx x
+>>> abc
+### string-trim-5: trimming
+string trim xyxabcyxy xy
+>>> abc
+### string-trim-6: trimming
+string trimleft xxabcxx x
+>>> abcxx
+### string-trim-7: trimming
+string trimright xxabcxx x
+>>> xxabc
+### string-trim-8: trimming
+string trim abc abc
+### string-trim-9: trimming
+string trim abc ""
+>>> abc
+### string-trim-10: trimming
+string trim "" x
+### string-trim-11: trimming
+string trim "   "
+### string-trim-12: trimming
+string trimleft "   "
+### string-trim-13: trimming
+string trimright "   "
+### string-trim-14: trimming
+string trim aaa a
+### string-trim-15: trimming
+string trimleft aaa a
+### string-trim-16: trimming
+string trimright aaa a
+### string-trim-17: trimming
+string trim €a€ €
+>>> a
+### string-trim-18: trimming
+string trim "é a é" é
+>>>  a 
+### string-trim-19: trimming
+string trim "  abc  "
+>>> abc
+### string-trim-20: trimming
+string trim " abc　"
+>>> abc
+### string-trim-21: trimming
+string trim "\u0085abc "
+>>> abc
+### string-trim-22: trimming
+string trim "\x00abc\x00"
+>>> abc
+### string-trim-23: trimming
+string trim "\v\fabc\f\v"
+>>> abc
+### string-trim-24: trimming
+string trim "​abc﻿"
+>>> abc
+### string-trim-25: trimming
+string trim "ab᠎"
+>>> ab
+### string-trim-26: trimming
+string trimleft " abc"
+>>> abc
+### string-trim-27: trimming
+string trim abc cba
+### string-trim-28: trimming
+string trim "abc" b
+>>> abc
+### string-trim-29: trimming
+string trim
+!!! wrong # args: should be "string trim string ?chars?"
+### string-trim-30: trimming
+string trimleft a b c
+!!! wrong # args: should be "string trimleft string ?chars?"
+### string-replace-1: replace
+string replace abcde 1 2 XY
+>>> aXYde
+### string-replace-2: replace
+string replace abcde 1 2
+>>> ade
+### string-replace-3: replace
+string replace abcde 0 end
+### string-replace-4: replace
+string replace abcde 0 end X
+>>> X
+### string-replace-5: replace
+string replace abcde 2 2 {}
+>>> abde
+### string-replace-6: replace
+string replace abcde 2 1 X
+>>> abcde
+### string-replace-7: replace
+string replace abcde end end X
+>>> abcdX
+### string-replace-8: replace
+string replace abcde end-1 end X
+>>> abcX
+### string-replace-9: replace
+string replace abcde -2 1 X
+>>> Xcde
+### string-replace-10: replace
+string replace abcde 3 100 X
+>>> abcX
+### string-replace-11: replace
+string replace abcde 5 6 X
+>>> abcde
+### string-replace-12: replace
+string replace abcde -5 -1 X
+>>> abcde
+### string-replace-13: replace
+string replace häuser 1 1 a
+>>> hauser
+### string-replace-14: replace
+string replace a€b 1 1 EUR
+>>> aEURb
+### string-replace-15: replace
+string replace {} 0 0 x
+### string-replace-16: replace
+string replace abc 1 1 a b
+!!! wrong # args: should be "string replace string first last ?string?"
+### string-replace-17: replace
+string replace abc 1
+!!! wrong # args: should be "string replace string first last ?string?"
+### string-cat-1: concatenation without separators
+string cat
+### string-cat-2: concatenation without separators
+string cat a
+>>> a
+### string-cat-3: concatenation without separators
+string cat a b c
+>>> abc
+### string-cat-4: concatenation without separators
+string cat a {b c} d
+>>> ab cd
+### string-cat-5: concatenation without separators
+string cat 1 2 3
+>>> 123
+### string-cat-6: concatenation without separators
+string cat {} {} a {}
+>>> a
+### string-cat-7: concatenation without separators
+string cat [list a b] [list c]
+>>> a bc
+### string-wrong-args-1: wrong number of arguments
+string length
+!!! wrong # args: should be "string length string"
+### string-wrong-args-2: wrong number of arguments
+string length a b
+!!! wrong # args: should be "string length string"
+### string-wrong-args-3: wrong number of arguments
+string index a
+!!! wrong # args: should be "string index string charIndex"
+### string-wrong-args-4: wrong number of arguments
+string index a b c
+!!! wrong # args: should be "string index string charIndex"
+### string-wrong-args-5: wrong number of arguments
+string range a b
+!!! wrong # args: should be "string range string first last"
+### string-wrong-args-6: wrong number of arguments
+string reverse
+!!! wrong # args: should be "string reverse string"
+### string-wrong-args-7: wrong number of arguments
+string cat
+### string-mixed-1: strings in procedures and with variables
+proc up {s} {string toupper $s}; up abc
+>>> ABC
+### string-mixed-2: strings in procedures and with variables
+set s abc; string length $s
+>>> 3
+### string-mixed-3: strings in procedures and with variables
+set s "a b c"; string map {" " _} $s
+>>> a_b_c
+### string-mixed-4: strings in procedures and with variables
+set n 12345; string length $n
+>>> 5
+### string-mixed-5: strings in procedures and with variables
+set n 12345; string index $n 2
+>>> 3
+### string-mixed-6: strings in procedures and with variables
+set f 1.50; string length $f
+>>> 4
+### string-mixed-7: strings in procedures and with variables
+set l [list a b c]; string length $l
+>>> 5
+### string-mixed-8: strings in procedures and with variables
+set l [list a {b c}]; string range $l 1 end
+>>>  {b c}
+### string-mixed-9: strings in procedures and with variables
+foreach w {apple Banana cherry} {lappend r [string totitle $w]}; set r
+>>> Apple Banana Cherry
+### string-mixed-10: strings in procedures and with variables
+foreach w {a bb ccc} {lappend r [string repeat x [string length $w]]}; set r
+>>> x xx xxx
+### string-mixed-11: strings in procedures and with variables
+string compare [string toupper a] A
+>>> 0
+### string-last-bound-1: the whole match lies at or before lastIndex
+string last ab ababab 4
+>>> 2
+### string-last-bound-2: the whole match lies at or before lastIndex
+string last ab ababab 3
+>>> 2
+### string-last-bound-3: the whole match lies at or before lastIndex
+string last ab ababab 5
+>>> 4
+### string-last-bound-4: the whole match lies at or before lastIndex
+string last ab ababab end
+>>> 4
+### string-last-bound-5: the whole match lies at or before lastIndex
+string last abc abcabc 2
+>>> 0
+### string-last-bound-6: the whole match lies at or before lastIndex
+string last abc abcabc 3
+>>> 0
+### string-last-bound-7: the whole match lies at or before lastIndex
+string last € a€€b€ 2
+>>> 2
+### string-last-bound-8: the whole match lies at or before lastIndex
+string last €€ a€€€ 2
+>>> 1
+### string-is-boolean-words-1: only the words of Tcl, a 0 and a 1
+string is boolean Inf
+>>> 0
+### string-is-boolean-words-2: only the words of Tcl, a 0 and a 1
+string is boolean inf
+>>> 0
+### string-is-boolean-words-3: only the words of Tcl, a 0 and a 1
+string is boolean nan
+>>> 0
+### string-is-boolean-words-4: only the words of Tcl, a 0 and a 1
+string is boolean NaN
+>>> 0
+### string-is-boolean-words-5: only the words of Tcl, a 0 and a 1
+string is boolean Infinity
+>>> 0
+### string-is-boolean-words-6: only the words of Tcl, a 0 and a 1
+string is boolean 0x10
+>>> 0
+### string-is-boolean-words-7: only the words of Tcl, a 0 and a 1
+string is boolean " 1 "
+>>> 0
+### string-is-boolean-words-8: only the words of Tcl, a 0 and a 1
+string is boolean tru
+>>> 1
+### string-is-boolean-words-9: only the words of Tcl, a 0 and a 1
+string is boolean fals
+>>> 1
+### string-match-args-1: string match takes one option at most
+string match -nocase -- a A
+!!! wrong # args: should be "string match ?-nocase? pattern string"
+### string-match-args-2: string match takes one option at most
+string match -- a a
+!!! bad option "--": must be -nocase
+### string-match-args-3: string match takes one option at most
+string match -nocase a A
+>>> 1
+### string-match-args-4: string match takes one option at most
+string match -nocase a b c
+!!! wrong # args: should be "string match ?-nocase? pattern string"

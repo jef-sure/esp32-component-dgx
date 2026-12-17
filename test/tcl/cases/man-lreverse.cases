@@ -1,0 +1,145 @@
+### man-lreverse-1: lreverse manual page
+lreverse {a b c}
+>>> c b a
+### man-lreverse-2: lreverse manual page
+lreverse {}
+### man-lreverse-3: lreverse manual page
+lreverse {a}
+>>> a
+### man-lreverse-4: lreverse manual page
+lreverse {a b}
+>>> b a
+### man-lreverse-5: lreverse manual page
+lreverse {{a b} c}
+>>> c {a b}
+### man-lreverse-6: lreverse manual page
+lreverse {{a b} {c d}}
+>>> {c d} {a b}
+### man-lreverse-7: lreverse manual page
+lreverse {a {} c}
+>>> c {} a
+### man-lreverse-8: lreverse manual page
+lreverse {{} {}}
+>>> {} {}
+### man-lreverse-9: lreverse manual page
+lreverse {{}}
+>>> {}
+### man-lreverse-10: lreverse manual page
+lreverse {a  b   c}
+>>> c b a
+### man-lreverse-11: lreverse manual page
+lreverse {  a  b  c  }
+>>> c b a
+### man-lreverse-12: lreverse manual page
+lreverse {"a b" c}
+>>> c {a b}
+### man-lreverse-13: lreverse manual page
+lreverse {a\ b c}
+>>> c {a b}
+### man-lreverse-14: lreverse manual page
+lreverse {é € x}
+>>> x € é
+### man-lreverse-15: lreverse manual page
+lreverse "a\nb c"
+>>> c b a
+### man-lreverse-16: lreverse manual page
+lreverse [list a b c]
+>>> c b a
+### man-lreverse-17: lreverse manual page
+lreverse [list {a b} c]
+>>> c {a b}
+### man-lreverse-18: lreverse manual page
+lreverse [list]
+### man-lreverse-19: lreverse manual page
+lreverse [list {}]
+>>> {}
+### man-lreverse-20: lreverse manual page
+lreverse [list {} {}]
+>>> {} {}
+### man-lreverse-21: lreverse manual page
+lreverse {1 2 3 4 5 6 7 8 9 10}
+>>> 10 9 8 7 6 5 4 3 2 1
+### man-lreverse-22: lreverse manual page
+lreverse {a b c d e f g h i j k}
+>>> k j i h g f e d c b a
+### man-lreverse-23: lreverse manual page
+lreverse a
+>>> a
+### man-lreverse-24: lreverse manual page
+lreverse 123
+>>> 123
+### man-lreverse-27: lreverse manual page
+lreverse {a {b}c}
+!!! list element in braces followed by "c" instead of space
+### man-lreverse-28: lreverse manual page
+lreverse {$x [y] "z}
+!!! unmatched open quote in list
+### man-lreverse-29: lreverse manual page
+lreverse {a #b}
+>>> {#b} a
+### man-lreverse-30: lreverse manual page
+lreverse {#a b}
+>>> b #a
+### man-lreverse-31: lreverse manual page
+lreverse {a\{b c}
+>>> c a\{b
+### man-lreverse-32: lreverse manual page
+lreverse {a \{ b}
+>>> b \{ a
+### man-lreverse-33: lreverse manual page
+lreverse {a \} b}
+>>> b \} a
+### man-lreverse-34: lreverse manual page
+lreverse {a \" b}
+>>> b {"} a
+### man-lreverse-35: lreverse manual page
+lreverse {a \\ b}
+>>> b \\ a
+### man-lreverse-36: lreverse manual page
+lreverse {a {b {c d}} e}
+>>> e {b {c d}} a
+### man-lreverse-37: lreverse manual page
+lreverse {a {b {c d}} e}
+>>> e {b {c d}} a
+### man-lreverse-38: lreverse manual page
+lreverse {a {b \{ c} e}
+>>> e {b \{ c} a
+### man-lreverse-39: lreverse manual page
+lreverse {a {b \} c} e}
+>>> e {b \} c} a
+### man-lreverse-40: lreverse manual page
+set l {a b c}; lreverse $l; set l
+>>> a b c
+### man-lreverse-41: lreverse manual page
+set l {a b c}; set m [lreverse $l]; list $l $m
+>>> {a b c} {c b a}
+### man-lreverse-42: lreverse manual page
+set l {a b c}; lreverse [lreverse $l]
+>>> a b c
+### man-lreverse-43: lreverse manual page
+set l {a b c}; lreverse {*}$l
+!!! wrong # args: should be "lreverse list"
+### man-lreverse-44: lreverse manual page
+set l {a b c}; lindex [lreverse $l] 0
+>>> c
+### man-lreverse-45: lreverse manual page
+set l {a b c}; lindex [lreverse $l] end
+>>> a
+### man-lreverse-46: lreverse manual page
+set l {a b c}; llength [lreverse $l]
+>>> 3
+### man-lreverse-47: lreverse manual page
+set l {a b c}; lreverse [lrange $l 0 1]
+>>> b a
+### man-lreverse-48: lreverse manual page
+set l {a b c}; lreverse [lappend l d]
+>>> d c b a
+### man-lreverse-49: lreverse manual page
+set l {a b c}; lappend l [lreverse $l]
+>>> a b c {c b a}
+### man-lreverse-50: lreverse manual page
+set l {}; for {set i 0} {$i < 5} {incr i} {lappend l $i}; lreverse $l
+>>> 4 3 2 1 0
+### lreverse-empty-as-written: an empty list is given back as it was written
+list <[lreverse " "]> <[lreverse ""]> <[lreverse " {a} "]>
+>>> {< >} <> <a>

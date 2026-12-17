@@ -1,0 +1,220 @@
+### lsearch-glob: glob is the default
+list [lsearch {a b c} b*] [lsearch {abc b c} b*] [lsearch {a b c} z] [lsearch {} a]
+>>> 1 1 -1 -1
+### lsearch-glob-chars: ? and sets
+list [lsearch {abc a?c} {a?c}] [lsearch {abc} {a[a-c]c}] [lsearch {abc} {a[^b]c}] [lsearch {abc} {a[b]c}] [lsearch {abc} {?b?}] [lsearch {abc} {*c}] [lsearch {abc} {a*b*c}]
+>>> 0 0 0 0 0 0 0
+### lsearch-glob-escape: a backslash in the pattern
+list [lsearch {a*b ab} {a\*b}] [lsearch {a?b ab} {a\?b}] [lsearch {a[b} {a\[b}]
+>>> 0 0 0
+### lsearch-glob-star-back: a star that has to give back
+list [lsearch {aXbXc} {a*Xc}] [lsearch {aaab} {*ab}] [lsearch {abcabc} {*abc}] [lsearch {abcabd} {*abc}]
+>>> 0 0 0 -1
+### lsearch-glob-set-range: ranges and reversed ranges
+list [lsearch {m} {[a-z]}] [lsearch {M} {[a-z]}] [lsearch {m} {[z-a]}] [lsearch {-} {[a-]}] [lsearch {5} {[0-9]}]
+>>> 0 -1 0 -1 0
+### lsearch-glob-utf8: characters that are not ASCII
+list [lsearch {é ab} {?}] [lsearch {añb} {a?b}] [lsearch {añb} {a[ñ]b}] [lsearch {añb} {a[a-z]b}]
+>>> 0 0 0 -1
+### lsearch-glob-empty: empty patterns and elements
+list [lsearch {a {} b} {}] [lsearch {a {} b} *] [lsearch {a {} b} ?]
+>>> 1 0 0
+### lsearch-exact: -exact
+list [lsearch -exact {a b ab} b] [lsearch -exact {a b*} b*] [lsearch -exact {a b} B] [lsearch -exact {a b} {}]
+>>> 1 1 -1 -1
+### lsearch-exact-nocase: -nocase
+list [lsearch -exact -nocase {a B ab} b] [lsearch -nocase {A} a] [lsearch -nocase -glob {Abc} ab*] [lsearch -nocase {A} {[a-z]}]
+>>> 1 0 0 0
+### lsearch-all: all matches
+list [lsearch -all {a b ab} *b*] [lsearch -all {a b c} z] [lsearch -all -exact {a b a} a]
+>>> {1 2} {} {0 2}
+### lsearch-inline: the element instead of its place
+list [lsearch -inline {a b ab} *b*] [lsearch -inline {a b} z] [lsearch -inline -all {a b ab} *b*] [lsearch -inline -all {a b} z]
+>>> b {} {b ab} {}
+### lsearch-not: those that do not match
+list [lsearch -not {a b ab} *b*] [lsearch -all -not {a b ab} *b*] [lsearch -not {a a} a] [lsearch -not -inline {a b} a]
+>>> 0 0 -1 b
+### lsearch-not-exact: not with exact
+list [lsearch -not -exact {a b} a] [lsearch -all -not -exact {a b a c} a]
+>>> 1 {1 3}
+### lsearch-start: from a place on
+list [lsearch -start 1 {a b a} a] [lsearch -start end {a b a} a] [lsearch -start 7 {a b a} a] [lsearch -start -3 {a b a} a] [lsearch -start 2 -all {a b a a} a] [lsearch -start end-1 {a b a} a]
+>>> 2 2 -1 0 {2 3} 2
+### lsearch-start-expr: an index with arithmetic
+lsearch -start 1+1 {a b a} a
+>>> 2
+### lsearch-start-bad: a place that is none
+lsearch -start x {a b} a
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lsearch-start-missing: -start without a value
+lsearch -start {a b} a
+!!! missing starting index
+### lsearch-integer: numbers, with -exact
+list [lsearch -integer -exact {1 2 3} 02] [lsearch -integer -exact {0x10 2} 16] [lsearch -integer -exact {1 2 3} 5] [lsearch -integer -exact -all {1 01 0x1 2} 1]
+>>> 1 0 -1 {0 1 2}
+### lsearch-integer-glob: the kind of number does not matter for glob
+lsearch -integer {1 2 3} 02
+>>> -1
+### lsearch-integer-bad-pattern: a pattern that is no number
+lsearch -integer -exact {1 2 3} x
+!!! expected integer but got "x"
+### lsearch-integer-bad-element: an element that is no number
+lsearch -integer -exact {1 x 3} 3
+!!! expected integer but got "x"
+### lsearch-real: real numbers
+list [lsearch -real -exact {1 2.5 3} 2.50] [lsearch -real -exact {1 2 3} 2.0] [lsearch -real -exact -all {1.0 1 1e0} 1]
+>>> 1 1 {0 1 2}
+### lsearch-real-bad: a pattern that is no number
+lsearch -real -exact {1 2} x
+!!! expected floating-point number but got "x"
+### lsearch-dictionary: -dictionary with -exact
+list [lsearch -dictionary -exact {a b10 b2} b2] [lsearch -dictionary -exact {a b10 b02} b2] [lsearch -dictionary -exact {a B} b]
+>>> 2 -1 -1
+### lsearch-ascii: -ascii
+list [lsearch -ascii -exact {a b} b] [lsearch -ascii {a b} b]
+>>> 1 1
+### lsearch-sorted: a sorted list is searched by halves
+list [lsearch -sorted {a b c d e} c] [lsearch -sorted {a b c d e} a] [lsearch -sorted {a b c d e} e] [lsearch -sorted {a b c d e} z] [lsearch -sorted {a b d e} c] [lsearch -sorted {} a]
+>>> 2 0 4 -1 -1 -1
+### lsearch-sorted-dups: the first of equal elements
+lsearch -sorted {a b b b c} b
+>>> 1
+### lsearch-sorted-decreasing: a list in the other order
+list [lsearch -sorted -decreasing {c b b a} b] [lsearch -sorted -decreasing {c b a} z] [lsearch -sorted -decreasing {c b a} c]
+>>> 1 -1 0
+### lsearch-sorted-integer: numbers
+list [lsearch -sorted -integer {1 3 5 7} 5] [lsearch -sorted -integer {1 3 5 7} 4] [lsearch -sorted -integer {1 3 5 7} 7] [lsearch -sorted -integer {-5 1 10} 10]
+>>> 2 -1 3 2
+### lsearch-sorted-real: real numbers
+lsearch -sorted -real {1 2.0 3} 2
+>>> 1
+### lsearch-sorted-dictionary: in the order of a dictionary
+list [lsearch -sorted -dictionary {a1 a2 a10 a20} a10] [lsearch -sorted -dictionary {a B c} b]
+>>> 2 -1
+### lsearch-sorted-nocase: case ignored
+list [lsearch -sorted -nocase {a B c} b] [lsearch -sorted -nocase {a B c} Z]
+>>> 1 -1
+### lsearch-sorted-bisect: the last that is not above
+list [lsearch -sorted -bisect {a b b b c} b] [lsearch -sorted -bisect {a b b b c} bb] [lsearch -sorted -bisect {b c} a] [lsearch -sorted -bisect {a b c} z] [lsearch -sorted -bisect {a c e} d]
+>>> 3 3 -1 2 1
+### lsearch-sorted-bisect-decreasing: the other order
+list [lsearch -sorted -bisect -decreasing {c b b a} b] [lsearch -sorted -bisect -decreasing {c b b a} bb] [lsearch -sorted -bisect -decreasing {c b} z]
+>>> 2 0 -1
+### lsearch-sorted-bisect-integer: numbers
+list [lsearch -sorted -bisect -integer {1 3 5 7} 4] [lsearch -sorted -bisect -integer {1 3 5 7} 0] [lsearch -sorted -bisect -integer {1 3 5 7} 100]
+>>> 1 -1 3
+### lsearch-sorted-all: -all makes it a plain search
+lsearch -sorted -all {a b b c} b
+>>> 1 2
+### lsearch-sorted-not: -not makes it a plain search
+lsearch -sorted -not {a b b c} b
+>>> 0
+### lsearch-sorted-inline: the element
+list [lsearch -sorted -inline {a b c} b] [lsearch -sorted -inline {a b c} z]
+>>> b {}
+### lsearch-sorted-start: from a place on
+list [lsearch -sorted -start 2 {a b c d} c] [lsearch -sorted -start 3 {a b c d} b] [lsearch -sorted -bisect -start 2 {a b c d} b]
+>>> 2 -1 1
+### lsearch-mode-last-wins: the last of -sorted and -glob
+list [lsearch -sorted -glob {a b b c} b*] [lsearch -glob -sorted {a b b c} b*] [lsearch -exact -glob {a*} a*] [lsearch -glob -exact {a a*} a*]
+>>> 1 -1 0 1
+### lsearch-index: the element looked at
+list [lsearch -index 1 {{a b} {c d}} d] [lsearch -index 0 {{a b} {c d}} c] [lsearch -index end {{a b} {c d}} d] [lsearch -index 1 {{a b} {c d}} z]
+>>> 1 1 1 -1
+### lsearch-index-inline: the element, or a part of it
+list [lsearch -index 1 -inline {{a b} {c d}} d] [lsearch -index 1 -inline -subindices {{a b} {c d}} d] [lsearch -index 1 -all -inline -subindices {{a b} {c d}} *]
+>>> {c d} {c d} {b d}
+### lsearch-index-all: places
+lsearch -index 1 -all {{a x} {b y} {c x}} x
+>>> 0 2
+### lsearch-index-nested: indexes down into elements
+list [lsearch -index {0 end} {{{a b} x} {{c d} y}} d] [lsearch -index {} {a b c} b]
+>>> 1 1
+### lsearch-index-glob-sorted: a sorted list of lists
+lsearch -index 1 -sorted -integer {{a 1} {b 3} {c 5}} 3
+>>> 1
+### lsearch-index-missing: an element without the index
+lsearch -index 5 {{a b} {c d}} d
+!!! element 5 missing from sublist "a b"
+### lsearch-index-bad: an index that is none
+lsearch -index x {{a b}} a
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lsearch-index-no-value: -index without a value
+lsearch -index {a b} c
+!!! "-index" option must be followed by list index
+### lsearch-subindices-alone: -subindices without -index
+lsearch -subindices {a b} a
+!!! -subindices cannot be used without -index option
+### lsearch-regexp [dgx]: -regexp is not supported
+lsearch -regexp {a b} a
+!!! lsearch -regexp is not supported
+### lsearch-prefix: options may be shortened to what is unique
+list [lsearch -ex {a b} b] [lsearch -gl {a b} b] [lsearch -inl {a b} b] [lsearch -al {a b a} a] [lsearch -no {a b} a] [lsearch -sor {a b} b] [lsearch -st 1 {a b a} a] [lsearch -sub {a b} a]
+!!! ambiguous option "-no": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### lsearch-ambiguous: an option that is a beginning of more than one
+lsearch -i {a b} b
+!!! ambiguous option "-i": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### lsearch-bad-option: an option that is none
+lsearch -foo a b
+!!! bad option "-foo": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### lsearch-list-looks-like-option: the last two words are the list and the pattern
+lsearch -all -exact
+>>> -1
+### lsearch-bad-list: a list that is none
+lsearch {a "b} c
+!!! unmatched open quote in list
+### lsearch-args: one word
+lsearch a
+!!c wrong # args: should be "lsearch ?-option value ...? list pattern"
+### lsearch-args-run: no word, from {*}
+lsearch {*}{}
+!!! wrong # args: should be "lsearch ?-option value ...? list pattern"
+### lsearch-options-expand: options from {*}
+set o {-all -inline}
+lsearch {*}$o {a b ab} *b*
+>>> b ab
+### lsearch-quote: elements with spaces
+lsearch {{a b} c} {a b}
+>>> 0
+### lsearch-numbers: elements that are numbers, as strings
+list [lsearch {1 2 3} 2] [lsearch {1.0 1} 1] [lsearch -exact {1.0 1} 1]
+>>> 1 1 1
+### lsearch-subindices-path: the places the element was looked at
+list [lsearch -index 1 -subindices {{a b} {c d}} d] [lsearch -index 1 -subindices {{a b} {c d}} z] [lsearch -index {0 end} -subindices {{{a b} x} {{c d} y}} d]
+>>> {1 1} {-1 1} {1 0 2}
+### lsearch-subindices-all: each match with its places
+list [lsearch -index {0 1} -subindices -all {{{a b} x} {{c d} y}} *] [lsearch -index 0 -subindices -all {10} B] [lsearch -index 1 -subindices -all -inline {{a b} {c d}} *]
+>>> {{0 0 1} {1 0 1}} {} {b d}
+### lsearch-subindices-inline: the element without -all
+lsearch -index {0 1} -subindices -inline {{{a b} x} {{c d} y}} d
+>>> {c d} y
+### lsearch-bisect-all: -bisect with -all
+lsearch -bisect -all {a b} b
+!!! -bisect is not compatible with -all or -not
+### lsearch-bisect-not: -bisect with -not
+lsearch -not -bisect {a b} b
+!!! -bisect is not compatible with -all or -not
+### lsearch-bisect-alone: -bisect searches a sorted list
+list [lsearch -bisect {a b b c} b] [lsearch -bisect -start 1 {a1 a3} a2] [lsearch -bisect -start 1 {a1} a2] [lsearch -bisect -start 5 {a1 a3} a2]
+>>> 2 0 -1 -1
+### lsearch-sorted-empty-start: a start beyond an empty list
+list [lsearch -start 1 -sorted {} a] [lsearch -start 3 -sorted {a b} a]
+>>> -1 -1
+### lsearch-nocase-unicode: case folded beyond ASCII
+list [lsearch -nocase {é É} É] [lsearch -nocase {x É} é] [lsearch -nocase -exact {x É} é] [lsearch -nocase -all {é É e} É]
+>>> 0 1 1 {0 1}
+### lsearch-dictionary-unicode: dictionary order beyond ASCII
+list [lsearch -sorted -dictionary {a é z} é] [lsearch -dictionary -exact {a É z} é]
+>>> 1 -1
+### lsearch-index-outside: an index that no list has
+lsearch -index end+1 {{a b} {b c}} a
+!!! index "end+1" cannot select an element from any list
+### lsearch-index-negative: a negative index
+lsearch -index -1 {{a b} {b c}} a
+!!! index "-1" cannot select an element from any list
+### lsearch-real-nan: a pattern that is not a number
+lsearch -real -exact {1 2} NaN
+!!! floating point value is Not a Number
+### lsearch-real-nan-element: an element that is not a number, found after the match
+lsearch -real -exact {1 NaN} 1
+>>> 0

@@ -1,0 +1,17 @@
+# Commands bound to the functions of a library, with a word and a result of each kind, and types of references, let go by
+# functions of their libraries: one of them takes a pointer that is not const, which a reference const is given
+prefix gb_
+include gen_lib.h
+type dev gen_dev_t gen_dev_free
+type font {const gen_font_t *} gen_font_free
+errors esp_err
+bind dev open gen_dev_open {bus int} {d out dev}
+bind dev read gen_dev_read {d dev} {a out int} {b out int8} {c out int16} {e out int32} {f out uint8} {g out uint16} {h out uint32} {i out float} {j out bool}
+bind dev write gen_dev_write {d dev} {n int} {x float} {on bool} {m uint32} {mode enum low high} {text any} {f font} {-opt int 3} {-flag}
+errors none
+bind dev make gen_dev_make {bus int} {d return dev}
+bind dev level gen_dev_level {d dev} {l return float}
+bind dev nothing gen_dev_nothing
+errors gen_err gen_err_t GEN_OK gen_err_text
+bind dev check gen_dev_check {d dev} {n out int}
+command draw {d dev} {f font} {-g font &big}

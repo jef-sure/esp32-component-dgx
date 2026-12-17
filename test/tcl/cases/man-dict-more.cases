@@ -1,0 +1,1648 @@
+### man-dict-more-2: dict-more manual page
+dict merge {}
+### man-dict-more-3: dict-more manual page
+dict merge {a 1}
+>>> a 1
+### man-dict-more-4: dict-more manual page
+dict merge {a 1} {b 2}
+>>> a 1 b 2
+### man-dict-more-5: dict-more manual page
+dict merge {a 1} {a 2}
+>>> a 2
+### man-dict-more-6: dict-more manual page
+dict merge {a 1 b 2} {a 3}
+>>> a 3 b 2
+### man-dict-more-7: dict-more manual page
+dict merge {a 1} {b 2} {c 3}
+>>> a 1 b 2 c 3
+### man-dict-more-8: dict-more manual page
+dict merge {a 1} {b 2} {a 3}
+>>> a 3 b 2
+### man-dict-more-9: dict-more manual page
+dict merge {a 1} {a 2} {a 3}
+>>> a 3
+### man-dict-more-10: dict-more manual page
+dict merge {} {a 1}
+>>> a 1
+### man-dict-more-11: dict-more manual page
+dict merge {a 1} {}
+>>> a 1
+### man-dict-more-12: dict-more manual page
+dict merge {} {}
+### man-dict-more-13: dict-more manual page
+dict merge {} {} {}
+### man-dict-more-14: dict-more manual page
+dict merge {a 1 a 2}
+>>> a 1 a 2
+### man-dict-more-15: dict-more manual page
+dict merge {a 1 a 2} {b 3}
+>>> a 2 b 3
+### man-dict-more-16: dict-more manual page
+dict merge {a 1} {b 2 b 3}
+>>> a 1 b 3
+### man-dict-more-17: dict-more manual page
+dict merge {a 1 b} {c 2}
+!!! missing value to go with key
+### man-dict-more-19: dict-more manual page
+dict merge {a 1} b
+!!! missing value to go with key
+### man-dict-more-20: dict-more manual page
+dict merge a {b 1}
+!!! missing value to go with key
+### man-dict-more-21: dict-more manual page
+dict merge {a {b 1}} {a {c 2}}
+>>> a {c 2}
+### man-dict-more-22: dict-more manual page
+dict merge {a {b 1}} {c {d 2}}
+>>> a {b 1} c {d 2}
+### man-dict-more-23: dict-more manual page
+dict merge {é 1} {€ 2}
+>>> é 1 € 2
+### man-dict-more-24: dict-more manual page
+dict merge {é 1} {é 2}
+>>> é 2
+### man-dict-more-25: dict-more manual page
+dict merge {1 a} {01 b}
+>>> 1 a 01 b
+### man-dict-more-26: dict-more manual page
+dict merge {1 a} {1.0 b}
+>>> 1 a 1.0 b
+### man-dict-more-27: dict-more manual page
+dict merge {"a b" 1} {{a b} 2}
+>>> {a b} 2
+### man-dict-more-28: dict-more manual page
+dict merge {a\ b 1} {{a b} 2}
+>>> {a b} 2
+### man-dict-more-29: dict-more manual page
+dict merge [dict create a 1] [dict create b 2]
+>>> a 1 b 2
+### man-dict-more-30: dict-more manual page
+dict merge [dict create a 1] [dict create a 2]
+>>> a 2
+### man-dict-more-31: dict-more manual page
+dict merge [list a 1] [list b 2]
+>>> a 1 b 2
+### man-dict-more-32: dict-more manual page
+dict merge [list a 1] [list a]
+!!! missing value to go with key
+### man-dict-more-33: dict-more manual page
+set d {a 1}; dict merge $d {b 2}; set d
+>>> a 1
+### man-dict-more-34: dict-more manual page
+set d {a 1}; set e [dict merge $d {b 2}]; list $d $e
+>>> {a 1} {a 1 b 2}
+### man-dict-more-35: dict-more manual page
+set d {a 1}; set d [dict merge $d {b 2}]; set d
+>>> a 1 b 2
+### man-dict-more-36: dict-more manual page
+set d {a 1}; set d [dict merge {b 2} $d]; set d
+>>> b 2 a 1
+### man-dict-more-37: dict-more manual page
+set d {a 1 b 2}; set d [dict merge {b 3} $d]; set d
+>>> b 2 a 1
+### man-dict-more-38: dict-more manual page
+set d {a 1 b 2}; set d [dict merge $d {b 3}]; set d
+>>> a 1 b 3
+### man-dict-more-39: dict-more manual page
+set d {a 1 b 2}; dict merge $d $d
+>>> a 1 b 2
+### man-dict-more-40: dict-more manual page
+set d {a 1 b 2}; dict merge $d $d $d
+>>> a 1 b 2
+### man-dict-more-41: dict-more manual page
+set d {a 1 b 2}; dict size [dict merge $d $d]
+>>> 2
+### man-dict-more-42: dict-more manual page
+set d {a 1 b 2}; dict merge $d {}
+>>> a 1 b 2
+### man-dict-more-43: dict-more manual page
+set d {a 1 b 2}; dict merge {} $d
+>>> a 1 b 2
+### man-dict-more-44: dict-more manual page
+dict merge {b 1 a 2} {c 3}
+>>> b 1 a 2 c 3
+### man-dict-more-45: dict-more manual page
+dict merge {b 1 a 2} {a 3}
+>>> b 1 a 3
+### man-dict-more-46: dict-more manual page
+dict merge {b 1 a 2} {b 3}
+>>> b 3 a 2
+### man-dict-more-47: dict-more manual page
+dict merge {b 1 a 2} {b 3 c 4}
+>>> b 3 a 2 c 4
+### man-dict-more-48: dict-more manual page
+dict merge {a 1} {b 2} {c 3} {d 4} {e 5} {f 6}
+>>> a 1 b 2 c 3 d 4 e 5 f 6
+### man-dict-more-49: dict-more manual page
+dict merge {a 1} {b 2} {c 3} {d 4} {e 5} {a 6}
+>>> a 6 b 2 c 3 d 4 e 5
+### man-dict-more-50: dict-more manual page
+dict remove {a 1 b 2} a
+>>> b 2
+### man-dict-more-51: dict-more manual page
+dict remove {a 1 b 2} b
+>>> a 1
+### man-dict-more-52: dict-more manual page
+dict remove {a 1 b 2} c
+>>> a 1 b 2
+### man-dict-more-53: dict-more manual page
+dict remove {a 1 b 2} a b
+### man-dict-more-54: dict-more manual page
+dict remove {a 1 b 2} b a
+### man-dict-more-55: dict-more manual page
+dict remove {a 1 b 2} a b c
+### man-dict-more-56: dict-more manual page
+dict remove {a 1 b 2}
+>>> a 1 b 2
+### man-dict-more-57: dict-more manual page
+dict remove {} a
+### man-dict-more-58: dict-more manual page
+dict remove {}
+### man-dict-more-59: dict-more manual page
+dict remove {} {}
+### man-dict-more-60: dict-more manual page
+dict remove {{} 1} {}
+### man-dict-more-61: dict-more manual page
+dict remove {a 1 a 2} a
+### man-dict-more-63: dict-more manual page
+dict remove {a 1 b} a
+!!! missing value to go with key
+### man-dict-more-64: dict-more manual page
+dict remove {a 1 b} b
+!!! missing value to go with key
+### man-dict-more-65: dict-more manual page
+dict remove {a 1 b} c
+!!! missing value to go with key
+### man-dict-more-67: dict-more manual page
+dict remove {a} a
+!!! missing value to go with key
+### man-dict-more-68: dict-more manual page
+dict remove {a {b 1}} a
+### man-dict-more-69: dict-more manual page
+dict remove {a {b 1}} b
+>>> a {b 1}
+### man-dict-more-70: dict-more manual page
+dict remove {a {b 1}} a b
+### man-dict-more-71: dict-more manual page
+dict remove {a {b 1}} {b 1}
+>>> a {b 1}
+### man-dict-more-72: dict-more manual page
+dict remove {{a b} 1} {a b}
+### man-dict-more-73: dict-more manual page
+dict remove {{a b} 1} a
+>>> {a b} 1
+### man-dict-more-74: dict-more manual page
+dict remove {"a b" 1} {a b}
+### man-dict-more-75: dict-more manual page
+dict remove {a\ b 1} {a b}
+### man-dict-more-76: dict-more manual page
+dict remove {é 1 € 2} é
+>>> € 2
+### man-dict-more-77: dict-more manual page
+dict remove {é 1 € 2} €
+>>> é 1
+### man-dict-more-78: dict-more manual page
+dict remove {é 1 € 2} é €
+### man-dict-more-79: dict-more manual page
+dict remove {1 a} 1
+### man-dict-more-80: dict-more manual page
+dict remove {1 a} 01
+>>> 1 a
+### man-dict-more-81: dict-more manual page
+dict remove {1 a} 1.0
+>>> 1 a
+### man-dict-more-82: dict-more manual page
+dict remove {01 a} 1
+>>> 01 a
+### man-dict-more-83: dict-more manual page
+dict remove [dict create a 1 b 2] a
+>>> b 2
+### man-dict-more-84: dict-more manual page
+dict remove [list a 1 b 2] a
+>>> b 2
+### man-dict-more-85: dict-more manual page
+dict remove [list a 1 b] a
+!!! missing value to go with key
+### man-dict-more-86: dict-more manual page
+set d {a 1 b 2}; dict remove $d a; set d
+>>> a 1 b 2
+### man-dict-more-87: dict-more manual page
+set d {a 1 b 2}; set e [dict remove $d a]; list $d $e
+>>> {a 1 b 2} {b 2}
+### man-dict-more-88: dict-more manual page
+set d {a 1 b 2}; set d [dict remove $d a]; set d
+>>> b 2
+### man-dict-more-89: dict-more manual page
+set d {a 1 b 2}; dict remove $d a b
+### man-dict-more-90: dict-more manual page
+set d {a 1 b 2}; dict size [dict remove $d a b]
+>>> 0
+### man-dict-more-91: dict-more manual page
+set d {a 1 b 2}; dict remove $d {*}{a b}
+### man-dict-more-92: dict-more manual page
+set d {a 1 b 2}; dict remove $d {*}[dict keys $d]
+### man-dict-more-93: dict-more manual page
+set d {a 1 b 2}; dict remove $d [lindex [dict keys $d] 0]
+>>> b 2
+### man-dict-more-95: dict-more manual page
+dict remove a
+!!! missing value to go with key
+### man-dict-more-96: dict-more manual page
+dict replace {a 1 b 2} a 3
+>>> a 3 b 2
+### man-dict-more-97: dict-more manual page
+dict replace {a 1 b 2} c 3
+>>> a 1 b 2 c 3
+### man-dict-more-98: dict-more manual page
+dict replace {a 1 b 2} a 3 b 4
+>>> a 3 b 4
+### man-dict-more-99: dict-more manual page
+dict replace {a 1 b 2} a 3 c 4
+>>> a 3 b 2 c 4
+### man-dict-more-100: dict-more manual page
+dict replace {a 1 b 2} c 3 d 4
+>>> a 1 b 2 c 3 d 4
+### man-dict-more-101: dict-more manual page
+dict replace {a 1 b 2} a 3 a 4
+>>> a 4 b 2
+### man-dict-more-102: dict-more manual page
+dict replace {a 1 b 2} c 3 c 4
+>>> a 1 b 2 c 4
+### man-dict-more-103: dict-more manual page
+dict replace {a 1 b 2}
+>>> a 1 b 2
+### man-dict-more-104: dict-more manual page
+dict replace {a 1 b 2} a
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### man-dict-more-105: dict-more manual page
+dict replace {a 1 b 2} a 3 b
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### man-dict-more-106: dict-more manual page
+dict replace {a 1 b 2} a 3 b 4 c
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### man-dict-more-107: dict-more manual page
+dict replace {} a 1
+>>> a 1
+### man-dict-more-108: dict-more manual page
+dict replace {} a 1 b 2
+>>> a 1 b 2
+### man-dict-more-109: dict-more manual page
+dict replace {}
+### man-dict-more-110: dict-more manual page
+dict replace {} {} {}
+>>> {} {}
+### man-dict-more-111: dict-more manual page
+dict replace {} {} 1
+>>> {} 1
+### man-dict-more-112: dict-more manual page
+dict replace {{} 1} {} 2
+>>> {} 2
+### man-dict-more-113: dict-more manual page
+dict replace {a 1 a 2} a 3
+>>> a 3
+### man-dict-more-114: dict-more manual page
+dict replace {a 1 a 2} b 3
+>>> a 2 b 3
+### man-dict-more-115: dict-more manual page
+dict replace {a 1 b} a 3
+!!! missing value to go with key
+### man-dict-more-116: dict-more manual page
+dict replace {a 1 b} c 3
+!!! missing value to go with key
+### man-dict-more-117: dict-more manual page
+dict replace {a {b 1}} a {c 2}
+>>> a {c 2}
+### man-dict-more-118: dict-more manual page
+dict replace {a {b 1}} a {}
+>>> a {}
+### man-dict-more-119: dict-more manual page
+dict replace {a {b 1}} a b
+>>> a b
+### man-dict-more-120: dict-more manual page
+dict replace {a {b 1}} b {c 2}
+>>> a {b 1} b {c 2}
+### man-dict-more-121: dict-more manual page
+dict replace {a 1} a {b c}
+>>> a {b c}
+### man-dict-more-122: dict-more manual page
+dict replace {a 1} a "b c"
+>>> a {b c}
+### man-dict-more-123: dict-more manual page
+dict replace {a 1} a "b\nc"
+>>> a {b
+>>> c}
+### man-dict-more-124: dict-more manual page
+dict replace {a 1} {b c} 2
+>>> a 1 {b c} 2
+### man-dict-more-125: dict-more manual page
+dict replace {a 1} "b c" 2
+>>> a 1 {b c} 2
+### man-dict-more-126: dict-more manual page
+dict replace {a 1} é €
+>>> a 1 é €
+### man-dict-more-127: dict-more manual page
+dict replace {é 1} é €
+>>> é €
+### man-dict-more-128: dict-more manual page
+dict replace {é 1} € é
+>>> é 1 € é
+### man-dict-more-129: dict-more manual page
+dict replace {1 a} 1 b
+>>> 1 b
+### man-dict-more-130: dict-more manual page
+dict replace {1 a} 01 b
+>>> 1 a 01 b
+### man-dict-more-131: dict-more manual page
+dict replace {1 a} 1.0 b
+>>> 1 a 1.0 b
+### man-dict-more-132: dict-more manual page
+dict replace {01 a} 1 b
+>>> 01 a 1 b
+### man-dict-more-133: dict-more manual page
+dict replace {a 1} a $x
+!!! can't read "x": no such variable
+### man-dict-more-134: dict-more manual page
+dict replace {a 1} a {$x}
+>>> a {$x}
+### man-dict-more-135: dict-more manual page
+dict replace {a 1} a {[x]}
+>>> a {[x]}
+### man-dict-more-136: dict-more manual page
+dict replace {a 1} a {"}
+>>> a {"}
+### man-dict-more-137: dict-more manual page
+dict replace {a 1} a \\
+>>> a \\
+### man-dict-more-138: dict-more manual page
+dict replace {a 1} a #
+>>> a #
+### man-dict-more-139: dict-more manual page
+dict replace {a 1} # a
+>>> a 1 # a
+### man-dict-more-140: dict-more manual page
+dict replace {a 1} {#a} b
+>>> a 1 #a b
+### man-dict-more-141: dict-more manual page
+dict replace {a 1} a\{b c
+>>> a 1 a\{b c
+### man-dict-more-143: dict-more manual page
+dict replace [dict create a 1] a 2
+>>> a 2
+### man-dict-more-144: dict-more manual page
+dict replace [list a 1] a 2
+>>> a 2
+### man-dict-more-145: dict-more manual page
+dict replace [list a 1 b] a 2
+!!! missing value to go with key
+### man-dict-more-146: dict-more manual page
+set d {a 1 b 2}; dict replace $d a 3; set d
+>>> a 1 b 2
+### man-dict-more-147: dict-more manual page
+set d {a 1 b 2}; set e [dict replace $d a 3]; list $d $e
+>>> {a 1 b 2} {a 3 b 2}
+### man-dict-more-148: dict-more manual page
+set d {a 1 b 2}; set d [dict replace $d a 3]; set d
+>>> a 3 b 2
+### man-dict-more-149: dict-more manual page
+set d {a 1 b 2}; dict replace $d {*}{a 3 c 4}
+>>> a 3 b 2 c 4
+### man-dict-more-150: dict-more manual page
+set d {a 1 b 2}; dict replace $d a [expr {[dict get $d a] + 1}]
+>>> a 2 b 2
+### man-dict-more-151: dict-more manual page
+set d {a 1 b 2}; dict replace $d a $d
+>>> a {a 1 b 2} b 2
+### man-dict-more-152: dict-more manual page
+set d {a 1 b 2}; dict size [dict replace $d c 3]
+>>> 3
+### man-dict-more-154: dict-more manual page
+dict replace a
+!!! missing value to go with key
+### man-dict-more-155: dict-more manual page
+dict replace a b
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### man-dict-more-156: dict-more manual page
+dict incr d a
+>>> a 1
+### man-dict-more-157: dict-more manual page
+dict incr d a; dict incr d a; set d
+>>> a 2
+### man-dict-more-158: dict-more manual page
+dict incr d a 5; set d
+>>> a 5
+### man-dict-more-159: dict-more manual page
+dict incr d a -5; set d
+>>> a -5
+### man-dict-more-160: dict-more manual page
+dict incr d a 0; set d
+>>> a 0
+### man-dict-more-161: dict-more manual page
+dict incr d a 5; dict incr d a 5; set d
+>>> a 10
+### man-dict-more-162: dict-more manual page
+dict incr d a 5; dict incr d a -5; set d
+>>> a 0
+### man-dict-more-163: dict-more manual page
+dict incr d a; dict incr d b; set d
+>>> a 1 b 1
+### man-dict-more-164: dict-more manual page
+dict incr d a; dict incr d b 2; set d
+>>> a 1 b 2
+### man-dict-more-165: dict-more manual page
+dict incr d a 1; dict incr d a 1
+>>> a 2
+### man-dict-more-166: dict-more manual page
+set d {a 1}; dict incr d a; set d
+>>> a 2
+### man-dict-more-167: dict-more manual page
+set d {a 1}; dict incr d a 2; set d
+>>> a 3
+### man-dict-more-168: dict-more manual page
+set d {a 1}; dict incr d a -2; set d
+>>> a -1
+### man-dict-more-169: dict-more manual page
+set d {a 1}; dict incr d a 0; set d
+>>> a 1
+### man-dict-more-170: dict-more manual page
+set d {a 1}; dict incr d b; set d
+>>> a 1 b 1
+### man-dict-more-171: dict-more manual page
+set d {a 1}; dict incr d b 5; set d
+>>> a 1 b 5
+### man-dict-more-172: dict-more manual page
+set d {a 1}; dict incr d a; dict incr d a; set d
+>>> a 3
+### man-dict-more-173: dict-more manual page
+set d {a 1}; dict incr d a 0x10; set d
+>>> a 17
+### man-dict-more-174: dict-more manual page
+set d {a 1}; dict incr d a 0b11; set d
+>>> a 4
+### man-dict-more-175: dict-more manual page
+set d {a 1}; dict incr d a +5; set d
+>>> a 6
+### man-dict-more-176: dict-more manual page
+set d {a 1}; dict incr d a " 5 "; set d
+>>> a 6
+### man-dict-more-177: dict-more manual page
+set d {a 1}; dict incr d a 5.0
+!!! expected integer but got "5.0"
+### man-dict-more-178: dict-more manual page
+set d {a 1}; dict incr d a x
+!!! expected integer but got "x"
+### man-dict-more-179: dict-more manual page
+set d {a 1}; dict incr d a {}
+!!! expected integer but got ""
+### man-dict-more-180: dict-more manual page
+set d {a 1}; dict incr d a 1e0
+!!! expected integer but got "1e0"
+### man-dict-more-181: dict-more manual page
+set d {a 0x10}; dict incr d a; set d
+>>> a 17
+### man-dict-more-182: dict-more manual page
+set d {a 0b11}; dict incr d a; set d
+>>> a 4
+### man-dict-more-183: dict-more manual page
+set d {a " 5 "}; dict incr d a; set d
+>>> a 6
+### man-dict-more-184: dict-more manual page
+set d {a +5}; dict incr d a; set d
+>>> a 6
+### man-dict-more-185: dict-more manual page
+set d {a -5}; dict incr d a; set d
+>>> a -4
+### man-dict-more-186: dict-more manual page
+set d {a 5.0}; dict incr d a
+!!! expected integer but got "5.0"
+### man-dict-more-187: dict-more manual page
+set d {a x}; dict incr d a
+!!! expected integer but got "x"
+### man-dict-more-188: dict-more manual page
+set d {a {}}; dict incr d a
+!!! expected integer but got ""
+### man-dict-more-189: dict-more manual page
+set d {a 1e0}; dict incr d a
+!!! expected integer but got "1e0"
+### man-dict-more-190: dict-more manual page
+set d {a 1 b 2}; dict incr d b; set d
+>>> a 1 b 3
+### man-dict-more-191: dict-more manual page
+set d {a 1 b 2}; dict incr d c; set d
+>>> a 1 b 2 c 1
+### man-dict-more-192: dict-more manual page
+set d {a 1 b 2}; dict incr d a 10; dict incr d b 20; set d
+>>> a 11 b 22
+### man-dict-more-193: dict-more manual page
+set d {a 1 a 5}; dict incr d a; set d
+>>> a 6
+### man-dict-more-194: dict-more manual page
+set d {a 1 b}; dict incr d a
+!!! missing value to go with key
+### man-dict-more-195: dict-more manual page
+set d {a 1 b}; dict incr d c
+!!! missing value to go with key
+### man-dict-more-196: dict-more manual page
+set d {a}; dict incr d b
+!!! missing value to go with key
+### man-dict-more-197: dict-more manual page
+set d a; dict incr d b
+!!! missing value to go with key
+### man-dict-more-200: dict-more manual page
+set d {a {b 1}}; dict incr d b c; set d
+!!! expected integer but got "c"
+### man-dict-more-201: dict-more manual page
+set d {a {b 1}}; dict incr d a b 5; set d
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-dict-more-202: dict-more manual page
+set d {a {b {c 1}}}; dict incr d a b c; set d
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-dict-more-203: dict-more manual page
+set d {a {b {c 1}}}; dict incr d a b d; set d
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-dict-more-205: dict-more manual page
+set d {a {b 1}}; dict incr d a
+!!! expected integer but got "b 1"
+### man-dict-more-206: dict-more manual page
+set d {a 1}; dict incr d a b
+!!! expected integer but got "b"
+### man-dict-more-207: dict-more manual page
+set d {a 1}; set e $d; dict incr d a; list $d $e
+>>> {a 2} {a 1}
+### man-dict-more-208: dict-more manual page
+set d {a 1}; set e $d; dict incr e a; list $d $e
+>>> {a 1} {a 2}
+### man-dict-more-209: dict-more manual page
+set d {a 1}; dict incr d a; dict get $d a
+>>> 2
+### man-dict-more-210: dict-more manual page
+set d {a 1}; dict incr d a; string is integer [dict get $d a]
+>>> 1
+### man-dict-more-211: dict-more manual page
+set d {a 1}; dict incr d a; expr {[dict get $d a] * 2}
+>>> 4
+### man-dict-more-212: dict-more manual page
+set d {a 007}; dict incr d a; set d
+>>> a 8
+### man-dict-more-214: dict-more manual page
+set d {a 0o10}; dict incr d a; set d
+>>> a 9
+### man-dict-more-215: dict-more manual page
+set d {a 1}; dict incr d a 007; set d
+>>> a 8
+### man-dict-more-217: dict-more manual page
+set d {a é}; dict incr d a
+!!! expected integer but got "é"
+### man-dict-more-219: dict-more manual page
+dict incr
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-dict-more-221: dict-more manual page
+dict incr 1 a
+>>> a 1
+### man-dict-more-222: dict-more manual page
+unset -nocomplain d; dict incr d a; set d
+>>> a 1
+### man-dict-more-223: dict-more manual page
+unset -nocomplain d; dict incr d a 3; set d
+>>> a 3
+### man-dict-more-224: dict-more manual page
+unset -nocomplain d; dict incr d a b; set d
+!!! expected integer but got "b"
+### man-dict-more-225: dict-more manual page
+unset -nocomplain d; dict incr d a b c; set d
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-dict-more-226: dict-more manual page
+proc p {} {dict incr d a; set d}; p
+>>> a 1
+### man-dict-more-227: dict-more manual page
+proc p {} {dict incr d a 2; dict incr d a 3; set d}; p
+>>> a 5
+### man-dict-more-228: dict-more manual page
+proc p {d} {dict incr d a; set d}; p {a 1}
+>>> a 2
+### man-dict-more-229: dict-more manual page
+proc p {d} {dict incr d a; set d}; set e {a 1}; list [p $e] $e
+>>> {a 2} {a 1}
+### man-dict-more-230: dict-more manual page
+proc p {} {global d; dict incr d a; set d}; set d {a 1}; p
+>>> a 2
+### man-dict-more-231: dict-more manual page
+proc p {} {global d; dict incr d a; set d}; unset -nocomplain d; p
+>>> a 1
+### man-dict-more-232: dict-more manual page
+set d {}; foreach i {1 2 3 1 2 1} {dict incr d $i}; set d
+>>> 1 3 2 2 3 1
+### man-dict-more-233: dict-more manual page
+set d {}; foreach i {a b a c a b} {dict incr d $i}; set d
+>>> a 3 b 2 c 1
+### man-dict-more-234: dict-more manual page
+set d {}; foreach w {the cat the dog the cat} {dict incr d $w}; set d
+>>> the 3 cat 2 dog 1
+### man-dict-more-235: dict-more manual page
+set d {}; foreach w {the cat the dog the cat} {dict incr d $w}; lsort [dict keys $d]
+>>> cat dog the
+### man-dict-more-236: dict-more manual page
+set d {}; foreach w {the cat the dog the cat} {dict incr d $w}; dict get $d the
+>>> 3
+### man-dict-more-237: dict-more manual page
+set d {}; foreach w {the cat the dog the cat} {dict incr d $w 2}; dict get $d the
+>>> 6
+### man-dict-more-238: dict-more manual page
+set d {}; foreach w {the cat the dog the cat} {dict incr d $w -1}; dict get $d the
+>>> -3
+### man-dict-more-239: dict-more manual page
+dict append d a x
+>>> a x
+### man-dict-more-240: dict-more manual page
+dict append d a x; dict append d a y; set d
+>>> a xy
+### man-dict-more-241: dict-more manual page
+dict append d a; set d
+>>> a {}
+### man-dict-more-242: dict-more manual page
+dict append d a {}; set d
+>>> a {}
+### man-dict-more-243: dict-more manual page
+dict append d a x y z; set d
+>>> a xyz
+### man-dict-more-244: dict-more manual page
+dict append d a x; dict append d b y; set d
+>>> a x b y
+### man-dict-more-245: dict-more manual page
+set d {a x}; dict append d a y; set d
+>>> a xy
+### man-dict-more-246: dict-more manual page
+set d {a x}; dict append d a y z; set d
+>>> a xyz
+### man-dict-more-247: dict-more manual page
+set d {a x}; dict append d a; set d
+>>> a x
+### man-dict-more-248: dict-more manual page
+set d {a x}; dict append d a {}; set d
+>>> a x
+### man-dict-more-249: dict-more manual page
+set d {a x}; dict append d b y; set d
+>>> a x b y
+### man-dict-more-250: dict-more manual page
+set d {a x}; dict append d b; set d
+>>> a x b {}
+### man-dict-more-251: dict-more manual page
+set d {a x}; dict append d b {}; set d
+>>> a x b {}
+### man-dict-more-252: dict-more manual page
+set d {a x b y}; dict append d b z; set d
+>>> a x b yz
+### man-dict-more-253: dict-more manual page
+set d {a x b y}; dict append d c z; set d
+>>> a x b y c z
+### man-dict-more-254: dict-more manual page
+set d {a x a y}; dict append d a z; set d
+>>> a yz
+### man-dict-more-255: dict-more manual page
+set d {a x b}; dict append d a z
+!!! missing value to go with key
+### man-dict-more-256: dict-more manual page
+set d {a x b}; dict append d c z
+!!! missing value to go with key
+### man-dict-more-257: dict-more manual page
+set d {a x b}; dict append d b z
+!!! missing value to go with key
+### man-dict-more-258: dict-more manual page
+set d {a}; dict append d b z
+!!! missing value to go with key
+### man-dict-more-259: dict-more manual page
+set d a; dict append d b z
+!!! missing value to go with key
+### man-dict-more-260: dict-more manual page
+set d {a {x y}}; dict append d a z; set d
+>>> a {x yz}
+### man-dict-more-261: dict-more manual page
+set d {a {x y}}; dict append d a { z}; set d
+>>> a {x y z}
+### man-dict-more-262: dict-more manual page
+set d {a {x y}}; dict append d a " z"; set d
+>>> a {x y z}
+### man-dict-more-263: dict-more manual page
+set d {a {x y}}; dict append d a "\n"; set d
+>>> a {x y
+>>> }
+### man-dict-more-264: dict-more manual page
+set d {a {x y}}; dict append d a "z w"; set d
+>>> a {x yz w}
+### man-dict-more-265: dict-more manual page
+set d {a 1}; dict append d a 2; set d
+>>> a 12
+### man-dict-more-266: dict-more manual page
+set d {a 1}; dict append d a 2; expr {[dict get $d a] + 1}
+>>> 13
+### man-dict-more-267: dict-more manual page
+set d {a 1}; dict append d a 2; string is integer [dict get $d a]
+>>> 1
+### man-dict-more-268: dict-more manual page
+set d {a 1}; dict append d a .5; expr {[dict get $d a] * 2}
+>>> 3.0
+### man-dict-more-269: dict-more manual page
+set d {a é}; dict append d a €; set d
+>>> a é€
+### man-dict-more-270: dict-more manual page
+set d {a é}; dict append d a €; string length [dict get $d a]
+>>> 2
+### man-dict-more-271: dict-more manual page
+set d {a x}; dict append d é €; set d
+>>> a x é €
+### man-dict-more-272: dict-more manual page
+set d {a x}; dict append d é €; dict get $d é
+>>> €
+### man-dict-more-273: dict-more manual page
+set d {a x}; dict append d {} y; set d
+>>> a x {} y
+### man-dict-more-274: dict-more manual page
+set d {a x}; dict append d {} {}; set d
+>>> a x {} {}
+### man-dict-more-275: dict-more manual page
+set d {{} x}; dict append d {} y; set d
+>>> {} xy
+### man-dict-more-276: dict-more manual page
+set d {a x}; set e $d; dict append d a y; list $d $e
+>>> {a xy} {a x}
+### man-dict-more-277: dict-more manual page
+set d {a x}; set e $d; dict append e a y; list $d $e
+>>> {a x} {a xy}
+### man-dict-more-278: dict-more manual page
+set d {a x}; dict append d a $d; set d
+>>> a {xa x}
+### man-dict-more-279: dict-more manual page
+set d {a x}; dict append d a [dict get $d a]; set d
+>>> a xx
+### man-dict-more-280: dict-more manual page
+set d {a x}; dict append d a [dict get $d a] [dict get $d a]; set d
+>>> a xxx
+### man-dict-more-281: dict-more manual page
+set d {a x}; dict append d a y; dict append d a z; set d
+>>> a xyz
+### man-dict-more-282: dict-more manual page
+set d {a x}; dict append d a y; dict get $d a
+>>> xy
+### man-dict-more-283: dict-more manual page
+set d {a x}; dict append d a y; string length [dict get $d a]
+>>> 2
+### man-dict-more-284: dict-more manual page
+set d {a x}; dict append d a {y z}; dict get $d a
+>>> xy z
+### man-dict-more-285: dict-more manual page
+set d {a x}; dict append d a {y z}; llength [dict get $d a]
+>>> 2
+### man-dict-more-286: dict-more manual page
+set d {a x}; dict append d a {y z}; dict size $d
+>>> 1
+### man-dict-more-287: dict-more manual page
+dict append
+!!! wrong # args: should be "dict append dictVarName key ?value ...?"
+### man-dict-more-290: dict-more manual page
+dict append 1 a b
+>>> a b
+### man-dict-more-291: dict-more manual page
+unset -nocomplain d; dict append d a x; set d
+>>> a x
+### man-dict-more-292: dict-more manual page
+unset -nocomplain d; dict append d a; set d
+>>> a {}
+### man-dict-more-293: dict-more manual page
+unset -nocomplain d; dict append d a; info exists d
+>>> 1
+### man-dict-more-294: dict-more manual page
+unset -nocomplain d; dict append d a {}; set d
+>>> a {}
+### man-dict-more-295: dict-more manual page
+proc p {} {dict append d a x; set d}; p
+>>> a x
+### man-dict-more-296: dict-more manual page
+proc p {} {dict append d a x; dict append d a y; set d}; p
+>>> a xy
+### man-dict-more-297: dict-more manual page
+proc p {d} {dict append d a x; set d}; p {a 1}
+>>> a 1x
+### man-dict-more-298: dict-more manual page
+proc p {d} {dict append d a x; set d}; set e {a 1}; list [p $e] $e
+>>> {a 1x} {a 1}
+### man-dict-more-299: dict-more manual page
+proc p {} {global d; dict append d a x; set d}; set d {a 1}; p
+>>> a 1x
+### man-dict-more-300: dict-more manual page
+proc p {} {global d; dict append d a x; set d}; unset -nocomplain d; p
+>>> a x
+### man-dict-more-301: dict-more manual page
+set d {}; foreach i {1 2 3} {dict append d a $i}; set d
+>>> a 123
+### man-dict-more-302: dict-more manual page
+set d {}; foreach i {1 2 3} {dict append d a $i ,}; set d
+>>> a 1,2,3,
+### man-dict-more-303: dict-more manual page
+set d {}; foreach i {1 2 3} {dict append d a ", " $i}; set d
+>>> a {, 1, 2, 3}
+### man-dict-more-304: dict-more manual page
+dict lappend d a x
+>>> a x
+### man-dict-more-305: dict-more manual page
+dict lappend d a x; dict lappend d a y; set d
+>>> a {x y}
+### man-dict-more-306: dict-more manual page
+dict lappend d a; set d
+>>> a {}
+### man-dict-more-307: dict-more manual page
+dict lappend d a {}; set d
+>>> a {{}}
+### man-dict-more-308: dict-more manual page
+dict lappend d a x y z; set d
+>>> a {x y z}
+### man-dict-more-309: dict-more manual page
+dict lappend d a {x y}; set d
+>>> a {{x y}}
+### man-dict-more-310: dict-more manual page
+dict lappend d a {x y} z; set d
+>>> a {{x y} z}
+### man-dict-more-311: dict-more manual page
+dict lappend d a x; dict lappend d b y; set d
+>>> a x b y
+### man-dict-more-312: dict-more manual page
+set d {a x}; dict lappend d a y; set d
+>>> a {x y}
+### man-dict-more-313: dict-more manual page
+set d {a x}; dict lappend d a y z; set d
+>>> a {x y z}
+### man-dict-more-314: dict-more manual page
+set d {a x}; dict lappend d a; set d
+>>> a x
+### man-dict-more-315: dict-more manual page
+set d {a x}; dict lappend d a {}; set d
+>>> a {x {}}
+### man-dict-more-316: dict-more manual page
+set d {a x}; dict lappend d a {} {}; set d
+>>> a {x {} {}}
+### man-dict-more-317: dict-more manual page
+set d {a x}; dict lappend d b y; set d
+>>> a x b y
+### man-dict-more-318: dict-more manual page
+set d {a x}; dict lappend d b; set d
+>>> a x b {}
+### man-dict-more-319: dict-more manual page
+set d {a x}; dict lappend d b {}; set d
+>>> a x b {{}}
+### man-dict-more-320: dict-more manual page
+set d {a x b y}; dict lappend d b z; set d
+>>> a x b {y z}
+### man-dict-more-321: dict-more manual page
+set d {a x b y}; dict lappend d c z; set d
+>>> a x b y c z
+### man-dict-more-322: dict-more manual page
+set d {a x a y}; dict lappend d a z; set d
+>>> a {y z}
+### man-dict-more-323: dict-more manual page
+set d {a x b}; dict lappend d a z
+!!! missing value to go with key
+### man-dict-more-324: dict-more manual page
+set d {a x b}; dict lappend d c z
+!!! missing value to go with key
+### man-dict-more-325: dict-more manual page
+set d {a x b}; dict lappend d b z
+!!! missing value to go with key
+### man-dict-more-326: dict-more manual page
+set d {a}; dict lappend d b z
+!!! missing value to go with key
+### man-dict-more-327: dict-more manual page
+set d a; dict lappend d b z
+!!! missing value to go with key
+### man-dict-more-328: dict-more manual page
+set d {a {x y}}; dict lappend d a z; set d
+>>> a {x y z}
+### man-dict-more-329: dict-more manual page
+set d {a {x y}}; dict lappend d a {z w}; set d
+>>> a {x y {z w}}
+### man-dict-more-330: dict-more manual page
+set d {a {x y}}; dict lappend d a z w; set d
+>>> a {x y z w}
+### man-dict-more-331: dict-more manual page
+set d {a {x y}}; dict lappend d a ""; set d
+>>> a {x y {}}
+### man-dict-more-332: dict-more manual page
+set d {a {x y}}; dict lappend d a "\n"; set d
+>>> a {x y {
+>>> }}
+### man-dict-more-333: dict-more manual page
+set d {a {x y}}; dict lappend d a " "; set d
+>>> a {x y { }}
+### man-dict-more-334: dict-more manual page
+set d {a {x y}}; dict lappend d a {{}}; set d
+>>> a {x y {{}}}
+### man-dict-more-335: dict-more manual page
+set d {a {x y}}; dict lappend d a {$x}; set d
+>>> a {x y {$x}}
+### man-dict-more-336: dict-more manual page
+set d {a {x y}}; dict lappend d a {[x]}; set d
+>>> a {x y {[x]}}
+### man-dict-more-337: dict-more manual page
+set d {a {x y}}; dict lappend d a a\{b; set d
+>>> a {x y a\{b}
+### man-dict-more-338: dict-more manual page
+set d {a {x y}}; dict lappend d a {"}; set d
+>>> a {x y {"}}
+### man-dict-more-339: dict-more manual page
+set d {a {x y}}; dict lappend d a \; set d
+>>> a {x y {;} set d}
+### man-dict-more-340: dict-more manual page
+set d {a {x y}}; dict lappend d a #; set d
+>>> a {x y #}
+### man-dict-more-341: dict-more manual page
+set d {a {x y}}; dict lappend d a {#x}; set d
+>>> a {x y #x}
+### man-dict-more-342: dict-more manual page
+set d {a {x y}}; dict lappend d a é; set d
+>>> a {x y é}
+### man-dict-more-343: dict-more manual page
+set d {a {x y}}; dict lappend d a é €; set d
+>>> a {x y é €}
+### man-dict-more-344: dict-more manual page
+set d {a {x y}}; dict lappend d a é €; llength [dict get $d a]
+>>> 4
+### man-dict-more-345: dict-more manual page
+set d {a {x y}}; dict lappend d a z; llength [dict get $d a]
+>>> 3
+### man-dict-more-346: dict-more manual page
+set d {a {x y}}; dict lappend d a z; lindex [dict get $d a] end
+>>> z
+### man-dict-more-347: dict-more manual page
+set d {a {x y}}; dict lappend d a {z w}; llength [dict get $d a]
+>>> 3
+### man-dict-more-348: dict-more manual page
+set d {a {x y}}; dict lappend d a {z w}; lindex [dict get $d a] end
+>>> z w
+### man-dict-more-349: dict-more manual page
+set d {a {x y}}; dict lappend d a {z w}; lindex [dict get $d a] end 0
+>>> z
+### man-dict-more-350: dict-more manual page
+set d {a 1}; dict lappend d a 2; set d
+>>> a {1 2}
+### man-dict-more-351: dict-more manual page
+set d {a 1}; dict lappend d a 2; llength [dict get $d a]
+>>> 2
+### man-dict-more-352: dict-more manual page
+set d {a 1}; dict lappend d a 2; expr {[lindex [dict get $d a] 0] + [lindex [dict get $d a] 1]}
+>>> 3
+### man-dict-more-353: dict-more manual page
+set d {a 1}; dict lappend d a 2; string is integer [dict get $d a]
+>>> 0
+### man-dict-more-354: dict-more manual page
+set d {a x}; dict lappend d é €; set d
+>>> a x é €
+### man-dict-more-355: dict-more manual page
+set d {a x}; dict lappend d {} y; set d
+>>> a x {} y
+### man-dict-more-356: dict-more manual page
+set d {a x}; dict lappend d {} {}; set d
+>>> a x {} {{}}
+### man-dict-more-357: dict-more manual page
+set d {{} x}; dict lappend d {} y; set d
+>>> {} {x y}
+### man-dict-more-358: dict-more manual page
+set d {a x}; set e $d; dict lappend d a y; list $d $e
+>>> {a {x y}} {a x}
+### man-dict-more-359: dict-more manual page
+set d {a x}; set e $d; dict lappend e a y; list $d $e
+>>> {a x} {a {x y}}
+### man-dict-more-360: dict-more manual page
+set d {a x}; dict lappend d a $d; set d
+>>> a {x {a x}}
+### man-dict-more-361: dict-more manual page
+set d {a x}; dict lappend d a [dict get $d a]; set d
+>>> a {x x}
+### man-dict-more-362: dict-more manual page
+set d {a x}; dict lappend d a y; dict lappend d a z; set d
+>>> a {x y z}
+### man-dict-more-363: dict-more manual page
+set d {a x}; dict lappend d a y; dict get $d a
+>>> x y
+### man-dict-more-364: dict-more manual page
+set d {a x}; dict lappend d a {y z}; dict get $d a
+>>> x {y z}
+### man-dict-more-365: dict-more manual page
+set d {a x}; dict lappend d a {y z}; llength [dict get $d a]
+>>> 2
+### man-dict-more-366: dict-more manual page
+set d {a x}; dict lappend d a {y z}; dict size $d
+>>> 1
+### man-dict-more-367: dict-more manual page
+dict lappend
+!!! wrong # args: should be "dict lappend dictVarName key ?value ...?"
+### man-dict-more-370: dict-more manual page
+dict lappend 1 a b
+>>> a b
+### man-dict-more-371: dict-more manual page
+unset -nocomplain d; dict lappend d a x; set d
+>>> a x
+### man-dict-more-372: dict-more manual page
+unset -nocomplain d; dict lappend d a; set d
+>>> a {}
+### man-dict-more-373: dict-more manual page
+unset -nocomplain d; dict lappend d a; info exists d
+>>> 1
+### man-dict-more-374: dict-more manual page
+unset -nocomplain d; dict lappend d a {}; set d
+>>> a {{}}
+### man-dict-more-375: dict-more manual page
+proc p {} {dict lappend d a x; set d}; p
+>>> a x
+### man-dict-more-376: dict-more manual page
+proc p {} {dict lappend d a x; dict lappend d a y; set d}; p
+>>> a {x y}
+### man-dict-more-377: dict-more manual page
+proc p {d} {dict lappend d a x; set d}; p {a 1}
+>>> a {1 x}
+### man-dict-more-378: dict-more manual page
+proc p {d} {dict lappend d a x; set d}; set e {a 1}; list [p $e] $e
+>>> {a {1 x}} {a 1}
+### man-dict-more-379: dict-more manual page
+proc p {} {global d; dict lappend d a x; set d}; set d {a 1}; p
+>>> a {1 x}
+### man-dict-more-380: dict-more manual page
+proc p {} {global d; dict lappend d a x; set d}; unset -nocomplain d; p
+>>> a x
+### man-dict-more-381: dict-more manual page
+set d {}; foreach i {1 2 3} {dict lappend d a $i}; set d
+>>> a {1 2 3}
+### man-dict-more-382: dict-more manual page
+set d {}; foreach i {1 2 3} {dict lappend d [expr {$i % 2}] $i}; set d
+>>> 1 {1 3} 0 2
+### man-dict-more-383: dict-more manual page
+set d {}; foreach w {apple avocado banana blueberry cherry} {dict lappend d [string index $w 0] $w}; set d
+>>> a {apple avocado} b {banana blueberry} c cherry
+### man-dict-more-384: dict-more manual page
+set d {}; foreach w {apple avocado banana blueberry cherry} {dict lappend d [string index $w 0] $w}; dict get $d a
+>>> apple avocado
+### man-dict-more-385: dict-more manual page
+set d {}; foreach w {apple avocado banana blueberry cherry} {dict lappend d [string index $w 0] $w}; llength [dict get $d b]
+>>> 2
+### man-dict-more-386: dict-more manual page
+set d {}; foreach w {apple avocado banana blueberry cherry} {dict lappend d [string index $w 0] $w}; dict size $d
+>>> 3
+### man-dict-more-387: dict-more manual page
+dict for {k v} {a 1 b 2} {puts "$k=$v"}
+---
+a=1
+b=2
+### man-dict-more-388: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k}
+---
+a
+b
+### man-dict-more-389: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $v}
+---
+1
+2
+### man-dict-more-390: dict-more manual page
+dict for {k v} {} {puts $k}
+### man-dict-more-391: dict-more manual page
+dict for {k v} {a 1 a 2} {puts "$k=$v"}
+---
+a=2
+### man-dict-more-392: dict-more manual page
+dict for {k v} {a 1 b 2 a 3} {puts "$k=$v"}
+---
+a=3
+b=2
+### man-dict-more-393: dict-more manual page
+dict for {k v} {a 1 b} {puts "$k=$v"}
+!!! missing value to go with key
+### man-dict-more-394: dict-more manual page
+dict for {k v} {a} {puts "$k=$v"}
+!!! missing value to go with key
+### man-dict-more-395: dict-more manual page
+dict for {k v} a {puts "$k=$v"}
+!!! missing value to go with key
+### man-dict-more-396: dict-more manual page
+dict for {k v} {a {b c}} {puts "$k=$v"}
+---
+a=b c
+### man-dict-more-397: dict-more manual page
+dict for {k v} {a {b c}} {puts [llength $v]}
+---
+2
+### man-dict-more-398: dict-more manual page
+dict for {k v} {a {b c}} {puts [lindex $v 1]}
+---
+c
+### man-dict-more-399: dict-more manual page
+dict for {k v} {a {b c}} {dict for {k2 v2} $v {puts "$k $k2 $v2"}}
+---
+a b c
+### man-dict-more-400: dict-more manual page
+dict for {k v} {a {b 1 c 2} d {e 3}} {dict for {k2 v2} $v {puts "$k $k2 $v2"}}
+---
+a b 1
+a c 2
+d e 3
+### man-dict-more-401: dict-more manual page
+dict for {k v} {é € x y} {puts "$k=$v"}
+---
+é=€
+x=y
+### man-dict-more-402: dict-more manual page
+dict for {k v} {"a b" 1} {puts "$k=$v"}
+---
+a b=1
+### man-dict-more-403: dict-more manual page
+dict for {k v} {{a b} {c d}} {puts "$k=$v"}
+---
+a b=c d
+### man-dict-more-404: dict-more manual page
+dict for {k v} {{} {}} {puts "<$k><$v>"}
+---
+<><>
+### man-dict-more-405: dict-more manual page
+dict for {k v} {a 1 b 2} {break}
+### man-dict-more-406: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k; break}
+---
+a
+### man-dict-more-407: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k; continue; puts x}
+---
+a
+b
+### man-dict-more-408: dict-more manual page
+dict for {k v} {a 1 b 2} {if {$k eq "a"} continue; puts $k}
+---
+b
+### man-dict-more-409: dict-more manual page
+dict for {k v} {a 1 b 2} {if {$k eq "b"} break; puts $k}
+---
+a
+### man-dict-more-410: dict-more manual page
+dict for {k v} {a 1 b 2} {if {$k eq "a"} {continue}; puts $k}
+---
+b
+### man-dict-more-411: dict-more manual page
+dict for {k v} {a 1 b 2} {if {$k eq "b"} {break}; puts $k}
+---
+a
+### man-dict-more-412: dict-more manual page
+dict for {k v} {a 1 b 2} {set k x; puts $k}
+---
+x
+x
+### man-dict-more-413: dict-more manual page
+dict for {k v} {a 1 b 2} {set v x; puts $v}
+---
+x
+x
+### man-dict-more-414: dict-more manual page
+dict for {k v} {a 1 b 2} {unset k; puts $v}
+---
+1
+2
+### man-dict-more-415: dict-more manual page
+dict for {k v} {a 1 b 2} {unset v; puts $k}
+---
+a
+b
+### man-dict-more-416: dict-more manual page
+dict for {k v} {a 1 b 2} {} ; set k
+>>> b
+### man-dict-more-417: dict-more manual page
+dict for {k v} {a 1 b 2} {} ; set v
+>>> 2
+### man-dict-more-418: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k}; set k
+>>> b
+---
+a
+b
+### man-dict-more-419: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k}; set v
+>>> 2
+---
+a
+b
+### man-dict-more-420: dict-more manual page
+dict for {k v} {} {puts $k}; info exists k
+>>> 0
+### man-dict-more-421: dict-more manual page
+dict for {k v} {} {puts $k}; info exists v
+>>> 0
+### man-dict-more-422: dict-more manual page
+dict for {k v} {a 1 b 2} {puts $k}
+---
+a
+b
+### man-dict-more-423: dict-more manual page
+dict for {k v} {a 1 b 2} {set x $k}
+### man-dict-more-424: dict-more manual page
+dict for {k v} {a 1 b 2} {set x $k}; set x
+>>> b
+### man-dict-more-425: dict-more manual page
+dict for {k v} {a 1 b 2} {set x $v}; set x
+>>> 2
+### man-dict-more-426: dict-more manual page
+dict for {k v} {a 1 b 2} {lappend l $k $v}; set l
+>>> a 1 b 2
+### man-dict-more-427: dict-more manual page
+dict for {k v} {a 1 b 2} {lappend l $k}; set l
+>>> a b
+### man-dict-more-428: dict-more manual page
+dict for {k v} {a 1 b 2} {lappend l $v}; set l
+>>> 1 2
+### man-dict-more-429: dict-more manual page
+dict for {k v} {a 1 b 2} {append s $k}; set s
+>>> ab
+### man-dict-more-430: dict-more manual page
+dict for {k v} {a 1 b 2} {append s $k=$v,}; set s
+>>> a=1,b=2,
+### man-dict-more-431: dict-more manual page
+dict for {k v} {a 1 b 2} {incr n $v}; set n
+>>> 3
+### man-dict-more-432: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {incr n $v}; set n
+>>> 6
+### man-dict-more-433: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {incr n}; set n
+>>> 3
+### man-dict-more-434: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {if {$v > 1} {lappend l $k}}; set l
+>>> b c
+### man-dict-more-435: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {if {$v > 1} {lappend l $k} else {lappend m $k}}; list $l $m
+>>> {b c} a
+### man-dict-more-436: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {expr {$v * 2}}
+### man-dict-more-437: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {set r [expr {$v * 2}]}; set r
+>>> 6
+### man-dict-more-438: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {error x}
+!!! x
+### man-dict-more-439: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {error "x $k"}
+!!! x a
+### man-dict-more-440: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {catch {error x} m; puts $m}
+---
+x
+x
+x
+### man-dict-more-441: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {puts [catch {error x}]}
+---
+1
+1
+1
+### man-dict-more-442: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {return $k}
+>>> a
+### man-dict-more-443: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {return -code break}
+!!! invoked "break" outside of a loop
+### man-dict-more-444: dict-more manual page
+dict for {k v} {a 1 b 2 c 3} {return -code continue}
+!!! invoked "continue" outside of a loop
+### man-dict-more-445: dict-more manual page
+proc p {} {dict for {k v} {a 1 b 2} {return $k}; return none}; p
+>>> a
+### man-dict-more-446: dict-more manual page
+proc p {} {dict for {k v} {a 1 b 2} {if {$v == 2} {return $k}}; return none}; p
+>>> b
+### man-dict-more-447: dict-more manual page
+proc p {} {dict for {k v} {a 1 b 2} {if {$v == 3} {return $k}}; return none}; p
+>>> none
+### man-dict-more-448: dict-more manual page
+proc p {d} {dict for {k v} $d {puts "$k=$v"}}; p {a 1 b 2}
+---
+a=1
+b=2
+### man-dict-more-449: dict-more manual page
+proc p {d} {dict for {k v} $d {puts "$k=$v"}}; p {}
+### man-dict-more-450: dict-more manual page
+proc p {d} {dict for {k v} $d {puts "$k=$v"}; return done}; p {a 1}
+>>> done
+---
+a=1
+### man-dict-more-451: dict-more manual page
+proc p {d} {dict for {k v} $d {lappend r $k}; set r}; p {a 1 b 2}
+>>> a b
+### man-dict-more-452: dict-more manual page
+proc p {d} {set r {}; dict for {k v} $d {lappend r $k}; set r}; p {a 1 b 2}
+>>> a b
+### man-dict-more-453: dict-more manual page
+proc p {d} {set r {}; dict for {k v} $d {lappend r $k}; set r}; p {}
+### man-dict-more-454: dict-more manual page
+proc p {} {dict for {k v} {a 1} {puts "$k=$v"}; info exists k}; p
+>>> 1
+---
+a=1
+### man-dict-more-455: dict-more manual page
+proc p {} {dict for {k v} {} {puts "$k=$v"}; info exists k}; p
+>>> 0
+### man-dict-more-456: dict-more manual page
+proc p {} {dict for {k v} {a 1} {puts "$k=$v"}; set k}; p
+>>> a
+---
+a=1
+### man-dict-more-457: dict-more manual page
+proc p {} {dict for {k v} {a 1} {puts "$k=$v"}; set v}; p
+>>> 1
+---
+a=1
+### man-dict-more-458: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"}
+---
+a=1
+b=2
+### man-dict-more-459: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {dict set d $k 0}; set d
+>>> a 0 b 0
+### man-dict-more-460: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {dict set d c 3}; set d
+>>> a 1 b 2 c 3
+### man-dict-more-461: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {dict unset d $k}; set d
+### man-dict-more-462: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict unset d b}; set d
+>>> a 1
+---
+a=1
+b=2
+### man-dict-more-463: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict set d c 3}; set d
+>>> a 1 b 2 c 3
+---
+a=1
+b=2
+### man-dict-more-464: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; set d {}}; set d
+---
+a=1
+b=2
+### man-dict-more-465: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; unset d}; info exists d
+!!! can't unset "d": no such variable
+---
+a=1
+b=2
+### man-dict-more-466: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; lappend d c 3}; set d
+>>> a 1 b 2 c 3 c 3
+---
+a=1
+b=2
+### man-dict-more-467: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; append d c}; set d
+>>> a 1 b 2cc
+---
+a=1
+b=2
+### man-dict-more-468: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict incr d a}; set d
+>>> a 3 b 2
+---
+a=1
+b=2
+### man-dict-more-469: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict incr d $k}; set d
+>>> a 2 b 3
+---
+a=1
+b=2
+### man-dict-more-470: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict incr d $k 10}; set d
+>>> a 11 b 12
+---
+a=1
+b=2
+### man-dict-more-471: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict append d $k x}; set d
+>>> a 1x b 2x
+---
+a=1
+b=2
+### man-dict-more-472: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict lappend d $k x}; set d
+>>> a {1 x} b {2 x}
+---
+a=1
+b=2
+### man-dict-more-473: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; dict remove $d $k}; set d
+>>> a 1 b 2
+---
+a=1
+b=2
+### man-dict-more-474: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; set d [dict remove $d $k]}; set d
+---
+a=1
+b=2
+### man-dict-more-475: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; set d [dict replace $d $k x]}; set d
+>>> a x b x
+---
+a=1
+b=2
+### man-dict-more-476: dict-more manual page
+set d {a 1 b 2}; dict for {k v} $d {puts "$k=$v"; set d [dict merge $d {c 3}]}; set d
+>>> a 1 b 2 c 3
+---
+a=1
+b=2
+### man-dict-more-477: dict-more manual page
+dict for {k v} {a 1 b 2} {dict for {k v} {c 3} {puts "$k=$v"}; puts "$k=$v"}
+---
+c=3
+c=3
+c=3
+c=3
+### man-dict-more-478: dict-more manual page
+dict for {k v} {a 1 b 2} {foreach k {x y} {puts $k}; puts $k}
+---
+x
+y
+y
+x
+y
+y
+### man-dict-more-479: dict-more manual page
+dict for {k v} {a 1 b 2} {for {set k 0} {$k < 2} {incr k} {puts $k}; puts $k}
+---
+0
+1
+2
+0
+1
+2
+### man-dict-more-480: dict-more manual page
+dict for {k v} {a 1 b 2} {while {$v < 3} {incr v}; puts "$k=$v"}
+---
+a=3
+b=3
+### man-dict-more-481: dict-more manual page
+dict for {k k} {a 1 b 2} {puts $k}
+---
+1
+2
+### man-dict-more-482: dict-more manual page
+dict for {k k} {a 1 b 2} {puts $k}; set k
+>>> 2
+---
+1
+2
+### man-dict-more-492: dict-more manual page
+dict for {k v} {a 1} {puts $k;}
+---
+a
+### man-dict-more-496: dict-more manual page
+puts $k
+!!! can't read "k": no such variable
+### man-dict-more-497: dict-more manual page
+puts $v
+!!! can't read "v": no such variable
+### man-dict-more-500: dict-more manual page
+    puts $k ;# comment
+!!! can't read "k": no such variable
+### man-dict-more-502: dict-more manual page
+dict for {k v} [dict create a 1 b 2] {puts "$k=$v"}
+---
+a=1
+b=2
+### man-dict-more-503: dict-more manual page
+dict for {k v} [list a 1 b 2] {puts "$k=$v"}
+---
+a=1
+b=2
+### man-dict-more-504: dict-more manual page
+dict for {k v} [list a 1 b] {puts "$k=$v"}
+!!! missing value to go with key
+### man-dict-more-505: dict-more manual page
+dict for {k v} [list] {puts "$k=$v"}
+### man-dict-more-506: dict-more manual page
+dict for {k v} [dict merge {a 1} {b 2}] {puts "$k=$v"}
+---
+a=1
+b=2
+### man-dict-more-507: dict-more manual page
+dict for {k v} [dict remove {a 1 b 2} a] {puts "$k=$v"}
+---
+b=2
+### man-dict-more-508: dict-more manual page
+dict for {k v} [dict replace {a 1 b 2} a 3] {puts "$k=$v"}
+---
+a=3
+b=2
+### man-dict-more-509: dict-more manual page
+dict for {k v} {a 1 b 2} {puts "$k=$v"} ; puts end
+---
+a=1
+b=2
+end
+### man-dict-more-510: dict-more manual page
+dict for {1 2} {a 1} {puts "${1}=${2}"}
+---
+a=1
+### man-dict-more-511: dict-more manual page
+dict for {é €} {a 1} {puts "$é=$€"}
+---
+$é=$€
+### man-dict-more-512: dict-more manual page
+dict for {k v} {a 1} {puts "k=$k v=$v"}
+---
+k=a v=1
+### man-dict-more-513: dict-more manual page
+dict for {k v} {a 1} {puts "k=${k} v=${v}"}
+---
+k=a v=1
+### man-dict-more-514: dict-more manual page
+dict for {k v} {a 1} {puts [string length $k$v]}
+---
+2
+### man-dict-more-515: dict-more manual page
+dict for {k v} {a 1} {puts [string toupper $k]}
+---
+A
+### man-dict-more-516: dict-more manual page
+dict for {k v} {a 1} {puts [format %s-%s $k $v]}
+---
+a-1
+### man-dict-more-517: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [expr {$v + 1}]}
+---
+2
+3
+### man-dict-more-518: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [expr {$v * $v}]}
+---
+1
+4
+### man-dict-more-519: dict-more manual page
+dict for {k v} {a 1.5 b 2.5} {puts [expr {$v * 2}]}
+---
+3.0
+5.0
+### man-dict-more-520: dict-more manual page
+dict for {k v} {a 0x10 b 0b11} {puts [expr {$v + 1}]}
+---
+17
+4
+### man-dict-more-521: dict-more manual page
+dict for {k v} {a 0x10 b 0b11} {puts $v}
+---
+0x10
+0b11
+### man-dict-more-522: dict-more manual page
+dict for {k v} {a 0x10 b 0b11} {puts [incr v]}
+---
+17
+4
+### man-dict-more-523: dict-more manual page
+dict for {k v} {a x b y} {puts [incr v]}
+!!! expected integer but got "x"
+### man-dict-more-524: dict-more manual page
+dict for {k v} {a x b y} {puts [expr {$v + 1}]}
+!!! can't use non-numeric string as operand of "+"
+### man-dict-more-525: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [lindex {x y z} $v]}
+---
+y
+z
+### man-dict-more-526: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [lindex {x y z} $v]; puts [lindex {x y z} end]}
+---
+y
+z
+z
+z
+### man-dict-more-527: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [string repeat $k $v]}
+---
+a
+bb
+### man-dict-more-528: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [string index abc $v]}
+---
+b
+c
+### man-dict-more-529: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [string range abc 0 $v]}
+---
+ab
+abc
+### man-dict-more-530: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [lrange {x y z} 0 $v]}
+---
+x y
+x y z
+### man-dict-more-531: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [lrepeat $v $k]}
+---
+a
+b b
+### man-dict-more-532: dict-more manual page
+dict for {k v} {a 1 b 2} {puts [join [lrepeat $v $k] ,]}
+---
+a
+b,b

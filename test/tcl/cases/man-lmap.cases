@@ -1,0 +1,505 @@
+### man-lmap-2: lmap manual page
+lmap x {} {expr {$x * 2}}
+### man-lmap-3: lmap manual page
+lmap x {1 2 3} {set x}
+>>> 1 2 3
+### man-lmap-5: lmap manual page
+lmap x {1 2 3} {if {$x == 2} continue; set x}
+>>> 1 3
+### man-lmap-6: lmap manual page
+lmap x {1 2 3} {if {$x == 2} break; set x}
+>>> 1
+### man-lmap-7: lmap manual page
+lmap x {1 2 3} {if {$x == 2} {continue}; list $x}
+>>> 1 3
+### man-lmap-8: lmap manual page
+lmap x {1 2 3} {if {$x == 1} {continue}}
+>>> {} {}
+### man-lmap-11: lmap manual page
+lmap x {1 2 3} {if {$x > 1} break; set x}
+>>> 1
+### man-lmap-12: lmap manual page
+lmap x {a b c} {string toupper $x}
+>>> A B C
+### man-lmap-13: lmap manual page
+lmap x {a b c} {list $x $x}
+>>> {a a} {b b} {c c}
+### man-lmap-14: lmap manual page
+lmap x {a b c} {list $x $x}; 
+>>> {a a} {b b} {c c}
+### man-lmap-15: lmap manual page
+lmap x {a b c} {string repeat $x 2}
+>>> aa bb cc
+### man-lmap-16: lmap manual page
+lmap x {{a b} {c d}} {lindex $x 1}
+>>> b d
+### man-lmap-17: lmap manual page
+lmap x {{a b} {c d}} {llength $x}
+>>> 2 2
+### man-lmap-18: lmap manual page
+lmap x {a b c} {return}
+### man-lmap-19: lmap manual page
+lmap x {a b c} {error boom}
+!!! boom
+### man-lmap-20: lmap manual page
+lmap {a b} {1 2 3 4} {expr {$a + $b}}
+>>> 3 7
+### man-lmap-21: lmap manual page
+lmap {a b} {1 2 3} {list $a $b}
+>>> {1 2} {3 {}}
+### man-lmap-22: lmap manual page
+lmap {a b} {1 2 3} {string length $b}
+>>> 1 0
+### man-lmap-23: lmap manual page
+lmap {a b c} {1 2 3 4 5 6 7} {list $a $b $c}
+>>> {1 2 3} {4 5 6} {7 {} {}}
+### man-lmap-24: lmap manual page
+lmap {a} {1 2 3} {set a}
+>>> 1 2 3
+### man-lmap-25: lmap manual page
+lmap {a b} {} {set a}
+### man-lmap-26: lmap manual page
+lmap a {1 2} b {x y} {list $a $b}
+>>> {1 x} {2 y}
+### man-lmap-27: lmap manual page
+lmap a {1 2 3} b {x y} {list $a $b}
+>>> {1 x} {2 y} {3 {}}
+### man-lmap-28: lmap manual page
+lmap a {1 2} b {x y z} {list $a $b}
+>>> {1 x} {2 y} {{} z}
+### man-lmap-29: lmap manual page
+lmap a {1 2} b {} {list $a $b}
+>>> {1 {}} {2 {}}
+### man-lmap-30: lmap manual page
+lmap a {} b {} {list $a $b}
+### man-lmap-31: lmap manual page
+lmap a {1 2} b {x y} {set a$b}
+!!! can't read "ax": no such variable
+### man-lmap-32: lmap manual page
+lmap {a b} {1 2 3 4} c {x y} {list $a $b $c}
+>>> {1 2 x} {3 4 y}
+### man-lmap-34: lmap manual page
+lmap {a b} {1 2 3 4} {c d} {x y z w} {list $a $b $c $d}
+>>> {1 2 x y} {3 4 z w}
+### man-lmap-35: lmap manual page
+lmap x {1 2 3} {lappend l $x}
+>>> 1 {1 2} {1 2 3}
+### man-lmap-36: lmap manual page
+lmap x {1 2 3} {lappend l $x}; set l
+>>> 1 2 3
+### man-lmap-37: lmap manual page
+lmap x {1 2 3} {set y $x}; set y
+>>> 3
+### man-lmap-38: lmap manual page
+lmap x {1 2 3} {set x}; set x
+>>> 3
+### man-lmap-39: lmap manual page
+lmap x {} {set x}; info exists x
+>>> 0
+### man-lmap-40: lmap manual page
+lmap x {1 2 3} {unset x; set y 1}
+>>> 1 1 1
+### man-lmap-41: lmap manual page
+lmap x {1 2 3} {incr x}
+>>> 2 3 4
+### man-lmap-42: lmap manual page
+lmap x {1 2 3} {expr {$x + 1}}
+>>> 2 3 4
+### man-lmap-43: lmap manual page
+lmap x {1 2 3} {expr {$x % 2 ? [list odd $x] : [list even $x]}}
+>>> {odd 1} {even 2} {odd 3}
+### man-lmap-44: lmap manual page
+lmap x {1 2 3} {expr {$x % 2 ? $x : [continue]}}
+>>> 1 3
+### man-lmap-45: lmap manual page
+lmap x {1 2 3 4 5} {if {$x % 2} {set x} else {continue}}
+>>> 1 3 5
+### man-lmap-47: lmap manual page
+lmap x {1 2 3 4 5} {if {$x % 2 == 0} {continue}; expr {$x * $x}}
+>>> 1 9 25
+### man-lmap-48: lmap manual page
+lmap x {1 2 3 4 5} {if {$x > 3} {break}; expr {$x * $x}}
+>>> 1 4 9
+### man-lmap-49: lmap manual page
+lmap x {1 2 3 4 5} {if {$x > 3} break; expr {$x * $x}}
+>>> 1 4 9
+### man-lmap-50: lmap manual page
+lmap x {a {b c} d} {set x}
+>>> a {b c} d
+### man-lmap-51: lmap manual page
+lmap x {a {b c} d} {llength $x}
+>>> 1 2 1
+### man-lmap-52: lmap manual page
+lmap x {a {b c} d} {list $x}
+>>> a {{b c}} d
+### man-lmap-53: lmap manual page
+lmap x {a {b c} d} {list {*}$x}
+>>> a {b c} d
+### man-lmap-54: lmap manual page
+lmap x {a {b c} d} {concat $x $x}
+>>> {a a} {b c b c} {d d}
+### man-lmap-55: lmap manual page
+lmap x {a {} d} {set x}
+>>> a {} d
+### man-lmap-56: lmap manual page
+lmap x {a {} d} {string length $x}
+>>> 1 0 1
+### man-lmap-57: lmap manual page
+lmap x {a {} d} {list $x}
+>>> a {{}} d
+### man-lmap-58: lmap manual page
+lmap x {{} {}} {set x}
+>>> {} {}
+### man-lmap-59: lmap manual page
+lmap x {{} {}} {list $x}
+>>> {{}} {{}}
+### man-lmap-60: lmap manual page
+lmap x {é €} {string length $x}
+>>> 1 1
+### man-lmap-61: lmap manual page
+lmap x {é €} {scan $x %c}
+>>> 233 8364
+### man-lmap-62: lmap manual page
+lmap x {é €} {list $x}
+>>> é €
+### man-lmap-63: lmap manual page
+lmap x [list 1 2 3] {expr {$x * 2}}
+>>> 2 4 6
+### man-lmap-64: lmap manual page
+lmap x [lrange {1 2 3 4} 1 2] {expr {$x * 2}}
+>>> 4 6
+### man-lmap-65: lmap manual page
+lmap x [lreverse {1 2 3}] {expr {$x * 2}}
+>>> 6 4 2
+### man-lmap-66: lmap manual page
+lmap x [lsort -decreasing {1 2 3}] {expr {$x * 2}}
+>>> 6 4 2
+### man-lmap-67: lmap manual page
+lmap x [split a,b,c ,] {string toupper $x}
+>>> A B C
+### man-lmap-68: lmap manual page
+lmap x [split abc {}] {string toupper $x}
+>>> A B C
+### man-lmap-69: lmap manual page
+lmap x [dict keys {a 1 b 2}] {string toupper $x}
+>>> A B
+### man-lmap-70: lmap manual page
+lmap x [dict values {a 1 b 2}] {expr {$x * 2}}
+>>> 2 4
+### man-lmap-71: lmap manual page
+lmap {k v} {a 1 b 2} {list $v $k}
+>>> {1 a} {2 b}
+### man-lmap-72: lmap manual page
+lmap {k v} {a 1 b 2} {set k}
+>>> a b
+### man-lmap-73: lmap manual page
+lmap {k v} {a 1 b 2} {set v}
+>>> 1 2
+### man-lmap-74: lmap manual page
+lmap {k v} {a 1 b 2} {join [list $k $v] =}
+>>> a=1 b=2
+### man-lmap-75: lmap manual page
+lmap {k v} [dict create a 1 b 2] {join [list $k $v] =}
+>>> a=1 b=2
+### man-lmap-76: lmap manual page
+lmap x {1 2 3} {lmap y {a b} {list $x$y}}
+>>> {1a 1b} {2a 2b} {3a 3b}
+### man-lmap-77: lmap manual page
+lmap x {1 2 3} {lmap y {a b} {set x$y}}
+!!! can't read "xa": no such variable
+### man-lmap-78: lmap manual page
+lmap x {1 2} {lmap y {a b} {if {$y eq "a"} continue; list $x$y}}
+>>> 1b 2b
+### man-lmap-79: lmap manual page
+lmap x {1 2} {lmap y {a b} {if {$y eq "b"} break; list $x$y}}
+>>> 1a 2a
+### man-lmap-80: lmap manual page
+lmap x {1 2} {lmap x {a b} {set x}}
+>>> {a b} {a b}
+### man-lmap-81: lmap manual page
+lmap x {1 2} {lmap x {a b} {set x}}; set x
+>>> b
+### man-lmap-82: lmap manual page
+lmap x {1 2} {foreach y {a b} {lappend l $x$y}; set l}
+>>> {1a 1b} {1a 1b 2a 2b}
+### man-lmap-83: lmap manual page
+lmap x {1 2} {set r {}; foreach y {a b} {lappend r $x$y}; set r}
+>>> {1a 1b} {2a 2b}
+### man-lmap-84: lmap manual page
+lmap x {1 2} {set r {}; for {set i 0} {$i < 2} {incr i} {lappend r $x$i}; set r}
+>>> {10 11} {20 21}
+### man-lmap-85: lmap manual page
+lmap x {1 2 3} {string length [lmap y {a b c} {set y}]}
+>>> 5 5 5
+### man-lmap-86: lmap manual page
+llength [lmap x {1 2 3} {set x}]
+>>> 3
+### man-lmap-87: lmap manual page
+llength [lmap x {1 2 3} {}]
+>>> 3
+### man-lmap-88: lmap manual page
+llength [lmap x {1 2 3} {continue}]
+>>> 0
+### man-lmap-89: lmap manual page
+llength [lmap x {1 2 3} {set x; continue}]
+>>> 0
+### man-lmap-90: lmap manual page
+llength [lmap x {1 2 3} {list}]
+>>> 3
+### man-lmap-91: lmap manual page
+llength [lmap x {1 2 3} {list {}}]
+>>> 3
+### man-lmap-92: lmap manual page
+llength [lmap x {1 2 3} {set e {}}]
+>>> 3
+### man-lmap-93: lmap manual page
+llength [lmap x {1 2 3} {list a b}]
+>>> 3
+### man-lmap-94: lmap manual page
+lindex [lmap x {1 2 3} {list a b}] 0 1
+>>> b
+### man-lmap-95: lmap manual page
+lindex [lmap x {1 2 3} {expr {$x * 2}}] end
+>>> 6
+### man-lmap-96: lmap manual page
+lindex [lmap x {1 2 3} {expr {$x * 2}}] 0
+>>> 2
+### man-lmap-97: lmap manual page
+join [lmap x {1 2 3} {expr {$x * 2}}] +
+>>> 2+4+6
+### man-lmap-99: lmap manual page
+join [lmap x {a b c} {string toupper $x}] {}
+>>> ABC
+### man-lmap-100: lmap manual page
+join [lmap x {a b c} {string toupper $x}] ,
+>>> A,B,C
+### man-lmap-101: lmap manual page
+lmap x {1 2 3} {lappend ::l $x}; set l
+>>> 1 2 3
+### man-lmap-102: lmap manual page
+proc p {} {lmap x {1 2 3} {expr {$x * 2}}}; p
+>>> 2 4 6
+### man-lmap-103: lmap manual page
+proc p {l} {lmap x $l {expr {$x * 2}}}; p {1 2 3}
+>>> 2 4 6
+### man-lmap-104: lmap manual page
+proc p {l} {lmap x $l {expr {$x * 2}}}; p {}
+### man-lmap-105: lmap manual page
+proc p {l} {lmap x $l {if {$x > 1} {set x} else {continue}}}; p {1 2 3}
+>>> 2 3
+### man-lmap-106: lmap manual page
+proc p {l} {lmap x $l {return $x}}; p {1 2 3}
+>>> 1
+### man-lmap-107: lmap manual page
+proc p {l} {lmap x $l {return $x}}; p {}
+### man-lmap-108: lmap manual page
+proc p {l} {lmap x $l {if {$x == 2} {return found}}; return none}; p {1 2 3}
+>>> found
+### man-lmap-109: lmap manual page
+proc p {l} {lmap x $l {if {$x == 5} {return found}}; return none}; p {1 2 3}
+>>> none
+### man-lmap-110: lmap manual page
+proc p {l} {lmap x $l {if {$x == 5} {return found}}}; p {1 2 3}
+>>> {} {} {}
+### man-lmap-111: lmap manual page
+proc p {l} {lmap x $l {set y $x}; set y}; p {1 2 3}
+>>> 3
+### man-lmap-112: lmap manual page
+proc p {l} {lmap x $l {set y $x}; info exists y}; p {}
+>>> 0
+### man-lmap-113: lmap manual page
+proc p {l} {lmap x $l {set x}; set x}; p {1 2 3}
+>>> 3
+### man-lmap-114: lmap manual page
+proc p {l} {lmap x $l {set x}; info exists x}; p {}
+>>> 0
+### man-lmap-115: lmap manual page
+proc p {} {global g; lmap x $g {expr {$x * 2}}}; set g {1 2 3}; p
+>>> 2 4 6
+### man-lmap-116: lmap manual page
+catch {lmap x {1 2 3} {error boom}} m; set m
+>>> boom
+### man-lmap-117: lmap manual page
+catch {lmap x {1 2 3} {if {$x == 2} {error "boom $x"}; set x}} m; set m
+>>> boom 2
+### man-lmap-118: lmap manual page
+catch {lmap x {1 2 3} {return a}} m; set m
+>>> a
+### man-lmap-120: lmap manual page
+catch {lmap x {1 2 3} {break}} m; set m
+### man-lmap-121: lmap manual page
+catch {lmap x {1 2 3} {continue}} m; set m
+### man-lmap-122: lmap manual page
+catch {lmap x {1 2 3} {expr {1/0}}} m; set m
+>>> divide by zero
+### man-lmap-124: lmap manual page
+catch {lmap x {1 2 3} {set undefined}} m; set m
+>>> can't read "undefined": no such variable
+### man-lmap-134: lmap manual page
+lmap {a a} {1 2 3 4} {set a}
+>>> 2 4
+### man-lmap-135: lmap manual page
+lmap {a a} {1 2 3 4} {list $a}
+>>> 2 4
+### man-lmap-136: lmap manual page
+lmap a {1 2} a {x y} {set a}
+>>> x y
+### man-lmap-138: lmap manual page
+lmap x {{a b} c} {set x}
+>>> {a b} c
+### man-lmap-139: lmap manual page
+lmap x "a {b c}" {set x}
+>>> a {b c}
+### man-lmap-140: lmap manual page
+lmap x {a\ b c} {set x}
+>>> {a b} c
+### man-lmap-141: lmap manual page
+lmap x {a\ b c} {llength $x}
+>>> 2 1
+### man-lmap-142: lmap manual page
+lmap x {"a b" c} {set x}
+>>> {a b} c
+### man-lmap-143: lmap manual page
+lmap x {"a b" c} {llength $x}
+>>> 2 1
+### man-lmap-144: lmap manual page
+lmap x {  a  b  } {set x}
+>>> a b
+### man-lmap-145: lmap manual page
+lmap x "a\nb" {set x}
+>>> a b
+### man-lmap-146: lmap manual page
+lmap x "a\tb" {set x}
+>>> a b
+### man-lmap-147: lmap manual page
+lmap x {1 2 3} {expr {$x ? "t" : "f"}}
+>>> t t t
+### man-lmap-148: lmap manual page
+lmap x {0 1 2} {expr {$x ? "t" : "f"}}
+>>> f t t
+### man-lmap-149: lmap manual page
+lmap x {1 2 3} {expr {$x == 2}}
+>>> 0 1 0
+### man-lmap-150: lmap manual page
+lmap x {1 2 3} {expr {$x > 1 && $x < 3}}
+>>> 0 1 0
+### man-lmap-151: lmap manual page
+lmap x {1.5 2.5} {expr {$x * 2}}
+>>> 3.0 5.0
+### man-lmap-152: lmap manual page
+lmap x {0x10 0b11} {expr {$x + 0}}
+>>> 16 3
+### man-lmap-153: lmap manual page
+lmap x {0x10 0b11} {set x}
+>>> 0x10 0b11
+### man-lmap-154: lmap manual page
+lmap x {a b} {string length $x$x}
+>>> 2 2
+### man-lmap-155: lmap manual page
+lmap x {a b} {format %s! $x}
+>>> a! b!
+### man-lmap-156: lmap manual page
+lmap x {1 2} {format %03d $x}
+>>> 001 002
+### man-lmap-157: lmap manual page
+lmap x {1 2} {format %.1f $x}
+>>> 1.0 2.0
+### man-lmap-158: lmap manual page
+lmap x {1 2} {format %x $x}
+>>> 1 2
+### man-lmap-159: lmap manual page
+lmap x {10 11} {format %x $x}
+>>> a b
+### man-lmap-160: lmap manual page
+lmap x {a b} {scan $x %c}
+>>> 97 98
+### man-lmap-161: lmap manual page
+lmap x {65 66} {format %c $x}
+>>> A B
+### man-lmap-162: lmap manual page
+lmap x {a b} {string map {a 1 b 2} $x}
+>>> 1 2
+### man-lmap-163: lmap manual page
+lmap x {a b} {dict create $x 1}
+>>> {a 1} {b 1}
+### man-lmap-164: lmap manual page
+lmap x {a b} {dict get {a 1 b 2} $x}
+>>> 1 2
+### man-lmap-165: lmap manual page
+lmap x {a b} {dict exists {a 1} $x}
+>>> 1 0
+### man-lmap-166: lmap manual page
+lmap x {a b} {lsearch {b a} $x}
+>>> 1 0
+### man-lmap-167: lmap manual page
+lmap x {a b} {lindex {x y} [lsearch {a b} $x]}
+>>> x y
+### man-lmap-168: lmap manual page
+lmap x {a b} {llength [lrepeat 2 $x]}
+>>> 2 2
+### man-lmap-169: lmap manual page
+lmap x {a b} {lrepeat 2 $x}
+>>> {a a} {b b}
+### man-lmap-170: lmap manual page
+lmap x {a b} {join [lrepeat 2 $x] {}}
+>>> aa bb
+### man-lmap-171: lmap manual page
+lmap x {a b} {split $x {}}
+>>> a b
+### man-lmap-172: lmap manual page
+lmap x {ab cd} {split $x {}}
+>>> {a b} {c d}
+### man-lmap-173: lmap manual page
+lmap x {ab cd} {string reverse $x}
+>>> ba dc
+### man-lmap-174: lmap manual page
+lmap x {ab cd} {string index $x 0}
+>>> a c
+### man-lmap-175: lmap manual page
+lmap x {ab cd} {string index $x end}
+>>> b d
+### man-lmap-176: lmap manual page
+lmap x {ab cd} {string range $x 1 end}
+>>> b d
+### man-lmap-177: lmap manual page
+lmap x {ab cd} {string first b $x}
+>>> 1 -1
+### man-lmap-178: lmap manual page
+lmap x {ab cd} {string match a* $x}
+>>> 1 0
+### man-lmap-179: lmap manual page
+lmap x {ab cd} {string compare ab $x}
+>>> 0 -1
+### man-lmap-180: lmap manual page
+lmap x {ab cd} {string equal ab $x}
+>>> 1 0
+### man-lmap-181: lmap manual page
+lmap x {ab cd} {string trim $x a}
+>>> b cd
+### man-lmap-182: lmap manual page
+lmap x {ab cd} {string totitle $x}
+>>> Ab Cd
+### man-lmap-183: lmap manual page
+lmap x {ab cd} {string replace $x 0 0 X}
+>>> Xb Xd
+### man-lmap-184: lmap manual page
+lmap x {ab cd} {string is alpha $x}
+>>> 1 1
+### man-lmap-185: lmap manual page
+lmap x {ab c1} {string is alpha $x}
+>>> 1 0
+### man-lmap-186: lmap manual page
+lmap x {ab c1} {string is alnum $x}
+>>> 1 1
+### man-lmap-187: lmap manual page
+lmap x {ab c1} {string is digit $x}
+>>> 0 0
+### man-lmap-188: lmap manual page
+lmap x {12 1a} {string is integer $x}
+>>> 1 0
+### man-lmap-189: lmap manual page
+lmap x {12 1a} {string is double $x}
+>>> 1 0
+### man-lmap-190: lmap manual page
+lmap x {1.5 1a} {string is double $x}
+>>> 1 0

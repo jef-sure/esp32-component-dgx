@@ -1,0 +1,303 @@
+### const-value [dgx]: a constant is its value, at the top level and in every procedure of the file
+const KEY 16
+proc p {} { return $KEY }
+list $KEY [p] [expr {$KEY + 1}]
+>>> 16 16 17
+### const-before [dgx]: a procedure defined before const sees it too
+proc p {} { return "tick $tick" }
+const tick 83
+p
+>>> tick 83
+### const-word [dgx]: in place of its name in a word, as the value would be written there
+const a x
+const b {1 2}
+list a$a "$b-$a" ${a}y [llength $b]
+>>> ax {1 2-x} xy 2
+### const-text [dgx]: a text keeps its spaces, a list its elements
+const t {a  b}
+list $t [llength $t] [string length $t]
+>>> {a  b} 2 4
+### const-list [dgx]: a table is a list constant: lindex, llength, in and foreach read it
+const strike {61 100 61 61 61 40 100 220 0 48 32 48}
+proc s {i} { lindex $strike $i }
+set n 0
+foreach v $strike { incr n $v }
+list [s 7] [llength $strike] [expr {220 in $strike}] [expr {7 in $strike}] $n
+>>> 220 12 1 0 832
+### const-hex [dgx]: a number keeps the text it is written as, an expression reads its value
+const h 0x10
+list $h [expr {$h + 1}] [expr {$h == 16}]
+>>> 0x10 17 1
+### const-fold-int [dgx]: [expr {...}] of numbers and the constants before it is folded when compiling
+const a 7
+const b [expr {$a * 6 - 2}]
+const c [expr {$b / 4}]
+const d [expr {-$b / 4}]
+const e [expr {$b % -3}]
+list $b $c $d $e
+>>> 40 10 -10 -2
+### const-fold-float [dgx]: a float as the executor computes it, a float of 32 bits
+const T 12
+const tick [expr {1000.0 / $T}]
+const g [expr {3 * $tick * $tick}]
+list $tick $g [expr {$tick * 2}]
+>>> 83.333336 20833.334 166.66667
+### const-fold-bits [dgx]: shifts and the operators on bits
+const s [expr {1 << 4 | 3 & 6 ^ 1}]
+const u [expr {0xFFFFFFFF >>> 28}]
+const n [expr {~0 >> 1}]
+list $s $u $n
+>>> 19 15 -1
+### const-fold-logic [dgx]: comparisons, ! && || and ?:, which read an operand only when it counts
+const a [expr {3 > 2 && 1.5 < 2}]
+const b [expr {0 && 1 / 0}]
+const c [expr {1 || 1 / 0}]
+const d [expr {2 > 1 ? 10 : 1 / 0}]
+const e [expr {!0.0}]
+list $a $b $c $d $e
+>>> 1 0 1 10 1
+### const-fold-pow [dgx]: ** of integers and of floats
+const a [expr {2 ** 10}]
+const b [expr {2.0 ** -1}]
+list $a $b
+>>> 1024 0.5
+### const-fold-braces [dgx]: [expr ...] of a word written as it is, quoted or bare
+const a [expr "1 + 2"]
+const b [expr 3*4]
+list $a $b
+>>> 3 12
+### const-fold-overflow [dgx]: an operation that fails when it runs fails when it is folded
+const a [expr {2147483647 + 1}]
+!!c const "a": integer overflow
+### const-fold-divzero [dgx]: so does a division by zero
+const a [expr {7 / 0}]
+!!c const "a": divide by zero
+### const-fold-shift [dgx]: and a negative shift
+const a [expr {1 << -1}]
+!!c const "a": negative shift argument
+### const-fold-nan [dgx]: and a float that is not a number
+const a [expr {0.0 / 0.0}]
+!!c const "a": domain error: argument not in valid range
+### const-fold-float-bits [dgx]: an operator on integers takes no float
+const a [expr {1.5 & 1}]
+!!c const "a": can't use floating-point value as operand of "&"
+### const-fold-variable [dgx]: a variable is no constant
+set x 1
+const a [expr {$x + 1}]
+!!c const "a": no constant with a number: "$x": a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-later [dgx]: nor a constant after it
+const a [expr {$b + 1}]
+const b 1
+!!c const "a": no constant with a number: "$b": a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-text [dgx]: nor a constant whose value is no number
+const t abc
+const a [expr {$t + 1}]
+!!c const "a": no constant with a number: "$t": a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-function [dgx]: nor a math function
+const a [expr {sin(1)}]
+!!c const "a": math function "sin" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-string-op [dgx]: nor an operator on texts
+const a [expr {1 eq 1}]
+!!c const "a": no operator on numbers: "eq": a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-command [dgx]: nor a command but expr
+const a [string length abc]
+!!c const "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### const-fold-two [dgx]: nor two commands
+const a [expr {1}; expr {2}]
+!!c const "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### const-fold-command-long [dgx]: nor a command of many words
+const a [expr {1} a b c d e f g h i j k l]
+!!c const "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### const-fold-two-long [dgx]: nor a second command of many words
+const a [expr {1}; string cat a b c d e f g h i j k l]
+!!c const "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### const-fold-subst [dgx]: nor a value with another substitution
+set x 1
+const a "x$x"
+!!c const "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### const-fold-hex [dgx]: a constant before it is read as the executor reads its text, 0x10 too
+const h 0x10
+const s 1.50
+const g [expr {$h + 1}]
+const t [expr {$s * 2}]
+list $g $t
+>>> 17 3.0
+### const-fold-nan-truth [dgx]: NaN is no truth, the error expr gives for it
+const a [expr {NaN && 1}]
+!!c const "a": floating point value is Not a Number
+### const-fold-nan-value [dgx]: nor a value
+const a [expr {1 ? NaN : 2}]
+!!c const "a": domain error: argument not in valid range
+### const-of-const [dgx]: a value may be a constant before it, as a word
+const a 5
+const b $a
+const c "<$b>"
+list $b $c
+>>> 5 <5>
+### const-set [dgx]: a constant is never written
+const a 1
+set a 2
+!!c can't set "a": variable is a constant
+### const-set-global [dgx]: nor as ::a, which names it too
+const a 1
+proc p {} { set ::a 2 }
+!!c can't set "a": variable is a constant
+### const-read-global [dgx]: $::a reads it
+const a 1
+proc p {} { return $::a }
+p
+>>> 1
+### const-incr [dgx]: nor incr
+const a 1
+proc p {} { incr a }
+!!c can't set "a": variable is a constant
+### const-append [dgx]: nor append
+const a 1
+append a x
+!!c can't set "a": variable is a constant
+### const-lappend [dgx]: nor lappend
+const a 1
+lappend a x
+!!c can't set "a": variable is a constant
+### const-unset [dgx]: nor unset
+const a 1
+unset a
+!!c can't unset "a": variable is a constant
+### const-foreach [dgx]: nor a variable of foreach
+const a 1
+foreach a {1 2} {}
+!!c can't set "a": variable is a constant
+### const-lmap [dgx]: nor of lmap
+const a 1
+lmap a {1 2} { list }
+!!c can't set "a": variable is a constant
+### const-catch [dgx]: nor the variables of catch
+const a 1
+catch {error x} a
+!!c can't set "a": variable is a constant
+### const-try [dgx]: nor those of try
+const a 1
+try { error x } on error a {}
+!!c can't set "a": variable is a constant
+### const-dict-for [dgx]: nor those of dict for
+const a 1
+dict for {a b} {x y} {}
+!!c can't set "a": variable is a constant
+### const-scan [dgx]: nor a variable a command finds by its name when it runs
+const a 1
+proc p {} { scan 12 %d a }
+!!c "a" is a constant, which a command that finds a variable by its name when it runs cannot take
+### const-lassign [dgx]: nor lassign
+const a 1
+lassign {1 2} a
+!!c "a" is a constant, which a command that finds a variable by its name when it runs cannot take
+### const-upvar [dgx]: nor upvar
+const a 1
+proc p {} { upvar b a }
+!!c "a" is a constant and cannot be made a link by upvar
+### const-global [dgx]: nor global
+const a 1
+proc p {} { global a }
+!!c "a" is a constant and cannot be global
+### const-global-uplevel [dgx]: nor global in a script of uplevel written as it is
+const a 1
+proc p {} { uplevel 1 { global a } }
+!!c "a" is a constant and cannot be global
+### const-info-default [dgx]: nor info default
+const a 1
+proc q {{x 1}} {}
+proc p {} { info default q x a }
+!!c "a" is a constant, which a command that finds a variable by its name when it runs cannot take
+### const-failindex [dgx]: nor -failindex of string is
+const a 1
+proc p {} { string is integer -failindex a 12z }
+!!c "a" is a constant, which a command that finds a variable by its name when it runs cannot take
+### const-formal [dgx]: nor a parameter of a procedure
+const a 1
+proc p {a} {}
+!!c formal parameter "a" is a constant
+### const-element [dgx]: a constant has no elements
+const a 1
+set a(1) 2
+!!c "a" is a constant and has no elements
+### const-exists [dgx]: info exists tells it is there
+const a 1
+proc p {} { info exists a }
+p
+>>> 1
+### const-twice [dgx]: a name once in a file
+const a 1
+const a 1
+!!c const: "a" is declared twice in the file
+### const-class [dgx]: not that of a variable of a class whose methods see it
+oo::class create k { variable a }
+const a 1
+!!c variable: "a" is a constant
+### const-descriptions [dgx]: nor that of a constant of the descriptions
+const TICK_MS 5
+!!c const: "TICK_MS" is a constant of the descriptions
+### const-args [dgx]: a name and a value
+const a
+!!c wrong # args: should be "const varName value"
+### const-name-subst [dgx]: the name written as it is
+set n a
+const $n 1
+!!c const: the name of a constant is written as it is, with no substitution
+### const-name-bad [dgx]: a simple name of a variable
+const a(1) 1
+!!c const: "a(1)" is no simple name of a variable
+### const-top [dgx]: const stands at the top level of a file
+proc p {} { const a 1 }
+!!c const stands only at the top level of a file
+### const-nested [dgx]: not in a script inside a command there
+if 1 { const a 1 }
+!!c const stands only at the top level of a file
+### const-dynamic [dgx]: const named at run time is compiled then, in no file
+set c const
+list [catch {$c a 1} m] $m
+>>> 1 {const stands only at the top level of a file}
+### const-redefine [dgx]: no procedure is named const
+proc const {} {}
+!!c "const" is a core command and cannot be redefined
+### const-result [dgx]: its result is empty
+set x 1
+const a 1
+### const-module [dgx]: a constant is of its file: another module reads a variable of the name
+const a 1
+proc p {} { return $a }
+===
+set a 2
+list [p] $a
+>>> 1 2
+### const-body [dgx]: in the body of a command in C, which is compiled with the file
+const n 3
+set i 0
+repeat $n { incr i 2 }
+set i
+>>> 6
+### const-after [dgx]: in the script of after, compiled with the file
+const word hi
+after 10 { puts "later $word" }
+puts now
+---
+now
+later hi
+### const-switch [dgx]: as the pattern of switch and in its bodies
+const k 5
+proc p {v} { switch $v $k { return "five $k" } default { return other } }
+list [p 5] [p 4]
+>>> {five 5} other
+### const-jump [dgx]: an integer constant compared in a jump stands as the literal
+const LEFT 1
+proc p {k} { if {$k == $LEFT} { return left } else { return other } }
+list [p 1] [p 2]
+>>> left other
+### const-truth [dgx]: a constant condition picks its branch when compiling
+const DEBUG 0
+proc p {} { if {$DEBUG} { return on }; return off }
+p
+>>> off
+### const-descriptions-read [dgx]: the constants of the descriptions, folded there, every file sees
+proc p {} { list $TICK_MS $HZ $LABEL [llength $PINS] }
+p
+>>> 12 83.333336 {a b} 3

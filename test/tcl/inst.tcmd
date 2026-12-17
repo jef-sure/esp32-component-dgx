@@ -1,0 +1,56 @@
+# Instances for the tests, as the widgets of Tk: labels, buttons and frames
+# made at paths, whose paths are commands. inst_set.c has their functions;
+# dgx_tclc -H makes inst_tcl.h and inst_tcl.c of this file.
+prefix itest_
+include inst_set.h
+
+# a node of the made-up tree of the tests, which inst_node_free lets go and counts
+type widget {inst_node_t *} inst_node_free
+class label widget
+class button widget
+class frame widget
+
+# a text and how it lies: made with them, changed by configure, read by cget; a path only for a label a script calls
+options label {-text any} {-align {enum left center right} left}
+command label {path {new label} {}} @label
+instance label configure @label {given given}
+instance label cget {option @label}
+# takes the label away by its path
+instance label destroy
+
+# a text and a script, which invoke starts
+options button {-text any} {-command script} {-wide}
+command button {path {new button} {}} @button {given given}
+instance button configure @button {given given}
+instance button cget {option @button}
+instance button invoke
+
+# a frame holds the widgets whose paths go on from its own
+command frame {path new frame}
+instance frame children
+
+# rows and columns hold the widgets their bodies make, as the parent of those, with a path or none
+class row widget
+class column widget
+options box {-pad int 0} {-gap int 0}
+command row {path {new row} {}} @box {body body {}}
+command column {path {new column} {}} @box {body body {}}
+instance row configure @box {given given}
+instance column cget {option @box}
+# a spacer has no subcommands
+class spacer widget
+command spacer {path {new spacer} {}}
+# the boxes open, and the path of the innermost, or the empty string for one without a path or destroyed
+command depth
+command parent
+
+# destroys a widget and those under it, by their paths; and the text of a widget, by a word of its type
+command destroy {w value}
+command text {w widget}
+# the nodes made and let go so far, and the bits of the last word given a function got
+command nodes
+command given
+# makes the callback the handler of an event, and posts the event with the value: the handler runs as a script of its own
+command notify {value int} {cb callback}
+# keeps the callback, as a slider keeps its -command, and starts it with an integer, a float and a text as its last word
+command slide {cb callback} {i int} {f float} {s any}

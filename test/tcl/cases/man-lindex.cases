@@ -1,0 +1,386 @@
+### man-lindex-1: lindex manual page
+lindex {a b c} 0
+>>> a
+### man-lindex-2: lindex manual page
+lindex {a b c} 2
+>>> c
+### man-lindex-3: lindex manual page
+lindex {a b c} 3
+### man-lindex-4: lindex manual page
+lindex {a b c} -1
+### man-lindex-5: lindex manual page
+lindex {a b c} end
+>>> c
+### man-lindex-6: lindex manual page
+lindex {a b c} end-1
+>>> b
+### man-lindex-7: lindex manual page
+lindex {a b c} end-3
+### man-lindex-8: lindex manual page
+lindex {a b c} end-2
+>>> a
+### man-lindex-9: lindex manual page
+lindex {a b c} end+1
+### man-lindex-10: lindex manual page
+lindex {a b c} 1+1
+>>> c
+### man-lindex-11: lindex manual page
+lindex {a b c} 2-1
+>>> b
+### man-lindex-12: lindex manual page
+lindex {a b c} 0+0
+>>> a
+### man-lindex-13: lindex manual page
+lindex {a b c} {}
+>>> a b c
+### man-lindex-14: lindex manual page
+lindex {a b c}
+>>> a b c
+### man-lindex-17: lindex manual page
+lindex {a b c} 0x1
+>>> b
+### man-lindex-18: lindex manual page
+lindex {a b c} " 1"
+>>> b
+### man-lindex-19: lindex manual page
+lindex {a b c} "1 "
+>>> b
+### man-lindex-20: lindex manual page
+lindex {a b c} {1 }
+>>> b
+### man-lindex-21: lindex manual page
+lindex {a b c} end--1
+### man-lindex-22: lindex manual page
+lindex {a b c} end+-1
+>>> b
+### man-lindex-23: lindex manual page
+lindex {a b c} 1+-1
+>>> a
+### man-lindex-24: lindex manual page
+lindex {a b c} 1--1
+>>> c
+### man-lindex-25: lindex manual page
+lindex {a b c} 1+1+1
+!!! bad index "1+1+1": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-26: lindex manual page
+lindex {a b c} end-1-1
+!!! bad index "end-1-1": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-27: lindex manual page
+lindex {} 0
+### man-lindex-28: lindex manual page
+lindex {} {}
+### man-lindex-29: lindex manual page
+lindex {} end
+### man-lindex-30: lindex manual page
+lindex {{a b} {c d}} 1
+>>> c d
+### man-lindex-31: lindex manual page
+lindex {{a b} {c d}} 1 0
+>>> c
+### man-lindex-32: lindex manual page
+lindex {{a b} {c d}} 1 1
+>>> d
+### man-lindex-33: lindex manual page
+lindex {{a b} {c d}} 1 2
+### man-lindex-34: lindex manual page
+lindex {{a b} {c d}} 0 end
+>>> b
+### man-lindex-35: lindex manual page
+lindex {{a b} {c d}} end end
+>>> d
+### man-lindex-36: lindex manual page
+lindex {{a b} {c d}} {1 0}
+>>> c
+### man-lindex-37: lindex manual page
+lindex {{a b} {c d}} {1 1}
+>>> d
+### man-lindex-38: lindex manual page
+lindex {{a b} {c d}} {1 end}
+>>> d
+### man-lindex-39: lindex manual page
+lindex {{a b} {c d}} {end 0}
+>>> c
+### man-lindex-40: lindex manual page
+lindex {{a b} {c d}} {}
+>>> {a b} {c d}
+### man-lindex-41: lindex manual page
+lindex {{a b} {c d}} {end}
+>>> c d
+### man-lindex-42: lindex manual page
+lindex {{a b} {c d}} {0} 1
+>>> b
+### man-lindex-43: lindex manual page
+lindex {{a b} {c d}} {0 1}
+>>> b
+### man-lindex-44: lindex manual page
+lindex {{a b} {c d}} 5 0
+### man-lindex-45: lindex manual page
+lindex {{a b} {c d}} 0 5
+### man-lindex-46: lindex manual page
+lindex {{a b} {c d}} 1 0 0
+>>> c
+### man-lindex-47: lindex manual page
+lindex {{{a b} c} d} 0 0 1
+>>> b
+### man-lindex-48: lindex manual page
+lindex {{{a b} c} d} {0 0 0}
+>>> a
+### man-lindex-49: lindex manual page
+lindex {{{a b} c} d} 0 0 0 0
+>>> a
+### man-lindex-50: lindex manual page
+lindex {a b c} {0 0}
+>>> a
+### man-lindex-51: lindex manual page
+lindex {abc def} {0 0}
+>>> abc
+### man-lindex-52: lindex manual page
+lindex {a b} {1 x}
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-53: lindex manual page
+lindex {a b} 1 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-54: lindex manual page
+lindex {a b} x 1
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-55: lindex manual page
+lindex {a b} {} 1
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-56: lindex manual page
+lindex {a b} 1 {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-57: lindex manual page
+lindex {a b} {} {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-58: lindex manual page
+lindex {{a b} c} {} 0
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-59: lindex manual page
+lindex {{a b} c} 0 {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-60: lindex manual page
+lindex "a\nb" 1
+>>> b
+### man-lindex-61: lindex manual page
+lindex "a\tb c" 1
+>>> b
+### man-lindex-62: lindex manual page
+lindex {a  b   c} 1
+>>> b
+### man-lindex-63: lindex manual page
+lindex {  a  b  } 0
+>>> a
+### man-lindex-64: lindex manual page
+lindex {  a  b  } 1
+>>> b
+### man-lindex-65: lindex manual page
+lindex {  a  b  } 2
+### man-lindex-66: lindex manual page
+lindex {"a b" c} 0
+>>> a b
+### man-lindex-67: lindex manual page
+lindex {"a b" c} 1
+>>> c
+### man-lindex-68: lindex manual page
+lindex {{a b} c} 0
+>>> a b
+### man-lindex-69: lindex manual page
+lindex {{a b}c} 0
+!!! list element in braces followed by "c" instead of space
+### man-lindex-70: lindex manual page
+lindex {a\ b c} 0
+>>> a b
+### man-lindex-71: lindex manual page
+lindex {a\ b c} 1
+>>> c
+### man-lindex-72: lindex manual page
+lindex {a\nb c} 0
+>>> a
+>>> b
+### man-lindex-73: lindex manual page
+lindex {a\x41 c} 0
+>>> aA
+### man-lindex-74: lindex manual page
+lindex {\{ c} 0
+>>> {
+### man-lindex-75: lindex manual page
+lindex {\{a c} 0
+>>> {a
+### man-lindex-76: lindex manual page
+lindex {a\{ c} 0
+>>> a{
+### man-lindex-77: lindex manual page
+lindex {{} c} 0
+### man-lindex-78: lindex manual page
+lindex {{} c} 1
+>>> c
+### man-lindex-79: lindex manual page
+lindex {{}} 0
+### man-lindex-80: lindex manual page
+lindex {"" c} 0
+### man-lindex-81: lindex manual page
+lindex {"" c} 1
+>>> c
+### man-lindex-82: lindex manual page
+lindex é€x 0
+>>> é€x
+### man-lindex-83: lindex manual page
+lindex {é € x} 1
+>>> €
+### man-lindex-84: lindex manual page
+lindex {é € x} end
+>>> x
+### man-lindex-85: lindex manual page
+lindex [list a b c] 1
+>>> b
+### man-lindex-86: lindex manual page
+lindex [list {a b} c] 0
+>>> a b
+### man-lindex-87: lindex manual page
+lindex [list {a b} c] 0 0
+>>> a
+### man-lindex-88: lindex manual page
+lindex [list {a b} c] 0 1
+>>> b
+### man-lindex-89: lindex manual page
+lindex [list {a b} c] {0 1}
+>>> b
+### man-lindex-90: lindex manual page
+lindex [list a b c] end
+>>> c
+### man-lindex-91: lindex manual page
+lindex [list] 0
+### man-lindex-92: lindex manual page
+lindex [list] end
+### man-lindex-93: lindex manual page
+lindex 12345 0
+>>> 12345
+### man-lindex-94: lindex manual page
+lindex 12345 1
+### man-lindex-95: lindex manual page
+lindex 1.5 0
+>>> 1.5
+### man-lindex-96: lindex manual page
+lindex 0x10 0
+>>> 0x10
+### man-lindex-97: lindex manual page
+lindex a 0
+>>> a
+### man-lindex-98: lindex manual page
+lindex a 1
+### man-lindex-99: lindex manual page
+lindex a end
+>>> a
+### man-lindex-100: lindex manual page
+lindex {a {b c}} 1 1
+>>> c
+### man-lindex-101: lindex manual page
+lindex {a {b c}} 1 end
+>>> c
+### man-lindex-102: lindex manual page
+lindex {a {b c}} 1 end-1
+>>> b
+### man-lindex-103: lindex manual page
+lindex {a {b c}} 1 end-2
+### man-lindex-104: lindex manual page
+lindex {a {b c}} end 0
+>>> b
+### man-lindex-105: lindex manual page
+lindex {a {b c}} end end
+>>> c
+### man-lindex-106: lindex manual page
+lindex {a {b c}} end end-1
+>>> b
+### man-lindex-107: lindex manual page
+lindex {a {b c}} {end end}
+>>> c
+### man-lindex-108: lindex manual page
+lindex {a {b c}} {end end-1}
+>>> b
+### man-lindex-109: lindex manual page
+lindex {a "b c"} 1 1
+>>> c
+### man-lindex-110: lindex manual page
+lindex {a "b c"} {1 1}
+>>> c
+### man-lindex-111: lindex manual page
+lindex {a {b c}} 1.0
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-112: lindex manual page
+lindex {a b} 00
+>>> a
+### man-lindex-113: lindex manual page
+lindex {a b} 01
+>>> b
+### man-lindex-114: lindex manual page
+lindex {a b} -0
+>>> a
+### man-lindex-115: lindex manual page
+lindex {a b} +1
+>>> b
+### man-lindex-116: lindex manual page
+lindex {a b} +0
+>>> a
+### man-lindex-118: lindex manual page
+lindex {a b} 1e0
+!!! bad index "1e0": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-119: lindex manual page
+lindex {a b} end-0
+>>> b
+### man-lindex-120: lindex manual page
+lindex {a b} end+0
+>>> b
+### man-lindex-121: lindex manual page
+lindex {a b} end-+1
+>>> a
+### man-lindex-122: lindex manual page
+lindex {a b} end -1
+### man-lindex-123: lindex manual page
+lindex {a b} end--
+!!! bad index "end--": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-124: lindex manual page
+lindex {a b} -
+!!! bad index "-": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-125: lindex manual page
+lindex {a b} +
+!!! bad index "+": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-126: lindex manual page
+lindex {a b} +-1
+!!! bad index "+-1": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-127: lindex manual page
+lindex {a b} ++1
+!!! bad index "++1": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-128: lindex manual page
+lindex {a b} 1+
+!!! bad index "1+": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-129: lindex manual page
+lindex {a b} 1-
+!!! bad index "1-": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-130: lindex manual page
+lindex {a b} +1+1
+### man-lindex-131: lindex manual page
+lindex {a b} -1+2
+>>> b
+### man-lindex-132: lindex manual page
+lindex {a b} -1-1
+### man-lindex-133: lindex manual page
+lindex {a b} e
+>>> b
+### man-lindex-134: lindex manual page
+lindex {a b} en
+>>> b
+### man-lindex-135: lindex manual page
+lindex {a b} END
+!!! bad index "END": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-136: lindex manual page
+lindex {a b} End
+!!! bad index "End": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-137: lindex manual page
+lindex {a b} ends
+!!! bad index "ends": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-138: lindex manual page
+lindex {a b} end1
+!!! bad index "end1": must be integer?[+-]integer? or end?[+-]integer?
+### man-lindex-139: lindex manual page
+lindex {a b} end1+1
+!!! bad index "end1+1": must be integer?[+-]integer? or end?[+-]integer?

@@ -1,0 +1,75 @@
+### throw-basic: throw raises an error of the code given
+list [catch {throw {APP BAD} "it broke"} m o] $m [dict get $o -errorcode]
+>>> 1 {it broke} {APP BAD}
+### throw-one-word: a code of one word
+list [catch {throw APP msg} m o] $m [dict get $o -errorcode]
+>>> 1 msg APP
+### throw-options: the options of throw, its code first
+catch {throw {A B} msg} m o
+if {$m eq "out of memory"} { set m } else { list [lindex $o 0] [lindex $o 1] [dict get $o -code] [dict get $o -level] }
+>>> -errorcode {A B} 1 0
+### throw-errorinfo: its chain
+catch {throw {A B} msg} m o
+dict get $o -errorinfo
+>>> msg
+>>>     while executing
+>>> "throw {A B} msg"
+### throw-empty: an empty code is an error
+list [catch {throw {} msg} m o] $m [dict get $o -errorcode]
+>>> 1 {type must be non-empty list} {TCL OPERATION THROW BADEXCEPTION}
+### throw-not-list: a code that is no list
+list [catch {throw "\{" msg} m o] $m [dict get $o -errorcode]
+>>> 1 {unmatched open brace in list} {TCL VALUE LIST BRACE}
+### throw-args: throw takes two words
+throw a
+!!c wrong # args: should be "throw type message"
+### throw-args-dyn: and so it does by a name known when it runs
+set t throw
+list [catch {$t a b c} m o] $m [dict get $o -errorcode]
+>>> 1 {wrong # args: should be "throw type message"} {TCL WRONGARGS}
+### throw-uncaught: an error no one takes ends the script with its message
+throw {X} oops
+!!! oops
+### throw-in-proc: from a procedure, with the chain
+proc check {v} {
+    if {$v < 0} { throw {APP RANGE} "negative: $v" }
+    return $v
+}
+catch {check -5} m o
+list $m [dict get $o -errorcode] [dict get $o -errorinfo]
+>>> {negative: -5} {APP RANGE} {negative: -5
+>>>     while executing
+>>> "throw {APP RANGE} "negative: $v" "
+>>>     (procedure "check" line 2)
+>>>     invoked from within
+>>> "check -5"}
+### throw-global-vars: errorCode is the code
+catch {throw {X Y} z} m
+list $m $::errorCode
+>>> z {X Y}
+### throw-try: try traps it by its code
+proc check {v} { if {$v < 0} { throw {APP RANGE} "negative: $v" }; return $v }
+try {
+    check -5
+} trap {APP RANGE} {msg} {
+    set r "range: $msg"
+} on error {msg} {
+    set r "other: $msg"
+} finally {
+    append r ", done"
+}
+>>> range: negative: -5
+### throw-message-number: a number as the message
+catch {throw A 42} m
+if {$m eq "out of memory"} { set m } else { expr {$m + 1} }
+>>> 43
+### throw-empty-options: the error of an empty code has its -errorcode first, as throw gives it
+catch {throw {} m} m o
+list $m [lindex $o 0] [lindex $o 1]
+>>> {type must be non-empty list} -errorcode {TCL OPERATION THROW BADEXCEPTION}
+### throw-not-list-chain: the chain of a code that is no list begins with its message
+catch {throw "a \{" m} m o
+dict get $o -errorinfo
+>>> unmatched open brace in list
+>>>     invoked from within
+>>> "throw "a \{" m"

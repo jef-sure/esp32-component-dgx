@@ -1,0 +1,157 @@
+### man-tclvars-1: errorInfo after an error caught by catch
+catch {error oops}
+set errorInfo
+>>> oops
+>>>     while executing
+>>> "error oops"
+### man-tclvars-2: errorInfo after a command error
+catch {set nosuchvar}
+set errorInfo
+>>> can't read "nosuchvar": no such variable
+>>>     while executing
+>>> "set nosuchvar"
+### man-tclvars-3: errorCode after an error
+catch {error oops {} {MY CODE}} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> MY CODE
+### man-tclvars-4: errorCode after expr division by zero
+catch {expr {1/0}} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> ARITH DIVZERO {divide by zero}
+### man-tclvars-5: errorCode after an error with no code
+catch {error oops}
+set errorCode
+>>> NONE
+### man-tclvars-6: errorCode after an unknown variable
+catch {set nosuchvar} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL LOOKUP VARNAME nosuchvar
+### man-tclvars-7: errorInfo from a procedure
+proc p {} {error inner}
+catch p
+set errorInfo
+>>> inner
+>>>     while executing
+>>> "error inner"
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p"
+### man-tclvars-8: errorInfo with several levels
+proc a {} {b}
+proc b {} {error deep}
+catch a
+set errorInfo
+>>> deep
+>>>     while executing
+>>> "error deep"
+>>>     (procedure "b" line 1)
+>>>     invoked from within
+>>> "b"
+>>>     (procedure "a" line 1)
+>>>     invoked from within
+>>> "a"
+### man-tclvars-9: errorInfo when the error has a given info
+catch {error oops "my info"}
+set errorInfo
+>>> my info
+### man-tclvars-10: errorCode after wrong # args
+proc p {x} {}
+catch {p} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL WRONGARGS
+### man-tclvars-11: errorInfo after throw
+catch {throw {A B} message}
+set errorInfo
+>>> message
+>>>     while executing
+>>> "throw {A B} message"
+### man-tclvars-12: errorCode after throw
+catch {throw {A B} message} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> A B
+### man-tclvars-13: errorCode after lindex with a bad index
+catch {lindex {a b} bad} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL VALUE INDEX
+### man-tclvars-14: errorCode after the unknown command
+set c nosuchcmd
+catch {$c} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL LOOKUP COMMAND nosuchcmd
+### man-tclvars-17: errorCode after incr of a non-number
+set s abc
+catch {incr s} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL VALUE INTEGER
+### man-tclvars-18: errorCode after expr on a string
+catch {expr {"a" + 1}} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> ARITH DOMAIN {non-numeric string}
+### man-tclvars-19: errorCode after a bad format
+catch {format %d abc} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL VALUE NUMBER
+### man-tclvars-20: errorCode after a bad list
+catch {llength "\{"}
+set errorCode
+>>> TCL VALUE LIST BRACE
+### man-tclvars-21: errorInfo and the options agree
+catch {error oops} m o
+expr {[dict get $o -errorinfo] eq $errorInfo}
+>>> 1
+### man-tclvars-22: errorCode and the options agree
+catch {error oops {} {A B}} m o
+expr {[dict get $o -errorcode] eq $errorCode}
+>>> 1
+### man-tclvars-23: errorInfo is left alone by a normal catch
+catch {error first}
+catch {format fine}
+set errorInfo
+>>> first
+>>>     while executing
+>>> "error first"
+### man-tclvars-24: errorInfo after try with a rethrow
+catch {try {error first} on error {m} {error second}}
+set errorInfo
+>>> second
+>>>     while executing
+>>> "error second"
+>>>     ("try ... on" handler line 1)
+### man-tclvars-25: errorCode after break in catch is left
+catch {error x {} {KEEP}} m
+catch {break} m2
+if {$m eq "out of memory"} {set m} elseif {$m2 eq "out of memory"} {set m2} else {set errorCode}
+>>> KEEP
+### man-tclvars-26: errorCode after return -code error
+catch {return -code error -errorcode {R S} msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> R S
+### man-tclvars-27: errorInfo after return -code error -errorinfo
+catch {return -code error -errorinfo "custom info" msg}
+set errorInfo
+!!! can't read "errorInfo": no such variable
+### man-tclvars-28: errorInfo in a procedure after catch
+proc p {} {catch {error inside}; set ::errorInfo}
+p
+>>> inside
+>>>     while executing
+>>> "error inside"
+### man-tclvars-29: errorInfo is global from a procedure by ::
+proc p {} {catch {error inside}; return $::errorCode}
+p
+>>> NONE
+### man-tclvars-30: errorInfo with a multi-line command
+catch {error multi
+}
+set errorInfo
+>>> multi
+>>>     while executing
+>>> "error multi"
+### man-tclvars-15: errorCode after a bad dict key
+catch {dict get {a 1} b} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL LOOKUP DICT b
+### man-tclvars-16: errorCode after a dict get of a non-dict
+catch {dict get notadict a} m
+if {$m eq "out of memory"} {set m} else {set errorCode}
+>>> TCL VALUE DICTIONARY

@@ -1,0 +1,3 @@
+prefix tc_
+command a {m enum b_c}
+command b {m_b enum c}

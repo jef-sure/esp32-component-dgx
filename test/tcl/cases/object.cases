@@ -1,0 +1,833 @@
+### object-new: new makes an object, a command whose methods run with its variables
+oo::class create counter {
+    variable n
+    constructor {} {set n 0}
+    method inc {} {incr n}
+    method get {} {return $n}
+}
+set c [counter new]
+$c inc
+$c inc
+$c get
+>>> 2
+### object-create: create names the object, whose name calls it
+oo::class create counter {
+    variable n
+    constructor {} {set n 10}
+    method inc {} {incr n}
+}
+counter create c1
+list [c1 inc] [c1 inc]
+>>> 11 12
+### object-variables: each object has variables of its own
+oo::class create counter {
+    variable n
+    constructor {} {set n 0}
+    method inc {} {incr n}
+}
+set a [counter new]
+set b [counter new]
+$a inc
+$a inc
+$b inc
+list [$a inc] [$b inc]
+>>> 3 2
+### object-constructor-args: the constructor takes words as a procedure does
+oo::class create pair {
+    variable a b
+    constructor {x {y 5} args} {set a $x; set b [list $y $args]}
+    method get {} {list $a $b}
+}
+list [[pair new 1] get] [[pair new 1 2 3 4] get]
+>>> {1 {5 {}}} {1 {2 {3 4}}}
+### object-constructor-wrong-args: words that do not fit the constructor
+oo::class create pair {
+    variable a
+    constructor {x {y 5}} {set a $x}
+}
+list [catch {pair new} m] $m [catch {pair new 1 2 3} m] $m
+>>> 1 {wrong # args: should be "pair new x ?y?"} 1 {wrong # args: should be "pair new x ?y?"}
+### object-variables-any: a variable of an object holds any value: lists, dictionaries, strings
+oo::class create bag {
+    variable items d s
+    method add {x} {lappend items $x; dict incr d $x; append s $x; return [llength $items]}
+    method get {} {list $items [dict get $d a] $s [info exists items] [info exists nothing]}
+}
+bag create b
+b add a
+b add b
+b add a
+b get
+>>> {a b a} 2 aba 1 0
+### object-variable-unset: a variable of an object is unset as any is
+oo::class create box {
+    variable v
+    method put {x} {set v $x}
+    method clear {} {unset v}
+    method has {} {info exists v}
+}
+box create b
+set r [b has]
+b put 1
+lappend r [b has]
+b clear
+lappend r [b has]
+b put 2
+lappend r [b has]
+>>> 0 1 0 1
+### object-destructor: destroy runs the destructor, then the object goes
+oo::class create res {
+    variable name
+    constructor {n} {set name $n}
+    destructor {puts "closed $name"}
+}
+res create r1 a
+res create r2 b
+r2 destroy
+r1 destroy
+list [catch {r1 destroy} m] $m
+>>> 1 {invalid command name "r1"}
+---
+closed b
+closed a
+### object-destroyed: a call of an object destroyed is that of no command
+oo::class create k {method m {} {return m}}
+k create o
+o destroy
+list [catch {o m} m] $m
+>>> 1 {invalid command name "o"}
+### object-destroy-args: destroy takes no words
+oo::class create k
+k create o
+set p o
+list [catch {$p destroy 1} m] $m
+>>> 1 {wrong # args: should be "o destroy"}
+### object-unknown-method: a method the object has not, named when the call runs
+oo::class create k {method get {} {}; method Hidden {} {}; method put {x} {}}
+k create o
+set m get2
+list [catch {o $m} e] $e
+>>> 1 {unknown method "get2": must be destroy, get or put}
+### object-unexported: a method whose name is not lower case is no method of a call from outside
+oo::class create k {method Hidden {} {return h}; method show {} {my Hidden}; method twice {} {my Hidden}; export Hidden; unexport twice}
+k create o
+set p o
+list [o show] [o Hidden] [catch {$p twice} m] $m
+>>> h h 1 {unknown method "twice": must be Hidden, destroy or show}
+### object-wrong-args: the words of a method checked as those of a procedure, named by the object and the method
+oo::class create k {method inc {{by 1}} {}}
+k create o
+set p o
+list [catch {o inc 1 2} m] $m [catch {$p inc 1 2} m] $m
+>>> 1 {wrong # args: should be "o inc ?by?"} 1 {wrong # args: should be "o inc ?by?"}
+### object-no-method: a call of an object with no method
+oo::class create k
+k create o
+set p o
+list [catch {$p} m] $m
+>>> 1 {wrong # args: should be "o method ?arg ...?"}
+### object-my: my calls a method of the object, exported or not
+oo::class create acct {
+    variable sum
+    constructor {} {set sum 0}
+    method Add {x} {incr sum $x}
+    method deposit {x} {my Add $x; my Add $x; return $sum}
+}
+acct create a
+a deposit 5
+>>> 10
+### object-inherit: a class below takes the methods of its base, and defines some again; my calls those of the class of the object
+oo::class create animal {
+    variable sound
+    constructor {} {set sound ...}
+    method speak {} {return "[my name] says [my noise]"}
+    method name {} {return animal}
+    method noise {} {return $sound}
+}
+oo::class create dog {
+    superclass animal
+    method name {} {return dog}
+    method noise {} {return woof}
+}
+list [[animal new] speak] [[dog new] speak]
+>>> {animal says ...} {dog says woof}
+### object-inherit-variables: a class below shares the variables of its base by their names
+oo::class create base {
+    variable n
+    constructor {} {set n 1}
+    method get {} {return $n}
+}
+oo::class create sub {
+    superclass base
+    variable n
+    method bump {} {incr n 10}
+}
+sub create s
+s bump
+s get
+>>> 11
+### object-inherit-constructor: a class without a constructor takes that of its base
+oo::class create base {
+    variable n
+    constructor {x} {set n $x}
+    method get {} {return $n}
+}
+oo::class create sub {superclass base}
+[sub new 7] get
+>>> 7
+### object-constructor-my: the constructor calls the methods of its object
+oo::class create k {
+    variable log
+    constructor {} {my note made}
+    method note {w} {lappend log $w}
+    method get {} {return $log}
+}
+k create o
+o note used
+o get
+>>> made used
+### object-constructor-fails: an object whose constructor fails is none, and the error is that of the call
+oo::class create k {
+    variable v
+    constructor {x} {if {$x < 0} {error "negative $x"}; set v $x}
+    method v {} {return $v}
+}
+set r [list [catch {k create o -1} m] $m [catch {o v} m] $m]
+k create o 2
+lappend r [o v]
+>>> 1 {negative -1} 1 {invalid command name "o"} 2
+### object-constructor-return: the result of new is the object, whatever the constructor returns
+oo::class create k {constructor {} {return 7}; method m {} {return m}}
+k create o
+o m
+>>> m
+### object-destroy-itself: a method that destroys its object goes on to its end
+oo::class create k {
+    variable v
+    method go {} {set v 7; set r $v; my destroy; return $r}
+}
+k create o
+list [o go] [catch {o go} m] $m
+>>> 7 1 {invalid command name "o"}
+### object-destroy-itself-variables [dgx]: its variables go with the object, which TclOO keeps till the method ends
+oo::class create k {
+    variable v
+    method go {} {set v 7; my destroy; info exists v}
+}
+k create o
+o go
+>>> 0
+### object-hold-each-other [dgx]: objects whose variables hold one another go when they are destroyed
+oo::class create k {
+    variable peer
+    method pair {o} {set peer $o}
+    method peer {} {return $peer}
+}
+set a [k new]
+set b [k new]
+$a pair $b
+$b pair $a
+set r [expr {[$a peer] eq $b}]
+$a destroy
+$b destroy
+set r
+>>> 1
+### object-destroy-itself-write: what a method writes to a variable after it destroyed its object goes with the method
+oo::class create k {
+    variable v
+    method go {} {my destroy; set v [string repeat x 100]; return [string length $v]}
+}
+k create o
+o go
+>>> 100
+### object-destroy-itself-cycle: a method that destroyed its object puts the object in a variable
+oo::class create k {
+    variable v
+    method go {o} {my destroy; set v $o; lappend v [string repeat y 50]; return [llength $v]}
+}
+set a [k new]
+$a go $a
+>>> 2
+### object-destroy-under-upvar: a procedure that stands for a variable of an object destroys the object and writes the variable
+oo::class create k {
+    variable v
+    method go {o} {keep v $o}
+}
+proc keep {name o} {upvar 1 $name x; $o destroy; set x [list $o [string repeat z 40]]; return [llength $x]}
+set a [k new]
+$a go $a
+>>> 2
+### object-destroy-under-upvar-field [dgx]: and one that stands for a field of a variable of the object
+struct point {x y}
+oo::class create k {
+    variable p
+    constructor {} {set p [point 1 2]}
+    method go {o} {keep p(x) $o}
+}
+proc keep {name o} {upvar 1 $name x; $o destroy; set x [list $o [string repeat z 40]]; return [llength $x]}
+set a [k new]
+$a go $a
+>>> 2
+### object-destroy-in-constructor: my destroy in the constructor runs the destructor, and the call fails, the object gone
+oo::class create k {
+    variable v
+    constructor {} {set v 1; my destroy; puts "on"}
+    destructor {puts "gone $v"}
+}
+puts [list [catch {k create o} m opts] $m [dict get $opts -errorcode] [catch {o destroy} m] $m]
+---
+gone 1
+on
+1 {object deleted in constructor} {TCL OO STILLBORN} 1 {invalid command name "o"}
+### object-destroy-in-constructor-return: and when the constructor returns, new as create
+oo::class create k {constructor {} {my destroy; return 5}}
+list [catch {k new} m opts] $m [dict get $opts -errorcode]
+>>> 1 {object deleted in constructor} {TCL OO STILLBORN}
+### object-destroy-in-constructor-chain: the error is that of the call, which the chain of calls quotes
+oo::class create k {constructor {} {my destroy}}
+proc make {} {k new}
+catch {make} m opts
+dict get $opts -errorinfo
+>>> object deleted in constructor
+>>>     while executing
+>>> "k new"
+>>>     (procedure "make" line 1)
+>>>     invoked from within
+>>> "make"
+### object-destroy-in-constructor-error: an error of the constructor after it stays its own
+oo::class create k {constructor {} {my destroy; error boom}}
+list [catch {k new} m opts] $m [dict get $opts -errorcode]
+>>> 1 boom NONE
+### object-destroy-in-destructor: destroy in the destructor destroys the object once
+oo::class create k {destructor {puts going; my destroy; puts again}}
+k create o
+o destroy
+---
+going
+again
+### object-destructor-fails: an error of the destructor is that of destroy, and the object goes all the same
+oo::class create k {destructor {error "cannot close"}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 {cannot close} 1 {invalid command name "o"}
+### object-constructor-fails-by-name: a constructor fails after it made a variable by a name known when it runs
+oo::class create k {constructor {} {set v x; set $v 1; error boom}}
+list [catch {k new} m] $m
+>>> 1 boom
+### object-constructor-fails-param-by-name: and after it wrote a parameter through its name, and after a pause
+oo::class create k {constructor {a} {set n a; set $n 2; error boom}}
+oo::class create p {constructor {} {set v x; set $v 1; after 1; error later}}
+list [catch {k new 1} m] $m [catch {p new} m] $m
+>>> 1 boom 1 later
+### object-destructor-fails-by-name: a destructor fails after it made a variable by a name known when it runs
+oo::class create k {destructor {set v x; set $v 1; error boom}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 boom 1 {invalid command name "o"}
+### object-empty-constructor: an empty body deletes the constructor and the destructor of the class: those of its base run
+oo::class create a {
+    constructor {} {puts "a ctor"}
+    destructor {puts "a dtor"}
+}
+oo::class create b {
+    superclass a
+    constructor {} {}
+    destructor {}
+}
+b create o
+o destroy
+---
+a ctor
+a dtor
+### object-empty-constructor-words: new then takes the words of the constructor of the base; a body of a space is not empty
+oo::class create a {constructor {y} {puts "a $y"}}
+oo::class create b {superclass a; constructor {x} {}}
+oo::class create c {superclass a; constructor {} { }}
+oo::class create d {destructor {puts "d dtor"}}
+oo::class create e {superclass d; destructor { }}
+set k b
+set r [list [catch {$k new} m] $m]
+b new 3
+c new
+[e new] destroy
+set r
+>>> 1 {wrong # args: should be "b new y"}
+---
+a 3
+### object-destroy-each-other: objects that destroy each other in their destructors: each destructor ends with the variables of its object
+oo::class create a {
+    variable other name
+    constructor {n} {set name $n; set other {}}
+    destructor {
+        if {$other ne "" && [catch {$other destroy} e]} {puts $e}
+        puts "dtor of $name ends"
+    }
+    method link {o} {set other $o}
+}
+a create x x
+a create y y
+x link y
+y link x
+puts [list [catch {x destroy} m] $m [catch {y destroy} m] $m]
+---
+dtor of y ends
+dtor of x ends
+0 {} 1 {invalid command name "y"}
+### object-destroy-in-destructor-variables: destroy in the destructor makes the object no command, my with it, and its variables stay till the destructor ends
+oo::class create k {
+    variable v
+    constructor {} {set v 1}
+    destructor {puts "<[my destroy]> $v [catch {my m} e] $e"}
+    method m {} {return m}
+}
+k create o
+puts [list [catch {o destroy} m] $m [catch {o m} m] $m]
+---
+<> 1 1 invalid command name "my"
+0 {} 1 {invalid command name "o"}
+### object-dead-my: after my destroy, my and next of the method are errors, written or in a text compiled when it runs
+oo::class create base {
+    method m {} {return "base.m ran"}
+}
+oo::class create a {
+    superclass base
+    variable v
+    constructor {} {set v 1}
+    method other {} {return "other ran"}
+    method m {} {
+        my destroy
+        set r [list [catch {my other} e] $e [catch {next} e] $e]
+        set s {my other}
+        lappend r [catch {eval $s} e] $e
+        set s {next}
+        lappend r [catch {eval $s} e] $e
+    }
+}
+a create o
+o m
+>>> 1 {invalid command name "my"} 1 {no next method implementation} 1 {invalid command name "my"} 1 {no next method implementation}
+### object-dead-next-constructor: and next in a constructor and in a destructor after my destroy there, the base not run
+oo::class create base {
+    constructor {} {puts "base ctor"}
+    destructor {puts "base dtor"}
+    method m {} {return base.m}
+}
+oo::class create a {
+    superclass base
+    constructor {} {my destroy; puts "[catch {next} r] $r / [catch {my m} r] $r"}
+}
+oo::class create b {
+    superclass base
+    destructor {my destroy; puts "[catch {next} r] $r / [catch {my m} r] $r"}
+}
+puts [list [catch {a new} m] $m]
+b create o
+o destroy
+---
+base dtor
+1 no next constructor implementation / 1 invalid command name "my"
+1 {object deleted in constructor}
+base ctor
+1 no next destructor implementation / 1 invalid command name "my"
+### object-dead-tailcall [dgx]: tailcall my after my destroy is the error of my, at the tailcall, where TclOO gives namespace "::oo::Obj12" not found
+oo::class create k {
+    method m {} {return m}
+    method t {} {my destroy; tailcall my m}
+}
+list [catch {[k new] t} m] $m
+>>> 1 {invalid command name "my"}
+### object-destroy-result: destroy gives what the destructor gives, and what next gives there; destroy inside it the empty string
+oo::class create a {destructor {set x 5}}
+oo::class create b {destructor {return fromdtor}}
+oo::class create c {superclass b; destructor {set r [next]; return "c+$r"}}
+oo::class create e {destructor {return "<[my destroy]>"}}
+oo::class create f {method m {} {return "m:[my destroy]"}; destructor {return fd}}
+list [[a new] destroy] [[c new] destroy] [[e new] destroy] [[f new] m]
+>>> 5 c+fromdtor <> m:fd
+### object-constructor-codes: a constructor that ends with break, continue or any code other than ok and error, by return, is an error of new
+oo::class create b {constructor {} {return -code break}}
+oo::class create c {constructor {} {return -code 7 x}}
+oo::class create d {constructor {} {return -level 2 y}}
+oo::class create e {constructor {} {return -code return z}}
+set r {}
+foreach i {1 2} {lappend r [catch {b create o} m o] $m [dict get $o -errorcode]}
+lappend r [catch {c new} m] $m [catch {d new} m] $m [catch {e new} m] $m [catch {o destroy} m] $m
+>>> 1 {} NONE 1 {} NONE 1 x 1 y 1 z 1 {invalid command name "o"}
+### object-constructor-break-loop: and the loop around new goes on to the error, which the chain of calls tells
+oo::class create b {constructor {} {return -code break}}
+proc p {} {foreach i {1 2 3} {puts "turn $i"; b new}; return after}
+puts [list [catch p m o] $m [dict get $o -errorinfo]]
+---
+turn 1
+1 {} {
+    while executing
+"b new"
+    (procedure "p" line 1)
+    invoked from within
+"p"}
+### object-info-level: info level 0 in a method gives the object as the call named it, or my, then the method and its words
+oo::class create k {
+    method m {args} {puts "m <[info level 0]>"}
+    method p {} {my m 8}
+}
+k create o
+o m 1
+set q o
+$q m 2 3
+o p
+eval [list o m 5]
+---
+m <o m 1>
+m <o m 2 3>
+m <my m 8>
+m <o m 5>
+### object-info-level-tailcall: info level 0 in a method tailcall my called gives my, the method and its words, as TclOO gives them
+oo::class create k {
+    method m {args} {puts "m <[info level 0]>"}
+    method p {} {tailcall my m 7}
+    method q {x} {tailcall my m $x 8}
+}
+k create o
+o p
+o q 6
+---
+m <my m 7>
+m <my m 6 8>
+### object-info-level-tailcall-error [dgx]: and the chain of calls of an error of the method, the class named as new names it
+oo::class create k {
+    method e {x} {error boom}
+    method u {} {tailcall my e 7}
+}
+set o [k new]
+catch {$o u} r opts
+dict get $opts -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (class "k" method "e" line 1)
+>>>     invoked from within
+>>> "my e 7"
+>>>     invoked from within
+>>> "$o u"
+### object-info-level-constructor: in a constructor, the class and new or create with the name, and nothing in a destructor
+oo::class create k {
+    constructor {args} {puts "c <[info level 0]>"}
+    destructor {puts "d <[info level 0]>"}
+}
+k create o 1 2
+set kk k
+$kk create p 3
+o destroy
+proc make {} {k create q 4; return}
+make
+---
+c <k create o 1 2>
+c <k create p 3>
+d <>
+c <k create q 4>
+### object-info-level-new [dgx]: new, the name it gives the object no word of the call
+oo::class create k {constructor {args} {puts "c <[info level 0]>"}}
+set kk k
+k new 1
+$kk new 2
+list
+---
+c <k new 1>
+c <k new 2>
+### object-list-chain [dgx]: an error of a method, a constructor or a destructor a list called quotes the call, as TclOO does
+oo::class create k {
+    constructor {args} {if {$args eq "bad"} {error cboom}}
+    destructor {error dboom}
+    method m {args} {error mboom}
+}
+k create o
+set r {}
+foreach call {{o m 1} {k create p bad} {o destroy}} {
+    catch {eval [lrange $call 0 end]} m opts
+    set lines [split [dict get $opts -errorinfo] \n]
+    lappend r $m [lindex $lines 5] [lindex $lines end]
+}
+set r
+>>> mboom {"o m 1"} {"eval [lrange $call 0 end]"} cboom {"k create p bad"} {"eval [lrange $call 0 end]"} dboom {"o destroy"} {"eval [lrange $call 0 end]"}
+### object-values: an object is a value: put in a list, given to a procedure
+oo::class create k {
+    variable n
+    constructor {x} {set n $x}
+    method n {} {return $n}
+}
+proc total {objs} {set t 0; foreach o $objs {incr t [$o n]}; return $t}
+set all {}
+foreach i {1 2 3} {lappend all [k new $i]}
+total $all
+>>> 6
+### object-upvar: a procedure a method calls reaches a variable of the object by upvar
+oo::class create k {
+    variable n
+    constructor {} {set n 1}
+    method up {} {raise1 n; raise1 n; return $n}
+}
+proc raise1 {name} {upvar 1 $name v; incr v}
+[k new] up
+>>> 3
+### object-new-quoted: new in a quoted script that the build compiles, of eval, makes the family one of objects
+oo::class create k {variable n; method up {} {incr n}}
+set o [eval "k new"]
+$o up
+$o up
+>>> 2
+### object-create-quoted-after [dgx]: create in a quoted script of after names an object a procedure before it calls
+oo::class create k {method m {} {return made}}
+proc p {} {o m}
+after 0 "k create o; puts \[p\]"
+list
+---
+made
+### object-create-quoted-catch: and create in a quoted script of catch
+oo::class create k {method m {} {return made}}
+if {[catch "k create o" r]} {error $r}
+o m
+>>> made
+### object-data-new [dgx]: a call new in braces that are data is none, and the class is one of owners
+oo::class create k {destructor {puts gone}}
+set help {k new}
+!!c 1: destructor: no script makes an object of class "k" by new or create, and the owners the program gives are never destroyed
+### object-data-create: nor is a call create in braces that are data, and a procedure may have the name
+oo::class create k {method m {} {return 1}}
+k new
+set help {k create o}
+proc o {} {return proc}
+o
+>>> proc
+### object-data-create-other: nor does such a call make the name one of an object of another class
+oo::class create k {method m {} {return 1}}
+oo::class create j {method m {} {return 2}}
+set help {j create o}
+k create o
+o m
+>>> 1
+### object-class-by-name: a class named when the script runs makes objects by new and create
+oo::class create k {
+    variable n
+    constructor {x} {set n $x}
+    method n {} {return $n}
+}
+proc spare {} {k new 0}
+set c k
+set o [$c new 4]
+$c create named 5
+set p named
+list [$o n] [$p n]
+>>> 4 5
+### object-class-subcommand [dgx]: a class has new and create, and no destroy, which TclOO gives it
+oo::class create k
+proc spare {} {k new}
+set c k
+list [catch {$c} m] $m [catch {$c make} m] $m [catch {$c create} m] $m
+>>> 1 {wrong # args: should be "k method ?arg ...?"} 1 {unknown method "make": must be create or new} 1 {wrong # args: should be "k create objectName ?arg ...?"}
+### object-create-taken: create of a name a command has
+oo::class create k
+proc p {} {}
+set n p
+k create o
+set o2 o
+set s set
+list [catch {k create $n} m] $m [catch {k create $o2} m] $m [catch {k create $s} m] $m
+>>> 1 {can't create object "p": command already exists with that name} 1 {can't create object "o": command already exists with that name} 1 {can't create object "set": command already exists with that name}
+### object-new-name [dgx]: new names an object by its class, #, and a number
+oo::class create k
+set a [k new]
+set b [k new]
+list [string match k#* $a] [expr {$a ne $b}]
+>>> 1 1
+### object-new-name-taken [dgx]: new passes over a number whose name a procedure has, as create would refuse the name
+proc k#1 {args} {return proc}
+proc k#2 {args} {return proc}
+oo::class create k {method m {} {return object}}
+set o [k new]
+list $o [$o m] [k#1] [k#2]
+>>> k#3 object proc proc
+### object-class-errorinfo [dgx]: an error that leaves a method names its class and the method, as TclOO does, the class without ::
+oo::class create k {method bad {} {error boom}}
+k create o
+catch {o bad} m opts
+dict get $opts -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (class "k" method "bad" line 1)
+>>>     invoked from within
+>>> "o bad"
+### object-create-bad-name [dgx]: a name create takes is letters, digits and _
+oo::class create k
+set n a.b
+set e {}
+list [catch {k create $n} m] $m [catch {k create $e} m] $m
+>>> 1 {can't create object "a.b": an object is named by letters, digits and _} 1 {object name must not be empty}
+### object-create-bad-name-build [dgx]: one written as it is, when the build sees it
+oo::class create k
+k create a.b
+!!c 2: can't create object "a.b": an object is named by letters, digits and _
+### object-no-constructor-words [dgx]: a class with no constructor takes no words, which TclOO lets go
+oo::class create k
+proc spare {} {k new}
+set c k
+list [catch {$c new 1} m] $m
+>>> 1 {wrong # args: should be "k new"}
+### object-unknown-method-build [dgx]: a method an object made with the module has not, when the build sees it
+oo::class create k {method get {} {}}
+k create o
+o put 1
+!!c 3: unknown method "put": must be destroy or get
+### object-unexported-build [dgx]: nor one it does not export
+oo::class create k {method Get {} {}; method put {} {}}
+k create o
+proc p {} {o Get}
+!!c 3: unknown method "Get": must be destroy or put
+### object-two-classes [dgx]: a name made an object of two classes in one module
+oo::class create k
+oo::class create j
+k create o
+proc p {} {j create o}
+!!c 4: "o" is made a j here, and a k at object-two-classes:3
+### object-destroy-method [dgx]: destroy is no method a class defines
+oo::class create k {method destroy {} {}}
+k new
+!!c 1: method: destroy is the method every object a script makes has, which no class defines
+### object-proc-name [dgx]: a procedure has no name of an object
+oo::class create k
+k create o
+proc o {} {}
+!!c 3: "o" is an object and cannot be redefined as a procedure
+### object-rename [dgx]: an object is no procedure that rename takes
+oo::class create k
+k create o
+set n o
+list [catch {rename $n o2} m] $m
+>>> 1 {can't rename "o": only procedures can be renamed}
+### object-my-destroy-words [dgx]: my destroy takes no words
+oo::class create k {method m {} {my destroy 1}}
+k new
+!!c 1: wrong # args: should be "my destroy"
+### object-tailcall-constructor [dgx]: a constructor ends where it is written
+oo::class create k {constructor {} {tailcall list}}
+k new
+!!c 1: tailcall stands in no constructor and no destructor
+### object-tailcall-by-name [dgx]: nor one by a name the script makes, which is an error when it runs, and the object goes
+oo::class create k {constructor {} {set t tailcall; $t list a b}}
+list [catch {k create o} m] $m [catch {o destroy} m] $m
+>>> 1 {tailcall stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-tailcall-by-name-destructor [dgx]: and in a destructor, whose object goes all the same
+oo::class create k {destructor {set t tailcall; $t list a b}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 {tailcall stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-destructor-owner [dgx]: a class no script makes objects of has no destructor
+oo::class create k {destructor {puts gone}}
+!!c 1: destructor: no script makes an object of class "k" by new or create, and the owners the program gives are never destroyed
+### object-word-method [dgx]: a method of an object called by the name of the object written as it is
+oo::class create k {variable n; constructor {} {set n 0}; method inc {} {incr n}}
+proc later {} {o inc}
+k create o
+later
+later
+>>> 2
+### object-callback [dgx]: an object a module makes names a callback, its method checked
+oo::class create k {method get {} {}}
+k create o
+after 0 {o got}
+!!c 3: unknown method "got": must be destroy or get
+### object-after [dgx]: a script of after calls an object by its name
+oo::class create k {variable n; constructor {} {set n 0}; method inc {} {incr n}}
+k create o
+after 0 {o inc}
+after 0 {o inc}
+after 0 {puts [o inc]}
+list
+---
+3
+### object-many [dgx]: objects made and destroyed in a loop, each its own
+oo::class create k {variable n; constructor {x} {set n $x}; method n {} {return $n}}
+set t 0
+for {set i 0} {$i < 50} {incr i} {
+    set o [k new $i]
+    incr t [$o n]
+    $o destroy
+}
+set t
+>>> 1225
+### object-create-result [dgx]: create gives the name of the object, without the :: of TclOO
+oo::class create k
+k create o
+>>> o
+### object-struct-name [dgx]: a struct has no name of an object
+oo::class create k
+k create o
+struct o {a}
+!!c 3: "o" is an object and cannot be redefined as a struct
+### object-struct-class [dgx]: nor that of a class of objects
+oo::class create k
+k new
+struct k {a}
+!!c 3: "k" is a class and cannot be redefined as a struct
+### object-pause: a constructor and a destructor wait as a script does
+oo::class create k {
+    variable v
+    constructor {} {after 1; set v made}
+    destructor {after 1; puts "gone $v"}
+    method v {} {return $v}
+}
+k create o
+set r [o v]
+o destroy
+set r
+>>> made
+---
+gone made
+### object-tailcall-object [dgx]: tailcall of an object a create of the module names as it is
+oo::class create k {method m {x} {return "m $x"}}
+proc p {} {tailcall o2 m 2}
+k create o2
+p
+>>> m 2
+### object-tailcall-object-method [dgx]: its method checked when the module is built
+oo::class create k {method m {x} {return "m $x"}}
+proc p {} {tailcall o2 n 2}
+k create o2
+!!c 2: unknown method "n": must be destroy or m
+### object-tailcall-next-constructor [dgx]: tailcall by a name made when it runs, in a constructor next calls, is the error it is in one new calls
+proc b {} {puts "b runs"; return b}
+oo::class create a {constructor {} {set t tailcall; $t b; puts "a goes on"}}
+oo::class create k {superclass a; constructor {} {puts "next gives <[next]>"}}
+list [catch {a create p} m] $m [catch {k create o} m] $m [catch {o destroy} m] $m
+>>> 1 {tailcall stands in no constructor and no destructor} 1 {tailcall stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-tailcall-next-destructor [dgx]: and in a destructor next calls
+proc b {} {puts "b runs"; return b}
+oo::class create a {destructor {set t tailcall; $t b; puts "a goes on"}}
+oo::class create k {superclass a; destructor {puts "next gives <[next]>"}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 {tailcall stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-jump-constructor [dgx]: a constructor ends where it is written: a command in C that jumps there is an error, and the object goes
+proc b {} {return b}
+oo::class create k {constructor {} {jump b}}
+list [catch {k create o} m] $m [catch {o destroy} m] $m
+>>> 1 {cannot jump: a jump stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-jump-destructor [dgx]: and in a destructor, whose object goes all the same
+proc b {} {return b}
+oo::class create k {destructor {jump b}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 {cannot jump: a jump stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-jump-next-constructor [dgx]: in a constructor next calls too, whose error ends the constructor below
+proc b {} {puts "b runs"; return b}
+oo::class create a {constructor {} {jump b; puts "a goes on"}}
+oo::class create k {superclass a; constructor {} {puts "next gives <[next]>"}}
+list [catch {k create o} m] $m [catch {o destroy} m] $m
+>>> 1 {cannot jump: a jump stands in no constructor and no destructor} 1 {invalid command name "o"}
+### object-jump-next-destructor [dgx]: and in a destructor next calls
+proc b {} {puts "b runs"; return b}
+oo::class create a {destructor {jump b; puts "a goes on"}}
+oo::class create k {superclass a; destructor {puts "next gives <[next]>"}}
+k create o
+list [catch {o destroy} m] $m [catch {o destroy} m] $m
+>>> 1 {cannot jump: a jump stands in no constructor and no destructor} 1 {invalid command name "o"}

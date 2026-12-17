@@ -1,0 +1,1016 @@
+### man-foreach-1: foreach manual page
+foreach i {a b c} {puts $i}
+---
+a
+b
+c
+### man-foreach-2: foreach manual page
+foreach i {} {puts $i}
+### man-foreach-3: foreach manual page
+foreach i {a} {puts $i}
+---
+a
+### man-foreach-4: foreach manual page
+foreach i {a b c} {puts $i}; set i
+>>> c
+---
+a
+b
+c
+### man-foreach-5: foreach manual page
+foreach i {} {puts $i}; info exists i
+>>> 0
+### man-foreach-6: foreach manual page
+foreach i {a b c} {}; set i
+>>> c
+### man-foreach-7: foreach manual page
+foreach i {a b c} {set x $i}; set x
+>>> c
+### man-foreach-8: foreach manual page
+foreach i {a b c} {lappend l $i}; set l
+>>> a b c
+### man-foreach-9: foreach manual page
+foreach i {a b c} {lappend l $i $i}; set l
+>>> a a b b c c
+### man-foreach-10: foreach manual page
+foreach i {1 2 3} {incr s $i}; set s
+>>> 6
+### man-foreach-11: foreach manual page
+foreach i {1 2 3} {append s $i}; set s
+>>> 123
+### man-foreach-12: foreach manual page
+foreach {a b} {1 2 3 4} {puts "$a-$b"}
+---
+1-2
+3-4
+### man-foreach-13: foreach manual page
+foreach {a b} {1 2 3} {puts "$a-$b"}
+---
+1-2
+3-
+### man-foreach-14: foreach manual page
+foreach {a b} {1 2 3}  {puts [string length $b]}
+---
+1
+0
+### man-foreach-15: foreach manual page
+foreach {a b} {1} {puts "$a-$b"}
+---
+1-
+### man-foreach-16: foreach manual page
+foreach {a b} {} {puts "$a-$b"}
+### man-foreach-17: foreach manual page
+foreach {a b c} {1 2 3 4 5 6 7} {puts "$a-$b-$c"}
+---
+1-2-3
+4-5-6
+7--
+### man-foreach-18: foreach manual page
+foreach {a b c} {1 2 3 4 5 6 7}  {puts [string length $c]}
+---
+1
+1
+0
+### man-foreach-19: foreach manual page
+foreach {a} {1 2 3} {puts $a}
+---
+1
+2
+3
+### man-foreach-20: foreach manual page
+foreach {a b} {1 2 3 4}  {}; list $a $b
+>>> 3 4
+### man-foreach-21: foreach manual page
+foreach {a b} {1 2 3}  {}; list $a $b
+>>> 3 {}
+### man-foreach-22: foreach manual page
+foreach {a b} {1 2 3}  {}; string length $b
+>>> 0
+### man-foreach-23: foreach manual page
+foreach a {1 2} b {x y} {puts "$a$b"}
+---
+1x
+2y
+### man-foreach-24: foreach manual page
+foreach a {1 2 3} b {x y} {puts "$a$b"}
+---
+1x
+2y
+3
+### man-foreach-25: foreach manual page
+foreach a {1 2 3} b {x y} {puts [string length $b]}
+---
+1
+1
+0
+### man-foreach-26: foreach manual page
+foreach a {1 2} b {x y z} {puts "$a$b"}
+---
+1x
+2y
+z
+### man-foreach-27: foreach manual page
+foreach a {1 2} b {x y z}  {puts [string length $a]}
+---
+1
+1
+0
+### man-foreach-28: foreach manual page
+foreach a {1 2} b {} {puts "$a$b"}
+---
+1
+2
+### man-foreach-29: foreach manual page
+foreach a {} b {x y} {puts "$a$b"}
+---
+x
+y
+### man-foreach-30: foreach manual page
+foreach a {} b {} {puts "$a$b"}
+### man-foreach-31: foreach manual page
+foreach a {1 2 3} b {x y z} c {p q r} {puts "$a$b$c"}
+---
+1xp
+2yq
+3zr
+### man-foreach-32: foreach manual page
+foreach a {1 2 3} b {x y z} c {p q} {puts "$a$b$c"}
+---
+1xp
+2yq
+3z
+### man-foreach-33: foreach manual page
+foreach a {1 2 3} b {x y z} c {} {puts "$a$b$c"}
+---
+1x
+2y
+3z
+### man-foreach-34: foreach manual page
+foreach {a b} {1 2 3 4} c {x y} {puts "$a$b$c"}
+---
+12x
+34y
+### man-foreach-35: foreach manual page
+foreach {a b} {1 2 3 4} c {x y z} {puts "$a$b$c"}
+---
+12x
+34y
+z
+### man-foreach-36: foreach manual page
+foreach {a b} {1 2 3 4} c {x y z w} {puts "$a$b$c"}
+---
+12x
+34y
+z
+w
+### man-foreach-37: foreach manual page
+foreach {a b} {1 2 3 4} {c d} {x y z w} {puts "$a$b$c$d"}
+---
+12xy
+34zw
+### man-foreach-38: foreach manual page
+foreach {a b} {1 2 3 4} {c d e} {x y z w} {puts "$a$b$c$d$e"}
+---
+12xyz
+34w
+### man-foreach-39: foreach manual page
+foreach {a b} {1 2 3 4} {c d e} {x y z w} {puts [string length $e]}
+---
+1
+0
+### man-foreach-40: foreach manual page
+foreach {a b} {1 2} {c d} {x y z w} {puts "$a$b$c$d"}
+---
+12xy
+zw
+### man-foreach-41: foreach manual page
+foreach a {1 2 3} {break}; set a
+>>> 1
+### man-foreach-42: foreach manual page
+foreach a {1 2 3} {if {$a == 2} break; puts $a}
+---
+1
+### man-foreach-43: foreach manual page
+foreach a {1 2 3} {if {$a == 2} continue; puts $a}
+---
+1
+3
+### man-foreach-44: foreach manual page
+foreach a {1 2 3} {if {$a == 2} break; puts $a}; set a
+>>> 2
+---
+1
+### man-foreach-45: foreach manual page
+foreach a {1 2 3} {if {$a == 2} continue; puts $a}; set a
+>>> 3
+---
+1
+3
+### man-foreach-46: foreach manual page
+foreach a {1 2 3} b {x y z} {if {$a == 2} break; puts "$a$b"}
+---
+1x
+### man-foreach-47: foreach manual page
+foreach a {1 2 3} b {x y z} {if {$a == 2} continue; puts "$a$b"}
+---
+1x
+3z
+### man-foreach-48: foreach manual page
+foreach {a b} {1 2 3 4 5 6} {if {$a == 3} break; puts "$a$b"}
+---
+12
+### man-foreach-49: foreach manual page
+foreach {a b} {1 2 3 4 5 6} {if {$a == 3} continue; puts "$a$b"}
+---
+12
+56
+### man-foreach-50: foreach manual page
+foreach a {1 2} {foreach b {x y} {puts "$a$b"}}
+---
+1x
+1y
+2x
+2y
+### man-foreach-51: foreach manual page
+foreach a {1 2} {foreach b {x y} {if {$b eq "x"} continue; puts "$a$b"}}
+---
+1y
+2y
+### man-foreach-52: foreach manual page
+foreach a {1 2} {foreach b {x y} {if {$b eq "x"} break; puts "$a$b"}}
+### man-foreach-53: foreach manual page
+foreach a {1 2} {foreach b {x y} {if {$a == 1} break; puts "$a$b"}}
+---
+2x
+2y
+### man-foreach-54: foreach manual page
+foreach a {1 2} {foreach b {x y} {if {$a == 1} continue; puts "$a$b"}}
+---
+2x
+2y
+### man-foreach-55: foreach manual page
+foreach a {1 2} {for {set i 0} {$i < 2} {incr i} {puts "$a$i"}}
+---
+10
+11
+20
+21
+### man-foreach-56: foreach manual page
+foreach a {1 2} {set i 0; while {$i < 2} {puts "$a$i"; incr i}}
+---
+10
+11
+20
+21
+### man-foreach-57: foreach manual page
+foreach a {1 2} {foreach a {x y} {puts $a}; puts $a}
+---
+x
+y
+y
+x
+y
+y
+### man-foreach-58: foreach manual page
+foreach a {1 2} {foreach a {x y} {puts $a}}; set a
+>>> y
+---
+x
+y
+x
+y
+### man-foreach-59: foreach manual page
+foreach a {1 2} {set a [expr {$a * 10}]; puts $a}
+---
+10
+20
+### man-foreach-60: foreach manual page
+foreach a {1 2} {set a [expr {$a * 10}]}; set a
+>>> 20
+### man-foreach-61: foreach manual page
+foreach a {1 2} {unset a}; info exists a
+>>> 0
+### man-foreach-62: foreach manual page
+foreach a {1 2} {unset a; puts hi}
+---
+hi
+hi
+### man-foreach-63: foreach manual page
+foreach a {1 2} {incr a}; set a
+>>> 3
+### man-foreach-64: foreach manual page
+foreach a {1 2} {incr a; puts $a}
+---
+2
+3
+### man-foreach-65: foreach manual page
+foreach a {1 2} {lappend a x; puts $a}
+---
+1 x
+2 x
+### man-foreach-66: foreach manual page
+foreach a {1 2} {lappend l $a}; foreach a $l {lappend m [expr {$a * 2}]}; set m
+>>> 2 4
+### man-foreach-67: foreach manual page
+foreach a [list 1 2 3] {puts $a}
+---
+1
+2
+3
+### man-foreach-68: foreach manual page
+foreach a [list {1 2} 3] {puts $a}
+---
+1 2
+3
+### man-foreach-69: foreach manual page
+foreach a [list {1 2} 3] {puts [llength $a]}
+---
+2
+1
+### man-foreach-70: foreach manual page
+foreach a {{1 2} 3} {puts [llength $a]}
+---
+2
+1
+### man-foreach-71: foreach manual page
+foreach a {{1 2} {3 4}} {puts [lindex $a 1]}
+---
+2
+4
+### man-foreach-72: foreach manual page
+foreach a {{1 2} {3 4}} {lassign $a x y; puts "$x $y"}
+---
+1 2
+3 4
+### man-foreach-73: foreach manual page
+foreach {x y} {{1 2} {3 4}} {puts "$x|$y"}
+---
+1 2|3 4
+### man-foreach-74: foreach manual page
+foreach {x y} {1 2 3 4} {lappend l [expr {$x + $y}]}; set l
+>>> 3 7
+### man-foreach-75: foreach manual page
+foreach {x y} {1 2 3 4} {lappend l [list $y $x]}; set l
+>>> {2 1} {4 3}
+### man-foreach-76: foreach manual page
+foreach {k v} {a 1 b 2} {dict set d $k $v}; set d
+>>> a 1 b 2
+### man-foreach-77: foreach manual page
+foreach {k v} {a 1 b 2} {lappend l $k=$v}; set l
+>>> a=1 b=2
+### man-foreach-78: foreach manual page
+foreach {k v} {a 1 b 2} {append s "$k=$v;"}; set s
+>>> a=1;b=2;
+### man-foreach-79: foreach manual page
+foreach a {"x y" z} {puts $a}
+---
+x y
+z
+### man-foreach-80: foreach manual page
+foreach a {"x y" z} {puts [llength $a]}
+---
+2
+1
+### man-foreach-81: foreach manual page
+foreach a "x {y z}" {puts $a}
+---
+x
+y z
+### man-foreach-82: foreach manual page
+foreach a "x {y z}" {puts [llength $a]}
+---
+1
+2
+### man-foreach-83: foreach manual page
+foreach a {x\ y z} {puts $a}
+---
+x y
+z
+### man-foreach-84: foreach manual page
+foreach a {x\ y z} {puts [llength $a]}
+---
+2
+1
+### man-foreach-85: foreach manual page
+foreach a {é € x} {puts $a}
+---
+é
+€
+x
+### man-foreach-86: foreach manual page
+foreach a {é € x} {puts [string length $a]}
+---
+1
+1
+1
+### man-foreach-87: foreach manual page
+foreach a é€x {puts $a}
+---
+é€x
+### man-foreach-88: foreach manual page
+foreach a {{} {}} {puts <$a>}
+---
+<>
+<>
+### man-foreach-89: foreach manual page
+foreach a {{} a {}} {puts <$a>}
+---
+<>
+<a>
+<>
+### man-foreach-90: foreach manual page
+foreach a {{} {}} {lappend l $a}; llength $l
+>>> 2
+### man-foreach-91: foreach manual page
+foreach a {{} {}} {puts [string length $a]}
+---
+0
+0
+### man-foreach-92: foreach manual page
+foreach a {  a   b  } {puts <$a>}
+---
+<a>
+<b>
+### man-foreach-93: foreach manual page
+foreach a "a\nb\tc" {puts <$a>}
+---
+<a>
+<b>
+<c>
+### man-foreach-94: foreach manual page
+foreach a {a\nb c} {puts <$a>}
+---
+<a
+b>
+<c>
+### man-foreach-95: foreach manual page
+foreach a {1 2 3} {puts [expr {$a * $a}]}
+---
+1
+4
+9
+### man-foreach-96: foreach manual page
+foreach a {1.5 2.5} {puts [expr {$a * 2}]}
+---
+3.0
+5.0
+### man-foreach-97: foreach manual page
+foreach a {0x10 0b11} {puts [expr {$a + 0}]}
+---
+16
+3
+### man-foreach-98: foreach manual page
+foreach a {0x10 0b11} {puts $a}
+---
+0x10
+0b11
+### man-foreach-99: foreach manual page
+foreach a {a b c} {puts [string toupper $a]}
+---
+A
+B
+C
+### man-foreach-100: foreach manual page
+foreach a {a b c} {puts [string repeat $a 3]}
+---
+aaa
+bbb
+ccc
+### man-foreach-101: foreach manual page
+foreach a {a b c} {puts [format %s! $a]}
+---
+a!
+b!
+c!
+### man-foreach-102: foreach manual page
+foreach a {a b c} {puts [format %3s $a]}
+---
+  a
+  b
+  c
+### man-foreach-103: foreach manual page
+foreach a {a b c} b {1 2 3} {puts [format %s%s $a $b]}
+---
+a1
+b2
+c3
+### man-foreach-104: foreach manual page
+foreach a {a b c} {puts $a; puts $a}
+---
+a
+a
+b
+b
+c
+c
+### man-foreach-106: foreach manual page
+puts $a}
+!!! can't read "a": no such variable
+### man-foreach-107: foreach manual page
+foreach a {a b c} {puts $a;puts $a}
+---
+a
+a
+b
+b
+c
+c
+### man-foreach-108: foreach manual page
+foreach a {a b c} {puts $a ;puts $a}
+---
+a
+a
+b
+b
+c
+c
+### man-foreach-110: foreach manual page
+    puts $a
+!!! can't read "a": no such variable
+### man-foreach-112: foreach manual page
+foreach a {a b c} { puts $a }
+---
+a
+b
+c
+### man-foreach-113: foreach manual page
+foreach a {a b c} {puts $a;}
+---
+a
+b
+c
+### man-foreach-114: foreach manual page
+foreach a {a b c} {;puts $a}
+---
+a
+b
+c
+### man-foreach-115: foreach manual page
+foreach a {a b c} {puts $a ;# c}
+---
+a
+b
+c
+### man-foreach-117: foreach manual page
+puts $a}
+!!! can't read "a": no such variable
+### man-foreach-118: foreach manual page
+foreach  a  {a b c}  {puts $a}
+---
+a
+b
+c
+### man-foreach-119: foreach manual page
+foreach a {a b c} {puts $a} ; puts end
+---
+a
+b
+c
+end
+### man-foreach-120: foreach manual page
+foreach a {a b c} {puts $a}; puts end
+---
+a
+b
+c
+end
+### man-foreach-121: foreach manual page
+foreach a {a b c} {puts $a}
+---
+a
+b
+c
+### man-foreach-122: foreach manual page
+puts end
+---
+end
+### man-foreach-123: foreach manual page
+set l {a b c}; foreach a $l {puts $a}
+---
+a
+b
+c
+### man-foreach-124: foreach manual page
+set l {a b c}; foreach a $l {puts $a}; set l
+>>> a b c
+---
+a
+b
+c
+### man-foreach-125: foreach manual page
+set l {a b c}; foreach a $l {lappend l $a}; set l
+>>> a b c a b c
+### man-foreach-126: foreach manual page
+set l {a b c}; foreach a $l {lappend l $a}; llength $l
+>>> 6
+### man-foreach-127: foreach manual page
+set l {a b c}; foreach a $l {set l {}}; set l
+### man-foreach-128: foreach manual page
+set l {a b c}; foreach a $l {set l {}; puts $a}
+---
+a
+b
+c
+### man-foreach-129: foreach manual page
+set l {a b c}; foreach a $l {unset l; puts $a}
+!!! can't unset "l": no such variable
+---
+a
+### man-foreach-130: foreach manual page
+set l {a b c}; foreach a $l {set l x; puts $a}
+---
+a
+b
+c
+### man-foreach-131: foreach manual page
+set l {a b c}; foreach a $l {lset l 0 X; puts $a}; set l
+>>> X b c
+---
+a
+b
+c
+### man-foreach-132: foreach manual page
+set l {a b c}; foreach a $l {lset l end X; puts $a}; set l
+>>> a b X
+---
+a
+b
+c
+### man-foreach-133: foreach manual page
+set l {a b c}; foreach a $l {lreplace $l 0 0; puts $a}
+---
+a
+b
+c
+### man-foreach-134: foreach manual page
+set l {a b c}; foreach a $l {set l [lreplace $l 0 0]; puts $a}; set l
+---
+a
+b
+c
+### man-foreach-135: foreach manual page
+set l {a b c}; foreach a $l b $l {puts $a$b}
+---
+aa
+bb
+cc
+### man-foreach-136: foreach manual page
+set l {a b c}; foreach a $l b [lreverse $l] {puts $a$b}
+---
+ac
+bb
+ca
+### man-foreach-137: foreach manual page
+set l {a b c}; foreach {a b} $l {puts "$a-$b"}
+---
+a-b
+c-
+### man-foreach-138: foreach manual page
+set l {a b c}; foreach {a b c} $l {puts "$a-$b-$c"}
+---
+a-b-c
+### man-foreach-139: foreach manual page
+set l {a b c}; foreach {a b c d} $l {puts "$a-$b-$c-$d"}
+---
+a-b-c-
+### man-foreach-140: foreach manual page
+set l {a b c}; foreach {a b c d} $l {puts [string length $d]}
+---
+0
+### man-foreach-141: foreach manual page
+set l {a b c}; foreach i [lrange $l 1 end] {puts $i}
+---
+b
+c
+### man-foreach-142: foreach manual page
+set l {a b c}; foreach i [lreverse $l] {puts $i}
+---
+c
+b
+a
+### man-foreach-143: foreach manual page
+set l {a b c}; foreach i [lsort -decreasing $l] {puts $i}
+---
+c
+b
+a
+### man-foreach-144: foreach manual page
+set l {a b c}; foreach i [linsert $l 1 X] {puts $i}
+---
+a
+X
+b
+c
+### man-foreach-145: foreach manual page
+set l {a b c}; foreach i [lreplace $l 1 1 X] {puts $i}
+---
+a
+X
+c
+### man-foreach-146: foreach manual page
+set l {a b c}; foreach i [concat $l $l] {puts $i}
+---
+a
+b
+c
+a
+b
+c
+### man-foreach-147: foreach manual page
+set l {a b c}; foreach i [split abc {}] {puts $i}
+---
+a
+b
+c
+### man-foreach-148: foreach manual page
+set l {a b c}; foreach i [split a,b,c ,] {puts $i}
+---
+a
+b
+c
+### man-foreach-149: foreach manual page
+set l {a b c}; foreach i [lrepeat 2 x] {puts $i}
+---
+x
+x
+### man-foreach-150: foreach manual page
+set l {a b c}; set i 0; foreach x $l {incr i}; set i
+>>> 3
+### man-foreach-151: foreach manual page
+set l {a b c}; set r {}; foreach x $l {set r $x$r}; set r
+>>> cba
+### man-foreach-152: foreach manual page
+set l {a b c}; set r {}; foreach x $l {lappend r [string toupper $x]}; set r
+>>> A B C
+### man-foreach-153: foreach manual page
+set l {a b c}; set r {}; foreach x $l {set r [linsert $r 0 $x]}; set r
+>>> c b a
+### man-foreach-154: foreach manual page
+set l {1 2 3 4 5}; set s 0; foreach x $l {incr s $x}; set s
+>>> 15
+### man-foreach-155: foreach manual page
+set l {1 2 3 4 5}; set s 1; foreach x $l {set s [expr {$s * $x}]}; set s
+>>> 120
+### man-foreach-156: foreach manual page
+set l {1 2 3 4 5}; set m [lindex $l 0]; foreach x $l {if {$x > $m} {set m $x}}; set m
+>>> 5
+### man-foreach-157: foreach manual page
+set l {3 1 2}; set m [lindex $l 0]; foreach x $l {if {$x < $m} {set m $x}}; set m
+>>> 1
+### man-foreach-158: foreach manual page
+set l {1 2 3 4 5}; set e {}; foreach x $l {if {$x % 2 == 0} {lappend e $x}}; set e
+>>> 2 4
+### man-foreach-159: foreach manual page
+set l {1 2 3 4 5}; set e {}; foreach x $l {if {$x % 2} {lappend e $x}}; set e
+>>> 1 3 5
+### man-foreach-160: foreach manual page
+set l {1 2 3 4 5}; set e {}; foreach x $l {lappend e [expr {$x * $x}]}; set e
+>>> 1 4 9 16 25
+### man-foreach-161: foreach manual page
+set l {a b c}; set n 0; foreach x $l y $l {incr n}; set n
+>>> 3
+### man-foreach-162: foreach manual page
+set l {a b c}; set n 0; foreach x $l y {1} {incr n}; set n
+>>> 3
+### man-foreach-163: foreach manual page
+set l {a b c}; set n 0; foreach x $l y {} {incr n}; set n
+>>> 3
+### man-foreach-164: foreach manual page
+set l {a b c}; set n 0; foreach x {} y $l {incr n}; set n
+>>> 3
+### man-foreach-165: foreach manual page
+proc p {l} {foreach i $l {lappend r $i}; set r}; p {a b c}
+>>> a b c
+### man-foreach-166: foreach manual page
+proc p {l} {set r {}; foreach i $l {lappend r $i}; set r}; p {}
+### man-foreach-167: foreach manual page
+proc p {l} {foreach i $l {return $i}}; p {a b c}
+>>> a
+### man-foreach-168: foreach manual page
+proc p {l} {foreach i $l {return $i}}; p {}
+### man-foreach-169: foreach manual page
+proc p {l} {foreach i $l {return $i}; return none}; p {}
+>>> none
+### man-foreach-170: foreach manual page
+proc p {l} {foreach i $l {if {$i == 2} {return found}}; return none}; p {1 2 3}
+>>> found
+### man-foreach-171: foreach manual page
+proc p {l} {foreach i $l {if {$i == 5} {return found}}; return none}; p {1 2 3}
+>>> none
+### man-foreach-172: foreach manual page
+proc p {l} {foreach i $l {}; set i}; p {a b c}
+>>> c
+### man-foreach-173: foreach manual page
+proc p {l} {foreach i $l {}; info exists i}; p {}
+>>> 0
+### man-foreach-174: foreach manual page
+proc p {l} {foreach i $l {}; info exists i}; p {a}
+>>> 1
+### man-foreach-175: foreach manual page
+proc p {l} {foreach i $l {}; set i}; p {}
+!!! can't read "i": no such variable
+### man-foreach-176: foreach manual page
+proc p {} {foreach i {a b} {}; set i}; p
+>>> b
+### man-foreach-177: foreach manual page
+proc p {} {foreach i {a b} {}}; p; info exists i
+>>> 0
+### man-foreach-178: foreach manual page
+proc p {} {global i; foreach i {a b} {}}; p; set i
+>>> b
+### man-foreach-179: foreach manual page
+proc p {} {foreach {a b} {1 2 3 4} {lappend r $a$b}; set r}; p
+>>> 12 34
+### man-foreach-180: foreach manual page
+proc p {} {foreach a {1 2} b {x y} {lappend r $a$b}; set r}; p
+>>> 1x 2y
+### man-foreach-181: foreach manual page
+proc p args {foreach a $args {lappend r $a}; set r}; p 1 2 3
+>>> 1 2 3
+### man-foreach-182: foreach manual page
+proc p args {foreach a $args {lappend r $a}; set r}; p
+!!! can't read "r": no such variable
+### man-foreach-183: foreach manual page
+proc p args {foreach a $args {lappend r [string length $a]}; set r}; p aa b {}
+>>> 2 1 0
+### man-foreach-184: foreach manual page
+proc p args {set n 0; foreach a $args {incr n $a}; set n}; p 1 2 3
+>>> 6
+### man-foreach-185: foreach manual page
+proc p args {set n 0; foreach {a b} $args {incr n [expr {$a * $b}]}; set n}; p 1 2 3 4
+>>> 14
+### man-foreach-186: foreach manual page
+catch {foreach a {1 2 3} {error boom}} m; set m
+>>> boom
+### man-foreach-187: foreach manual page
+catch {foreach a {1 2 3} {if {$a == 2} {error "boom $a"}}} m; set m
+>>> boom 2
+### man-foreach-189: foreach manual page
+catch {foreach a {1 2 3} {break}} m; set m
+### man-foreach-190: foreach manual page
+catch {foreach a {1 2 3} {continue}} m; set m
+### man-foreach-191: foreach manual page
+catch {foreach a {1 2 3} {return x}} m; set m
+>>> x
+### man-foreach-192: foreach manual page
+catch {foreach a {1 2 3} {return x}} r; set r
+>>> x
+### man-foreach-193: foreach manual page
+foreach a {1 2 3} {error boom}
+!!! boom
+### man-foreach-194: foreach manual page
+foreach a {1 2 3} {error "boom $a"}
+!!! boom 1
+### man-foreach-195: foreach manual page
+foreach a {1 2 3} {return}
+### man-foreach-196: foreach manual page
+foreach a {1 2 3} {return x}
+>>> x
+### man-foreach-197: foreach manual page
+foreach a {1 2 3} {return -code break}
+!!! invoked "break" outside of a loop
+### man-foreach-198: foreach manual page
+foreach a {1 2 3} {return -code continue}
+!!! invoked "continue" outside of a loop
+### man-foreach-199: foreach manual page
+foreach a {1 2 3} {return -code error x}
+!!! x
+### man-foreach-200: foreach manual page
+foreach a {1 2 3} {return -code ok x}
+>>> x
+### man-foreach-201: foreach manual page
+foreach a {1 2 3} {return -code 5 x}
+!!! command returned bad code: 5
+### man-foreach-213: foreach manual page
+foreach {a a} {1 2 3 4} {puts $a}
+---
+2
+4
+### man-foreach-214: foreach manual page
+foreach {a a} {1 2 3 4} {puts $a}; set a
+>>> 4
+---
+2
+4
+### man-foreach-215: foreach manual page
+foreach a {1 2} a {x y} {puts $a}
+---
+x
+y
+### man-foreach-216: foreach manual page
+foreach a {1 2} a {x y} {puts $a}; set a
+>>> y
+---
+x
+y
+### man-foreach-217: foreach manual page
+foreach {a b} {1 2} {b a} {x y} {puts "$a$b"}
+---
+yx
+### man-foreach-218: foreach manual page
+foreach {a b} {1 2} {b a} {x y} {puts "$a$b"}; list $a $b
+>>> y x
+---
+yx
+### man-foreach-219: foreach manual page
+foreach é {a b} {puts ${é}}
+---
+a
+b
+### man-foreach-220: foreach manual page
+foreach é {a b} {puts $é}
+---
+$é
+$é
+### man-foreach-221: foreach manual page
+foreach é€ {a b} {puts ${é€}}
+---
+a
+b
+### man-foreach-222: foreach manual page
+foreach {é €} {a b} {puts $é$€}
+---
+$é$€
+### man-foreach-223: foreach manual page
+foreach {é €} {a b} {puts "${é}${€}"}
+---
+ab
+### man-foreach-224: foreach manual page
+foreach i0 {a b} {puts $i0}
+---
+a
+b
+### man-foreach-225: foreach manual page
+foreach 0 {a b} {puts ${0}}
+---
+a
+b
+### man-foreach-226: foreach manual page
+foreach 1x {a b} {puts ${1x}}
+---
+a
+b
+### man-foreach-227: foreach manual page
+foreach a.b {a b} {puts ${a.b}}
+---
+a
+b
+### man-foreach-228: foreach manual page
+foreach a-b {a b} {puts ${a-b}}
+---
+a
+b
+### man-foreach-229: foreach manual page
+foreach {a b} {1 2 3 4} {puts $a; break}
+---
+1
+### man-foreach-230: foreach manual page
+foreach {a b} {1 2 3 4} {puts $a; continue; puts never}
+---
+1
+3
+### man-foreach-231: foreach manual page
+foreach a {1 2 3} {puts $a; break; puts never}
+---
+1
+### man-foreach-232: foreach manual page
+foreach a {1 2 3} {puts $a; continue; puts never}
+---
+1
+2
+3
+### man-foreach-233: foreach manual page
+foreach a {1 2 3} {if {$a == 1} {continue}; puts $a}
+---
+2
+3
+### man-foreach-234: foreach manual page
+foreach a {1 2 3} {if {$a == 3} {break}; puts $a}
+---
+1
+2
+### man-foreach-235: foreach manual page
+foreach a {1 2 3} {if {$a == 1} {continue} else {puts $a}}
+---
+2
+3
+### man-foreach-236: foreach manual page
+foreach a {1 2 3} {if {$a == 3} {break} else {puts $a}}
+---
+1
+2
+### man-foreach-237: foreach manual page
+foreach a {1 2 3 4 5 6} {if {$a % 2} continue; if {$a > 4} break; puts $a}
+---
+2
+4
+### man-foreach-238: foreach manual page
+foreach a {1 2 3 4 5 6} {if {$a % 2} {continue}; if {$a > 4} {break}; puts $a}
+---
+2
+4
+### man-foreach-239: foreach manual page
+foreach a {1 2 3 4 5 6} {if {$a % 2} {continue} elseif {$a > 4} {break} else {puts $a}}
+---
+2
+4

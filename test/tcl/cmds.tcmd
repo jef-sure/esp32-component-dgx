@@ -1,0 +1,131 @@
+# A set of commands in C for the tests, with every kind of word: pins kept
+# in memory, whose changes are events, and commands that wait, run bodies,
+# evaluate expressions, hold values and variables. cmds_set.c has their
+# functions; dgx_tclc -H makes cmds_tcl.h and cmds_tcl.c of this file.
+prefix tcmd_
+
+# 32 pins: a mode and a level each; a level that changes is an event
+command pins mode {pin int} {mode enum input output pullup opendrain}
+command pins set  {pin int} {level bool}
+command pins get  {pin int}
+command pins wait {pin int} {edge enum rising falling any} {-timeout int -1}
+command pins on   {pin int} {edge enum rising falling any} {handler callback}
+
+# runs the body count times, break and continue as for does
+command repeat {count int} {body body}
+# the value of the expression, then twice it
+command dbl {e expr}
+# a text and its options: the list "text pad color bold"
+command label {text any} {-pad int 0} {-color any white} {-bold}
+# the first word, then the others as a list
+command collect {first int} {args}
+# writes a variable, and reads one
+command poke {name var} {value value}
+command peek {name var}
+# a script for later: the caller waits ms, then the script starts as a script of its own
+command defer {ms int} {script script}
+# bits as 32 bits without a sign, in hex
+command mask {bits uint32}
+# a float times a factor
+command scale {x float} {factor float 2.0}
+# the least, the greatest and the mean of numbers
+command stats {values list}
+# the distance of two points, each a dictionary or a structure of x and y
+command dist {a value} {b value}
+# an enum that may be left out
+command pick {which {enum alpha beta gamma} beta}
+# an error made by the format of its own
+command fail {n int} {s any}
+# waits ms, then gives done
+command snooze {ms int}
+# gives the turn n times, then its entries
+command spin {n int}
+# holds a value, and gives it back later
+command stash {v value}
+command unstash
+# holds a global variable, and adds 1 to it later
+command watch {name var}
+command bump
+# runs its body again while it ends with an error, giving up after 1000 entries
+command retry {b body}
+# a variable given, and not kept, which a later command tries to read
+command savevar {v var}
+command usevar
+# gives its body back as its result, a value a script may then misuse
+command getbody {b body}
+# starts a value as a script of its own
+command launch {v value}
+# sets its result, then asks to run a value as a body
+command leakrun {v value}
+# an error made by a format of its own, a format for each number
+command fmtf {which int}
+# runs its body once and gives the tag
+command pass {b body} {tag any}
+# starts its command as a script of its own, and gives its handler to event 1
+command button {text any} {-command script} {-on callback}
+# an enum of one word
+command lone {w enum only}
+# a command with one subcommand
+command solo it
+
+# enums of numbers, words C reads as int32_t that a script may write by the names of members: level, whose members
+# consts.tcmd gives, as the description of a module does; mood, whose members each file of scripts gives; color, whose
+# members the set gives itself
+enum level
+enum mood file
+enum color {RED 1} {GREEN 2} {BLUE 4}
+# the number of a color with an integer added, and a level times 100 with a mood added
+command shade {c color} {by int 0}
+command lamp {l level} {-mood mood 0}
+
+# a structure of the program with a field of each kind, the global variable dev of the scripts, which cmds_set.c links
+include cmds_set.h
+struct dev cmds_dev_t {i8 int8} {i16 int16} {i32 int32} {u8 uint8} {u16 uint16} {u32 uint32} {f float} {b bool} {s string 8}
+# the fields of dev whose change the program was told of, in order; it empties the list
+command changes
+# watches a global variable, or a field of one: each write adds its value as an integer, or - for none, to a list
+command observe {name var}
+# the list, which it empties
+command seen
+command unobserve
+
+# objects held by reference: a thing holds a number and is let go by cmds_thing_free, which counts it; a gadget is one of four in the state,
+# never let go; the program lends the thing &main
+type thing {cmds_thing_t *} cmds_thing_free
+type gadget {cmds_gadget_t *}
+# a new thing without a name, or with the name a script gives
+command thing make {n int}
+command thing named {name any} {n int}
+# a new thing named &lit, a name constant in C
+command thing literal {n int}
+# the number of a thing; of one that may be left out, -1 for none; of &main when none is given, -1 for the empty string
+command thing value {t thing}
+command thing either {-t thing}
+command thing main {t thing &main}
+# destroys the object of a reference, of a thing, or of any kind with -any
+command thing kill {t value} {-any}
+# the sum of the numbers of a list of things, read by the calls of C
+command thing total {things list}
+# the things made and let go so far, which cmds_add counts from 0
+command thing counts
+# runs its body, then gives the number of its thing, or none when the body has destroyed it
+command thing during {t thing} {b body}
+# gadget n of the four, and its number
+command gadget {n int}
+command gadgetof {g gadget}
+
+# ends the procedure that called it and runs another in its place, as tailcall: a word of a procedure, none when empty
+command jump {target proc {}}
+
+# bytes: their count and their hex, which C reads where they lie when it can; a text whose characters fit a byte is bytes
+command bytes hex {data bytes}
+# each byte xor a key, given back as bytes
+command bytes xor {data bytes} {key int 0}
+# the bytes cut into pieces of n bytes, a list of bytes
+command bytes cut {data bytes} {n int}
+# a value read as bytes by dgx_tcl_value_bytes(): the same as bytes hex
+command bytes read {v value}
+# whether a word of bytes and the same value read again lie in the same place, which they do unless bytes were made of it
+command bytes same {data bytes} {v value}
+# bytes after bytes, the second an option that may be left out
+command bytes pad {data bytes} {-fill bytes =}

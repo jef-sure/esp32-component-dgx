@@ -1,0 +1,1370 @@
+### man-expr-1: expr manual page
+expr {1 + 2}
+>>> 3
+### man-expr-2: expr manual page
+expr {1+2*3}
+>>> 7
+### man-expr-3: expr manual page
+expr {(1+2)*3}
+>>> 9
+### man-expr-4: expr manual page
+expr {10 / 3}
+>>> 3
+### man-expr-5: expr manual page
+expr {-10 / 3}
+>>> -4
+### man-expr-6: expr manual page
+expr {10 / -3}
+>>> -4
+### man-expr-7: expr manual page
+expr {-10 / -3}
+>>> 3
+### man-expr-8: expr manual page
+expr {10 % 3}
+>>> 1
+### man-expr-9: expr manual page
+expr {-10 % 3}
+>>> 2
+### man-expr-10: expr manual page
+expr {10 % -3}
+>>> -2
+### man-expr-11: expr manual page
+expr {-10 % -3}
+>>> -1
+### man-expr-12: expr manual page
+expr {0 % 5}
+>>> 0
+### man-expr-13: expr manual page
+expr {5 % 1}
+>>> 0
+### man-expr-14: expr manual page
+expr {5 / 0}
+!!! divide by zero
+### man-expr-16: expr manual page
+expr {5.0 / 0}
+>>> Inf
+### man-expr-17: expr manual page
+expr {-5.0 / 0}
+>>> -Inf
+### man-expr-18: expr manual page
+expr {0.0 / 0}
+!!! domain error: argument not in valid range
+### man-expr-19: expr manual page
+expr {5 / 0.0}
+>>> Inf
+### man-expr-20: expr manual page
+expr {5 % 0.0}
+!!! can't use floating-point value as operand of "%"
+### man-expr-21: expr manual page
+expr {5.5 % 2}
+!!! can't use floating-point value as operand of "%"
+### man-expr-24: expr manual page
+expr {10 / 4}
+>>> 2
+### man-expr-25: expr manual page
+expr {10 / 4.0}
+>>> 2.5
+### man-expr-26: expr manual page
+expr {-7 / 2}
+>>> -4
+### man-expr-27: expr manual page
+expr {-7 % 2}
+>>> 1
+### man-expr-28: expr manual page
+expr {7 % -2}
+>>> -1
+### man-expr-29: expr manual page
+expr {-7 % -2}
+>>> -1
+### man-expr-30: expr manual page
+expr {7 / -2}
+>>> -4
+### man-expr-31: expr manual page
+expr {-1 / 2}
+>>> -1
+### man-expr-32: expr manual page
+expr {1 / -2}
+>>> -1
+### man-expr-33: expr manual page
+expr {-1 % 2}
+>>> 1
+### man-expr-34: expr manual page
+expr {1 % -2}
+>>> -1
+### man-expr-35: expr manual page
+expr {2 ** 3}
+>>> 8
+### man-expr-36: expr manual page
+expr {2 ** 0}
+>>> 1
+### man-expr-37: expr manual page
+expr {0 ** 0}
+>>> 1
+### man-expr-38: expr manual page
+expr {0 ** 1}
+>>> 0
+### man-expr-39: expr manual page
+expr {1 ** 100}
+>>> 1
+### man-expr-40: expr manual page
+expr {-1 ** 3}
+>>> -1
+### man-expr-41: expr manual page
+expr {(-1) ** 3}
+>>> -1
+### man-expr-42: expr manual page
+expr {(-1) ** 4}
+>>> 1
+### man-expr-43: expr manual page
+expr {-2 ** 2}
+>>> 4
+### man-expr-44: expr manual page
+expr {(-2) ** 2}
+>>> 4
+### man-expr-45: expr manual page
+expr {2 ** -1}
+>>> 0
+### man-expr-46: expr manual page
+expr {2 ** -2}
+>>> 0
+### man-expr-47: expr manual page
+expr {1 ** -1}
+>>> 1
+### man-expr-48: expr manual page
+expr {-1 ** -1}
+>>> -1
+### man-expr-49: expr manual page
+expr {(-1) ** -1}
+>>> -1
+### man-expr-50: expr manual page
+expr {(-1) ** -2}
+>>> 1
+### man-expr-53: expr manual page
+expr {2.0 ** 2}
+>>> 4.0
+### man-expr-54: expr manual page
+expr {2 ** 2.0}
+>>> 4.0
+### man-expr-55: expr manual page
+expr {2 ** 3 ** 2}
+>>> 512
+### man-expr-56: expr manual page
+expr {(2 ** 3) ** 2}
+>>> 64
+### man-expr-57: expr manual page
+expr {2 ** 10}
+>>> 1024
+### man-expr-58: expr manual page
+expr {3 ** 4}
+>>> 81
+### man-expr-59: expr manual page
+expr {10 ** 2}
+>>> 100
+### man-expr-60: expr manual page
+expr {1.5 ** 2}
+>>> 2.25
+### man-expr-61: expr manual page
+expr {4 ** 0.5}
+>>> 2.0
+### man-expr-62: expr manual page
+expr {1 << 3}
+>>> 8
+### man-expr-63: expr manual page
+expr {1 << 0}
+>>> 1
+### man-expr-64: expr manual page
+expr {8 >> 1}
+>>> 4
+### man-expr-65: expr manual page
+expr {8 >> 3}
+>>> 1
+### man-expr-66: expr manual page
+expr {8 >> 4}
+>>> 0
+### man-expr-67: expr manual page
+expr {-8 >> 1}
+>>> -4
+### man-expr-68: expr manual page
+expr {-1 >> 1}
+>>> -1
+### man-expr-69: expr manual page
+expr {-1 >> 10}
+>>> -1
+### man-expr-70: expr manual page
+expr {1 >> 10}
+>>> 0
+### man-expr-71: expr manual page
+expr {5 >> 0}
+>>> 5
+### man-expr-72: expr manual page
+expr {5 << 1 + 1}
+>>> 20
+### man-expr-73: expr manual page
+expr {5 + 1 << 1}
+>>> 12
+### man-expr-74: expr manual page
+expr {1 << 2 << 3}
+>>> 32
+### man-expr-75: expr manual page
+expr {64 >> 2 >> 1}
+>>> 8
+### man-expr-76: expr manual page
+expr {5 & 3}
+>>> 1
+### man-expr-77: expr manual page
+expr {5 | 3}
+>>> 7
+### man-expr-78: expr manual page
+expr {5 ^ 3}
+>>> 6
+### man-expr-79: expr manual page
+expr {~5}
+>>> -6
+### man-expr-80: expr manual page
+expr {~0}
+>>> -1
+### man-expr-81: expr manual page
+expr {~-1}
+>>> 0
+### man-expr-82: expr manual page
+expr {-5 & 3}
+>>> 3
+### man-expr-83: expr manual page
+expr {-5 | 3}
+>>> -5
+### man-expr-84: expr manual page
+expr {-5 ^ 3}
+>>> -8
+### man-expr-85: expr manual page
+expr {-5 & -3}
+>>> -7
+### man-expr-86: expr manual page
+expr {-5 | -3}
+>>> -1
+### man-expr-87: expr manual page
+expr {-5 ^ -3}
+>>> 6
+### man-expr-88: expr manual page
+expr {0xff & 0x0f}
+>>> 15
+### man-expr-89: expr manual page
+expr {0xf0 | 0x0f}
+>>> 255
+### man-expr-90: expr manual page
+expr {0xff ^ 0x0f}
+>>> 240
+### man-expr-91: expr manual page
+expr {5 & 3 | 8}
+>>> 9
+### man-expr-92: expr manual page
+expr {5 | 3 & 8}
+>>> 5
+### man-expr-93: expr manual page
+expr {5 ^ 3 & 8}
+>>> 5
+### man-expr-94: expr manual page
+expr {1 | 2 ^ 3}
+>>> 1
+### man-expr-95: expr manual page
+expr {1 ^ 2 | 3}
+>>> 3
+### man-expr-96: expr manual page
+expr {1 & 2 ^ 3}
+>>> 3
+### man-expr-97: expr manual page
+expr {1 == 1}
+>>> 1
+### man-expr-98: expr manual page
+expr {1 == 2}
+>>> 0
+### man-expr-99: expr manual page
+expr {1 != 2}
+>>> 1
+### man-expr-100: expr manual page
+expr {1 != 1}
+>>> 0
+### man-expr-101: expr manual page
+expr {1 < 2}
+>>> 1
+### man-expr-102: expr manual page
+expr {2 < 1}
+>>> 0
+### man-expr-103: expr manual page
+expr {1 < 1}
+>>> 0
+### man-expr-104: expr manual page
+expr {1 <= 1}
+>>> 1
+### man-expr-105: expr manual page
+expr {2 <= 1}
+>>> 0
+### man-expr-106: expr manual page
+expr {1 > 2}
+>>> 0
+### man-expr-107: expr manual page
+expr {2 > 1}
+>>> 1
+### man-expr-108: expr manual page
+expr {1 >= 1}
+>>> 1
+### man-expr-109: expr manual page
+expr {1 >= 2}
+>>> 0
+### man-expr-110: expr manual page
+expr {1 == 1.0}
+>>> 1
+### man-expr-111: expr manual page
+expr {1 != 1.0}
+>>> 0
+### man-expr-112: expr manual page
+expr {1.5 < 2}
+>>> 1
+### man-expr-113: expr manual page
+expr {1.5 > 1}
+>>> 1
+### man-expr-114: expr manual page
+expr {1.5 == 1.5}
+>>> 1
+### man-expr-116: expr manual page
+expr {"a" == "a"}
+>>> 1
+### man-expr-117: expr manual page
+expr {"a" == "b"}
+>>> 0
+### man-expr-118: expr manual page
+expr {"a" != "b"}
+>>> 1
+### man-expr-119 [dgx]: expr manual page
+expr {"a" lt "b"}
+>>> 1
+### man-expr-120 [dgx]: expr manual page
+expr {"b" lt "a"}
+>>> 0
+### man-expr-121 [dgx]: expr manual page
+expr {"a" le "a"}
+>>> 1
+### man-expr-122 [dgx]: expr manual page
+expr {"a" gt "b"}
+>>> 0
+### man-expr-123 [dgx]: expr manual page
+expr {"abc" lt "abd"}
+>>> 1
+### man-expr-124 [dgx]: expr manual page
+expr {"abc" lt "ab"}
+>>> 0
+### man-expr-125: expr manual page
+expr {"10" < "9"}
+>>> 0
+### man-expr-126: expr manual page
+expr {10 < 9}
+>>> 0
+### man-expr-127: expr manual page
+expr {"10" == "10.0"}
+>>> 1
+### man-expr-128: expr manual page
+expr {"10" == 10}
+>>> 1
+### man-expr-129: expr manual page
+expr {"0x10" == 16}
+>>> 1
+### man-expr-130: expr manual page
+expr {"0x10" == "16"}
+>>> 1
+### man-expr-131: expr manual page
+expr {"1e1" == 10}
+>>> 1
+### man-expr-132: expr manual page
+expr {"1e1" == "10"}
+>>> 1
+### man-expr-133: expr manual page
+expr {"abc" == "ABC"}
+>>> 0
+### man-expr-134: expr manual page
+expr {"" == ""}
+>>> 1
+### man-expr-135: expr manual page
+expr {"" == 0}
+>>> 0
+### man-expr-136: expr manual page
+expr {"" != 0}
+>>> 1
+### man-expr-137 [dgx]: expr manual page
+expr {"" < 1}
+!!c 1: can't use empty string as operand of "<"
+### man-expr-138 [dgx]: expr manual page
+expr {"" lt "a"}
+>>> 1
+### man-expr-139: expr manual page
+expr {" " == ""}
+>>> 0
+### man-expr-140: expr manual page
+expr {"a" eq "a"}
+>>> 1
+### man-expr-141: expr manual page
+expr {"a" eq "b"}
+>>> 0
+### man-expr-142: expr manual page
+expr {"a" ne "b"}
+>>> 1
+### man-expr-143: expr manual page
+expr {"a" ne "a"}
+>>> 0
+### man-expr-144: expr manual page
+expr {1 eq 1}
+>>> 1
+### man-expr-145: expr manual page
+expr {1 eq 1.0}
+>>> 0
+### man-expr-146: expr manual page
+expr {1 eq "1"}
+>>> 1
+### man-expr-147: expr manual page
+expr {"10" eq "010"}
+>>> 0
+### man-expr-148: expr manual page
+expr {10 eq 010}
+>>> 0
+### man-expr-149: expr manual page
+expr {"" eq ""}
+>>> 1
+### man-expr-150: expr manual page
+expr {"a b" eq "a b"}
+>>> 1
+### man-expr-151: expr manual page
+expr {"é" eq "é"}
+>>> 1
+### man-expr-152: expr manual page
+expr {"é" eq "É"}
+>>> 0
+### man-expr-153: expr manual page
+expr {"a" in {a b c}}
+>>> 1
+### man-expr-154: expr manual page
+expr {"d" in {a b c}}
+>>> 0
+### man-expr-155: expr manual page
+expr {"a" ni {a b c}}
+>>> 0
+### man-expr-156: expr manual page
+expr {"d" ni {a b c}}
+>>> 1
+### man-expr-157: expr manual page
+expr {"a b" in {{a b} c}}
+>>> 1
+### man-expr-158: expr manual page
+expr {"a" in {}}
+>>> 0
+### man-expr-159: expr manual page
+expr {"" in {{}}}
+>>> 1
+### man-expr-160: expr manual page
+expr {"" in {}}
+>>> 0
+### man-expr-161: expr manual page
+expr {1 in {1 2 3}}
+>>> 1
+### man-expr-162: expr manual page
+expr {1 in {01 2 3}}
+>>> 0
+### man-expr-163: expr manual page
+expr {1 in {1.0 2 3}}
+>>> 0
+### man-expr-164: expr manual page
+expr {"1" in {1 2 3}}
+>>> 1
+### man-expr-165: expr manual page
+expr {"é" in {é €}}
+>>> 1
+### man-expr-166: expr manual page
+expr {"a" in "a b"}
+>>> 1
+### man-expr-168: expr manual page
+expr {"a" in "a\nb"}
+>>> 1
+### man-expr-169: expr manual page
+expr {"b" in "a\nb"}
+>>> 1
+### man-expr-170: expr manual page
+expr {"a b" in "a b"}
+>>> 0
+### man-expr-171: expr manual page
+expr {"a" ni "a b"}
+>>> 0
+### man-expr-172: expr manual page
+expr {!1}
+>>> 0
+### man-expr-173: expr manual page
+expr {!0}
+>>> 1
+### man-expr-174: expr manual page
+expr {!5}
+>>> 0
+### man-expr-175: expr manual page
+expr {!!5}
+>>> 1
+### man-expr-176: expr manual page
+expr {!!0}
+>>> 0
+### man-expr-177: expr manual page
+expr {!true}
+>>> 0
+### man-expr-178: expr manual page
+expr {!false}
+>>> 1
+### man-expr-179: expr manual page
+expr {!yes}
+>>> 0
+### man-expr-180: expr manual page
+expr {!no}
+>>> 1
+### man-expr-181: expr manual page
+expr {!on}
+>>> 0
+### man-expr-182: expr manual page
+expr {!off}
+>>> 1
+### man-expr-183: expr manual page
+expr {!TRUE}
+>>> 0
+### man-expr-184: expr manual page
+expr {!False}
+>>> 1
+### man-expr-185: expr manual page
+expr {!"true"}
+>>> 0
+### man-expr-186: expr manual page
+expr {!"yes"}
+>>> 0
+### man-expr-189: expr manual page
+expr {!1.5}
+>>> 0
+### man-expr-190: expr manual page
+expr {!0.0}
+>>> 1
+### man-expr-191: expr manual page
+expr {!0.5}
+>>> 0
+### man-expr-192: expr manual page
+expr {!"1.5"}
+>>> 0
+### man-expr-193: expr manual page
+expr {!"0"}
+>>> 1
+### man-expr-194: expr manual page
+expr {!"0.0"}
+>>> 1
+### man-expr-195: expr manual page
+expr {!"0x0"}
+>>> 1
+### man-expr-196: expr manual page
+expr {!" 0 "}
+>>> 1
+### man-expr-197: expr manual page
+expr {!t}
+>>> 0
+### man-expr-198: expr manual page
+expr {!f}
+>>> 1
+### man-expr-199: expr manual page
+expr {!y}
+>>> 0
+### man-expr-200: expr manual page
+expr {!n}
+>>> 1
+### man-expr-201: expr manual page
+expr {!tr}
+>>> 0
+### man-expr-202: expr manual page
+expr {!fal}
+>>> 1
+### man-expr-204: expr manual page
+expr {!of}
+>>> 1
+### man-expr-205: expr manual page
+expr {!ye}
+>>> 0
+### man-expr-207: expr manual page
+expr {1 && 1}
+>>> 1
+### man-expr-208: expr manual page
+expr {1 && 0}
+>>> 0
+### man-expr-209: expr manual page
+expr {0 && 1}
+>>> 0
+### man-expr-210: expr manual page
+expr {0 && 0}
+>>> 0
+### man-expr-211: expr manual page
+expr {1 || 0}
+>>> 1
+### man-expr-212: expr manual page
+expr {0 || 1}
+>>> 1
+### man-expr-213: expr manual page
+expr {0 || 0}
+>>> 0
+### man-expr-214: expr manual page
+expr {1 || 1}
+>>> 1
+### man-expr-215: expr manual page
+expr {5 && 3}
+>>> 1
+### man-expr-216: expr manual page
+expr {5 || 0}
+>>> 1
+### man-expr-217: expr manual page
+expr {0 || 5}
+>>> 1
+### man-expr-218: expr manual page
+expr {5 && 0}
+>>> 0
+### man-expr-219: expr manual page
+expr {true && true}
+>>> 1
+### man-expr-220: expr manual page
+expr {true && false}
+>>> 0
+### man-expr-221: expr manual page
+expr {yes || no}
+>>> 1
+### man-expr-222: expr manual page
+expr {off || on}
+>>> 1
+### man-expr-223: expr manual page
+expr {"true" && "yes"}
+>>> 1
+### man-expr-224: expr manual page
+expr {1.5 && 1}
+>>> 1
+### man-expr-225: expr manual page
+expr {0.0 || 0}
+>>> 0
+### man-expr-226: expr manual page
+expr {0.0 || 0.1}
+>>> 1
+### man-expr-227: expr manual page
+expr {1 && 2 && 3}
+>>> 1
+### man-expr-228: expr manual page
+expr {1 && 2 && 0}
+>>> 0
+### man-expr-229: expr manual page
+expr {0 || 0 || 1}
+>>> 1
+### man-expr-230: expr manual page
+expr {0 || 0 || 0}
+>>> 0
+### man-expr-231: expr manual page
+expr {1 || 0 && 0}
+>>> 1
+### man-expr-232: expr manual page
+expr {0 && 1 || 1}
+>>> 1
+### man-expr-233: expr manual page
+expr {(1 || 0) && 0}
+>>> 0
+### man-expr-234: expr manual page
+expr {1 || (0 && 0)}
+>>> 1
+### man-expr-239: expr manual page
+expr {1 && ""}
+!!! expected boolean value but got ""
+### man-expr-240: expr manual page
+expr {0 || ""}
+!!! expected boolean value but got ""
+### man-expr-241: expr manual page
+expr {0 && [error x]}
+>>> 0
+### man-expr-242: expr manual page
+expr {1 || [error x]}
+>>> 1
+### man-expr-243: expr manual page
+expr {1 && [error x]}
+!!! x
+### man-expr-244: expr manual page
+expr {0 || [error x]}
+!!! x
+### man-expr-245: expr manual page
+expr {0 && (1/0)}
+>>> 0
+### man-expr-246: expr manual page
+expr {1 || (1/0)}
+>>> 1
+### man-expr-247: expr manual page
+expr {1 && (1/0)}
+!!! divide by zero
+### man-expr-248: expr manual page
+expr {0 || (1/0)}
+!!! divide by zero
+### man-expr-249: expr manual page
+expr {1 ? 2 : 3}
+>>> 2
+### man-expr-250: expr manual page
+expr {0 ? 2 : 3}
+>>> 3
+### man-expr-251: expr manual page
+expr {5 ? 2 : 3}
+>>> 2
+### man-expr-252: expr manual page
+expr {true ? 2 : 3}
+>>> 2
+### man-expr-253: expr manual page
+expr {false ? 2 : 3}
+>>> 3
+### man-expr-254: expr manual page
+expr {"yes" ? 2 : 3}
+>>> 2
+### man-expr-255: expr manual page
+expr {"no" ? 2 : 3}
+>>> 3
+### man-expr-256: expr manual page
+expr {0.5 ? 2 : 3}
+>>> 2
+### man-expr-257: expr manual page
+expr {0.0 ? 2 : 3}
+>>> 3
+### man-expr-259: expr manual page
+expr {"" ? 2 : 3}
+!!! expected boolean value but got ""
+### man-expr-260: expr manual page
+expr {1 ? "a" : "b"}
+>>> a
+### man-expr-261: expr manual page
+expr {0 ? "a" : "b"}
+>>> b
+### man-expr-262: expr manual page
+expr {1 ? 2 : [error x]}
+>>> 2
+### man-expr-263: expr manual page
+expr {0 ? [error x] : 3}
+>>> 3
+### man-expr-264: expr manual page
+expr {1 ? [error x] : 3}
+!!! x
+### man-expr-265: expr manual page
+expr {0 ? 2 : [error x]}
+!!! x
+### man-expr-266: expr manual page
+expr {1 ? 1/0 : 3}
+!!! divide by zero
+### man-expr-267: expr manual page
+expr {0 ? 1/0 : 3}
+>>> 3
+### man-expr-268: expr manual page
+expr {1 ? 2 : 3 ? 4 : 5}
+>>> 2
+### man-expr-269: expr manual page
+expr {0 ? 2 : 3 ? 4 : 5}
+>>> 4
+### man-expr-270: expr manual page
+expr {0 ? 2 : 0 ? 4 : 5}
+>>> 5
+### man-expr-271: expr manual page
+expr {1 ? 2 ? 3 : 4 : 5}
+>>> 3
+### man-expr-272: expr manual page
+expr {1 ? 0 ? 3 : 4 : 5}
+>>> 4
+### man-expr-273: expr manual page
+expr {0 ? 2 ? 3 : 4 : 5}
+>>> 5
+### man-expr-274: expr manual page
+expr {(1 ? 2 : 3) + 1}
+>>> 3
+### man-expr-275: expr manual page
+expr {1 ? 2 : 3 + 1}
+>>> 2
+### man-expr-276: expr manual page
+expr {0 ? 2 : 3 + 1}
+>>> 4
+### man-expr-277: expr manual page
+expr {1 + 1 ? 2 : 3}
+>>> 2
+### man-expr-278: expr manual page
+expr {1 == 1 ? "eq" : "ne"}
+>>> eq
+### man-expr-279: expr manual page
+expr {1 == 2 ? "eq" : "ne"}
+>>> ne
+### man-expr-280: expr manual page
+expr {1 ? 2 : 3.5}
+>>> 2
+### man-expr-281: expr manual page
+expr {0 ? 2 : 3.5}
+>>> 3.5
+### man-expr-282: expr manual page
+expr {1 ? 2.5 : 3}
+>>> 2.5
+### man-expr-283: expr manual page
+expr {1 ? 2 :3}
+>>> 2
+### man-expr-284: expr manual page
+expr {1 ?2 : 3}
+>>> 2
+### man-expr-285: expr manual page
+expr {1? 2: 3}
+>>> 2
+### man-expr-286: expr manual page
+expr {1?2:3}
+>>> 2
+### man-expr-291: expr manual page
+expr {-5}
+>>> -5
+### man-expr-292: expr manual page
+expr {--5}
+>>> 5
+### man-expr-293: expr manual page
+expr {- -5}
+>>> 5
+### man-expr-294: expr manual page
+expr {+5}
+>>> 5
+### man-expr-295: expr manual page
+expr {++5}
+>>> 5
+### man-expr-296: expr manual page
+expr {+-5}
+>>> -5
+### man-expr-297: expr manual page
+expr {-+5}
+>>> -5
+### man-expr-298: expr manual page
+expr {-(5)}
+>>> -5
+### man-expr-299: expr manual page
+expr {-(-5)}
+>>> 5
+### man-expr-300: expr manual page
+expr {+(5)}
+>>> 5
+### man-expr-301: expr manual page
+expr {-0}
+>>> 0
+### man-expr-302: expr manual page
+expr {+0}
+>>> 0
+### man-expr-303: expr manual page
+expr {-5.5}
+>>> -5.5
+### man-expr-304: expr manual page
+expr {+5.5}
+>>> 5.5
+### man-expr-305: expr manual page
+expr {-0.0}
+>>> -0.0
+### man-expr-306: expr manual page
+expr {- 5}
+>>> -5
+### man-expr-307: expr manual page
+expr {+ 5}
+>>> 5
+### man-expr-308: expr manual page
+expr {! 1}
+>>> 0
+### man-expr-309: expr manual page
+expr {~ 1}
+>>> -2
+### man-expr-310: expr manual page
+expr {-"5"}
+>>> -5
+### man-expr-311: expr manual page
+expr {+"5"}
+>>> 5
+### man-expr-313: expr manual page
+expr {+"abc"}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-314: expr manual page
+expr {-""}
+!!! can't use empty string as operand of "-"
+### man-expr-315: expr manual page
+expr {+""}
+!!! can't use empty string as operand of "+"
+### man-expr-316: expr manual page
+expr {~"abc"}
+!!! can't use non-numeric string as operand of "~"
+### man-expr-317: expr manual page
+expr {~1.5}
+!!! can't use floating-point value as operand of "~"
+### man-expr-318: expr manual page
+expr {~""}
+!!! can't use empty string as operand of "~"
+### man-expr-320: expr manual page
+expr {-"0x10"}
+>>> -16
+### man-expr-322: expr manual page
+expr {~"0x10"}
+>>> -17
+### man-expr-323: expr manual page
+expr {-"1e1"}
+>>> -10.0
+### man-expr-324: expr manual page
+expr {+"1e1"}
+>>> 10.0
+### man-expr-325: expr manual page
+expr {-" 5 "}
+>>> -5
+### man-expr-326: expr manual page
+expr {+" 5 "}
+>>> 5
+### man-expr-327: expr manual page
+expr {-"5 5"}
+!!! can't use non-numeric string as operand of "-"
+### man-expr-328: expr manual page
+expr {-1 - -1}
+>>> 0
+### man-expr-329: expr manual page
+expr {1 - -1}
+>>> 2
+### man-expr-330: expr manual page
+expr {1 - - 1}
+>>> 2
+### man-expr-331: expr manual page
+expr {1--1}
+>>> 2
+### man-expr-332: expr manual page
+expr {1++1}
+>>> 2
+### man-expr-333: expr manual page
+expr {1+-1}
+>>> 0
+### man-expr-334: expr manual page
+expr {1-+1}
+>>> 0
+### man-expr-335: expr manual page
+expr {2*-3}
+>>> -6
+### man-expr-336: expr manual page
+expr {2*+3}
+>>> 6
+### man-expr-337: expr manual page
+expr {2/-3}
+>>> -1
+### man-expr-338: expr manual page
+expr {2*-3.5}
+>>> -7.0
+### man-expr-339: expr manual page
+expr {1.5 + 2}
+>>> 3.5
+### man-expr-340: expr manual page
+expr {1.5 + 2.5}
+>>> 4.0
+### man-expr-341: expr manual page
+expr {1.5 * 2}
+>>> 3.0
+### man-expr-342: expr manual page
+expr {1.5 * 2.5}
+>>> 3.75
+### man-expr-343: expr manual page
+expr {1.5 - 2}
+>>> -0.5
+### man-expr-344: expr manual page
+expr {1.5 / 2}
+>>> 0.75
+### man-expr-345: expr manual page
+expr {3 / 1.5}
+>>> 2.0
+### man-expr-346: expr manual page
+expr {1e3}
+>>> 1000.0
+### man-expr-347: expr manual page
+expr {1E3}
+>>> 1000.0
+### man-expr-348: expr manual page
+expr {1e+3}
+>>> 1000.0
+### man-expr-349: expr manual page
+expr {1e-3}
+>>> 0.001
+### man-expr-350: expr manual page
+expr {1.5e3}
+>>> 1500.0
+### man-expr-351: expr manual page
+expr {1.5e+3}
+>>> 1500.0
+### man-expr-352: expr manual page
+expr {1.5e-3}
+>>> 0.0015
+### man-expr-353: expr manual page
+expr {.5}
+>>> 0.5
+### man-expr-354: expr manual page
+expr {5.}
+>>> 5.0
+### man-expr-355: expr manual page
+expr {.5e1}
+>>> 5.0
+### man-expr-356: expr manual page
+expr {5.e1}
+>>> 50.0
+### man-expr-357: expr manual page
+expr {0.5}
+>>> 0.5
+### man-expr-358: expr manual page
+expr {00.5}
+>>> 0.5
+### man-expr-359: expr manual page
+expr {1e3 + 1}
+>>> 1001.0
+### man-expr-360: expr manual page
+expr {1e3 * 2}
+>>> 2000.0
+### man-expr-361: expr manual page
+expr {1e0}
+>>> 1.0
+### man-expr-362: expr manual page
+expr {1e1}
+>>> 10.0
+### man-expr-363: expr manual page
+expr {1e2}
+>>> 100.0
+### man-expr-364: expr manual page
+expr {1e5}
+>>> 100000.0
+### man-expr-365: expr manual page
+expr {1e6}
+>>> 1000000.0
+### man-expr-366: expr manual page
+expr {1e10}
+>>> 10000000000.0
+### man-expr-367: expr manual page
+expr {1e15}
+>>> 1000000000000000.0
+### man-expr-368: expr manual page
+expr {1e16}
+>>> 10000000000000000.0
+### man-expr-369: expr manual page
+expr {1e17}
+>>> 1e+17
+### man-expr-370: expr manual page
+expr {1e20}
+>>> 1e+20
+### man-expr-372: expr manual page
+expr {1e-1}
+>>> 0.1
+### man-expr-373: expr manual page
+expr {1e-2}
+>>> 0.01
+### man-expr-374: expr manual page
+expr {1e-4}
+>>> 0.0001
+### man-expr-375: expr manual page
+expr {1e-5}
+>>> 1e-5
+### man-expr-376: expr manual page
+expr {1e-10}
+>>> 1e-10
+### man-expr-378: expr manual page
+expr {1.0}
+>>> 1.0
+### man-expr-379: expr manual page
+expr {1.00}
+>>> 1.0
+### man-expr-380: expr manual page
+expr {1.10}
+>>> 1.1
+### man-expr-381: expr manual page
+expr {100.0}
+>>> 100.0
+### man-expr-384: expr manual page
+expr {0.1}
+>>> 0.1
+### man-expr-385: expr manual page
+expr {0.2}
+>>> 0.2
+### man-expr-397: expr manual page
+expr {3.14159}
+>>> 3.14159
+### man-expr-398: expr manual page
+expr {3.14159 * 2}
+>>> 6.28318
+### man-expr-400: expr manual page
+expr {2.5 * 4}
+>>> 10.0
+### man-expr-401: expr manual page
+expr {1.5 + 1.5}
+>>> 3.0
+### man-expr-402: expr manual page
+expr {0.5 + 0.5}
+>>> 1.0
+### man-expr-403: expr manual page
+expr {0.25 + 0.25}
+>>> 0.5
+### man-expr-404: expr manual page
+expr {0.1 + 0.9}
+>>> 1.0
+### man-expr-407: expr manual page
+expr {9.99 + 0.01}
+>>> 10.0
+### man-expr-408: expr manual page
+expr {1.0 * 1}
+>>> 1.0
+### man-expr-409: expr manual page
+expr {1 * 1.0}
+>>> 1.0
+### man-expr-410: expr manual page
+expr {1 + 1.0}
+>>> 2.0
+### man-expr-411: expr manual page
+expr {5 / 2.0}
+>>> 2.5
+### man-expr-412: expr manual page
+expr {6 / 2.0}
+>>> 3.0
+### man-expr-413: expr manual page
+expr {-6 / 2.0}
+>>> -3.0
+### man-expr-414: expr manual page
+expr {1e3 / 1e3}
+>>> 1.0
+### man-expr-415: expr manual page
+expr {1 / 1e3}
+>>> 0.001
+### man-expr-416: expr manual page
+expr {1e-3 * 1e3}
+>>> 1.0
+### man-expr-417: expr manual page
+expr {0x10}
+>>> 16
+### man-expr-418: expr manual page
+expr {0X10}
+>>> 16
+### man-expr-419: expr manual page
+expr {0xff}
+>>> 255
+### man-expr-420: expr manual page
+expr {0xFF}
+>>> 255
+### man-expr-421: expr manual page
+expr {0b101}
+>>> 5
+### man-expr-422: expr manual page
+expr {0B101}
+>>> 5
+### man-expr-423: expr manual page
+expr {0o17}
+>>> 15
+### man-expr-424: expr manual page
+expr {0O17}
+>>> 15
+### man-expr-426: expr manual page
+expr {0x10 + 0b10 + 0o10}
+>>> 26
+### man-expr-427: expr manual page
+expr {0x7fffffff}
+>>> 2147483647
+### man-expr-428: expr manual page
+expr {-0x7fffffff}
+>>> -2147483647
+### man-expr-429: expr manual page
+expr {0x0}
+>>> 0
+### man-expr-430: expr manual page
+expr {0b0}
+>>> 0
+### man-expr-431: expr manual page
+expr {0o0}
+>>> 0
+### man-expr-444: expr manual page
+expr {1 + + 1}
+>>> 2
+### man-expr-447: expr manual page
+expr {1 ++ 1}
+>>> 2
+### man-expr-452: expr manual page
+expr {((1))}
+>>> 1
+### man-expr-453: expr manual page
+expr {(((1)))}
+>>> 1
+### man-expr-454: expr manual page
+expr {((1) + (2))}
+>>> 3
+### man-expr-463: expr manual page
+expr " 1 "
+>>> 1
+### man-expr-464: expr manual page
+expr "\n1\n"
+>>> 1
+### man-expr-465: expr manual page
+expr "\t1\t"
+>>> 1
+### man-expr-466: expr manual page
+expr "1\n+\n2"
+>>> 3
+### man-expr-467: expr manual page
+expr "1 +\n 2"
+>>> 3
+### man-expr-468: expr manual page
+expr "1\\\n+ 2"
+>>> 3
+### man-expr-469: expr manual page
+expr "1 + \\\n 2"
+>>> 3
+### man-expr-479: expr manual page
+expr {"a" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-480: expr manual page
+expr {1 + "a"}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-481: expr manual page
+expr {"1" + 1}
+>>> 2
+### man-expr-482: expr manual page
+expr {1 + "1"}
+>>> 2
+### man-expr-483: expr manual page
+expr {"1" + "1"}
+>>> 2
+### man-expr-484: expr manual page
+expr {"1.5" + 1}
+>>> 2.5
+### man-expr-485: expr manual page
+expr {"0x10" + 1}
+>>> 17
+### man-expr-486: expr manual page
+expr {"0b11" + 1}
+>>> 4
+### man-expr-487: expr manual page
+expr {"0o10" + 1}
+>>> 9
+### man-expr-489: expr manual page
+expr {" 1 " + 1}
+>>> 2
+### man-expr-490: expr manual page
+expr {"1 " + 1}
+>>> 2
+### man-expr-491: expr manual page
+expr {" 1" + 1}
+>>> 2
+### man-expr-492: expr manual page
+expr {"\n1\n" + 1}
+>>> 2
+### man-expr-493: expr manual page
+expr {"1e1" + 1}
+>>> 11.0
+### man-expr-494: expr manual page
+expr {"1e" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-495: expr manual page
+expr {"e1" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-496: expr manual page
+expr {"1." + 1}
+>>> 2.0
+### man-expr-497: expr manual page
+expr {".1" + 1}
+>>> 1.1
+### man-expr-498: expr manual page
+expr {"." + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-499: expr manual page
+expr {"+1" + 1}
+>>> 2
+### man-expr-500: expr manual page
+expr {"-1" + 1}
+>>> 0
+### man-expr-501: expr manual page
+expr {"+-1" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-502: expr manual page
+expr {"--1" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-503: expr manual page
+expr {"+" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-504: expr manual page
+expr {"-" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-505: expr manual page
+expr {"Inf" + 1}
+>>> Inf
+### man-expr-506: expr manual page
+expr {"inf" + 1}
+>>> Inf
+### man-expr-507: expr manual page
+expr {"-Inf" + 1}
+>>> -Inf
+### man-expr-509: expr manual page
+expr {"nan" + 1}
+!!! can't use non-numeric floating-point value as operand of "+"
+### man-expr-510: expr manual page
+expr {"true" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-511: expr manual page
+expr {"yes" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-512: expr manual page
+expr {"é" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-513: expr manual page
+expr {"1é" + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-514: expr manual page
+expr {"" + 1}
+!!! can't use empty string as operand of "+"
+### man-expr-515: expr manual page
+expr {1 + ""}
+!!! can't use empty string as operand of "+"
+### man-expr-516: expr manual page
+expr {"" + ""}
+!!! can't use empty string as operand of "+"
+### man-expr-517: expr manual page
+expr {"" * 1}
+!!! can't use empty string as operand of "*"
+### man-expr-518: expr manual page
+expr {1 && ""}
+!!! expected boolean value but got ""
+### man-expr-519: expr manual page
+expr {"" && 1}
+!!! expected boolean value but got ""
+### man-expr-520: expr manual page
+expr {"" || 1}
+!!! expected boolean value but got ""
+### man-expr-521: expr manual page
+expr {"" || ""}
+!!! expected boolean value but got ""
+### man-expr-522: expr manual page
+expr {"a" && 1}
+!!! expected boolean value but got "a"
+### man-expr-523: expr manual page
+expr {"a" || 1}
+!!! expected boolean value but got "a"
+### man-expr-524: expr manual page
+expr {1 && "a"}
+!!! expected boolean value but got "a"
+### man-expr-525: expr manual page
+expr {0 || "a"}
+!!! expected boolean value but got "a"
+### man-expr-526: expr manual page
+expr {"true" || 0}
+>>> 1
+### man-expr-527: expr manual page
+expr {"true" && 0}
+>>> 0
+### man-expr-528: expr manual page
+expr {"false" || 0}
+>>> 0
+### man-expr-529: expr manual page
+expr {"false" && 1}
+>>> 0
+### man-expr-530: expr manual page
+expr {"yes" && "on"}
+>>> 1
+### man-expr-531: expr manual page
+expr {"no" || "off"}
+>>> 0
+### man-expr-532: expr manual page
+expr {"no" || "on"}
+>>> 1
+### expr-pow-one: an integer to the power 1 is the operand as it is written
+set a 0x10; set b " 12 "; set c 1.50; set d 0b11
+list [expr {$a ** 1}] <[expr {$b ** 1}]> [expr {$c ** 1}] [expr {$d ** 1}] [expr {0x10 ** 1}] [expr {$a ** 0x1}] [expr {$a ** 1.0}] [expr {($a ** 1) + 0}]
+>>> 0x10 {< 12 >} 1.5 0b11 0x10 0x10 16.0 16
+### expr-bad-octal: an operand that looks like an octal number with a digit too large, or none, is an invalid octal number
+set a 0o8; set b " -0o "
+list [catch {expr {$a + 1}} m o] $m [dict get $o -errorcode] [catch {expr {!$b}} m] $m [catch {expr {"0x" + 1}} m] $m
+>>> 1 {can't use invalid octal number as operand of "+"} {ARITH DOMAIN {invalid octal number}} 1 {can't use invalid octal number as operand of "!"} 1 {can't use non-numeric string as operand of "+"}
+### expr-bad-octal-literal [dgx]: a literal of < that is no number, an error told when compiling, is named so too
+proc f {} { expr {"0o9" < 1} }
+!!c 1: can't use invalid octal number as operand of "<"

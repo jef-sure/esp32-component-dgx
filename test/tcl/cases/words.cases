@@ -1,0 +1,95 @@
+### word-concat: a word of several parts
+set a x
+set b y
+set c "$a-$b.[set a]"
+>>> x-y.x
+### word-braces: braces keep the text as it is
+set a x
+set c {$a [b] \n}
+>>> $a [b] \n
+### word-backslash: backslash sequences in quotes and bare words
+set c "a\tb\nc\x41é\101"
+>>> a	b
+>>> cAéA
+### word-backslash-newline: a backslash at the end of a line joins the next as a space
+set c "a\
+    b"
+>>> a b
+### word-nested-cmd: commands within commands
+set c [list [list [expr {1 + 1}]]]
+>>> 2
+### word-empty-cmd: an empty command substitution
+set c x[]y
+>>> xy
+### word-cmd-result: the result of the last command of a substitution
+set c [set a 1; set b 2]
+>>> 2
+### word-semicolon: commands on one line
+set a 1; set b 2; expr {$a + $b}
+>>> 3
+### word-comment: comments
+# a comment
+set a 1 ;# another
+# set a 2
+set a
+>>> 1
+### word-dollar-text: a $ that begins no name is text
+set c a$
+>>> a$
+### word-dollar-braced-empty: ${} is the variable with the empty name
+set {} e
+set c ${}
+>>> e
+### word-quote-in-word: a quote inside a bare word is text
+set c a"b
+>>> a"b
+### word-brace-in-word: so is a brace
+set c a{b
+>>> a{b
+### word-unicode: characters of UTF-8 pass through
+set c "ä✓"
+>>> ä✓
+### word-unicode-escape: \u gives a character
+set c ✓
+>>> ✓
+### word-colons-var: ${::name}
+set ::g 5
+set c ${::g}
+>>> 5
+### word-var-in-proc-global: $::name in a procedure
+set g 9
+proc f {} { return $::g }
+f
+>>> 9
+### word-script-value: the result of a script is that of its last command
+set a 1
+>>> 1
+### word-empty-script: an empty script gives the empty result
+>>>
+### word-many-pieces: a word of more pieces than an instruction counts
+set a x
+set c $a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-$a-
+set d ""
+for {set i 0} {$i < 300} {incr i} { append d x- }
+expr {$c eq $d}
+>>> 1
+### word-loop-strings: strings built in a loop
+set s ""
+foreach w {alpha beta gamma} { set s "$s<$w>" }
+set s
+>>> <alpha><beta><gamma>
+### word-command-name-subst: the name of a command from a variable with words
+set cmd list
+$cmd a b
+>>> a b
+### word-command-name-concat: a name made of pieces
+set p li
+${p}st a b
+>>> a b
+### word-command-name-colons: a core command with :: before it
+::set a 3
+>>> 3
+### word-proc-colons-dyn: a core command by a substituted name with ::
+set c ::list
+$c a b
+>>> a b

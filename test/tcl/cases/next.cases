@@ -1,0 +1,593 @@
+### next-method: next calls the method of the nearest class above that defines it, with the words given
+oo::class create a {
+    method m {x} {return "a$x"}
+}
+oo::class create b {
+    superclass a
+    method m {x} {return "b[next [expr {$x + 1}]]"}
+}
+oo::class create c {
+    superclass b
+    method m {x} {return "c[next $x]"}
+}
+[c new] m 1
+>>> cba2
+### next-skip: a class that does not define the method is passed over, as the next of its base is
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+}
+oo::class create c {
+    superclass b
+    method m {} {return "c [next]"}
+}
+[c new] m
+>>> c a
+### next-defining-class: next follows the class that defines the method that runs, not the class of the object
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {return "b [next]"}
+}
+oo::class create c {
+    superclass b
+}
+[c new] m
+>>> b a
+### next-variables: the method of the base sees the variables of the object, those of its own class
+oo::class create a {
+    variable n
+    constructor {} {set n 1}
+    method add {k} {incr n $k}
+}
+oo::class create b {
+    superclass a
+    variable n
+    method add {k} {next [expr {$k * 10}]; return $n}
+}
+set o [b new]
+list [$o add 1] [$o add 2]
+>>> 11 31
+### next-unexported: next reaches a method the base does not export
+oo::class create a {
+    method Hidden {} {return hidden}
+}
+oo::class create b {
+    superclass a
+    method Hidden {} {return "b [next]"}
+    method show {} {my Hidden}
+}
+[b new] show
+>>> b hidden
+### next-constructor: next in a constructor runs the constructor of the base with its words
+oo::class create a {
+    variable log
+    constructor {x} {lappend log "a $x"}
+    method log {} {return $log}
+}
+oo::class create b {
+    superclass a
+    variable log
+    constructor {x y} {lappend log "b $y"; next $x}
+}
+[b new 1 2] log
+>>> {b 2} {a 1}
+### next-constructor-inherited: a class without a constructor takes that of its base, whose next goes on up
+oo::class create a {
+    variable log
+    constructor {} {lappend log a}
+    method log {} {return $log}
+}
+oo::class create b {
+    superclass a
+    variable log
+    constructor {} {lappend log b; next}
+}
+oo::class create c {
+    superclass b
+}
+[c new] log
+>>> b a
+### next-destructor: next in a destructor runs that of the base; a destructor without next runs none above it
+oo::class create a {
+    destructor {puts "a [info level 0]"}
+}
+oo::class create b {
+    superclass a
+    destructor {puts b; next}
+}
+oo::class create c {
+    superclass a
+    destructor {puts c}
+}
+[b new] destroy
+[c new] destroy
+---
+b
+a next
+c
+### next-level: info level 0 in a method next calls gives next and its words, as TclOO does
+oo::class create a {
+    method m {x y} {info level 0}
+}
+oo::class create b {
+    superclass a
+    method m {x y} {next $x [expr {$y * 2}]}
+}
+[b new] m 1 2
+>>> next 1 4
+### next-level-constructor: in a constructor next calls, next alone
+oo::class create a {
+    variable l
+    constructor {x} {set l [info level 0]}
+    method l {} {return $l}
+}
+oo::class create b {
+    superclass a
+    constructor {} {next 5}
+}
+[b new] l
+>>> next 5
+### next-caller-level: a method next calls runs at the level of the method that called next: upvar 1 and uplevel 1 reach the caller of the object
+oo::class create base {
+    method each {script} {foreach i {1 2} {uplevel 1 $script}}
+    method put {name} {upvar 1 $name v; set v 42}
+    method lvl {} {list [info level] [info level -1]}
+}
+oo::class create derived {
+    superclass base
+    method each {script} {next $script}
+    method put {name} {next $name}
+    method lvl {} {next}
+}
+derived create o
+proc user {} {
+    set acc {}
+    o each {lappend acc x}
+    o put val
+    return [list $acc $val [o lvl]]
+}
+list [user] [info exists val]
+>>> {{x x} 42 {2 user}} 0
+### next-caller-level-chain: next called in a method next called, in a loop, in catch and by a name the script makes
+oo::class create a {
+    method put {name} {upvar 1 $name v; set v put-a; info level 0}
+    method lv {} {list [info level] [info level 0]}
+    method up {} {uplevel 1 {set z 9}}
+}
+oo::class create b {
+    superclass a
+    method put {name} {next $name}
+    method lv {} {next}
+    method up {} {set s next; eval $s}
+}
+oo::class create c {
+    superclass b
+    method put {name} {catch {next $name} r; return $r}
+    method lv {} {foreach i 1 {set r [next]}; return $r}
+}
+proc user {} {
+    set o [c new]
+    list [$o put q] $q [$o lv] [$o up] $z
+}
+user
+>>> {next q} put-a {2 next} 9 9
+### next-caller-level-constructor: and a constructor and a destructor next calls
+oo::class create a {
+    constructor {name} {upvar 1 $name v; set v made; puts "a [info level]"}
+    destructor {uplevel 1 {set gone [info level]}}
+}
+oo::class create b {
+    superclass a
+    constructor {name} {next $name}
+    destructor {next}
+}
+proc user {} {
+    set o [b new w]
+    $o destroy
+    list $w $gone
+}
+user
+>>> made 1
+---
+a 2
+### next-caller-level-list: and next called by a list of eval, which my called the same way is not
+oo::class create a {method lv {} {info level}; method other {} {info level}}
+oo::class create b {superclass a; method lv {} {list [eval [list next]] [eval [list my other]]}}
+oo::class create c {superclass a; method lv {} {set l [list next]; eval $l}}
+proc user {} {list [[b new] lv] [[c new] lv]}
+list [[b new] lv] [user]
+>>> {1 2} {{2 3} 2}
+### next-list-chain [dgx]: an error of a method next called by a list of eval quotes next and its words, the classes named without ::
+oo::class create a {method lv {x} {error boom}}
+oo::class create b {superclass a; method lv {} {eval [list next 1]}}
+catch {[b new] lv} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (class "a" method "lv" line 1)
+>>>     invoked from within
+>>> "next 1"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list next 1]"
+>>>     (class "b" method "lv" line 1)
+>>>     invoked from within
+>>> "[b new] lv"
+### next-expand: the words of next from {*}
+oo::class create a {
+    method m {args} {return $args}
+}
+oo::class create b {
+    superclass a
+    method m {args} {next x {*}$args y}
+}
+[b new] m 1 2
+>>> x 1 2 y
+### next-wrong-args: words the method of the base does not take, as TclOO tells them
+oo::class create a {
+    method m {x} {return $x}
+}
+oo::class create b {
+    superclass a
+    method m {args} {next {*}$args}
+}
+set o [b new]
+list [catch {$o m} r] $r [catch {$o m 1 2} r] $r
+>>> 1 {wrong # args: should be "next x"} 1 {wrong # args: should be "next x"}
+### next-error: an error in the method of the base, its chain through next
+oo::class create a {
+    method e {} {error boom}
+}
+oo::class create b {
+    superclass a
+    method e {} {next}
+}
+set o [b new]
+list [catch {$o e} r] $r
+>>> 1 boom
+### next-error-chain [dgx]: the chain of the error names the classes as the module has them, with no namespace
+oo::class create a {
+    method e {} {error boom}
+}
+oo::class create b {
+    superclass a
+    method e {} {next}
+}
+set o [b new]
+catch {$o e} r o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (class "a" method "e" line 1)
+>>>     invoked from within
+>>> "next"
+>>>     (class "b" method "e" line 1)
+>>>     invoked from within
+>>> "$o e"
+### next-none: a method that no class above defines, when the module is built
+oo::class create a {
+    method m {} {next}
+}
+a new
+!!c 2: no next method implementation
+### next-none-constructor: a constructor whose class has no base with one
+oo::class create a {
+    constructor {} {next}
+}
+a new
+!!c 2: no next constructor implementation
+### next-none-destructor: a destructor whose class has no base with one
+oo::class create a {
+    destructor {next}
+}
+a new
+!!c 2: no next destructor implementation
+### next-uplevel: next stands in no script of uplevel in a method
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {uplevel 1 {next}}
+}
+b new
+!!c 6: next stands in a method of a class whose objects a script makes, not in a script of uplevel there
+### next-owner: a class of owners calls no method of a base
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {next}
+}
+!!c 6: next is not taken: a method of a class of a module calls its methods by my, and no method of a base
+### self-name [dgx]: self gives the name of the object, as new and create gave it
+oo::class create a {
+    method me {} {self}
+}
+a create one
+set o [a new]
+list [one me] [expr {[$o me] eq $o}]
+>>> one 1
+### self-call: self names the object, which calls its methods by it
+oo::class create a {
+    variable n
+    constructor {} {set n 0}
+    method inc {} {incr n}
+    method twice {} {[self] inc; [self] inc}
+}
+set o [a new]
+$o twice
+>>> 2
+### self-constructor: self in a constructor and a destructor
+oo::class create a {
+    constructor {} {set ::made [self]}
+    destructor {set ::gone [self]}
+}
+set o [a new]
+$o destroy
+list [expr {$made eq $o}] [expr {$gone eq $o}]
+>>> 1 1
+### self-words: self object, class, method and next, as TclOO gives them
+oo::class create a {
+    method m {} {list [expr {[self object] eq [self]}] [self class] [self method]}
+}
+oo::class create b {
+    superclass a
+    constructor {} {puts "[self method] [self class] <[self next]>"}
+    method m {} {list [next] [self class] [self method] [self next]}
+    destructor {puts "[self method] [self class] <[self next]>"}
+}
+set o [b new]
+set r [$o m]
+$o destroy
+set r
+>>> {1 ::a m} ::b m {::a m}
+---
+<constructor> ::b <>
+<destructor> ::b <>
+### self-next-inherited: self next names the class above that has what next calls, a constructor or a destructor too, its name a list element
+oo::class create a {
+    constructor {} {puts "a made"}
+    method {x y} {} {return a}
+    destructor {puts "a gone"}
+}
+oo::class create b {
+    superclass a
+}
+oo::class create c {
+    superclass b
+    constructor {} {puts "c [self next]"; next}
+    method {x y} {} {list [self method] [self next] [next]}
+    destructor {puts "c [self next]"; next}
+}
+set o [c new]
+puts [$o {x y}]
+$o destroy
+---
+c ::a <constructor>
+a made
+{x y} {::a {x y}} a
+c ::a <destructor>
+a gone
+### self-next-c [dgx]: and the class in C above the family, for its constructor and its methods
+oo::class create sensor_link {
+    superclass link
+    constructor {} {puts "[self next]"; next}
+    method publish {t x} {list [self next] [next $t $x]}
+    method host {} {self next}
+}
+set o [sensor_link new]
+list [$o publish a b] [$o host]
+>>> {{::link publish} {a=b;}} {::link host}
+---
+::link <constructor>
+### self-word-unknown [dgx]: a word of self TclOO has not, when the module is built
+oo::class create a {
+    method m {} {self clas}
+}
+a new
+!!c 2: bad subcommand "clas": must be call, caller, class, filter, method, namespace, next, object, or target
+### self-word-caller [dgx]: those of filters, of chains of calls and of namespaces are not taken
+oo::class create a {
+    method m {} {list [self caller] [self call] [self filter] [self namespace] [self target]}
+}
+a new
+!!c 2: self caller is not taken: a class of a module has no filters, no namespaces and no chains of calls to tell of; self takes object, class, method and next
+### self-word-two [dgx]: one word
+oo::class create a {
+    method m {} {self object x}
+}
+a new
+!!c 2: wrong # args: should be "self subcommand"
+### self-word-substituted [dgx]: written as it is
+oo::class create a {
+    method m {w} {self $w}
+}
+a new
+!!c 2: self: its word is written as it is
+### self-outside: self outside a method is no command, when the module is built
+proc p {} {self}
+p
+!!c 1: invalid command name "self"
+### next-tailcall: tailcall next would call next from the caller of the method, as TclOO does, where no method runs
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {tailcall next}
+}
+[b new] m
+!!c 6: next may only be called from inside a method
+### next-braced-text: next, my and self in a script of eval written as it is, which the module compiles as a part of the method
+oo::class create a {
+    method m {x} {return "a$x"}
+    method Hidden {} {return h}
+}
+oo::class create b {
+    superclass a
+    method m {x} {eval {list [next $x] [my Hidden] [expr {[self] ne ""}]}}
+}
+[b new] m 1
+>>> a1 h 1
+### next-made-text: next in a text compiled while the method runs, eval of a text made then, as TclOO runs it
+oo::class create a {
+    method m {x} {return "a$x [info level 0]"}
+}
+oo::class create b {
+    superclass a
+    method m {x} {set s "next [expr {$x + 1}]"; eval $s}
+}
+[b new] m 1
+>>> a2 next 2
+### next-made-commands: in the script and the expression of a command from a substitution too
+oo::class create a {
+    method m {x} {return a$x}
+}
+oo::class create b {
+    superclass a
+    method m {x} {
+        set body "next $x"
+        set cond {[next $x] eq "a$x"}
+        set s "next [expr {$x + 1}]"
+        set if {if $cond $body}
+        set catch {catch $s r}
+        list [eval $if] [eval $catch] $r
+    }
+}
+[b new] m 1
+>>> a1 0 a2
+### next-made-constructor: next in a text a constructor or a destructor runs
+oo::class create a {
+    variable log
+    constructor {x} {lappend log "a $x"}
+    destructor {puts "a gone"}
+    method log {} {return $log}
+}
+oo::class create b {
+    superclass a
+    constructor {x} {set s "next $x"; eval $s}
+    destructor {puts "b gone"; eval {set s next}; eval $s}
+}
+set o [b new 4]
+set r [$o log]
+$o destroy
+set r
+>>> {a 4}
+---
+b gone
+a gone
+### next-made-none: a text with next where no class above has what it calls: the error of TclOO when it runs
+oo::class create a {
+    method m {} {set s next; eval $s}
+}
+[a new] m
+!!! no next method implementation
+### my-made-text: my in a text compiled while the method runs reaches a method the class does not export
+oo::class create a {
+    variable n
+    constructor {} {set n 0}
+    method Add {k} {incr n $k}
+    method m {k} {set s "my Add $k"; eval $s; eval "my Add $k"; return $n}
+}
+[a new] m 2
+>>> 4
+### my-made-level: info level 0 in a method my of such a text called gives my, the method and its words
+oo::class create a {
+    method w {args} {info level 0}
+    method m {} {set s {my w 1 2}; eval $s}
+}
+[a new] m
+>>> my w 1 2
+### my-made-destroy: my destroy in such a text destroys the object
+oo::class create a {
+    destructor {puts gone}
+    method m {} {eval "my destroy"; return after}
+}
+[a new] m
+>>> after
+---
+gone
+### self-made-text: self and its words in such a text
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {
+        set s self
+        list [expr {[eval $s] eq [self]}] [eval "$s class"] [eval "$s method"] [eval "$s next"] [expr {[eval "$s object"] eq [self]}]
+    }
+}
+[b new] m
+>>> 1 ::b m {::a m} 1
+### helpers-made-proc [dgx]: a procedure such a text defines runs in no method, where my, next and self are no commands
+oo::class create a {
+    method m {} {set s {proc q {} {next}}; eval $s; set p q; $p}
+}
+[a new] m
+!!! invalid command name "next"
+### helpers-made-global: nor are they at the global level, in a text compiled there
+set s {self}
+eval $s
+!!! invalid command name "self"
+### helpers-made-uplevel: a text of uplevel in a method runs at the level it names, where no method runs
+oo::class create a {
+    method m {} {set s {my m}; uplevel 1 $s}
+}
+[a new] m
+!!! invalid command name "my"
+### helpers-made-uplevel-method [dgx]: and in a method there, of the same object too, my, next and self are not taken
+oo::class create a {
+    method w {} {set s {self}; uplevel 1 $s}
+    method m {} {my w}
+}
+[a new] m
+!!! self stands in a method of a class whose objects a script makes, not in a script of uplevel there
+### helpers-made-list: a list run as one command calls next and my by their names too
+oo::class create a {
+    method m {x} {return a$x}
+    method Hidden {} {return h}
+}
+oo::class create b {
+    superclass a
+    method m {x} {list [eval [list next $x]] [eval [list my Hidden]]}
+}
+[b new] m 5
+>>> a5 h
+### helpers-made-list-bare [dgx] [no compiler]: without the compiler on the chip they are no commands
+oo::class create a {
+    method m {x} {return a$x}
+}
+oo::class create b {
+    superclass a
+    method m {x} {eval [list next $x]}
+}
+[b new] m 5
+!!! invalid command name "next"
+### helpers-made-tailcall [dgx]: tailcall my in such a text, a body eval runs, does not end the method
+oo::class create a {
+    method w {} {return w}
+    method m {} {set s {tailcall my w}; eval $s}
+}
+[a new] m
+!!! tailcall my stands where the method ends: not inside catch or try, nor in a body a command runs
+### helpers-made-tailcall-next [dgx]: tailcall of next in such a text calls next when the method has ended, where it is no command
+oo::class create a {
+    method m {} {return a}
+}
+oo::class create b {
+    superclass a
+    method m {} {set s {tailcall next}; eval $s}
+    method k {} {my m}
+}
+[b new] k
+!!! invalid command name "next"

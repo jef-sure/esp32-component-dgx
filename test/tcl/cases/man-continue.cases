@@ -1,0 +1,153 @@
+### man-continue-1: continue skips the rest of a foreach body
+set r {}
+foreach x {1 2 3 4} {if {$x == 2} continue; lappend r $x}
+set r
+>>> 1 3 4
+### man-continue-2: continue in a while goes to the condition
+set i 0; set r {}
+while {$i < 5} {incr i; if {$i % 2} continue; lappend r $i}
+set r
+>>> 2 4
+### man-continue-3: continue in a for runs the next step
+set r {}
+for {set i 0} {$i < 5} {incr i} {if {$i == 2} continue; lappend r $i}
+set r
+>>> 0 1 3 4
+### man-continue-4: continue in a for does not skip the next step
+set r {}
+for {set i 0} {$i < 3} {incr i; lappend r n$i} {continue}
+set r
+>>> n1 n2 n3
+### man-continue-5: continue only affects the innermost loop
+set r {}
+foreach x {1 2} {foreach y {a b c} {if {$y eq "b"} continue; lappend r $x$y}}
+set r
+>>> 1a 1c 2a 2c
+### man-continue-6: the result of a loop with continue is empty
+foreach x {1 2 3} {continue}
+### man-continue-7: continue in the last iteration
+set r {}
+foreach x {1 2 3} {if {$x == 3} continue; lappend r $x}
+set r
+>>> 1 2
+### man-continue-8: continue in if else
+set r {}
+foreach x {1 2 3 4} {if {$x % 2} {continue} else {lappend r $x}}
+set r
+>>> 2 4
+### man-continue-9: continue in a switch body
+set r {}
+foreach x {a b c} {switch $x {b continue default {lappend r $x}}; lappend r .}
+set r
+>>> a . c .
+### man-continue-10: catch returns 4 for continue
+catch {continue}
+>>> 4
+### man-continue-11: catch with options
+catch {continue} m o
+list $m [dict get $o -code] [dict get $o -level]
+>>> {} 4 0
+### man-continue-12: continue in try with finally runs finally
+set r {}
+foreach x {a b} {try {continue} finally {lappend r fin$x}; lappend r no}
+set r
+>>> fina finb
+### man-continue-13: continue in try on continue
+try {continue} on continue {} {format caught}
+>>> caught
+### man-continue-14: continue in a procedure is a code 4 of the proc
+proc p {} {continue}
+list [catch p m] $m
+>>> 1 {invoked "continue" outside of a loop}
+### man-continue-15: return -code continue in a procedure continues the caller's loop
+proc p {} {return -code continue}
+set r {}
+foreach x {1 2 3} {p; lappend r $x}
+set r
+### man-continue-16: return -code 4
+proc p {} {return -code 4}
+set r {}
+foreach x {1 2 3} {p; lappend r $x}
+set r
+### man-continue-17 [dgx]: continue with an argument is an error
+catch {continue 1}
+!!c 1: wrong # args: should be "continue"
+### man-continue-18: continue at the top level of a script
+continue
+!!! invoked "continue" outside of a loop
+### man-continue-19: continue in a procedure called at the top level
+proc p {} {continue}
+p
+!!! invoked "continue" outside of a loop
+### man-continue-20: continue in while with a counter in the condition
+set n 0; set r {}
+while {[incr n] < 6} {if {$n == 3} continue; lappend r $n}
+set r
+>>> 1 2 4 5
+### man-continue-21: continue in nested whiles
+set r {}
+set i 0
+while {$i < 3} {incr i; set j 0; while {$j < 3} {incr j; if {$j == 2} continue; lappend r $i$j}}
+set r
+>>> 11 13 21 23 31 33
+### man-continue-22: continue in a for with an empty body part before
+set r {}
+for {set i 0} {$i < 4} {incr i} {
+    if {$i & 1} {
+        continue
+    }
+    lappend r $i
+}
+set r
+>>> 0 2
+### man-continue-23: the loop variable after a loop that continues
+foreach x {a b c} {continue}
+set x
+>>> c
+### man-continue-24: continue then break
+set r {}
+foreach x {1 2 3 4} {if {$x == 1} continue; if {$x == 3} break; lappend r $x}
+set r
+>>> 2
+### man-continue-25: continue in a foreach with two lists
+set r {}
+foreach a {1 2 3} b {x y z} {if {$a == 2} continue; lappend r $a$b}
+set r
+>>> 1x 3z
+### man-continue-26: continue in a foreach with several variables
+set r {}
+foreach {a b} {1 2 3 4 5 6} {if {$a == 3} continue; lappend r $a$b}
+set r
+>>> 12 56
+### man-continue-27: continue in lmap skips the element
+lmap x {1 2 3 4} {if {$x % 2} continue; set x}
+>>> 2 4
+### man-continue-28: break in lmap stops it
+lmap x {1 2 3 4} {if {$x == 3} break; set x}
+>>> 1 2
+### man-continue-29: continue within catch inside a loop returns 4 and the loop goes on
+set r {}
+foreach x {1 2} {lappend r [catch {continue} m]; lappend r $x}
+set r
+>>> 4 1 4 2
+### man-continue-30 [dgx]: continue with extra words in a proc
+proc p {} {continue now}
+catch p m
+set m
+!!c 1: wrong # args: should be "continue"
+### man-continue-31: continue in a deep proc chain
+proc a {} {b}
+proc b {} {return -code continue}
+set r {}
+foreach x {1 2} {a; lappend r $x}
+set r
+!!! invoked "continue" outside of a loop
+### man-continue-32: continue in the while body of a proc returns normally after the loop
+proc p {} {set i 0; set s 0; while {$i < 5} {incr i; if {$i == 3} continue; incr s $i}; return $s}
+p
+>>> 12
+### man-continue-33: a continue in the condition-less for
+set r {}
+for {set i 0} {1} {incr i} {if {$i < 2} continue; lappend r $i; if {$i >= 3} break}
+set r
+>>> 2 3

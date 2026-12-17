@@ -1,0 +1,191 @@
+### man-error-1: error manual page
+error x
+!!! x
+### man-error-2: error manual page
+error {a b}
+!!! a b
+### man-error-3: error manual page
+error "a\nb"
+!!! a
+!!! b
+### man-error-4: error manual page
+error {}
+!!! 
+### man-error-5: error manual page
+error ""
+!!! 
+### man-error-6: error manual page
+error x y
+!!! x
+### man-error-7: error manual page
+error x y z
+!!! x
+### man-error-8: error manual page
+error x {} z
+!!! x
+### man-error-9: error manual page
+error x {} {}
+!!! x
+### man-error-12: error manual page
+error é
+!!! é
+### man-error-13: error manual page
+error é€
+!!! é€
+### man-error-14: error manual page
+error 1
+!!! 1
+### man-error-15: error manual page
+error 0x10
+!!! 0x10
+### man-error-16: error manual page
+error 1.5
+!!! 1.5
+### man-error-17: error manual page
+error {$x}
+!!! $x
+### man-error-18: error manual page
+error {[x]}
+!!! [x]
+### man-error-19: error manual page
+error "a b c"
+!!! a b c
+### man-error-20: error manual page
+error [list a b]
+!!! a b
+### man-error-21: error manual page
+error [list a {b c}]
+!!! a {b c}
+### man-error-22: error manual page
+error [string repeat a 5]
+!!! aaaaa
+### man-error-23: error manual page
+error "x [expr {1 + 2}]"
+!!! x 3
+### man-error-24: error manual page
+set x 5; error "x=$x"
+!!! x=5
+### man-error-25: error manual page
+set x 5; error x=$x
+!!! x=5
+### man-error-26: error manual page
+set x 5; error {x=$x}
+!!! x=$x
+### man-error-27: error manual page
+set x {a b}; error $x
+!!! a b
+### man-error-28: error manual page
+set x {a b}; error "$x"
+!!! a b
+### man-error-29: error manual page
+set x {}; error $x
+!!! 
+### man-error-30: error manual page
+catch {error x} r; set r
+>>> x
+### man-error-31: error manual page
+catch {error x y} r; set r
+>>> x
+### man-error-32: error manual page
+catch {error x y z} r; set r
+>>> x
+### man-error-33: error manual page
+catch {error {a b}} r; set r
+>>> a b
+### man-error-34: error manual page
+catch {error {a b}} r; llength $r
+>>> 2
+### man-error-35: error manual page
+catch {error "a\nb"} r; split $r \n
+>>> a b
+### man-error-36: error manual page
+catch {error {}} r; string length $r
+>>> 0
+### man-error-37: error manual page
+catch {error ""} r; string length $r
+>>> 0
+### man-error-38: error manual page
+catch {error é} r; string length $r
+>>> 1
+### man-error-41: error manual page
+catch {error x} r; catch {error $r} r2; set r2
+>>> x
+### man-error-42: error manual page
+catch {error x} r; catch {error "$r y"} r2; set r2
+>>> x y
+### man-error-43: error manual page
+catch {error x} r; catch {error [list $r y]} r2; set r2
+>>> x y
+### man-error-45: error manual page
+catch {catch {error x} r; error "wrapped: $r"} r2; set r2
+>>> wrapped: x
+### man-error-46: error manual page
+catch {catch {error x} r; error "wrapped: $r"} r2; list $r2
+>>> {wrapped: x}
+### man-error-47: error manual page
+proc p {} {error x}; catch p r; set r
+>>> x
+### man-error-48: error manual page
+proc p {} {error x y z}; catch p r; set r
+>>> x
+### man-error-49: error manual page
+proc p {a} {error "bad $a"}; catch {p 1} r; set r
+>>> bad 1
+### man-error-50: error manual page
+proc p {a} {error [list bad $a]}; catch {p {1 2}} r; set r
+>>> bad {1 2}
+### man-error-54: error manual page
+proc p {} {error x}; proc q {} {p}; catch q r; set r
+>>> x
+### man-error-55: error manual page
+proc p {} {error x}; proc q {} {catch p r; set r}; q
+>>> x
+### man-error-56: error manual page
+proc p {} {error x}; proc q {} {catch p r; error "q: $r"}; catch q r; set r
+>>> q: x
+### man-error-57: error manual page
+proc p {} {error x}; proc q {} {catch p r; return $r}; q
+>>> x
+### man-error-58: error manual page
+proc p {} {error x}; proc q {} {catch p r; return -code error $r}; catch q r; set r
+>>> x
+### man-error-59: error manual page
+proc p {} {error x}; proc q {} {catch p r; return -code error $r}; catch q r
+>>> 1
+### man-error-60: error manual page
+proc p {} {error x}; proc q {} {if {[catch p r]} {return "caught $r"}; return ok}; q
+>>> caught x
+### man-error-61: error manual page
+proc p {} {return ok}; proc q {} {if {[catch p r]} {return "caught $r"}; return "ok $r"}; q
+>>> ok ok
+### man-error-62: error manual page
+proc p {} {error x}; foreach i {1 2} {catch p r; puts "$i $r"}
+---
+1 x
+2 x
+### man-error-63: error manual page
+proc p {i} {error "x$i"}; foreach i {1 2} {catch {p $i} r; puts "$i $r"}
+---
+1 x1
+2 x2
+### man-error-64: error manual page
+proc p {i} {if {$i == 2} {error "x$i"}; return $i}; foreach i {1 2 3} {if {[catch {p $i} r]} {puts "err $r"} else {puts "ok $r"}}
+---
+ok 1
+err x2
+ok 3
+### man-error-65: error manual page
+proc p {i} {if {$i == 2} {error "x$i"}; return $i}; foreach i {1 2 3} {catch {p $i} r; puts $r}
+---
+1
+x2
+3
+### man-error-66: error manual page
+proc p {i} {if {$i == 2} {error "x$i"}; return $i}; set l {}; foreach i {1 2 3} {catch {p $i} r; lappend l $r}; set l
+>>> 1 x2 3
+### man-error-67: error manual page
+proc p {i} {if {$i == 2} {error "x$i"}; return $i}; set l {}; foreach i {1 2 3} {lappend l [catch {p $i} r]}; set l
+>>> 0 1 0
+### man-error-68: error manual page
+proc p {i} {if {$i == 2} {error "x$i"}; return $i}; set l {}; foreach i {1 2 3} {if {[catch {p $i} r] == 0} {lappend l $r}}; set l
+>>> 1 3

@@ -1,0 +1,31 @@
+# Commands bound to the functions of a made-up library of sensors, sensor_lib.h, as a program binds those of a driver of
+# ESP-IDF: dgx_tclc -H makes the adapters that call them, and no function of the set is written by hand.
+prefix tsen_
+include sensor_lib.h
+
+# a sensor, let go by sensor_delete
+type sensor sensor_handle_t sensor_delete
+
+# the functions that return esp_err_t: a code but ESP_OK is an error of Tcl
+errors esp_err
+bind sensor new sensor_new {bus int} {dev out sensor}
+bind sensor temperature sensor_read_temperature {dev sensor} {celsius out float}
+bind sensor all sensor_read_all {dev sensor} {celsius out float} {humidity out float} {raw out int16}
+bind sensor scaled sensor_read_scaled {dev sensor} {value out float} {scale int 1}
+bind sensor rate sensor_set_rate {dev sensor} {hz uint32}
+bind sensor fault sensor_break {dev sensor} {broken bool}
+bind sensor label sensor_set_label {dev sensor} {text any}
+
+# the functions that return a value, or nothing
+errors none
+bind sensor count sensor_count {n return int}
+bind sensor busy sensor_busy {dev sensor} {busy return bool}
+bind sensor open sensor_open {bus int} {dev return sensor}
+bind sensor mode sensor_mode {dev sensor} {mode enum idle normal fast} {old return int}
+bind sensor id sensor_id {dev sensor} {id return uint8}
+bind sensor hz sensor_rate {dev sensor} {hz return uint32}
+bind sensor reset sensor_reset {dev sensor}
+
+# codes of the library's own kind
+errors sensor_err sensor_err_t SENSOR_OK sensor_err_text
+bind sensor calibrate sensor_calibrate {dev sensor} {points int} {-verbose}

@@ -45,7 +45,10 @@ Besides the usual drawing primitives:
 - MIPI-DSI panels of an ESP32-P4 without tearing, and a picture drawn small
   shown scaled and smoothed on a large display;
 - a window on a PC that stands for the display and counts the time its bus
-  would take.
+  would take;
+- scripts in Tcl: a subset of Tcl 8.6 compiled to bytecode when the firmware
+  is built and run from flash, with commands of the program written in C,
+  classes and objects, and a console on the serial port.
 
 DGX draws a moving picture in memory and sends it whole, so nothing flickers.
 Drawing straight on an SPI display is not tuned the way LovyanGFX tunes it, so
@@ -93,6 +96,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
   - [An Arduino sketch](#an-arduino-sketch)
   - [LVGL on top of DGX](#lvgl-on-top-of-dgx)
   - [An effect on the computer](#an-effect-on-the-computer)
+  - [Scripts in Tcl](#scripts-in-tcl)
 - [Examples](#examples)
 - [Components that work with DGX](#components-that-work-with-dgx)
 - [Projects built with DGX](#projects-built-with-dgx)
@@ -1533,6 +1537,58 @@ scripts, and the build by ESP-IDF for its linux target:
 [docs/host-window-en.md](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-en.md). Example:
 [examples/morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/morph_demo).
 
+### Scripts in Tcl
+
+DGX includes an interpreter for a subset of Tcl 8.6, enabled by
+`CONFIG_DGX_ENABLE_TCL=y`. A script is compiled to bytecode when the
+firmware is built: a misspelt command or a wrong number of arguments stops
+the build with the file and the line, and the module runs from flash. The
+interpreter has no task of its own. It runs in the loop of the program, and
+`after 900` pauses only the script that called it, while the task goes on
+drawing.
+
+```cmake
+idf_component_register(SRCS "main.c")
+dgx_tcl_need(blink.tcl)
+```
+
+```tcl
+# the red LED of the CYD lights while GPIO 4 is low
+gpio set 4 1
+gpio mode 4 output
+while {1} {
+    gpio set 4 0; after 100
+    gpio set 4 1; after 900
+}
+```
+
+```c
+#include "dgx_assets.h"
+#include "dgx_tcl.h"
+#include "dgx_tcl_freertos.h"
+
+void app_main(void)
+{
+    static dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(16 * 1024);
+    static dgx_tcl_t        tcl;
+    static dgx_tcl_unit_t   blink;
+
+    dgx_tcl_config_t config = dgx_tcl_config_default(&memory);
+    if (dgx_tcl_init(&tcl, &config) != DGX_TCL_OK) return;
+    if (dgx_tcl_load(&tcl, dgx_asset_blink, dgx_asset_blink_size, &blink) != DGX_TCL_OK) return;
+    if (dgx_tcl_start(&tcl, &blink, 0) != DGX_TCL_OK) return;
+    for (;;)
+        dgx_tcl_step_wait(&tcl, 1000, -1);
+}
+```
+
+Commands of the program written in C come from a file of descriptions, and
+the build checks every call of a script against it. The firmware keeps only
+the commands its scripts call. With `CONFIG_DGX_TCL_COMPILER=y` the chip
+compiles text too, so that a console on the serial port runs what is typed.
+Getting started, the basics lesson by lesson, the reference and the C API are
+in [Tcl scripts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-en.md).
+
 ## Examples
 
 Each example is an ESP-IDF project with its own README. Each names
@@ -1578,6 +1634,9 @@ idf.py flash monitor
 | [hw_font_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/hw_font_demo) | CYD | a text written by hand, stroke by stroke |
 | [hw_morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/hw_morph_demo) | CYD | handwritten words morphing one into another |
 | [hw_soft_pen_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/hw_soft_pen_demo) | CYD or JC1060P470 | handwriting with a soft pen, lines that move to make room |
+| [tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello) | CYD | a Tcl script blinks the LED of the board and answers its button |
+| [tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw) | CYD | a Tcl script draws on the display with the commands `dgx` |
+| [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl typed on the serial port, compiled on the chip, while scripts it started go on |
 | [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 with a 320x480 ST7796S module on SPI | a check of a module: named colors and ramps at 16 and 18 bits a pixel, the eight ways the screen can lie on the glass, the time of a fill |
 | [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a module: named colors and ramps, the eight ways the screen can lie on the glass, the time of a fill, lines one pixel wide |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 with a 3.12" SSD1322 OLED on the 8-bit parallel bus | 16 grays, text in two fonts, lines and circles, a gray ramp |
@@ -1801,6 +1860,7 @@ Beyond the recipes:
 | [Benchmarks](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-ru.md)) | the numbers behind [How fast](#how-fast) |
 | [18-bit color](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-ru.md)), [a shorter first piece](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-ru.md)), [the NV3041A of a JC4827W543](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-ru.md)) | RGB666 on SPI and parallel panels, how a picture starts on the wire sooner, a hard QSPI panel and how it was tamed |
 | [How DGX is built and tested](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/development-en.md) | how the parts fit together, the host tests, the layout of the repository |
+| [Tcl scripts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-ru.md)) | getting started, Tcl basics, the full reference and the C API of the interpreter |
 | [Changes planned for DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md) | what 1.0 takes away and changes for a program, and what stays; kept up to date |
 
 ## License

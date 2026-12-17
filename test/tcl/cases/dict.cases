@@ -1,0 +1,865 @@
+### dict-create: create
+dict create a 1 b 2
+>>> a 1 b 2
+### dict-create-empty: create empty
+dict create
+### dict-create-dup: create dup
+dict create a 1 b 2 a 3
+>>> a 3 b 2
+### dict-create-quote: create quote
+dict create {a b} {c d} # {} "" x
+>>> {a b} {c d} # {} {} x
+### dict-create-odd: create odd
+dict create a 1 b
+!!! wrong # args: should be "dict create ?key value ...?"
+### dict-create-num: create num
+dict create 1 x 01 y 1.0 z
+>>> 1 x 01 y 1.0 z
+### dict-create-abbrev: create abbrev
+dict cr a 1
+>>> a 1
+### dict-create-list-key: create with a key made as a list
+set y b
+dict create [list a $y] 1
+>>> {a b} 1
+### dict-get-whole: get whole
+dict get {a 1 b 2}
+>>> a 1 b 2
+### dict-get-whole-keeps-text: get whole keeps text
+dict get {a   1  b 2}
+>>> a 1 b 2
+### dict-get-whole-shared: get whole of four pairs, which another holds too
+dict get {a 1 b 2 c 3 d 4}
+>>> a 1 b 2 c 3 d 4
+### dict-get-key: get key
+dict get {a 1 b 2} b
+>>> 2
+### dict-get-missing: get missing
+dict get {a 1} b
+!!! key "b" not known in dictionary
+### dict-get-missing-quote: get missing quote
+dict get {a 1} {x y}
+!!! key "x y" not known in dictionary
+### dict-get-nested: get nested
+dict get {a {b {c 7}}} a b c
+>>> 7
+### dict-get-nested-missing: get nested missing
+dict get {a {b 1}} a c
+!!! key "c" not known in dictionary
+### dict-get-nested-notdict: get nested notdict
+dict get {a 1} a b
+!!! missing value to go with key
+### dict-get-odd: get odd
+dict get {a 1 b} a
+!!! missing value to go with key
+### dict-get-brace: get brace
+dict get "a \{" a
+!!! unmatched open brace in dict
+### dict-get-quote: get quote
+dict get "a \"" a
+!!! unmatched open quote in dict
+### dict-get-after-brace: get after brace
+dict get {a {x}y} a
+!!! dict element in braces followed by "y" instead of space
+### dict-get-after-quote: get after quote
+dict get {a "x"y} a
+!!! dict element in quotes followed by "y" instead of space
+### dict-get-dup: get dup
+dict get {a 1 a 2} a
+>>> 2
+### dict-get-empty-key: get empty key
+dict get {{} 1} {}
+>>> 1
+### dict-get-empty-value: get empty value
+dict get {a {}} a
+### dict-get-number-keys: get number keys
+list [dict get {1 x 01 y} 1] [dict get {1 x 01 y} 01]
+>>> x y
+### dict-get-variable: get variable
+set d {a 1 b 2}
+list [dict get $d a] [dict get $d b]
+>>> 1 2
+### dict-get-nonlist: get nonlist
+dict get 5 a
+!!! missing value to go with key
+### dict-get-args: get args
+dict get
+!!! wrong # args: should be "dict get dictionary ?key ...?"
+### dict-get-after-set-text: get after set text
+set d [dict create a 1 b {x y}]
+list $d [llength $d] [lindex $d 3]
+>>> {a 1 b {x y}} 4 {x y}
+### dict-get-list-key: get with a key made as a list
+set x b
+dict get [dict create {a b} 1] [list a $x]
+>>> 1
+### dict-get-list-of-lists: get from a list made of lists, keys among them
+set y b
+dict get [list [list a $y] 1] {a b}
+>>> 1
+### dict-exists-yes: exists yes
+dict exists {a 1} a
+>>> 1
+### dict-exists-no: exists no
+dict exists {a 1} b
+>>> 0
+### dict-exists-nested: exists nested
+list [dict exists {a {b 1}} a b] [dict exists {a {b 1}} a c] [dict exists {a {b 1}} x b]
+>>> 1 0 0
+### dict-exists-notdict-on-way: exists notdict on way
+dict exists {a 1} a b
+>>> 0
+### dict-exists-bad-dict: exists bad dict
+dict exists "a \{" a
+>>> 0
+### dict-exists-odd: exists odd
+dict exists {a} a
+>>> 0
+### dict-exists-args: exists args
+dict exists {a 1}
+!!! wrong # args: should be "dict exists dictionary key ?key ...?"
+### dict-exists-list-key: exists with a key made as a list
+set x b
+dict exists [dict create {a b} 1] [list a $x]
+>>> 1
+### dict-size: size
+list [dict size {}] [dict size {a 1 b 2}] [dict size {a 1 a 2}]
+>>> 0 2 1
+### dict-size-odd: size odd
+dict size {a}
+!!! missing value to go with key
+### dict-size-args: size args
+dict size {a 1} b
+!!! wrong # args: should be "dict size dictionary"
+### dict-keys: keys
+dict keys {a 1 b 2 c 3}
+>>> a b c
+### dict-keys-pattern: keys pattern
+dict keys {abc 1 abd 2 xyz 3} ab*
+>>> abc abd
+### dict-keys-case: keys case
+dict keys {abc 1 ABC 2} A*
+>>> ABC
+### dict-keys-set: keys set
+dict keys {abc 1 ABC 2 ab. 3} {ab[c.]}
+>>> abc ab.
+### dict-keys-range: keys range
+dict keys {a 1 b 2 c 3 d 4} {[b-c]}
+>>> b c
+### dict-keys-question: keys question
+dict keys {ab 1 abc 2 a 3} a?
+>>> ab
+### dict-keys-escape: keys escape
+dict keys {a*b 1 axb 2} {a\*b}
+>>> a*b
+### dict-keys-empty-pattern: keys empty pattern
+dict keys {a 1} {}
+### dict-keys-empty: keys empty
+dict keys {}
+### dict-keys-utf8: keys utf8
+dict keys {äb 1 ab 2} ?b
+>>> äb ab
+### dict-keys-args: keys args
+dict keys {a 1} a b
+!!! wrong # args: should be "dict keys dictionary ?pattern?"
+### dict-values: values
+dict values {a 1 b 2 c 3}
+>>> 1 2 3
+### dict-values-pattern: values pattern
+dict values {a 1 b 2 c 11} 1*
+>>> 1 11
+### dict-values-empty: values empty
+dict values {} *
+### dict-values-nested: values nested
+dict values {a {x y} b z}
+>>> {x y} z
+### dict-set-new: set new
+dict set d a 1
+set d
+>>> a 1
+### dict-set-result: set result
+dict set d a 1
+>>> a 1
+### dict-set-second: set second
+dict set d a 1
+dict set d b 2
+dict set d a 3
+set d
+>>> a 3 b 2
+### dict-set-order: set order
+set d {z 1 a 2}
+dict set d z 9
+dict set d m 5
+set d
+>>> z 9 a 2 m 5
+### dict-set-nested-new: set nested new
+dict set d a b c 1
+set d
+>>> a {b {c 1}}
+### dict-set-nested-existing: set nested existing
+set d {a {b 1 c 2}}
+dict set d a b 9
+set d
+>>> a {b 9 c 2}
+### dict-set-nested-add: set nested add
+set d {a {b 1}}
+dict set d a c 2
+set d
+>>> a {b 1 c 2}
+### dict-set-nested-notdict: set nested notdict
+set d {a b}
+dict set d a c 2
+!!! missing value to go with key
+### dict-set-nested-notdict-unchanged: set nested notdict unchanged
+set d {a  b}
+catch {dict set d a c 2}
+set d
+>>> a  b
+### dict-set-notdict-var: set notdict var
+set x 5
+dict set x a 1
+!!! missing value to go with key
+### dict-set-odd-var: set odd var
+set d {a 1 b}
+dict set d a 2
+!!! missing value to go with key
+### dict-set-args: set args
+dict set d a
+!!! wrong # args: should be "dict set dictVarName key ?key ...? value"
+### dict-set-list-key: set nested, the key on the way made as a list
+set d [dict create {x y} {z 1}]
+set y y
+dict set d [list x $y] z 2
+>>> {x y} {z 2}
+### dict-set-args2: set args2
+dict set d
+!!! wrong # args: should be "dict set dictVarName key ?key ...? value"
+### dict-set-copy: set copy
+set d {a 1}
+set e $d
+dict set d a 2
+list $d $e
+>>> {a 2} {a 1}
+### dict-set-copy-nested: set copy nested
+set d {a {b 1}}
+set e $d
+dict set d a b 2
+list $d $e
+>>> {a {b 2}} {a {b 1}}
+### dict-set-list-var: set list var
+set d [list a 1]
+dict set d b 2
+set d
+>>> a 1 b 2
+### dict-set-text-regenerated: set text regenerated
+set d {  a   1   b  2 }
+dict set d c 3
+set d
+>>> a 1 b 2 c 3
+### dict-set-text-kept-read: set text kept read
+set d {  a   1   b  2 }
+dict get $d a
+set d
+>>>   a   1   b  2 
+### dict-set-empty-value: set empty value
+dict set d a {}
+dict get $d a
+### dict-set-empty-key: set empty key
+dict set d {} x
+set d
+>>> {} x
+### dict-set-list-key: set list key
+dict set d {a b} {c d}
+set d
+>>> {a b} {c d}
+### dict-set-in-proc: set in proc
+proc p {} {dict set d x 1; dict set d y 2; set d}
+p
+>>> x 1 y 2
+### dict-set-global: set global
+set g {}
+proc p {} {global g; dict set g k v}
+p
+set g
+>>> k v
+### dict-set-many: set many
+for {set i 0} {$i < 40} {incr i} {dict set d k$i $i}
+list [dict size $d] [dict get $d k0] [dict get $d k39] [lindex [dict keys $d] 20]
+>>> 40 0 39 k20
+### dict-set-many-reset: set many reset
+for {set i 0} {$i < 40} {incr i} {dict set d k$i $i}
+for {set i 0} {$i < 40} {incr i 2} {dict unset d k$i}
+list [dict size $d] [dict exists $d k4] [dict exists $d k5] [dict get $d k39]
+>>> 20 0 1 39
+### dict-set-array-field [dgx]: set array field
+dict set d(x) a 1
+!!! can't set "d(x)": no such variable
+### dict-unset: unset
+set d {a 1 b 2}
+dict unset d a
+>>> b 2
+### dict-unset-last: unset last
+set d {a 1}
+dict unset d a
+list $d [dict size $d]
+>>> {} 0
+### dict-unset-missing: unset missing
+set d {a 1}
+dict unset d b
+>>> a 1
+### dict-unset-nested: unset nested
+set d {a {b {c 1}}}
+dict unset d a b c
+>>> a {b {}}
+### dict-unset-nested-missing-last: unset nested missing last
+set d {a {b {c 1}}}
+dict unset d a b d
+>>> a {b {c 1}}
+### dict-unset-nested-missing-mid: unset nested missing mid
+set d {a {b {c 1}}}
+dict unset d a x y
+!!! key "x" not known in dictionary
+### dict-unset-missing-mid-unchanged: unset missing mid unchanged
+set d {a  {b 1}}
+catch {dict unset d x y}
+set d
+>>> a  {b 1}
+### dict-unset-nested-notdict: unset nested notdict
+set d {a 1}
+dict unset d a b
+!!! missing value to go with key
+### dict-unset-novar: unset novar
+dict unset nosuch a
+list [info exists nosuch] [set nosuch]
+>>> 1 {}
+### dict-unset-novar-nested: unset novar nested
+dict unset nosuch a b
+!!! key "a" not known in dictionary
+### dict-unset-args: unset args
+dict unset d
+!!! wrong # args: should be "dict unset dictVarName key ?key ...?"
+### dict-unset-copy: unset copy
+set d {a 1 b 2}
+set e $d
+dict unset d a
+list $d $e
+>>> {b 2} {a 1 b 2}
+### dict-unset-text-regenerated: unset text regenerated
+set d {a   1  b 2}
+dict unset d c
+set d
+>>> a 1 b 2
+### dict-incr-new: incr new
+dict incr d a
+set d
+>>> a 1
+### dict-incr-add: incr add
+set d {a 5}
+dict incr d a 3
+set d
+>>> a 8
+### dict-incr-negative: incr negative
+set d {a 5}
+dict incr d a -7
+>>> a -2
+### dict-incr-result: incr result
+set d {a 5}
+dict incr d a
+>>> a 6
+### dict-incr-hex: incr hex
+set d {a 0x10}
+dict incr d a
+>>> a 17
+### dict-incr-spaces: incr spaces
+set d {a { 3 }}
+dict incr d a
+>>> a 4
+### dict-incr-bad-value: incr bad value
+set d {a x}
+dict incr d a
+!!! expected integer but got "x"
+### dict-incr-float-value: incr float value
+set d {a 1.0}
+dict incr d a
+!!! expected integer but got "1.0"
+### dict-incr-bad-increment: incr bad increment
+set d {a 1}
+dict incr d a x
+!!! expected integer but got "x"
+### dict-incr-bad-increment-novar: incr bad increment novar
+dict incr nosuch a b
+!!! expected integer but got "b"
+### dict-incr-float-increment: incr float increment
+set d {a 1}
+dict incr d a 1.5
+!!! expected integer but got "1.5"
+### dict-incr-args: incr args
+dict incr d
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### dict-incr-args-many: incr args many
+set d {a 1}
+dict incr d a 1 2
+!!! wrong # args: should be "dict incr dictVarName key ?increment?"
+### dict-incr-overflow [dgx]: incr overflow
+set d {a 2147483647}
+dict incr d a
+!!! integer overflow
+### dict-incr-bad-dict: incr bad dict
+set d {a 1 b}
+dict incr d a
+!!! missing value to go with key
+### dict-incr-error-keeps: incr error keeps
+set d {a x}
+catch {dict incr d a}
+set d
+>>> a x
+### dict-incr-loop: incr loop
+for {set i 0} {$i < 10} {incr i} {dict incr d n $i}
+set d
+>>> n 45
+### dict-append-new: append new
+dict append d a x y
+set d
+>>> a xy
+### dict-append-more: append more
+set d {a 1}
+dict append d a 2 3
+>>> a 123
+### dict-append-none: append none
+set d {a 1}
+dict append d a
+>>> a 1
+### dict-append-new-none: append new none
+dict append d b
+>>> b {}
+### dict-append-key-new: append key new
+set d {a 1}
+dict append d b 5 6
+>>> a 1 b 56
+### dict-append-copy: append copy
+set d {a 1}
+set e $d
+dict append d a x
+list $d $e
+>>> {a 1x} {a 1}
+### dict-append-args: append args
+dict append d
+!!! wrong # args: should be "dict append dictVarName key ?value ...?"
+### dict-append-odd: append odd
+set d {a 1 b}
+dict append d a x
+!!! missing value to go with key
+### dict-append-loop: append loop
+for {set i 0} {$i < 20} {incr i} {dict append d s $i}
+dict get $d s
+>>> 012345678910111213141516171819
+### dict-append-hex-then-int: append hex then int
+set d {a 1}
+dict append d a 0
+dict incr d a
+>>> a 11
+### dict-append-list-word: append a list among several words
+set d {}
+set y b
+dict append d k [list a $y] c
+>>> k {a bc}
+### dict-lappend-new: lappend new
+dict lappend d a x y
+set d
+>>> a {x y}
+### dict-lappend-more: lappend more
+set d {a {x y}}
+dict lappend d a z
+>>> a {x y z}
+### dict-lappend-element-quoted: lappend element quoted
+dict lappend d a {x y} z
+>>> a {{x y} z}
+### dict-lappend-none: lappend none
+set d {a 1}
+dict lappend d b
+>>> a 1 b {}
+### dict-lappend-none-existing: lappend none existing
+set d {a 1}
+dict lappend d a
+>>> a 1
+### dict-lappend-scalar: lappend scalar
+set d {a 1}
+dict lappend d a 2 3
+>>> a {1 2 3}
+### dict-lappend-bad-list: lappend bad list
+set d {a "x\{"}
+dict lappend d a y
+>>> a {x\{ y}
+### dict-lappend-copy: lappend copy
+set d {a x}
+set e $d
+dict lappend d a y
+list $d $e
+>>> {a {x y}} {a x}
+### dict-lappend-dup-key: lappend dup key
+set d {a 1 a 2}
+dict lappend d a
+>>> a 2
+### dict-lappend-args: lappend args
+dict lappend d
+!!! wrong # args: should be "dict lappend dictVarName key ?value ...?"
+### dict-lappend-loop: lappend loop
+for {set i 0} {$i < 20} {incr i} {dict lappend d l $i}
+llength [dict get $d l]
+>>> 20
+### dict-merge-none: merge none
+dict merge
+### dict-merge-one: merge one
+dict merge {a   1}
+>>> a   1
+### dict-merge-one-empty: merge one empty
+dict merge {a   1} {}
+>>> a   1
+### dict-merge-empty-first: merge empty first
+dict merge {} {a   1}
+>>> a 1
+### dict-merge: merge
+dict merge {a 1 b 2} {b 3 c 4} {a 5}
+>>> a 5 b 3 c 4
+### dict-merge-bad: merge bad
+dict merge {a 1} {b}
+!!! missing value to go with key
+### dict-merge-bad-first: merge bad first
+dict merge a
+!!! missing value to go with key
+### dict-merge-self: merge self
+set d {a 1}
+dict merge $d $d
+>>> a 1
+### dict-merge-independent: merge independent
+set d {a 1}
+set e [dict merge $d {b 2}]
+list $d $e
+>>> {a 1} {a 1 b 2}
+### dict-remove: remove
+dict remove {a 1 b 2 c 3} a c
+>>> b 2
+### dict-remove-missing: remove missing
+dict remove {a   1} c
+>>> a 1
+### dict-remove-none: remove none
+dict remove {a   1}
+>>> a 1
+### dict-remove-all: remove all
+dict remove {a 1} a
+### dict-remove-dup: remove dup
+dict remove {a 1 a 2 b 3} a
+>>> b 3
+### dict-remove-odd: remove odd
+dict remove a a
+!!! missing value to go with key
+### dict-remove-args: remove args
+dict remove
+!!! wrong # args: should be "dict remove dictionary ?key ...?"
+### dict-remove-list-key: remove a key made as a list
+set x b
+dict remove [dict create {a b} 1 c 2] [list a $x]
+>>> c 2
+### dict-replace: replace
+dict replace {a 1 b 2} b 3 c 4
+>>> a 1 b 3 c 4
+### dict-replace-none: replace none
+dict replace {a   1}
+>>> a 1
+### dict-replace-dup: replace dup
+dict replace {a 1 a 2} b 3 b 4
+>>> a 2 b 4
+### dict-replace-odd-args: replace odd args
+dict replace {a 1} b
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### dict-replace-bad: replace bad
+dict replace {a} b 1
+!!! missing value to go with key
+### dict-replace-args: replace args
+dict replace
+!!! wrong # args: should be "dict replace dictionary ?key value ...?"
+### dict-replace-list-key: replace with a key made as a list
+set x y
+dict replace {a 1} [list x $x] 2
+>>> a 1 {x y} 2
+### dict-unknown: unknown
+dict foo {a 1}
+!!! unknown or ambiguous subcommand "foo": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, unset, update, values, or with
+### dict-abbrev-unique: abbrev unique
+list [dict si {a 1}] [dict ke {a 1}] [dict g {a 1} a] [dict e {a 1} a] [dict v {a 1}] [dict rep {a 1} a 2]
+>>> 1 a 1 1 1 {a 2}
+### dict-abbrev-ambiguous: abbrev ambiguous
+dict s {a 1}
+!!! unknown or ambiguous subcommand "s": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, unset, update, values, or with
+### dict-abbrev-ambiguous2: abbrev ambiguous2
+dict re {a 1} a
+!!! unknown or ambiguous subcommand "re": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, unset, update, values, or with
+### dict-empty-sub: empty sub
+dict {} {a 1}
+!!! unknown or ambiguous subcommand "": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, unset, update, values, or with
+### dict-with [dgx]: dict with is not there; written as it is, it stops the build
+dict with d {}
+!!c dict with is not supported
+### dict-update [dgx]: dict update is not there
+dict update d a x {}
+!!c dict update is not supported
+### dict-filter [dgx]: dict filter is not there
+dict filter {a 1} key *
+!!c dict filter is not supported
+### dict-map [dgx]: dict map is not there
+dict map {k v} {a 1} {}
+!!c dict map is not supported
+### dict-info [dgx]: dict info is not there
+dict info {a 1}
+!!c dict info is not supported
+### dict-unsupported-abbrev [dgx]: a beginning that names only with is with, which is not there
+dict wi d {}
+!!c dict with is not supported
+### dict-dynamic-sub: dynamic sub
+set s get
+dict $s {a 1} a
+>>> 1
+### dict-dynamic-name: dynamic name
+set c dict
+$c get {a 1} a
+>>> 1
+### dict-expand: expand
+set w {get {a 1} a}
+dict {*}$w
+>>> 1
+### dict-for: for
+set r {}
+dict for {k v} {a 1 b 2} {lappend r $k=$v}
+set r
+>>> a=1 b=2
+### dict-for-result: for result
+dict for {k v} {a 1} {set x 1}
+### dict-for-empty: for empty
+set r x
+dict for {k v} {} {set r y}
+set r
+>>> x
+### dict-for-dup: for dup
+set r {}
+dict for {k v} {a 1 a 2 c 3} {lappend r $k=$v}
+set r
+>>> a=2 c=3
+### dict-for-break: for break
+set r {}
+dict for {k v} {a 1 b 2 c 3} {lappend r $k; if {$k eq {b}} break}
+set r
+>>> a b
+### dict-for-continue: for continue
+set r {}
+dict for {k v} {a 1 b 2 c 3} {if {$k eq {b}} continue; lappend r $k}
+set r
+>>> a c
+### dict-for-return: for return
+proc p {} {dict for {k v} {a 1 b 2} {return $k}; set x end}
+p
+>>> a
+### dict-for-error: for error
+dict for {k v} {a 1} {error boom}
+!!! boom
+### dict-for-odd: for odd
+dict for {k v} {a 1 c} {}
+!!! missing value to go with key
+### dict-for-brace: for brace
+dict for {k v} "a \{" {}
+!!! unmatched open brace in dict
+### dict-for-nested: for nested
+set r {}
+dict for {k v} {a {x 1} b {y 2}} {dict for {k2 v2} $v {lappend r $k.$k2=$v2}}
+set r
+>>> a.x=1 b.y=2
+### dict-for-vars-after: for vars after
+dict for {k v} {a 1 b 2} {}
+list $k $v
+>>> b 2
+### dict-for-vars-set-in-body: for vars set in body
+dict for {k v} {a 1} {set k x; set v y}
+list $k $v
+>>> x y
+### dict-for-snapshot-unset: for snapshot unset
+set d {a 1 b 2 c 3}
+set r {}
+dict for {k v} $d {dict unset d $k; lappend r $k}
+list $d $r
+>>> {} {a b c}
+### dict-for-snapshot-set: for snapshot set
+set d {a 1 b 2}
+dict for {k v} $d {dict set d z$k $v}
+set d
+>>> a 1 b 2 za 1 zb 2
+### dict-for-var-dict: for var dict
+set d [dict create x 1 y 2]
+set r {}
+dict for {k v} $d {lappend r $v$k}
+set r
+>>> 1x 2y
+### dict-for-in-proc: for in proc
+proc p {d} {set s 0; dict for {k v} $d {incr s $v}; set s}
+p {a 1 b 2 c 3}
+>>> 6
+### dict-for-abbrev: for abbrev
+set r {}
+dict fo {k v} {a 1} {lappend r $k}
+set r
+>>> a
+### dict-for-values-lists: for values lists
+set r {}
+dict for {k v} {a {1 2} b 3} {lappend r [llength $v]}
+set r
+>>> 2 1
+### dict-for-many: for many
+for {set i 0} {$i < 50} {incr i} {dict set d k$i $i}
+set s 0
+dict for {k v} $d {incr s $v}
+set s
+>>> 1225
+### dict-for-nested-break: for nested break
+set r {}
+dict for {a x} {p 1 q 2} {dict for {b y} {m 1 n 2} {lappend r $a$b; break}}
+set r
+>>> pm qm
+### dict-as-list-llength: as list llength
+llength [dict create a 1 b 2]
+>>> 4
+### dict-as-list-foreach: as list foreach
+set r {}
+foreach {k v} [dict create a 1 b 2] {lappend r $k$v}
+set r
+>>> a1 b2
+### dict-as-list-foreach-var: as list foreach var
+set d [dict create a 1 b 2]
+foreach {k v} $d {}
+list $k $v [dict get $d b]
+>>> b 2 2
+### dict-as-list-lappend: as list lappend
+set d [dict create a 1]
+lappend d b 2
+dict get $d b
+>>> 2
+### dict-as-string: as string
+set d [dict create a 1 b {x y}]
+string length $d
+>>> 11
+### dict-as-expr-eq: as expr eq
+set d [dict create a 1 b {x y}]
+expr {$d eq {a 1 b {x y}}}
+>>> 1
+### dict-as-expr-num: as expr num
+set d [dict create a 1]
+expr {$d == 1}
+>>> 0
+### dict-in-list: in list
+set d [dict create a 1]
+list $d [dict create b 2]
+>>> {a 1} {b 2}
+### dict-in-dict: in dict
+set d [dict create a [dict create b 1]]
+dict get $d a b
+>>> 1
+### dict-in-dict-text: in dict text
+dict create a [dict create b 1 c {x y}]
+>>> a {b 1 c {x y}}
+### dict-nested-deep: nested deep
+dict set d a b c d e f 1
+set d
+>>> a {b {c {d {e {f 1}}}}}
+### dict-nested-deep-get: nested deep get
+dict set d a b c d e f 1
+dict get $d a b c d e f
+>>> 1
+### dict-key-hash: key hash
+dict create # 1
+>>> {#} 1
+### dict-key-brace: key brace
+dict create \{ 1 a\} 2
+>>> \{ 1 a\} 2
+### dict-set-lists-key-list-value: set lists key list value
+set k [list a b]
+dict set d $k 1
+dict get $d {a b}
+>>> 1
+### dict-keep-after-copy: keep after copy
+set a [dict create k 1]
+set b $a
+dict set a k 2
+dict set b j 3
+list $a $b
+>>> {k 2} {k 1 j 3}
+### dict-self-value: self value
+set d {a 1}
+dict set d b $d
+set d
+>>> a 1 b {a 1}
+### dict-catch-keeps: catch keeps
+set d {a 1}
+list [catch {dict set d a b c} m] $m $d
+>>> 1 {missing value to go with key} {a 1}
+### dict-no-subcommand [dgx]: no subcommand
+dict
+!!c wrong # args: should be "dict subcommand ?arg ...?"
+### dict-for-compile-args [dgx]: for compile args
+dict for {k v} {a 1}
+!!c wrong # args: should be "dict for {keyVarName valueVarName} dictionary script"
+### dict-for-compile-one-var [dgx]: for compile one var
+dict for k {a 1} {}
+!!c must have exactly two variable names
+### dict-for-compile-three-vars [dgx]: for compile three vars
+dict for {a b c} {a 1} {}
+!!c must have exactly two variable names
+### dict-incr-value-before-increment: the value of the key is checked before the increment
+set d {a {b 1}}
+dict incr d a b
+!!! expected integer but got "b 1"
+### dict-incr-value-before-increment-nested: the same with a key that holds a dictionary
+set d {a {b 1}}
+dict incr d a c
+!!! expected integer but got "b 1"
+### dict-incr-value-before-increment-text: a bad value and a bad increment
+set d {a x}
+dict incr d a y
+!!! expected integer but got "x"
+### dict-incr-increment-new-key: a bad increment for a key that is not there
+set d {a 1}
+dict incr d b y
+!!! expected integer but got "y"
+### dict-incr-bad-dict-before-increment: the dictionary is read before the increment
+set d {a 1 b}
+dict incr d c y
+!!! missing value to go with key
+### dict-incr-bad-dict-other-key: the same for a key other than the odd one
+set d {a 1 b}
+dict incr d a y
+!!! missing value to go with key
+### dict-lappend-bad-dict: lappend reads the dictionary first
+set d {a 1 b}
+dict lappend d a x
+!!! missing value to go with key
+### dict-unset-bad-dict: unset reads the dictionary first
+set d {a 1 b}
+dict unset d a
+!!! missing value to go with key
+### dict-set-bad-dict-nested: set reads each level on the way down
+set d {a {b 1 c}}
+dict set d a b 1
+!!! missing value to go with key
+### dict-lappend-bad-quote: a quote followed by a character in the dictionary
+set d {a "x"y}
+dict lappend d a z
+!!! dict element in quotes followed by "y" instead of space
+### dict-append-bad-dict-nested-key: append with a key that is not there in a bad dictionary
+set d {a 1 b}
+dict append d c x
+!!! missing value to go with key
+### dict-filter-runtime [dgx]: a subcommand named while it runs that is not there says so
+set s filter
+dict $s {a 1} key a
+!!! dict filter is not supported
+### dict-update-runtime [dgx]: update named while it runs
+set s update
+set d {a 1}
+dict $s d a x {}
+!!! dict update is not supported

@@ -1,0 +1,425 @@
+### man-concat-1: concat manual page
+concat
+### man-concat-2: concat manual page
+concat a
+>>> a
+### man-concat-3: concat manual page
+concat a b
+>>> a b
+### man-concat-4: concat manual page
+concat a b c
+>>> a b c
+### man-concat-5: concat manual page
+concat {a b} c
+>>> a b c
+### man-concat-6: concat manual page
+concat {a b} {c d}
+>>> a b c d
+### man-concat-7: concat manual page
+concat {a b} {} {c d}
+>>> a b c d
+### man-concat-8: concat manual page
+concat {} {}
+### man-concat-9: concat manual page
+concat {} a
+>>> a
+### man-concat-10: concat manual page
+concat a {}
+>>> a
+### man-concat-11: concat manual page
+concat {} a {}
+>>> a
+### man-concat-12: concat manual page
+concat { } a
+>>> a
+### man-concat-13: concat manual page
+concat {  } a
+>>> a
+### man-concat-14: concat manual page
+concat a { }
+>>> a
+### man-concat-15: concat manual page
+concat a {  }
+>>> a
+### man-concat-16: concat manual page
+concat " a " " b "
+>>> a b
+### man-concat-17: concat manual page
+concat "  a  " "  b  "
+>>> a b
+### man-concat-18: concat manual page
+concat "\na\n" "\nb\n"
+>>> a b
+### man-concat-19: concat manual page
+concat "\ta\t" "\tb\t"
+>>> a b
+### man-concat-20: concat manual page
+concat "\n" "\n"
+### man-concat-21: concat manual page
+concat "\n" a "\n"
+>>> a
+### man-concat-22: concat manual page
+concat "a b" "c d"
+>>> a b c d
+### man-concat-23: concat manual page
+concat "a  b" "c  d"
+>>> a  b c  d
+### man-concat-24: concat manual page
+concat "a\nb" "c\nd"
+>>> a
+>>> b c
+>>> d
+### man-concat-25: concat manual page
+concat a\ b c
+>>> a b c
+### man-concat-26: concat manual page
+concat {a\ b} c
+>>> a\ b c
+### man-concat-27: concat manual page
+concat {a\ } c
+>>> a\  c
+### man-concat-29: concat manual page
+concat {a\\} c
+>>> a\\ c
+### man-concat-30: concat manual page
+concat a\\ c
+>>> a\ c
+### man-concat-31: concat manual page
+concat {\ a} c
+>>> \ a c
+### man-concat-32: concat manual page
+concat {a {b c}} d
+>>> a {b c} d
+### man-concat-33: concat manual page
+concat {a {b c}} {d {e f}}
+>>> a {b c} d {e f}
+### man-concat-34: concat manual page
+concat {{a b}} {{c d}}
+>>> {a b} {c d}
+### man-concat-35: concat manual page
+concat {{a b}} c
+>>> {a b} c
+### man-concat-36: concat manual page
+concat a {{c d}}
+>>> a {c d}
+### man-concat-37: concat manual page
+concat {{}} {{}}
+>>> {} {}
+### man-concat-38: concat manual page
+concat {{}} a
+>>> {} a
+### man-concat-39: concat manual page
+concat {{}} {}
+>>> {}
+### man-concat-40: concat manual page
+concat {} {{}}
+>>> {}
+### man-concat-41: concat manual page
+concat {{} {}} {}
+>>> {} {}
+### man-concat-42: concat manual page
+concat é €
+>>> é €
+### man-concat-43: concat manual page
+concat "é " " €"
+>>> é €
+### man-concat-44: concat manual page
+concat é€ x
+>>> é€ x
+### man-concat-45: concat manual page
+concat {é €} {x y}
+>>> é € x y
+### man-concat-46: concat manual page
+concat [list a b] [list c d]
+>>> a b c d
+### man-concat-47: concat manual page
+concat [list a b] [list]
+>>> a b
+### man-concat-48: concat manual page
+concat [list] [list]
+### man-concat-49: concat manual page
+concat [list] a
+>>> a
+### man-concat-50: concat manual page
+concat [list {}] a
+>>> {} a
+### man-concat-51: concat manual page
+concat [list {}] [list {}]
+>>> {} {}
+### man-concat-52: concat manual page
+concat [list a {}] [list {} b]
+>>> a {} {} b
+### man-concat-53: concat manual page
+concat [list {a b}] [list {c d}]
+>>> {a b} {c d}
+### man-concat-54: concat manual page
+concat [list {a b}] c
+>>> {a b} c
+### man-concat-55: concat manual page
+concat 1 2 3
+>>> 1 2 3
+### man-concat-56: concat manual page
+concat 1.5 2.5
+>>> 1.5 2.5
+### man-concat-57: concat manual page
+concat 0x10 0x20
+>>> 0x10 0x20
+### man-concat-58: concat manual page
+concat 1 {} 2
+>>> 1 2
+### man-concat-59: concat manual page
+concat 1 { } 2
+>>> 1 2
+### man-concat-60: concat manual page
+concat {*}{a b} c
+>>> a b c
+### man-concat-61: concat manual page
+concat {*}{a b} {*}{c d}
+>>> a b c d
+### man-concat-62: concat manual page
+concat {*}{}
+### man-concat-63: concat manual page
+concat {*}{} a
+>>> a
+### man-concat-64: concat manual page
+concat a {*}{}
+>>> a
+### man-concat-65: concat manual page
+concat {*}{{a b} c}
+>>> a b c
+### man-concat-66: concat manual page
+concat {*}{{a b} {c d}}
+>>> a b c d
+### man-concat-67: concat manual page
+concat {a b c} d
+>>> a b c d
+### man-concat-68: concat manual page
+concat {a b c} {d e f}
+>>> a b c d e f
+### man-concat-69: concat manual page
+concat {a b c} {} {d e f}
+>>> a b c d e f
+### man-concat-70: concat manual page
+concat {} {a b c} {} {d e f} {}
+>>> a b c d e f
+### man-concat-71: concat manual page
+concat a b c d e f g h i j k l m n o p
+>>> a b c d e f g h i j k l m n o p
+### man-concat-72: concat manual page
+concat {a b} {c d} {e f} {g h} {i j}
+>>> a b c d e f g h i j
+### man-concat-73: concat manual page
+concat a {b c} {d {e f}} g
+>>> a b c d {e f} g
+### man-concat-74: concat manual page
+concat {$x} {$y}
+>>> $x $y
+### man-concat-75: concat manual page
+concat {[x]} {[y]}
+>>> [x] [y]
+### man-concat-76: concat manual page
+concat {"a} {b"}
+>>> "a b"
+### man-concat-77: concat manual page
+concat {a{} {b}}
+>>> a{} {b}
+### man-concat-78: concat manual page
+concat a\{b c
+>>> a{b c
+### man-concat-79: concat manual page
+concat {a\{b} c
+>>> a\{b c
+### man-concat-80: concat manual page
+concat {a\}b} c
+>>> a\}b c
+### man-concat-81: concat manual page
+concat {\{} {\}}
+>>> \{ \}
+### man-concat-82: concat manual page
+concat \{ \}
+>>> { }
+### man-concat-84: concat manual page
+concat \{\} \{\}
+>>> {} {}
+### man-concat-85: concat manual page
+concat {#a} {#b}
+>>> #a #b
+### man-concat-86: concat manual page
+concat # #
+>>> # #
+### man-concat-87: concat manual page
+concat a # b
+>>> a # b
+### man-concat-88: concat manual page
+concat {a b} # {c d}
+>>> a b # c d
+### man-concat-89: concat manual page
+concat {  a  } {  b  }
+>>> a b
+### man-concat-90: concat manual page
+concat {  a b  } {  c d  }
+>>> a b c d
+### man-concat-91: concat manual page
+concat {a b } { c d}
+>>> a b c d
+### man-concat-92: concat manual page
+concat {a b } " c d"
+>>> a b c d
+### man-concat-93: concat manual page
+concat "a b " " c d"
+>>> a b c d
+### man-concat-94: concat manual page
+concat "a b\n" "\nc d"
+>>> a b c d
+### man-concat-95: concat manual page
+concat "a b\\\n" c
+>>> a b\
+>>>  c
+### man-concat-96: concat manual page
+concat "a b \\\n" c
+>>> a b \
+>>>  c
+### man-concat-97: concat manual page
+concat "a b\\" c
+>>> a b\ c
+### man-concat-98: concat manual page
+concat "a b \\" c
+>>> a b \ c
+### man-concat-99: concat manual page
+concat "\\ " a
+>>> \  a
+### man-concat-100: concat manual page
+concat " \\ " a
+>>> \  a
+### man-concat-101: concat manual page
+concat "\\ a" a
+>>> \ a a
+### man-concat-102: concat manual page
+concat a "\\ "
+>>> a \ 
+### man-concat-103: concat manual page
+concat a " \\ "
+>>> a \ 
+### man-concat-104: concat manual page
+concat a "a\\ "
+>>> a a\ 
+### man-concat-105: concat manual page
+concat a "a\\ " b
+>>> a a\  b
+### man-concat-106: concat manual page
+concat a "a \\ " b
+>>> a a \  b
+### man-concat-107: concat manual page
+concat [concat a b] [concat c d]
+>>> a b c d
+### man-concat-108: concat manual page
+concat [concat a b] c
+>>> a b c
+### man-concat-109: concat manual page
+concat [concat] [concat]
+### man-concat-110: concat manual page
+concat [concat {}] [concat {}]
+### man-concat-111: concat manual page
+concat [concat {} {}] a
+>>> a
+### man-concat-112: concat manual page
+concat [concat {a b}] c
+>>> a b c
+### man-concat-113: concat manual page
+concat [concat [concat a]] b
+>>> a b
+### man-concat-114: concat manual page
+concat [lindex {a b} 0] [lindex {a b} 1]
+>>> a b
+### man-concat-115: concat manual page
+concat [lrange {a b c} 0 0] [lrange {a b c} 1 2]
+>>> a b c
+### man-concat-116: concat manual page
+concat [lrange {a b c} 0 -1] [lrange {a b c} 0 2]
+>>> a b c
+### man-concat-117: concat manual page
+concat [lrange {a b c} 0 -1] [lrange {a b c} 0 -1]
+### man-concat-118: concat manual page
+llength [concat a b c]
+>>> 3
+### man-concat-119: concat manual page
+llength [concat {a b} {c d}]
+>>> 4
+### man-concat-120: concat manual page
+llength [concat {} {}]
+>>> 0
+### man-concat-121: concat manual page
+llength [concat {} a]
+>>> 1
+### man-concat-122: concat manual page
+llength [concat {} {a b}]
+>>> 2
+### man-concat-123: concat manual page
+llength [concat {{a b}} {c d}]
+>>> 3
+### man-concat-124: concat manual page
+llength [concat {{}} {c d}]
+>>> 3
+### man-concat-125: concat manual page
+llength [concat {{}} {}]
+>>> 1
+### man-concat-126: concat manual page
+llength [concat {{} {}} {}]
+>>> 2
+### man-concat-127: concat manual page
+lindex [concat {a b} {c d}] 2
+>>> c
+### man-concat-128: concat manual page
+lindex [concat {{a b}} {c d}] 0
+>>> a b
+### man-concat-129: concat manual page
+lindex [concat {{a b}} {c d}] 0 1
+>>> b
+### man-concat-130: concat manual page
+lindex [concat {{a b}} {c d}] 2
+>>> d
+### man-concat-131: concat manual page
+lindex [concat {a b} {{c d}}] 2
+>>> c d
+### man-concat-132: concat manual page
+lindex [concat {a b} {{c d}}] 2 1
+>>> d
+### man-concat-133: concat manual page
+set l {a b}; concat $l c
+>>> a b c
+### man-concat-134: concat manual page
+set l {a b}; concat $l $l
+>>> a b a b
+### man-concat-135: concat manual page
+set l {a b}; concat $l $l; set l
+>>> a b
+### man-concat-136: concat manual page
+set l {a b}; set m [concat $l c]; list $l $m
+>>> {a b} {a b c}
+### man-concat-137: concat manual page
+set l {a b}; lappend l [concat $l c]
+>>> a b {a b c}
+### man-concat-138: concat manual page
+set l {a b}; set l [concat $l c]
+>>> a b c
+### man-concat-139: concat manual page
+set l {a b}; set l [concat $l c d]
+>>> a b c d
+### man-concat-140: concat manual page
+set l {a b}; set l [concat $l [list c d]]
+>>> a b c d
+### man-concat-141: concat manual page
+set l {a b}; set l [concat $l [list {c d}]]
+>>> a b {c d}
+### man-concat-142: concat manual page
+set l {a b}; set l [concat [list {c d}] $l]
+>>> {c d} a b
+### man-concat-143: concat manual page
+set l {a b}; set l [concat {*}$l c]
+>>> a b c
+### man-concat-144: concat manual page
+set l {a b}; set l [concat {*}$l {*}$l]
+>>> a b a b
+### man-concat-145: concat manual page
+set l {a b}; set l [concat $l {*}$l]
+>>> a b a b

@@ -1,0 +1,553 @@
+### link-read [dgx]: a field of a structure of the program reads its memory
+list $dev(i8) $dev(u16) $dev(f) $dev(b) $dev(s)
+>>> -1 1000 0.5 1 lamp
+### link-whole [dgx]: the whole structure is a structure of its fields, whose text is a dictionary
+set dev
+>>> i8 -1 i16 0 i32 0 u8 0 u16 1000 u32 0 f 0.5 b 1 s lamp
+### link-whole-dict [dgx]: dict commands read it as a dictionary
+list [dict get $dev s] [dict size $dev] [lindex $dev 2]
+>>> lamp 9 i16
+### link-write [dgx]: a write goes to the memory, and the program is told of the field that changed
+set dev(u8) 200
+list $dev(u8) [changes]
+>>> 200 u8
+### link-write-result [dgx]: set gives the value it was given
+list [set dev(u8) 0x10] $dev(u8)
+>>> 0x10 16
+### link-write-same [dgx]: a write that changes no byte is told of nothing
+set dev(u16) 1000
+set dev(i8) -1
+changes
+### link-int8 [dgx]: int8 takes -128 to 127
+set dev(i8) -128
+set a $dev(i8)
+set dev(i8) 127
+list $a $dev(i8)
+>>> -128 127
+### link-int8-over [dgx]: 128 does not fit, and the memory stays as it was
+list [catch {set dev(i8) 128} m] $m $dev(i8) [changes]
+>>> 1 {can't set "dev(i8)": 128 is out of the range of int8, -128 to 127} -1 {}
+### link-int8-under [dgx]: nor does -129
+list [catch {set dev(i8) -129} m] $m $dev(i8)
+>>> 1 {can't set "dev(i8)": -129 is out of the range of int8, -128 to 127} -1
+### link-uint8 [dgx]: uint8 takes 0 to 255
+set dev(u8) 255
+set a $dev(u8)
+set dev(u8) 0
+list $a $dev(u8) [catch {set dev(u8) 256} m] $m [catch {set dev(u8) -1} n] $n
+>>> 255 0 1 {can't set "dev(u8)": 256 is out of the range of uint8, 0 to 255} 1 {can't set "dev(u8)": -1 is out of the range of uint8, 0 to 255}
+### link-int16 [dgx]: int16 takes -32768 to 32767
+set dev(i16) -32768
+set a $dev(i16)
+list $a [catch {set dev(i16) 32768} m] $m $dev(i16)
+>>> -32768 1 {can't set "dev(i16)": 32768 is out of the range of int16, -32768 to 32767} -32768
+### link-uint16 [dgx]: uint16 takes 0 to 65535
+set dev(u16) 65535
+list $dev(u16) [catch {set dev(u16) 65536} m] $m
+>>> 65535 1 {can't set "dev(u16)": 65536 is out of the range of uint16, 0 to 65535}
+### link-int32 [dgx]: int32 takes what an integer of the scripts holds
+set dev(i32) -2147483648
+list $dev(i32) [catch {set dev(i32) 2147483648} m] $m
+>>> -2147483648 1 {can't set "dev(i32)": 2147483648 is out of the range of int32, -2147483648 to 2147483647}
+### link-uint32 [dgx]: uint32 takes 32 bits, read as an integer of 32 bits as a word of the kind uint32 is
+set dev(u32) 4294967295
+set a $dev(u32)
+set dev(u32) 0x80000000
+list $a $dev(u32) [catch {set dev(u32) 4294967296} m] $m
+>>> -1 -2147483648 1 {can't set "dev(u32)": 4294967296 is out of the range of uint32, -2147483648 to 4294967295}
+### link-not-integer [dgx]: a text that is no integer, and a float, are not integers
+list [catch {set dev(u8) abc} m] $m [catch {set dev(i16) 1.5} n] $n
+>>> 1 {can't set "dev(u8)": expected integer but got "abc"} 1 {can't set "dev(i16)": expected integer but got "1.5"}
+### link-float [dgx]: a float, an integer as a float, and the infinities
+set dev(f) 3
+set a $dev(f)
+set dev(f) -Inf
+list $a $dev(f) [set dev(f) 1e39; set dev(f)]
+>>> 3.0 -Inf Inf
+### link-float-nan [dgx]: NaN does not fit a float field
+list [catch {set dev(f) NaN} m] $m $dev(f)
+>>> 1 {can't set "dev(f)": floating point value is Not a Number} 0.5
+### link-float-text [dgx]: nor does a text that is no number
+list [catch {set dev(f) x} m] $m
+>>> 1 {can't set "dev(f)": expected floating-point number but got "x"}
+### link-bool [dgx]: a boolean of any form, read as 0 or 1
+set dev(b) no
+set a $dev(b)
+set dev(b) yes
+set b $dev(b)
+set dev(b) 0
+set dev(b) 2
+list $a $b $dev(b) [changes]
+>>> 0 1 1 {b b b b}
+### link-bool-bad [dgx]: a text that is no boolean
+list [catch {set dev(b) maybe} m] $m
+>>> 1 {can't set "dev(b)": expected boolean value but got "maybe"}
+### link-string [dgx]: a string 8 holds 7 bytes and a NUL
+set dev(s) 1234567
+list $dev(s) [string length $dev(s)] [changes]
+>>> 1234567 7 s
+### link-string-long [dgx]: 8 bytes do not fit
+list [catch {set dev(s) 12345678} m] $m $dev(s)
+>>> 1 {can't set "dev(s)": a text of 8 bytes does not fit string 8, which holds at most 7} lamp
+### link-string-bytes [dgx]: the size counts bytes, not characters
+list [set dev(s) жжж] [catch {set dev(s) жжжж} m] $m $dev(s)
+>>> жжж 1 {can't set "dev(s)": a text of 8 bytes does not fit string 8, which holds at most 7} жжж
+### link-string-empty [dgx]: the empty string
+set dev(s) {}
+list [string length $dev(s)] [changes]
+>>> 0 s
+### link-no-field [dgx]: a field the structure does not have, named when the script runs
+list [catch {set [string cat dev(volum)] 1} m] $m [catch {set [string cat dev(volum)]} n] $n
+>>> 1 {can't set "dev(volum)": no such field in struct} 1 {can't read "dev(volum)": no such field in struct}
+### link-no-field-set [dgx]: a field written as it is is checked at build time
+set dev(volum) 1
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-read [dgx]: in a substitution
+set x 1
+puts $dev(sx)
+!!c 2: bad field "sx" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-expr [dgx]: in an expression
+expr {$::dev(u9) + 1}
+!!c 1: bad field "u9" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-incr [dgx]: incr, and the other commands that take a name
+incr dev(U8)
+!!c 1: bad field "U8" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-var-word [dgx]: a word of the kind var of a command in C
+poke dev(x) 1
+!!c 1: bad field "x" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-global [dgx]: in a procedure, after global names it
+proc p {} {
+    global dev
+    incr dev(x)
+}
+!!c 3: bad field "x" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-global-var-word [dgx]: and a word of the kind var there
+proc p {} {
+    global dev
+    peek dev(y)
+}
+!!c 3: bad field "y" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-local-not-checked [dgx]: a local of the same name is no structure of the program
+proc p {} {set dev(x) 1}
+list [catch p m] $m
+>>> 1 {can't set "dev(x)": no such variable}
+### link-string-nul [dgx]: a text with a NUL in it, which would end it there
+list [catch {set dev(s) "a\0b"} m] $m $dev(s) [changes]
+>>> 1 {can't set "dev(s)": a text with a NUL in it does not fit string 8} lamp {}
+### link-float-wide [dgx]: an integer beyond 32 bits is a float for a float field, not an overflow
+set dev(f) 3000000000
+set a $dev(f)
+set gain 0x100000000
+list $a $gain [set dev(f) -0b100000000000000000000000000000000; set dev(f)]
+>>> 3000000000.0 4294967300.0 -4294967300.0
+### link-no-field-scan [dgx]: scan names a field of a structure of the program too
+scan 1 %d dev(volum)
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-lassign [dgx]: so does lassign
+lassign {1 2} x dev(volum)
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-lset [dgx]: and lset
+lset dev(volum) 0 1
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-dict [dgx]: and the dict commands that take a variable, by a beginning of their names too
+proc p {} {
+    global dev
+    dict lap dev(volum) a 1
+}
+!!c 3: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-dict-set [dgx]: dict set
+dict set dev(volum) a 1
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-upvar [dgx]: upvar of a level known when it is compiled
+upvar 0 dev(volum) x
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-upvar-global [dgx]: #0 in a procedure
+proc p {} {upvar #0 dev(volum) x}
+!!c 1: bad field "volum" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s
+### link-no-field-upvar-caller [dgx]: the variables of a caller are not known when it is compiled
+proc p {} {upvar 1 dev(volum) x; return ok}
+p
+>>> ok
+### link-exists-no-field [dgx]: info exists of a field the structure does not have is 0, as for a structure of the script
+proc p {} {
+    global dev
+    info exists dev(volum)
+}
+list [info exists dev(volum)] [p]
+>>> 0 0
+### link-upvar-field-kept [dgx]: a variable that stands for a field is kept as that field
+upvar 0 dev(u8) w
+observe w
+set dev(u8) 5
+incr w
+set dev(u16) 1
+seen
+>>> 5 6
+### link-upvar-field-kept-proc [dgx]: one of a procedure too
+proc p {} {
+    upvar #0 dev(u8) w
+    observe w
+}
+p
+set dev(u8) 7
+seen
+>>> 7
+### link-incr [dgx]: incr reads and writes the memory
+incr dev(i16) 5
+incr dev(i16)
+list $dev(i16) [changes]
+>>> 6 {i16 i16}
+### link-incr-over [dgx]: an incr that leaves the range leaves the memory as it was
+set dev(u8) 250
+list [catch {incr dev(u8) 6} m] $m $dev(u8)
+>>> 1 {can't set "dev(u8)": 256 is out of the range of uint8, 0 to 255} 250
+### link-append [dgx]: append to a string field
+append dev(s) "!"
+list $dev(s) [changes]
+>>> lamp! s
+### link-append-long [dgx]: an append the field cannot hold
+list [catch {append dev(s) 1234} m] $m $dev(s)
+>>> 1 {can't set "dev(s)": a text of 8 bytes does not fit string 8, which holds at most 7} lamp
+### link-lappend [dgx]: lappend reads the field as a list
+lappend dev(s) x
+set dev(s)
+>>> lamp x
+### link-dict-field [dgx]: dict commands on a field
+set dev(s) {a 1}
+dict set dev(s) b 2
+list $dev(s) [dict get $dev(s) b]
+>>> {a 1 b 2} 2
+### link-dict-whole [dgx]: dict set on the whole structure writes its field
+dict set dev u8 7
+list $dev(u8) [changes]
+>>> 7 u8
+### link-dict-unset [dgx]: dict unset of a field leaves a dictionary without it
+list [catch {dict unset dev f} m] $m $dev(f)
+>>> 1 {can't set "dev": missing field "f"} 0.5
+### link-copy [dgx]: a copy keeps the values of the moment it was read
+set q $dev
+set dev(u8) 9
+list $q(u8) $dev(u8)
+>>> 0 9
+### link-copy-field [dgx]: a field of a copy is a value: any goes, and the memory is not touched
+set q $dev
+set q(u8) 300
+list $q(u8) $dev(u8) [changes]
+>>> 300 0 {}
+### link-assign [dgx]: set to a structure of the same description writes the fields that differ
+set q $dev
+set q(u8) 1
+set q(s) new
+set dev $q
+list $dev(u8) $dev(s) [changes]
+>>> 1 new {u8 s}
+### link-assign-dict [dgx]: or to a dictionary of the same fields, in any order
+set dev {s x b 0 f 1 u32 2 u16 3 u8 4 i32 5 i16 6 i8 7}
+list $dev [changes]
+>>> {i8 7 i16 6 i32 5 u8 4 u16 3 u32 2 f 1.0 b 0 s x} {i8 i16 i32 u8 u16 u32 f b s}
+### link-assign-list-field [dgx]: a field whose value is a list made at run time takes its text
+set y b
+set dev [dict create s [list a $y] b 0 f 1 u32 2 u16 3 u8 4 i32 5 i16 6 i8 7]
+set dev(s)
+>>> a b
+### link-assign-bad [dgx]: a field that does not fit: none is written
+set q $dev
+set q(u8) 1
+set q(i8) 200
+list [catch {set dev $q} m] $m $dev(u8) [changes]
+>>> 1 {can't set "dev(i8)": 200 is out of the range of int8, -128 to 127} 0 {}
+### link-assign-missing [dgx]: a field missing
+list [catch {set dev {i8 1}} m] $m
+>>> 1 {can't set "dev": missing field "i16"}
+### link-assign-extra [dgx]: a key that is no field
+set d $dev
+dict set d volume 3
+list [catch {set dev $d} m] $m
+>>> 1 {can't set "dev": bad field "volume" of dev: must be i8, i16, i32, u8, u16, u32, f, b, or s}
+### link-assign-no-dict [dgx]: a text that is no dictionary
+list [catch {set dev {a b c}} m] $m
+>>> 1 {can't set "dev": missing value to go with key}
+### link-assign-script-struct [dgx]: a structure of the script with the same fields reads as a dictionary
+struct dv {i8 i16 i32 u8 u16 u32 f b s}
+set dev [dv 1 2 3 4 5 6 7 8 9]
+set dev
+>>> i8 1 i16 2 i32 3 u8 4 u16 5 u32 6 f 7.0 b 1 s 9
+### link-assign-number [dgx]: a number is no structure
+list [catch {incr dev} m] $m
+>>> 1 {expected integer but got "i8 -1 i16 0 i32 0 u8 0 u16 1000 u32 0 f 0.5 b 1 s lamp"}
+### link-lappend-whole [dgx]: lappend of a key and its value: the last value of a key counts, as in a dictionary
+lappend dev u8 33
+list $dev(u8) [changes]
+>>> 33 u8
+### link-unset [dgx]: neither the variable nor a field can be unset
+list [catch {unset dev} m] $m [catch {unset dev(u8)} n] $n
+>>> 1 {can't unset "dev": the variable lives in the memory of the program} 1 {can't unset "dev(u8)": struct fields can't be unset}
+### link-unset-nocomplain [dgx]: unset -nocomplain leaves it as it is, as it ignores every error
+unset -nocomplain dev dev(u8)
+list $dev(u16)
+>>> 1000
+### link-exists [dgx]: info exists
+list [info exists dev] [info exists dev(u8)] [info exists [string cat dev(x)]] [info exists knob]
+>>> 1 1 0 1
+### link-globals [dgx]: info globals lists the variables of the program
+lsort [info globals {[dgklt]*}]
+>>> dev gain knob led title
+### link-global [dgx]: a procedure reaches it through global
+proc p {} {
+    global dev
+    incr dev(u8)
+    set dev(u8)
+}
+list [p] [p] $dev(u8)
+>>> 1 2 2
+### link-global-whole [dgx]: and reads it whole
+proc p {} {
+    global dev
+    set dev(i8) 3
+    return $dev
+}
+dict get [p] i8
+>>> 3
+### link-upvar [dgx]: upvar to the variable and to one of its fields
+proc p {} {
+    upvar #0 dev d dev(u16) w
+    incr w
+    list $d(u16) $w
+}
+p
+>>> 1001 1001
+### link-upvar-field-global [dgx]: upvar 0 of a field at the global level
+upvar 0 dev(s) name
+set name hi
+list $dev(s) [changes]
+>>> hi s
+### link-upvar-no-field [dgx]: a field it does not have
+upvar 0 [string cat dev(x)] y
+list [catch {set y 1} m] $m
+>>> 1 {can't set "y": no such field in struct}
+### link-upvar-over [dgx]: a value out of range, through the link
+proc p {} {
+    upvar #0 dev(u8) w
+    set w 999
+}
+list [catch p m] $m
+>>> 1 {can't set "w": 999 is out of the range of uint8, 0 to 255}
+### link-upvar-replace [dgx]: a variable of the program cannot become a link
+set x 1
+list [catch {upvar 0 x dev} m] $m
+>>> 1 {variable "dev" already exists}
+### link-compare [dgx]: comparisons read the variable through a local link
+proc p {} {
+    global knob
+    set n 0
+    while {$knob < 9} {
+        incr knob
+        incr n
+    }
+    list $n $knob
+}
+p
+>>> 4 9
+### link-simple [dgx]: variables of one value: an integer, a float, a boolean, a text
+list $knob $gain $led $title
+>>> 5 0.0 0 hi
+### link-simple-write [dgx]: written as any variable is
+set knob 7
+incr knob
+set gain 1.5
+set led on
+append title !
+list $knob $gain $led $title
+>>> 8 1.5 1 hi!
+### link-simple-range [dgx]: their kinds and sizes hold as a field's do
+list [catch {set knob 2147483648} a] $a [catch {set gain x} b] $b [catch {set led x} c] $c [catch {set title 123456} d] $d
+>>> 1 {can't set "knob": 2147483648 is out of the range of int32, -2147483648 to 2147483647} 1 {can't set "gain": expected floating-point number but got "x"} 1 {can't set "led": expected boolean value but got "x"} 1 {can't set "title": a text of 6 bytes does not fit string 6, which holds at most 5}
+### link-simple-no-field [dgx]: a variable of one value has no fields
+list [catch {set knob(x) 1} m] $m [catch {upvar 0 knob(x) y} n] $n
+>>> 1 {can't set "knob(x)": variable isn't array} 1 {can't access "knob(x)": variable isn't array}
+### link-simple-unset [dgx]: nor is it unset
+list [catch {unset knob} m] $m
+>>> 1 {can't unset "knob": the variable lives in the memory of the program}
+### link-cmd-var [dgx]: a word of the kind var of a command in C
+poke dev(u8) 42
+list [peek dev(u8)] [changes] [poke knob 3] $knob
+>>> 42 u8 3 3
+### link-cmd-var-bad [dgx]: a value out of range, written by a command in C
+list [catch {poke dev(u8) 300} m] $m
+>>> 1 {can't set "dev(u8)": 300 is out of the range of uint8, 0 to 255}
+### link-foreach [dgx]: foreach writes a field each turn
+foreach dev(u8) {1 2 3} {}
+list $dev(u8) [changes]
+>>> 3 {u8 u8 u8}
+### link-scan [dgx]: scan writes a field
+scan "12 13" "%d %d" dev(u8) knob
+list $dev(u8) $knob
+>>> 12 13
+### link-lassign [dgx]: and lassign
+lassign {4 5} dev(i8) dev(u16)
+list $dev(i8) $dev(u16)
+>>> 4 5
+### watch-set [dgx]: a watch is told of each write of a global variable
+set v 1
+observe v
+set v 2
+incr v
+incr v 10
+append v 0
+lappend v
+seen
+>>> 2 3 13 130 130
+### watch-many-values [dgx]: lappend and append of more values than a byte counts in a flag are writes as any
+set n 5
+observe n
+append n {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}
+lappend n 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129
+llength [seen]
+>>> 2
+### watch-many-values-proc [dgx]: through global in a procedure
+set v {}
+observe v
+proc p {} {
+    global v
+    lappend v 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129
+    llength $v
+}
+list [p] [seen]
+>>> 130 -
+### watch-upvar-traced [dgx]: a variable watched does not become a link, as one with traces does not in Tcl
+set a 1
+observe b
+list [catch {upvar 0 a b} m] $m $errorCode [catch {upvar #0 a ::b} m] $m
+>>> 1 {variable "b" has traces: can't use for upvar} {TCL UPVAR TRACED} 1 {variable "::b" has traces: can't use for upvar}
+### watch-unset [dgx]: unset is a write, after which the variable has no value
+set v 1
+observe v
+unset v
+set v 5
+seen
+>>> - 5
+### watch-before [dgx]: a variable with no value yet may be watched
+observe w
+set w 4
+seen
+>>> 4
+### watch-proc [dgx]: writes through global in a procedure, the short way included
+set v 0
+observe v
+proc p {} {
+    global v
+    incr v
+    set v 7
+    incr v
+}
+p
+seen
+>>> 1 7 8
+### watch-upvar [dgx]: and through upvar
+set v 0
+observe v
+proc p {} {
+    upvar #0 v w
+    incr w 2
+}
+p
+upvar 0 v u
+set u 9
+seen
+>>> 2 9
+### watch-commands [dgx]: commands that write a variable by its name
+set v 0
+observe v
+foreach v {1 2} {}
+scan 7 %d v
+lassign {8 9} v
+catch {expr 10} v
+lset v 11
+seen
+>>> 1 2 7 8 10 11
+### watch-dict [dgx]: a dict command that changes the variable is one write, and one that fails none
+set d {a 1}
+observe d
+dict set d b 2
+dict unset d a
+catch {dict incr d b x}
+dict incr d b 3
+list [seen] $d
+>>> {- - -} {b 5}
+### watch-cmd [dgx]: a command in C that writes the variable
+set v 1
+observe v
+poke v 3
+seen
+>>> 3
+### watch-field [dgx]: a field of a structure of the script, written alone and with the whole structure
+struct pt {x y}
+set p [pt 1 2]
+observe p(x)
+set p(x) 5
+set p(y) 6
+set p [pt 7 8]
+incr p(x)
+seen
+>>> 5 7 8
+### watch-whole [dgx]: the whole variable, written by a write of any field
+struct pt {x y}
+set p [pt 1 2]
+observe p
+set p(x) 5
+set p(y) 6
+seen
+>>> - -
+### watch-linked-field [dgx]: a field of a structure of the program, written alone and whole
+observe dev(u8)
+set dev(u8) 3
+set dev(u16) 4
+set q $dev
+set q(u8) 9
+set dev $q
+dict set dev u8 10
+seen
+>>> 3 9 10
+### watch-linked-failed [dgx]: a write that does not fit is no write
+observe dev(u8)
+catch {set dev(u8) 256}
+set dev(u8) 1
+seen
+>>> 1
+### watch-linked-simple [dgx]: a variable of one value of the program
+observe knob
+incr knob
+set knob 1
+seen
+>>> 6 1
+### watch-unobserve [dgx]: a variable let go is watched no more
+set v 0
+observe v
+incr v
+unobserve
+incr v
+seen
+>>> 1
+### watch-local [dgx]: a local variable cannot be kept
+proc p {} {
+    set l 1
+    observe l
+}
+list [catch p m] $m
+>>> 1 {can't keep "l": only a global variable, or a field of one, can be kept}
+### watch-replaced [dgx]: observing another variable lets the first go
+set a 0
+set b 0
+observe a
+observe b
+incr a
+incr b
+seen
+>>> 1
+### watch-after [dgx]: a script of after writes it too
+set v 0
+observe v
+after 10 {incr v}
+after 20
+seen
+>>> 1

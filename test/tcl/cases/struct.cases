@@ -1,0 +1,209 @@
+### struct-declare [dgx]: a declaration gives the empty result
+struct point {x y}
+### struct-declare-result [dgx]: also as a word
+set r [struct point {x y}]
+list $r [point 1 2]
+>>> {} {x 1 y 2}
+### struct-make [dgx]: the command of the struct makes a structure, its text a dictionary
+struct point {x y}
+point 3 4
+>>> x 3 y 4
+### struct-make-fewer [dgx]: fewer words leave the other fields empty
+struct point {x y}
+point 3
+>>> x 3 y {}
+### struct-make-none [dgx]: no words at all
+struct point {x y}
+point
+>>> x {} y {}
+### struct-default [dgx]: a field may have a default value
+struct point {x {y 0}}
+list [point] [point 1] [point 1 2]
+>>> {x {} y 0} {x 1 y 0} {x 1 y 2}
+### struct-default-list [dgx]: a default value that is a list, and one that is empty
+struct s {{a {1 2}} {b {}} c}
+s
+>>> a {1 2} b {} c {}
+### struct-default-number [dgx]: a default value reads as a number
+struct s {{n 0x10}}
+set v [s]
+expr {$v(n) + 1}
+>>> 17
+### struct-many-words [dgx]: more words than fields
+struct point {x {y 0}}
+point 1 2 3
+!!! too many values for struct "point": it has 2 fields, x and y
+### struct-many-words-code [dgx]: its code
+struct point {x}
+list [catch {point 1 2} m o] $m [dict get $o -errorcode]
+>>> 1 {too many values for struct "point": it has 1 field, x} {TCL WRONGARGS}
+### struct-many-words-name [dgx]: the message gives the name of the struct, whatever name the call wrote
+struct point {x}
+::point 1 2
+!!! too many values for struct "point": it has 1 field, x
+### struct-many-words-fields [dgx]: each field is named: {a 0} is two fields, a and 0, where {{a 0}} is a with its default 0
+struct s {a 0}
+struct t {{a 0}}
+list [catch {s 1 2 3} m] $m [catch {t 1 2} m] $m [t]
+>>> 1 {too many values for struct "s": it has 2 fields, a and 0} 1 {too many values for struct "t": it has 1 field, a} {a 0}
+### struct-many-words-three [dgx]: three fields and more
+struct rgb {r g b}
+rgb 1 2 3 4
+!!! too many values for struct "rgb": it has 3 fields, r, g and b
+### struct-expand [dgx]: the words of the command may come from {*}
+struct point {x y}
+point {*}{1 2}
+>>> x 1 y 2
+### struct-expand-many [dgx]: too many of them
+struct point {x y}
+point {*}{1 2 3}
+!!! too many values for struct "point": it has 2 fields, x and y
+### struct-values-kept [dgx]: the values of the fields are kept as given
+struct point {x y}
+point {a b} 0x10
+>>> x {a b} y 0x10
+### struct-hash-first [dgx]: a first field beginning with # is quoted in the text
+struct p {#a b}
+p 1 2
+>>> {#a} 1 b 2
+### struct-field-space [dgx]: a field whose name has a space
+struct p {{{a b} 1}}
+set v [p]
+list $v [set {v(a b)}]
+>>> {{a b} 1} 1
+### struct-name-global [dgx]: a leading :: names the same command
+struct ::pt {x}
+list [pt 1] [::pt 2]
+>>> {x 1} {x 2}
+### struct-redefine [dgx]: a struct declared again is replaced; a value made before keeps its fields
+struct p {x}
+set a [p 1]
+struct p {y z}
+set b [p 2]
+list $a $b $a(x) $b(y) [catch {set a(y)} m] $m
+>>> {x 1} {y 2 z {}} 1 2 1 {can't read "a(y)": no such field in struct}
+### struct-call-before [dgx]: the command is there once the declaration has run
+set p [point 1]
+struct point {x}
+!!! invalid command name "point"
+### struct-in-proc [dgx]: a declaration inside a procedure
+proc mk {} {
+    struct inner {a}
+    inner 5
+}
+mk
+>>> a 5
+### struct-name-subst-call [dgx]: the command by a name known only at run time
+struct point {x}
+set c point
+$c 7
+>>> x 7
+### struct-dynamic [dgx] [no compiler]: struct itself by a name known only at run time
+set c struct
+$c p {x}
+!!! cannot run "struct" by a name known only at run time without the compiler on the chip, DGX_TCL_COMPILER
+### struct-dynamic-compiled [dgx]: with the compiler on the chip, it is compiled when it runs
+set c struct
+$c p {{x 5}}
+set n p
+$n
+>>> x 5
+### struct-no-fields [dgx]: a struct must have a field
+struct p {}
+!!c struct "p" has no fields
+### struct-args [dgx]: struct takes a name and the fields
+struct p
+!!c wrong # args: should be "struct name fields"
+### struct-name-subst [dgx]: the name is a constant word
+set n p
+struct $n {x}
+!!c name of "struct" must have no substitution
+### struct-fields-subst [dgx]: the fields are a constant word
+set f {x}
+struct p $f
+!!c fields of "struct" must be in braces or have no substitution
+### struct-expand-words [dgx]: struct cannot take its words from {*}
+struct {*}{p {x}}
+!!c {*} cannot be used with "struct"
+### struct-core-name [dgx]: a core command is not a struct
+struct set {x}
+!!c "set" is a core command and cannot be redefined
+### struct-namespace [dgx]: no namespaces
+struct ::a::p {x}
+!!c namespaces are not supported
+### struct-duplicate [dgx]: a field given twice
+struct p {x {y 1} {x 2}}
+!!c duplicate field "x" in struct "p"
+### struct-field-no-name [dgx]: a field with no name
+struct p {x {}}
+!!c field with no name
+### struct-field-too-many [dgx]: a field specifier of more than a name and a default value
+struct p {{x 1 2}}
+!!c too many words in field specifier "x 1 2"
+### struct-fields-not-list [dgx]: the fields are a list
+struct p {x "}
+!!c unmatched open quote in list
+### struct-after-proc [dgx]: a procedure of the name
+proc p {} {}
+struct p {x}
+!!c "p" is a procedure and cannot be redefined as a struct
+### struct-before-proc [dgx]: a struct of the name
+struct p {x}
+proc p {} {}
+!!c "p" is a struct and cannot be redefined as a procedure
+### struct-unknown-call [dgx]: a call of a command no file defines is still an error
+struct p {x}
+q 1
+!!c invalid command name "q"
+### struct-in-list [dgx]: a structure returned from a procedure and put in a list is a value
+struct point {x y}
+proc mk {a} { point $a [expr {$a * 2}] }
+set l [list [mk 1] [mk 2]]
+set e [lindex $l 1]
+list $l $e(y)
+>>> {{x 1 y 2} {x 2 y 4}} 4
+### struct-nested [dgx]: a structure in a field of another
+struct point {x y}
+struct line {a b}
+set l [line [point 1 2] [point 3 4]]
+set b $l(b)
+list $l $b(x)
+>>> {a {x 1 y 2} b {x 3 y 4}} 3
+### struct-nested-text [dgx]: structures, lists and dictionaries nested in one another
+struct n {v {next {}}}
+set s [n 1 [list a [n 2 [dict create k [n 3]]] b]]
+set s
+>>> v 1 next {a {v 2 next {k {v 3 next {}}}} b}
+### struct-nested-deep [dgx]: a deep nest, made into text and freed without recursion
+struct n {x}
+set v [n]
+for {set i 0} {$i < 300} {incr i} {set v [n $v]}
+list [string length $v] [string range $v 0 2] [string range $v end-1 end]
+>>> 1204 x\ \{ \}\}
+### struct-string [dgx]: the text of a structure where a string is read
+struct point {x y}
+set p [point 3 4]
+list [string length $p] [string toupper $p] [expr {$p eq "x 3 y 4"}]
+>>> 7 {X 3 Y 4} 1
+### struct-not-number [dgx]: a structure is no number
+struct point {x y}
+set p [point 3 4]
+incr p
+!!! expected integer but got "x 3 y 4"
+### struct-not-boolean [dgx]: and no boolean
+struct point {x y}
+set p [point 1 1]
+if {$p} {set r 1}
+!!! expected boolean value but got "x 1 y 1"
+### struct-append-whole [dgx]: append to a variable that holds a structure makes a string
+struct point {x y}
+set p [point 3 4]
+append p z
+list $p [catch {set p(x)} m] $m
+>>> {x 3 y 4z} 1 {can't read "p(x)": variable isn't array}
+### struct-unset-whole [dgx]: the whole variable can be unset
+struct point {x y}
+set p [point 3 4]
+unset p
+info exists p
+>>> 0

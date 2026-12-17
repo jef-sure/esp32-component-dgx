@@ -1,0 +1,8 @@
+# words named as the macros and the types of the headers of C the files made include, and as the names C keeps for
+# itself, which the functions in C cannot take as names
+prefix mc_
+include <assert.h>
+include <errno.h>
+include <stdarg.h>
+command plain {NULL int} {errno int} {assert any} {offsetof int} {int32_t int} {size_t int} {va_list any} {EOF int}
+command more {_Under int} {__twice int} {dgx_tcl_str_t any} {X bool} {-uint8_t int 0}

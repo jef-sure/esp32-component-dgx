@@ -1,0 +1,268 @@
+### man-after-1: a pause of ms gives the empty result
+after 1
+### man-after-2: a pause of 0
+after 0
+### man-after-3: a negative pause is none
+after -3
+### man-after-4: the time as an expression result
+after [expr {1+1}]
+### man-after-5: the time as a number with a plus sign
+after +2
+### man-after-6: the time in hex
+after 0x2
+### man-after-7: the time with spaces around
+after { 2 }
+### man-after-8: the pause in a procedure
+proc p {} {after 1; return done}
+p
+>>> done
+### man-after-9 [dgx]: the time that is no number
+after abc
+!!! bad argument "abc": must be cancel, idle, info, next, or an integer
+### man-after-10 [dgx]: the time that is a float
+after 1.5
+!!! bad argument "1.5": must be cancel, idle, info, next, or an integer
+### man-after-11 [dgx]: the time that is empty
+after {}
+!!! bad argument "": must be cancel, idle, info, next, or an integer
+### man-after-12: the time that is a word beginning like a subcommand
+after canc
+!!! wrong # args: should be "after cancel id|command"
+### man-after-13 [dgx]: the time as a list is no number
+after {1 2}
+!!! bad argument "1 2": must be cancel, idle, info, next, or an integer
+### man-after-14: after takes the id of a script made
+list [after 100 {set x 1}] [after cancel after#0]
+>>> after#0 {}
+### man-after-15: the ids count up, the first is after#0
+set a [after 100 {set x 1}]
+set b [after 100 {set x 2}]
+set c [after 100 {set x 3}]
+after cancel $a
+after cancel $b
+after cancel $c
+list $a $b $c
+>>> after#0 after#1 after#2
+### man-after-16: the id begins with after#
+set id [after 50 {set x 1}]
+after cancel $id
+string match after#* $id
+>>> 1
+### man-after-17: the script with a list made by list
+set id [after 50 [list set x 1]]
+after cancel $id
+string first after# $id
+>>> 0
+### man-after-18: more than one word gives one script
+set id [after 50 set x 1]
+after cancel $id
+string first after# $id
+>>> 0
+### man-after-19: the time of a script as an expression
+set id [after [expr {40+10}] {set x 1}]
+after cancel $id
+string first after# $id
+>>> 0
+### man-after-20 [dgx]: the time of a script that is no number
+after abc {set x 1}
+!!! bad argument "abc": must be cancel, idle, info, next, or an integer
+### man-after-21 [dgx]: the time of a script that is empty
+after {} {set x 1}
+!!! bad argument "": must be cancel, idle, info, next, or an integer
+### man-after-22 [dgx]: the time of a script that is a float
+after 1.5 {set x 1}
+!!! bad argument "1.5": must be cancel, idle, info, next, or an integer
+### man-after-23: a script with time 0
+set id [after 0 {set x 1}]
+after cancel $id
+string first after# $id
+>>> 0
+### man-after-24: a script with a negative time
+set id [after -5 {set x 1}]
+after cancel $id
+string first after# $id
+>>> 0
+### man-after-25: cancel with an id that is not there
+after cancel after#99
+### man-after-26: cancel with a script that is not there
+after cancel {puts never}
+### man-after-27: cancel with an id twice
+set id [after 50 {set x 1}]
+after cancel $id
+after cancel $id
+### man-after-28: cancel with no word
+after cancel
+!!! wrong # args: should be "after cancel id|command"
+### man-after-29: cancel by a beginning of the name
+after c after#7
+### man-after-30: cancel by a longer beginning
+after cance after#7
+### man-after-31: cancel with several words as a script text
+after cancel puts never
+### man-after-32: the result of cancel is empty
+set id [after 50 {set x 1}]
+after cancel $id
+### man-after-33 [dgx]: no words
+after
+!!c 1: wrong # args: should be "after option ?arg ...?"
+### man-after-34 [dgx]: idle is not in dgx
+after idle {puts idle}
+!!! after idle is not supported
+### man-after-35 [dgx]: info is not in dgx
+after info
+!!! after info is not supported
+### man-after-36: a pause inside catch
+list [catch {after 1; error x} m] $m
+>>> 1 x
+### man-after-37: a pause inside a loop
+set r {}
+for {set i 0} {$i < 3} {incr i} {after 1; lappend r $i}
+set r
+>>> 0 1 2
+### man-after-38: a pause inside foreach
+set r {}
+foreach v {a b} {after 1; lappend r $v}
+set r
+>>> a b
+### man-after-39: a pause inside try with finally
+set r {}
+try {after 1; lappend r body} finally {after 1; lappend r fin}
+set r
+>>> body fin
+### man-after-40: a pause inside a switch
+switch a {a {after 1; format slept}}
+>>> slept
+### man-after-41: a pause between two puts
+puts a
+after 2
+puts b
+---
+a
+b
+### man-after-42: the pause by the variable
+set ms 2
+after $ms
+### man-after-43 [dgx]: a script runs after the top-level script
+after 5 {puts later}
+puts now
+---
+now
+later
+### man-after-44 [dgx]: scripts run by their times
+after 8 {puts c}
+after 3 {puts a}
+after 5 {puts b}
+>>> after#2
+---
+a
+b
+c
+### man-after-45 [dgx]: scripts of the same time run in the order made
+after 3 {puts first}
+after 3 {puts second}
+after 3 {puts third}
+>>> after#2
+---
+first
+second
+third
+### man-after-46 [dgx]: a time of 0 runs after the script ends
+after 0 {puts zero}
+puts main
+---
+main
+zero
+### man-after-47 [dgx]: cancelled by id
+set id [after 5 {puts never}]
+after 3 {puts yes}
+after cancel $id
+---
+yes
+### man-after-48 [dgx]: cancelled by its text
+after 5 {puts never}
+after 5 {puts yes}
+after cancel {puts never}
+---
+yes
+### man-after-49 [dgx]: cancel only one of two same scripts
+after 3 {puts same}
+after 4 {puts same}
+after cancel {puts same}
+---
+same
+### man-after-50 [dgx]: the pause lets scripts of after run
+after 2 {puts tick}
+puts before
+after 6
+puts after
+---
+before
+tick
+after
+### man-after-51 [dgx]: a script of after makes another
+after 2 {puts one; after 2 {puts two}}
+>>> after#0
+---
+one
+two
+### man-after-52 [dgx]: a script runs at the global level, not in the procedure
+proc p {} {set x local; after 2 {puts [info exists x]}}
+p
+>>> after#0
+---
+0
+### man-after-53 [dgx]: a script of after sees a global variable
+set g 7
+after 2 {puts $g}
+>>> after#0
+---
+7
+### man-after-54 [dgx]: a script of after changes a global variable
+set g 1
+after 2 {incr g}
+after 4 {puts $g}
+>>> after#1
+---
+2
+### man-after-55 [dgx]: a list script is one command
+set w "a b"
+after 2 [list puts $w]
+>>> after#0
+---
+a b
+### man-after-56 [dgx]: words are joined into one script
+after 2 puts hello
+>>> after#0
+---
+hello
+### man-after-57 [dgx]: a script of after that cancels another
+set id [after 6 {puts never}]
+after 2 [list after cancel $id]
+after 8 {puts end}
+>>> after#2
+---
+end
+### man-after-58 [dgx]: an error of a script of after is told to the program
+after 2 {error boom}
+puts first
+!!! boom
+---
+first
+### man-after-59 [dgx]: after next is a pause from the last time
+after next 3
+after next 3
+puts steady
+---
+steady
+### man-after-60 [dgx] [no compiler]: a script of after that is made at run time and is no list
+set s {puts $x}
+after 5 $s
+!!! cannot run "puts $x" later: a script made while a script runs must be a list, run as one command
+### man-after-61 [dgx]: a pause in a procedure called by a script of after
+proc slow {} {after 2; puts slow}
+after 1 slow
+after 2 {puts fast}
+>>> after#1
+---
+fast
+slow

@@ -1,0 +1,5 @@
+# Structures alone, no command: a field of each kind, a type written as struct name, headers of both forms
+include <stdint.h>
+include gen_types.h
+struct rec {struct gen_rec} {a int8} {b int16} {c int32} {d uint8} {e uint16} {f uint32} {g float} {h bool} {i string 3}
+struct one gen_one_t {only string 1}

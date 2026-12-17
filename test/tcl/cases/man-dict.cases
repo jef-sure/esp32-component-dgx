@@ -1,0 +1,1148 @@
+### man-dict-2: dict manual page
+dict create a 1
+>>> a 1
+### man-dict-4: dict manual page
+dict create a 1 a 2
+>>> a 2
+### man-dict-6: dict manual page
+dict create a
+!!! wrong # args: should be "dict create ?key value ...?"
+### man-dict-7: dict manual page
+dict create {} 1
+>>> {} 1
+### man-dict-8: dict manual page
+dict create a {}
+>>> a {}
+### man-dict-9: dict manual page
+dict create {} {}
+>>> {} {}
+### man-dict-10: dict manual page
+dict create {a b} {c d}
+>>> {a b} {c d}
+### man-dict-11: dict manual page
+dict create a {b c} d {e f}
+>>> a {b c} d {e f}
+### man-dict-12: dict manual page
+dict create é € x y
+>>> é € x y
+### man-dict-13: dict manual page
+dict create "a b" 1
+>>> {a b} 1
+### man-dict-14: dict manual page
+dict create a "b\nc"
+>>> a {b
+>>> c}
+### man-dict-15: dict manual page
+dict create 1 2 3 4
+>>> 1 2 3 4
+### man-dict-16: dict manual page
+dict create 1.0 2 1 3
+>>> 1.0 2 1 3
+### man-dict-17: dict manual page
+dict create 01 2 1 3
+>>> 01 2 1 3
+### man-dict-18: dict manual page
+dict create a 1 A 2
+>>> a 1 A 2
+### man-dict-19: dict manual page
+dict get {a 1 b 2} a
+>>> 1
+### man-dict-21: dict manual page
+dict get {a 1 b 2} c
+!!! key "c" not known in dictionary
+### man-dict-23: dict manual page
+dict get {a 1 b 2} {}
+!!! key "" not known in dictionary
+### man-dict-24: dict manual page
+dict get {} a
+!!! key "a" not known in dictionary
+### man-dict-25: dict manual page
+dict get {} {}
+!!! key "" not known in dictionary
+### man-dict-27: dict manual page
+dict get {a {b 1 c 2}} a
+>>> b 1 c 2
+### man-dict-28: dict manual page
+dict get {a {b 1 c 2}} a b
+>>> 1
+### man-dict-29: dict manual page
+dict get {a {b 1 c 2}} a c
+>>> 2
+### man-dict-30: dict manual page
+dict get {a {b 1 c 2}} a d
+!!! key "d" not known in dictionary
+### man-dict-31: dict manual page
+dict get {a {b 1 c 2}} b
+!!! key "b" not known in dictionary
+### man-dict-32: dict manual page
+dict get {a {b 1 c 2}} a b c
+!!! missing value to go with key
+### man-dict-33: dict manual page
+dict get {a {b 1 c 2}} a {}
+!!! key "" not known in dictionary
+### man-dict-36: dict manual page
+dict get {a 1 b} b
+!!! missing value to go with key
+### man-dict-37: dict manual page
+dict get a a
+!!! missing value to go with key
+### man-dict-38: dict manual page
+dict get {a} a
+!!! missing value to go with key
+### man-dict-39: dict manual page
+dict get {a b c} a
+!!! missing value to go with key
+### man-dict-40: dict manual page
+dict get {a 1 b 2} a b
+!!! missing value to go with key
+### man-dict-41: dict manual page
+dict get {a 1 b 2} {a b}
+!!! key "a b" not known in dictionary
+### man-dict-42: dict manual page
+dict get {{a b} 1} {a b}
+>>> 1
+### man-dict-43: dict manual page
+dict get {{a b} 1} a
+!!! key "a" not known in dictionary
+### man-dict-44: dict manual page
+dict get {a 1} A
+!!! key "A" not known in dictionary
+### man-dict-45: dict manual page
+dict get {1 a} 1
+>>> a
+### man-dict-46: dict manual page
+dict get {1 a} 01
+!!! key "01" not known in dictionary
+### man-dict-47: dict manual page
+dict get {1 a} 1.0
+!!! key "1.0" not known in dictionary
+### man-dict-48: dict manual page
+dict get {01 a} 1
+!!! key "1" not known in dictionary
+### man-dict-49: dict manual page
+dict get {é 1} é
+>>> 1
+### man-dict-50: dict manual page
+dict get {é 1 € 2} €
+>>> 2
+### man-dict-51: dict manual page
+dict get "a\n1" a
+>>> 1
+### man-dict-52: dict manual page
+dict get "a\n1\nb\n2" b
+>>> 2
+### man-dict-53: dict manual page
+dict get {"a b" 1} {a b}
+>>> 1
+### man-dict-54: dict manual page
+dict get {a\ b 1} {a b}
+>>> 1
+### man-dict-55: dict manual page
+dict get {{a b} 1} {a\ b}
+!!! key "a\ b" not known in dictionary
+### man-dict-56: dict manual page
+dict get {a 1 b 2} a c
+!!! missing value to go with key
+### man-dict-57: dict manual page
+dict get {a 1 b 2} c a
+!!! key "c" not known in dictionary
+### man-dict-58: dict manual page
+dict get [dict create a 1] a
+>>> 1
+### man-dict-59: dict manual page
+dict get [dict create a 1 b 2] b
+>>> 2
+### man-dict-60: dict manual page
+dict get [dict create a [dict create b 1]] a b
+>>> 1
+### man-dict-61: dict manual page
+dict get [dict create a {b 1}] a b
+>>> 1
+### man-dict-62: dict manual page
+dict get [list a 1] a
+>>> 1
+### man-dict-63: dict manual page
+dict get [list a 1 b] a
+!!! missing value to go with key
+### man-dict-64: dict manual page
+dict get [list a 1 b 2] b
+>>> 2
+### man-dict-65: dict manual page
+dict get [list a b c d] c
+>>> d
+### man-dict-66: dict manual page
+dict get [list {a b} c] {a b}
+>>> c
+### man-dict-68: dict manual page
+dict set d a 1; dict set d b 2; set d
+>>> a 1 b 2
+### man-dict-69: dict manual page
+dict set d a 1; dict set d a 2; set d
+>>> a 2
+### man-dict-70: dict manual page
+dict set d a b 1
+>>> a {b 1}
+### man-dict-71: dict manual page
+dict set d a b 1; dict set d a c 2; set d
+>>> a {b 1 c 2}
+### man-dict-72: dict manual page
+dict set d a b 1; dict set d a b 2; set d
+>>> a {b 2}
+### man-dict-73: dict manual page
+dict set d a b c 1
+>>> a {b {c 1}}
+### man-dict-74: dict manual page
+dict set d a b c 1; dict get $d a b c
+>>> 1
+### man-dict-75: dict manual page
+dict set d a b c 1; dict get $d a b
+>>> c 1
+### man-dict-76: dict manual page
+dict set d a b c 1; dict get $d a
+>>> b {c 1}
+### man-dict-77: dict manual page
+dict set d a 1; dict set d a b 2
+!!! missing value to go with key
+### man-dict-78: dict manual page
+dict set d a {1 2}; dict set d a b 2
+>>> a {1 2 b 2}
+### man-dict-79: dict manual page
+dict set d a {1 2 3}; dict set d a b 2
+!!! missing value to go with key
+### man-dict-80: dict manual page
+dict set d a {1 2}; set d
+>>> a {1 2}
+### man-dict-81: dict manual page
+dict set d a {}; set d
+>>> a {}
+### man-dict-82: dict manual page
+dict set d {} 1; set d
+>>> {} 1
+### man-dict-83: dict manual page
+dict set d {} {}; set d
+>>> {} {}
+### man-dict-84: dict manual page
+dict set d a {} ; dict set d a b 1; set d
+>>> a {b 1}
+### man-dict-85: dict manual page
+dict set d a b {}; set d
+>>> a {b {}}
+### man-dict-86: dict manual page
+dict set d a b {}; dict set d a b c 1; set d
+>>> a {b {c 1}}
+### man-dict-89: dict manual page
+dict set
+!!! wrong # args: should be "dict set dictVarName key ?key ...? value"
+### man-dict-91: dict manual page
+set d {a 1}; dict set d b 2; set d
+>>> a 1 b 2
+### man-dict-92: dict manual page
+set d {a 1}; dict set d a 2; set d
+>>> a 2
+### man-dict-93: dict manual page
+set d {a 1}; dict set d a; set d
+!!! wrong # args: should be "dict set dictVarName key ?key ...? value"
+### man-dict-94: dict manual page
+set d {a 1 b 2}; dict set d b 3; set d
+>>> a 1 b 3
+### man-dict-95: dict manual page
+set d {a 1 b 2}; dict set d c 3; set d
+>>> a 1 b 2 c 3
+### man-dict-96: dict manual page
+set d {a 1 a 2}; dict set d a 3; set d
+>>> a 3
+### man-dict-97: dict manual page
+set d {a 1 b}; dict set d c 3
+!!! missing value to go with key
+### man-dict-98: dict manual page
+set d {a}; dict set d c 3
+!!! missing value to go with key
+### man-dict-99: dict manual page
+set d a; dict set d c 3
+!!! missing value to go with key
+### man-dict-100: dict manual page
+set d {a {b 1}}; dict set d a b 2; set d
+>>> a {b 2}
+### man-dict-101: dict manual page
+set d {a {b 1}}; dict set d a c 2; set d
+>>> a {b 1 c 2}
+### man-dict-102: dict manual page
+set d {a {b 1}}; dict set d a {c 2}; set d
+>>> a {c 2}
+### man-dict-103: dict manual page
+set d {a {b 1}}; dict set d b c 2; set d
+>>> a {b 1} b {c 2}
+### man-dict-104: dict manual page
+set d {a {b 1}}; dict set d a b c 2
+!!! missing value to go with key
+### man-dict-105: dict manual page
+set d {a {b 1}}; dict set d a b c 2; set d
+!!! missing value to go with key
+### man-dict-106: dict manual page
+set d {a {b {c 1}}}; dict set d a b c 2; set d
+>>> a {b {c 2}}
+### man-dict-107: dict manual page
+set d {a {b {c 1}}}; dict set d a b d 2; set d
+>>> a {b {c 1 d 2}}
+### man-dict-108: dict manual page
+set d {a {b {c 1}}}; dict set d a d 2; set d
+>>> a {b {c 1} d 2}
+### man-dict-109: dict manual page
+set d {a {b {c 1}}}; dict set d d 2; set d
+>>> a {b {c 1}} d 2
+### man-dict-110: dict manual page
+set d {a {b {c 1}}}; dict set d a b 2; set d
+>>> a {b 2}
+### man-dict-111: dict manual page
+set d {a {b {c 1}}}; dict set d a 2; set d
+>>> a 2
+### man-dict-112: dict manual page
+set d {a {b {c 1}}}; dict set d a b c d 2
+!!! missing value to go with key
+### man-dict-113: dict manual page
+set d {a b c}; dict set d a b
+!!! missing value to go with key
+### man-dict-114: dict manual page
+set d "a\n1"; dict set d a 2; set d
+>>> a 2
+### man-dict-115: dict manual page
+set d "a\n1"; dict set d b 2; set d
+>>> a 1 b 2
+### man-dict-116: dict manual page
+set d {  a  1  }; dict set d b 2; set d
+>>> a 1 b 2
+### man-dict-117: dict manual page
+set d {  a  1  }; dict set d a 2; set d
+>>> a 2
+### man-dict-118: dict manual page
+set d {a 1}; set e $d; dict set d a 2; list $d $e
+>>> {a 2} {a 1}
+### man-dict-119: dict manual page
+set d {a 1}; set e $d; dict set e a 2; list $d $e
+>>> {a 1} {a 2}
+### man-dict-120: dict manual page
+set d {a 1}; dict set d a [dict get $d a]; set d
+>>> a 1
+### man-dict-121: dict manual page
+set d {a 1}; dict set d b $d; set d
+>>> a 1 b {a 1}
+### man-dict-122: dict manual page
+set d {a 1}; dict set d b $d; dict get $d b a
+>>> 1
+### man-dict-123: dict manual page
+set d {a 1}; dict set d a $d; dict get $d a a
+>>> 1
+### man-dict-124: dict manual page
+proc p {} {dict set d a 1; set d}; p
+>>> a 1
+### man-dict-125: dict manual page
+proc p {} {global d; dict set d a 1; set d}; set d {b 2}; p
+>>> b 2 a 1
+### man-dict-126: dict manual page
+proc p {d} {dict set d a 1; set d}; p {b 2}
+>>> b 2 a 1
+### man-dict-127: dict manual page
+proc p {d} {dict set d a 1; set d}; set e {b 2}; list [p $e] $e
+>>> {b 2 a 1} {b 2}
+### man-dict-129: dict manual page
+dict set d a 1 b
+>>> a {1 b}
+### man-dict-130: dict manual page
+dict set 1 a 1
+>>> a 1
+### man-dict-131: dict manual page
+dict unset d a
+### man-dict-133: dict manual page
+dict unset
+!!! wrong # args: should be "dict unset dictVarName key ?key ...?"
+### man-dict-134: dict manual page
+set d {a 1 b 2}; dict unset d a; set d
+>>> b 2
+### man-dict-135: dict manual page
+set d {a 1 b 2}; dict unset d b; set d
+>>> a 1
+### man-dict-136: dict manual page
+set d {a 1 b 2}; dict unset d c; set d
+>>> a 1 b 2
+### man-dict-137: dict manual page
+set d {a 1 b 2}; dict unset d a; dict unset d b; set d
+### man-dict-138: dict manual page
+set d {a 1 b 2}; dict unset d a b
+!!! missing value to go with key
+### man-dict-139: dict manual page
+set d {a 1 b 2}; dict unset d a; dict unset d a; set d
+>>> b 2
+### man-dict-140: dict manual page
+set d {a 1 a 2}; dict unset d a; set d
+### man-dict-141: dict manual page
+set d {a 1}; dict unset d a; set d
+### man-dict-142: dict manual page
+set d {a 1}; dict unset d a; llength $d
+>>> 0
+### man-dict-143: dict manual page
+set d {}; dict unset d a; set d
+### man-dict-144: dict manual page
+set d {}; dict unset d {}; set d
+### man-dict-145: dict manual page
+set d {{} 1}; dict unset d {}; set d
+### man-dict-146: dict manual page
+set d {a {b 1 c 2}}; dict unset d a b; set d
+>>> a {c 2}
+### man-dict-147: dict manual page
+set d {a {b 1 c 2}}; dict unset d a c; set d
+>>> a {b 1}
+### man-dict-148: dict manual page
+set d {a {b 1 c 2}}; dict unset d a d; set d
+>>> a {b 1 c 2}
+### man-dict-149: dict manual page
+set d {a {b 1 c 2}}; dict unset d b c; set d
+!!! key "b" not known in dictionary
+### man-dict-150: dict manual page
+set d {a {b 1 c 2}}; dict unset d a b c
+!!! missing value to go with key
+### man-dict-151: dict manual page
+set d {a {b 1 c 2}}; dict unset d a b c; set d
+!!! missing value to go with key
+### man-dict-152: dict manual page
+set d {a {b 1 c 2}}; dict unset d a b; dict unset d a c; set d
+>>> a {}
+### man-dict-153: dict manual page
+set d {a {b 1 c 2}}; dict unset d a; set d
+### man-dict-154: dict manual page
+set d {a {b {c 1}}}; dict unset d a b c; set d
+>>> a {b {}}
+### man-dict-155: dict manual page
+set d {a {b {c 1}}}; dict unset d a b d; set d
+>>> a {b {c 1}}
+### man-dict-156: dict manual page
+set d {a {b {c 1}}}; dict unset d a c d; set d
+!!! key "c" not known in dictionary
+### man-dict-157: dict manual page
+set d {a {b {c 1}}}; dict unset d b c d; set d
+!!! key "b" not known in dictionary
+### man-dict-158: dict manual page
+set d {a {b {c 1}}}; dict unset d a b; set d
+>>> a {}
+### man-dict-159: dict manual page
+set d {a {b 1}}; dict unset d a b b
+!!! missing value to go with key
+### man-dict-160: dict manual page
+set d {a {b 1}}; dict unset d a b b; set d
+!!! missing value to go with key
+### man-dict-161: dict manual page
+set d {a 1 b}; dict unset d a
+!!! missing value to go with key
+### man-dict-162: dict manual page
+set d {a 1 b}; dict unset d c
+!!! missing value to go with key
+### man-dict-163: dict manual page
+set d a; dict unset d a
+!!! missing value to go with key
+### man-dict-164: dict manual page
+set d {a}; dict unset d a
+!!! missing value to go with key
+### man-dict-165: dict manual page
+set d {a 1}; set e $d; dict unset d a; list $d $e
+>>> {} {a 1}
+### man-dict-166: dict manual page
+set d {a 1}; set e $d; dict unset e a; list $d $e
+>>> {a 1} {}
+### man-dict-167: dict manual page
+unset -nocomplain d; dict unset d a
+### man-dict-168: dict manual page
+unset -nocomplain d; dict unset d a; info exists d
+>>> 1
+### man-dict-169: dict manual page
+unset -nocomplain d; dict unset d a b; info exists d
+!!! key "a" not known in dictionary
+### man-dict-170: dict manual page
+proc p {} {dict unset d a}; p
+### man-dict-171: dict manual page
+proc p {} {set d {a 1}; dict unset d a; set d}; p
+### man-dict-172: dict manual page
+proc p {d} {dict unset d a; set d}; p {a 1 b 2}
+>>> b 2
+### man-dict-173: dict manual page
+proc p {d} {dict unset d a; set d}; set e {a 1 b 2}; list [p $e] $e
+>>> {b 2} {a 1 b 2}
+### man-dict-174: dict manual page
+dict exists {a 1 b 2} a
+>>> 1
+### man-dict-175: dict manual page
+dict exists {a 1 b 2} b
+>>> 1
+### man-dict-176: dict manual page
+dict exists {a 1 b 2} c
+>>> 0
+### man-dict-177: dict manual page
+dict exists {a 1 b 2} {}
+>>> 0
+### man-dict-178: dict manual page
+dict exists {a 1 b 2} A
+>>> 0
+### man-dict-179: dict manual page
+dict exists {} a
+>>> 0
+### man-dict-180: dict manual page
+dict exists {} {}
+>>> 0
+### man-dict-181: dict manual page
+dict exists {{} 1} {}
+>>> 1
+### man-dict-182: dict manual page
+dict exists {a 1 b 2}
+!!! wrong # args: should be "dict exists dictionary key ?key ...?"
+### man-dict-183: dict manual page
+dict exists
+!!! wrong # args: should be "dict exists dictionary key ?key ...?"
+### man-dict-184: dict manual page
+dict exists {a 1 b 2} a b
+>>> 0
+### man-dict-185: dict manual page
+dict exists {a {b 1}} a
+>>> 1
+### man-dict-186: dict manual page
+dict exists {a {b 1}} a b
+>>> 1
+### man-dict-187: dict manual page
+dict exists {a {b 1}} a c
+>>> 0
+### man-dict-188: dict manual page
+dict exists {a {b 1}} b
+>>> 0
+### man-dict-189: dict manual page
+dict exists {a {b 1}} b c
+>>> 0
+### man-dict-190: dict manual page
+dict exists {a {b 1}} a b c
+>>> 0
+### man-dict-191: dict manual page
+dict exists {a {b {c 1}}} a b c
+>>> 1
+### man-dict-192: dict manual page
+dict exists {a {b {c 1}}} a b d
+>>> 0
+### man-dict-193: dict manual page
+dict exists {a {b {c 1}}} a b
+>>> 1
+### man-dict-194: dict manual page
+dict exists {a {b {c 1}}} a
+>>> 1
+### man-dict-195: dict manual page
+dict exists {a {b {c 1}}} a c
+>>> 0
+### man-dict-196: dict manual page
+dict exists {a {b {c 1}}} a b c d
+>>> 0
+### man-dict-197: dict manual page
+dict exists {a b c} a
+>>> 0
+### man-dict-198: dict manual page
+dict exists {a b c} d
+>>> 0
+### man-dict-200: dict manual page
+dict exists a a
+>>> 0
+### man-dict-201: dict manual page
+dict exists 1 a
+>>> 0
+### man-dict-202: dict manual page
+dict exists 1 1
+>>> 0
+### man-dict-203: dict manual page
+dict exists {1 a} 1
+>>> 1
+### man-dict-204: dict manual page
+dict exists {1 a} 01
+>>> 0
+### man-dict-205: dict manual page
+dict exists {1 a} 1.0
+>>> 0
+### man-dict-206: dict manual page
+dict exists {é 1} é
+>>> 1
+### man-dict-207: dict manual page
+dict exists {é 1} €
+>>> 0
+### man-dict-208: dict manual page
+dict exists "a\n1" a
+>>> 1
+### man-dict-209: dict manual page
+dict exists {"a b" 1} {a b}
+>>> 1
+### man-dict-210: dict manual page
+dict exists {a\ b 1} {a b}
+>>> 1
+### man-dict-211: dict manual page
+dict exists {a 1 a 2} a
+>>> 1
+### man-dict-212: dict manual page
+dict exists {a 1 a 2} b
+>>> 0
+### man-dict-213: dict manual page
+dict exists {a 1 b} b
+>>> 0
+### man-dict-214: dict manual page
+dict exists {a 1 b} a
+>>> 0
+### man-dict-215: dict manual page
+dict exists [dict create a 1] a
+>>> 1
+### man-dict-216: dict manual page
+dict exists [dict create a 1] b
+>>> 0
+### man-dict-217: dict manual page
+dict exists [dict create a [dict create b 1]] a b
+>>> 1
+### man-dict-218: dict manual page
+dict exists [dict create a {b 1}] a b
+>>> 1
+### man-dict-219: dict manual page
+dict exists [dict create a {b 1}] a c
+>>> 0
+### man-dict-220: dict manual page
+dict exists [list a 1] a
+>>> 1
+### man-dict-221: dict manual page
+dict exists [list a 1 b] a
+>>> 0
+### man-dict-222: dict manual page
+dict exists [list a 1 b] b
+>>> 0
+### man-dict-223: dict manual page
+dict exists [list a b c] a
+>>> 0
+### man-dict-224: dict manual page
+set d {a 1}; dict exists $d a
+>>> 1
+### man-dict-225: dict manual page
+set d {a 1}; dict exists $d b
+>>> 0
+### man-dict-226: dict manual page
+set d {a 1}; dict exists $d a; set d
+>>> a 1
+### man-dict-227: dict manual page
+unset -nocomplain d; dict exists $d a
+!!! can't read "d": no such variable
+### man-dict-228: dict manual page
+set d {a 1}; unset d; dict exists $d a
+!!! can't read "d": no such variable
+### man-dict-229: dict manual page
+dict size {}
+>>> 0
+### man-dict-230: dict manual page
+dict size {a 1}
+>>> 1
+### man-dict-231: dict manual page
+dict size {a 1 b 2}
+>>> 2
+### man-dict-232: dict manual page
+dict size {a 1 a 2}
+>>> 1
+### man-dict-233: dict manual page
+dict size {a 1 b}
+!!! missing value to go with key
+### man-dict-235: dict manual page
+dict size {a b c}
+!!! missing value to go with key
+### man-dict-236: dict manual page
+dict size a
+!!! missing value to go with key
+### man-dict-237: dict manual page
+dict size 1
+!!! missing value to go with key
+### man-dict-238: dict manual page
+dict size {1 a 01 b}
+>>> 2
+### man-dict-239: dict manual page
+dict size {1 a 1.0 b}
+>>> 2
+### man-dict-240: dict manual page
+dict size {{} 1}
+>>> 1
+### man-dict-241: dict manual page
+dict size {{} {}}
+>>> 1
+### man-dict-242: dict manual page
+dict size {a {b 1 c 2}}
+>>> 1
+### man-dict-243: dict manual page
+dict size {a {b 1 c 2} d {e 3}}
+>>> 2
+### man-dict-244: dict manual page
+dict size {é 1 € 2}
+>>> 2
+### man-dict-245: dict manual page
+dict size "a\n1\nb\n2"
+>>> 2
+### man-dict-246: dict manual page
+dict size {  a  1  b  2  }
+>>> 2
+### man-dict-247: dict manual page
+dict size
+!!! wrong # args: should be "dict size dictionary"
+### man-dict-248: dict manual page
+dict size {} {}
+!!! wrong # args: should be "dict size dictionary"
+### man-dict-249: dict manual page
+dict size {a 1} a
+!!! wrong # args: should be "dict size dictionary"
+### man-dict-250: dict manual page
+dict size [dict create]
+>>> 0
+### man-dict-251: dict manual page
+dict size [dict create a 1]
+>>> 1
+### man-dict-252: dict manual page
+dict size [dict create a 1 a 2]
+>>> 1
+### man-dict-253: dict manual page
+dict size [dict create a 1 b 2 c 3]
+>>> 3
+### man-dict-254: dict manual page
+dict size [list a 1 b 2]
+>>> 2
+### man-dict-255: dict manual page
+dict size [list a 1 b]
+!!! missing value to go with key
+### man-dict-256: dict manual page
+dict size [list {a b} 1]
+>>> 1
+### man-dict-257: dict manual page
+dict size [list]
+>>> 0
+### man-dict-258: dict manual page
+dict size [list {}]
+!!! missing value to go with key
+### man-dict-259: dict manual page
+dict size [list {} {}]
+>>> 1
+### man-dict-260: dict manual page
+set d {a 1 b 2}; dict size $d
+>>> 2
+### man-dict-261: dict manual page
+set d {a 1 b 2}; dict unset d a; dict size $d
+>>> 1
+### man-dict-262: dict manual page
+set d {a 1 b 2}; dict set d c 3; dict size $d
+>>> 3
+### man-dict-263: dict manual page
+set d {a 1 b 2}; dict set d a 3; dict size $d
+>>> 2
+### man-dict-264: dict manual page
+set d {}; for {set i 0} {$i < 10} {incr i} {dict set d $i $i}; dict size $d
+>>> 10
+### man-dict-265: dict manual page
+set d {}; for {set i 0} {$i < 10} {incr i} {dict set d [expr {$i % 3}] $i}; dict size $d
+>>> 3
+### man-dict-266: dict manual page
+set d {}; for {set i 0} {$i < 10} {incr i} {dict set d [expr {$i % 3}] $i}; set d
+>>> 0 9 1 7 2 8
+### man-dict-268: dict manual page
+dict keys {a 1 b 2}
+>>> a b
+### man-dict-269: dict manual page
+dict keys {a 1 b 2} a
+>>> a
+### man-dict-270: dict manual page
+dict keys {a 1 b 2} b
+>>> b
+### man-dict-271: dict manual page
+dict keys {a 1 b 2} c
+### man-dict-272: dict manual page
+dict keys {a 1 b 2} *
+>>> a b
+### man-dict-273: dict manual page
+dict keys {a 1 b 2} ?
+>>> a b
+### man-dict-274: dict manual page
+dict keys {a 1 b 2} {}
+### man-dict-275: dict manual page
+dict keys {a 1 b 2} a*
+>>> a
+### man-dict-276: dict manual page
+dict keys {ab 1 ac 2 b 3} a*
+>>> ab ac
+### man-dict-277: dict manual page
+dict keys {ab 1 ac 2 b 3} *b
+>>> ab b
+### man-dict-278: dict manual page
+dict keys {ab 1 ac 2 b 3} *c
+>>> ac
+### man-dict-279: dict manual page
+dict keys {ab 1 ac 2 b 3} a?
+>>> ab ac
+### man-dict-280: dict manual page
+dict keys {ab 1 ac 2 b 3} {a[bc]}
+>>> ab ac
+### man-dict-281: dict manual page
+dict keys {ab 1 ac 2 b 3} {a[^b]}
+>>> ab
+### man-dict-282: dict manual page
+dict keys {ab 1 ac 2 b 3} {[a-b]*}
+>>> ab ac b
+### man-dict-283: dict manual page
+dict keys {ab 1 ac 2 b 3} {A*}
+### man-dict-284: dict manual page
+dict keys {a* 1 b 2} {a\*}
+>>> a*
+### man-dict-285: dict manual page
+dict keys {a* 1 b 2} a*
+>>> a*
+### man-dict-286: dict manual page
+dict keys {a* 1 ab 2} {a\*}
+>>> a*
+### man-dict-287: dict manual page
+dict keys {a 1 a 2}
+>>> a
+### man-dict-288: dict manual page
+dict keys {a 1 b 2 a 3}
+>>> a b
+### man-dict-289: dict manual page
+dict keys {a 1 b}
+!!! missing value to go with key
+### man-dict-290: dict manual page
+dict keys {1 a 2 b}
+>>> 1 2
+### man-dict-291: dict manual page
+dict keys {1 a 2 b} 1
+>>> 1
+### man-dict-292: dict manual page
+dict keys {1 a 2 b} 1*
+>>> 1
+### man-dict-293: dict manual page
+dict keys {10 a 20 b} 1*
+>>> 10
+### man-dict-294: dict manual page
+dict keys {10 a 20 b} *0
+>>> 10 20
+### man-dict-295: dict manual page
+dict keys {10 a 20 b} ??
+>>> 10 20
+### man-dict-296: dict manual page
+dict keys {10 a 20 b} ?
+### man-dict-297: dict manual page
+dict keys {é 1 € 2}
+>>> é €
+### man-dict-298: dict manual page
+dict keys {é 1 € 2} é
+>>> é
+### man-dict-299: dict manual page
+dict keys {é 1 € 2} ?
+>>> é €
+### man-dict-300: dict manual page
+dict keys {é 1 € 2} ??
+### man-dict-301: dict manual page
+dict keys {é 1 € 2} *
+>>> é €
+### man-dict-302: dict manual page
+dict keys {é 1 € 2} {[é-€]}
+>>> é €
+### man-dict-303: dict manual page
+dict keys {"a b" 1 c 2}
+>>> {a b} c
+### man-dict-304: dict manual page
+dict keys {"a b" 1 c 2} a*
+>>> {a b}
+### man-dict-305: dict manual page
+dict keys {"a b" 1 c 2} {a b}
+>>> {a b}
+### man-dict-306: dict manual page
+dict keys {a\ b 1 c 2}
+>>> {a b} c
+### man-dict-307: dict manual page
+dict keys {{a b} 1 c 2}
+>>> {a b} c
+### man-dict-308: dict manual page
+dict keys {{a b} 1 c 2} {a b}
+>>> {a b}
+### man-dict-309: dict manual page
+dict keys {{a b} 1 c 2} {a\ b}
+>>> {a b}
+### man-dict-310: dict manual page
+dict keys {a {b 1 c 2}}
+>>> a
+### man-dict-311: dict manual page
+dict keys {a {b 1 c 2} d {e 3}}
+>>> a d
+### man-dict-312: dict manual page
+dict keys {{} 1 a 2}
+>>> {} a
+### man-dict-313: dict manual page
+dict keys {{} 1 a 2} {}
+>>> {}
+### man-dict-314: dict manual page
+dict keys {{} 1 a 2} *
+>>> {} a
+### man-dict-315: dict manual page
+dict keys {{} 1 a 2} ?
+>>> a
+### man-dict-316: dict manual page
+dict keys {{} 1 a 2} ?*
+>>> a
+### man-dict-317: dict manual page
+dict keys
+!!! wrong # args: should be "dict keys dictionary ?pattern?"
+### man-dict-319: dict manual page
+dict keys a
+!!! missing value to go with key
+### man-dict-320: dict manual page
+dict keys {a}
+!!! missing value to go with key
+### man-dict-321: dict manual page
+dict keys {a b c}
+!!! missing value to go with key
+### man-dict-322: dict manual page
+dict keys 1
+!!! missing value to go with key
+### man-dict-323: dict manual page
+dict keys [dict create]
+### man-dict-324: dict manual page
+dict keys [dict create a 1 b 2]
+>>> a b
+### man-dict-325: dict manual page
+dict keys [dict create a 1 b 2] a*
+>>> a
+### man-dict-326: dict manual page
+dict keys [dict create a 1 b 2 a 3]
+>>> a b
+### man-dict-327: dict manual page
+dict keys [list a 1 b 2]
+>>> a b
+### man-dict-328: dict manual page
+dict keys [list a 1 b]
+!!! missing value to go with key
+### man-dict-329: dict manual page
+set d {a 1 b 2}; dict keys $d
+>>> a b
+### man-dict-330: dict manual page
+set d {a 1 b 2}; dict keys $d a*
+>>> a
+### man-dict-331: dict manual page
+set d {a 1 b 2}; dict unset d a; dict keys $d
+>>> b
+### man-dict-332: dict manual page
+set d {a 1 b 2}; dict set d c 3; dict keys $d
+>>> a b c
+### man-dict-333: dict manual page
+set d {a 1 b 2}; dict set d a 3; dict keys $d
+>>> a b
+### man-dict-334: dict manual page
+set d {b 1 a 2}; dict keys $d
+>>> b a
+### man-dict-335: dict manual page
+set d {b 1 a 2}; lsort [dict keys $d]
+>>> a b
+### man-dict-336: dict manual page
+set d {b 1 a 2}; llength [dict keys $d]
+>>> 2
+### man-dict-337: dict manual page
+set d {b 1 a 2}; lindex [dict keys $d] 0
+>>> b
+### man-dict-338: dict manual page
+set d {b 1 a 2}; lindex [dict keys $d] end
+>>> a
+### man-dict-339: dict manual page
+set d {b 1 a 2}; foreach k [dict keys $d] {puts $k}
+---
+b
+a
+### man-dict-340: dict manual page
+set d {b 1 a 2}; foreach k [lsort [dict keys $d]] {puts "$k=[dict get $d $k]"}
+---
+a=2
+b=1
+### man-dict-341: dict manual page
+dict values {}
+### man-dict-342: dict manual page
+dict values {a 1 b 2}
+>>> 1 2
+### man-dict-343: dict manual page
+dict values {a 1 b 2} 1
+>>> 1
+### man-dict-344: dict manual page
+dict values {a 1 b 2} 2
+>>> 2
+### man-dict-345: dict manual page
+dict values {a 1 b 2} 3
+### man-dict-346: dict manual page
+dict values {a 1 b 2} *
+>>> 1 2
+### man-dict-347: dict manual page
+dict values {a 1 b 2} ?
+>>> 1 2
+### man-dict-348: dict manual page
+dict values {a 1 b 2} {}
+### man-dict-349: dict manual page
+dict values {a x b y} x*
+>>> x
+### man-dict-350: dict manual page
+dict values {a xa b xb c y} x*
+>>> xa xb
+### man-dict-351: dict manual page
+dict values {a xa b xb c y} *a
+>>> xa
+### man-dict-352: dict manual page
+dict values {a xa b xb c y} x?
+>>> xa xb
+### man-dict-353: dict manual page
+dict values {a xa b xb c y} {x[ab]}
+>>> xa xb
+### man-dict-354: dict manual page
+dict values {a xa b xb c y} {[^x]*}
+>>> xa xb
+### man-dict-355: dict manual page
+dict values {a xa b xb c y} X*
+### man-dict-356: dict manual page
+dict values {a x* b xb} {x\*}
+>>> x*
+### man-dict-357: dict manual page
+dict values {a x* b xb} x*
+>>> x* xb
+### man-dict-358: dict manual page
+dict values {a 1 a 2}
+>>> 2
+### man-dict-359: dict manual page
+dict values {a 1 b 2 a 3}
+>>> 3 2
+### man-dict-360: dict manual page
+dict values {a 1 b}
+!!! missing value to go with key
+### man-dict-361: dict manual page
+dict values {1 a 2 b}
+>>> a b
+### man-dict-362: dict manual page
+dict values {1 10 2 20} 1*
+>>> 10
+### man-dict-363: dict manual page
+dict values {1 10 2 20} ?
+### man-dict-364: dict manual page
+dict values {1 10 2 20} ??
+>>> 10 20
+### man-dict-365: dict manual page
+dict values {1 10 2 20} *0
+>>> 10 20
+### man-dict-366: dict manual page
+dict values {a é b €}
+>>> é €
+### man-dict-367: dict manual page
+dict values {a é b €} é
+>>> é
+### man-dict-368: dict manual page
+dict values {a é b €} ?
+>>> é €
+### man-dict-369: dict manual page
+dict values {a é b €} *
+>>> é €
+### man-dict-370: dict manual page
+dict values {a é b €} {[é-€]}
+>>> é €
+### man-dict-371: dict manual page
+dict values {a "b c" d e}
+>>> {b c} e
+### man-dict-372: dict manual page
+dict values {a "b c" d e} b*
+>>> {b c}
+### man-dict-373: dict manual page
+dict values {a "b c" d e} {b c}
+>>> {b c}
+### man-dict-374: dict manual page
+dict values {a b\ c d e}
+>>> {b c} e
+### man-dict-375: dict manual page
+dict values {a {b c} d e}
+>>> {b c} e
+### man-dict-376: dict manual page
+dict values {a {b c} d e} {b c}
+>>> {b c}
+### man-dict-377: dict manual page
+dict values {a {b c} d e} {b\ c}
+>>> {b c}
+### man-dict-378: dict manual page
+dict values {a {} b c}
+>>> {} c
+### man-dict-379: dict manual page
+dict values {a {} b c} {}
+>>> {}
+### man-dict-380: dict manual page
+dict values {a {} b c} *
+>>> {} c
+### man-dict-381: dict manual page
+dict values {a {} b c} ?
+>>> c
+### man-dict-382: dict manual page
+dict values {a {} b c} ?*
+>>> c
+### man-dict-383: dict manual page
+dict values {a {b 1} c {d 2}}
+>>> {b 1} {d 2}
+### man-dict-384: dict manual page
+dict values {a {b 1} c {d 2}} {b*}
+>>> {b 1}
+### man-dict-385: dict manual page
+dict values
+!!! wrong # args: should be "dict values dictionary ?pattern?"
+### man-dict-386: dict manual page
+dict values {a 1} a b
+!!! wrong # args: should be "dict values dictionary ?pattern?"
+### man-dict-387: dict manual page
+dict values a
+!!! missing value to go with key
+### man-dict-388: dict manual page
+dict values {a}
+!!! missing value to go with key
+### man-dict-389: dict manual page
+dict values {a b c}
+!!! missing value to go with key
+### man-dict-390: dict manual page
+dict values 1
+!!! missing value to go with key
+### man-dict-391: dict manual page
+dict values [dict create]
+### man-dict-392: dict manual page
+dict values [dict create a 1 b 2]
+>>> 1 2
+### man-dict-393: dict manual page
+dict values [dict create a 1 b 2] 1*
+>>> 1
+### man-dict-394: dict manual page
+dict values [dict create a 1 b 2 a 3]
+>>> 3 2
+### man-dict-395: dict manual page
+dict values [list a 1 b 2]
+>>> 1 2
+### man-dict-396: dict manual page
+dict values [list a 1 b]
+!!! missing value to go with key
+### man-dict-397: dict manual page
+set d {a 1 b 2}; dict values $d
+>>> 1 2
+### man-dict-398: dict manual page
+set d {a 1 b 2}; dict values $d 1*
+>>> 1
+### man-dict-399: dict manual page
+set d {a 1 b 2}; dict unset d a; dict values $d
+>>> 2
+### man-dict-400: dict manual page
+set d {a 1 b 2}; dict set d c 3; dict values $d
+>>> 1 2 3
+### man-dict-401: dict manual page
+set d {a 1 b 2}; dict set d a 3; dict values $d
+>>> 3 2
+### man-dict-402: dict manual page
+set d {a 3 b 2}; dict values $d
+>>> 3 2
+### man-dict-403: dict manual page
+set d {a 3 b 2}; lsort [dict values $d]
+>>> 2 3
+### man-dict-404: dict manual page
+set d {a 3 b 2}; lsort -integer [dict values $d]
+>>> 2 3
+### man-dict-406: dict manual page
+set d {a 3 b 2}; llength [dict values $d]
+>>> 2
+### man-dict-407: dict manual page
+set d {a 3 b 2}; foreach v [dict values $d] {puts $v}
+---
+3
+2

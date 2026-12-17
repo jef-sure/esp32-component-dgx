@@ -1,0 +1,3 @@
+prefix tr_
+type x {void *}
+command x_type

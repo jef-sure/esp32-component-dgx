@@ -1,0 +1,173 @@
+### lmap-basic: the results of the body, as a list
+lmap x {1 2 3} {expr {$x * 2}}
+>>> 2 4 6
+### lmap-empty-list: no element, no result
+list [lmap x {} {set x}] [lmap x {} {error never}]
+>>> {} {}
+### lmap-empty-result: results that are empty are kept
+lmap x {1 2 3} {}
+>>> {} {} {}
+### lmap-quote: results are elements of a list
+lmap x {1 2 3} {string repeat "a b" $x}
+>>> {a b} {a ba b} {a ba ba b}
+### lmap-two-lists: lists taken in turn
+lmap a {1 2 3} b {x y z} {list $a$b}
+>>> 1x 2y 3z
+### lmap-unequal: a shorter list gives empty values
+lmap a {1 2 3} b {x} {list $a $b}
+>>> {1 x} {2 {}} {3 {}}
+### lmap-two-vars: two variables take two elements
+lmap {a b} {1 2 3 4 5} {list $b $a}
+>>> {2 1} {4 3} {{} 5}
+### lmap-two-vars-two-lists: variable lists and lists
+lmap {a b} {1 2 3 4} c {x y z} {list $a $b $c}
+>>> {1 2 x} {3 4 y} {{} {} z}
+### lmap-continue: continue leaves a result out
+lmap x {1 2 3 4 5} {if {$x % 2 == 0} continue; set x}
+>>> 1 3 5
+### lmap-break: break ends the loop, the results so far are kept
+lmap x {1 2 3 4 5} {if {$x == 3} break; set x}
+>>> 1 2
+### lmap-break-first: break in the first turn
+lmap x {1 2 3} {break}
+>>>
+### lmap-continue-all: continue in every turn
+lmap x {1 2 3} {continue}
+>>>
+### lmap-var-after: the variable keeps the last element
+lmap x {a b c} {set x}
+set x
+>>> c
+### lmap-var-after-break: the variable where break was
+lmap x {a b c} {if {$x eq "b"} break; set x}
+set x
+>>> b
+### lmap-nested: lmap in lmap
+lmap x {1 2} {lmap y {a b} {list $x$y}}
+>>> {1a 1b} {2a 2b}
+### lmap-nested-break: break of the inner one
+lmap x {1 2} {lmap y {a b c} {if {$y eq "b"} break; set y}}
+>>> a a
+### lmap-nested-continue: continue of the inner one
+lmap x {1 2} {lmap y {a b c} {if {$y eq "b"} continue; set y}}
+>>> {a c} {a c}
+### lmap-in-foreach: lmap and foreach together
+set r {}
+foreach x {1 2} {lappend r [lmap y {a b} {set y$x}]}
+set r
+!!! can't read "y1": no such variable
+### lmap-in-while: lmap in a loop that goes on
+set i 0
+set r {}
+while {$i < 3} {lappend r [lmap x {a b} {string cat $x $i}]; incr i}
+set r
+>>> {a0 b0} {a1 b1} {a2 b2}
+### lmap-after-lappend: lmap in the argument of a command
+set l {}
+lappend l [lmap x {1 2} {expr {$x + 1}}] [lmap x {5} {set x}]
+>>> {2 3} 5
+### lmap-proc: in a procedure
+proc double {l} {lmap x $l {expr {$x * 2}}}
+double {1 2 3}
+>>> 2 4 6
+### lmap-proc-return: return from inside the loop
+proc first_big {l} {lmap x $l {if {$x > 2} {return $x}; set x}}
+first_big {1 2 3 4}
+>>> 3
+### lmap-proc-return-none: return that is not reached
+proc first_big {l} {lmap x $l {if {$x > 9} {return $x}; set x}}
+first_big {1 2 3 4}
+>>> 1 2 3 4
+### lmap-list-var: the list in a variable
+set l {c a b}
+lmap x $l {string toupper $x}
+>>> C A B
+### lmap-list-expand: a list from {*} cannot be, the words of lmap have a meaning each
+set l {{1 2 3}}
+lmap x {*}$l {expr {$x * $x}}
+!!c 2: {*} cannot be used with "lmap"
+### lmap-list-text: the list written as text
+lmap x "a {b c} d" {llength $x}
+>>> 1 2 1
+### lmap-list-elements: elements that are lists
+lmap x {{a b} {c d e}} {lindex $x end}
+>>> b e
+### lmap-error: an error in the body
+catch {lmap x {1 2 0} {expr {10 / $x}}} m
+set m
+>>> divide by zero
+### lmap-error-keeps-var: the variable at the error
+catch {lmap x {1 2 0} {expr {10 / $x}}} m
+if {![info exists x]} {set m} else {list $x $m}
+>>> 0 {divide by zero}
+### lmap-bad-list: a list that is none
+lmap x "a \{" {set x}
+!!! unmatched open brace in list
+### lmap-bad-list-second: the second list that is none
+lmap x {a b} y "a \{" {set x}
+!!! unmatched open brace in list
+### lmap-catch-result: lmap in catch
+catch {lmap x {1 2 3} {if {$x == 2} {error boom}; set x}} m
+set m
+>>> boom
+### lmap-result-numbers: results are numbers
+lmap x {1 2 3} {expr {$x / 2.0}}
+>>> 0.5 1.0 1.5
+### lmap-uses-result-twice: a result used by two lists
+set a [lmap x {1 2} {set x}]
+set b $a
+lappend a 3
+list $a $b
+>>> {1 2 3} {1 2}
+### lmap-body-list: the body gives a list
+lmap x {a b} {list $x $x}
+>>> {a a} {b b}
+### lmap-many-lists: five lists
+lmap a {1 2} b {3 4} c {5 6} d {7 8} e {9 0} {expr {$a + $b + $c + $d + $e}}
+>>> 25 20
+### lmap-long: a list of many elements
+set l {}
+for {set i 0} {$i < 100} {incr i} {lappend l $i}
+llength [lmap x $l {expr {$x * 2}}]
+>>> 100
+### lmap-continue-in-catch: continue through catch
+lmap x {1 2 3} {if {[catch {if {$x == 2} {continue}}]} {set x -1} {set x}}
+>>> 1 -1 3
+### lmap-result-self: the loop variable is a result
+set r {}
+lmap x {a b} {lappend r $x; set x}
+>>> a b
+### lmap-varlist-braced: a name written in braces
+lmap {x} {1 2} {expr {$x + 1}}
+>>> 2 3
+### lmap-global-in-proc: a global variable as the loop variable
+proc p {} {global g; lmap g {1 2 3} {set g}}
+p
+set g
+>>> 3
+### lmap-string-body: a body that is a string
+lmap x {1 2} "set x"
+>>> 1 2
+### lmap-args: no body
+lmap x
+!!c 1: wrong # args: should be "lmap varList list ?varList list ...? command"
+### lmap-args-even: a list without a body
+lmap x {1 2}
+!!c 1: wrong # args: should be "lmap varList list ?varList list ...? command"
+### lmap-args-odd: two lists and no body
+lmap x {1 2} y {3 4}
+!!c 1: wrong # args: should be "lmap varList list ?varList list ...? command"
+### lmap-empty-varlist: no variable
+lmap {} {1 2} {set x}
+!!c 1: lmap varlist is empty
+### lmap-body-braces: a body in a variable is not compiled
+set b {set x}
+lmap x {1 2} $b
+!!c 2: body of "lmap" must be in braces or have no substitution
+### lmap-varlist-subst: a variable list that is made at run time
+set v x
+lmap $v {1 2} {set x}
+!!c 2: varList of "lmap" must be in braces or have no substitution
+### lmap-expand-body: a body from {*}
+lmap x {1 2} {*}{{set x}}
+!!c 1: {*} cannot be used with "lmap"

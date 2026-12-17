@@ -1,0 +1,894 @@
+### man-proc-1: proc manual page
+proc p {} {return a}; p
+>>> a
+### man-proc-2: proc manual page
+proc p {} {}; p
+### man-proc-3: proc manual page
+proc p {} {set x 1}; p
+>>> 1
+### man-proc-4: proc manual page
+proc p {} {set x 1; set x}; p
+>>> 1
+### man-proc-5: proc manual page
+proc p {a} {return $a}; p 5
+>>> 5
+### man-proc-6: proc manual page
+proc p {a} {return $a}; p {}
+### man-proc-7: proc manual page
+proc p {a} {return $a}; p {a b}
+>>> a b
+### man-proc-8: proc manual page
+proc p {a} {return $a}; p "a\nb"
+>>> a
+>>> b
+### man-proc-9: proc manual page
+proc p {a} {return $a}; p é
+>>> é
+### man-proc-10: proc manual page
+proc p {a} {string length $a}; p é€
+>>> 2
+### man-proc-11: proc manual page
+proc p {a b} {return $a$b}; p 1 2
+>>> 12
+### man-proc-12: proc manual page
+proc p {a b} {return "$a $b"}; p 1 2
+>>> 1 2
+### man-proc-13: proc manual page
+proc p {a b} {list $a $b}; p 1 2
+>>> 1 2
+### man-proc-14: proc manual page
+proc p {a b} {list $a $b}; p {1 2} 3
+>>> {1 2} 3
+### man-proc-15: proc manual page
+proc p {a b} {list $a $b}; p {} {}
+>>> {} {}
+### man-proc-16: proc manual page
+proc p {a b} {expr {$a + $b}}; p 1 2
+>>> 3
+### man-proc-17: proc manual page
+proc p {a b} {expr {$a * $b}}; p 3 4
+>>> 12
+### man-proc-18: proc manual page
+proc p {a b} {expr {$a / $b}}; p 7 2
+>>> 3
+### man-proc-19: proc manual page
+proc p {a b} {expr {$a / $b}}; p 7 0
+!!! divide by zero
+### man-proc-20: proc manual page
+proc p {a {b 2}} {list $a $b}; p 1
+>>> 1 2
+### man-proc-21: proc manual page
+proc p {a {b 2}} {list $a $b}; p 1 3
+>>> 1 3
+### man-proc-22: proc manual page
+proc p {a {b 2}} {list $a $b}; p 1 {}
+>>> 1 {}
+### man-proc-23: proc manual page
+proc p {a {b 2}} {list $a $b}; p 1 {x y}
+>>> 1 {x y}
+### man-proc-24: proc manual page
+proc p {{a 1} {b 2}} {list $a $b}; p
+>>> 1 2
+### man-proc-25: proc manual page
+proc p {{a 1} {b 2}} {list $a $b}; p 5
+>>> 5 2
+### man-proc-26: proc manual page
+proc p {{a 1} {b 2}} {list $a $b}; p 5 6
+>>> 5 6
+### man-proc-27: proc manual page
+proc p {{a 1} {b 2}} {list $a $b}; p 5 6 7
+!!! wrong # args: should be "p ?a? ?b?"
+### man-proc-28: proc manual page
+proc p {{a {}} {b 2}} {list $a $b}; p
+>>> {} 2
+### man-proc-29: proc manual page
+proc p {{a ""} {b 2}} {list $a $b}; p
+>>> {} 2
+### man-proc-30: proc manual page
+proc p {{a {x y}} {b 2}} {list $a $b}; p
+>>> {x y} 2
+### man-proc-31: proc manual page
+proc p {{a {x y}} {b 2}} {llength $a}; p
+>>> 2
+### man-proc-32: proc manual page
+proc p {{a "x y"} {b 2}} {llength $a}; p
+>>> 2
+### man-proc-33: proc manual page
+proc p {{a $x} b} {list $a $b}; p 1 2
+>>> 1 2
+### man-proc-34: proc manual page
+proc p {{a $x}} {return $a}; p
+>>> $x
+### man-proc-35: proc manual page
+proc p {{a [x]}} {return $a}; p
+>>> [x]
+### man-proc-36: proc manual page
+proc p {{a é}} {return $a}; p
+>>> é
+### man-proc-37: proc manual page
+proc p {{a 0x10}} {return $a}; p
+>>> 0x10
+### man-proc-38: proc manual page
+proc p {{a 0x10}} {expr {$a + 0}}; p
+>>> 16
+### man-proc-39: proc manual page
+proc p {{a 1.50}} {return $a}; p
+>>> 1.50
+### man-proc-40: proc manual page
+proc p {{a 007}} {return $a}; p
+>>> 007
+### man-proc-41: proc manual page
+proc p {{a -1}} {return $a}; p
+>>> -1
+### man-proc-42: proc manual page
+proc p {{a -1}} {expr {$a * 2}}; p
+>>> -2
+### man-proc-43: proc manual page
+proc p {{a 1} b} {list $a $b}; p 5
+!!! wrong # args: should be "p ?a? b"
+### man-proc-44: proc manual page
+proc p {{a 1} b} {list $a $b}; p 5 6
+>>> 5 6
+### man-proc-45: proc manual page
+proc p {{a 1} b} {list $a $b}; p
+!!! wrong # args: should be "p ?a? b"
+### man-proc-46: proc manual page
+proc p {{a 1} b c} {list $a $b $c}; p 5 6
+!!! wrong # args: should be "p ?a? b c"
+### man-proc-47: proc manual page
+proc p {{a 1} b c} {list $a $b $c}; p 5 6 7
+>>> 5 6 7
+### man-proc-48: proc manual page
+proc p {a {b 2} c} {list $a $b $c}; p 1 3
+!!! wrong # args: should be "p a ?b? c"
+### man-proc-49: proc manual page
+proc p {a {b 2} c} {list $a $b $c}; p 1 3 4
+>>> 1 3 4
+### man-proc-50: proc manual page
+proc p {a {b 2} c} {list $a $b $c}; p 1
+!!! wrong # args: should be "p a ?b? c"
+### man-proc-51: proc manual page
+proc p {a {b 2} {c 3}} {list $a $b $c}; p 1
+>>> 1 2 3
+### man-proc-52: proc manual page
+proc p {a {b 2} {c 3}} {list $a $b $c}; p 1 5
+>>> 1 5 3
+### man-proc-53: proc manual page
+proc p {a {b 2} {c 3}} {list $a $b $c}; p 1 5 6
+>>> 1 5 6
+### man-proc-54: proc manual page
+proc p {a {b 2} {c 3}} {list $a $b $c}; p 1 5 6 7
+!!! wrong # args: should be "p a ?b? ?c?"
+### man-proc-55: proc manual page
+proc p {a {b 2} {c 3}} {list $a $b $c}; p
+!!! wrong # args: should be "p a ?b? ?c?"
+### man-proc-56: proc manual page
+proc p args {return $args}; p
+### man-proc-57: proc manual page
+proc p args {return $args}; p 1
+>>> 1
+### man-proc-58: proc manual page
+proc p args {return $args}; p 1 2 3
+>>> 1 2 3
+### man-proc-59: proc manual page
+proc p args {return $args}; p {1 2} 3
+>>> {1 2} 3
+### man-proc-60: proc manual page
+proc p args {return $args}; p {} {}
+>>> {} {}
+### man-proc-61: proc manual page
+proc p args {return $args}; p {} {} {}
+>>> {} {} {}
+### man-proc-62: proc manual page
+proc p args {llength $args}; p
+>>> 0
+### man-proc-63: proc manual page
+proc p args {llength $args}; p {}
+>>> 1
+### man-proc-64: proc manual page
+proc p args {llength $args}; p {} {}
+>>> 2
+### man-proc-65: proc manual page
+proc p args {llength $args}; p {a b}
+>>> 1
+### man-proc-66: proc manual page
+proc p args {llength $args}; p a b c d e
+>>> 5
+### man-proc-67: proc manual page
+proc p args {lindex $args 0}; p a b c
+>>> a
+### man-proc-68: proc manual page
+proc p args {lindex $args end}; p a b c
+>>> c
+### man-proc-69: proc manual page
+proc p args {lindex $args 5}; p a b c
+### man-proc-70: proc manual page
+proc p args {lrange $args 1 end}; p a b c
+>>> b c
+### man-proc-71: proc manual page
+proc p args {join $args ,}; p a b c
+>>> a,b,c
+### man-proc-72: proc manual page
+proc p args {join $args ,}; p
+### man-proc-73: proc manual page
+proc p args {join $args ,}; p {a b}
+>>> a b
+### man-proc-74: proc manual page
+proc p args {join $args ,}; p {a b} c
+>>> a b,c
+### man-proc-75: proc manual page
+proc p args {concat $args}; p a b
+>>> a b
+### man-proc-76: proc manual page
+proc p args {concat $args $args}; p a b
+>>> a b a b
+### man-proc-77: proc manual page
+proc p args {concat {*}$args}; p a b
+>>> a b
+### man-proc-78: proc manual page
+proc p args {concat {*}$args}; p {a b} {c d}
+>>> a b c d
+### man-proc-79: proc manual page
+proc p args {list {*}$args}; p {a b} {c d}
+>>> {a b} {c d}
+### man-proc-80: proc manual page
+proc p args {list {*}$args x}; p {a b} {c d}
+>>> {a b} {c d} x
+### man-proc-81: proc manual page
+proc p args {list x {*}$args}; p {a b} {c d}
+>>> x {a b} {c d}
+### man-proc-82: proc manual page
+proc p args {list x {*}$args y}; p {a b} {c d}
+>>> x {a b} {c d} y
+### man-proc-83: proc manual page
+proc p args {list x {*}$args y}; p
+>>> x y
+### man-proc-84: proc manual page
+proc p args {expr {[llength $args] * 2}}; p a b c
+>>> 6
+### man-proc-85: proc manual page
+proc p args {set n 0; foreach a $args {incr n $a}; set n}; p 1 2 3
+>>> 6
+### man-proc-86: proc manual page
+proc p args {set n 0; foreach a $args {incr n $a}; set n}; p
+>>> 0
+### man-proc-87: proc manual page
+proc p args {string length $args}; p
+>>> 0
+### man-proc-88: proc manual page
+proc p args {string length $args}; p a
+>>> 1
+### man-proc-89: proc manual page
+proc p args {string length $args}; p a b
+>>> 3
+### man-proc-90: proc manual page
+proc p args {string length $args}; p {a b}
+>>> 5
+### man-proc-91: proc manual page
+proc p args {string length $args}; p {} {}
+>>> 5
+### man-proc-92: proc manual page
+proc p args {string length $args}; p {}
+>>> 2
+### man-proc-93: proc manual page
+proc p args {string length $args}; p é
+>>> 1
+### man-proc-94: proc manual page
+proc p {a args} {list $a $args}; p 1
+>>> 1 {}
+### man-proc-95: proc manual page
+proc p {a args} {list $a $args}; p 1 2
+>>> 1 2
+### man-proc-96: proc manual page
+proc p {a args} {list $a $args}; p 1 2 3
+>>> 1 {2 3}
+### man-proc-97: proc manual page
+proc p {a args} {list $a $args}; p {1 2} {3 4}
+>>> {1 2} {{3 4}}
+### man-proc-98: proc manual page
+proc p {a args} {list $a $args}; p
+!!! wrong # args: should be "p a ?arg ...?"
+### man-proc-99: proc manual page
+proc p {a args} {list $a [llength $args]}; p 1 2 3
+>>> 1 2
+### man-proc-100: proc manual page
+proc p {a b args} {list $a $b $args}; p 1 2
+>>> 1 2 {}
+### man-proc-101: proc manual page
+proc p {a b args} {list $a $b $args}; p 1 2 3
+>>> 1 2 3
+### man-proc-102: proc manual page
+proc p {a b args} {list $a $b $args}; p 1 2 3 4
+>>> 1 2 {3 4}
+### man-proc-103: proc manual page
+proc p {a b args} {list $a $b $args}; p 1
+!!! wrong # args: should be "p a b ?arg ...?"
+### man-proc-104: proc manual page
+proc p {a {b 2} args} {list $a $b $args}; p 1
+>>> 1 2 {}
+### man-proc-105: proc manual page
+proc p {a {b 2} args} {list $a $b $args}; p 1 3
+>>> 1 3 {}
+### man-proc-106: proc manual page
+proc p {a {b 2} args} {list $a $b $args}; p 1 3 4
+>>> 1 3 4
+### man-proc-107: proc manual page
+proc p {a {b 2} args} {list $a $b $args}; p 1 3 4 5
+>>> 1 3 {4 5}
+### man-proc-108: proc manual page
+proc p {{a 1} args} {list $a $args}; p
+>>> 1 {}
+### man-proc-109: proc manual page
+proc p {{a 1} args} {list $a $args}; p 5
+>>> 5 {}
+### man-proc-110: proc manual page
+proc p {{a 1} args} {list $a $args}; p 5 6
+>>> 5 6
+### man-proc-111: proc manual page
+proc p {{a 1} args} {list $a $args}; p 5 6 7
+>>> 5 {6 7}
+### man-proc-112: proc manual page
+proc p {args a} {list $a $args}; p 1
+!!! wrong # args: should be "p args a"
+### man-proc-113: proc manual page
+proc p {args a} {list $a $args}; p 1 2
+>>> 2 1
+### man-proc-114: proc manual page
+proc p {args a} {list $a $args}; p
+!!! wrong # args: should be "p args a"
+### man-proc-115: proc manual page
+proc p {args b} {list $args $b}; p 1 2 3
+!!! wrong # args: should be "p args b"
+### man-proc-116: proc manual page
+proc p {args {b 2}} {list $args $b}; p
+!!! wrong # args: should be "p args ?b?"
+### man-proc-117: proc manual page
+proc p {args {b 2}} {list $args $b}; p 1
+>>> 1 2
+### man-proc-118: proc manual page
+proc p {args {b 2}} {list $args $b}; p 1 5
+>>> 1 5
+### man-proc-119: proc manual page
+proc p {{args 5}} {return $args}; p
+### man-proc-120: proc manual page
+proc p {{args 5}} {return $args}; p 1
+>>> 1
+### man-proc-121: proc manual page
+proc p {{args 5}} {return $args}; p 1 2
+>>> 1 2
+### man-proc-122: proc manual page
+proc p {{args 5} b} {return $args$b}; p 1
+!!! wrong # args: should be "p ?args? b"
+### man-proc-123: proc manual page
+proc p {{args 5} b} {return $args$b}; p 1 2
+>>> 12
+### man-proc-124: proc manual page
+proc p {{args 5} b} {return $args$b}; p 1 2 3
+!!! wrong # args: should be "p ?args? b"
+### man-proc-125: proc manual page
+proc p {a a} {return $a}; p 1 2
+>>> 1
+### man-proc-126: proc manual page
+proc p {a {a 2}} {return $a}; p 1
+>>> 1
+### man-proc-127: proc manual page
+proc p {{a 1} {a 2}} {return $a}; p
+>>> 1
+### man-proc-128: proc manual page
+proc p {a b a} {return $a}; p 1 2 3
+>>> 1
+### man-proc-129: proc manual page
+proc p {a} {set a 5; return $a}; p 1
+>>> 5
+### man-proc-130: proc manual page
+proc p {a} {incr a; return $a}; p 1
+>>> 2
+### man-proc-131: proc manual page
+proc p {a} {incr a 5; return $a}; p 1
+>>> 6
+### man-proc-132: proc manual page
+proc p {a} {append a x; return $a}; p 1
+>>> 1x
+### man-proc-133: proc manual page
+proc p {a} {lappend a x; return $a}; p 1
+>>> 1 x
+### man-proc-134: proc manual page
+proc p {a} {lappend a x; return $a}; p {}
+>>> x
+### man-proc-135: proc manual page
+proc p {a} {lappend a x; return $a}; p {a b}
+>>> a b x
+### man-proc-136: proc manual page
+proc p {a} {unset a; info exists a}; p 1
+>>> 0
+### man-proc-137: proc manual page
+proc p {a} {unset a; set a}; p 1
+!!! can't read "a": no such variable
+### man-proc-138: proc manual page
+proc p {a} {unset a; return ok}; p 1
+>>> ok
+### man-proc-139: proc manual page
+proc p {a} {set b $a; set a x; return $b}; p 1
+>>> 1
+### man-proc-140: proc manual page
+proc p {a} {set a $a$a; return $a}; p 12
+>>> 1212
+### man-proc-141: proc manual page
+proc p {a} {set a [string toupper $a]; return $a}; p abc
+>>> ABC
+### man-proc-142: proc manual page
+proc p {a} {return [string toupper $a]}; p abc
+>>> ABC
+### man-proc-143: proc manual page
+proc p {a} {string toupper $a}; p abc
+>>> ABC
+### man-proc-144: proc manual page
+proc p {a} {if {$a} {return yes} else {return no}}; p 1
+>>> yes
+### man-proc-145: proc manual page
+proc p {a} {if {$a} {return yes} else {return no}}; p 0
+>>> no
+### man-proc-146: proc manual page
+proc p {a} {if {$a} {return yes}; return no}; p 1
+>>> yes
+### man-proc-147: proc manual page
+proc p {a} {if {$a} {return yes}; return no}; p 0
+>>> no
+### man-proc-148: proc manual page
+proc p {a} {if {$a} {return yes}}; p 0
+### man-proc-149: proc manual page
+proc p {a} {if {$a} {return yes}}; p 1
+>>> yes
+### man-proc-150: proc manual page
+proc p {a} {expr {$a ? "yes" : "no"}}; p 1
+>>> yes
+### man-proc-151: proc manual page
+proc p {a} {expr {$a ? "yes" : "no"}}; p 0
+>>> no
+### man-proc-152: proc manual page
+proc p {a} {return [expr {$a * 2}]}; p 4
+>>> 8
+### man-proc-153: proc manual page
+proc p {a} {return [expr {$a * 2}]}; p 4.5
+>>> 9.0
+### man-proc-154: proc manual page
+proc p {a} {return [expr {$a * 2}]}; p 0x10
+>>> 32
+### man-proc-155: proc manual page
+proc p {a} {expr {$a * 2}}; p abc
+!!! can't use non-numeric string as operand of "*"
+### man-proc-156: proc manual page
+proc p {a} {expr {$a * 2}}; p {}
+!!! can't use empty string as operand of "*"
+### man-proc-157: proc manual page
+proc p {a} {expr {$a * 2}}; p {1 2}
+!!! can't use non-numeric string as operand of "*"
+### man-proc-158: proc manual page
+proc p {n} {if {$n <= 1} {return 1}; expr {$n * [p [expr {$n - 1}]]}}; p 5
+>>> 120
+### man-proc-159: proc manual page
+proc p {n} {if {$n <= 1} {return 1}; expr {$n * [p [expr {$n - 1}]]}}; p 1
+>>> 1
+### man-proc-160: proc manual page
+proc p {n} {if {$n <= 1} {return 1}; expr {$n * [p [expr {$n - 1}]]}}; p 10
+>>> 3628800
+### man-proc-161: proc manual page
+proc p {n} {if {$n <= 1} {return 1}; return [expr {$n * [p [expr {$n - 1}]]}]}; p 6
+>>> 720
+### man-proc-162: proc manual page
+proc p {n} {if {$n < 2} {return $n}; expr {[p [expr {$n-1}]] + [p [expr {$n-2}]]}}; p 10
+>>> 55
+### man-proc-163: proc manual page
+proc p {n} {if {$n < 2} {return $n}; expr {[p [expr {$n-1}]] + [p [expr {$n-2}]]}}; p 15
+>>> 610
+### man-proc-164: proc manual page
+proc p {n} {if {$n > 0} {p [expr {$n - 1}]} else {return done}}; p 10
+>>> done
+### man-proc-165: proc manual page
+proc p {n} {if {$n > 0} {p [expr {$n - 1}]} else {return done}}; p 0
+>>> done
+### man-proc-166: proc manual page
+proc p {n} {if {$n > 0} {return [p [expr {$n - 1}]]} else {return done}}; p 10
+>>> done
+### man-proc-167: proc manual page
+proc p {n {acc 0}} {if {$n == 0} {return $acc}; p [expr {$n - 1}] [expr {$acc + $n}]}; p 10
+>>> 55
+### man-proc-168: proc manual page
+proc p {n {acc 0}} {if {$n == 0} {return $acc}; p [expr {$n - 1}] [expr {$acc + $n}]}; p 100
+>>> 5050
+### man-proc-169: proc manual page
+proc a {} {b}; proc b {} {return b}; a
+>>> b
+### man-proc-170: proc manual page
+proc a {} {b}; proc b {} {return b}; a; b
+>>> b
+### man-proc-171: proc manual page
+proc a {} {return [b]x}; proc b {} {return b}; a
+>>> bx
+### man-proc-172: proc manual page
+proc a {} {b}; proc b {} {c}; proc c {} {return c}; a
+>>> c
+### man-proc-173: proc manual page
+proc a {x} {b $x}; proc b {y} {c $y}; proc c {z} {return $z}; a 5
+>>> 5
+### man-proc-174: proc manual page
+proc a {x} {b $x}; proc b {y} {c $y}; proc c {z} {expr {$z * 2}}; a 5
+>>> 10
+### man-proc-175: proc manual page
+proc a {} {set x 1; b; set x}; proc b {} {set x 2}; a
+>>> 1
+### man-proc-176: proc manual page
+proc a {} {set x 1; b; set x}; proc b {} {set x 2; return $x}; a
+>>> 1
+### man-proc-177: proc manual page
+proc a {} {set x 1; list [b] $x}; proc b {} {set x 2}; a
+>>> 2 1
+### man-proc-178: proc manual page
+proc a {} {set x 1; list [b] $x}; proc b {} {info exists x}; a
+>>> 0 1
+### man-proc-179: proc manual page
+proc a {} {b}; proc b {} {info exists x}; set x 1; a
+>>> 0
+### man-proc-180: proc manual page
+proc a {} {b}; proc b {} {set x}; set x 1; a
+!!! can't read "x": no such variable
+### man-proc-181: proc manual page
+proc a {} {global x; b}; proc b {} {global x; set x}; set x 1; a
+>>> 1
+### man-proc-182: proc manual page
+proc a {} {global x; b}; proc b {} {global x; set x 5}; set x 1; a; set x
+>>> 5
+### man-proc-183: proc manual page
+proc a {} {global x; set x 5}; set x 1; a; set x
+>>> 5
+### man-proc-184: proc manual page
+proc a {} {global x; incr x}; set x 1; a; set x
+>>> 2
+### man-proc-185: proc manual page
+proc a {} {global x; incr x}; set x 1; a; a; set x
+>>> 3
+### man-proc-186: proc manual page
+proc a {} {global x; lappend x 5}; set x 1; a; set x
+>>> 1 5
+### man-proc-187: proc manual page
+proc a {} {global x; append x 5}; set x 1; a; set x
+>>> 15
+### man-proc-188: proc manual page
+proc a {} {global x; unset x}; set x 1; a; info exists x
+>>> 0
+### man-proc-189: proc manual page
+proc a {} {global x; info exists x}; a
+>>> 0
+### man-proc-190: proc manual page
+proc a {} {global x; info exists x}; set x 1; a
+>>> 1
+### man-proc-191: proc manual page
+proc a {} {global x; set x}; a
+!!! can't read "x": no such variable
+### man-proc-192: proc manual page
+proc a {} {global x y; list $x $y}; set x 1; set y 2; a
+>>> 1 2
+### man-proc-193: proc manual page
+proc a {} {global x y; set x $y}; set x 1; set y 2; a; set x
+>>> 2
+### man-proc-194: proc manual page
+proc a {} {global x y; set x $y}; set x 1; set y 2; a
+>>> 2
+### man-proc-195: proc manual page
+proc a {} {global x; global y; list $x $y}; set x 1; set y 2; a
+>>> 1 2
+### man-proc-196: proc manual page
+proc a {} {global x; set y 5; list $x $y}; set x 1; a
+>>> 1 5
+### man-proc-197: proc manual page
+proc a {} {global x; set y 5}; set x 1; a; info exists y
+>>> 0
+### man-proc-198: proc manual page
+proc a {} {set x 5}; set x 1; a; set x
+>>> 1
+### man-proc-199: proc manual page
+proc a {} {set x 5}; a; info exists x
+>>> 0
+### man-proc-200: proc manual page
+proc a {} {set ::x 5}; a; set x
+>>> 5
+### man-proc-201: proc manual page
+proc a {} {set ::x 5}; set x 1; a; set x
+>>> 5
+### man-proc-202: proc manual page
+proc a {} {incr ::x}; set x 1; a; set x
+>>> 2
+### man-proc-203: proc manual page
+proc a {} {set ::x}; set x 1; a
+>>> 1
+### man-proc-204: proc manual page
+proc a {} {info exists ::x}; a
+>>> 0
+### man-proc-205: proc manual page
+proc a {} {info exists ::x}; set x 1; a
+>>> 1
+### man-proc-206: proc manual page
+proc a {} {set x 2; set ::x}; set x 1; a
+>>> 1
+### man-proc-207: proc manual page
+proc a {} {lappend ::l a}; a; a; set l
+>>> a a
+### man-proc-208: proc manual page
+proc a {} {append ::s a}; a; a; set s
+>>> aa
+### man-proc-209: proc manual page
+proc a {} {dict set ::d a 1}; a; set d
+>>> a 1
+### man-proc-210: proc manual page
+proc a {x} {dict set ::d $x 1}; a p; a q; set d
+>>> p 1 q 1
+### man-proc-211: proc manual page
+proc a {} {unset ::x}; set x 1; a; info exists x
+>>> 0
+### man-proc-212: proc manual page
+proc a {} {set x 5; unset ::x}; set x 1; a; info exists x
+>>> 0
+### man-proc-213: proc manual page
+proc a {} {set ::x 5}; proc b {} {set ::x}; a; b
+>>> 5
+### man-proc-214: proc manual page
+proc a {} {return $::x}; set x 1; a
+>>> 1
+### man-proc-215: proc manual page
+proc a {} {return ${::x}}; set x 1; a
+>>> 1
+### man-proc-216: proc manual page
+proc a {} {expr {$::x + 1}}; set x 1; a
+>>> 2
+### man-proc-217: proc manual page
+proc a {} {expr {${::x} + 1}}; set x 1; a
+>>> 2
+### man-proc-218: proc manual page
+proc a {} {expr {$::x + $::y}}; set x 1; set y 2; a
+>>> 3
+### man-proc-219: proc manual page
+set x 1; proc a {} {expr {$::x}}; set x 5; a
+>>> 5
+### man-proc-220: proc manual page
+set x 1; proc a {x} {expr {$x + $::x}}; a 10
+>>> 11
+### man-proc-221: proc manual page
+set x 1; proc a {x} {expr {$x + $::x}}; set x 20; a 10
+>>> 30
+### man-proc-222: proc manual page
+proc a {} {proc b {} {return inner}; b}; a
+>>> inner
+### man-proc-223: proc manual page
+proc a {} {proc b {} {return inner}}; a; b
+>>> inner
+### man-proc-224: proc manual page
+proc a {} {return a}; proc a {} {return b}; a
+>>> b
+### man-proc-225: proc manual page
+proc a {} {return a}; a; proc a {} {return b}; a
+>>> b
+### man-proc-226: proc manual page
+proc a {} {return 1}; proc b {} {return [expr {[a] + 1}]}; b
+>>> 2
+### man-proc-227: proc manual page
+proc a {} {return 1}; proc b {} {return [expr {[a] + 1}]}; proc a {} {return 10}; b
+>>> 11
+### man-proc-228: proc manual page
+proc p {a b} {return [list $b $a]}; p 1 2
+>>> 2 1
+### man-proc-229: proc manual page
+proc p {a b} {return [list $b $a]}; p {1 2} {3 4}
+>>> {3 4} {1 2}
+### man-proc-230: proc manual page
+proc p {a b} {return [list $b $a]}; lindex [p {1 2} {3 4}] 0
+>>> 3 4
+### man-proc-231: proc manual page
+proc p {a b} {return [list $b $a]}; lindex [p {1 2} {3 4}] 0 1
+>>> 4
+### man-proc-232: proc manual page
+proc p {} {return {a b}}; llength [p]
+>>> 2
+### man-proc-233: proc manual page
+proc p {} {return "a b"}; llength [p]
+>>> 2
+### man-proc-234: proc manual page
+proc p {} {return {}}; string length [p]
+>>> 0
+### man-proc-235: proc manual page
+proc p {} {return ""}; string length [p]
+>>> 0
+### man-proc-236: proc manual page
+proc p {} {return}; string length [p]
+>>> 0
+### man-proc-237: proc manual page
+proc p {} {}; string length [p]
+>>> 0
+### man-proc-238: proc manual page
+proc p {} {set x ""}; string length [p]
+>>> 0
+### man-proc-239: proc manual page
+proc p {} {return -code ok}; string length [p]
+>>> 0
+### man-proc-240: proc manual page
+proc p {} {return -code ok a}; p
+>>> a
+### man-proc-241: proc manual page
+proc p {} {return -code return a}; p
+>>> a
+### man-proc-242: proc manual page
+proc p {} {return -code 2 a}; p
+>>> a
+### man-proc-243: proc manual page
+proc p {} {return -level 1 a}; p
+>>> a
+### man-proc-244: proc manual page
+proc p {} {return -level 0 a}; p
+>>> a
+### man-proc-245: proc manual page
+proc p {} {return -level 0 a; set x 1}; p
+>>> 1
+### man-proc-246: proc manual page
+proc p {} {return -level 1 a; set x 1}; p
+>>> a
+### man-proc-247: proc manual page
+proc p {} {return -code ok -level 1 a}; p
+>>> a
+### man-proc-248: proc manual page
+proc p {} {return -level 1 -code ok a}; p
+>>> a
+### man-proc-249: proc manual page
+proc p {} {return -code error a}; p
+!!! a
+### man-proc-250: proc manual page
+proc p {} {return -code error a}; catch p r; set r
+>>> a
+### man-proc-251: proc manual page
+proc p {} {return -code error a}; catch p r
+>>> 1
+### man-proc-252: proc manual page
+proc p {} {return -code break}; p
+!!! invoked "break" outside of a loop
+### man-proc-253: proc manual page
+proc p {} {return -code continue}; p
+!!! invoked "continue" outside of a loop
+### man-proc-254: proc manual page
+proc p {} {return -code break}; foreach i {1 2} {p; puts $i}
+### man-proc-255: proc manual page
+proc p {} {return -code continue}; foreach i {1 2} {p; puts $i}
+### man-proc-256: proc manual page
+proc p {} {return -code break}; foreach i {1 2} {puts $i; p; puts again}
+---
+1
+### man-proc-257: proc manual page
+proc p {} {return -code continue}; foreach i {1 2} {puts $i; p; puts again}
+---
+1
+2
+### man-proc-258: proc manual page
+proc p {} {return -code break}; while {1} {p; puts x}
+### man-proc-259: proc manual page
+proc p {} {return -code break}; while {1} {puts x; p}
+---
+x
+### man-proc-260: proc manual page
+proc p {} {return -code continue}; set i 0; while {$i < 2} {incr i; p; puts x}
+### man-proc-261: proc manual page
+proc p {} {break}; foreach i {1 2} {puts $i; p; puts again}
+!!! invoked "break" outside of a loop
+---
+1
+### man-proc-262: proc manual page
+proc p {} {continue}; foreach i {1 2} {puts $i; p; puts again}
+!!! invoked "continue" outside of a loop
+---
+1
+### man-proc-263: proc manual page
+proc p {} {break}; while {1} {p}
+!!! invoked "break" outside of a loop
+### man-proc-264: proc manual page
+proc p {} {continue}; set i 0; while {$i < 2} {incr i; p; puts x}
+!!! invoked "continue" outside of a loop
+### man-proc-265: proc manual page
+proc p {} {error x}
+### man-proc-266: proc manual page
+proc p {} {error x}; p
+!!! x
+### man-proc-267: proc manual page
+proc p {} {error x y}; p
+!!! x
+### man-proc-268: proc manual page
+proc p {a} {error "bad $a"}; p 1
+!!! bad 1
+### man-proc-269: proc manual page
+proc p {a} {error "bad $a"}; catch {p 1} r; set r
+>>> bad 1
+### man-proc-270: proc manual page
+proc p {a} {error "bad $a"}; catch {p 1}
+>>> 1
+### man-proc-271: proc manual page
+proc p {a} {error "bad $a"}; catch {p 1} r; list $r
+>>> {bad 1}
+### man-proc-274: proc manual page
+proc p {} {set undefined}; catch p r; set r
+>>> can't read "undefined": no such variable
+### man-proc-275: proc manual page
+proc p {} {expr {$undefined}}; catch p r; set r
+>>> can't read "undefined": no such variable
+### man-proc-276: proc manual page
+proc p {} {incr undefined}; catch p r; set r
+>>> 1
+### man-proc-277: proc manual page
+proc p {} {return $undefined}; catch p r; set r
+>>> can't read "undefined": no such variable
+### man-proc-279: proc manual page
+proc p {} {expr {1/0}}; catch p r; set r
+>>> divide by zero
+### man-proc-280: proc manual page
+proc p {a} {}; catch {p} r; set r
+>>> wrong # args: should be "p a"
+### man-proc-281: proc manual page
+proc p {a} {}; catch {p 1 2} r; set r
+>>> wrong # args: should be "p a"
+### man-proc-282: proc manual page
+proc p {a b} {}; catch {p 1} r; set r
+>>> wrong # args: should be "p a b"
+### man-proc-283: proc manual page
+proc p {a b} {}; catch {p} r; set r
+>>> wrong # args: should be "p a b"
+### man-proc-284: proc manual page
+proc p {a {b 1}} {}; catch {p} r; set r
+>>> wrong # args: should be "p a ?b?"
+### man-proc-285: proc manual page
+proc p {a {b 1}} {}; catch {p 1 2 3} r; set r
+>>> wrong # args: should be "p a ?b?"
+### man-proc-286: proc manual page
+proc p {a args} {}; catch {p} r; set r
+>>> wrong # args: should be "p a ?arg ...?"
+### man-proc-287: proc manual page
+proc p {} {}; catch {p 1} r; set r
+>>> wrong # args: should be "p"
+### man-proc-288: proc manual page
+proc p {{a 1}} {}; catch {p 1 2} r; set r
+>>> wrong # args: should be "p ?a?"
+### man-proc-289: proc manual page
+proc p {{a 1} {b 2}} {}; catch {p 1 2 3} r; set r
+>>> wrong # args: should be "p ?a? ?b?"
+### man-proc-290: proc manual page
+proc p {{a 1} b} {}; catch {p} r; set r
+>>> wrong # args: should be "p ?a? b"
+### man-proc-291: proc manual page
+proc p {a b c} {}; catch {p 1} r; set r
+>>> wrong # args: should be "p a b c"
+### man-proc-292: proc manual page
+proc p {a b c} {}; catch {p 1 2} r; set r
+>>> wrong # args: should be "p a b c"
+### man-proc-293: proc manual page
+proc p {a b c} {}; catch {p 1 2 3 4} r; set r
+>>> wrong # args: should be "p a b c"
+### man-proc-294: proc manual page
+proc p {a {b 2} c} {}; catch {p} r; set r
+>>> wrong # args: should be "p a ?b? c"
+### man-proc-295: proc manual page
+proc p {a {b 2} c} {}; catch {p 1 2 3 4} r; set r
+>>> wrong # args: should be "p a ?b? c"
+### man-proc-296: proc manual page
+proc p {a {b 2} {c 3}} {}; catch {p 1 2 3 4} r; set r
+>>> wrong # args: should be "p a ?b? ?c?"
+### man-proc-297: proc manual page
+proc p {{a 1} {b 2} {c 3}} {}; catch {p 1 2 3 4} r; set r
+>>> wrong # args: should be "p ?a? ?b? ?c?"
+### man-proc-298: proc manual page
+proc p {a args} {}; catch {p} r; set r
+>>> wrong # args: should be "p a ?arg ...?"
+### man-proc-299: proc manual page
+proc p {a b args} {}; catch {p 1} r; set r
+>>> wrong # args: should be "p a b ?arg ...?"
+### man-proc-300: proc manual page
+proc p {a {b 2} args} {}; catch {p} r; set r
+>>> wrong # args: should be "p a ?b? ?arg ...?"
+### man-proc-303: proc manual page
+proc p {} {}; set r [catch {p 1 2 3 4}]
+>>> 1
+### man-proc-304: proc manual page
+proc p {a} {}; set r [catch {p 1 2 3 4}]
+>>> 1

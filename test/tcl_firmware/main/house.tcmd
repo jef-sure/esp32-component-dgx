@@ -1,0 +1,4 @@
+# The constants of blink.tcl, which CONSTANTS of dgx_tcl_need() gives to its module: ten switches, one every quarter
+# of a second
+const SWITCHES 10
+const PAUSE_MS [expr {1000 / 4}]

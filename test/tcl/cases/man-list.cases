@@ -1,0 +1,168 @@
+### man-list-2: list manual page
+list a
+>>> a
+### man-list-4: list manual page
+list {a b} c
+>>> {a b} c
+### man-list-5: list manual page
+list {} {}
+>>> {} {}
+### man-list-6: list manual page
+list {} a
+>>> {} a
+### man-list-7: list manual page
+list a\ b
+>>> {a b}
+### man-list-8: list manual page
+list {a b} {c d}
+>>> {a b} {c d}
+### man-list-9: list manual page
+list "a\nb"
+>>> {a
+>>> b}
+### man-list-11: list manual page
+list a\{b
+>>> a\{b
+### man-list-13: list manual page
+list a\}b
+>>> a\}b
+### man-list-14: list manual page
+list a\\b
+>>> {a\b}
+### man-list-15: list manual page
+list a\;b
+>>> {a;b}
+### man-list-16: list manual page
+list a\$b
+>>> {a$b}
+### man-list-17: list manual page
+list {$x}
+>>> {$x}
+### man-list-18: list manual page
+list {[x]}
+>>> {[x]}
+### man-list-19: list manual page
+list {"x}
+>>> {"x}
+### man-list-20: list manual page
+list "\"x"
+>>> {"x}
+### man-list-21: list manual page
+list {x"}
+>>> x\"
+### man-list-22: list manual page
+list {#a}
+>>> {#a}
+### man-list-23: list manual page
+list a#
+>>> a#
+### man-list-24: list manual page
+list { a}
+>>> { a}
+### man-list-25: list manual page
+list {a }
+>>> {a }
+### man-list-26: list manual page
+list "a\tb"
+>>> {a	b}
+### man-list-27: list manual page
+list { }
+>>> { }
+### man-list-28: list manual page
+list é €
+>>> é €
+### man-list-29: list manual page
+list {a b} {c} {}
+>>> {a b} c {}
+### man-list-30: list manual page
+list {{a}}
+>>> {{a}}
+### man-list-31: list manual page
+list {{}}
+>>> {{}}
+### man-list-33: list manual page
+list \\
+>>> \\
+### man-list-35: list manual page
+list {a\ }
+>>> {a\ }
+### man-list-36: list manual page
+list {a\\}
+>>> {a\\}
+### man-list-38: list manual page
+list {a b\\}
+>>> {a b\\}
+### man-list-42: list manual page
+list {a}
+>>> a
+### man-list-43: list manual page
+list a\{
+>>> a\{
+### man-list-45: list manual page
+list -1 +1
+>>> -1 +1
+### man-list-46: list manual page
+list {*}
+>>> *
+### man-list-47: list manual page
+list {*} a
+>>> * a
+### man-list-48: list manual page
+list {*}{a b}
+>>> a b
+### man-list-49: list manual page
+list {*}{a b} c
+>>> a b c
+### man-list-50: list manual page
+list c {*}{a b}
+>>> c a b
+### man-list-51: list manual page
+list {*}{} a
+>>> a
+### man-list-52: list manual page
+list {*}{a b} {*}{c d}
+>>> a b c d
+### man-list-53: list manual page
+list {*}[list 1 2] 3
+>>> 1 2 3
+### man-list-54: list manual page
+list {*}{{a b} c}
+>>> {a b} c
+### man-list-55: list manual page
+list {*}"a b" c
+>>> a b c
+### man-list-56: list manual page
+list a\nb
+>>> {a
+>>> b}
+### man-list-57: list manual page
+list [list a b] [list c]
+>>> {a b} c
+### man-list-58: list manual page
+list [list] [list]
+>>> {} {}
+### man-list-59: list manual page
+list [list {}] a
+>>> {{}} a
+### man-list-60: list manual page
+list [list {} {}] a
+>>> {{} {}} a
+### man-list-61: list manual page
+set x 5; list $x $x
+>>> 5 5
+### man-list-62: list manual page
+set x {a b}; list $x
+>>> {a b}
+### man-list-63: list manual page
+set x {a b}; list {*}$x $x
+>>> a b {a b}
+### man-list-64: list manual page
+set x {}; list $x
+>>> {}
+### man-list-65: list manual page
+set x "a\nb"; list $x
+>>> {a
+>>> b}
+### man-list-66: list manual page
+set x "a\tb"; list $x
+>>> {a	b}

@@ -1,5 +1,6 @@
 # DGX checked: the tests on the computer on every push, and DGX built with every option for every chip under the
-# oldest ESP-IDF the manifest promises, the newest of 5.x and the newest, on main, on a pull request and by hand.
+# oldest ESP-IDF the manifest promises, the newest of 5.x and the newest, and a firmware with a Tcl script, on main, on
+# a pull request and by hand.
 name: check
 
 on:
@@ -19,14 +20,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # FreeType, fontconfig and DejaVu for the fonts made at build time, SDL2 for the window, PIL to compare pictures
-      # with; node, which reads and writes fonts with the code of the font editor, comes with the runner
+      # with, Tcl 8.6 to compare the cases of the Tcl interpreter with, the 32-bit C library to build its tests for 32
+      # bits as a chip has them; node, which reads and writes fonts with the code of the font editor, comes with the
+      # runner
       - name: what the tests need
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libfreetype-dev pkg-config fontconfig fonts-dejavu-core \
-            libsdl2-dev python3-pil > /dev/null
+            libsdl2-dev python3-pil tcl8.6 gcc-multilib > /dev/null
       - name: make -C test/host, under ASan and UBSan
         run: make -C test/host -j"$(nproc)"
+      # the Tcl interpreter: its tests under ASan and UBSan, with pages of small pieces and without, built for 32 bits
+      # too, and its cases compared with tclsh 8.6; tclsh and the 32-bit C library must be there
+      - name: make -C test/tcl
+        run: |
+          set -o pipefail
+          make -C test/tcl -j"$(nproc)" all 2>&1 | tee tcl.log
+          ! grep -E "no tclsh8.6|no 32-bit C library" tcl.log
       - name: make -C test/fonts, with nothing left unchecked
         run: |
           set -o pipefail
@@ -80,3 +90,42 @@ jobs:
             set -o pipefail &&
             idf.py ${{ matrix.preview }} build 2>&1 | tee build.log &&
             ! grep -E "esp32-component-dgx/(src|include|host|font2c|test)/[^:]*:[0-9]+:[0-9]+: warning:" build.log
+
+  tcl_firmware:
+    name: a Tcl script in a firmware, ${{ matrix.target }} on ESP-IDF ${{ matrix.idf }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        idf: [release-v5.5, v6.1]
+        target: [esp32, esp32s3, esp32c3, esp32p4]
+        include:
+          # the oldest ESP-IDF the manifest promises, for the CMake of the scripts compiled with a firmware
+          - {idf: release-v5.2, target: esp32}
+    steps:
+      - uses: actions/checkout@v4
+      # the compiler of scripts is built for the computer while the firmware is built; then the firmware holds no
+      # command the script does not call, and nothing else of DGX. Built again with a script of one command dgx, it
+      # holds no other command dgx, and no font, JPEG or curve of DGX; built for release, its module has no tables of
+      # lines, which lie beside it; built with the compiler on the chip and optimized for speed, -O2, it gives the
+      # warnings -Os does not
+      - name: build test/tcl_firmware; a warning in a file of DGX fails it, and so does a command it should not hold
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf }}
+          target: ${{ matrix.target }}
+          path: test/tcl_firmware
+          command: >-
+            set -o pipefail &&
+            idf.py build 2>&1 | tee build.log &&
+            ! grep -E "esp32-component-dgx/(src|include|tools|test)/[^:]*:[0-9]+:[0-9]+: warning:" build.log &&
+            python3 check.py build &&
+            idf.py -B build-draw -D TCL_FIRMWARE_DRAW=1 build 2>&1 | tee build-draw.log &&
+            ! grep -E "esp32-component-dgx/(src|include|tools|test)/[^:]*:[0-9]+:[0-9]+: warning:" build-draw.log &&
+            python3 check.py build-draw &&
+            idf.py -B build-release -D TCL_FIRMWARE_RELEASE=1 build 2>&1 | tee build-release.log &&
+            ! grep -E "esp32-component-dgx/(src|include|tools|test)/[^:]*:[0-9]+:[0-9]+: warning:" build-release.log &&
+            python3 check.py build-release &&
+            idf.py -B build-compiler -D TCL_FIRMWARE_COMPILER=1 build 2>&1 | tee build-compiler.log &&
+            ! grep -E "esp32-component-dgx/(src|include|tools|test)/[^:]*:[0-9]+:[0-9]+: warning:" build-compiler.log

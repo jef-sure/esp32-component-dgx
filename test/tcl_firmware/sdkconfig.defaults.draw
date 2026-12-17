@@ -1,0 +1,2 @@
+# the screens in memory of DGX, one of which the program lends the script
+CONFIG_DGX_ENABLE_VSCREEN=y

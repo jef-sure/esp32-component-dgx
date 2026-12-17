@@ -1,0 +1,5 @@
+# the macro of a constant is a name the constant of a member of an enum makes too
+prefix tm_
+enum dir {UP 1}
+command go {d dir}
+const DIR_UP 2

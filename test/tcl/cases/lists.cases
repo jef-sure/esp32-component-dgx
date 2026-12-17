@@ -1,0 +1,238 @@
+### list-make: list makes a list of its words
+list a b c
+>>> a b c
+### list-empty: list without words
+list
+>>>
+### list-quote: elements that need quoting
+list {a b} "" "c\"" x\{ \} {$x} "\[y\]" #z
+>>> {a b} {} c\" x\{ \} {$x} {[y]} #z
+### list-hash-first: a # at the start is quoted
+list #a b
+>>> {#a} b
+### list-nested: lists in lists
+list a [list b [list c d]]
+>>> a {b {c d}}
+### list-expand: {*} spreads a list into words
+set l {b c}
+list a {*}$l d
+>>> a b c d
+### list-expand-empty: {*} of an empty list adds nothing
+list a {*}{} b
+>>> a b
+### list-expand-only: {*} alone
+set l {x {y z}}
+list {*}$l
+>>> x {y z}
+### list-expand-bad: {*} of a text that is no list
+list {*}"a \{"
+!!! unmatched open brace in list
+### llength-count: llength
+list [llength {a b c}] [llength {}] [llength {{a b} c}] [llength "  a  "]
+>>> 3 0 2 1
+### llength-var: llength of a variable
+set l [list 1 2 3 4]
+llength $l
+>>> 4
+### llength-bad: llength of a text that is no list
+llength "a \{b"
+!!! unmatched open brace in list
+### llength-quote-bad: an element in quotes followed by a character
+llength {"a"b c}
+!!! list element in quotes followed by "b" instead of space
+### llength-brace-bad: an element in braces followed by a character
+llength {{a}b c}
+!!! list element in braces followed by "b" instead of space
+### llength-args: llength with two words
+llength a b
+!!c wrong # args: should be "llength list"
+### lindex-basic: lindex
+list [lindex {a b c} 0] [lindex {a b c} 2] [lindex {a b c} 3] [lindex {a b c} -1]
+>>> a c {} {}
+### lindex-end: end and its offsets
+list [lindex {a b c} end] [lindex {a b c} end-1] [lindex {a b c} end+1] [lindex {a b c} end-3]
+>>> c b {} {}
+### lindex-arith: index arithmetic
+list [lindex {a b c d} 1+1] [lindex {a b c d} 3-2] [lindex {a b c d} 0x1+1] [lindex {a b c d} end-0x1]
+>>> c b c c
+### lindex-space: spaces around an index
+list [lindex {a b c} " 1 "] [lindex {a b c} " end"]
+>>> b c
+### lindex-signs: signs after end
+list [lindex {a b c} end+-1] [lindex {a b c} end--1] [lindex {a b c} +1]
+>>> b {} b
+### lindex-nested: several indexes go deeper
+list [lindex {a {b {c d}}} 1 1 0] [lindex {a {b c}} {1 0}] [lindex {a {b c} d} {1 1}]
+>>> c b c
+### lindex-none: no index gives the list itself
+list [lindex {a b}] [lindex {a b} {}]
+>>> {a b} {a b}
+### lindex-not-list: no index gives even a text that is no list
+lindex "a \{"
+>>> a {
+### lindex-bad-index: an index that is no index
+lindex {a b c} x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-bad-in-list: one in a list of indexes
+lindex {a b c} {1 x}
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-empty-index: an empty index in a list
+lindex {a b c} {{}}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-float: a float is no index
+lindex {a b c} 1.0
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-bad-list: a text that is no list
+lindex "a \{b" 0
+!!! unmatched open brace in list
+### lindex-past: past the end of an element that is no list
+lindex {a b} 0 0 0
+>>> a
+### lindex-big: an index beyond 32 bits is beyond any list
+lindex {a b c} 2147483648
+>>>
+### lindex-dyn: lindex by a substituted name
+set c lindex
+$c {x y z} 1
+>>> y
+### lindex-octal [dgx]: leading zeros do not make an index octal
+lindex {a b c d e f g h i j} 08
+>>> i
+### lappend-new: lappend makes a list
+lappend l a b
+>>> a b
+### lappend-more: lappend adds elements
+set l {a b}
+lappend l c {d e}
+>>> a b c {d e}
+### lappend-none: lappend without values makes the variable empty when it has none
+lappend l
+info exists l
+>>> 1
+### lappend-keeps: and keeps its value when it has one
+set l {x y}
+lappend l
+>>> x y
+### lappend-bad: lappend to a text that is no list
+set l "a \{"
+lappend l c
+!!! unmatched open brace in list
+### lappend-bad-none: even with no value to add
+set l "a \{"
+lappend l
+!!! unmatched open brace in list
+### lappend-shared: the value of another variable does not change
+set a {1 2}
+set b $a
+lappend a 3
+list $a $b
+>>> {1 2 3} {1 2}
+### lappend-self: a list appended to itself
+set l {a b}
+lappend l $l
+>>> a b {a b}
+### lappend-loop: lappend in a loop
+set l {}
+for {set i 0} {$i < 50} {incr i} { lappend l $i }
+list [llength $l] [lindex $l 49]
+>>> 50 49
+### lappend-proc: lappend to a local and to a global
+set g {}
+proc f {} { global g; lappend g x; set l {}; lappend l y; set l }
+list [f] $g
+>>> y x
+### lappend-expand: lappend with {*}
+set l {a}
+lappend l {*}{b c}
+>>> a b c
+### lappend-dyn: lappend by a substituted name
+set c lappend
+$c l 1 2
+>>> 1 2
+### list-text-kept: a list read from a text keeps the text as written
+set l "a   b"
+llength $l
+set l
+>>> a   b
+### list-number-elements: numbers in a list keep their text
+set l {1 0x10 2.5}
+list [lindex $l 1] [expr {[lindex $l 1] + 1}]
+>>> 0x10 17
+### list-many-words: more words than an instruction counts
+llength [list 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260]
+>>> 260
+### lindex-one-index-list: one word that is a list of one index
+set p {}
+lappend p 1
+list [lindex {a b c} $p] [lindex {a b c} [list end]] [lindex {a b c} {{1}}]
+>>> b c b
+### lindex-words-each-one: several words are an index each, not lists of them
+lindex {{a b} c} 0 {1 0}
+!!! bad index "1 0": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-words-empty: an empty word among several
+lindex {a {b c}} 1 {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-past-then-bad: the indexes after one past the end are still looked at
+lindex {a b} 5 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-past-then-bad-list: so are those in a list of indexes
+lindex {a b} {5 x}
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-past-then-good: past the end with good indexes after
+list [lindex {a b} 5 0] [lindex {a {b c}} 1 7 end]
+>>> {} {}
+### lindex-wide: an index beyond 32 bits is no index
+lindex {a b c} 99999999999
+!!! bad index "99999999999": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-wide-sum: nor is a sum of such
+lindex {a b} 99999999999-99999999998
+!!! bad index "99999999999-99999999998": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-wide-end: nor end with such an offset
+lindex {a b c} end-99999999999
+!!! bad index "end-99999999999": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-32-bits: an index of 32 bits without a sign lies past the end
+list [lindex {a b c} 4294967295] [lindex {a b c} -2147483649] [lindex {a b c} 2147483648]
+>>> {} {} {}
+### lindex-33-bits: one more bit is no index
+lindex {a b c} 4294967296
+!!! bad index "4294967296": must be integer?[+-]integer? or end?[+-]integer?
+### lindex-list-before-index: a list that is no list is found before an index that is no index
+lindex "a \{" x
+!!! unmatched open brace in list
+### llength-kinds: llength of every kind of value: a list, a text, a dictionary, numbers, the empty string, a list of the module and its element
+set d [dict create a 1 b 2]
+proc f {v} { llength $v }
+list [f [list a b c]] [f "a b  c d"] [f $d] [f 42] [f 1.5] [f {}] [f [list]] [f {x {y z}}] [f [lindex {{a b c} d} 0]] [llength [list a b c]] [llength $d] [llength 42] [llength ""]
+>>> 3 4 4 1 1 0 0 2 3 3 4 1 0
+### llength-vars: llength of locals and globals, read again, and of locals that global and upvar made links
+set g {a b c}
+set gl [list 1 2]
+proc f {} {
+    global g
+    upvar #0 gl k
+    set l {x y}
+    set e {}
+    list [llength $l] [llength $g] [llength $::gl] [llength $k] [llength $e] [llength $l] [llength $g]
+}
+list [f] [llength $g] [llength $gl] [llength $g]
+>>> {2 3 2 2 0 2 3} 3 2 3
+### llength-shared: the list of llength stays whole with its other owners, and goes with the last
+proc f {} { set a [list 1 2 3]; set b $a; set n [llength $a]; unset a; list $n [llength $b] $b }
+list [f] [llength [list x y]] [llength [lrange {a b c} 1 end]]
+>>> {3 3 {1 2 3}} 2 2
+### llength-bad-proc: a text that is no list, in a procedure: the error and its chain of calls
+proc f {v} { llength $v }
+catch {f "a \{b"} m o
+list $m [dict get $o -errorinfo]
+>>> {unmatched open brace in list} {unmatched open brace in list
+>>>     while executing
+>>> "llength $v "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "a \{b""}
+### llength-struct [dgx]: a structure reads as the list of its fields and values
+struct pt {x {y 0}}
+set p [pt 3]
+proc f {v} { llength $v }
+list [llength $p] [f $p] [f [pt 1 2]]
+>>> 4 4 4

@@ -1,0 +1,316 @@
+### sf-cmp-locals: comparisons of two locals that jump, every operator either way
+proc f {a b} {
+    set r {}
+    if {$a < $b} {lappend r lt} else {lappend r !lt}
+    if {$a > $b} {lappend r gt} else {lappend r !gt}
+    if {$a <= $b} {lappend r le} else {lappend r !le}
+    if {$a >= $b} {lappend r ge} else {lappend r !ge}
+    if {$a == $b} {lappend r eq} else {lappend r !eq}
+    if {$a != $b} {lappend r ne} else {lappend r !ne}
+    return $r
+}
+list [f 1 2] [f 2 2] [f 3 2]
+>>> {lt !gt le !ge !eq ne} {!lt !gt le ge eq !ne} {!lt gt !le ge !eq ne}
+### sf-cmp-kinds: the same jumps on floats, an integer against a float, and numbers written otherwise
+proc f {a b} {
+    set r {}
+    if {$a < $b} {lappend r lt} else {lappend r !lt}
+    if {!($a >= $b)} {lappend r !ge} else {lappend r ge}
+    if {$a != $b} {lappend r ne} else {lappend r !ne}
+    return $r
+}
+list [f 1.5 2.5] [f 2 2.0] [f 16777217 16777216.0] [f 0x10 16] [f 1e1 9.5]
+>>> {lt !ge ne} {!lt ge !ne} {!lt ge ne} {!lt ge !ne} {!lt ge ne}
+### sf-cmp-kinds-strings [dgx]: the same jumps on strings and NaN: != compares, < and >= refuse them
+proc f {a b} {
+    set r {}
+    if {$a != $b} {lappend r ne} else {lappend r !ne}
+    lappend r [catch {if {$a < $b} {lappend r lt}} m] $m
+    lappend r [catch {if {!($a >= $b)} {lappend r !ge}} m] $m
+    return $r
+}
+join [list [f abc abd] [f NaN 1] [f NaN NaN] [f 1 {}]] \n
+>>> ne 1 {can't use non-numeric string as operand of "<"} 1 {can't use non-numeric string as operand of ">="}
+>>> ne 1 {can't use non-numeric floating-point value as operand of "<"} 1 {can't use non-numeric floating-point value as operand of ">="}
+>>> ne 1 {can't use non-numeric floating-point value as operand of "<"} 1 {can't use non-numeric floating-point value as operand of ">="}
+>>> ne 1 {can't use empty string as operand of "<"} 1 {can't use empty string as operand of ">="}
+### sf-cmp-const: a local against a constant, either side, and a value against one
+proc f {a} {
+    set r {}
+    if {$a > 0} {lappend r pos}
+    if {-5 < $a} {lappend r gt-5}
+    if {1000 <= $a} {lappend r big}
+    if {[string length $a] == 3} {lappend r three}
+    if {$a < 0.5} {lappend r half}
+    return $r
+}
+list [f 1000] [f -7] [f 1e3] [f 0.25]
+>>> {pos gt-5 big} half {pos gt-5 big three} {pos gt-5 half}
+### sf-cmp-global: comparisons at the global level, of global variables
+set a 3
+set b 4
+set r {}
+if {$a < $b && $b < 10} {lappend r and}
+if {$a > $b || $b == 4} {lappend r or}
+if {!($a == 3)} {lappend r not} else {lappend r else}
+set r
+>>> and or else
+### sf-cmp-unset: a local not set, read by a comparison
+proc f {a} {
+    if {$a < $b} {return 1}
+    return 0
+}
+f 1
+!!! can't read "b": no such variable
+### sf-cmp-unset-first: the first operand is read first
+proc f {} {
+    if {$a < $b} {return 1}
+}
+f
+!!! can't read "a": no such variable
+### sf-cmp-alias: locals that stand for global variables
+set g 5
+proc f {} {
+    global g
+    set n 0
+    for {set i 0} {$i < $g} {incr i} {incr n}
+    set g 7
+    incr g
+    incr g 2
+    list $n $g
+}
+list [f] $g
+>>> {5 10} 10
+### sf-logic: && || ! ?: in conditions, with operands that are no comparisons
+proc f {a b} {
+    set r {}
+    if {$a && $b} {lappend r and}
+    if {$a || $b} {lappend r or}
+    if {!$a} {lappend r not}
+    if {$a ? $b : !$b} {lappend r cond}
+    if {!($a && !$b) || ($b ? 0 : 1)} {lappend r mix}
+    return $r
+}
+list [f 0 0] [f 0 1] [f 1 0] [f 1 1] [f yes off]
+>>> {not cond mix} {or not mix} {or mix} {and or cond mix} {or mix}
+### sf-logic-values: && || as values, their operands jumping
+proc f {a b} {
+    list [expr {$a > 1 && $b > 1}] [expr {$a > 1 || $b > 1}] [expr {!($a > 1)}] [expr {$a > 1 ? "x" : $b < 1}]
+}
+list [f 2 2] [f 2 0] [f 0 2] [f 0 0]
+>>> {1 1 0 x} {0 1 0 x} {0 1 1 0} {0 0 1 1}
+### sf-logic-error: a value that is no truth under !, which a jump reads in a condition, ! itself in a value
+proc f {a c} {
+    set r {}
+    lappend r [catch {if {!$a} {}} m] $m
+    lappend r [catch {expr {!$a}} m] $m
+    lappend r [catch {expr {!$a && 1}} m] $m
+    lappend r [catch {if {!!$a} {}} m] $m
+    lappend r [catch {if {$c ? !$a : 0} {}} m] $m
+    lappend r [catch {if {!($c ? $a : 0)} {}} m] $m
+    lappend r [catch {if {!NaN} {}} m] $m
+}
+f abc 1
+>>> 1 {expected boolean value but got "abc"} 1 {can't use non-numeric string as operand of "!"} 1 {expected boolean value but got "abc"} 1 {can't use non-numeric string as operand of "!"} 1 {can't use non-numeric string as operand of "!"} 1 {expected boolean value but got "abc"} 1 {can't use non-numeric floating-point value as operand of "!"}
+### sf-logic-error-jump: and by && in a condition
+proc f {a} {
+    if {$a && 1} {return t}
+    return f
+}
+list [catch {f abc} m] $m
+>>> 1 {expected boolean value but got "abc"}
+### sf-const-cond: conditions known when compiling
+proc f {} {
+    set r {}
+    if {1} {lappend r one}
+    if {0} {lappend r zero} else {lappend r else}
+    if {-1} {lappend r neg}
+    set n 0
+    while {1} {if {[incr n] > 3} break}
+    while 0 {lappend r never}
+    lappend r $n [expr {1 ? 2 : 3}] [expr {0 ? 2 : 3}]
+}
+f
+>>> one else neg 4 2 3
+### sf-ops-k: operators with a constant, in their short ways and not
+proc f {a} {
+    list [expr {$a + 1}] [expr {$a - 1}] [expr {$a * 3}] [expr {$a / 2}] [expr {$a % 3}] [expr {2 * $a}] \
+        [expr {$a & 6}] [expr {$a | 1}] [expr {$a ^ 3}] [expr {$a << 2}] [expr {$a ** 2}] [expr {$a < 5}] [expr {$a eq 7}]
+}
+list [f 7] [f -7] [f 2.5]
+!!! can't use floating-point value as operand of "%"
+### sf-ops-k-ints: the same on integers
+proc f {a} {
+    list [expr {$a + 1}] [expr {$a - 1}] [expr {$a * 3}] [expr {$a / 2}] [expr {$a % 3}] [expr {2 * $a}] \
+        [expr {$a & 6}] [expr {$a | 1}] [expr {$a ^ 3}] [expr {$a << 2}] [expr {$a ** 2}] [expr {$a < 5}] [expr {$a eq 7}]
+}
+list [f 7] [f -7]
+>>> {8 6 21 3 1 14 6 7 4 28 49 0 1} {-6 -8 -21 -4 2 -14 0 -7 -6 -28 49 1 0}
+### sf-ops-k-floats: operators with a constant on floats
+proc f {a} {
+    list [expr {$a + 1}] [expr {$a - 1}] [expr {$a * 3}] [expr {$a / 2}] [expr {2 * $a}] [expr {$a < 5}] [expr {$a == 2.5}]
+}
+f 2.5
+>>> 3.5 1.5 7.5 1.25 5.0 1 1
+### sf-ops-k-errors: division by zero, a string
+proc f {a op} {
+    if {$op eq "div"} {return [expr {$a / 0}]}
+    if {$op eq "mod"} {return [expr {$a % 0}]}
+    expr {$a * 3}
+}
+list [catch {f 5 div} m] $m [catch {f 5 mod} m] $m [catch {f abc mul} m] $m
+>>> 1 {divide by zero} 1 {divide by zero} 1 {can't use non-numeric string as operand of "*"}
+### sf-ops-k-overflow [dgx]: integers of 32 bits overflow in an operator with a constant
+proc f {a} {expr {$a + 1}}
+f 2147483647
+!!! integer overflow
+### sf-numbers: literals written as their numbers keep their text, others theirs
+proc f {} {
+    set a 1000
+    set b 1.0
+    set c 0x10
+    set d 08
+    set e 1e3
+    set g -0.0
+    list $a $b $c $d $e $g [string length $a] [expr {$c + 0}] [expr {1000}] [expr {1.5}] [expr {-5}] [expr {- 5 + 2}]
+}
+f
+>>> 1000 1.0 0x10 08 1e3 -0.0 4 16 1000 1.5 -5 -3
+### sf-lindex: lindex of a constant index: from the start, end, end-N, past either end
+proc f {l} {
+    list [lindex $l 0] [lindex $l 2] [lindex $l end] [lindex $l end-1] [lindex $l 5] [lindex $l end-5] [lindex $l end-0]
+}
+list [f {a b c}] [f "x  {y z}  w"] [f {}] [f single]
+>>> {a c c b {} {} c} {x w w {y z} {} {} w} {{} {} {} {} {} {} {}} {single {} single {} {} {} single}
+### sf-lindex-values: lindex of a dictionary, a number, a value made a list, at the global level
+set d [dict create k v k2 v2]
+set n 1000
+set l {1 2 3}
+lappend l 4
+list [lindex $d 1] [lindex $d end] [lindex $n 0] [lindex $l end] [lindex {p q r} 1] [lindex [list a b] end] $d
+>>> v v2 1000 4 q b {k v k2 v2}
+### sf-lindex-error: a value that is no list
+proc f {l} {lindex $l 1}
+f "a {b"
+!!! unmatched open brace in list
+### sf-lindex-other: indexes that are not constant, or not of the short form, run the command
+proc f {l i} {
+    list [lindex $l $i] [lindex $l 1+1] [lindex $l -1] [lindex $l end+0] [lindex $l {1}] [lindex $l 0 1]
+}
+f {{a b} c d} 2
+>>> d d {} d c b
+### sf-incr: incr with its result not used, of locals and globals, and its errors
+set g 1
+proc f {} {
+    set a 5
+    incr a
+    incr a -3
+    incr a 1000
+    set s 2
+    incr a $s
+    incr b
+    global g
+    incr g 10
+    list $a $b
+}
+set r [f]
+incr g
+incr g -2
+incr h 3
+list $r $g $h [catch {incr g 1.5} m] $m [catch {incr q x} m] $m
+>>> {1005 1} 10 3 1 {expected integer but got "1.5"} 1 {expected integer but got "x"}
+### sf-incr-overflow [dgx]: incr past the integers of 32 bits
+proc f {} {
+    set a 2147483647
+    incr a
+}
+f
+!!! integer overflow
+### sf-incr-overflow-void [dgx]: incr past them with its result not used
+set a 2147483646
+incr a
+incr a
+set a
+!!! integer overflow
+### sf-incr-string: incr of a value that is no integer, its result not used
+proc f {} {
+    set a abc
+    incr a
+    return $a
+}
+f
+!!! expected integer but got "abc"
+### sf-store [dgx]: set with its result not used, of locals, globals and fields of a struct
+struct pt {x y}
+proc f {} {
+    set a [list 1 2]
+    set a $a
+    set p [pt 1 2]
+    set p(x) 5
+    set ::gg 7
+    list $a $p(x) $::gg
+}
+list [f] $gg
+>>> {{1 2} 5 7} 7
+### sf-loop: a loop whose turn is a comparison and an increment
+proc f {n} {
+    set s 0
+    for {set i 0} {$i < $n} {incr i} {incr s $i}
+    set j $n
+    while {$j > 0} {incr j -1}
+    list $s $i $j
+}
+f 100
+>>> 4950 100 0
+### sf-foreach: variables of foreach stored with nothing left
+proc f {} {
+    set r {}
+    foreach {a b} {1 2 3 4} c {x y} {lappend r $a$b$c}
+    dict for {k v} {p 1 q 2} {lappend r $k=$v}
+    set r
+}
+f
+>>> 12x 34y p=1 q=2
+### sf-if-result: if leaves its result where it is used, and nothing where it is not
+proc f {a} {
+    set r [if {$a > 1} {list big} elseif {$a > 0} {list one}]
+    if {$a > 1} {set z 1} elseif {$a > 0} {set z 2} else {set z 3}
+    list $r $z [if {$a} {list y}]
+}
+list [f 2] [f 1] [f 0]
+>>> {big 1 y} {one 2 y} {{} 3 {}}
+### sf-script-result: the last command of a script gives its result, those before give none
+proc f {} {
+    set a 1
+    incr a
+}
+proc g {} {
+    for {set i 0} {$i < 2} {incr i} {}
+}
+proc h {} {
+    if {1} {set x 5}
+}
+list [f] [g] [h] [catch {incr i} m] $m [set k 9]
+>>> 2 {} 5 0 1 9
+### sf-float-const: a float constant taken by + - * /, on either side where that is the same, on integers, floats and numbers written otherwise
+proc f {a} {
+    list [expr {$a * 0.5}] [expr {0.5 * $a}] [expr {$a + 0.25}] [expr {0.25 + $a}] [expr {$a - -1.5}] [expr {$a / 2.0}] [expr {$a / -0.5}] [expr {0.5 - $a}]
+}
+list [f 3] [f 1.5] [f 0x10] [f " 2 "]
+>>> {1.5 1.5 3.25 3.25 4.5 1.5 -6.0 -2.5} {0.75 0.75 1.75 1.75 3.0 0.75 -3.0 -1.0} {8.0 8.0 16.25 16.25 17.5 8.0 -32.0 -15.5} {1.0 1.0 2.25 2.25 3.5 1.0 -4.0 -1.5}
+### sf-float-const-global: at the global level, on a constant text and a variable
+set a 4
+list [expr {$a * 0.5}] [expr {"3" * 0.5}] [expr {[string length abcd] / 2.0}]
+>>> 2.0 1.5 2.0
+### sf-float-const-errors: a value that is no number, and one that is NaN, give the errors of the operator
+proc f {a} {
+    list [catch {expr {$a * 0.5}} m] $m [catch {expr {$a + 0.5}} m] $m [catch {expr {$a / 2.0}} m] $m
+}
+join [list [f abc] [f {}] [f NaN]] \n
+>>> 1 {can't use non-numeric string as operand of "*"} 1 {can't use non-numeric string as operand of "+"} 1 {can't use non-numeric string as operand of "/"}
+>>> 1 {can't use empty string as operand of "*"} 1 {can't use empty string as operand of "+"} 1 {can't use empty string as operand of "/"}
+>>> 1 {can't use non-numeric floating-point value as operand of "*"} 1 {can't use non-numeric floating-point value as operand of "+"} 1 {can't use non-numeric floating-point value as operand of "/"}
+### sf-float-const-inf: infinities as the general way gives them, and Inf - Inf the error of a NaN
+set inf [expr {1.0 / 0}]
+list [expr {$inf * 0.5}] [expr {-1 / 0.0}] [catch {expr {$inf - 1e40 + 0.5 - $inf * 1.0}} m] $m
+>>> Inf -Inf 1 {domain error: argument not in valid range}

@@ -1,0 +1,278 @@
+### man-lassign-1: lassign manual page
+lassign {a b c} x y z; list $x $y $z
+>>> a b c
+### man-lassign-2: lassign manual page
+lassign {a b c} x y
+>>> c
+### man-lassign-3: lassign manual page
+lassign {a b c} x
+>>> b c
+### man-lassign-4: lassign manual page
+lassign {a b c}
+>>> a b c
+### man-lassign-5: lassign manual page
+lassign {a b} x y z; list $x $y $z
+>>> a b {}
+### man-lassign-6: lassign manual page
+lassign {a b} x y z
+### man-lassign-7: lassign manual page
+lassign {a} x y z
+### man-lassign-8: lassign manual page
+lassign {} x y z
+### man-lassign-9: lassign manual page
+lassign {} x
+### man-lassign-10: lassign manual page
+lassign {} x; set x
+### man-lassign-11: lassign manual page
+lassign {a} x y; set y
+### man-lassign-12: lassign manual page
+lassign {a} x y; string length $y
+>>> 0
+### man-lassign-13: lassign manual page
+lassign {a b c} x y; list $x $y
+>>> a b
+### man-lassign-14: lassign manual page
+lassign {a b c d e} x y
+>>> c d e
+### man-lassign-15: lassign manual page
+lassign {a b c d e} x y z
+>>> d e
+### man-lassign-16: lassign manual page
+lassign {a b c d e} x y z w
+>>> e
+### man-lassign-17: lassign manual page
+lassign {a b c d e} x y z w v
+### man-lassign-18: lassign manual page
+lassign {a b c d e} x y z w v u
+### man-lassign-19: lassign manual page
+lassign {a b c d e} x y z w v u; set u
+### man-lassign-20: lassign manual page
+lassign {{a b} c} x y; list $x $y
+>>> {a b} c
+### man-lassign-21: lassign manual page
+lassign {{a b} c} x y; llength $x
+>>> 2
+### man-lassign-22: lassign manual page
+lassign {{a b} {c d}} x y
+### man-lassign-23: lassign manual page
+lassign {{a b} {c d}} x
+>>> {c d}
+### man-lassign-24: lassign manual page
+lassign {{a b} {c d}} x y z
+### man-lassign-25: lassign manual page
+lassign {a {} c} x y z; list $x $y $z
+>>> a {} c
+### man-lassign-26: lassign manual page
+lassign {a {} c} x y z; string length $y
+>>> 0
+### man-lassign-27: lassign manual page
+lassign {a {} c} x y
+>>> c
+### man-lassign-28: lassign manual page
+lassign {a {} c} x
+>>> {} c
+### man-lassign-29: lassign manual page
+lassign {  a  b  } x y
+### man-lassign-30: lassign manual page
+lassign {  a  b  } x y z
+### man-lassign-31: lassign manual page
+lassign {"a b" c} x y; list $x $y
+>>> {a b} c
+### man-lassign-32: lassign manual page
+lassign {a\ b c} x y; list $x $y
+>>> {a b} c
+### man-lassign-33: lassign manual page
+lassign "a\nb c" x y; list $x $y
+>>> a b
+### man-lassign-34: lassign manual page
+lassign {é € x} a b c
+### man-lassign-35: lassign manual page
+lassign {é € x} a b
+>>> x
+### man-lassign-36: lassign manual page
+lassign [list a b c] x y z
+### man-lassign-37: lassign manual page
+lassign [list a b c] x y
+>>> c
+### man-lassign-38: lassign manual page
+lassign [list {a b} c] x y
+### man-lassign-39: lassign manual page
+lassign [list] x
+### man-lassign-40: lassign manual page
+lassign [list] x y
+### man-lassign-41: lassign manual page
+lassign a x
+### man-lassign-42: lassign manual page
+lassign a x y
+### man-lassign-43: lassign manual page
+lassign 123 x y
+### man-lassign-44: lassign manual page
+lassign {a b c} x x; set x
+>>> b
+### man-lassign-45: lassign manual page
+lassign {a b c} x y x; set x
+>>> c
+### man-lassign-46: lassign manual page
+lassign {a b c} x y x; list $x $y
+>>> c b
+### man-lassign-48: lassign manual page
+lassign {a b}
+>>> a b
+### man-lassign-49: lassign manual page
+lassign {a b} 1
+>>> b
+### man-lassign-50: lassign manual page
+lassign {a b} {}
+>>> b
+### man-lassign-51: lassign manual page
+lassign {a b} {} x
+### man-lassign-52: lassign manual page
+lassign {a b} x {}
+### man-lassign-53: lassign manual page
+lassign {a b} ""
+>>> b
+### man-lassign-54: lassign manual page
+lassign {a b} "" x
+### man-lassign-58: lassign manual page
+lassign {a b} $x
+!!! can't read "x": no such variable
+### man-lassign-59: lassign manual page
+lassign {a b} {x y}
+>>> b
+### man-lassign-60: lassign manual page
+lassign {a b} {x y} z
+### man-lassign-61: lassign manual page
+lassign {a b c} {x y} z
+>>> c
+### man-lassign-62: lassign manual page
+lassign {a b} é
+>>> b
+### man-lassign-63: lassign manual page
+lassign {a b} é €; list $é $€
+>>> {$é} {$€}
+### man-lassign-64: lassign manual page
+lassign {a b} é €
+### man-lassign-65: lassign manual page
+lassign {a b} a\ b
+>>> b
+### man-lassign-66: lassign manual page
+lassign {a b} a\ b c; list ${a b} $c
+>>> a b
+### man-lassign-67: lassign manual page
+lassign {a b} x y; lassign {c d} x y; list $x $y
+>>> c d
+### man-lassign-68: lassign manual page
+lassign {a b} x y; lassign {c} x y; list $x $y
+>>> c {}
+### man-lassign-69: lassign manual page
+lassign {a b} x y; lassign {} x y; list $x $y
+>>> {} {}
+### man-lassign-70: lassign manual page
+lassign {a b} x y; lassign {c d e} x y; list $x $y
+>>> c d
+### man-lassign-71: lassign manual page
+lassign {a b} x y; set l [lassign {c d e} x y]
+>>> e
+### man-lassign-72: lassign manual page
+lassign {a b c} x y; lassign {a b c} x y z
+### man-lassign-73: lassign manual page
+set n 0; lassign {1 2 3} n m; expr {$n + $m}
+>>> 3
+### man-lassign-74: lassign manual page
+lassign {1 2 3} n m; expr {$n + $m}
+>>> 3
+### man-lassign-75: lassign manual page
+lassign {1.5 2.5} n m; expr {$n + $m}
+>>> 4.0
+### man-lassign-76: lassign manual page
+lassign {a b c} x y; set x; set y
+>>> b
+### man-lassign-77: lassign manual page
+lassign {a b c} x y; string length $x
+>>> 1
+### man-lassign-78: lassign manual page
+set l {a b c}; lassign $l x y; list $l $x $y
+>>> {a b c} a b
+### man-lassign-79: lassign manual page
+set l {a b c}; lassign $l l y; list $l $y
+>>> a b
+### man-lassign-80: lassign manual page
+set l {a b c}; lassign $l x y; lassign $l y x; list $x $y
+>>> b a
+### man-lassign-81: lassign manual page
+set l {a b c}; lassign $l x y; lappend x 1; list $x $l
+>>> {a 1} {a b c}
+### man-lassign-82: lassign manual page
+set l {a b c}; lassign $l x y; set l
+>>> a b c
+### man-lassign-83: lassign manual page
+set l {a b c}; set r [lassign $l x y]; list $r $l
+>>> c {a b c}
+### man-lassign-84: lassign manual page
+set l {a b c}; set r [lassign $l x y z w]; list $r
+>>> {}
+### man-lassign-85: lassign manual page
+set l {a b c}; set r [lassign $l x y z]; list $r
+>>> {}
+### man-lassign-86: lassign manual page
+set l {a b c}; set r [lassign $l x]; list $r
+>>> {b c}
+### man-lassign-87: lassign manual page
+set l {a b c}; set r [lassign $l]; list $r
+>>> {a b c}
+### man-lassign-88: lassign manual page
+proc p {} {lassign {a b c} x y; list $x $y}; p
+>>> a b
+### man-lassign-89: lassign manual page
+proc p {} {lassign {a b c} x y z w; list $x $y $z $w}; p
+>>> a b c {}
+### man-lassign-90: lassign manual page
+proc p {} {lassign {a b c} x y; info exists z}; p
+>>> 0
+### man-lassign-91: lassign manual page
+proc p {} {lassign {a b c} x; info exists x}; p
+>>> 1
+### man-lassign-92: lassign manual page
+proc p {} {lassign {a b c} x; info exists y}; p
+>>> 0
+### man-lassign-93: lassign manual page
+proc p {l} {lassign $l x y; list $x $y}; p {a b}
+>>> a b
+### man-lassign-94: lassign manual page
+proc p {l} {lassign $l x y; list $x $y}; p {a}
+>>> a {}
+### man-lassign-95: lassign manual page
+proc p {l} {lassign $l x y; list $x $y}; p {}
+>>> {} {}
+### man-lassign-96: lassign manual page
+proc p {l} {lassign $l x y; list $x $y}; p {a b c}
+>>> a b
+### man-lassign-97: lassign manual page
+proc p {l} {lassign $l x y}; p {a b c}
+>>> c
+### man-lassign-98: lassign manual page
+proc p {l} {lassign $l x y}; p {a}
+### man-lassign-99: lassign manual page
+proc p {l} {lassign $l x y}; p {}
+### man-lassign-100: lassign manual page
+proc p {l} {lassign $l x y}; p {a b}
+### man-lassign-101: lassign manual page
+proc p {l} {lassign $l}; p {a b}
+>>> a b
+### man-lassign-102: lassign manual page
+proc p {l} {lassign $l}; p {}
+### man-lassign-103: lassign manual page
+foreach l {{a b} {c d}} {lassign $l x y; puts "$x $y"}
+---
+a b
+c d
+### man-lassign-104: lassign manual page
+foreach l {{a b} {c}} {lassign $l x y; puts "$x $y"}
+---
+a b
+c 
+### man-lassign-105: lassign manual page
+foreach l {{a b} {c}} {lassign $l x y; puts [string length $y]}
+---
+1
+0

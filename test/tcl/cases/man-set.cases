@@ -1,0 +1,507 @@
+### man-set-1: set manual page
+set x 1
+>>> 1
+### man-set-2: set manual page
+set x {}
+### man-set-3: set manual page
+set x ""
+### man-set-4: set manual page
+set x {a b}
+>>> a b
+### man-set-5: set manual page
+set x "a b"
+>>> a b
+### man-set-6: set manual page
+set x "a\nb"
+>>> a
+>>> b
+### man-set-7: set manual page
+set x a\ b
+>>> a b
+### man-set-8: set manual page
+set x é
+>>> é
+### man-set-9: set manual page
+set x 1; set x
+>>> 1
+### man-set-10: set manual page
+set x 1; set x 2; set x
+>>> 2
+### man-set-11: set manual page
+set x 1; set x {}; set x
+### man-set-12: set manual page
+set x 1; set x {}; string length $x
+>>> 0
+### man-set-13: set manual page
+set x 1; set y $x; set y
+>>> 1
+### man-set-14: set manual page
+set x 1; set y $x; set x 2; set y
+>>> 1
+### man-set-15: set manual page
+set x 1; set y $x; set y 2; set x
+>>> 1
+### man-set-16: set manual page
+set x {a b}; set y $x; llength $y
+>>> 2
+### man-set-17: set manual page
+set x {a b}; set y [lindex $x 0]; set y
+>>> a
+### man-set-18: set manual page
+set x {a b}; set y [list $x]; llength $y
+>>> 1
+### man-set-19: set manual page
+set x {a b}; set y [list $x $x]; llength $y
+>>> 2
+### man-set-20: set manual page
+set x {a b}; set y "$x $x"; llength $y
+>>> 4
+### man-set-21: set manual page
+set x {a b}; set y "$x$x"; llength $y
+>>> 3
+### man-set-22: set manual page
+set x {a b}; set y "${x}x"; set y
+>>> a bx
+### man-set-23: set manual page
+set x {a b}; set y "$x x"; set y
+>>> a b x
+### man-set-24: set manual page
+set x {a b}; set y {$x}; set y
+>>> $x
+### man-set-25: set manual page
+set x {a b}; set y \$x; set y
+>>> $x
+### man-set-26: set manual page
+set x {a b}; set y "\$x"; set y
+>>> $x
+### man-set-27: set manual page
+set x {a b}; set y {[x]}; set y
+>>> [x]
+### man-set-28: set manual page
+set x {a b}; set y \[x\]; set y
+>>> [x]
+### man-set-29: set manual page
+set x {a b}; set y "\[x\]"; set y
+>>> [x]
+### man-set-30: set manual page
+set x 1; set y [set x]; set y
+>>> 1
+### man-set-31: set manual page
+set x 1; set y [set x 2]; list $x $y
+>>> 2 2
+### man-set-32: set manual page
+set x 1; set y [set x]; set x 2; set y
+>>> 1
+### man-set-33: set manual page
+set x 1; set [set x] 5; set 1
+>>> 5
+### man-set-34: set manual page
+set x y; set $x 5; set y
+>>> 5
+### man-set-35: set manual page
+set x y; set $x 5; list $x $y
+>>> y 5
+### man-set-36: set manual page
+set x y; set $x; 
+!!! can't read "y": no such variable
+### man-set-37: set manual page
+set x y; set y 5; set $x
+>>> 5
+### man-set-38: set manual page
+set x y; set y 5; set $x 6; set y
+>>> 6
+### man-set-39: set manual page
+set x y; set y z; set z 7; set [set [set x]]
+>>> 7
+### man-set-40: set manual page
+set x y; set y z; set z 7; set [set [set x]] 8; set z
+>>> 8
+### man-set-41: set manual page
+set {a b} 1; set {a b}
+>>> 1
+### man-set-42: set manual page
+set {a b} 1; set {a b} 2; set {a b}
+>>> 2
+### man-set-43: set manual page
+set {a b} 1; list ${a b}
+>>> 1
+### man-set-44: set manual page
+set {a b} 1; expr {${a b} + 1}
+>>> 2
+### man-set-45: set manual page
+set {a b} 1; set x "${a b}"; set x
+>>> 1
+### man-set-46: set manual page
+set {} 1; set {}
+>>> 1
+### man-set-47: set manual page
+set {} 1; set {}; 
+>>> 1
+### man-set-48: set manual page
+set {} 1; list ${}
+>>> 1
+### man-set-49: set manual page
+set é 1; set é
+>>> 1
+### man-set-50: set manual page
+set é 1; list $é
+>>> {$é}
+### man-set-51: set manual page
+set é 1; list ${é}
+>>> 1
+### man-set-52: set manual page
+set é€ 1; list ${é€}
+>>> 1
+### man-set-53: set manual page
+set a.b 1; list ${a.b}
+>>> 1
+### man-set-54: set manual page
+set a-b 1; list ${a-b}
+>>> 1
+### man-set-55: set manual page
+set a_b 1; list $a_b
+>>> 1
+### man-set-56: set manual page
+set a_b 1; list ${a_b}
+>>> 1
+### man-set-57: set manual page
+set a1 1; list $a1
+>>> 1
+### man-set-58: set manual page
+set 1a 1; list ${1a}
+>>> 1
+### man-set-59: set manual page
+set 1 5; list ${1}
+>>> 5
+### man-set-60: set manual page
+set 1 5; expr {${1} + 1}
+>>> 6
+### man-set-61: set manual page
+set 0x10 5; list ${0x10}
+>>> 5
+### man-set-62: set manual page
+set A 1; set a 2; list $A $a
+>>> 1 2
+### man-set-63: set manual page
+set A 1; set a 2; set A; set a
+>>> 2
+### man-set-64: set manual page
+set x 1; set X 2; list $x $X
+>>> 1 2
+### man-set-65: set manual page
+set x 1; list $x$x
+>>> 11
+### man-set-66: set manual page
+set x 1; list $x.$x
+>>> 1.1
+### man-set-67: set manual page
+set x 1; list $x-$x
+>>> 1-1
+### man-set-68: set manual page
+set x 1; list $x,$x
+>>> 1,1
+### man-set-69: set manual page
+set x 1; list $x:$x
+>>> 1:1
+### man-set-70: set manual page
+set x 1; list $x/$x
+>>> 1/1
+### man-set-71: set manual page
+set x 1; list ${x}a
+>>> 1a
+### man-set-72: set manual page
+set x 1; list $xa
+!!! can't read "xa": no such variable
+### man-set-73: set manual page
+set x 1; set xa 2; list $xa
+>>> 2
+### man-set-74: set manual page
+set x 1; set xa 2; list ${x}a
+>>> 1a
+### man-set-76: set manual page
+set x 1; list "$x a"
+>>> {1 a}
+### man-set-77: set manual page
+set x 1; list "${x}a"
+>>> 1a
+### man-set-79: set manual page
+set x 1; list "\$x"
+>>> {$x}
+### man-set-80: set manual page
+set x 1; list {$x}
+>>> {$x}
+### man-set-81: set manual page
+set x 1; list \$x
+>>> {$x}
+### man-set-82: set manual page
+set x 1; list $
+>>> {$}
+### man-set-83: set manual page
+set x 1; list $$
+>>> {$$}
+### man-set-84: set manual page
+set x 1; list "$"
+>>> {$}
+### man-set-85: set manual page
+set x 1; list "$ x"
+>>> {$ x}
+### man-set-86: set manual page
+set x 1; list "$x$"
+>>> {1$}
+### man-set-87: set manual page
+set x 1; list $x$
+>>> {1$}
+### man-set-88: set manual page
+set x 1; list "$x $"
+>>> {1 $}
+### man-set-89: set manual page
+set x 1; list {$}
+>>> {$}
+### man-set-90: set manual page
+set x 1; list a$
+>>> {a$}
+### man-set-91: set manual page
+set x 1; list {a $x}
+>>> {a $x}
+### man-set-92: set manual page
+set x 1; list "a $x" {a $x}
+>>> {a 1} {a $x}
+### man-set-93: set manual page
+set x 1; llength "a $x"
+>>> 2
+### man-set-94: set manual page
+set x 1; llength {a $x}
+>>> 2
+### man-set-95: set manual page
+set x 1; llength "a\ $x"
+>>> 2
+### man-set-96: set manual page
+set x 1; llength a\ $x
+>>> 2
+### man-set-97: set manual page
+set x 1; llength a$x
+>>> 1
+### man-set-98: set manual page
+set x 1; llength a$x$x
+>>> 1
+### man-set-99: set manual page
+set x {1 2}; llength a$x
+>>> 2
+### man-set-100: set manual page
+set x {1 2}; llength "a$x"
+>>> 2
+### man-set-101: set manual page
+set x {1 2}; llength $x$x
+>>> 3
+### man-set-102: set manual page
+set x {1 2}; llength "$x$x"
+>>> 3
+### man-set-103: set manual page
+set x {1 2}; llength $x
+>>> 2
+### man-set-104: set manual page
+set x {1 2}; llength {*}$x
+!!! wrong # args: should be "llength list"
+### man-set-105: set manual page
+set x {1 2}; llength [list {*}$x]
+>>> 2
+### man-set-106: set manual page
+set x {1 2}; llength [list {*}$x {*}$x]
+>>> 4
+### man-set-107: set manual page
+set x {1 2}; llength [list {*}$x$x]
+>>> 3
+### man-set-108: set manual page
+set x {1 2}; llength [list {*}"$x $x"]
+>>> 4
+### man-set-109: set manual page
+set x {1 2}; llength [list {*}{a b} {*}$x]
+>>> 4
+### man-set-110: set manual page
+set x {1 2}; list {*}$x
+>>> 1 2
+### man-set-111: set manual page
+set x {1 2}; list {*}$x a
+>>> 1 2 a
+### man-set-112: set manual page
+set x {1 2}; list a {*}$x
+>>> a 1 2
+### man-set-113: set manual page
+set x {1 2}; list a {*}$x b
+>>> a 1 2 b
+### man-set-114: set manual page
+set x {}; list {*}$x
+### man-set-115: set manual page
+set x {}; list {*}$x a
+>>> a
+### man-set-116: set manual page
+set x {}; list a {*}$x
+>>> a
+### man-set-117: set manual page
+set x {}; list a {*}$x b
+>>> a b
+### man-set-118: set manual page
+set x {}; llength [list {*}$x]
+>>> 0
+### man-set-119: set manual page
+set x {{}}; list {*}$x
+>>> {}
+### man-set-120: set manual page
+set x {{}}; llength [list {*}$x]
+>>> 1
+### man-set-121: set manual page
+set x {a {b c}}; list {*}$x
+>>> a {b c}
+### man-set-122: set manual page
+set x {a {b c}}; llength [list {*}$x]
+>>> 2
+### man-set-123: set manual page
+set x {a {b c}}; lindex [list {*}$x] 1
+>>> b c
+### man-set-124: set manual page
+set x {a {b c}}; lindex [list {*}$x] 1 1
+>>> c
+### man-set-126: set manual page
+set x "a\nb"; llength [list {*}$x]
+>>> 2
+### man-set-130: set manual page
+set x {  a  b  }; llength [list {*}$x]
+>>> 2
+### man-set-132: set manual page
+set x {"a b" c}; llength [list {*}$x]
+>>> 2
+### man-set-134: set manual page
+set x {a\ b c}; llength [list {*}$x]
+>>> 2
+### man-set-135: set manual page
+set x é€; list {*}$x
+>>> é€
+### man-set-136: set manual page
+set x {é €}; list {*}$x
+>>> é €
+### man-set-137: set manual page
+set x {é €}; llength [list {*}$x]
+>>> 2
+### man-set-139: set manual page
+set x
+!!! can't read "x": no such variable
+### man-set-142: set manual page
+set x(1)
+!!! can't read "x(1)": no such variable
+### man-set-143: set manual page
+set ::x 5
+>>> 5
+### man-set-144: set manual page
+set ::x 5; set x
+>>> 5
+### man-set-145: set manual page
+set x 5; set ::x
+>>> 5
+### man-set-146: set manual page
+set ::x 5; set ::x
+>>> 5
+### man-set-147: set manual page
+set ::x 5; set ::x 6; set x
+>>> 6
+### man-set-148: set manual page
+set x 5; set ::x 6; set x
+>>> 6
+### man-set-149: set manual page
+set x 5; set ::x 6; set ::x
+>>> 6
+### man-set-150: set manual page
+set ::x; 
+!!! can't read "::x": no such variable
+### man-set-151: set manual page
+unset -nocomplain x; set x
+!!! can't read "x": no such variable
+### man-set-152: set manual page
+unset -nocomplain x; set ::x
+!!! can't read "::x": no such variable
+### man-set-153: set manual page
+unset -nocomplain x; set x 1; set x
+>>> 1
+### man-set-154: set manual page
+unset -nocomplain x; set ::x 1; set x
+>>> 1
+### man-set-155: set manual page
+unset -nocomplain x; set x 1; set ::x
+>>> 1
+### man-set-156: set manual page
+unset -nocomplain x; set x 1; unset x; set x
+!!! can't read "x": no such variable
+### man-set-157: set manual page
+unset -nocomplain x; set x 1; unset x; info exists x
+>>> 0
+### man-set-158: set manual page
+unset -nocomplain x; set x 1; unset x; set x 2; set x
+>>> 2
+### man-set-159: set manual page
+proc p {} {set x}; p
+!!! can't read "x": no such variable
+### man-set-160: set manual page
+proc p {} {set x 1}; p
+>>> 1
+### man-set-161: set manual page
+proc p {} {set x 1; set x}; p
+>>> 1
+### man-set-162: set manual page
+proc p {} {set x 1}; p; info exists x
+>>> 0
+### man-set-163: set manual page
+proc p {} {set ::x 1}; p; set x
+>>> 1
+### man-set-164: set manual page
+proc p {} {set ::x 1}; p; info exists x
+>>> 1
+### man-set-165: set manual page
+proc p {} {global x; set x 1}; p; set x
+>>> 1
+### man-set-166: set manual page
+proc p {} {global x; set x}; set x 5; p
+>>> 5
+### man-set-167: set manual page
+proc p {} {global x; set x}; unset -nocomplain x; p
+!!! can't read "x": no such variable
+### man-set-168: set manual page
+proc p {x} {set x}; p 1
+>>> 1
+### man-set-169: set manual page
+proc p {x} {set x 5}; p 1
+>>> 5
+### man-set-170: set manual page
+proc p {x} {set x 5; set x}; p 1
+>>> 5
+### man-set-171: set manual page
+proc p {x} {set y $x; set y}; p 1
+>>> 1
+### man-set-172: set manual page
+proc p {x} {set y $x; set x 2; set y}; p 1
+>>> 1
+### man-set-173: set manual page
+proc p {x} {set y $x; set y 2; set x}; p 1
+>>> 1
+### man-set-174: set manual page
+proc p {x} {set x $x$x}; p 1
+>>> 11
+### man-set-175: set manual page
+proc p {x} {set x [string toupper $x]}; p a
+>>> A
+### man-set-176: set manual page
+proc p {x} {set x [list $x]}; p {a b}
+>>> {a b}
+### man-set-177: set manual page
+proc p {x} {set x [list $x]; llength $x}; p {a b}
+>>> 1
+### man-set-178: set manual page
+proc p {x} {set x [list {*}$x]; llength $x}; p {a b}
+>>> 2
+### man-set-179: set manual page
+proc p {x} {set x "$x"; llength $x}; p {a b}
+>>> 2
+### man-set-180: set manual page
+proc p {x} {set x "$x $x"; llength $x}; p {a b}
+>>> 4
+### man-set-181: set manual page
+proc p {x} {set x $x; llength $x}; p {a b}
+>>> 2

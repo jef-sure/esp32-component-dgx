@@ -1,0 +1,15 @@
+# A lamp the scripts switch, and count the times it was switched on
+prefix lamp_
+command lamp set {on bool}
+command lamp get
+command lamp count
+command lamp fade {from float} {to float} {-ms int 1000}
+command lamp name {name any}
+# bulbs at paths, as the widgets of Tk: a level each, changed by configure, read by level
+include lamp.h
+type bulb {lamp_bulb_t *} lamp_bulb_free
+class bulb bulb
+options bulb {-level int 0}
+command bulb {path new bulb} @bulb
+instance bulb configure @bulb {given given}
+instance bulb level

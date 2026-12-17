@@ -1,0 +1,687 @@
+### man-scan-1: scan manual page
+scan 42 %d
+>>> 42
+### man-scan-2: scan manual page
+scan 42 %d x
+>>> 1
+### man-scan-3: scan manual page
+scan {42 17} {%d %d} a b
+>>> 2
+### man-scan-4: scan manual page
+scan {42 17} {%d %d}
+>>> 42 17
+### man-scan-5: scan manual page
+scan {42} {%d %d}
+>>> 42 {}
+### man-scan-6: scan manual page
+scan abc %d
+>>> {}
+### man-scan-7: scan manual page
+scan abc %d x
+>>> 0
+### man-scan-8: scan manual page
+scan {} %d
+### man-scan-9: scan manual page
+scan {} %d x
+>>> -1
+### man-scan-10: scan manual page
+scan {12abc} {%d%s} n s; list $n $s
+>>> 12 abc
+### man-scan-11: scan manual page
+scan {abc} {%s} s; set s
+>>> abc
+### man-scan-12: scan manual page
+scan {abc def} {%s %s} a b; list $a $b
+>>> abc def
+### man-scan-13: scan manual page
+scan {abc def} %s
+>>> abc
+### man-scan-14: scan manual page
+scan {abc def} {%3s} x; set x
+>>> abc
+### man-scan-15: scan manual page
+scan {abcdef} {%3s%3s} x y; list $x $y
+>>> abc def
+### man-scan-16: scan manual page
+scan {a b} {%c} x; set x
+>>> 97
+### man-scan-17: scan manual page
+scan {A} {%c} x; set x
+>>> 65
+### man-scan-18: scan manual page
+scan {  A} {%c} x; set x
+>>> 32
+### man-scan-19: scan manual page
+scan {é} {%c} x; set x
+>>> 233
+### man-scan-20: scan manual page
+scan {€} {%c} x; set x
+>>> 8364
+### man-scan-21: scan manual page
+scan {AB} {%c%c} a b; list $a $b
+>>> 65 66
+### man-scan-22: scan manual page
+scan {AB} {%cc}
+>>> 65
+### man-scan-23: scan manual page
+scan 0x1f %x
+>>> 31
+### man-scan-24: scan manual page
+scan 1f %x
+>>> 31
+### man-scan-25: scan manual page
+scan 1F %X
+>>> 31
+### man-scan-26: scan manual page
+scan 0x1f %i
+>>> 31
+### man-scan-27: scan manual page
+scan 017 %i
+>>> 15
+### man-scan-28: scan manual page
+scan 17 %o
+>>> 15
+### man-scan-29: scan manual page
+scan 0o17 %o
+>>> 0
+### man-scan-30: scan manual page
+scan 0b101 %i
+>>> 0
+### man-scan-32: scan manual page
+scan -17 %d
+>>> -17
+### man-scan-33: scan manual page
+scan +17 %d
+>>> 17
+### man-scan-34: scan manual page
+scan {  17} %d
+>>> 17
+### man-scan-35: scan manual page
+scan {17  } %d
+>>> 17
+### man-scan-36: scan manual page
+scan {1 7} %d
+>>> 1
+### man-scan-37: scan manual page
+scan 3.5 %f
+>>> 3.5
+### man-scan-38: scan manual page
+scan 3.5 %e
+>>> 3.5
+### man-scan-39: scan manual page
+scan 3.5 %g
+>>> 3.5
+### man-scan-40: scan manual page
+scan 1e3 %f
+>>> 1000.0
+### man-scan-41: scan manual page
+scan -1.5e-3 %f
+>>> -0.0015
+### man-scan-42: scan manual page
+scan .5 %f
+>>> 0.5
+### man-scan-43: scan manual page
+scan 5. %f
+>>> 5.0
+### man-scan-44: scan manual page
+scan 3.5abc %f x; set x
+>>> 3.5
+### man-scan-45: scan manual page
+scan {3.5abc} {%f%s} f s; list $f $s
+>>> 3.5 abc
+### man-scan-46: scan manual page
+scan 3 %f
+>>> 3.0
+### man-scan-47: scan manual page
+scan abc %f
+>>> {}
+### man-scan-48: scan manual page
+scan 1.5 %d
+>>> 1
+### man-scan-49: scan manual page
+scan {1.5} {%d.%d} a b; list $a $b
+>>> 1 5
+### man-scan-50: scan manual page
+scan {1.5} {%d.%d}
+>>> 1 5
+### man-scan-51: scan manual page
+scan {12:34:56} {%d:%d:%d} h m s; list $h $m $s
+>>> 12 34 56
+### man-scan-52: scan manual page
+scan {12:34:56} {%d:%d:%d}
+>>> 12 34 56
+### man-scan-53: scan manual page
+scan {12-34} {%d-%d}
+>>> 12 34
+### man-scan-54: scan manual page
+scan {12 - 34} {%d - %d}
+>>> 12 34
+### man-scan-55: scan manual page
+scan {12 34} {%d-%d}
+>>> 12 {}
+### man-scan-56: scan manual page
+scan {abc} {abc}
+### man-scan-57: scan manual page
+scan {abc} {abd}
+### man-scan-58: scan manual page
+scan {abc} {ab%s}
+>>> c
+### man-scan-59: scan manual page
+scan {abc} {ab%s} x; set x
+>>> c
+### man-scan-60: scan manual page
+scan {a%b} {a%%b}
+### man-scan-61: scan manual page
+scan {5%} {%d%%}
+>>> 5
+### man-scan-62: scan manual page
+scan {5} {%d%%}
+>>> 5
+### man-scan-63: scan manual page
+scan {hello world} {%s %s}
+>>> hello world
+### man-scan-64: scan manual page
+scan {hello   world} {%s %s}
+>>> hello world
+### man-scan-65: scan manual page
+scan {hello} {%s %s}
+>>> hello {}
+### man-scan-66: scan manual page
+scan {hello world} {%[a-z] %s} a b; list $a $b
+>>> hello world
+### man-scan-67: scan manual page
+scan {hello world} {%[a-z]} a; set a
+>>> hello
+### man-scan-68: scan manual page
+scan {hello world} {%[a-z ]} a; set a
+>>> hello world
+### man-scan-69: scan manual page
+scan {hello123} {%[a-z]%d} a b; list $a $b
+>>> hello 123
+### man-scan-70: scan manual page
+scan {hello123} {%[^0-9]} a; set a
+>>> hello
+### man-scan-71: scan manual page
+scan {123hello} {%[^0-9]} a
+>>> 0
+### man-scan-72: scan manual page
+scan {123hello} {%[0-9]} a; set a
+>>> 123
+### man-scan-73: scan manual page
+scan {a]b} {%[]a]} a; set a
+>>> a]
+### man-scan-74: scan manual page
+scan {a]b} {%[^]]} a; set a
+>>> a
+### man-scan-75: scan manual page
+scan {a-b} {%[a-]} a; set a
+>>> a-
+### man-scan-76: scan manual page
+scan {abc} {%[abc]} a; set a
+>>> abc
+### man-scan-77: scan manual page
+scan {abc} {%2[abc]} a; set a
+>>> ab
+### man-scan-78: scan manual page
+scan {abc} {%[} a
+!!! unmatched [ in format string
+### man-scan-79: scan manual page
+scan {abc} {%[a} a
+!!! unmatched [ in format string
+### man-scan-80: scan manual page
+scan {abc} {%[a-} a
+!!! unmatched [ in format string
+### man-scan-81: scan manual page
+scan {abc} {%[a-c]%s} a b
+>>> 1
+### man-scan-82: scan manual page
+scan {abc} {%[A-C]} a
+>>> 0
+### man-scan-83: scan manual page
+scan {ABC} {%[A-C]} a; set a
+>>> ABC
+### man-scan-84: scan manual page
+scan {abc def} {%*s %s} a; set a
+>>> def
+### man-scan-85: scan manual page
+scan {abc def} {%*s %s}
+>>> def
+### man-scan-86: scan manual page
+scan {1 2 3} {%*d %d %*d} a; set a
+>>> 2
+### man-scan-87: scan manual page
+scan {1 2 3} {%*d %d %*d}
+>>> 2
+### man-scan-88: scan manual page
+scan {abc} {%*c%c} a; set a
+>>> 98
+### man-scan-89: scan manual page
+scan {42} {%*d}
+### man-scan-90: scan manual page
+scan {abc} {%*s}
+### man-scan-91: scan manual page
+scan {abc} {%*[a-z]}
+### man-scan-92: scan manual page
+scan {abc} {%*[a-z]}  x
+!!! variable is not assigned by any conversion specifiers
+### man-scan-93: scan manual page
+scan {42abc} {%*d%s} a; set a
+>>> abc
+### man-scan-94: scan manual page
+scan {ab} {%n} a; set a
+>>> 0
+### man-scan-95: scan manual page
+scan {ab cd} {%s%n} a b; list $a $b
+>>> ab 2
+### man-scan-96: scan manual page
+scan {ab cd} {%s %s%n} a b c; list $a $b $c
+>>> ab cd 5
+### man-scan-97: scan manual page
+scan {ab} {%*s%n}
+>>> 2
+### man-scan-98: scan manual page
+scan {ab cd} {%s%n %s%n} a b c d; list $a $b $c $d
+>>> ab 2 cd 5
+### man-scan-99: scan manual page
+scan {12 34} {%d%n} a b; list $a $b
+>>> 12 2
+### man-scan-100: scan manual page
+scan {x} {%n}
+>>> 0
+### man-scan-101: scan manual page
+scan {1234} {%2d%2d} a b; list $a $b
+>>> 12 34
+### man-scan-102: scan manual page
+scan {1234} {%2d%2d}
+>>> 12 34
+### man-scan-103: scan manual page
+scan {1234} {%d%d}
+>>> 1234 {}
+### man-scan-104: scan manual page
+scan {1234} {%d%d} a b
+>>> 1
+### man-scan-105: scan manual page
+scan {12345} {%3d} a; set a
+>>> 123
+### man-scan-106: scan manual page
+scan {12345} {%3d%d} a b; list $a $b
+>>> 123 45
+### man-scan-107: scan manual page
+scan {-123} {%2d%d} a b; list $a $b
+>>> -1 23
+### man-scan-108: scan manual page
+scan {1e5} {%f}
+>>> 100000.0
+### man-scan-109: scan manual page
+scan {12345.678} {%4f} a; set a
+>>> 1234.0
+### man-scan-110: scan manual page
+scan {0x1f} {%2x%s} a b; list $a $b
+>>> 0 x1f
+### man-scan-111: scan manual page
+scan {0x1f} {%x} a; set a
+>>> 31
+### man-scan-112: scan manual page
+scan {0x} {%x} a
+>>> 1
+### man-scan-113: scan manual page
+scan {x} {%x}
+>>> {}
+### man-scan-114: scan manual page
+scan {0xg} {%x%s} a b; list $a $b
+>>> 0 xg
+### man-scan-115: scan manual page
+scan {ff} {%x}
+>>> 255
+### man-scan-116: scan manual page
+scan {ff} {%o}
+>>> {}
+### man-scan-117: scan manual page
+scan {7} {%o}
+>>> 7
+### man-scan-118: scan manual page
+scan {8} {%o}
+>>> {}
+### man-scan-124: scan manual page
+scan {+5} {%d}
+>>> 5
+### man-scan-125: scan manual page
+scan {+-5} {%d}
+>>> {}
+### man-scan-126: scan manual page
+scan {--5} {%d}
+>>> {}
+### man-scan-127: scan manual page
+scan {abc def} {%s} a b
+!!! variable is not assigned by any conversion specifiers
+### man-scan-128: scan manual page
+scan {abc def} {%s %s} a
+!!! different numbers of variable names and field specifiers
+### man-scan-129: scan manual page
+scan {abc def} {%s %s}  a b c
+!!! variable is not assigned by any conversion specifiers
+### man-scan-130: scan manual page
+scan abc %z
+!!! bad scan conversion character "z"
+### man-scan-132: scan manual page
+scan abc {% d}
+!!! bad scan conversion character " "
+### man-scan-133: scan manual page
+scan abc {%1$s}
+>>> abc
+### man-scan-134: scan manual page
+scan {5} {%ld}
+>>> 5
+### man-scan-135: scan manual page
+scan {5} {%hd}
+>>> 5
+### man-scan-136: scan manual page
+scan {5} {%lld}
+>>> 5
+### man-scan-138: scan manual page
+scan {5.5} {%lf}
+>>> 5.5
+### man-scan-139: scan manual page
+scan {5.5} {%Lf}
+>>> 5.5
+### man-scan-140: scan manual page
+scan {5} {%hd} x; set x
+>>> 5
+### man-scan-141: scan manual page
+scan {5} {%ld} x; set x
+>>> 5
+### man-scan-142: scan manual page
+scan {42} {%d} x; set x
+>>> 42
+### man-scan-143: scan manual page
+scan {4 2} {%d%d} x y; list $x $y
+>>> 4 2
+### man-scan-144: scan manual page
+set x old; scan abc %d x; set x
+>>> old
+### man-scan-145: scan manual page
+set x old; scan abc {%d} x
+>>> 0
+### man-scan-146: scan manual page
+set x old; scan 5 {%d%d} x y; list $x [info exists y]
+>>> 5 0
+### man-scan-147: scan manual page
+scan 5 {%d%d} x y; info exists y
+>>> 0
+### man-scan-148: scan manual page
+scan {5 6} {%d %d} x y; list $x $y
+>>> 5 6
+### man-scan-149: scan manual page
+scan {5 6} {%d %d} x y
+>>> 2
+### man-scan-150: scan manual page
+scan {5 6} {%d %d} x x; set x
+>>> 6
+### man-scan-151: scan manual page
+scan 5 %d {x y}
+>>> 1
+### man-scan-152: scan manual page
+scan 5 {%d%d} x
+!!! different numbers of variable names and field specifiers
+### man-scan-153: scan manual page
+scan 5 %u
+>>> 5
+### man-scan-156: scan manual page
+scan {5} {%s} x; set x
+>>> 5
+### man-scan-157: scan manual page
+scan {abc} {%2s%s} a b; list $a $b
+>>> ab c
+### man-scan-158: scan manual page
+scan {a b c} {%c %c %c} x y z; list $x $y $z
+>>> 97 98 99
+### man-scan-159: scan manual page
+scan {é€} {%c%c} x y; list $x $y
+>>> 233 8364
+### man-scan-160: scan manual page
+scan {é€x} {%s} s; set s
+>>> é€x
+### man-scan-161: scan manual page
+scan {é€ x} {%2s} s; set s
+>>> é€
+### man-scan-162: scan manual page
+scan {é€x} {%2c} s
+!!! field width may not be specified in %c conversion
+### man-scan-163: scan manual page
+scan {é€x} {%[é€]} s; set s
+>>> é€
+### man-scan-164: scan manual page
+scan {é€x} {%[^x]} s; set s
+>>> é€
+### man-scan-165: scan manual page
+scan {éa} {%[a-é]} s; set s
+>>> éa
+### man-scan-166: scan manual page
+scan {a b} {a b}
+### man-scan-167: scan manual page
+scan {a  b} {a b}
+### man-scan-168: scan manual page
+scan {ab} {a b}
+### man-scan-169: scan manual page
+scan {a b} {ab}
+### man-scan-170: scan manual page
+scan {a} {a %d}
+### man-scan-171: scan manual page
+scan {a} {a %d} x
+>>> -1
+### man-scan-172: scan manual page
+scan {a 1} {a %d} x; set x
+>>> 1
+### man-scan-173: scan manual page
+scan {a1} {a%d} x; set x
+>>> 1
+### man-scan-174: scan manual page
+scan {a1} {a %d} x; set x
+>>> 1
+### man-scan-175: scan manual page
+scan {a	1} {a %d} x; set x
+>>> 1
+### man-scan-176: scan manual page
+scan "a\n1" {a %d} x; set x
+>>> 1
+### man-scan-177: scan manual page
+scan "a\n1" {a%d} x
+>>> 1
+### man-scan-178: scan manual page
+scan "1\n2" {%d %d} x y; list $x $y
+>>> 1 2
+### man-scan-179: scan manual page
+scan "1\n2" {%d%d} x y; list $x $y
+>>> 1 2
+### man-scan-180: scan manual page
+scan {1 2} {%d%d} x y; list $x $y
+>>> 1 2
+### man-scan-181: scan manual page
+scan "1 \n 2" {%d%d} x y; list $x $y
+>>> 1 2
+### man-scan-182: scan manual page
+scan {12} {%[0-9]} x; set x
+>>> 12
+### man-scan-183: scan manual page
+scan {12} {%[0-9]d} x
+>>> 1
+### man-scan-184: scan manual page
+scan {12d} {%[0-9]d} x; set x
+>>> 12
+### man-scan-185: scan manual page
+scan {a1} {%c%d} x y; list $x $y
+>>> 97 1
+### man-scan-186: scan manual page
+scan {1.5} {%f%s} x y; list $x $y
+!!! can't read "y": no such variable
+### man-scan-187: scan manual page
+scan {abc} {%s%s} x y
+>>> 1
+### man-scan-188: scan manual page
+scan {abc} {%s%s}
+>>> abc {}
+### man-scan-189: scan manual page
+scan {} {%s} x
+>>> -1
+### man-scan-190: scan manual page
+scan {} {%s}
+### man-scan-191: scan manual page
+scan {} {} 
+### man-scan-192: scan manual page
+scan {a} {}
+### man-scan-193: scan manual page
+scan {} {a}
+### man-scan-194: scan manual page
+scan {} {%c}
+### man-scan-195: scan manual page
+scan {} {%c} x
+>>> -1
+### man-scan-196: scan manual page
+scan { } {%c} x; set x
+>>> 32
+### man-scan-197: scan manual page
+scan { } {%s}
+### man-scan-198: scan manual page
+scan { } {%s} x
+>>> -1
+### man-scan-199: scan manual page
+scan { } { %s} x
+>>> -1
+### man-scan-200: scan manual page
+scan {a} { %s} x; set x
+>>> a
+### man-scan-201: scan manual page
+scan {a} {%s } x; set x
+>>> a
+### man-scan-202: scan manual page
+scan {a } {%s } x; set x
+>>> a
+### man-scan-203: scan manual page
+scan {a} {%s%s} x y
+>>> 1
+### man-scan-204: scan manual page
+scan 1e400 %f
+>>> Inf
+### man-scan-205: scan manual page
+scan 1e-5 %f
+>>> 1e-5
+### man-scan-206: scan manual page
+scan inf %f
+>>> Inf
+### man-scan-207: scan manual page
+scan Inf %f
+>>> Inf
+### man-scan-208: scan manual page
+scan nan %f
+>>> {}
+### man-scan-209: scan manual page
+scan 0x10 %f
+>>> 0.0
+### man-scan-210: scan manual page
+scan {1_0} %d
+>>> 1
+### man-scan-211: scan manual page
+scan {10} {%d} x; expr {$x + 1}
+>>> 11
+### man-scan-212: scan manual page
+scan {10} {%d} x; string is integer $x
+>>> 1
+### man-scan-213: scan manual page
+scan {1.5} {%f} x; expr {$x * 2}
+>>> 3.0
+### man-scan-214: scan manual page
+scan {255} {%d%%} x
+>>> 1
+### man-scan-215: scan manual page
+scan {  42} {%d} x; set x
+>>> 42
+### man-scan-216: scan manual page
+scan "\t42" {%d} x; set x
+>>> 42
+### man-scan-217: scan manual page
+scan {42  } {%d } x; set x
+>>> 42
+### man-scan-218: scan manual page
+scan {42  7} {%d %d} x y; list $x $y
+>>> 42 7
+### man-scan-219: scan manual page
+scan {-0} {%d}
+>>> 0
+### man-scan-220: scan manual page
+scan {00012} {%d}
+>>> 12
+### man-scan-221: scan manual page
+scan {0012} {%i}
+>>> 10
+### man-scan-222: scan manual page
+scan {09} {%i}
+>>> 0
+### man-scan-223: scan manual page
+scan {0x} {%i}
+>>> 0
+### man-scan-224: scan manual page
+scan {0b2} {%i}
+>>> 0
+### man-scan-225: scan manual page
+scan {0b} {%i}
+>>> 0
+### man-scan-226: scan manual page
+scan {0b} {%i} x
+>>> 1
+### man-scan-227: scan manual page
+scan {0o17} {%i}
+>>> 0
+### man-scan-228: scan manual page
+scan {0o} {%i}
+>>> 0
+### man-scan-229: scan manual page
+scan {12} {%i}
+>>> 12
+### man-scan-230: scan manual page
+scan {-12} {%i}
+>>> -12
+### man-scan-231: scan manual page
+scan {-0x1f} {%i}
+>>> -31
+### man-scan-232: scan manual page
+scan {-0x1f} {%x}
+>>> -31
+### man-scan-233: scan manual page
+scan {+0x1f} {%x}
+>>> 31
+### man-scan-234: scan manual page
+scan {0X1F} {%x}
+>>> 31
+### man-scan-235: scan manual page
+scan {0X1F} {%i}
+>>> 31
+### man-scan-236: scan manual page
+scan {1F} {%i}
+>>> 1
+### man-scan-237: scan manual page
+scan {1F} {%i} x
+>>> 1
+### man-scan-238: scan manual page
+scan {1F} {%d} x; set x
+>>> 1
+### scan-count-suppressed: a conversion without a variable counts as one made, so the input that runs out after it gives 0
+list [scan "12abc" "%*s%d" v] [scan "12abc" "%*s%d"] [scan "abc" "%*s"]
+>>> 0 {{}} {}
+### scan-unfinished-number: a number that stops at the end of the text, or at the end of its width, is the input running out
+list [scan "-" "%d" v] [scan "-" "%5d" v] [scan "-x" "%1d" v] [scan "-x" "%d" v] [scan "-" "%2x"] [scan "- 12" "%1d %f" v w] [scan "+" "%f" v]
+>>> -1 0 -1 0 {{}} -1 -1
+### scan-unfinished-float: a point, or the beginning of inf or nan, is the beginning of a number
+list [scan "." "%f" v] [scan ".x" "%f" v] [scan ".x" "%1f" v] [scan "-." "%2f" v] [scan "in" "%f" v] [scan "inx" "%f" v] [scan "inf" "%2f" v] [scan "na" "%f" v] [scan "nan" "%f" v] [scan "nan" "%2f" v]
+>>> -1 0 -1 -1 -1 0 -1 -1 0 -1
+### scan-set-dash-after-range: a - after a range makes a range from the start of the one before
+list [scan a-c {%[a-c-e]}] [scan - {%[a-c-e]}] [scan e- {%[a-c-e]}] [scan b- {%[a-]}] [scan a- {%[a-]}] [scan "]-a" {%[]-a]}] [scan "x-" {%[^a-c-e]}]
+>>> a {{}} e {{}} a- {\]} x-
+### scan-size-modifier: l, ll and L are not taken by %c, %s, %n and %[, h is
+list [catch {scan 5 %lc} m] $m [catch {scan 5 %Ls v} m] $m [catch {scan 5 %lln} m] $m [catch {scan 5 {%l[5]}} m] $m [scan 5 %hc] [scan 5 %ld]
+>>> 1 {field size modifier may not be specified in %c conversion} 1 {field size modifier may not be specified in %s conversion} 1 {field size modifier may not be specified in %n conversion} 1 {field size modifier may not be specified in %[ conversion} 53 5
+### scan-size-modifier-code: its code
+list [catch {scan 5 %lc} m o] $m [dict get $o -errorcode]
+>>> 1 {field size modifier may not be specified in %c conversion} {TCL FORMAT BADSIZE}
+### scan-xpg-zero: %0$ is an index out of range, and after * the digits are a width
+list [catch {scan 5 {%0$d}} m] $m [catch {scan 5 {%00$d} v} m] $m [catch {scan 5 {%*1$d}} m] $m
+>>> 1 {"%n$" argument index out of range} 1 {"%n$" argument index out of range} 1 {bad scan conversion character "$"}

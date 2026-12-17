@@ -1,0 +1,371 @@
+### man-upvar-1: manual example, a decrement procedure
+proc decr {varName {decrement 1}} {
+    upvar 1 $varName var
+    incr var [expr {-$decrement}]
+}
+set n 10
+decr n
+decr n 4
+set n
+>>> 5
+### man-upvar-2: manual example, the result of the procedure is that of incr
+proc decr {varName {decrement 1}} {
+    upvar 1 $varName var
+    incr var [expr {-$decrement}]
+}
+set n 10
+decr n 3
+>>> 7
+### man-upvar-3: manual example, add 2 by the name of the variable
+proc add2 name {
+    upvar $name x
+    set x [expr {$x + 2}]
+}
+set v 5
+add2 v
+set v
+>>> 7
+### man-upvar-4: the default level is 1
+proc p {} {upvar x y; set y changed}
+set x orig
+p
+set x
+>>> changed
+### man-upvar-5: level 1 written
+proc p {} {upvar 1 x y; set y changed}
+set x orig
+p
+set x
+>>> changed
+### man-upvar-6: level 0 is the current level, a link to itself is an error
+proc p {} {set a 1; upvar 0 a b; set b 2; set a}
+p
+>>> 2
+### man-upvar-7: level 0 links a name to another in the same frame
+proc p {} {set a 1; upvar 0 a b; incr b; list $a $b}
+p
+>>> 2 2
+### man-upvar-8: level #0 is the global level
+proc p {} {upvar #0 g l; set l [expr {$l + 1}]}
+set g 41
+p
+set g
+>>> 42
+### man-upvar-9: level #1 from a nested call is the first procedure called
+proc outer {} {set v outer-value; inner}
+proc inner {} {upvar #1 v w; set w}
+outer
+>>> outer-value
+### man-upvar-10: level 2 reaches two levels up
+proc a {} {set v top; b}
+proc b {} {c}
+proc c {} {upvar 2 v w; set w}
+a
+>>> top
+### man-upvar-11: level 2 from the top is an error
+proc p {} {upvar 2 x y}
+list [catch p m] $m
+>>> 1 {bad level "2"}
+### man-upvar-12: a level that is not a level and not a name is an error
+proc p {} {upvar 9 x y}
+list [catch p m] $m
+>>> 1 {bad level "9"}
+### man-upvar-13: level as an expression result
+proc p {} {upvar [expr {0+1}] x y; set y 7}
+set x 0
+p
+set x
+>>> 7
+### man-upvar-14: several pairs
+proc swap {a b} {
+    upvar 1 $a x $b y
+    set t $x; set x $y; set y $t
+}
+set p 1; set q 2
+swap p q
+list $p $q
+>>> 2 1
+### man-upvar-15: several pairs with a level
+proc swap {a b} {
+    upvar #0 $a x $b y
+    set t $x; set x $y; set y $t
+}
+set p 1; set q 2
+swap p q
+list $p $q
+>>> 2 1
+### man-upvar-16: the local name is created, the other variable does not need to exist
+proc p {} {upvar 1 fresh f; set f made}
+p
+set fresh
+>>> made
+### man-upvar-17: reading a linked variable that does not exist is an error
+proc p {} {upvar 1 nothing f; set f}
+list [catch p m] $m
+>>> 1 {can't read "f": no such variable}
+### man-upvar-18: info exists through a link, missing
+proc p {} {upvar 1 nothing f; info exists f}
+p
+>>> 0
+### man-upvar-19: info exists through a link, present
+proc p {} {upvar 1 here f; info exists f}
+set here 1
+p
+>>> 1
+### man-upvar-20: unset through a link unsets the other variable
+proc p {} {upvar 1 v f; unset f}
+set v 1
+p
+info exists v
+>>> 0
+### man-upvar-21: after unset through the link, the link stays and may be set again
+proc p {} {upvar 1 v f; unset f; set f again}
+set v 1
+p
+set v
+>>> again
+### man-upvar-22: append through a link
+proc p {} {upvar 1 s f; append f -more}
+set s start
+p
+set s
+>>> start-more
+### man-upvar-23: lappend through a link
+proc p {} {upvar 1 l f; lappend f c d}
+set l {a b}
+p
+set l
+>>> a b c d
+### man-upvar-24: incr through a link
+proc p {} {upvar 1 n f; incr f 5}
+set n 1
+p
+set n
+>>> 6
+### man-upvar-25: a link in an expression
+proc p {} {upvar 1 n f; expr {$f * 2}}
+set n 21
+p
+>>> 42
+### man-upvar-26: a link as a loop variable
+proc p {} {upvar 1 i f; foreach f {1 2 3} {}; set f}
+set i x
+p
+>>> 3
+### man-upvar-27: a link is seen from the procedure that made it only
+proc p {} {upvar 1 v f; set f 1}
+p
+info exists f
+>>> 0
+### man-upvar-28: a link does not outlive the procedure
+proc p {} {upvar 1 v f; set f 1}
+p
+p
+set v
+>>> 1
+### man-upvar-29: the link may be made again to another variable
+proc p {} {
+    upvar 1 a f; set r $f
+    upvar 1 b f; lappend r $f
+}
+set a A; set b B
+p
+>>> A B
+### man-upvar-30: a local variable that exists cannot become a link
+proc p {} {set x 1; upvar 1 y x}
+list [catch p m] $m
+>>> 1 {variable "x" already exists}
+### man-upvar-31: a parameter cannot become a link either
+proc p {x} {upvar 1 y x}
+list [catch p m] $m
+>>> 1 {wrong # args: should be "p x"}
+### man-upvar-32: a variable cannot link to itself
+proc p {} {upvar 0 x x}
+list [catch p m] $m
+>>> 1 {can't upvar from variable to itself}
+### man-upvar-33 [dgx]: no new level or names at all
+proc p {} {upvar}
+list [catch p m] $m
+!!c 1: wrong # args: should be "upvar ?level? otherVar localVar ?otherVar localVar ...?"
+### man-upvar-34 [dgx]: only a level
+proc p {} {upvar 1}
+list [catch p m] $m
+!!c 1: wrong # args: should be "upvar ?level? otherVar localVar ?otherVar localVar ...?"
+### man-upvar-35: a level and one name
+proc p {} {upvar 1 x}
+list [catch p m] $m
+>>> 0 {}
+### man-upvar-36: a name with no local name, odd words
+proc p {} {upvar x y z}
+list [catch p m] $m
+>>> 1 {bad level "x"}
+### man-upvar-37: a level that looks like a name when the count is odd
+proc p {} {upvar 1 x y z w}
+list [catch p m] $m
+>>> 0 {}
+### man-upvar-38: a name that looks like a level is a level when the count is odd
+proc p {} {upvar 1 a b; set b 3}
+set a 0
+p
+set a
+>>> 3
+### man-upvar-39: a link on a link leads to the first variable
+proc p {} {upvar 1 a b; upvar 0 b c; set c 9}
+set a 0
+p
+set a
+>>> 9
+### man-upvar-40: nested procedures, links through two levels
+proc a {} {set v 1; b}
+proc b {} {upvar 1 v w; c}
+proc c {} {upvar 1 w x; incr x 10}
+a
+>>> 11
+### man-upvar-41: recursion, each level links to the one below
+proc count {n} {
+    if {$n == 0} {return 0}
+    set r [count [expr {$n - 1}]]
+    return [expr {$r + 1}]
+}
+count 5
+>>> 5
+### man-upvar-42: a callee changes a parameter of its caller
+proc inc {name} {upvar 1 $name v; incr v}
+proc twice {x} {inc x; inc x; return $x}
+twice 5
+>>> 7
+### man-upvar-43: a variable made global
+proc p {} {global g; upvar 0 g h; set h 5}
+p
+set g
+>>> 5
+### man-upvar-44: at the global level, a link from one global to another
+set a 1
+upvar 0 a b
+set b 2
+set a
+>>> 2
+### man-upvar-45: at the global level with #0
+set a 1
+upvar #0 a b
+set b 3
+set a
+>>> 3
+### man-upvar-46: at the global level, a link in the other direction does not change the order
+set a 1
+upvar 0 a b
+set a 10
+set b
+>>> 10
+### man-upvar-47: at the global level there is no level above
+upvar 1 a b
+!!! bad level "1"
+### man-upvar-48: info vars shows a linked variable
+proc p {} {upvar 1 q f; info vars}
+p
+>>> f
+### man-upvar-49: info locals shows a linked variable
+proc p {} {upvar 1 q f; set z 1; lsort [info locals]}
+p
+>>> z
+### man-upvar-50: a linked local is not a global
+proc p {} {upvar 1 q f; set f 1}
+p
+info exists f
+>>> 0
+### man-upvar-51: names that need quoting
+proc p {} {upvar 1 {my var} f; set f ok}
+p
+set {my var}
+>>> ok
+### man-upvar-52: the other name made at run time
+proc p {n} {upvar 1 v$n f; set f $n}
+p 1; p 2
+list $v1 $v2
+>>> 1 2
+### man-upvar-53: the local name made at run time
+proc p {n} {upvar 1 v l$n; set l$n x; set v}
+p 5
+!!! can't read "v": no such variable
+### man-upvar-54: upvar by a name from the global, not the caller
+proc outer {} {set x local; middle}
+proc middle {} {upvar #0 x y; set y}
+set x global
+outer
+>>> global
+### man-upvar-55: the level is relative to the caller of the procedure
+proc outer {} {set x outer-x; middle}
+proc middle {} {set x middle-x; inner}
+proc inner {} {upvar 1 x a; upvar 2 x b; list $a $b}
+outer
+>>> middle-x outer-x
+### man-upvar-56: level 0 in the middle of a chain
+proc outer {} {set x outer-x; middle}
+proc middle {} {upvar 1 x a; upvar 0 a b; set b changed}
+outer
+>>> changed
+### man-upvar-57: foreach through a link of a list
+proc p {} {upvar 1 lst l; set s 0; foreach e $l {incr s $e}; set s}
+set lst {1 2 3 4}
+p
+>>> 10
+### man-upvar-58: a link used with lset-like read, lindex
+proc p {} {upvar 1 lst l; lindex $l 1}
+set lst {a b c}
+p
+>>> b
+### man-upvar-59: the value of a linked variable is copied by value when passed
+proc q {v} {set v changed}
+proc p {} {upvar 1 x l; q $l; set l}
+set x orig
+p
+>>> orig
+### man-upvar-60: a link in catch
+proc p {} {upvar 1 x l; catch {set l} m; set m}
+set x ok
+p
+>>> ok
+### man-upvar-61: a link set in a loop
+proc p {} {
+    foreach n {a b} {upvar 1 $n f; set f $n$n}
+}
+p
+list $a $b
+>>> aa bb
+### man-upvar-62: an empty level word is not a level
+proc p {} {upvar {} x y}
+list [catch p m] $m
+>>> 1 {bad level ""}
+### man-upvar-63: level written with a plus sign
+proc p {} {upvar +1 x y; set y plus}
+p
+set x
+>>> plus
+### man-upvar-64: level with spaces around
+proc p {} {upvar { 1 } x y; set y spaced}
+p
+set x
+>>> spaced
+### man-upvar-65: level #-1 is a bad level
+proc p {} {upvar #-1 x y}
+list [catch p m] $m
+>>> 1 {bad level "#-1"}
+### man-upvar-67: level hash with a huge number
+proc p {} {upvar #99 x y}
+list [catch p m] $m
+>>> 1 {bad level "#99"}
+### man-upvar-68: level #1 from the top procedure
+proc p {} {upvar #1 x y; set y one}
+p
+set x
+!!! can't read "x": no such variable
+### man-upvar-69: level #1 from a second procedure
+proc p {} {q}
+proc q {} {upvar #1 x y; set y fromq}
+p
+info exists x
+>>> 0
+### man-upvar-66 [dgx]: a negative level is a bad level, as the manual allows only n >= 0 and #n
+proc p {} {upvar -1 x y}
+list [catch p m] $m
+>>> 1 {bad level "-1"}

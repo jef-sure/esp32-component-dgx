@@ -1,0 +1,605 @@
+### man-if-1: if manual page
+if {1} {set x a}
+>>> a
+### man-if-2: if manual page
+if {0} {set x a}
+### man-if-3: if manual page
+if {1} {set x a} else {set x b}
+>>> a
+### man-if-4: if manual page
+if {0} {set x a} else {set x b}
+>>> b
+### man-if-5: if manual page
+if 1 {set x a}
+>>> a
+### man-if-6: if manual page
+if 0 {set x a}
+### man-if-7: if manual page
+if true {set x a}
+>>> a
+### man-if-8: if manual page
+if false {set x a}
+### man-if-9: if manual page
+if yes {set x a}
+>>> a
+### man-if-10: if manual page
+if no {set x a}
+### man-if-11: if manual page
+if on {set x a}
+>>> a
+### man-if-12: if manual page
+if off {set x a}
+### man-if-13: if manual page
+if {1} then {set x a}
+>>> a
+### man-if-14: if manual page
+if {0} then {set x a} else {set x b}
+>>> b
+### man-if-15: if manual page
+if {1} {set x a} else {set x b}
+>>> a
+### man-if-16: if manual page
+if {0} {set x a} elseif {1} {set x b}
+>>> b
+### man-if-17: if manual page
+if {0} {set x a} elseif {0} {set x b}
+### man-if-18: if manual page
+if {0} {set x a} elseif {0} {set x b} else {set x c}
+>>> c
+### man-if-19: if manual page
+if {0} {set x a} elseif {1} {set x b} else {set x c}
+>>> b
+### man-if-20: if manual page
+if {1} {set x a} elseif {1} {set x b} else {set x c}
+>>> a
+### man-if-21: if manual page
+if {0} {set x a} elseif {0} {set x b} elseif {1} {set x c}
+>>> c
+### man-if-22: if manual page
+if {0} {set x a} elseif {0} {set x b} elseif {0} {set x c} else {set x d}
+>>> d
+### man-if-23: if manual page
+if {0} {set x a} elseif {1} then {set x b}
+>>> b
+### man-if-24: if manual page
+if {0} {set x a} elseif {0} then {set x b} else {set x c}
+>>> c
+### man-if-25: if manual page
+if {1} then {set x a} else {set x b}
+>>> a
+### man-if-27: if manual page
+if {1} {set x a} {set x b}
+>>> a
+### man-if-28: if manual page
+if {0} {set x a} {set x b}
+>>> b
+### man-if-37: if manual page
+if {1} {} 
+### man-if-38: if manual page
+if {1} {}; set x
+!!! can't read "x": no such variable
+### man-if-39: if manual page
+if {0} {} else {}
+### man-if-46: if manual page
+if {1} {set x 5}
+>>> 5
+### man-if-47: if manual page
+if {1} {set x 5; set y 6}
+>>> 6
+### man-if-48: if manual page
+if {1} {set x 5; set y 6; set z 7}
+>>> 7
+### man-if-49: if manual page
+if {1} {error x}
+!!! x
+### man-if-50: if manual page
+if {0} {error x}
+### man-if-51: if manual page
+if {0} {error x} else {error y}
+!!! y
+### man-if-52: if manual page
+if {1} {error x} else {error y}
+!!! x
+### man-if-53: if manual page
+if {0} {error x} elseif {1} {error z} else {error y}
+!!! z
+### man-if-55: if manual page
+if {""} {set x a}
+!!! expected boolean value but got ""
+### man-if-59: if manual page
+if {1.5} {set x a}
+>>> a
+### man-if-60: if manual page
+if {0.0} {set x a}
+### man-if-61: if manual page
+if {"yes"} {set x a}
+>>> a
+### man-if-62: if manual page
+if {"no"} {set x a} else {set x b}
+>>> b
+### man-if-63: if manual page
+if {"true"} {set x a}
+>>> a
+### man-if-64: if manual page
+if {"false"} {set x a} else {set x b}
+>>> b
+### man-if-65: if manual page
+if {"1"} {set x a}
+>>> a
+### man-if-66: if manual page
+if {"0"} {set x a} else {set x b}
+>>> b
+### man-if-67: if manual page
+if {2} {set x a}
+>>> a
+### man-if-68: if manual page
+if {-1} {set x a}
+>>> a
+### man-if-69: if manual page
+if {5 > 3} {set x a}
+>>> a
+### man-if-70: if manual page
+if {5 < 3} {set x a} else {set x b}
+>>> b
+### man-if-71: if manual page
+if {5 == 5} {set x a}
+>>> a
+### man-if-72: if manual page
+if {5 != 5} {set x a} else {set x b}
+>>> b
+### man-if-73: if manual page
+if {"a" eq "a"} {set x yes}
+>>> yes
+### man-if-74: if manual page
+if {"a" eq "b"} {set x yes} else {set x no}
+>>> no
+### man-if-75: if manual page
+if {"a" ne "b"} {set x yes}
+>>> yes
+### man-if-76: if manual page
+if {"a" in {a b}} {set x yes}
+>>> yes
+### man-if-77: if manual page
+if {"c" in {a b}} {set x yes} else {set x no}
+>>> no
+### man-if-78: if manual page
+if {"c" ni {a b}} {set x yes}
+>>> yes
+### man-if-79: if manual page
+if {1 && 1} {set x a}
+>>> a
+### man-if-80: if manual page
+if {1 && 0} {set x a} else {set x b}
+>>> b
+### man-if-81: if manual page
+if {0 || 1} {set x a}
+>>> a
+### man-if-82: if manual page
+if {0 || 0} {set x a} else {set x b}
+>>> b
+### man-if-83: if manual page
+if {!0} {set x a}
+>>> a
+### man-if-84: if manual page
+if {!1} {set x a} else {set x b}
+>>> b
+### man-if-85: if manual page
+if {(1)} {set x a}
+>>> a
+### man-if-86: if manual page
+if {(0)} {set x a} else {set x b}
+>>> b
+### man-if-87: if manual page
+if {[string length abc] == 3} {set x a}
+>>> a
+### man-if-88: if manual page
+if {[string length abc] == 4} {set x a} else {set x b}
+>>> b
+### man-if-89: if manual page
+set y 5; if {$y > 3} {set x a}
+>>> a
+### man-if-90: if manual page
+set y 5; if {$y < 3} {set x a} else {set x b}
+>>> b
+### man-if-91: if manual page
+set y 5; if {$y == 5} {set x a}
+>>> a
+### man-if-92: if manual page
+set y 5; if {$y} {set x a}
+>>> a
+### man-if-93: if manual page
+set y 0; if {$y} {set x a} else {set x b}
+>>> b
+### man-if-94: if manual page
+set y 5; if {$y > 3 && $y < 10} {set x a}
+>>> a
+### man-if-95: if manual page
+set y 5; if {$y > 3 && $y < 4} {set x a} else {set x b}
+>>> b
+### man-if-96: if manual page
+set y 5; if {$y < 3 || $y > 4} {set x a}
+>>> a
+### man-if-97: if manual page
+set y 5; if {$y < 3 || $y > 6} {set x a} else {set x b}
+>>> b
+### man-if-98: if manual page
+set y 5; if {$y > 3} {set x big} elseif {$y > 1} {set x mid} else {set x small}
+>>> big
+### man-if-99: if manual page
+set y 2; if {$y > 3} {set x big} elseif {$y > 1} {set x mid} else {set x small}
+>>> mid
+### man-if-100: if manual page
+set y 0; if {$y > 3} {set x big} elseif {$y > 1} {set x mid} else {set x small}
+>>> small
+### man-if-101: if manual page
+set y 5; if {$y > 3} {set x big} elseif {$y > 1} {set x mid}
+>>> big
+### man-if-102: if manual page
+set y 0; if {$y > 3} {set x big} elseif {$y > 1} {set x mid}
+### man-if-103: if manual page
+set y abc; if {$y eq "abc"} {set x a}
+>>> a
+### man-if-104: if manual page
+set y abc; if {$y == "abc"} {set x a}
+>>> a
+### man-if-105: if manual page
+set y abc; if {$y} {set x a}
+!!! expected boolean value but got "abc"
+### man-if-106: if manual page
+set y true; if {$y} {set x a}
+>>> a
+### man-if-107: if manual page
+set y false; if {$y} {set x a} else {set x b}
+>>> b
+### man-if-108: if manual page
+set y yes; if {$y} {set x a}
+>>> a
+### man-if-109: if manual page
+set y no; if {$y} {set x a} else {set x b}
+>>> b
+### man-if-112: if manual page
+set y 1; if {$y} {set x a}
+>>> a
+### man-if-114: if manual page
+set y 1; if {$y} "set x a"
+>>> a
+### man-if-116: if manual page
+    set x a
+>>> a
+### man-if-119: if manual page
+    set x a
+>>> a
+### man-if-121: if manual page
+    set x b
+>>> b
+### man-if-124: if manual page
+    set x a
+>>> a
+### man-if-126: if manual page
+    set x b
+>>> b
+### man-if-129: if manual page
+    set x a
+>>> a
+### man-if-131: if manual page
+    set x zero
+>>> zero
+### man-if-133: if manual page
+    set x b
+>>> b
+### man-if-136: if manual page
+    set x a
+>>> a
+### man-if-139: if manual page
+    set x b
+>>> b
+### man-if-141: if manual page
+set y 1; if {$y} {set x a} ;# comment
+>>> a
+### man-if-145: if manual page
+    # comment
+### man-if-146: if manual page
+    set x a
+>>> a
+### man-if-149: if manual page
+    # comment
+### man-if-151: if manual page
+set y 1; if {$y} {#}
+### man-if-152: if manual page
+set y 1; if {$y} {# x}
+### man-if-153: if manual page
+proc p {y} {if {$y} {return a}; return b}; p 1
+>>> a
+### man-if-154: if manual page
+proc p {y} {if {$y} {return a}; return b}; p 0
+>>> b
+### man-if-155: if manual page
+proc p {y} {if {$y} {return a} else {return b}}; p 1
+>>> a
+### man-if-156: if manual page
+proc p {y} {if {$y} {return a} else {return b}}; p 0
+>>> b
+### man-if-157: if manual page
+proc p {y} {if {$y} {return a} else {return b}; return c}; p 0
+>>> b
+### man-if-158: if manual page
+proc p {y} {if {$y} {return a}}; p 1
+>>> a
+### man-if-159: if manual page
+proc p {y} {if {$y} {return a}}; p 0
+### man-if-160: if manual page
+proc p {y} {if {$y} {set r a}}; p 1
+>>> a
+### man-if-161: if manual page
+proc p {y} {if {$y} {set r a}}; p 0
+### man-if-162: if manual page
+proc p {y} {if {$y} {set r a} else {set r b}}; p 1
+>>> a
+### man-if-163: if manual page
+proc p {y} {if {$y} {set r a} else {set r b}}; p 0
+>>> b
+### man-if-164: if manual page
+proc p {y} {if {$y} {} else {set r b}}; p 1
+### man-if-165: if manual page
+proc p {y} {if {$y} {} else {set r b}}; p 0
+>>> b
+### man-if-166: if manual page
+proc p {y} {if {$y} {set r a} else {}}; p 1
+>>> a
+### man-if-167: if manual page
+proc p {y} {if {$y} {set r a} else {}}; p 0
+### man-if-168: if manual page
+proc p {y} {if {$y > 0} {return pos} elseif {$y < 0} {return neg} else {return zero}}; list [p 1] [p -1] [p 0]
+>>> pos neg zero
+### man-if-169: if manual page
+proc p {y} {if {$y > 0} {return pos} elseif {$y < 0} {return neg} else {return zero}}; p 5
+>>> pos
+### man-if-170: if manual page
+proc p {y} {if {$y > 0} {return pos} elseif {$y < 0} {return neg} else {return zero}}; p -5
+>>> neg
+### man-if-171: if manual page
+proc p {y} {if {$y > 0} {return pos} elseif {$y < 0} {return neg}}; p 0
+### man-if-172: if manual page
+proc p {y} {if {$y} {break}}; p 1
+!!! invoked "break" outside of a loop
+### man-if-173: if manual page
+proc p {y} {if {$y} {continue}}; p 1
+!!! invoked "continue" outside of a loop
+### man-if-174: if manual page
+foreach i {1 2 3} {if {$i == 2} {break}; puts $i}
+---
+1
+### man-if-175: if manual page
+foreach i {1 2 3} {if {$i == 2} {continue}; puts $i}
+---
+1
+3
+### man-if-176: if manual page
+foreach i {1 2 3} {if {$i == 2} {puts two} else {puts $i}}
+---
+1
+two
+3
+### man-if-177: if manual page
+foreach i {1 2 3} {if {$i == 1} {puts one} elseif {$i == 2} {puts two} else {puts other}}
+---
+one
+two
+other
+### man-if-178: if manual page
+foreach i {1 2 3} {if {$i % 2} {puts odd} else {puts even}}
+---
+odd
+even
+odd
+### man-if-179: if manual page
+foreach i {1 2 3 4 5 6} {if {$i % 2 == 0} {puts $i}}
+---
+2
+4
+6
+### man-if-180: if manual page
+for {set i 0} {$i < 5} {incr i} {if {$i == 3} break; puts $i}
+---
+0
+1
+2
+### man-if-181: if manual page
+for {set i 0} {$i < 5} {incr i} {if {$i == 3} continue; puts $i}
+---
+0
+1
+2
+4
+### man-if-182: if manual page
+set i 0; while {$i < 5} {incr i; if {$i == 3} break; puts $i}
+---
+1
+2
+### man-if-183: if manual page
+set i 0; while {$i < 5} {incr i; if {$i == 3} continue; puts $i}
+---
+1
+2
+4
+5
+### man-if-184: if manual page
+if {1} {if {1} {set x a}}
+>>> a
+### man-if-185: if manual page
+if {1} {if {0} {set x a} else {set x b}}
+>>> b
+### man-if-186: if manual page
+if {0} {if {1} {set x a}} else {set x b}
+>>> b
+### man-if-187: if manual page
+if {1} {if {1} {if {1} {set x a}}}
+>>> a
+### man-if-188: if manual page
+if {1} {set x 1} else {if {1} {set x 2}}
+>>> 1
+### man-if-189: if manual page
+if {0} {set x 1} else {if {1} {set x 2}}
+>>> 2
+### man-if-190: if manual page
+if {0} {set x 1} else {if {0} {set x 2} else {set x 3}}
+>>> 3
+### man-if-191: if manual page
+if {1} {set x [expr {1 + 1}]}
+>>> 2
+### man-if-192: if manual page
+if {1} {set x [string length abc]}
+>>> 3
+### man-if-193: if manual page
+if {1} {set x "a b"}
+>>> a b
+### man-if-194: if manual page
+if {1} {set x {a b}}
+>>> a b
+### man-if-195: if manual page
+if {1} {set x $y}
+!!! can't read "y": no such variable
+### man-if-196: if manual page
+if {1} {set x [set y 5]}
+>>> 5
+### man-if-197: if manual page
+if {1} {list a b}
+>>> a b
+### man-if-198: if manual page
+if {1} {list a {b c}}
+>>> a {b c}
+### man-if-199: if manual page
+if {1} {lappend l a}
+>>> a
+### man-if-200: if manual page
+if {1} {lappend l a; lappend l b}
+>>> a b
+### man-if-201: if manual page
+if {1} {string length abc}
+>>> 3
+### man-if-202: if manual page
+if {1} {string toupper abc}
+>>> ABC
+### man-if-203: if manual page
+if {1} {expr {1 + 2}}
+>>> 3
+### man-if-204: if manual page
+if {1} {incr n}
+>>> 1
+### man-if-205: if manual page
+if {1} {incr n 5}
+>>> 5
+### man-if-206: if manual page
+if {1} {append s a}
+>>> a
+### man-if-207: if manual page
+if {1} {append s a b}
+>>> ab
+### man-if-208: if manual page
+if {1} {unset -nocomplain x}
+### man-if-209: if manual page
+if {1} {info exists x}
+>>> 0
+### man-if-210: if manual page
+if {1} {puts hi}
+---
+hi
+### man-if-211: if manual page
+if {1} {puts hi; puts there}
+---
+hi
+there
+### man-if-212: if manual page
+if {1} {puts -nonewline hi}
+---
+hi
+### man-if-213: if manual page
+if {0} {puts hi} else {puts there}
+---
+there
+### man-if-214: if manual page
+if {1} {return a}
+>>> a
+### man-if-215: if manual page
+if {0} {return a} else {return b}
+>>> b
+### man-if-216: if manual page
+if {1} {return -code error x}
+!!! x
+### man-if-217: if manual page
+if {1} {return -code ok x}
+>>> x
+### man-if-218: if manual page
+if {1} {return -code break}
+!!! invoked "break" outside of a loop
+### man-if-219: if manual page
+if {1} {return -code continue}
+!!! invoked "continue" outside of a loop
+### man-if-220: if manual page
+if {1} {break}
+!!! invoked "break" outside of a loop
+### man-if-221: if manual page
+if {1} {continue}
+!!! invoked "continue" outside of a loop
+### man-if-222: if manual page
+if {0} {break}
+### man-if-223: if manual page
+if {0} {continue}
+### man-if-224: if manual page
+if {1} {set x a} else {break}
+>>> a
+### man-if-225: if manual page
+if {0} {set x a} else {break}
+!!! invoked "break" outside of a loop
+### man-if-226: if manual page
+if {0} {set x a} else {continue}
+!!! invoked "continue" outside of a loop
+### man-if-228: if manual page
+if {1} {error x y z}
+!!! x
+### man-if-230: if manual page
+if {1} {error {a b}}
+!!! a b
+### man-if-231: if manual page
+if {1} {error "a\nb"}
+!!! a
+!!! b
+### man-if-232: if manual page
+if {1} {error {}}
+!!! 
+### man-if-233: if manual page
+if {1} {catch {error x}}
+>>> 1
+### man-if-234: if manual page
+if {1} {catch {error x} m}
+>>> 1
+### man-if-235: if manual page
+if {1} {catch {error x} m; set m}
+>>> x
+### man-if-237: if manual page
+if {1} {catch {set x 1} m; set m}
+>>> 1
+### man-if-238: if manual page
+if {1} {catch {return a} m}
+>>> 2
+### man-if-239: if manual page
+if {1} {catch {return a} m; set m}
+>>> a
+### man-if-240: if manual page
+if {1} {catch {break} m}
+>>> 3
+### man-if-241: if manual page
+if {1} {catch {continue} m}
+>>> 4
+### man-if-242: if manual page
+if {1} {catch break}
+>>> 3
+### man-if-243: if manual page
+if {1} {catch continue}
+>>> 4
+### man-if-244: if manual page
+if {1} {catch {break}}
+>>> 3
+### man-if-245: if manual page
+if {1} {catch {continue}}
+>>> 4

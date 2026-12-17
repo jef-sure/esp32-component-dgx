@@ -1,0 +1,7 @@
+# Enums whose words begin with a dash: numbers, which keep it in the names of their constants, and the names of the
+# options of a group, which lose it
+prefix gd_
+command go {dir enum -1 0 1}
+options look {-text any} {-tint any}
+command look @look
+command read {which @look}

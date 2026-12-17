@@ -1,0 +1,496 @@
+### man-split-1: split manual page
+split {a b c}
+>>> a b c
+### man-split-2: split manual page
+split {a,b,c} ,
+>>> a b c
+### man-split-3: split manual page
+split {a,b,c} {}
+>>> a , b , c
+### man-split-4: split manual page
+split abc {}
+>>> a b c
+### man-split-5: split manual page
+split abc
+>>> abc
+### man-split-6: split manual page
+split a
+>>> a
+### man-split-7: split manual page
+split {}
+### man-split-8: split manual page
+split {} ,
+### man-split-9: split manual page
+split {} {}
+### man-split-10: split manual page
+split , ,
+>>> {} {}
+### man-split-11: split manual page
+split ,, ,
+>>> {} {} {}
+### man-split-12: split manual page
+split ,,, ,
+>>> {} {} {} {}
+### man-split-13: split manual page
+split a, ,
+>>> a {}
+### man-split-14: split manual page
+split ,a ,
+>>> {} a
+### man-split-15: split manual page
+split ,a, ,
+>>> {} a {}
+### man-split-16: split manual page
+split a,,b ,
+>>> a {} b
+### man-split-17: split manual page
+split a,,,b ,
+>>> a {} {} b
+### man-split-18: split manual page
+split {a b} ,
+>>> {a b}
+### man-split-19: split manual page
+split {a b} " "
+>>> a b
+### man-split-20: split manual page
+split {a  b} " "
+>>> a {} b
+### man-split-21: split manual page
+split {a   b} " "
+>>> a {} {} b
+### man-split-22: split manual page
+split " a b " " "
+>>> {} a b {}
+### man-split-23: split manual page
+split "a\tb" "\t"
+>>> a b
+### man-split-24: split manual page
+split "a\tb c" "\t"
+>>> a {b c}
+### man-split-25: split manual page
+split "a\tb c"
+>>> a b c
+### man-split-26: split manual page
+split "a\nb c"
+>>> a b c
+### man-split-27: split manual page
+split "a\nb c" "\n"
+>>> a {b c}
+### man-split-28: split manual page
+split "a\nb\n" "\n"
+>>> a b {}
+### man-split-29: split manual page
+split "\na\nb" "\n"
+>>> {} a b
+### man-split-31: split manual page
+split "a\r\nb" "\r\n"
+>>> a {} b
+### man-split-32: split manual page
+split "a\r\nb" "\r"
+>>> a {
+>>> b}
+### man-split-33: split manual page
+split a.b.c .
+>>> a b c
+### man-split-34: split manual page
+split a.b.c ..
+>>> a b c
+### man-split-35: split manual page
+split a.b,c .,
+>>> a b c
+### man-split-36: split manual page
+split a.b,c ,.
+>>> a b c
+### man-split-37: split manual page
+split a.b,c ,
+>>> a.b c
+### man-split-38: split manual page
+split a.b,c {}
+>>> a . b , c
+### man-split-39: split manual page
+split a.b.c .b
+>>> a {} {} c
+### man-split-40: split manual page
+split a.b.c b.
+>>> a {} {} c
+### man-split-41: split manual page
+split abcabc a
+>>> {} bc bc
+### man-split-42: split manual page
+split abcabc b
+>>> a ca c
+### man-split-43: split manual page
+split abcabc c
+>>> ab ab {}
+### man-split-44: split manual page
+split abcabc abc
+>>> {} {} {} {} {} {} {}
+### man-split-45: split manual page
+split abcabc cba
+>>> {} {} {} {} {} {} {}
+### man-split-46: split manual page
+split abcabc d
+>>> abcabc
+### man-split-47: split manual page
+split abcabc ad
+>>> {} bc bc
+### man-split-48: split manual page
+split abcabc da
+>>> {} bc bc
+### man-split-49: split manual page
+split abcabc {a b}
+>>> {} {} c {} c
+### man-split-50: split manual page
+split {a b} {a b}
+>>> {} {} {} {}
+### man-split-51: split manual page
+split {a b} { }
+>>> a b
+### man-split-52: split manual page
+split {a b} {b }
+>>> a {} {}
+### man-split-53: split manual page
+split {a b c} { }
+>>> a b c
+### man-split-54: split manual page
+split {a b c} {b}
+>>> {a } { c}
+### man-split-55: split manual page
+split {a b c} {ab}
+>>> {} { } { c}
+### man-split-56: split manual page
+split é {}
+>>> é
+### man-split-57: split manual page
+split é€x {}
+>>> é € x
+### man-split-58: split manual page
+split é€x €
+>>> é x
+### man-split-59: split manual page
+split é€x é
+>>> {} €x
+### man-split-60: split manual page
+split é€x x
+>>> é€ {}
+### man-split-61: split manual page
+split é€x é€
+>>> {} {} x
+### man-split-62: split manual page
+split é€x €é
+>>> {} {} x
+### man-split-63: split manual page
+split é€x {é }
+>>> {} €x
+### man-split-64: split manual page
+split éaéb é
+>>> {} a b
+### man-split-65: split manual page
+split éaéb a
+>>> é éb
+### man-split-66: split manual page
+split éaéb {aé}
+>>> {} {} {} b
+### man-split-67: split manual page
+split "é é" " "
+>>> é é
+### man-split-68: split manual page
+split "é é" é
+>>> {} { } {}
+### man-split-69: split manual page
+split "é é" "é "
+>>> {} {} {} {}
+### man-split-70: split manual page
+split {é €} {}
+>>> é { } €
+### man-split-71: split manual page
+split {é €}
+>>> é €
+### man-split-72: split manual page
+split abc {}; 
+>>> a b c
+### man-split-73: split manual page
+split abc "" 
+>>> a b c
+### man-split-74: split manual page
+split abc "";
+>>> a b c
+### man-split-75: split manual page
+split a\ b {}
+>>> a { } b
+### man-split-76: split manual page
+split a\ b " "
+>>> a b
+### man-split-77: split manual page
+split a\ b a
+>>> {} { b}
+### man-split-78: split manual page
+split {a\ b} " "
+>>> a\\ b
+### man-split-79: split manual page
+split {a\ b} {}
+>>> a \\ { } b
+### man-split-80: split manual page
+split {a{b}c} {}
+>>> a \{ b \} c
+### man-split-81: split manual page
+split {a{b}c} b
+>>> a\{ \}c
+### man-split-82: split manual page
+split {a{b}c} \{
+>>> a b\}c
+### man-split-83: split manual page
+split {a{b}c} \}
+>>> a\{b c
+### man-split-84: split manual page
+split {a{b}c} {{}}
+>>> a b c
+### man-split-85: split manual page
+split {a{b}c} {}
+>>> a \{ b \} c
+### man-split-86: split manual page
+split {a b} {}
+>>> a { } b
+### man-split-87: split manual page
+split {a  b} {}
+>>> a { } { } b
+### man-split-88: split manual page
+split { a } {}
+>>> { } a { }
+### man-split-89: split manual page
+split { } {}
+>>> { }
+### man-split-90: split manual page
+split {  } {}
+>>> { } { }
+### man-split-91: split manual page
+split { } " "
+>>> {} {}
+### man-split-92: split manual page
+split {  } " "
+>>> {} {} {}
+### man-split-93: split manual page
+split {   } " "
+>>> {} {} {} {}
+### man-split-94: split manual page
+split "a b c" " "
+>>> a b c
+### man-split-95: split manual page
+split "a   b   c" " "
+>>> a {} {} b {} {} c
+### man-split-96: split manual page
+split "  a   b   c  " " "
+>>> {} {} a {} {} b {} {} c {} {}
+### man-split-97: split manual page
+split "  a   b   c  "
+>>> {} {} a {} {} b {} {} c {} {}
+### man-split-98: split manual page
+split "\n\na\n\nb\n\n" "\n"
+>>> {} {} a {} b {} {}
+### man-split-99: split manual page
+split "\n\na\n\nb\n\n"
+>>> {} {} a {} b {} {}
+### man-split-100: split manual page
+split \n\n
+>>> {} {} {}
+### man-split-101: split manual page
+split \n\n \n
+>>> {} {} {}
+### man-split-102: split manual page
+split \n
+>>> {} {}
+### man-split-103: split manual page
+split \n \n
+>>> {} {}
+### man-split-104: split manual page
+split {$x $y} " "
+>>> {$x} {$y}
+### man-split-105: split manual page
+split {$x $y} \$
+>>> {} {x } y
+### man-split-106: split manual page
+split {$x $y} {$ }
+>>> {} x {} y
+### man-split-107: split manual page
+split {[a] [b]} " "
+>>> {[a]} {[b]}
+### man-split-108: split manual page
+split {[a] [b]} {[]}
+>>> {} a { } b {}
+### man-split-109: split manual page
+split {[a] [b]} {[] }
+>>> {} a {} {} b {}
+### man-split-110: split manual page
+split {"a" "b"} " "
+>>> {"a"} {"b"}
+### man-split-111: split manual page
+split {"a" "b"} \"
+>>> {} a { } b {}
+### man-split-112: split manual page
+split {"a" "b"} {" }
+>>> {} a {} {} b {}
+### man-split-113: split manual page
+split {a;b;c} ;
+>>> {a;b;c}
+### man-split-114: split manual page
+split {a;b;c} {;}
+>>> a b c
+### man-split-115: split manual page
+split {a#b#c} #
+>>> a b c
+### man-split-116: split manual page
+split {a\b\c} \\
+>>> a b c
+### man-split-118: split manual page
+split a\\b\\c \\
+>>> a b c
+### man-split-119: split manual page
+split a\\b\\c {\\}
+>>> a b c
+### man-split-120: split manual page
+split a\\b\\c b
+>>> a\\ {\c}
+### man-split-121: split manual page
+split {a\b\c} b
+>>> a\\ {\c}
+### man-split-122: split manual page
+split {a/b/c} /
+>>> a b c
+### man-split-123: split manual page
+split {/a/b/c} /
+>>> {} a b c
+### man-split-124: split manual page
+split {a/b/c/} /
+>>> a b c {}
+### man-split-125: split manual page
+split {/a/b/c/} /
+>>> {} a b c {}
+### man-split-126: split manual page
+split {//a//b//} /
+>>> {} {} a {} b {} {}
+### man-split-127: split manual page
+split {a b} " \t"
+>>> a b
+### man-split-128: split manual page
+split "a\tb c" " \t"
+>>> a b c
+### man-split-129: split manual page
+split "a\tb c" "\t "
+>>> a b c
+### man-split-130: split manual page
+split "a  \t  b" " \t"
+>>> a {} {} {} {} b
+### man-split-131: split manual page
+split {1,2,3} ,
+>>> 1 2 3
+### man-split-132: split manual page
+split {1,2,3} , 
+>>> 1 2 3
+### man-split-134: split manual page
+llength [split {a b c d e} " "]
+>>> 5
+### man-split-135: split manual page
+llength [split {} " "]
+>>> 0
+### man-split-136: split manual page
+llength [split { } " "]
+>>> 2
+### man-split-137: split manual page
+llength [split {a} " "]
+>>> 1
+### man-split-138: split manual page
+llength [split {a } " "]
+>>> 2
+### man-split-139: split manual page
+llength [split { a} " "]
+>>> 2
+### man-split-140: split manual page
+llength [split { a } " "]
+>>> 3
+### man-split-141: split manual page
+llength [split abc {}]
+>>> 3
+### man-split-142: split manual page
+llength [split {} {}]
+>>> 0
+### man-split-143: split manual page
+llength [split { } {}]
+>>> 1
+### man-split-144: split manual page
+llength [split é€x {}]
+>>> 3
+### man-split-145: split manual page
+lindex [split a,b,c ,] 1
+>>> b
+### man-split-146: split manual page
+lindex [split a,b,c ,] end
+>>> c
+### man-split-147: split manual page
+lindex [split a,b,c ,] 3
+### man-split-148: split manual page
+lindex [split a,,c ,] 1
+### man-split-149: split manual page
+string length [lindex [split a,,c ,] 1]
+>>> 0
+### man-split-153: split manual page
+set s "a,b,c"; split $s ,
+>>> a b c
+### man-split-154: split manual page
+set s "a,b,c"; split $s ,; set s
+>>> a,b,c
+### man-split-155: split manual page
+set s "a,b,c"; set l [split $s ,]; llength $l
+>>> 3
+### man-split-156: split manual page
+set s "a,b,c"; foreach i [split $s ,] {puts $i}
+---
+a
+b
+c
+### man-split-157: split manual page
+set s "a,b,c"; foreach {a b c} [split $s ,] {puts "$c$b$a"}
+---
+cba
+### man-split-158: split manual page
+set s "a=1,b=2"; foreach p [split $s ,] {lassign [split $p =] k v; puts "$k:$v"}
+---
+a:1
+b:2
+### man-split-159: split manual page
+set s "a=1,b=2"; foreach p [split $s ,] {puts [split $p =]}
+---
+a 1
+b 2
+### man-split-160: split manual page
+set s "a=1,b=2"; split [join [split $s ,] \n] \n
+>>> a=1 b=2
+### man-split-161: split manual page
+set s "a=1,b=2"; join [split $s ,] ;
+>>> a=1 b=2
+### man-split-162: split manual page
+set s "a=1,b=2"; join [split $s ,] {}
+>>> a=1b=2
+### man-split-163: split manual page
+set s "a b"; split $s [string index $s 1]
+>>> a b
+### man-split-164: split manual page
+set s "a b"; split $s [string index $s 0]
+>>> {} { b}
+### man-split-165: split manual page
+set s "a b"; split $s [string index $s end]
+>>> {a } {}
+### man-split-166: split manual page
+set s "aéb"; split $s é
+>>> a b
+### man-split-167: split manual page
+set s "aéb"; split $s {}
+>>> a é b
+### man-split-168: split manual page
+set s "aéb"; llength [split $s {}]
+>>> 3
+### man-split-169: split manual page
+split "a\x00b" "\x00"
+>>> a b
+### man-split-171: split manual page
+llength [split "a\x00b" {}]
+>>> 3

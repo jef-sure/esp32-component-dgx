@@ -1,0 +1,110 @@
+### sdict-get [dgx]: dict get reads a field
+struct point {x y}
+set p [point 3 4]
+list [dict get $p x] [dict get $p y]
+>>> 3 4
+### sdict-get-whole [dgx]: dict get with no key gives the dictionary
+struct point {x y}
+dict get [point 3 4]
+>>> x 3 y 4
+### sdict-get-missing [dgx]: a key that is no field
+struct point {x y}
+dict get [point 3 4] z
+!!! key "z" not known in dictionary
+### sdict-get-nested [dgx]: through structures, dictionaries and back
+struct point {x y}
+set p [point [dict create a [point 7 8]] 4]
+list [dict get $p x a y] [dict exists $p x a x] [dict exists $p x b] [dict exists $p y q]
+>>> 8 1 0 0
+### sdict-exists [dgx]: dict exists
+struct point {x y}
+set p [point 3 4]
+list [dict exists $p x] [dict exists $p y] [dict exists $p z]
+>>> 1 1 0
+### sdict-size [dgx]: dict size
+struct s {a b c}
+dict size [s]
+>>> 3
+### sdict-keys-values [dgx]: dict keys and dict values, in the order declared
+struct s {b a {c 3}}
+set v [s 1 2]
+list [dict keys $v] [dict values $v] [dict keys $v ?] [dict values $v {[23]}]
+>>> {b a c} {1 2 3} {b a c} {2 3}
+### sdict-for [dgx]: dict for goes over the fields
+struct point {x y}
+set p [point 3 4]
+set r {}
+dict for {k v} $p { lappend r $k $v }
+list $r $p(y)
+>>> {x 3 y 4} 4
+### sdict-for-change [dgx]: a field changed in dict for does not change the loop
+struct point {x y}
+set p [point 3 4]
+set r {}
+dict for {k v} $p {
+    set p(y) 10
+    lappend r $v
+}
+list $r $p
+>>> {3 4} {x 3 y 10}
+### sdict-merge [dgx]: dict merge makes a dictionary
+struct point {x y}
+set p [point 3 4]
+list [dict merge $p {z 5 x 0}] [dict merge {x 9 w 1} $p]
+>>> {x 0 y 4 z 5} {x 3 w 1 y 4}
+### sdict-replace-remove [dgx]: dict replace and dict remove
+struct point {x y}
+set p [point 3 4]
+list [dict replace $p x 0 z 1] [dict remove $p x] [dict remove $p z] $p
+>>> {x 0 y 4 z 1} {y 4} {x 3 y 4} {x 3 y 4}
+### sdict-set [dgx]: dict set on the variable makes it a dictionary, as with any other value
+struct point {x y}
+set p [point 3 4]
+dict set p x 1
+list $p [catch {set p(x)} m] $m
+>>> {x 1 y 4} 1 {can't read "p(x)": variable isn't array}
+### sdict-set-new-key [dgx]: so a key that is no field can be set
+struct point {x y}
+set p [point 3 4]
+dict set p z 1
+>>> x 3 y 4 z 1
+### sdict-set-nested [dgx]: dict set down into a structure in a field
+struct point {x y}
+set p [point [point 1 2] 4]
+dict set p x y 20
+list $p [dict get $p x y]
+>>> {x {x 1 y 20} y 4} 20
+### sdict-set-copy [dgx]: the structure another variable holds stays as it was
+struct point {x y}
+set p [point 3 4]
+set q $p
+dict set p x 1
+list $p $q $q(x)
+>>> {x 1 y 4} {x 3 y 4} 3
+### sdict-unset [dgx]: dict unset of a field removes the key from the dictionary it makes
+struct point {x y}
+set p [point 3 4]
+dict unset p x
+>>> y 4
+### sdict-incr [dgx]: dict incr
+struct point {x y}
+set p [point 3 4]
+dict incr p x 10
+>>> x 13 y 4
+### sdict-lappend-append [dgx]: dict lappend and dict append
+struct point {x y}
+set p [point 3 4]
+dict lappend p x a
+dict append p y z
+>>> x {3 a} y 4z
+### sdict-with-list [dgx]: a structure read as a list and then as a dictionary
+struct point {x y}
+set p [point 3 4]
+set l [lrange $p 0 end]
+list [dict get $l y] $p(y)
+>>> 4 4
+### sdict-in-list [dgx]: a structure in a list, read by dict get through lindex
+struct point {x y}
+set l [list [point 1 2] [point 3 4]]
+dict get [lindex $l 1] x
+>>> 3

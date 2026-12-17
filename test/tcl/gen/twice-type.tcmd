@@ -1,0 +1,3 @@
+prefix ty_
+command mode_t {n}
+command y {mode enum a b}

@@ -1,0 +1,7 @@
+idf_component_register(SRCS "main.c")
+if(TCL_FIRMWARE_DRAW)
+    dgx_tcl_need(draw.tcl)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE TCL_FIRMWARE_DRAW=1)
+else()
+    dgx_tcl_need(blink.tcl CONSTANTS house.tcmd)
+endif()

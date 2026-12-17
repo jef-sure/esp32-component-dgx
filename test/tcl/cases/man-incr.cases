@@ -1,0 +1,489 @@
+### man-incr-1: incr manual page
+set x 1; incr x
+>>> 2
+### man-incr-2: incr manual page
+set x 1; incr x 5
+>>> 6
+### man-incr-3: incr manual page
+set x 1; incr x -5
+>>> -4
+### man-incr-4: incr manual page
+set x 1; incr x 0
+>>> 1
+### man-incr-5: incr manual page
+set x 1; incr x +5
+>>> 6
+### man-incr-6: incr manual page
+set x 1; incr x 0x10
+>>> 17
+### man-incr-7: incr manual page
+set x 1; incr x 0b11
+>>> 4
+### man-incr-8: incr manual page
+set x 1; incr x 0o10
+>>> 9
+### man-incr-9: incr manual page
+set x 1; incr x " 5"
+>>> 6
+### man-incr-10: incr manual page
+set x 1; incr x "5 "
+>>> 6
+### man-incr-11: incr manual page
+set x 1; incr x " 5 "
+>>> 6
+### man-incr-12: incr manual page
+set x 1; incr x "\n5\n"
+>>> 6
+### man-incr-13: incr manual page
+set x 1; incr x 1.5
+!!! expected integer but got "1.5"
+### man-incr-14: incr manual page
+set x 1; incr x 1e1
+!!! expected integer but got "1e1"
+### man-incr-15: incr manual page
+set x 1; incr x a
+!!! expected integer but got "a"
+### man-incr-16: incr manual page
+set x 1; incr x {}
+!!! expected integer but got ""
+### man-incr-17: incr manual page
+set x 1; incr x {5 5}
+!!! expected integer but got "5 5"
+### man-incr-18: incr manual page
+set x 1; incr x ""
+!!! expected integer but got ""
+### man-incr-19: incr manual page
+set x 1; incr x -
+!!! expected integer but got "-"
+### man-incr-20: incr manual page
+set x 1; incr x +
+!!! expected integer but got "+"
+### man-incr-21: incr manual page
+set x 1; incr x --5
+!!! expected integer but got "--5"
+### man-incr-22: incr manual page
+set x 1; incr x 5a
+!!! expected integer but got "5a"
+### man-incr-23: incr manual page
+set x 1; incr x é
+!!! expected integer but got "é"
+### man-incr-24: incr manual page
+set x 1; incr x [expr {2 * 3}]
+>>> 7
+### man-incr-25: incr manual page
+set x 1; incr x $x
+>>> 2
+### man-incr-26: incr manual page
+set x 1; incr x [incr x]
+>>> 4
+### man-incr-27: incr manual page
+set x 1; incr x; incr x; incr x
+>>> 4
+### man-incr-28: incr manual page
+set x 1; incr x; set x
+>>> 2
+### man-incr-29: incr manual page
+set x 1; set y [incr x]; list $x $y
+>>> 2 2
+### man-incr-30: incr manual page
+set x 1; set y [incr x 10]; list $x $y
+>>> 11 11
+### man-incr-31: incr manual page
+set x -1; incr x
+>>> 0
+### man-incr-32: incr manual page
+set x -1; incr x 2
+>>> 1
+### man-incr-33: incr manual page
+set x 0; incr x -1
+>>> -1
+### man-incr-34: incr manual page
+set x 0; incr x
+>>> 1
+### man-incr-35: incr manual page
+set x 007; incr x
+>>> 8
+### man-incr-36: incr manual page
+set x 0x10; incr x
+>>> 17
+### man-incr-37: incr manual page
+set x 0x10; incr x; set x
+>>> 17
+### man-incr-38: incr manual page
+set x 0b11; incr x
+>>> 4
+### man-incr-39: incr manual page
+set x 0o10; incr x
+>>> 9
+### man-incr-40: incr manual page
+set x " 5"; incr x
+>>> 6
+### man-incr-41: incr manual page
+set x "5 "; incr x
+>>> 6
+### man-incr-42: incr manual page
+set x " 5 "; incr x
+>>> 6
+### man-incr-43: incr manual page
+set x "\n5"; incr x
+>>> 6
+### man-incr-44: incr manual page
+set x +5; incr x
+>>> 6
+### man-incr-45: incr manual page
+set x -5; incr x
+>>> -4
+### man-incr-46: incr manual page
+set x 5.0; incr x
+!!! expected integer but got "5.0"
+### man-incr-47: incr manual page
+set x 5.5; incr x
+!!! expected integer but got "5.5"
+### man-incr-48: incr manual page
+set x 1e1; incr x
+!!! expected integer but got "1e1"
+### man-incr-49: incr manual page
+set x a; incr x
+!!! expected integer but got "a"
+### man-incr-50: incr manual page
+set x {}; incr x
+!!! expected integer but got ""
+### man-incr-51: incr manual page
+set x ""; incr x
+!!! expected integer but got ""
+### man-incr-52: incr manual page
+set x "1 2"; incr x
+!!! expected integer but got "1 2"
+### man-incr-53: incr manual page
+set x é; incr x
+!!! expected integer but got "é"
+### man-incr-54: incr manual page
+set x 1a; incr x
+!!! expected integer but got "1a"
+### man-incr-55: incr manual page
+set x 1; incr x 2147483646
+>>> 2147483647
+### man-incr-56: incr manual page
+set x 2147483646; incr x
+>>> 2147483647
+### man-incr-57: incr manual page
+set x -2147483647; incr x -1
+>>> -2147483648
+### man-incr-58: incr manual page
+set x 100; incr x 100; incr x 100; incr x 100; set x
+>>> 400
+### man-incr-59: incr manual page
+unset -nocomplain x; incr x
+>>> 1
+### man-incr-60: incr manual page
+unset -nocomplain x; incr x 5
+>>> 5
+### man-incr-61: incr manual page
+unset -nocomplain x; incr x -5
+>>> -5
+### man-incr-62: incr manual page
+unset -nocomplain x; incr x; incr x
+>>> 2
+### man-incr-63: incr manual page
+unset -nocomplain x; incr x 0
+>>> 0
+### man-incr-64: incr manual page
+unset -nocomplain x; incr x 0; set x
+>>> 0
+### man-incr-65: incr manual page
+unset -nocomplain x; incr x a
+!!! expected integer but got "a"
+### man-incr-66: incr manual page
+unset -nocomplain x; incr x a; info exists x
+!!! expected integer but got "a"
+### man-incr-67: incr manual page
+unset -nocomplain x; incr x 1.5
+!!! expected integer but got "1.5"
+### man-incr-68: incr manual page
+unset -nocomplain x; incr x 1.5; info exists x
+!!! expected integer but got "1.5"
+### man-incr-69: incr manual page
+unset -nocomplain x; incr x +5; set x
+>>> 5
+### man-incr-70: incr manual page
+unset -nocomplain x; incr x 0x10; set x
+>>> 16
+### man-incr-71: incr manual page
+unset -nocomplain x; incr x " 5"; set x
+>>> 5
+### man-incr-72: incr manual page
+unset -nocomplain x; incr x [incr x]
+>>> 2
+### man-incr-73: incr manual page
+unset -nocomplain x; set y [incr x]; list $x $y
+>>> 1 1
+### man-incr-74: incr manual page
+set x 5; set y x; incr $y
+>>> 6
+### man-incr-75: incr manual page
+set x 5; set y x; incr $y; set x
+>>> 6
+### man-incr-76: incr manual page
+set x 5; set y x; incr $y 10; set x
+>>> 15
+### man-incr-77: incr manual page
+set x 5; set y x; incr ${y}
+>>> 6
+### man-incr-78: incr manual page
+set x 5; incr x; incr x -1; set x
+>>> 5
+### man-incr-79: incr manual page
+set x 5; incr x 3; incr x 3; incr x 3; set x
+>>> 14
+### man-incr-80: incr manual page
+set x 5; for {set i 0} {$i < 3} {incr i} {incr x $i}; set x
+>>> 8
+### man-incr-81: incr manual page
+set x 5; foreach i {1 2 3} {incr x $i}; set x
+>>> 11
+### man-incr-82: incr manual page
+set x 5; foreach i {1 2 3} {incr x -$i}; set x
+>>> -1
+### man-incr-83: incr manual page
+set x 5; foreach i {1 2 3} {incr x [expr {-$i}]}; set x
+>>> -1
+### man-incr-84: incr manual page
+set x 5; foreach i {1 2 3} {incr x [expr {$i * $i}]}; set x
+>>> 19
+### man-incr-85: incr manual page
+set x 5; set y 3; incr x $y; list $x $y
+>>> 8 3
+### man-incr-86: incr manual page
+set x 5; set y 3; incr x -$y; list $x $y
+>>> 2 3
+### man-incr-87: incr manual page
+set x 5; set y 3; incr x [expr {-$y}]; list $x $y
+>>> 2 3
+### man-incr-88: incr manual page
+set x 5; set y -3; incr x $y; list $x $y
+>>> 2 -3
+### man-incr-89: incr manual page
+set x 5; set y 3; incr y $x; list $x $y
+>>> 5 8
+### man-incr-90: incr manual page
+set x 5; incr x $x; set x
+>>> 10
+### man-incr-91: incr manual page
+set x 5; incr x [incr x]; set x
+>>> 12
+### man-incr-92: incr manual page
+set x 5; incr x [incr x 2]; set x
+>>> 14
+### man-incr-93: incr manual page
+set x 5; incr x; incr x; list [incr x] [incr x]
+>>> 8 9
+### man-incr-94: incr manual page
+set x 5; list [incr x] [incr x] [incr x]
+>>> 6 7 8
+### man-incr-95: incr manual page
+set x 5; list [incr x 1] [incr x 2] [incr x 3]
+>>> 6 8 11
+### man-incr-96: incr manual page
+set x 5; list $x [incr x] $x
+>>> 5 6 6
+### man-incr-97: incr manual page
+set x 5; list $x [incr x 5] $x
+>>> 5 10 10
+### man-incr-98: incr manual page
+set x 5; set l {}; lappend l [incr x]; lappend l [incr x]; set l
+>>> 6 7
+### man-incr-99: incr manual page
+set x 5; string length [incr x]
+>>> 1
+### man-incr-100: incr manual page
+set x 95; string length [incr x 5]
+>>> 3
+### man-incr-101: incr manual page
+set x 99; string length [incr x]
+>>> 3
+### man-incr-102: incr manual page
+set x 5; expr {[incr x] * 2}
+>>> 12
+### man-incr-103: incr manual page
+set x 5; expr {[incr x] + [incr x]}
+>>> 13
+### man-incr-104: incr manual page
+set x 5; expr {$x + [incr x]}
+>>> 11
+### man-incr-105: incr manual page
+set x 5; expr {[incr x] + $x}
+>>> 12
+### man-incr-106: incr manual page
+set x 5; if {[incr x] > 5} {set y big}; list $x $y
+>>> 6 big
+### man-incr-107: incr manual page
+set x 5; if {[incr x -1] > 5} {set y big} else {set y small}; list $x $y
+>>> 4 small
+### man-incr-108: incr manual page
+set x 5; while {[incr x -1] > 0} {}; set x
+>>> 0
+### man-incr-109: incr manual page
+set x 5; while {[incr x -1] > 0} {lappend l $x}; set l
+>>> 4 3 2 1
+### man-incr-110: incr manual page
+set x 5; while {[incr x] < 8} {lappend l $x}; set l
+>>> 6 7
+### man-incr-111: incr manual page
+set x 0; for {} {[incr x] < 5} {} {lappend l $x}; set l
+>>> 1 2 3 4
+### man-incr-112: incr manual page
+proc p {} {incr x}; p
+>>> 1
+### man-incr-113: incr manual page
+proc p {} {incr x 5}; p
+>>> 5
+### man-incr-114: incr manual page
+proc p {} {incr x; incr x}; p
+>>> 2
+### man-incr-115: incr manual page
+proc p {} {incr x; incr x 5}; p
+>>> 6
+### man-incr-116: incr manual page
+proc p {} {set x 1; incr x}; p
+>>> 2
+### man-incr-117: incr manual page
+proc p {x} {incr x}; p 1
+>>> 2
+### man-incr-118: incr manual page
+proc p {x} {incr x 5}; p 1
+>>> 6
+### man-incr-119: incr manual page
+proc p {x} {incr x -1}; p 1
+>>> 0
+### man-incr-120: incr manual page
+proc p {x} {incr x}; set x 10; list [p 1] $x
+>>> 2 10
+### man-incr-121: incr manual page
+proc p {x} {incr x}; p a
+!!! expected integer but got "a"
+### man-incr-122: incr manual page
+proc p {x} {incr x}; p {}
+!!! expected integer but got ""
+### man-incr-123: incr manual page
+proc p {x} {incr x}; p 1.5
+!!! expected integer but got "1.5"
+### man-incr-124: incr manual page
+proc p {x} {incr x}; p 0x10
+>>> 17
+### man-incr-125: incr manual page
+proc p {x} {incr x}; p " 5 "
+>>> 6
+### man-incr-126: incr manual page
+proc p {{x 1}} {incr x}; p
+>>> 2
+### man-incr-127: incr manual page
+proc p {{x 1}} {incr x}; p 5
+>>> 6
+### man-incr-128: incr manual page
+proc p {{x a}} {incr x}; p
+!!! expected integer but got "a"
+### man-incr-129: incr manual page
+proc p {{x a}} {incr x}; p 5
+>>> 6
+### man-incr-130: incr manual page
+proc p {} {global x; incr x}; set x 1; p; set x
+>>> 2
+### man-incr-131: incr manual page
+proc p {} {global x; incr x}; unset -nocomplain x; p; set x
+>>> 1
+### man-incr-132: incr manual page
+proc p {} {global x; incr x 5}; unset -nocomplain x; p; p; set x
+>>> 10
+### man-incr-133: incr manual page
+proc p {} {global x; incr x}; set x a; p
+!!! expected integer but got "a"
+### man-incr-134: incr manual page
+proc p {} {incr ::x}; set x 1; p; set x
+>>> 2
+### man-incr-135: incr manual page
+proc p {} {incr ::x}; unset -nocomplain x; p; set x
+>>> 1
+### man-incr-136: incr manual page
+proc p {} {incr ::x 2}; unset -nocomplain x; p; p; set x
+>>> 4
+### man-incr-137: incr manual page
+proc p {} {incr ::x}; set x a; p
+!!! expected integer but got "a"
+### man-incr-141: incr manual page
+incr {}
+>>> 1
+### man-incr-142: incr manual page
+incr {} 1
+>>> 1
+### man-incr-143: incr manual page
+incr ""
+>>> 1
+### man-incr-144: incr manual page
+incr " "
+>>> 1
+### man-incr-145: incr manual page
+incr é
+>>> 1
+### man-incr-146: incr manual page
+incr é 1
+>>> 1
+### man-incr-147: incr manual page
+incr a.b
+>>> 1
+### man-incr-148: incr manual page
+incr a.b 1
+>>> 1
+### man-incr-149: incr manual page
+incr {a b}
+>>> 1
+### man-incr-150: incr manual page
+incr {a b} 1
+>>> 1
+### man-incr-151: incr manual page
+incr 1
+>>> 1
+### man-incr-152: incr manual page
+incr 1 1
+>>> 1
+### man-incr-153: incr manual page
+incr 0x10
+>>> 1
+### man-incr-156: incr manual page
+incr ::x
+>>> 1
+### man-incr-157: incr manual page
+incr ::x 5
+>>> 5
+### man-incr-158: incr manual page
+incr ::x; set x
+>>> 1
+### man-incr-159: incr manual page
+incr ::x 5; set x
+>>> 5
+### man-incr-160: incr manual page
+incr ::x; incr ::x; set ::x
+>>> 2
+### man-incr-161: incr manual page
+incr ${x}
+!!! can't read "x": no such variable
+### man-incr-162: incr manual page
+set x 5; incr ${x}
+>>> 1
+### man-incr-163: incr manual page
+set x 5; incr ${x}; set x
+>>> 5
+### man-incr-164: incr manual page
+set x 5; incr {x}; set x
+>>> 6
+### man-incr-165: incr manual page
+set x 5; incr "x"; set x
+>>> 6
+### man-incr-166: incr manual page
+set x 5; incr x; set {x}
+>>> 6
+### man-incr-167: incr manual page
+set x 5; incr x; set "x"
+>>> 6
+### man-incr-168: incr manual page
+set x 5; set {x} ; incr {x}
+>>> 6

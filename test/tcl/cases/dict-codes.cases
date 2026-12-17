@@ -1,0 +1,89 @@
+# The codes of the errors of dictionaries, as Tcl 8.6 gives them.
+### dict-code-1: the error code of a missing key
+set r [catch {dict get {a 1} b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP DICT b} {key "b" not known in dictionary}
+### dict-code-2: the error code of a missing key with a space
+set r [catch {dict get {a 1} {x y}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP DICT {x y}} {key "x y" not known in dictionary}
+### dict-code-3: the error code of a key missing in a nested dictionary
+set r [catch {dict get {a {b 1}} a c} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL LOOKUP DICT c} {key "c" not known in dictionary}
+### dict-code-4: the error code of an odd list
+set r [catch {dict get notadict a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-5: the error code of an odd list in a nested dictionary
+set r [catch {dict get {a {b c d}} a b} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-6: the error code of an unmatched brace
+set r [catch {dict get "\{a" x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY BRACE} {unmatched open brace in dict}
+### dict-code-7: the error code of an unmatched quote
+set r [catch {dict get {a "x} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY QUOTE} {unmatched open quote in dict}
+### dict-code-8: the error code of junk after braces
+set r [catch {dict get {a {x}y} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY JUNK} {dict element in braces followed by "y" instead of space}
+### dict-code-9: the error code of junk after quotes
+set r [catch {dict get {a "x"y} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY JUNK} {dict element in quotes followed by "y" instead of space}
+### dict-code-10: the error code of dict size on an odd list
+set r [catch {dict size {a b c}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-11: the error code of dict keys on an odd list
+set r [catch {dict keys {a b c}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-12: the error code of dict values on an odd list
+set r [catch {dict values {a b c}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-13: the error code of dict for on an odd list
+set r [catch {dict for {k v} {a b c} {}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-14: the error code of dict merge on an odd list
+set r [catch {dict merge {a b c} {}} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-15: the error code of dict remove on an odd list
+set r [catch {dict remove {a b c} a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-16: the error code of dict replace on an odd list
+set r [catch {dict replace {a b c} a 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-17: the error code of dict set on an odd list
+set r [catch {set d {a b c}; dict set d a 1} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-18: the error code of dict set through a value that is no dictionary
+set r [catch {set d {a 1}; dict set d a b c} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-19: the error code of dict unset on an odd list
+set r [catch {set d {a b c}; dict unset d a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-20: the error code of dict incr on an odd list
+set r [catch {set d {a b c}; dict incr d a} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-21: the error code of dict append on an odd list
+set r [catch {set d {a b c}; dict append d a x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}
+### dict-code-22: the error code of dict lappend on an odd list
+set r [catch {set d {a b c}; dict lappend d a x} m o]
+list $r [dict get $o -errorcode] $m
+>>> 1 {TCL VALUE DICTIONARY} {missing value to go with key}

@@ -1,0 +1,11 @@
+# The Tcl interpreter of DGX, and nothing else of it
+CONFIG_DGX_ENABLE_TCL=y
+
+# CYD: 4 MB flash, full speed, and a tick of 1 ms for the pauses of the scripts
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+
+# app_main runs the scripts: 8 KB of stack, as every example gives the task
+# that works with DGX
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

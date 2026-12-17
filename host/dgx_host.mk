@@ -39,6 +39,18 @@ DGX_HOST_SRCS := $(DGX_HOST_SRCS_SCREEN) $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_V
 DGX_HOST_SRCS_JPEG  := $(addprefix $(DGX_ROOT)/src/jpeg/, jpeg.c jpeg_tjpgd.c tjpgd.c)
 DGX_HOST_CFLAGS_JPEG := -fwrapv
 
+# The Tcl interpreter, include/dgx_tcl.h. Not in DGX_HOST_SRCS: add it where a program runs scripts, with
+# DGX_HOST_CPPFLAGS_TCL for the headers its sources share. The queue of include/dgx_tcl_freertos.h and the commands
+# gpio of include/dgx_tcl_gpio.h are left out: they are built only with ESP-IDF. examples/tcl_host shows a program
+# built so.
+DGX_HOST_SRCS_TCL     := $(filter-out %/freertos.c %/gpio.c,$(wildcard $(DGX_ROOT)/src/tcl/*.c))
+DGX_HOST_CPPFLAGS_TCL := -I$(DGX_ROOT)/src/tcl
+# The ring of the messages of dgx_tcl_method_post() from other threads, host/tcl/dgx_tcl_host_ring.h, with a lock of
+# pthreads, in place of that of include/dgx_tcl_freertos.h: added where a program's threads post to the scripts.
+DGX_HOST_SRCS_TCL_RING     := $(DGX_HOST_DIR)/tcl/dgx_tcl_host_ring.c
+DGX_HOST_CPPFLAGS_TCL_RING := -I$(DGX_HOST_DIR)/tcl
+DGX_HOST_LDLIBS_TCL_RING   := -lpthread
+
 DGX_HOST_CPPFLAGS := -I$(DGX_HOST_DIR)/stubs -I$(DGX_ROOT)/include -include $(DGX_HOST_DIR)/stubs/esp_log.h
 DGX_HOST_CFLAGS   := -std=gnu11
 DGX_HOST_LDLIBS   := -lm

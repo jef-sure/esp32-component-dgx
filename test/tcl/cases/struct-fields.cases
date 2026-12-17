@@ -1,0 +1,375 @@
+### field-read [dgx]: $p(x) reads a field
+struct point {x y}
+set p [point 3 4]
+list $p(x) $p(y)
+>>> 3 4
+### field-read-braced [dgx]: so does ${p(x)}, as Tcl reads an element of an array
+struct point {x y}
+set p [point 3 4]
+list ${p(x)} "${p(y)}!"
+>>> 3 4!
+### field-read-set [dgx]: and set with one word
+struct point {x y}
+set p [point 3 4]
+set p(y)
+>>> 4
+### field-read-expr [dgx]: in an expression
+struct point {x y}
+set p [point 3 4]
+expr {$p(x) * $p(y)}
+>>> 12
+### field-set [dgx]: set writes a field and gives its value
+struct point {x y}
+set p [point 3 4]
+list [set p(y) 10] $p
+>>> 10 {x 3 y 10}
+### field-text-again [dgx]: the text made before a field is written is made again after it
+struct point {x y}
+set p [point 3 4]
+set n [string length $p]
+set p(x) 100
+incr p(y)
+list $n $p [string length $p]
+>>> 7 {x 100 y 5} 9
+### field-set-struct-kept [dgx]: the variable still holds a structure after a field is written
+struct point {x y}
+set p [point 3 4]
+set p(x) 1
+set p(y) 2
+list $p $p(x) $p(y)
+>>> {x 1 y 2} 1 2
+### field-incr [dgx]: incr of a field
+struct point {x y}
+set p [point 3 4]
+list [incr p(x)] [incr p(y) 5] $p
+>>> 4 9 {x 4 y 9}
+### field-incr-empty [dgx]: a field left empty is no integer
+struct point {x y}
+set p [point]
+incr p(x)
+!!! expected integer but got ""
+### field-incr-overflow [dgx]: an integer of 32 bits
+struct point {x y}
+set p [point 2147483647]
+incr p(x)
+!!! integer overflow
+### field-append [dgx]: append to a field
+struct point {x y}
+set p [point 3 4]
+list [append p(x) a b] $p
+>>> 3ab {x 3ab y 4}
+### field-append-read [dgx]: append with no value reads the field
+struct point {x y}
+set p [point 3 4]
+append p(y)
+>>> 4
+### field-lappend [dgx]: lappend to a field
+struct point {x y}
+set p [point 3 4]
+list [lappend p(x) a {b c}] $p
+>>> {3 a {b c}} {x {3 a {b c}} y 4}
+### field-lappend-none [dgx]: lappend with no value
+struct point {x y}
+set p [point {a b} 4]
+lappend p(x)
+>>> a b
+### field-dict-set [dgx]: dict set on a field
+struct point {x y}
+set p [point 3 {}]
+dict set p(y) k v
+dict set p(y) a b c
+list $p [dict get $p(y) a b]
+>>> {x 3 y {k v a {b c}}} c
+### field-dict-others [dgx]: the other dict commands that write a variable, on a field
+struct point {x y}
+set p [point 3 {k 1}]
+dict incr p(y) n 2
+dict lappend p(y) l a b
+dict append p(y) s x y
+dict unset p(y) k
+set p
+>>> x 3 y {n 2 l {a b} s xy}
+### field-dict-error [dgx]: a field that is no dictionary keeps its value
+struct point {x y}
+set p [point 3 {a b c}]
+list [catch {dict set p(y) k v} m] $m $p
+>>> 1 {missing value to go with key} {x 3 y {a b c}}
+### field-exists [dgx]: info exists of a field
+struct point {x y}
+set p [point 3 4]
+list [info exists p(x)] [info exists p(y)] [info exists p(z)] [info exists q(x)]
+>>> 1 1 0 0
+### field-exists-empty [dgx]: a field left empty exists
+struct point {x y}
+set p [point]
+info exists p(y)
+>>> 1
+### field-unset [dgx]: a field is never removed
+struct point {x y}
+set p [point 3 4]
+unset p(x)
+!!! can't unset "p(x)": struct fields can't be unset
+### field-unset-nocomplain [dgx]: not even quietly
+struct point {x y}
+set p [point 3 4]
+unset -nocomplain p(x) p(z)
+set p
+>>> x 3 y 4
+### field-unset-missing [dgx]: unset of a field the structure does not have
+struct point {x y}
+set p [point 3 4]
+unset p(z)
+!!! can't unset "p(z)": no such field in struct
+### field-set-missing [dgx]: no field is added
+struct point {x y}
+set p [point 3 4]
+set p(z) 1
+!!! can't set "p(z)": no such field in struct
+### field-read-missing [dgx]: reading a field the structure does not have
+struct point {x y}
+set p [point 3 4]
+puts $p(z)
+!!! can't read "p(z)": no such field in struct
+### field-incr-missing [dgx]: incr of one
+struct point {x y}
+set p [point 3 4]
+incr p(z)
+!!! can't read "p(z)": no such field in struct
+### field-append-missing [dgx]: append to one
+struct point {x y}
+set p [point 3 4]
+append p(z) a
+!!! can't set "p(z)": no such field in struct
+### field-lappend-missing [dgx]: lappend to one
+struct point {x y}
+set p [point 3 4]
+lappend p(z) a
+!!! can't set "p(z)": no such field in struct
+### field-missing-kept [dgx]: the structure is as it was after such an error
+struct point {x y}
+set p [point 3 4]
+set q $p
+list [catch {set p(z) 1} m] $m $p [catch {incr p(x) a} m] $m $p
+>>> 1 {can't set "p(z)": no such field in struct} {x 3 y 4} 1 {expected integer but got "a"} {x 3 y 4}
+### field-missing-code [dgx]: the code of the error names the variable
+struct point {x y}
+set p [point 3 4]
+list [catch {set p(z)} m o] $m [dict get $o -errorcode]
+>>> 1 {can't read "p(z)": no such field in struct} {TCL LOOKUP VARNAME p}
+### field-case [dgx]: names of fields are told apart by case
+struct point {x y}
+set p [point 3 4]
+set p(X)
+!!! can't read "p(X)": no such field in struct
+### field-of-unset [dgx]: a field of a variable without a value
+set p(x) 1
+!!! can't set "p(x)": no such variable
+### field-of-dict: a variable that holds a dictionary has no fields, as in Tcl
+set d {x 1 y 2}
+list [catch {set d(x)} m] $m [catch {set d(x) 3} m] $m [info exists d(x)]
+>>> 1 {can't read "d(x)": variable isn't array} 1 {can't set "d(x)": variable isn't array} 0
+### field-of-dict-dollar: nor does $d(x) read one
+set d [dict create x 1]
+puts $d(x)
+!!! can't read "d(x)": variable isn't array
+### field-of-list: nor one that holds a list
+set l [list x 1]
+incr l(x)
+!!! can't read "l(x)": variable isn't array
+### field-name-subst [dgx]: a field named at run time
+struct point {x y}
+set p [point 3 4]
+set f y
+list $p($f) [set p($f) 9] $p
+>>> 4 9 {x 3 y 9}
+### field-name-built [dgx]: a field named by parts
+struct point {{xa 1} {xb 2}}
+set p [point]
+set k b
+set p(x$k)
+>>> 2
+### field-variable-name [dgx]: the name of a field as the name of a variable made at run time
+struct point {x y}
+set p [point 3 4]
+set n p(x)
+set $n 8
+list [set $n] [info exists $n] $p
+>>> 8 1 {x 8 y 4}
+### field-variable-name-proc [dgx]: in a procedure as well
+struct point {x y}
+proc f {} {
+    set p [point 3 4]
+    set n p(y)
+    incr $n
+    set p
+}
+f
+>>> x 3 y 5
+### field-copy-on-write [dgx]: a copy of a structure does not change with the original
+struct point {x y}
+set p [point 3 4]
+set q $p
+set p(x) 9
+list $q $p $q(x)
+>>> {x 3 y 4} {x 9 y 4} 3
+### field-copy-other-way [dgx]: nor the original with the copy
+struct point {x y}
+set p [point 3 4]
+set q $p
+incr q(y)
+list $p $q
+>>> {x 3 y 4} {x 3 y 5}
+### field-copy-in-list [dgx]: a structure in a list stays as it was
+struct point {x y}
+set p [point 3 4]
+set l [list $p $p]
+set p(x) 0
+lappend l $p
+>>> {x 3 y 4} {x 3 y 4} {x 0 y 4}
+### field-self [dgx]: a structure set into its own field is the value it had
+struct point {x y}
+set p [point 3 4]
+set p(x) $p
+set p(y) $p
+set p
+>>> x {x 3 y 4} y {x {x 3 y 4} y 4}
+### field-self-lappend [dgx]: lappend of a structure to its own field
+struct point {x y}
+set p [point 3 4]
+lappend p(y) $p
+>>> 4 {x 3 y 4}
+### field-self-append [dgx]: append of its text to its own field
+struct point {x y}
+set p [point 3 4]
+append p(x) $p
+>>> 3x 3 y 4
+### field-proc-argument [dgx]: a procedure changes its copy only
+struct point {x y}
+proc f {s} {
+    set s(x) 100
+    return $s
+}
+set p [point 3 4]
+set r [f $p]
+list $p $r $r(x)
+>>> {x 3 y 4} {x 100 y 4} 100
+### field-global [dgx]: fields of a global variable through global
+struct point {x y}
+set p [point 3 4]
+proc f {} {
+    global p
+    incr p(x)
+    set p(y) 7
+    info exists p(y)
+}
+list [f] $p
+>>> 1 {x 4 y 7}
+### field-global-colons [dgx]: and through ::
+struct point {x y}
+set p [point 3 4]
+proc f {} {
+    set ::p(x) 5
+    lappend ::p(y) a
+    list $::p(x) ${::p(y)} [info exists ::p(x)]
+}
+list [f] $p
+>>> {5 {4 a} 1} {x 5 y {4 a}}
+### field-global-level [dgx]: at the global level a field of a global variable
+struct point {x y}
+set p [point 3 4]
+set ::p(x) 1
+list $::p(x) $p(x)
+>>> 1 1
+### field-local-unset [dgx]: a local without a value has no fields
+struct point {x y}
+set p [point 3 4]
+proc f {} { set p(x) }
+f
+!!! can't read "p(x)": no such variable
+### field-foreach [dgx]: foreach reads a structure as a list and leaves it a structure
+struct point {x y}
+set p [point 3 4]
+set r {}
+foreach {k v} $p { lappend r $k=$v }
+list $r $p(x)
+>>> {x=3 y=4} 3
+### field-foreach-store [dgx]: foreach stores into fields
+struct point {x y}
+set p [point]
+foreach {p(x) p(y)} {1 2} {}
+set p
+>>> x 1 y 2
+### field-lassign [dgx]: lassign into fields
+struct point {x y}
+set p [point]
+lassign {5 6 7} p(x) p(y)
+set p
+>>> x 5 y 6
+### field-scan [dgx]: scan into a field
+struct point {x y}
+set p [point]
+scan "12 ab" "%d %s" p(x) p(y)
+set p
+>>> x 12 y ab
+### field-catch [dgx]: catch stores its result into a field
+struct point {x y}
+set p [point]
+catch {error boom} p(x)
+set p(x)
+>>> boom
+### field-list-read [dgx]: a field read as a list keeps its text
+struct point {x y}
+set p [point {a  b   c} 4]
+list [lindex $p(x) 1] [llength $p(x)] $p
+>>> b 3 {x {a  b   c} y 4}
+### field-list-shared [dgx]: so does a field of a structure two variables hold
+struct point {x y}
+set p [point {a  b} 4]
+set q $p
+foreach e $p(x) {}
+list [lindex $q(x) 0] $q $p
+>>> a {x {a  b} y 4} {x {a  b} y 4}
+### field-struct-in-field [dgx]: a field that holds a structure, read as a dictionary and as a list
+struct point {x y}
+set o [point [point 1 2] 3]
+list [dict get $o(x) y] [llength $o(x)] [dict get $o x x]
+>>> 2 4 1
+### field-lappend-whole [dgx]: lappend with no value leaves a structure a structure
+struct point {x y}
+set p [point 3 4]
+list [lappend p] $p(x)
+>>> {x 3 y 4} 3
+### field-lset-whole [dgx]: lset makes a list of it, as of a dictionary
+struct point {x y}
+set p [point 3 4]
+lset p 1 X
+list $p [catch {set p(x)} m] $m
+>>> {x X y 4} 1 {can't read "p(x)": variable isn't array}
+### field-whole-list [dgx]: the whole structure read as a list
+struct point {x y}
+set p [point 3 4]
+list [llength $p] [lindex $p 1] [lrange $p 2 end] [lsearch $p y]
+>>> 4 3 {y 4} 2
+### field-many [dgx]: a field written many times stays one value
+struct point {x y}
+set p [point 0 {}]
+for {set i 0} {$i < 100} {incr i} {
+    incr p(x)
+    lappend p(y) $i
+}
+list $p(x) [llength $p(y)] [lindex $p(y) end]
+>>> 100 100 99
+### struct-field-lset [dgx]: lset and dict set of a field change it, a structure another variable holds kept as it was
+struct pt {a b}
+set p [pt {1 2 3} {k v}]
+set q $p
+lset p(a) 1 x
+dict set p(b) k w
+list $p $q [catch {lset p(a) 9 y} m] $m $p
+>>> {a {1 x 3} b {k w}} {a {1 2 3} b {k v}} 1 {list index out of range} {a {1 x 3} b {k w}}
+### struct-lset-error [dgx]: an lset that fails leaves a structure a structure, at the top and inside a list
+struct pt {a b}
+set p [pt 1 2]
+set l [list [pt 3 4] x]
+list [catch {lset p 9 x} m] $m [catch {lset p foo x} m] $m $p(a) [catch {lset l 0 9 y} m] $m [set q [lindex $l 0]; set q(b)]
+>>> 1 {list index out of range} 1 {bad index "foo": must be integer?[+-]integer? or end?[+-]integer?} 1 1 {list index out of range} 4

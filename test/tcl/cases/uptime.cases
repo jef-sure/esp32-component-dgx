@@ -1,0 +1,67 @@
+### uptime-start [dgx]: uptime is a structure of the seconds and the microseconds of the second
+uptime
+>>> sec 0 us 0
+### uptime-fields [dgx]: its fields
+after 1500
+set t [uptime]
+list $t(sec) $t(us)
+>>> 1 500000
+### uptime-dict [dgx]: read as a dictionary
+after 3725
+dict get [uptime] sec
+>>> 3
+### uptime-since [dgx]: the milliseconds since a mark
+set t [uptime]
+after 2500
+uptime since $t
+>>> 2500
+### uptime-since-dict [dgx]: a mark is read as a dictionary
+after 20
+uptime since {sec 0 us 0}
+>>> 20
+### uptime-since-parts [dgx]: the microseconds of a mark count, cut to whole milliseconds
+after 10
+uptime since {us 1500 sec 0}
+>>> 8
+### uptime-since-future [dgx]: a mark ahead gives a number below 0
+uptime since {sec 10 us 0}
+>>> -10000
+### uptime-since-overflow [dgx]: an interval past 24.8 days does not fit
+uptime since {sec -3000000 us 0}
+!!! integer overflow
+### uptime-since-bad [dgx]: a mark that is no time
+uptime since foo
+!!! expected a time uptime gave but got "foo"
+### uptime-since-bad-code [dgx]: its code, that of a value of the wrong kind
+list [catch {uptime since {sec 1}} m o] $m [dict get $o -errorcode]
+>>> 1 {expected a time uptime gave but got "sec 1"} {TCL VALUE UPTIME}
+### uptime-since-missing [dgx]: a mark without a field
+uptime since {sec 1}
+!!! expected a time uptime gave but got "sec 1"
+### uptime-since-text [dgx]: a field that is no integer
+uptime since {sec 1 us x}
+!!! expected a time uptime gave but got "sec 1 us x"
+### uptime-prefix [dgx]: since by a beginning of it
+uptime s {sec 0 us 0}
+>>> 0
+### uptime-bad-option [dgx]: another word
+uptime foo
+!!! bad option "foo": must be since
+### uptime-bad-option-code [dgx]: its code, as Tcl gives a bad option
+list [catch {uptime foo} m o] $m [dict get $o -errorcode]
+>>> 1 {bad option "foo": must be since} {TCL LOOKUP INDEX option foo}
+### uptime-bad-option-empty [dgx]: the empty word too
+list [catch {uptime "" {sec 0 us 0}} m o] $m [dict get $o -errorcode]
+>>> 1 {bad option "": must be since} {TCL LOOKUP INDEX option {}}
+### uptime-args [dgx]: since takes a mark
+uptime since
+!!! wrong # args: should be "uptime ?since mark?"
+### uptime-too-many [dgx]: and no more
+uptime since a b
+!!c wrong # args: should be "uptime ?since mark?"
+### uptime-in-after [dgx]: the time of a script of after
+set t [uptime]
+after 40 {puts [uptime since $t]}
+>>> after#0
+---
+40

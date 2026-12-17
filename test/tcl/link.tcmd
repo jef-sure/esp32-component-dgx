@@ -1,0 +1,13 @@
+# The structure of a program that scripts see as the variable settings, and
+# a command that binds a variable of a script to the program, for
+# test_tcl_link.c; dgx_tclc -H makes link_tcl.h and link_tcl.c of this file.
+prefix tlink_
+include link_app.h
+
+struct settings settings_t {volume int8} {brightness uint8} {name string 16} {gain float} \
+    {on bool} {count uint32} {level int16} {span uint16} {total int32}
+
+# keeps a global variable, or a field of one, and watches it
+command bind {name var}
+# writes a variable, as a command in C writes one it is given
+command poke {name var} {value value}

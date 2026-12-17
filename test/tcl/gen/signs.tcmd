@@ -1,0 +1,5 @@
+# words of enums that give no name in C, and names of their own
+prefix sg_
+command calc {op enum + - * /} {a int} {b int}
+command led {color enum dark-red light.blue}
+command mode {m enum 1x on}

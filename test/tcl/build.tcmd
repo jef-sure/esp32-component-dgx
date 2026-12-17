@@ -1,0 +1,18 @@
+# A set of commands in C for a build that keeps only the commands its
+# scripts call: a light, added by dgx_tcl_init() through light_add() of
+# test_tcl_build.c. build.tcl calls three of them, and a callback names a
+# fourth; dgx_tclc -H makes the table of build_tcl.c with those four alone,
+# and the class bulb, whose object build_objects.tcl makes and calls.
+prefix light_
+include stdlib.h
+command light set {on bool}
+command light get
+command light blink {times int}
+command light off
+command light every {ms int} {handler callback}
+
+# a bulb of its watts, an object in C of the scripts, which free lets go; dim tells its watts divided by -by
+type bulb {int32_t *} free
+class bulb bulb
+constructor bulb {-watts int 60}
+instance bulb dim {-by int 1} {to any}

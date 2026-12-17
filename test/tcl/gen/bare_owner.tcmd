@@ -1,0 +1,4 @@
+# an owner with no parameters and no fields, and no commands
+prefix bown_
+include gen_owner.h
+owner gen_actor_t

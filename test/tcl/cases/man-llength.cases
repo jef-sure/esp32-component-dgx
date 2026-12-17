@@ -1,0 +1,219 @@
+### man-llength-1: llength manual page
+llength {}
+>>> 0
+### man-llength-2: llength manual page
+llength a
+>>> 1
+### man-llength-3: llength manual page
+llength {a b}
+>>> 2
+### man-llength-4: llength manual page
+llength {a b c}
+>>> 3
+### man-llength-5: llength manual page
+llength {a {b c} d}
+>>> 3
+### man-llength-6: llength manual page
+llength { a b }
+>>> 2
+### man-llength-7: llength manual page
+llength {a   b}
+>>> 2
+### man-llength-8: llength manual page
+llength "a\nb"
+>>> 2
+### man-llength-9: llength manual page
+llength "a\tb"
+>>> 2
+### man-llength-10: llength manual page
+llength {{}}
+>>> 1
+### man-llength-11: llength manual page
+llength {{} {}}
+>>> 2
+### man-llength-12: llength manual page
+llength {a {}}
+>>> 2
+### man-llength-13: llength manual page
+llength {{a b}}
+>>> 1
+### man-llength-14: llength manual page
+llength {a\ b}
+>>> 1
+### man-llength-15: llength manual page
+llength {a\ b c}
+>>> 2
+### man-llength-16: llength manual page
+llength {a\\ b}
+>>> 2
+### man-llength-17: llength manual page
+llength {"a b"}
+>>> 1
+### man-llength-18: llength manual page
+llength {"a b" c}
+>>> 2
+### man-llength-19: llength manual page
+llength {a "b c"}
+>>> 2
+### man-llength-20: llength manual page
+llength {a "b c" d}
+>>> 3
+### man-llength-21: llength manual page
+llength {a "b c"d}
+!!! list element in quotes followed by "d" instead of space
+### man-llength-22: llength manual page
+llength {"a b"c}
+!!! list element in quotes followed by "c" instead of space
+### man-llength-23: llength manual page
+llength {{a b}c}
+!!! list element in braces followed by "c" instead of space
+### man-llength-24: llength manual page
+llength {a {b}c}
+!!! list element in braces followed by "c" instead of space
+### man-llength-25: llength manual page
+llength {a{b}}
+>>> 1
+### man-llength-26: llength manual page
+llength {a{b c}}
+>>> 2
+### man-llength-27: llength manual page
+llength {a {b c}d}
+!!! list element in braces followed by "d" instead of space
+### man-llength-28: llength manual page
+llength {a "b}
+!!! unmatched open quote in list
+### man-llength-30: llength manual page
+llength {a {b c}} 
+>>> 2
+### man-llength-32: llength manual page
+llength {{a b} {c d} {e f}}
+>>> 3
+### man-llength-33: llength manual page
+llength {a;b}
+>>> 1
+### man-llength-34: llength manual page
+llength {a [b c]}
+>>> 3
+### man-llength-35: llength manual page
+llength {$a $b}
+>>> 2
+### man-llength-36: llength manual page
+llength {a\nb}
+>>> 1
+### man-llength-39: llength manual page
+llength "a\\\nb"
+>>> 1
+### man-llength-40: llength manual page
+llength 12
+>>> 1
+### man-llength-41: llength manual page
+llength 0x10
+>>> 1
+### man-llength-42: llength manual page
+llength 1.5
+>>> 1
+### man-llength-43: llength manual page
+llength -1
+>>> 1
+### man-llength-44: llength manual page
+llength {a \{ b}
+>>> 3
+### man-llength-45: llength manual page
+llength {a \} b}
+>>> 3
+### man-llength-46: llength manual page
+llength {a \" b}
+>>> 3
+### man-llength-47: llength manual page
+llength {a {b \} c}}
+>>> 2
+### man-llength-48: llength manual page
+llength {a {b \{ c}}
+>>> 2
+### man-llength-49: llength manual page
+llength {a {b {c} d}}
+>>> 2
+### man-llength-50: llength manual page
+llength {a {b {c d}}}
+>>> 2
+### man-llength-51: llength manual page
+llength {a {b {c d}} e}
+>>> 3
+### man-llength-52: llength manual page
+llength {é €}
+>>> 2
+### man-llength-53: llength manual page
+llength {é€}
+>>> 1
+### man-llength-54: llength manual page
+llength [list a b c]
+>>> 3
+### man-llength-55: llength manual page
+llength [list]
+>>> 0
+### man-llength-56: llength manual page
+llength [list {}]
+>>> 1
+### man-llength-57: llength manual page
+llength [list {a b}]
+>>> 1
+### man-llength-61: llength manual page
+llength {a "b}
+!!! unmatched open quote in list
+### man-llength-62: llength manual page
+llength {"a}
+!!! unmatched open quote in list
+### man-llength-64: llength manual page
+llength "{a"
+!!! unmatched open brace in list
+### man-llength-67: llength manual page
+llength {a {b} c}
+>>> 3
+### man-llength-68: llength manual page
+llength "\{"
+!!! unmatched open brace in list
+### man-llength-69: llength manual page
+llength {\{}
+>>> 1
+### man-llength-70: llength manual page
+llength {a \{}
+>>> 2
+### man-llength-71: llength manual page
+llength {{a b}\ c}
+!!! list element in braces followed by "\" instead of space
+### man-llength-72: llength manual page
+llength {\ }
+>>> 1
+### man-llength-73: llength manual page
+llength { \ }
+>>> 1
+### man-llength-74: llength manual page
+llength "\\ "
+>>> 1
+### man-llength-75: llength manual page
+llength {a\ }
+>>> 1
+### man-llength-76: llength manual page
+llength {\ a}
+>>> 1
+### man-llength-77: llength manual page
+llength "a\\"
+>>> 1
+### man-llength-78: llength manual page
+llength {a\\}
+>>> 1
+### man-llength-79: llength manual page
+llength {a\\ b}
+>>> 2
+### man-llength-82: llength manual page
+llength {{a\} }}
+>>> 1
+### man-llength-83: llength manual page
+llength {{a\\} b}
+>>> 2
+### man-llength-84: llength manual page
+llength {a\x41 b}
+>>> 2
+### man-llength-85: llength manual page
+llength {A b}
+>>> 2

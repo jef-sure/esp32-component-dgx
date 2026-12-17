@@ -1,0 +1,484 @@
+### man-format-1: format manual page
+format {%s|%5s|%-5s|} a b c
+>>> a|    b|c    |
+### man-format-2: format manual page
+format {%.2s} abcdef
+>>> ab
+### man-format-3: format manual page
+format {%5.2s|} abcdef
+>>>    ab|
+### man-format-4: format manual page
+format {%-8.3s|} abcdef
+>>> abc     |
+### man-format-5: format manual page
+format {%.0s} abc
+### man-format-6: format manual page
+format {%c%c%c} 72 105 33
+>>> Hi!
+### man-format-7: format manual page
+format {%c} 0x263A
+>>> ☺
+### man-format-8: format manual page
+format {%c} 233
+>>> é
+### man-format-9: format manual page
+format %s [format %c 65]
+>>> A
+### man-format-10: format manual page
+format {%+d % d %d} 5 5 5
+>>> +5  5 5
+### man-format-11: format manual page
+format {%+d % d} -5 -5
+>>> -5 -5
+### man-format-12: format manual page
+format {%05d} -42
+>>> -0042
+### man-format-13: format manual page
+format {%-5d|} 42
+>>> 42   |
+### man-format-14: format manual page
+format {%+05d} 42
+>>> +0042
+### man-format-15: format manual page
+format {% 05d} 42
+>>>  0042
+### man-format-16: format manual page
+format {%5d|%-5d|} 1 2
+>>>     1|2    |
+### man-format-17: format manual page
+format {%.3d} 5
+>>> 005
+### man-format-18: format manual page
+format {%.3d} -5
+>>> -005
+### man-format-19: format manual page
+format {%8.3d|} 5
+>>>      005|
+### man-format-20: format manual page
+format {%-8.3d|} -5
+>>> -005    |
+### man-format-21: format manual page
+format {%.0d} 0
+>>> 0
+### man-format-22: format manual page
+format {%x %X %o %b} 255 255 255 5
+>>> ff FF 377 101
+### man-format-23: format manual page
+format {%#x %#X %#o %#b} 255 255 8 5
+>>> 0xff 0XFF 010 0b101
+### man-format-24: format manual page
+format {%#x} 0
+>>> 0x0
+### man-format-25: format manual page
+format {%#o} 0
+>>> 0
+### man-format-26: format manual page
+format {%#b} 0
+>>> 0b0
+### man-format-27: format manual page
+format {%08x} 255
+>>> 000000ff
+### man-format-28: format manual page
+format {%-8x|} 255
+>>> ff      |
+### man-format-29: format manual page
+format {%8.4x|} 255
+>>>     00ff|
+### man-format-30: format manual page
+format {%#8x|} 255
+>>>     0xff|
+### man-format-31: format manual page
+format {%#08x} 255
+>>> 0x0000ff
+### man-format-32: format manual page
+format {%u} 42
+>>> 42
+### man-format-33: format manual page
+format {%ld %lld %hd} 5 6 7
+>>> 5 6 7
+### man-format-34: format manual page
+format {%i} 17
+>>> 17
+### man-format-35: format manual page
+format {%d} 3.0
+!!! expected integer but got "3.0"
+### man-format-36: format manual page
+format {%d} 0x1F
+>>> 31
+### man-format-37: format manual page
+format {%d} 0b11
+>>> 3
+### man-format-38: format manual page
+format {%d} 0o17
+>>> 15
+### man-format-39: format manual page
+format {%d} " 42 "
+>>> 42
+### man-format-40: format manual page
+format {%d} 1e2
+!!! expected integer but got "1e2"
+### man-format-41: format manual page
+format {%s} 1e2
+>>> 1e2
+### man-format-42: format manual page
+format {%f} 3
+>>> 3.000000
+### man-format-43: format manual page
+format {%f} 1.5
+>>> 1.500000
+### man-format-44: format manual page
+format {%.0f} 0.5
+>>> 0
+### man-format-45: format manual page
+format {%.0f} 1.5
+>>> 2
+### man-format-46: format manual page
+format {%.0f} 2.5
+>>> 2
+### man-format-47: format manual page
+format {%.1f} 0.25
+>>> 0.2
+### man-format-48: format manual page
+format {%.2f} 2.675
+>>> 2.67
+### man-format-49: format manual page
+format {%10.3f|} 3.14159
+>>>      3.142|
+### man-format-50: format manual page
+format {%-10.3f|} 3.14159
+>>> 3.142     |
+### man-format-51: format manual page
+format {%+.2f} 3.14159
+>>> +3.14
+### man-format-52: format manual page
+format {%010.3f} -3.14159
+>>> -00003.142
+### man-format-53: format manual page
+format {%#.0f} 3
+>>> 3.
+### man-format-54: format manual page
+format {%e} 12345.678
+>>> 1.234568e+04
+### man-format-55: format manual page
+format {%E} 12345.678
+>>> 1.234568E+04
+### man-format-56: format manual page
+format {%.2e} 0.000123
+>>> 1.23e-04
+### man-format-57: format manual page
+format {%e} 0
+>>> 0.000000e+00
+### man-format-58: format manual page
+format {%g} 100000
+>>> 100000
+### man-format-59: format manual page
+format {%g} 1000000
+>>> 1e+06
+### man-format-60: format manual page
+format {%g} 0.0001
+>>> 0.0001
+### man-format-61: format manual page
+format {%g} 0.00001
+>>> 1e-05
+### man-format-62: format manual page
+format {%G} 0.00001
+>>> 1E-05
+### man-format-63: format manual page
+format {%.3g} 3.14159
+>>> 3.14
+### man-format-64: format manual page
+format {%#g} 1
+>>> 1.00000
+### man-format-65: format manual page
+format {%g} 1.5
+>>> 1.5
+### man-format-66: format manual page
+format {%g} 100
+>>> 100
+### man-format-68: format manual page
+format {%a} 1
+!!! bad field specifier "a"
+### man-format-69: format manual page
+format {%f} Inf
+>>> inf
+### man-format-70: format manual page
+format {%f} -Inf
+>>> -inf
+### man-format-71: format manual page
+format {%e} Inf
+>>> inf
+### man-format-72: format manual page
+format {%g} Inf
+>>> inf
+### man-format-73: format manual page
+format {%d} Inf
+!!! expected integer but got "Inf"
+### man-format-74: format manual page
+format {%5s|%-5s|} é€
+!!! not enough arguments for all format specifiers
+### man-format-75: format manual page
+format {%3c|} 65
+>>>   A|
+### man-format-76: format manual page
+format {%-3c|} 65
+>>> A  |
+### man-format-77: format manual page
+format {%*d} 5 42
+>>>    42
+### man-format-78: format manual page
+format {%-*d|} 5 42
+>>> 42   |
+### man-format-79: format manual page
+format {%*d|} -5 42
+>>> 42   |
+### man-format-80: format manual page
+format {%.*f} 2 3.14159
+>>> 3.14
+### man-format-81: format manual page
+format {%*.*f} 8 2 3.14159
+>>>     3.14
+### man-format-84: format manual page
+format {%2$d %1$d} 1 2
+>>> 2 1
+### man-format-87: format manual page
+format {%%} 
+>>> %
+### man-format-88: format manual page
+format {%d%%} 50
+>>> 50%
+### man-format-89: format manual page
+format {%s} {}
+### man-format-90: format manual page
+format {%s%s} {} {}
+### man-format-91: format manual page
+format {%d items} 3
+>>> 3 items
+### man-format-92: format manual page
+format {x%sy} {a b}
+>>> xa by
+### man-format-93: format manual page
+format {%s} {a  b}
+>>> a  b
+### man-format-94: format manual page
+format {%s} "a\nb"
+>>> a
+>>> b
+### man-format-95: format manual page
+format {%5s|} ""
+>>>      |
+### man-format-96: format manual page
+format {%.1s} é€
+>>> é
+### man-format-98: format manual page
+string length [format %c 0]
+>>> 1
+### man-format-99: format manual page
+format {%d} -0
+>>> 0
+### man-format-100: format manual page
+format {%d} +5
+>>> 5
+### man-format-101: format manual page
+format {%x} 0
+>>> 0
+### man-format-102: format manual page
+format {%o} 8
+>>> 10
+### man-format-103: format manual page
+format {%b} 255
+>>> 11111111
+### man-format-104: format manual page
+format {%b} 0
+>>> 0
+### man-format-105: format manual page
+format {%X} 3054
+>>> BEE
+### man-format-106: format manual page
+format {%.0e} 12345
+>>> 1e+04
+### man-format-107: format manual page
+format {%.0e} 15
+>>> 2e+01
+### man-format-108: format manual page
+format {%#.0e} 15
+>>> 2.e+01
+### man-format-109: format manual page
+format {%#x} 255
+>>> 0xff
+### man-format-110: format manual page
+format {%#X} 255
+>>> 0XFF
+### man-format-111: format manual page
+format {% x} 255
+>>> ff
+### man-format-112: format manual page
+format {%+x} 255
+>>> ff
+### man-format-113: format manual page
+format {%+s} abc
+>>> abc
+### man-format-114: format manual page
+format {%5%|}
+!!! not enough arguments for all format specifiers
+### man-format-115: format manual page
+format {%d}
+!!! not enough arguments for all format specifiers
+### man-format-116: format manual page
+format {%d %d} 1
+!!! not enough arguments for all format specifiers
+### man-format-117: format manual page
+format {%d} 1 2
+>>> 1
+### man-format-118: format manual page
+format {%z} 1
+!!! bad field specifier "z"
+### man-format-119: format manual page
+format {%} 1
+!!! format string ended in middle of field specifier
+### man-format-120: format manual page
+format {abc%}
+!!! not enough arguments for all format specifiers
+### man-format-121: format manual page
+format {%d} abc
+!!! expected integer but got "abc"
+### man-format-122: format manual page
+format {%d} 1.5
+!!! expected integer but got "1.5"
+### man-format-123: format manual page
+format {%d} {}
+!!! expected integer but got ""
+### man-format-124: format manual page
+format {%f} abc
+!!! expected floating-point number but got "abc"
+### man-format-125: format manual page
+format {%f} {}
+!!! expected floating-point number but got ""
+### man-format-126: format manual page
+format {%c} abc
+!!! expected integer but got "abc"
+### man-format-127: format manual page
+format {%2$d} 1
+!!! "%n$" argument index out of range
+### man-format-131: format manual page
+format {%*d} 1
+!!! not enough arguments for all format specifiers
+### man-format-132: format manual page
+format {%*d} a 1
+!!! expected integer but got "a"
+### man-format-133: format manual page
+format {%.*d} a 1
+!!! expected integer but got "a"
+### man-format-135: format manual page
+format {%d} 1 2 3
+>>> 1
+### man-format-136: format manual page
+format {%s %s} a
+!!! not enough arguments for all format specifiers
+### man-format-137: format manual page
+format {%ld} 5
+>>> 5
+### man-format-138: format manual page
+format {%lld} 5
+>>> 5
+### man-format-139: format manual page
+format {%hd} 5
+>>> 5
+### man-format-140: format manual page
+format {%Ld} 5
+!!! bad field specifier "L"
+### man-format-141: format manual page
+format {%5.3d|} 7
+>>>   007|
+### man-format-142: format manual page
+format {%-+5d|} 7
+>>> +7   |
+### man-format-143: format manual page
+format {%+-5d|} 7
+>>> +7   |
+### man-format-144: format manual page
+format {%- 5d|} 7
+>>>  7   |
+### man-format-145: format manual page
+format {%#5x|} 7
+>>>   0x7|
+### man-format-146: format manual page
+format {%#.3x} 5
+>>> 0x005
+### man-format-148: format manual page
+format {%d} 2147483647
+>>> 2147483647
+### man-format-149: format manual page
+format {%d} -2147483648
+>>> -2147483648
+### man-format-150: format manual page
+format {%x} 2147483647
+>>> 7fffffff
+### man-format-151: format manual page
+format {%s} 0x10
+>>> 0x10
+### man-format-152: format manual page
+format {%s} 010
+>>> 010
+### man-format-153: format manual page
+format {%d} 0x10
+>>> 16
+### man-format-154: format manual page
+format {%s} +5
+>>> +5
+### man-format-155: format manual page
+format {%f} 1e10
+>>> 10000000000.000000
+### man-format-156: format manual page
+format {%.3f} 1e-10
+>>> 0.000
+### man-format-157: format manual page
+format {%f} -0.0
+>>> -0.000000
+### man-format-158: format manual page
+format {%g} -0.0
+>>> -0
+### man-format-159: format manual page
+format {%e} 1
+>>> 1.000000e+00
+### man-format-160: format manual page
+format {%.20s} abc
+>>> abc
+### man-format-161: format manual page
+format {%20s|} abc
+>>>                  abc|
+### man-format-162: format manual page
+format {%.3s} "ab"
+>>> ab
+### man-format-163: format manual page
+format {%c%s} 97 bc
+>>> abc
+### man-format-164: format manual page
+format {%s} [list a b {c d}]
+>>> a b {c d}
+### man-format-165: format manual page
+format [list %s %s] a b
+>>> a b
+### man-format-166: format manual page
+set f %s-%s; format $f 1 2
+>>> 1-2
+### man-format-167: format manual page
+set n 5; format {%0*d} $n 42
+>>> 00042
+### man-format-168: format manual page
+format {%0*d} 5 42
+>>> 00042
+### man-format-169: format manual page
+format {%s} é
+>>> é
+### man-format-170: format manual page
+format {%c} 0xe9
+>>> é
+### man-format-171: format manual page
+format {%.2s|} ééé
+>>> éé|
+### man-format-172: format manual page
+format {%4s|} éé
+>>>   éé|
+### man-format-173: format manual page
+format {%-4s|} éé
+>>> éé  |

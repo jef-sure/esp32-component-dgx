@@ -1,0 +1,834 @@
+### man-catch-3: catch manual page
+catch {set x 1} r; set r
+>>> 1
+### man-catch-5: catch manual page
+catch {error boom} r
+>>> 1
+### man-catch-6: catch manual page
+catch {error boom} r; set r
+>>> boom
+### man-catch-7: catch manual page
+catch {error {a b}} r; set r
+>>> a b
+### man-catch-8: catch manual page
+catch {error "a\nb"} r; set r
+>>> a
+>>> b
+### man-catch-9: catch manual page
+catch {error {}} r; string length $r
+>>> 0
+### man-catch-10: catch manual page
+catch {error é} r; set r
+>>> é
+### man-catch-11: catch manual page
+catch {error boom info} r; set r
+>>> boom
+### man-catch-12: catch manual page
+catch {error boom info code} r; set r
+>>> boom
+### man-catch-13: catch manual page
+catch {return a} r; set r
+>>> a
+### man-catch-14: catch manual page
+catch {return a}
+>>> 2
+### man-catch-15: catch manual page
+catch {return -code ok a} r; set r
+>>> a
+### man-catch-16: catch manual page
+catch {return -code ok a}
+>>> 2
+### man-catch-17: catch manual page
+catch {return -code error a} r; set r
+>>> a
+### man-catch-18: catch manual page
+catch {return -code error a}
+>>> 2
+### man-catch-19: catch manual page
+catch {return -code return a} r; set r
+>>> a
+### man-catch-20: catch manual page
+catch {return -code return a}
+>>> 2
+### man-catch-21: catch manual page
+catch {return -code break} r; set r
+### man-catch-22: catch manual page
+catch {return -code break}
+>>> 2
+### man-catch-23: catch manual page
+catch {return -code continue} r; set r
+### man-catch-24: catch manual page
+catch {return -code continue}
+>>> 2
+### man-catch-25: catch manual page
+catch {return -code 0 a} r; set r
+>>> a
+### man-catch-26: catch manual page
+catch {return -code 1 a}
+>>> 2
+### man-catch-27: catch manual page
+catch {return -code 2 a}
+>>> 2
+### man-catch-28: catch manual page
+catch {return -code 3 a}
+>>> 2
+### man-catch-29: catch manual page
+catch {return -code 4 a}
+>>> 2
+### man-catch-30: catch manual page
+catch {return -code 5 a}
+>>> 2
+### man-catch-31: catch manual page
+catch {return -code 5 a} r; set r
+>>> a
+### man-catch-32: catch manual page
+catch {return -code 6 a}
+>>> 2
+### man-catch-33: catch manual page
+catch {return -code 100 a}
+>>> 2
+### man-catch-34: catch manual page
+catch {return -code 100 a} r; set r
+>>> a
+### man-catch-35: catch manual page
+catch {return -code -1 a}
+>>> 2
+### man-catch-36: catch manual page
+catch {return -code x a}
+>>> 1
+### man-catch-37: catch manual page
+catch {return -code x a} r; set r
+>>> bad completion code "x": must be ok, error, return, break, continue, or an integer
+### man-catch-38: catch manual page
+catch {break}
+>>> 3
+### man-catch-39: catch manual page
+catch {break} r; set r
+### man-catch-40: catch manual page
+catch {continue}
+>>> 4
+### man-catch-41: catch manual page
+catch {continue} r; set r
+### man-catch-42: catch manual page
+catch {break; set x 1}
+>>> 3
+### man-catch-43: catch manual page
+catch {continue; set x 1}
+>>> 4
+### man-catch-46: catch manual page
+catch {set x 1; error boom}
+>>> 1
+### man-catch-47: catch manual page
+catch {set x 1; error boom} r; set r
+>>> boom
+### man-catch-49: catch manual page
+catch {error boom; set x 1} r; info exists x
+>>> 0
+### man-catch-50: catch manual page
+catch {error boom; set x 1} r
+>>> 1
+### man-catch-53: catch manual page
+catch {expr {1/0}} r; set r
+>>> divide by zero
+### man-catch-54: catch manual page
+catch {expr {1/0}}
+>>> 1
+### man-catch-55: catch manual page
+catch {expr {1%0}} r; set r
+>>> divide by zero
+### man-catch-56: catch manual page
+catch {expr {1.0/0}} r; set r
+>>> Inf
+### man-catch-57: catch manual page
+catch {expr {"a" + 1}} r; set r
+>>> can't use non-numeric string as operand of "+"
+### man-catch-58: catch manual page
+catch {expr {"a" + 1}}
+>>> 1
+### man-catch-59: catch manual page
+catch {expr {1 + "a"}} r; set r
+>>> can't use non-numeric string as operand of "+"
+### man-catch-60: catch manual page
+catch {expr {-"a"}} r; set r
+>>> can't use non-numeric string as operand of "-"
+### man-catch-61: catch manual page
+catch {expr {~1.5}} r; set r
+>>> can't use floating-point value as operand of "~"
+### man-catch-62: catch manual page
+catch {expr {1.5 << 1}} r; set r
+>>> can't use floating-point value as operand of "<<"
+### man-catch-63: catch manual page
+catch {expr {1.5 & 1}} r; set r
+>>> can't use floating-point value as operand of "&"
+### man-catch-64: catch manual page
+catch {expr {"a" << 1}} r; set r
+>>> can't use non-numeric string as operand of "<<"
+### man-catch-65: catch manual page
+catch {expr {1 << "a"}} r; set r
+>>> can't use non-numeric string as operand of "<<"
+### man-catch-70: catch manual page
+catch {expr {$undefined}} r; set r
+>>> can't read "undefined": no such variable
+### man-catch-71: catch manual page
+catch {expr {$undefined + 1}} r; set r
+>>> can't read "undefined": no such variable
+### man-catch-72: catch manual page
+catch {set undefined} r; set r
+>>> can't read "undefined": no such variable
+### man-catch-73: catch manual page
+catch {incr undefined} r; set r
+>>> 1
+### man-catch-75: catch manual page
+catch {append undefined a} r; set r
+>>> a
+### man-catch-76: catch manual page
+catch {lappend undefined a} r; set r
+>>> a
+### man-catch-77: catch manual page
+catch {unset undefined} r; set r
+>>> can't unset "undefined": no such variable
+### man-catch-78: catch manual page
+catch {unset undefined}
+>>> 1
+### man-catch-79: catch manual page
+catch {unset -nocomplain undefined} r; set r
+### man-catch-81: catch manual page
+catch {unset -nocomplain} r; set r
+### man-catch-82: catch manual page
+catch {unset -nocomplain undefined x} r; set r
+### man-catch-84: catch manual page
+catch {lindex a b c d} r; set r
+>>> bad index "b": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-85: catch manual page
+catch {lindex {a b} x} r; set r
+>>> bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-88: catch manual page
+catch {lrange {a b} x 1} r; set r
+>>> bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-89: catch manual page
+catch {lrange {a b} 1 x} r; set r
+>>> bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-97: catch manual page
+catch {lsearch -bogus {a b} a} r; set r
+>>> bad option "-bogus": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-catch-98: catch manual page
+catch {lsort -bogus {a b}} r; set r
+>>> bad option "-bogus": must be -ascii, -command, -decreasing, -dictionary, -increasing, -index, -indices, -integer, -nocase, -real, -stride, or -unique
+### man-catch-102: catch manual page
+catch {lrepeat -1 a} r; set r
+>>> bad count "-1": must be integer >= 0
+### man-catch-103: catch manual page
+catch {lrepeat x a} r; set r
+>>> expected integer but got "x"
+### man-catch-109: catch manual page
+catch {concat} r; set r
+### man-catch-111: catch manual page
+catch {string bogus} r; set r
+>>> unknown or ambiguous subcommand "bogus": must be bytelength, cat, compare, equal, first, index, is, last, length, map, match, range, repeat, replace, reverse, tolower, totitle, toupper, trim, trimleft, trimright, wordend, or wordstart
+### man-catch-112: catch manual page
+catch {string length} r; set r
+>>> wrong # args: should be "string length string"
+### man-catch-113: catch manual page
+catch {string length a b} r; set r
+>>> wrong # args: should be "string length string"
+### man-catch-114: catch manual page
+catch {string index a} r; set r
+>>> wrong # args: should be "string index string charIndex"
+### man-catch-115: catch manual page
+catch {string index a b} r; set r
+>>> bad index "b": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-116: catch manual page
+catch {string range a} r; set r
+>>> wrong # args: should be "string range string first last"
+### man-catch-117: catch manual page
+catch {string range a 1} r; set r
+>>> wrong # args: should be "string range string first last"
+### man-catch-118: catch manual page
+catch {string range a x 1} r; set r
+>>> bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-catch-119: catch manual page
+catch {string repeat a} r; set r
+>>> wrong # args: should be "string repeat string count"
+### man-catch-120: catch manual page
+catch {string repeat a x} r; set r
+>>> expected integer but got "x"
+### man-catch-121: catch manual page
+catch {string repeat a -1} r; set r
+### man-catch-122: catch manual page
+catch {string map a} r; set r
+>>> wrong # args: should be "string map ?-nocase? charMap string"
+### man-catch-123: catch manual page
+catch {string map {a} b} r; set r
+>>> char map list unbalanced
+### man-catch-124: catch manual page
+catch {string match a} r; set r
+>>> wrong # args: should be "string match ?-nocase? pattern string"
+### man-catch-125: catch manual page
+catch {string compare a} r; set r
+>>> wrong # args: should be "string compare ?-nocase? ?-length int? string1 string2"
+### man-catch-126: catch manual page
+catch {string equal a} r; set r
+>>> wrong # args: should be "string equal ?-nocase? ?-length int? string1 string2"
+### man-catch-127: catch manual page
+catch {string first a} r; set r
+>>> wrong # args: should be "string first needleString haystackString ?startIndex?"
+### man-catch-128: catch manual page
+catch {string last a} r; set r
+>>> wrong # args: should be "string last needleString haystackString ?startIndex?"
+### man-catch-129: catch manual page
+catch {string trim} r; set r
+>>> wrong # args: should be "string trim string ?chars?"
+### man-catch-130: catch manual page
+catch {string tolower} r; set r
+>>> wrong # args: should be "string tolower string ?first? ?last?"
+### man-catch-131: catch manual page
+catch {string toupper} r; set r
+>>> wrong # args: should be "string toupper string ?first? ?last?"
+### man-catch-132: catch manual page
+catch {string totitle} r; set r
+>>> wrong # args: should be "string totitle string ?first? ?last?"
+### man-catch-133: catch manual page
+catch {string reverse} r; set r
+>>> wrong # args: should be "string reverse string"
+### man-catch-134: catch manual page
+catch {string replace a} r; set r
+>>> wrong # args: should be "string replace string first last ?string?"
+### man-catch-135: catch manual page
+catch {string is} r; set r
+>>> wrong # args: should be "string is class ?-strict? ?-failindex var? str"
+### man-catch-136: catch manual page
+catch {string is bogus a} r; set r
+>>> bad class "bogus": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit
+### man-catch-137: catch manual page
+catch {string is integer} r; set r
+>>> wrong # args: should be "string is class ?-strict? ?-failindex var? str"
+### man-catch-138: catch manual page
+catch {string is integer -bogus a} r; set r
+>>> bad option "-bogus": must be -strict or -failindex
+### man-catch-140: catch manual page
+catch {format %d} r; set r
+>>> not enough arguments for all format specifiers
+### man-catch-141: catch manual page
+catch {format %d a} r; set r
+>>> expected integer but got "a"
+### man-catch-142: catch manual page
+catch {format %z 1} r; set r
+>>> bad field specifier "z"
+### man-catch-145: catch manual page
+catch {scan a %d x y} r; set r
+>>> variable is not assigned by any conversion specifiers
+### man-catch-147: catch manual page
+catch {dict bogus} r; set r
+>>> unknown or ambiguous subcommand "bogus": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, unset, update, values, or with
+### man-catch-148: catch manual page
+catch {dict get} r; set r
+>>> wrong # args: should be "dict get dictionary ?key ...?"
+### man-catch-149: catch manual page
+catch {dict get {a 1} b} r; set r
+>>> key "b" not known in dictionary
+### man-catch-150: catch manual page
+catch {dict get {a 1 b} a} r; set r
+>>> missing value to go with key
+### man-catch-151: catch manual page
+catch {dict create a} r; set r
+>>> wrong # args: should be "dict create ?key value ...?"
+### man-catch-152: catch manual page
+catch {dict set} r; set r
+>>> wrong # args: should be "dict set dictVarName key ?key ...? value"
+### man-catch-153: catch manual page
+catch {dict set d} r; set r
+>>> wrong # args: should be "dict set dictVarName key ?key ...? value"
+### man-catch-154: catch manual page
+catch {dict set d a} r; set r
+>>> wrong # args: should be "dict set dictVarName key ?key ...? value"
+### man-catch-155: catch manual page
+catch {dict unset} r; set r
+>>> wrong # args: should be "dict unset dictVarName key ?key ...?"
+### man-catch-156: catch manual page
+catch {dict exists} r; set r
+>>> wrong # args: should be "dict exists dictionary key ?key ...?"
+### man-catch-157: catch manual page
+catch {dict keys} r; set r
+>>> wrong # args: should be "dict keys dictionary ?pattern?"
+### man-catch-158: catch manual page
+catch {dict values} r; set r
+>>> wrong # args: should be "dict values dictionary ?pattern?"
+### man-catch-159: catch manual page
+catch {dict size} r; set r
+>>> wrong # args: should be "dict size dictionary"
+### man-catch-161: catch manual page
+catch {dict merge a} r; set r
+>>> missing value to go with key
+### man-catch-162: catch manual page
+catch {dict replace {a 1} a} r; set r
+>>> wrong # args: should be "dict replace dictionary ?key value ...?"
+### man-catch-163: catch manual page
+catch {dict remove} r; set r
+>>> wrong # args: should be "dict remove dictionary ?key ...?"
+### man-catch-164: catch manual page
+catch {dict incr} r; set r
+>>> wrong # args: should be "dict incr dictVarName key ?increment?"
+### man-catch-165: catch manual page
+catch {dict append} r; set r
+>>> wrong # args: should be "dict append dictVarName key ?value ...?"
+### man-catch-166: catch manual page
+catch {dict lappend} r; set r
+>>> wrong # args: should be "dict lappend dictVarName key ?value ...?"
+### man-catch-171: catch manual page
+catch {incr x y} r; set r
+>>> expected integer but got "y"
+### man-catch-172: catch manual page
+catch {set x a; incr x} r; set r
+>>> expected integer but got "a"
+### man-catch-173: catch manual page
+catch {set x 1.5; incr x} r; set r
+>>> expected integer but got "1.5"
+### man-catch-174: catch manual page
+catch {set x 1; incr x 1.5} r; set r
+>>> expected integer but got "1.5"
+### man-catch-175: catch manual page
+catch {set x 1; incr x a} r; set r
+>>> expected integer but got "a"
+### man-catch-177: catch manual page
+catch {unset} r
+>>> 0
+### man-catch-178: catch manual page
+catch {global} r; set r
+### man-catch-179: catch manual page
+catch {global x y} r; set r
+### man-catch-184: catch manual page
+catch {proc a {b c d} {}} r; set r
+### man-catch-187: catch manual page
+catch {proc a {b b} {}} r; set r
+### man-catch-188: catch manual page
+catch {proc {} {} {}} r; set r
+### man-catch-189: catch manual page
+catch {return a b} r; set r
+### man-catch-190: catch manual page
+catch {return -code} r; set r
+>>> -code
+### man-catch-191: catch manual page
+catch {return -bogus a} r; set r
+### man-catch-192: catch manual page
+catch {return -level 0 a} r; set r
+>>> a
+### man-catch-193: catch manual page
+catch {return -level 1 a} r; set r
+>>> a
+### man-catch-194: catch manual page
+catch {return -level 2 a} r; set r
+>>> a
+### man-catch-195: catch manual page
+catch {return -level x a} r; set r
+>>> bad -level value: expected non-negative integer but got "x"
+### man-catch-196: catch manual page
+catch {return -level -1 a} r; set r
+>>> bad -level value: expected non-negative integer but got "-1"
+### man-catch-210: catch manual page
+catch {puts -bogus a} r; set r
+>>> can not find channel named "-bogus"
+### man-catch-211: catch manual page
+catch {puts bogus a} r; set r
+>>> can not find channel named "bogus"
+### man-catch-212: catch manual page
+catch {puts -nonewline} r; set r
+---
+-nonewline
+### man-catch-224: catch manual page
+catch {$x} r; set r
+>>> can't read "x": no such variable
+### man-catch-226: catch manual page
+catch {set x 1} r; list $r
+>>> 1
+### man-catch-227: catch manual page
+catch {set x {a b}} r; list $r
+>>> {a b}
+### man-catch-229: catch manual page
+catch {set x "a b"} r; set r
+>>> a b
+### man-catch-230: catch manual page
+catch {set x {}} r; list $r
+>>> {}
+### man-catch-233: catch manual page
+catch {list} r; string length $r
+>>> 0
+### man-catch-235: catch manual page
+catch {list a} r; set r
+>>> a
+### man-catch-236: catch manual page
+catch {list a b} r; set r
+>>> a b
+### man-catch-237: catch manual page
+catch {list {a b}} r; set r
+>>> {a b}
+### man-catch-238: catch manual page
+catch {lindex {a b} 5} r; string length $r
+>>> 0
+### man-catch-239: catch manual page
+catch {lindex {a b} 5} r
+>>> 0
+### man-catch-240: catch manual page
+catch {lindex {a b} 1} r; set r
+>>> b
+### man-catch-251: catch manual page
+catch {catch {error x} r2; set r2} r; list $r
+>>> x
+### man-catch-252: catch manual page
+catch {catch {error x} r2; set r2} r; set r
+>>> x
+### man-catch-253: catch manual page
+catch {if {1} {error x}} r; set r
+>>> x
+### man-catch-254: catch manual page
+catch {if {0} {error x} else {error y}} r; set r
+>>> y
+### man-catch-255: catch manual page
+catch {if {0} {error x} elseif {1} {error z} else {error y}} r; set r
+>>> z
+### man-catch-256: catch manual page
+catch {while {1} {error x}} r; set r
+>>> x
+### man-catch-257: catch manual page
+catch {for {} {1} {} {error x}} r; set r
+>>> x
+### man-catch-258: catch manual page
+catch {foreach a {1} {error x}} r; set r
+>>> x
+### man-catch-259: catch manual page
+catch {foreach a {1} {error "x $a"}} r; set r
+>>> x 1
+### man-catch-260: catch manual page
+catch {proc p {} {error x}; p} r; set r
+>>> x
+### man-catch-261: catch manual page
+catch {proc p {} {error x}; p} r
+>>> 1
+### man-catch-262: catch manual page
+catch {proc p {} {return x}; p} r; set r
+>>> x
+### man-catch-264: catch manual page
+catch {proc p {} {return -code error x}; p} r; set r
+>>> x
+### man-catch-265: catch manual page
+catch {proc p {} {return -code error x}; p} r
+>>> 1
+### man-catch-266: catch manual page
+catch {proc p {} {return -code break}; p} r; set r
+### man-catch-268: catch manual page
+catch {proc p {} {return -code continue}; p} r; set r
+### man-catch-269: catch manual page
+catch {proc p {} {break}; p} r; set r
+>>> invoked "break" outside of a loop
+### man-catch-270: catch manual page
+catch {proc p {} {continue}; p} r; set r
+>>> invoked "continue" outside of a loop
+### man-catch-271: catch manual page
+catch {proc p {} {break}; p} r
+>>> 1
+### man-catch-272: catch manual page
+catch {proc p {} {continue}; p} r
+>>> 1
+### man-catch-273: catch manual page
+catch {proc p {a} {}; p} r; set r
+>>> wrong # args: should be "p a"
+### man-catch-274: catch manual page
+catch {proc p {a} {}; p 1 2} r; set r
+>>> wrong # args: should be "p a"
+### man-catch-275: catch manual page
+catch {proc p {a b} {}; p 1} r; set r
+>>> wrong # args: should be "p a b"
+### man-catch-276: catch manual page
+catch {proc p {a {b 2}} {}; p} r; set r
+>>> wrong # args: should be "p a ?b?"
+### man-catch-277: catch manual page
+catch {proc p {a {b 2}} {}; p 1 2 3} r; set r
+>>> wrong # args: should be "p a ?b?"
+### man-catch-278: catch manual page
+catch {proc p {a args} {}; p} r; set r
+>>> wrong # args: should be "p a ?arg ...?"
+### man-catch-279: catch manual page
+catch {proc p args {}; p 1 2 3} r; set r
+### man-catch-280: catch manual page
+catch {proc p {} {}; p 1} r; set r
+>>> wrong # args: should be "p"
+### man-catch-281: catch manual page
+catch {proc p {} {}; p} r; set r
+### man-catch-284: catch manual page
+catch {proc p {} {}; p; set x 1} r; set r
+>>> 1
+### man-catch-285: catch manual page
+catch {proc p {a} {return $a}; p é} r; set r
+>>> é
+### man-catch-288: catch manual page
+set code [catch {error x}]; set code
+>>> 1
+### man-catch-290: catch manual page
+set code [catch {return a}]; set code
+>>> 2
+### man-catch-291: catch manual page
+set code [catch {break}]; set code
+>>> 3
+### man-catch-292: catch manual page
+set code [catch {continue}]; set code
+>>> 4
+### man-catch-293: catch manual page
+set code [catch {return -code error}]; set code
+>>> 2
+### man-catch-294: catch manual page
+set code [catch {return -code break}]; set code
+>>> 2
+### man-catch-295: catch manual page
+set code [catch {return -code continue}]; set code
+>>> 2
+### man-catch-296: catch manual page
+set code [catch {return -code ok}]; set code
+>>> 2
+### man-catch-297: catch manual page
+set code [catch {return -code 7}]; set code
+>>> 2
+### man-catch-298: catch manual page
+set code [catch {expr {1/0}}]; set code
+>>> 1
+### man-catch-300: catch manual page
+set code [catch {error x} r]; list $code $r
+>>> 1 x
+### man-catch-301: catch manual page
+set code [catch {set x 1} r]; list $code $r
+>>> 0 1
+### man-catch-302: catch manual page
+set code [catch {return a} r]; list $code $r
+>>> 2 a
+### man-catch-303: catch manual page
+set code [catch {break} r]; list $code $r
+>>> 3 {}
+### man-catch-304: catch manual page
+set code [catch {continue} r]; list $code $r
+>>> 4 {}
+### man-catch-305: catch manual page
+set code [catch {return -code error a} r]; list $code $r
+>>> 2 a
+### man-catch-306: catch manual page
+set code [catch {return -code break} r]; list $code $r
+>>> 2 {}
+### man-catch-307: catch manual page
+set code [catch {return -code continue} r]; list $code $r
+>>> 2 {}
+### man-catch-308: catch manual page
+set code [catch {return -code ok a} r]; list $code $r
+>>> 2 a
+### man-catch-309: catch manual page
+set code [catch {return -code 7 a} r]; list $code $r
+>>> 2 a
+### man-catch-310: catch manual page
+set code [catch {expr {1/0}} r]; list $code $r
+>>> 1 {divide by zero}
+### man-catch-312: catch manual page
+if {[catch {error x} r]} {set r "caught $r"}; set r
+>>> caught x
+### man-catch-313: catch manual page
+if {[catch {set x 1} r]} {set r "caught $r"}; set r
+>>> 1
+### man-catch-314: catch manual page
+if {![catch {set x 1} r]} {set r "ok $r"}; set r
+>>> ok 1
+### man-catch-315: catch manual page
+if {[catch {error x} r]} {puts "caught $r"} else {puts "ok $r"}
+---
+caught x
+### man-catch-316: catch manual page
+if {[catch {set x 1} r]} {puts "caught $r"} else {puts "ok $r"}
+---
+ok 1
+### man-catch-317: catch manual page
+if {[catch {expr {1/0}} r]} {puts "caught $r"}
+---
+caught divide by zero
+### man-catch-318: catch manual page
+if {[catch {expr {1/0}} r]} {puts "caught $r"} else {puts "ok"}
+---
+caught divide by zero
+### man-catch-320: catch manual page
+if {[catch {error x} r] == 1} {puts "error $r"}
+---
+error x
+### man-catch-322: catch manual page
+if {[catch {break} r] == 3} {puts "break"}
+---
+break
+### man-catch-323: catch manual page
+if {[catch {continue} r] == 4} {puts "continue"}
+---
+continue
+### man-catch-324: catch manual page
+if {[catch {return a} r] == 2} {puts "return $r"}
+---
+return a
+### man-catch-328: catch manual page
+set r [catch {error x} m]; set m
+>>> x
+### man-catch-329: catch manual page
+set r [catch {error x} m]; set r
+>>> 1
+### man-catch-330: catch manual page
+set r [catch {error x}]; set r
+>>> 1
+### man-catch-331: catch manual page
+set m old; catch {set x 1} m; set m
+>>> 1
+### man-catch-332: catch manual page
+set m old; catch {error x} m; set m
+>>> x
+### man-catch-333: catch manual page
+set m old; catch {error x}; set m
+>>> old
+### man-catch-334: catch manual page
+set m old; catch {set x 1}; set m
+>>> old
+### man-catch-335: catch manual page
+unset -nocomplain m; catch {error x} m; set m
+>>> x
+### man-catch-336: catch manual page
+unset -nocomplain m; catch {error x}; info exists m
+>>> 0
+### man-catch-337: catch manual page
+unset -nocomplain m; catch {set x 1} m; info exists m
+>>> 1
+### man-catch-338: catch manual page
+catch {set x 1} {m}; set m
+>>> 1
+### man-catch-339: catch manual page
+catch {set x 1} "m"; set m
+>>> 1
+### man-catch-346: catch manual page
+catch {set x 1} 1; set 1
+>>> 1
+### man-catch-347: catch manual page
+catch {set x 1} é; set é
+>>> 1
+### man-catch-348: catch manual page
+catch {set x 1} a.b; set a.b
+>>> 1
+### man-catch-349: catch manual page
+catch {set x 1} {a b}; set {a b}
+>>> 1
+### man-catch-350: catch manual page
+catch {}
+>>> 0
+### man-catch-351: catch manual page
+catch {} r
+>>> 0
+### man-catch-352: catch manual page
+catch {} r; string length $r
+>>> 0
+### man-catch-353: catch manual page
+catch { }
+>>> 0
+### man-catch-354: catch manual page
+catch {;}
+>>> 0
+### man-catch-355: catch manual page
+catch {#}
+>>> 0
+### man-catch-356: catch manual page
+catch {# comment}
+>>> 0
+### man-catch-361: catch manual page
+set x 1
+>>> 1
+### man-catch-364: catch manual page
+error x
+!!! x
+### man-catch-367: catch manual page
+error x
+!!! x
+### man-catch-369: catch manual page
+catch {error x} r ; set r
+>>> x
+### man-catch-370: catch manual page
+catch {error x} r; set r ; set r
+>>> x
+### man-catch-371: catch manual page
+catch {error x} r; puts $r
+---
+x
+### man-catch-372: catch manual page
+catch {error x} r; puts "r=$r"
+---
+r=x
+### man-catch-373: catch manual page
+catch {error x} r; puts "r=${r}"
+---
+r=x
+### man-catch-374: catch manual page
+catch {error x} r; puts [string length $r]
+---
+1
+### man-catch-375: catch manual page
+catch {error x} r; puts [string toupper $r]
+---
+X
+### man-catch-376: catch manual page
+catch {error "x y z"} r; puts $r
+---
+x y z
+### man-catch-377: catch manual page
+catch {error "x y z"} r; puts [llength $r]
+---
+3
+### man-catch-378: catch manual page
+catch {error "x\ty"} r; puts $r
+---
+x	y
+### man-catch-379: catch manual page
+catch {error "x\ny"} r; puts $r
+---
+x
+y
+### man-catch-380: catch manual page
+catch {error "x\ny"} r; puts [string length $r]
+---
+3
+### man-catch-381: catch manual page
+catch {error {x\ny}} r; puts $r
+---
+x\ny
+### man-catch-382: catch manual page
+catch {error {x\ny}} r; puts [string length $r]
+---
+4
+### man-catch-383: catch manual page
+catch {error {$x}} r; puts $r
+---
+$x
+### man-catch-384: catch manual page
+catch {error {[x]}} r; puts $r
+---
+[x]
+### man-catch-385: catch manual page
+catch {error {"}} r; puts $r
+---
+"
+### man-catch-386: catch manual page
+catch {error \{} r; puts $r
+---
+{
+### man-catch-387: catch manual page
+catch {error \}} r; puts $r
+---
+}
+### man-catch-388: catch manual page
+catch {error \\} r; puts $r
+---
+\
+### man-catch-389: catch manual page
+catch {error #} r; puts $r
+---
+#
+### man-catch-390: catch manual page
+catch {error é€} r; puts $r
+---
+é€
+### man-catch-391: catch manual page
+catch {error é€} r; puts [string length $r]
+---
+2

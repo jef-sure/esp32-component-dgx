@@ -1,0 +1,2 @@
+# the modules without their tables of lines, which the build writes beside them
+CONFIG_DGX_TCL_RELEASE=y

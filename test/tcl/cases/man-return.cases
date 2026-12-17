@@ -1,0 +1,512 @@
+### man-return-1: return manual page
+return
+### man-return-2: return manual page
+return a
+>>> a
+### man-return-3: return manual page
+return {}
+### man-return-4: return manual page
+return ""
+### man-return-5: return manual page
+return {a b}
+>>> a b
+### man-return-6: return manual page
+return "a\nb"
+>>> a
+>>> b
+### man-return-7: return manual page
+return é
+>>> é
+### man-return-8: return manual page
+return 1
+>>> 1
+### man-return-9: return manual page
+return 1.5
+>>> 1.5
+### man-return-10: return manual page
+return 0x10
+>>> 0x10
+### man-return-11: return manual page
+return [list a b]
+>>> a b
+### man-return-12: return manual page
+return [expr {1 + 2}]
+>>> 3
+### man-return-13: return manual page
+return $x
+!!! can't read "x": no such variable
+### man-return-14: return manual page
+set x 5; return $x
+>>> 5
+### man-return-15: return manual page
+set x 5; return "x=$x"
+>>> x=5
+### man-return-16: return manual page
+set x 5; return x=$x
+>>> x=5
+### man-return-17: return manual page
+set x 5; return {x=$x}
+>>> x=$x
+### man-return-18: return manual page
+return a b
+### man-return-19: return manual page
+return -code
+>>> -code
+### man-return-20: return manual page
+return -code ok
+### man-return-21: return manual page
+return -code ok a
+>>> a
+### man-return-22: return manual page
+return -code error
+!!! 
+### man-return-23: return manual page
+return -code error a
+!!! a
+### man-return-24: return manual page
+return -code return
+!!! command returned bad code: 2
+### man-return-25: return manual page
+return -code return a
+!!! command returned bad code: 2
+### man-return-27: return manual page
+return -code break a
+!!! invoked "break" outside of a loop
+### man-return-28: return manual page
+return -code continue
+!!! invoked "continue" outside of a loop
+### man-return-29: return manual page
+return -code continue a
+!!! invoked "continue" outside of a loop
+### man-return-30: return manual page
+return -code 0 a
+>>> a
+### man-return-31: return manual page
+return -code 1 a
+!!! a
+### man-return-32: return manual page
+return -code 2 a
+!!! command returned bad code: 2
+### man-return-33: return manual page
+return -code 3 a
+!!! invoked "break" outside of a loop
+### man-return-34: return manual page
+return -code 4 a
+!!! invoked "continue" outside of a loop
+### man-return-35: return manual page
+return -code 5 a
+!!! command returned bad code: 5
+### man-return-36: return manual page
+return -code x a
+!!! bad completion code "x": must be ok, error, return, break, continue, or an integer
+### man-return-37: return manual page
+return -code {} a
+!!! bad completion code "": must be ok, error, return, break, continue, or an integer
+### man-return-38: return manual page
+return -code "" a
+!!! bad completion code "": must be ok, error, return, break, continue, or an integer
+### man-return-39: return manual page
+return -code OK a
+!!! bad completion code "OK": must be ok, error, return, break, continue, or an integer
+### man-return-40: return manual page
+return -code Error a
+!!! bad completion code "Error": must be ok, error, return, break, continue, or an integer
+### man-return-41: return manual page
+return -code err a
+!!! bad completion code "err": must be ok, error, return, break, continue, or an integer
+### man-return-42: return manual page
+return -code e a
+!!! bad completion code "e": must be ok, error, return, break, continue, or an integer
+### man-return-43: return manual page
+return -code o a
+!!! bad completion code "o": must be ok, error, return, break, continue, or an integer
+### man-return-44: return manual page
+return -code r a
+!!! bad completion code "r": must be ok, error, return, break, continue, or an integer
+### man-return-45: return manual page
+return -code b a
+!!! bad completion code "b": must be ok, error, return, break, continue, or an integer
+### man-return-46: return manual page
+return -code c a
+!!! bad completion code "c": must be ok, error, return, break, continue, or an integer
+### man-return-47: return manual page
+return -code ok -code error a
+!!! a
+### man-return-48: return manual page
+return -code error -code ok a
+>>> a
+### man-return-49: return manual page
+return -code error -code 5 a
+!!! command returned bad code: 5
+### man-return-50: return manual page
+return -level
+>>> -level
+### man-return-51: return manual page
+return -level 0
+### man-return-52: return manual page
+return -level 0 a
+>>> a
+### man-return-53: return manual page
+return -level 1 a
+>>> a
+### man-return-54: return manual page
+return -level 2 a
+!!! command returned bad code: 2
+### man-return-55: return manual page
+return -level 3 a
+!!! command returned bad code: 2
+### man-return-56: return manual page
+return -level x a
+!!! bad -level value: expected non-negative integer but got "x"
+### man-return-57: return manual page
+return -level -1 a
+!!! bad -level value: expected non-negative integer but got "-1"
+### man-return-58: return manual page
+return -level {} a
+!!! bad -level value: expected non-negative integer but got ""
+### man-return-59: return manual page
+return -level 1.5 a
+!!! bad -level value: expected non-negative integer but got "1.5"
+### man-return-60: return manual page
+return -level 0x1 a
+>>> a
+### man-return-61: return manual page
+return -level 1 -code error a
+!!! a
+### man-return-62: return manual page
+return -code error -level 1 a
+!!! a
+### man-return-63: return manual page
+return -level 0 -code error a
+!!! a
+### man-return-64: return manual page
+return -code error -level 0 a
+!!! a
+### man-return-65: return manual page
+return -level 0 -code ok a
+>>> a
+### man-return-66: return manual page
+return -level 2 -code error a
+!!! command returned bad code: 2
+### man-return-67: return manual page
+return -bogus a
+### man-return-68: return manual page
+return -bogus
+>>> -bogus
+### man-return-69: return manual page
+return -- a
+### man-return-70: return manual page
+return -- -a
+### man-return-71: return manual page
+return -- -code
+### man-return-72: return manual page
+return -code ok -- a
+### man-return-73: return manual page
+return -code error -- a
+!!! 
+### man-return-74: return manual page
+return -code error -- -a
+!!! 
+### man-return-75: return manual page
+return -a
+>>> -a
+### man-return-76: return manual page
+return -
+>>> -
+### man-return-77: return manual page
+return -code error -
+!!! -
+### man-return-78: return manual page
+return -code ok -a
+>>> -a
+### man-return-79: return manual page
+return -options
+>>> -options
+### man-return-80: return manual page
+return -options {} a
+>>> a
+### man-return-82: return manual page
+return -options {-code 0} a
+>>> a
+### man-return-83: return manual page
+return -options {-level 0} a
+>>> a
+### man-return-84: return manual page
+return -options {-bogus 1} a
+>>> a
+### man-return-87: return manual page
+return -errorcode
+>>> -errorcode
+### man-return-88: return manual page
+return -errorcode X a
+>>> a
+### man-return-89: return manual page
+return -errorcode {A B} a
+>>> a
+### man-return-90: return manual page
+return -code error -errorcode {A B} a
+!!! a
+### man-return-91: return manual page
+return -code error -errorinfo X a
+!!! a
+### man-return-92: return manual page
+return -errorinfo X a
+>>> a
+### man-return-94: return manual page
+return -errorline 5 a
+>>> a
+### man-return-95: return manual page
+return -code error -errorline 5 a
+!!! a
+### man-return-96: return manual page
+catch {return a} r; set r
+>>> a
+### man-return-97: return manual page
+catch {return a b} r; set r
+### man-return-98: return manual page
+catch {return -code ok a} r; set r
+>>> a
+### man-return-99: return manual page
+catch {return -code error a} r; set r
+>>> a
+### man-return-100: return manual page
+catch {return -code break a} r; set r
+>>> a
+### man-return-101: return manual page
+catch {return -code continue a} r; set r
+>>> a
+### man-return-102: return manual page
+catch {return -code return a} r; set r
+>>> a
+### man-return-103: return manual page
+catch {return -code 7 a} r; set r
+>>> a
+### man-return-104: return manual page
+catch {return -level 0 a} r; set r
+>>> a
+### man-return-105: return manual page
+catch {return -level 1 a} r; set r
+>>> a
+### man-return-106: return manual page
+catch {return -level 2 a} r; set r
+>>> a
+### man-return-107: return manual page
+catch {return -level 0 -code error a} r; set r
+>>> a
+### man-return-108: return manual page
+catch {return -level 1 -code error a} r; set r
+>>> a
+### man-return-109: return manual page
+catch {return -level 2 -code error a} r; set r
+>>> a
+### man-return-110: return manual page
+catch {return -level 0 -code error a}
+>>> 1
+### man-return-111: return manual page
+catch {return -level 1 -code error a}
+>>> 2
+### man-return-112: return manual page
+catch {return -level 2 -code error a}
+>>> 2
+### man-return-113: return manual page
+catch {return -level 0 -code break a}
+>>> 3
+### man-return-114: return manual page
+catch {return -level 0 -code continue a}
+>>> 4
+### man-return-115: return manual page
+catch {return -level 0 -code return a}
+>>> 2
+### man-return-116: return manual page
+catch {return -level 0 -code 7 a}
+>>> 7
+### man-return-117: return manual page
+catch {return -level 0 -code 0 a}
+>>> 0
+### man-return-118: return manual page
+catch {return -level 0 -code ok a}
+>>> 0
+### man-return-119: return manual page
+catch {return -level 1 -code ok a}
+>>> 2
+### man-return-120: return manual page
+catch {return -level 2 -code ok a}
+>>> 2
+### man-return-121: return manual page
+proc p {} {return a}; p
+>>> a
+### man-return-122: return manual page
+proc p {} {return a; set x 1}; p
+>>> a
+### man-return-123: return manual page
+proc p {} {return a; error x}; p
+>>> a
+### man-return-124: return manual page
+proc p {} {set x 1; return a; set x 2}; p
+>>> a
+### man-return-125: return manual page
+proc p {} {set x 1; return $x; set x 2}; p
+>>> 1
+### man-return-126: return manual page
+proc p {} {set x 1; return [incr x]; set x 2}; p
+>>> 2
+### man-return-127: return manual page
+proc p {} {return [return a]}; p
+>>> a
+### man-return-128: return manual page
+proc p {} {return [return a]; set x 1}; p
+>>> a
+### man-return-129: return manual page
+proc p {} {return -level 0 a; return b}; p
+>>> b
+### man-return-130: return manual page
+proc p {} {return -level 0 a}; p
+>>> a
+### man-return-131: return manual page
+proc p {} {set r [return -level 0 a]; list r=$r}; p
+>>> r=a
+### man-return-132: return manual page
+proc p {} {set r [return -level 0 a]; return b}; p
+>>> b
+### man-return-133: return manual page
+proc p {} {set r [return -level 0 a]; set r}; p
+>>> a
+### man-return-134: return manual page
+proc p {} {return -level 1 a}; p
+>>> a
+### man-return-135: return manual page
+proc p {} {return -level 2 a}; p
+>>> a
+### man-return-136: return manual page
+proc p {} {return -level 2 a}; proc q {} {p; return b}; q
+>>> a
+### man-return-137: return manual page
+proc p {} {return -level 2 a}; proc q {} {list [p] b}; q
+>>> a
+### man-return-138: return manual page
+proc p {} {return -level 2 a}; proc q {} {p; return b}; proc r {} {list [q] c}; r
+>>> a c
+### man-return-139: return manual page
+proc p {} {return -level 3 a}; proc q {} {p; return b}; proc r {} {list [q] c}; r
+>>> a
+### man-return-140: return manual page
+proc p {} {return -level 3 a}; proc q {} {p; return b}; proc r {} {q; return c}; r
+>>> a
+### man-return-141: return manual page
+proc p {} {return -level 3 a}; proc q {} {p; return b}; proc r {} {q; return c}; list [r] d
+>>> a d
+### man-return-142: return manual page
+proc p {} {return -code return a}; p
+>>> a
+### man-return-143: return manual page
+proc p {} {return -code return a}; proc q {} {p; return b}; q
+>>> a
+### man-return-144: return manual page
+proc p {} {return -code return a}; proc q {} {list [p] b}; q
+>>> a
+### man-return-145: return manual page
+proc p {} {return -code ok a}; proc q {} {p; return b}; q
+>>> b
+### man-return-146: return manual page
+proc p {} {return -code ok a}; proc q {} {list [p] b}; q
+>>> a b
+### man-return-147: return manual page
+proc p {} {return -code error a}; proc q {} {p; return b}; catch q r; set r
+>>> a
+### man-return-148: return manual page
+proc p {} {return -code error a}; proc q {} {list [p] b}; catch q r; set r
+>>> a
+### man-return-149: return manual page
+proc p {} {return -code error a}; proc q {} {catch p r; list $r b}; q
+>>> a b
+### man-return-150: return manual page
+proc p {} {return -code error a}; proc q {} {list [catch p r] $r}; q
+>>> 1 a
+### man-return-151: return manual page
+proc p {} {return -code break}; proc q {} {foreach i {1 2} {p; puts x}; return done}; q
+>>> done
+### man-return-152: return manual page
+proc p {} {return -code continue}; proc q {} {foreach i {1 2} {p; puts x}; return done}; q
+>>> done
+### man-return-153: return manual page
+proc p {} {return -code break}; proc q {} {p; return done}; catch q r; set r
+>>> invoked "break" outside of a loop
+### man-return-154: return manual page
+proc p {} {return -code continue}; proc q {} {p; return done}; catch q r; set r
+>>> invoked "continue" outside of a loop
+### man-return-155: return manual page
+proc p {} {return -code break}; proc q {} {p; return done}; q
+!!! invoked "break" outside of a loop
+### man-return-156: return manual page
+proc p {} {return -code continue}; proc q {} {p; return done}; q
+!!! invoked "continue" outside of a loop
+### man-return-157: return manual page
+proc p {} {return -code break}; catch p r; set r
+### man-return-158: return manual page
+proc p {} {return -code continue}; catch p r; set r
+### man-return-159: return manual page
+proc p {} {return -code break}; catch p
+>>> 3
+### man-return-160: return manual page
+proc p {} {return -code continue}; catch p
+>>> 4
+### man-return-161: return manual page
+proc p {} {return -code 7 a}; catch p r; set r
+>>> a
+### man-return-162: return manual page
+proc p {} {return -code 7 a}; catch p
+>>> 7
+### man-return-163: return manual page
+proc p {} {return -code 7 a}; p
+!!! command returned bad code: 7
+### man-return-164: return manual page
+proc p {} {return -code 7 a}; proc q {} {p; return b}; catch q r; set r
+>>> a
+### man-return-165: return manual page
+proc p {} {return -code 7 a}; proc q {} {p; return b}; catch q
+>>> 7
+### man-return-166: return manual page
+proc p {} {return -code 7 a}; proc q {} {catch p r; list $r b}; q
+>>> a b
+### man-return-167: return manual page
+proc p {} {return -code 7 a}; proc q {} {list [catch p r] $r}; q
+>>> 7 a
+### man-return-168: return manual page
+proc p {} {return -code 7 a}; proc q {} {list [catch p] [catch p]}; q
+>>> 7 7
+### return-opts-ok-proc: a procedure that ends normally by return with options gives them to the catch around its call
+proc ok1 {} {return -errorcode {X Y} val}
+proc ok2 {} {return -errorinfo {custom info} val}
+proc ok3 {} {return -errorline 7 val}
+proc ok4 {} {return -foo bar val}
+set r {}
+foreach p {ok1 ok2 ok3 ok4} { lappend r [catch {$p} m o] $m $o }
+set r
+>>> 0 val {-errorcode {X Y} -code 0 -level 0} 0 val {-errorinfo {custom info} -code 0 -level 0} 0 val {-errorline 7 -code 0 -level 0} 0 val {-foo bar -code 0 -level 0}
+### return-opts-level0: return -level 0 with options gives them in place
+list [catch {return -level 0 -errorcode Z val} m o] $m $o [catch {return -level 0 -foo bar v} m o] $o
+>>> 0 val {-errorcode Z -code 0 -level 0} 0 {-foo bar -code 0 -level 0}
+### return-opts-try-ok: try gives them to its handler of ok, and a procedure between keeps them
+proc ok4 {} {return -foo bar val}
+proc w {} {ok4; set y 2}
+try {ok4} on ok {m o} {set r [list $m $o]}
+lappend r [catch {w} m o] $m $o [catch {if 1 {ok4}} m o] $o
+>>> val {-foo bar -code 0 -level 0} 0 2 {-foo bar -code 0 -level 0} 0 {-foo bar -code 0 -level 0}
+### return-opts-taken-once: a catch that took them, or an error since, leaves none to the next
+proc ok4 {} {return -foo bar val}
+catch {ok4} m o
+set r [list [catch {set a 1} m o] $o]
+lappend r [catch {ok4; error e} m o] $m
+lappend r [catch {set a 1} m o] $o
+>>> 0 {-code 0 -level 0} 1 e 0 {-code 0 -level 0}
+### return-opts-other-codes: other codes keep them as before
+proc brk {} {return -code break -errorcode {B C}}
+proc e1 {} {return -code error -foo bar msg}
+proc r5 {} {return -code 5 -foo bar msg}
+list [catch {brk} m o] $m [dict exists $o -errorcode] [catch {e1} m o] $m [dict get $o -foo] [catch {r5} m o] $m [dict get $o -foo] [catch {return -foo bar x} m o] $o
+>>> 3 {} 1 1 msg bar 5 msg bar 2 {-foo bar -code 0 -level 1}
+### return-opts-untaken [dgx]: a catch without a variable of options does not take them: the next catch that ends normally has them, where Tcl clears them as a catch begins
+proc ok4 {} {return -foo bar val}
+catch {ok4}
+list [catch {set a 1} m o] $o
+>>> 0 {-foo bar -code 0 -level 0}

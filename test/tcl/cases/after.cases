@@ -1,0 +1,362 @@
+### after-pause: after ms pauses the script, which then goes on
+puts a
+after 10
+puts b
+---
+a
+b
+### after-pause-result: the result of a pause is empty
+list [after 5]
+>>> {}
+### after-negative: a time below 0 is no pause
+list [after -5]
+>>> {}
+### after-pause-in-proc: a pause inside a procedure
+proc p {} {puts in; after 10; puts out; return done}
+p
+>>> done
+---
+in
+out
+### after-pause-in-loop: pauses in a loop
+for {set i 0} {$i < 3} {incr i} {after 1; puts $i}
+---
+0
+1
+2
+### after-pause-in-catch: a pause inside catch
+list [catch {after 1; error x} m] $m
+>>> 1 x
+### after-pause-in-foreach: a pause in the body of foreach at the top level
+foreach v {a b} {after 2; puts $v}
+---
+a
+b
+### after-id: after ms script gives an id
+set id [after 100 {set x 1}]
+after cancel $id
+set id
+>>> after#0
+### after-ids: the ids count up
+set a [after 100 {set x 1}]
+set b [after 100 [list set x 2]]
+after cancel $a
+after cancel $b
+list $a $b
+>>> after#0 after#1
+### after-cancel-none: cancelling what is not there is no error
+after cancel after#99
+after cancel {puts never}
+### after-cancel-prefix: a subcommand by a beginning of its name
+after c after#5
+### after-cancel-args: after cancel takes an id or a script
+after cancel
+!!! wrong # args: should be "after cancel id|command"
+### after-no-args: after takes a word at least
+after
+!!c wrong # args: should be "after option ?arg ...?"
+### after-script-runs [dgx]: the script runs when its time comes, here after the top-level script ends
+after 10 {puts later}
+puts now
+---
+now
+later
+### after-order [dgx]: scripts run by their times, those of the same time in the order made
+after 20 {puts c}
+after 10 {puts a}
+after 10 {puts b}
+>>> after#2
+---
+a
+b
+c
+### after-global [dgx]: the script runs at the global level
+proc p {} {set x local; after 5 {puts $x}}
+set x global
+p
+>>> after#0
+---
+global
+### after-others-run [dgx]: while a script pauses, the scripts of after run
+after 5 {puts tick}
+puts before
+after 10
+puts after
+---
+before
+tick
+after
+### after-cancel-id [dgx]: a script cancelled by its id does not run
+set id [after 10 {puts never}]
+after 5 {puts yes}
+after cancel $id
+---
+yes
+### after-cancel-script [dgx]: by its script, compiled
+after 10 {puts never}
+after 10 {puts yes}
+after cancel {puts never}
+---
+yes
+### after-cancel-words [dgx]: by its words, joined as the script was
+after 10 puts never
+after cancel puts never
+after 10 puts yes
+>>> after#1
+---
+yes
+### after-cancel-once [dgx]: the first of two same scripts goes
+after 10 {puts twice}
+after 20 {puts twice}
+after cancel {puts twice}
+---
+twice
+### after-cancel-in-script [dgx]: a script cancels another
+set id [after 20 {puts never}]
+after 10 [list after cancel $id]
+after 30 {puts end}
+>>> after#2
+---
+end
+### after-list [dgx]: a list made by list runs as one command
+set word "a b"
+after 5 [list puts $word]
+>>> after#0
+---
+a b
+### after-list-cancel [dgx]: a list is cancelled by its text
+after 5 [list puts {a b}]
+after cancel [list puts {a b}]
+after 6 [list puts done]
+>>> after#1
+---
+done
+### after-list-cancel-text [dgx]: and by a text that is the same
+after 5 [list puts a]
+after cancel "puts a"
+after 6 [list puts done]
+>>> after#1
+---
+done
+### after-dict [dgx]: a dictionary runs as the list of its text
+after 0 [dict create puts x]
+puts y
+---
+y
+x
+### after-words [dgx]: words with a substitution are joined and run as one command
+set n 3
+after 5 puts $n
+>>> after#0
+---
+3
+### after-words-list [dgx]: a word that is a list gives its elements
+set args {1 2}
+proc show {a b} {puts "$a+$b"}
+after 5 show $args
+>>> after#0
+---
+1+2
+### after-proc [dgx]: a procedure with its words, written as they are
+proc show {a b} {puts "$a+$b"}
+after 5 show 1 2
+>>> after#0
+---
+1+2
+### after-text-canonical [dgx]: a text made at run time that is the text of a list runs as that list
+set s "puts hello"
+after 5 $s
+>>> after#0
+---
+hello
+### after-text-made [dgx] [no compiler]: any other text made at run time needs the compiler on the chip
+set s {puts $x}
+after 5 $s
+!!! cannot run "puts $x" later: a script made while a script runs must be a list, run as one command
+### after-text-spaces [dgx] [no compiler]: two spaces are not the text of a list
+set s "puts  hello"
+after 5 $s
+!!! cannot run "puts  hello" later: a script made while a script runs must be a list, run as one command
+### after-text-bad-list [dgx] [no compiler]: nor is a text that is no list
+set s "puts \{"
+after 5 $s
+!!! cannot run "puts {" later: a script made while a script runs must be a list, run as one command
+### after-text-compiled [dgx]: with the compiler on the chip, any text made at run time is compiled then, and runs at the global level
+set x 1
+set s {puts $x; incr x}
+after 5 $s
+after 6 $s
+after 7
+set x
+>>> 3
+---
+1
+2
+### after-text-compiled-spaces [dgx]: as a text that is no list
+set s "puts  hello"
+after 5 $s
+>>> after#0
+---
+hello
+### after-text-compiled-error [dgx]: an error of compiling a script made at run time is that of after
+set s "puts \{"
+after 5 $s
+!!! missing close-brace
+### after-text-compiled-cancel [dgx]: a script compiled when it runs is cancelled by its text
+set s {puts a; puts b}
+after 5 $s
+after cancel $s
+after 10 {puts c}
+>>> after#1
+---
+c
+### after-empty [dgx]: an empty script does nothing
+after 5 [list]
+after 5 {}
+after 6 {puts done}
+>>> after#2
+---
+done
+### after-dynamic-name [dgx]: after by a name known at run time runs a text that is a list
+set cmd after
+$cmd 5 {puts dyn}
+>>> after#0
+---
+dyn
+### after-nested [dgx]: a script of after makes another
+after 5 {after 5 {puts two}; puts one}
+>>> after#0
+---
+one
+two
+### after-compiled-name [dgx] [no compiler]: a script of after cannot run a command compiled where it is written by a name without the compiler on the chip
+after 5 [list if 1 {puts x}]
+!!! cannot run "if" by a name known only at run time without the compiler on the chip, DGX_TCL_COMPILER
+### after-compiled-name-compiler [dgx]: with it the command is compiled when it runs
+after 5 [list if 1 {puts x}]
+>>> after#0
+---
+x
+### after-error [dgx]: an error of the script of after is told to the program
+after 5 {error boom}
+puts first
+!!! boom
+---
+first
+### after-error-command [dgx]: an unknown command in a list
+after 5 [list nosuch 1]
+!!! invalid command name "nosuch"
+### after-error-catch [dgx]: catch in the script takes it
+after 5 {puts [catch {error boom} m]$m}
+>>> after#0
+---
+1boom
+### after-break [dgx]: break in the script of after, outside a loop
+after 5 {break}
+!!! invoked "break" outside of a loop
+### after-return [dgx]: return ends the script of after
+after 5 {puts a; return; puts b}
+>>> after#0
+---
+a
+### after-next-first [dgx]: the first after next counts from now
+set t [uptime]
+after next 50
+uptime since $t
+>>> 50
+### after-next-step [dgx]: then from the last deadline, an even step
+set t [uptime]
+for {set i 0} {$i < 3} {incr i} {
+    after next 100
+    lappend r [uptime since $t]
+}
+set r
+>>> 100 200 300
+### after-next-after [dgx]: after next counts from the deadline after gave
+set t [uptime]
+after 50
+after next 50
+uptime since $t
+>>> 100
+### after-next-own [dgx]: each script has its own deadline
+after 5 {set t [uptime]; after next 10; puts "b [uptime since $t]"}
+after next 30
+puts a
+---
+b 10
+a
+### after-next-literal [dgx]: after next written as it is, by a prefix too, and with its time from a variable, keep the same deadlines
+set t [uptime]
+set ms 100
+after n 100
+lappend r [uptime since $t]
+after next $ms
+lappend r [uptime since $t]
+after ne 0x64
+lappend r [uptime since $t]
+lappend r [after 0] [after next -5] [uptime since $t]
+>>> 100 200 300 {} {} 300
+### after-literal-in-proc [dgx]: in a procedure, the results used and not
+proc f {} {
+    set t [uptime]
+    after 20
+    set r [after next 30]
+    list $r [uptime since $t]
+}
+f
+>>> {} 50
+### after-next-args [dgx]: after next takes the time alone
+after next
+!!! wrong # args: should be "after next ms"
+### after-next-int [dgx]: an integer
+after next x
+!!! expected integer but got "x"
+### after-bad [dgx]: a bad argument, next among the choices
+after foo
+!!! bad argument "foo": must be cancel, idle, info, next, or an integer
+### after-ambiguous [dgx]: a beginning of two names is a bad argument too, as in Tcl
+after i
+!!! bad argument "i": must be cancel, idle, info, next, or an integer
+### after-idle [dgx]: after idle is not supported
+after idle {puts x}
+!!! after idle is not supported
+### after-info [dgx]: nor is after info
+after info
+!!! after info is not supported
+### after-overflow [dgx]: a time beyond 32 bits
+after 99999999999
+!!! integer overflow
+### after-cancel-compiled-text: after cancel finds a compiled script by a text made at run time
+after 100 {puts never}
+set s {puts never}
+after cancel $s
+after 50 puts never
+after cancel [list puts never]
+### after-cancel-joined: the words of a script are joined as concat joins them
+after 60 {puts } { {a b} }
+after cancel puts {{a b}}
+### after-cancel-by-name: after cancel with a subcommand made at run time
+set c cancel
+after 10 {puts never}
+after $c {puts never}
+### after-cancel-unknown: the script after cancel takes is a text, not compiled
+after cancel {nosuch cmd}
+### after-bad-code: the code of a bad argument, as Tcl gives it
+list [catch {after foo} m o] [string range $m 0 17] [dict get $o -errorcode]
+>>> 1 {bad argument "foo"} {TCL LOOKUP INDEX argument foo}
+### after-next-by-name [dgx]: a first word made at run time is read when the command runs
+set c next
+after $c 100
+puts ok
+---
+ok
+### after-next-by-name-script [dgx]: so after next given a script is an error when it runs
+set c next
+after $c {puts x}
+!!! expected integer but got "puts x"
+### after-info-id [dgx]: after info with an id is the error of after info
+after info after#1
+!!! after info is not supported
+### after-idle-unknown [dgx]: so is after idle with a script that calls no known command
+after idle {nosuch cmd}
+!!! after idle is not supported

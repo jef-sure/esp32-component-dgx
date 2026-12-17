@@ -1,0 +1,11 @@
+# The commands dgx of DGX for screens in memory, built with DGX_ENABLE_VSCREEN: their functions are in dgx_vscreen.c.
+# A screen is a reference of the type screen of dgx_draw.tcmd, which these commands take as a value and check by it.
+# The pixels of a screen a script makes come from the memory the program gives by dgx_tcl_draw_memory(), not from that
+# of the interpreter. dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
+prefix dgx_tcl_vscreen_
+
+# dgx vscreen ?name? width height: a name before the size, which a description cannot say, so the words come as args
+command dgx vscreen {args} {-bits int 16}
+command dgx copy    {from value} {to value} {x int 0} {y int 0} {-transparent} {-scale int 1}
+command dgx get     {screen value} {x int} {y int}
+command dgx destroy {screen value}

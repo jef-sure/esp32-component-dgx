@@ -1,0 +1,223 @@
+### ref-make [dgx]: a reference without a name: its text is &, its type, .0x and the address of its record
+set t [thing make 5]
+list [string match {&thing.0x[0-9a-f]*} $t] [thing value $t]
+>>> 1 5
+### ref-text [dgx]: the text of a reference leads to its object while the object lives
+set t [thing make 7]
+set s [string range "$t." 0 end-1]
+list [thing value $s] [expr {$s eq $t}]
+>>> 7 1
+### ref-lifetime [dgx]: the object goes with the last value that refers to it, and with no value it goes at once
+thing make 1
+set a [thing make 2]
+set b $a
+unset a
+set c [thing counts]
+unset b
+list $c [thing counts]
+>>> {2 1} {2 2}
+### ref-named [dgx]: a name a script gives holds its object until it is destroyed
+thing named &a 3
+set r [thing value &a]
+set c [thing counts]
+thing kill &a
+list $r $c [catch {thing value &a} m] $m [thing counts]
+>>> 3 {1 0} 1 {can not find thing named "&a"} {1 1}
+### ref-named-result [dgx]: the result of a command that names its object is the name
+set r [thing named &lamp.1 4]
+list $r [thing value $r] [thing value &lamp.1]
+>>> &lamp.1 4 4
+### ref-name-taken [dgx]: a name another reference has, whose object the command made is let go
+thing named &a 1
+list [catch {thing named &a 2} m] $m [thing counts]
+>>> 1 {reference "&a" already exists} {2 1}
+### ref-name-0x [dgx]: no part of a name a script gives begins with 0x
+list [catch {thing named &lcd.0x1 1} m] $m [catch {thing named &0x2 1} m2] $m2 [thing counts]
+>>> 1 {bad name "&lcd.0x1": no part of a name may begin with 0x, which only a reference without a name has} 1 {bad name "&0x2": no part of a name may begin with 0x, which only a reference without a name has} {2 2}
+### ref-name-free [dgx]: a part that begins with a digit, or with 0 and another letter, is a name
+thing named &lcd.1 1
+thing named &font.dead 2
+thing named &2nd 3
+thing named &x.0y.0X 4
+expr {[thing value &lcd.1] + [thing value &font.dead] + [thing value &2nd] + [thing value &x.0y.0X]}
+>>> 10
+### ref-name-bad [dgx]: a name of anything but letters, digits and _, in parts joined by dots
+list [catch {thing named {&a b} 1} m] $m [catch {thing named a 1} m] $m [catch {thing named &a..b 1} m] $m [catch {thing named &a. 1} m] $m
+>>> 1 {bad name "&a b": a reference is named & and parts of letters, digits and _ joined by dots} 1 {bad name "a": a reference is named & and parts of letters, digits and _ joined by dots} 1 {bad name "&a..b": a reference is named & and parts of letters, digits and _ joined by dots} 1 {bad name "&a.": a reference is named & and parts of letters, digits and _ joined by dots}
+### ref-name-codes [dgx]: the -errorcode of a bad name
+catch {thing named &lcd.0x1 1} m o
+list $m [dict get $o -errorcode]
+>>> {bad name "&lcd.0x1": no part of a name may begin with 0x, which only a reference without a name has} {TCL VALUE REFERENCE}
+### ref-wrong-type [dgx]: a reference to an object of another type
+set g [gadget 1]
+list [gadgetof $g] [catch {thing value $g} m o] [string map [list $g G] $m] [dict get $o -errorcode]
+>>> 101 1 {expected reference to thing but "G" refers to gadget} {TCL VALUE REFERENCE}
+### ref-no-reference [dgx]: a text that is no reference, given while the script runs
+set h hello
+list [catch {thing value $h} m o] $m [dict get $o -errorcode]
+>>> 1 {expected reference to thing but got "hello"} {TCL VALUE REFERENCE}
+### ref-empty-required [dgx]: the empty string is no reference for a word that must be given
+set e ""
+list [catch {thing value $e} m] $m
+>>> 1 {expected reference to thing but got ""}
+### ref-not-found [dgx]: a name no reference has, and its -errorcode
+catch {thing value &nobody} m o
+list $m [dict get $o -errorcode]
+>>> {can not find thing named "&nobody"} {TCL LOOKUP REFERENCE &nobody}
+### ref-literal-checked [dgx]: a constant word of a reference that is none stops the build
+thing value hello
+!!c 1: expected reference to thing but got "hello"
+### ref-literal-auto [dgx]: the text of a reference without a name, written as it is, builds, and leads nowhere when no record is there
+list [catch {thing value &thing.0x1} m] $m
+>>> 1 {can not find thing named "&thing.0x1"}
+### ref-auto-form [dgx]: an address with a 0 before it, or in capitals, is no text of a reference
+set a &thing.0x01
+set b &thing.0xAB
+set c &a.b.0x1
+list [catch {thing value $a} m] $m [catch {thing value $b} m] $m [catch {thing value $c} m] $m
+>>> 1 {expected reference to thing but got "&thing.0x01"} 1 {expected reference to thing but got "&thing.0xAB"} 1 {expected reference to thing but got "&a.b.0x1"}
+### ref-type-in-text [dgx]: a text whose type is not that of the record at its address leads nowhere
+set t [thing make 1]
+set s [string map {&thing &gadget} $t]
+list [catch {gadgetof $s} m] [string map [list $s S] $m] [thing value $t]
+>>> 1 {can not find gadget named "S"} 1
+### ref-destroyed [dgx]: a reference whose object is destroyed leads nowhere, nor does its text, while the record is held
+set t [thing make 1]
+set s [string range "$t." 0 end-1]
+thing kill $t
+list [catch {thing value $t} m1] [catch {thing value $s} m2] [string map [list $s T] $m1] [string map [list $s T] $m2] [thing counts]
+>>> 1 1 {can not find thing named "T"} {can not find thing named "T"} {1 1}
+### ref-name-again [dgx]: a name destroyed may be given again, and a reference with the name leads to the new object, as its text does
+set a [thing named &n 1]
+thing kill &n
+thing named &n 2
+list [thing value $a] [thing counts]
+>>> 2 {2 1}
+### ref-optional [dgx]: a word of a reference that may be left out, left out or given as the empty string, is no object
+list [thing either] [thing either -t ""] [thing either -t [thing make 9]] [thing either -options -t {}]
+>>> -1 -1 9 -1
+### ref-default [dgx]: a word with a name of its own, which the program lent
+list [thing main] [thing main [thing make 2]]
+>>> 42 2
+### ref-default-empty [dgx]: a word with a name of its own given as the empty string is no object, as one without is
+set e ""
+list [thing main ""] [thing main $e] [thing main {*}[list $e]]
+>>> -1 -1 -1
+### ref-program [dgx]: an object the program lent cannot be destroyed by a script
+list [catch {thing kill &main} m] $m [thing value &main]
+>>> 1 {"&main" is the program's and cannot be destroyed} 42
+### ref-kill-type [dgx]: a command destroys a reference of its type, or of any type when it says so
+set g [gadget 2]
+list [catch {thing kill $g} m] [string map [list $g G] $m] [thing kill $g -any] [catch {gadgetof $g} m2] [string map [list $g G] $m2]
+>>> 1 {expected reference to thing but "G" refers to gadget} {} 1 {can not find gadget named "G"}
+### ref-kill-twice [dgx]: an object is destroyed once
+thing named &x 1
+thing kill &x
+list [catch {thing kill &x} m] $m [thing counts]
+>>> 1 {can not find thing named "&x"} {1 1}
+### ref-list [dgx]: references in a list, read by the calls of C
+thing total [list [thing make 1] [thing make 2] &main]
+>>> 45
+### ref-list-text [dgx]: the text of a list of references holds their texts, from which the list is read again
+set a [thing make 4]
+set l "$a &main"
+list [llength $l] [string match {&thing.0x* &main} $l] [thing total $l] [thing total [list $a $a]]
+>>> 2 1 46 8
+### ref-list-wrap [dgx]: the sum of a command in C wraps around as an integer of 32 bits does
+thing total [list [thing make 2147483647] [thing make 2]]
+>>> -2147483647
+### ref-nested [dgx]: the text of a reference in a list in a list
+set a [thing make 1]
+set l [list [list $a x] y]
+list [string match {{&thing.0x* x} y} $l] [thing value [lindex $l 0 0]]
+>>> 1 1
+### ref-equal [dgx]: two references to one object are equal, as their texts are, and two objects are not
+set a [thing make 1]
+set b $a
+list [expr {$a eq $b}] [expr {$a eq [thing make 1]}] [string equal $a "$a"] [expr {$a == $b}]
+>>> 1 0 1 1
+### ref-dict [dgx]: a reference as a key and as a value of a dictionary
+set a [thing make 3]
+dict set d $a x
+dict set d y $a
+list [dict get $d $a] [thing value [dict get $d y]] [string match {&thing.0x* x y &thing.0x*} $d]
+>>> x 3 1
+### ref-no-number [dgx]: a reference is no number nor a boolean
+set t [thing make 1]
+list [string is integer $t] [string is boolean $t] [catch {expr {$t + 1}}] [catch {if {$t} {}}]
+>>> 0 0 1 1
+### ref-string [dgx]: the commands of strings and lists read the text of a reference
+set t [thing make 1]
+list [string index $t 0] [string range [thing named &q 2] 0 end] [llength $t] [lsort [list &main [thing named &a 1]]] [expr {[string length $t] > 10}]
+>>> & &q 1 {&a &main} 1
+### ref-during [dgx]: an object destroyed while the command given it runs a body: the command gets no object then
+set t [thing make 5]
+list [thing during $t {thing kill $t}] [thing during [thing make 6] {set x 1}] [thing counts]
+>>> none 6 {2 2}
+### ref-held-by-command [dgx]: the word of a command holds its object over the entries of the command
+list [thing during [thing make 6] {set c [thing counts]}] $c [thing counts]
+>>> 6 {1 0} {1 1}
+### ref-after [dgx]: a reference in a script of after lives until the script has run
+proc show {t} {puts [thing value $t]}
+set t [thing make 6]
+after 10 [list show $t]
+unset t
+set c [thing counts]
+after 20
+set c
+>>> 1 0
+---
+6
+### ref-global [dgx]: a reference in a global variable, read in a procedure
+set ::g [thing named &gl 8]
+proc p {} {thing value $::g}
+p
+>>> 8
+### ref-proc-name [dgx]: a procedure cannot be named as a reference
+proc &f {} {}
+!!c 1: "&f" cannot be a command: a name that begins with & is a reference, which is a value
+### ref-struct-name [dgx]: nor can a struct
+struct &s {a}
+!!c 1: "&s" cannot be a command: a name that begins with & is a reference, which is a value
+### ref-as-command [dgx]: a reference is a value, given to the commands that work on it
+&main value
+!!c 1: invalid command name "&main": a reference is a value, not a command
+### ref-auto-form-literal [dgx]: and stops the build when it is written as it is
+thing value &thing.0x01
+!!c 1: expected reference to thing but got "&thing.0x01"
+### ref-lappend [dgx]: lappend to a variable that holds a reference keeps the object, the first element of the list
+set d [thing make 1]
+lappend d [thing make 2]
+list [thing counts] [thing total $d]
+>>> {2 0} 3
+### ref-as-list [dgx]: lindex, lrange, foreach and lassign read a reference as a list of itself, which holds the object
+set t [thing make 3]
+set a [lindex $t 0]
+set b [lrange $t 0 end]
+foreach c $t {}
+lassign $t e
+unset t
+list [thing counts] [thing value $a] [thing total $b] [thing value $c] [thing value $e] [llength $b]
+>>> {1 0} 3 3 3 3 1
+### ref-as-list-text [dgx]: the text of a list made of a reference, in a list, is that of the reference
+set l [lrange [thing make 4] 0 end]
+set m [list $l x]
+list [string match {&thing.0x* x} $m] [expr {[lindex $m 0] eq $l}] [thing value [lindex $m 0 0]]
+>>> 1 1 4
+### ref-literal-name [dgx]: a name constant in C, as a command gives it
+thing literal 5
+thing value &lit
+>>> 5
+### ref-name-taken-long [dgx]: the name quoted in the error of a name taken is cut, as Tcl cuts a quoted text, and the error has a code
+set n &[string repeat a 60]
+thing named $n 1
+list [catch {thing named $n 2} m o] $m [dict get $o -errorcode]
+>>> 1 {reference "&aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" already exists} {TCL OPERATION REFERENCE EXISTS}
+### ref-program-code [dgx]: the error of an object the program lent has a code
+list [catch {thing kill &main} m o] $m [dict get $o -errorcode]
+>>> 1 {"&main" is the program's and cannot be destroyed} {TCL OPERATION REFERENCE LENT}
+### ref-llength [dgx]: a reference is a list of one word
+set t [thing make 5]
+proc f {v} { llength $v }
+list [llength $t] [f $t] [f &main] [llength [list $t $t]]
+>>> 1 1 1 2

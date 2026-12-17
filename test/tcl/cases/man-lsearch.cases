@@ -1,0 +1,1068 @@
+### man-lsearch-1: lsearch manual page
+lsearch {a b c} b
+>>> 1
+### man-lsearch-2: lsearch manual page
+lsearch {a b c} d
+>>> -1
+### man-lsearch-3: lsearch manual page
+lsearch {a b c} a
+>>> 0
+### man-lsearch-4: lsearch manual page
+lsearch {a b c} c
+>>> 2
+### man-lsearch-5: lsearch manual page
+lsearch {} a
+>>> -1
+### man-lsearch-6: lsearch manual page
+lsearch {a b c} {}
+>>> -1
+### man-lsearch-7: lsearch manual page
+lsearch {a {} c} {}
+>>> 1
+### man-lsearch-8: lsearch manual page
+lsearch {a b c} *
+>>> 0
+### man-lsearch-9: lsearch manual page
+lsearch {a b c} b*
+>>> 1
+### man-lsearch-10: lsearch manual page
+lsearch {a b c} ?
+>>> 0
+### man-lsearch-11: lsearch manual page
+lsearch {abc b c} b*
+>>> 1
+### man-lsearch-12: lsearch manual page
+lsearch -exact {a b*} b*
+>>> 1
+### man-lsearch-13: lsearch manual page
+lsearch -exact {a b c} b*
+>>> -1
+### man-lsearch-14: lsearch manual page
+lsearch -glob {a b c} b*
+>>> 1
+### man-lsearch-15: lsearch manual page
+lsearch -glob {a bb c} b?
+>>> 1
+### man-lsearch-16: lsearch manual page
+lsearch -glob {a b c} {[b-c]}
+>>> 1
+### man-lsearch-17: lsearch manual page
+lsearch -glob {a b c} {[^a]}
+>>> 0
+### man-lsearch-18: lsearch manual page
+lsearch -glob {a* b} {a\*}
+>>> 0
+### man-lsearch-19: lsearch manual page
+lsearch -glob {a b} A
+>>> -1
+### man-lsearch-20: lsearch manual page
+lsearch -nocase {a b c} B
+>>> 1
+### man-lsearch-21: lsearch manual page
+lsearch -nocase -exact {a b c} B
+>>> 1
+### man-lsearch-22: lsearch manual page
+lsearch -nocase -glob {a b c} B*
+>>> 1
+### man-lsearch-25: lsearch manual page
+lsearch -all {a b a c a} a
+>>> 0 2 4
+### man-lsearch-26: lsearch manual page
+lsearch -all {a b c} d
+### man-lsearch-27: lsearch manual page
+lsearch -all -inline {a b a c a} a
+>>> a a a
+### man-lsearch-28: lsearch manual page
+lsearch -all -inline {a b c} d
+### man-lsearch-29: lsearch manual page
+lsearch -all -not {a b a c a} a
+>>> 1 3
+### man-lsearch-30: lsearch manual page
+lsearch -all -not -inline {a b a c a} a
+>>> b c
+### man-lsearch-31: lsearch manual page
+lsearch -all -glob {ab ac bd} a*
+>>> 0 1
+### man-lsearch-32: lsearch manual page
+lsearch -all -inline -glob {ab ac bd} a*
+>>> ab ac
+### man-lsearch-33: lsearch manual page
+lsearch -all -nocase {a A b} a
+>>> 0 1
+### man-lsearch-34: lsearch manual page
+lsearch -inline {a b c} b
+>>> b
+### man-lsearch-35: lsearch manual page
+lsearch -inline {a b c} d
+### man-lsearch-36: lsearch manual page
+lsearch -inline {a bb c} b*
+>>> bb
+### man-lsearch-37: lsearch manual page
+lsearch -inline -not {a b c} a
+>>> b
+### man-lsearch-38: lsearch manual page
+lsearch -not {a b c} a
+>>> 1
+### man-lsearch-39: lsearch manual page
+lsearch -not {a b c} d
+>>> 0
+### man-lsearch-40: lsearch manual page
+lsearch -not {} a
+>>> -1
+### man-lsearch-41: lsearch manual page
+lsearch -not {a a a} a
+>>> -1
+### man-lsearch-42: lsearch manual page
+lsearch -not -exact {a a b} a
+>>> 2
+### man-lsearch-43: lsearch manual page
+lsearch -not -glob {a a b} a
+>>> 2
+### man-lsearch-44: lsearch manual page
+lsearch -not -inline {a a b} a
+>>> b
+### man-lsearch-45: lsearch manual page
+lsearch -not -all {a a b} a
+>>> 2
+### man-lsearch-46: lsearch manual page
+lsearch -start 1 {a b a} a
+>>> 2
+### man-lsearch-47: lsearch manual page
+lsearch -start 0 {a b a} a
+>>> 0
+### man-lsearch-48: lsearch manual page
+lsearch -start 2 {a b a} a
+>>> 2
+### man-lsearch-49: lsearch manual page
+lsearch -start 3 {a b a} a
+>>> -1
+### man-lsearch-50: lsearch manual page
+lsearch -start 10 {a b a} a
+>>> -1
+### man-lsearch-51: lsearch manual page
+lsearch -start -1 {a b a} a
+>>> 0
+### man-lsearch-52: lsearch manual page
+lsearch -start end {a b a} a
+>>> 2
+### man-lsearch-53: lsearch manual page
+lsearch -start end-1 {a b a} a
+>>> 2
+### man-lsearch-54: lsearch manual page
+lsearch -start end-2 {a b a} a
+>>> 0
+### man-lsearch-55: lsearch manual page
+lsearch -start end-5 {a b a} a
+>>> 0
+### man-lsearch-57: lsearch manual page
+lsearch -start x {a b a} a
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lsearch-58: lsearch manual page
+lsearch -start {a b a} a
+!!! missing starting index
+### man-lsearch-59: lsearch manual page
+lsearch -start 1 -all {a b a a} a
+>>> 2 3
+### man-lsearch-60: lsearch manual page
+lsearch -all -start 1 {a b a a} a
+>>> 2 3
+### man-lsearch-61: lsearch manual page
+lsearch -all -start 3 {a b a a} a
+>>> 3
+### man-lsearch-62: lsearch manual page
+lsearch -all -start 9 {a b a a} a
+### man-lsearch-63: lsearch manual page
+lsearch -start 1 -inline {a b a a} a
+>>> a
+### man-lsearch-64: lsearch manual page
+lsearch -start 1 -not {a a b} a
+>>> 2
+### man-lsearch-65: lsearch manual page
+lsearch -start 1 {} a
+>>> -1
+### man-lsearch-66: lsearch manual page
+lsearch -integer {1 2 3} 2
+>>> 1
+### man-lsearch-67: lsearch manual page
+lsearch -integer {1 2 3} 4
+>>> -1
+### man-lsearch-69: lsearch manual page
+lsearch -integer {1 2 3} 0x2
+>>> -1
+### man-lsearch-70: lsearch manual page
+lsearch -integer {1 0x2 3} 2
+>>> -1
+### man-lsearch-71: lsearch manual page
+lsearch -integer {1 02 3} 2
+>>> -1
+### man-lsearch-72: lsearch manual page
+lsearch -integer {1 2 3} 2.0
+>>> -1
+### man-lsearch-73: lsearch manual page
+lsearch -integer {1 2 3} a
+>>> -1
+### man-lsearch-74: lsearch manual page
+lsearch -integer {1 a 3} 3
+>>> 2
+### man-lsearch-75: lsearch manual page
+lsearch -integer {1 a 3} 1
+>>> 0
+### man-lsearch-76: lsearch manual page
+lsearch -integer {1 a 3} 2
+>>> -1
+### man-lsearch-77: lsearch manual page
+lsearch -integer {1 2 3} {}
+>>> -1
+### man-lsearch-78: lsearch manual page
+lsearch -integer {1 {} 3} 1
+>>> 0
+### man-lsearch-79: lsearch manual page
+lsearch -integer {1 2 3} " 2"
+>>> -1
+### man-lsearch-80: lsearch manual page
+lsearch -integer {1 " 2" 3} 2
+>>> -1
+### man-lsearch-81: lsearch manual page
+lsearch -integer -all {1 2 1 3 1} 1
+>>> 0 2 4
+### man-lsearch-82: lsearch manual page
+lsearch -integer -all -inline {1 2 1 3 1} 1
+>>> 1 1 1
+### man-lsearch-83: lsearch manual page
+lsearch -integer -not {1 2 1 3 1} 1
+>>> 1
+### man-lsearch-84: lsearch manual page
+lsearch -integer -not -all {1 2 1} 1
+>>> 1
+### man-lsearch-85: lsearch manual page
+lsearch -real {1.5 2.5 3} 2.5
+>>> 1
+### man-lsearch-86: lsearch manual page
+lsearch -real {1 2 3} 2.0
+>>> -1
+### man-lsearch-87: lsearch manual page
+lsearch -real {1 2 3} 2
+>>> 1
+### man-lsearch-88: lsearch manual page
+lsearch -real {1 2.0 3} 2
+>>> -1
+### man-lsearch-89: lsearch manual page
+lsearch -real {1e1 2 3} 10
+>>> -1
+### man-lsearch-90: lsearch manual page
+lsearch -real {a 2 3} 3
+>>> 2
+### man-lsearch-91: lsearch manual page
+lsearch -real {1 2 3} a
+>>> -1
+### man-lsearch-92: lsearch manual page
+lsearch -real {1 2 3} 4
+>>> -1
+### man-lsearch-93: lsearch manual page
+lsearch -real {1 2 3} {}
+>>> -1
+### man-lsearch-94: lsearch manual page
+lsearch -ascii {a b c} b
+>>> 1
+### man-lsearch-95: lsearch manual page
+lsearch -ascii {a b c} b*
+>>> 1
+### man-lsearch-96: lsearch manual page
+lsearch -ascii -nocase {a b c} B
+>>> 1
+### man-lsearch-97: lsearch manual page
+lsearch -sorted {a b c d} c
+>>> 2
+### man-lsearch-98: lsearch manual page
+lsearch -sorted {a b c d} e
+>>> -1
+### man-lsearch-99: lsearch manual page
+lsearch -sorted {a b c d} 0
+>>> -1
+### man-lsearch-100: lsearch manual page
+lsearch -sorted {a b c d} bb
+>>> -1
+### man-lsearch-101: lsearch manual page
+lsearch -sorted {a b c d} a
+>>> 0
+### man-lsearch-102: lsearch manual page
+lsearch -sorted {a b c d} d
+>>> 3
+### man-lsearch-103: lsearch manual page
+lsearch -sorted {a b d e} c
+>>> -1
+### man-lsearch-104: lsearch manual page
+lsearch -sorted {} a
+>>> -1
+### man-lsearch-105: lsearch manual page
+lsearch -sorted {a} a
+>>> 0
+### man-lsearch-106: lsearch manual page
+lsearch -sorted {a} b
+>>> -1
+### man-lsearch-107: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 10
+>>> 2
+### man-lsearch-108: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 5
+>>> -1
+### man-lsearch-109: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 20
+>>> 3
+### man-lsearch-110: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 1
+>>> 0
+### man-lsearch-111: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 0
+>>> -1
+### man-lsearch-112: lsearch manual page
+lsearch -sorted -integer {1 2 10 20} 21
+>>> -1
+### man-lsearch-113: lsearch manual page
+lsearch -sorted -real {1 2.5 10 20} 2.5
+>>> 1
+### man-lsearch-114: lsearch manual page
+lsearch -sorted -real {1 2.5 10 20} 3
+>>> -1
+### man-lsearch-115: lsearch manual page
+lsearch -sorted -decreasing {d c b a} c
+>>> 1
+### man-lsearch-116: lsearch manual page
+lsearch -sorted -decreasing {d c b a} e
+>>> -1
+### man-lsearch-117: lsearch manual page
+lsearch -sorted -decreasing -integer {20 10 2 1} 10
+>>> 1
+### man-lsearch-118: lsearch manual page
+lsearch -sorted -decreasing -integer {20 10 2 1} 5
+>>> -1
+### man-lsearch-119: lsearch manual page
+lsearch -sorted -increasing {a b c} b
+>>> 1
+### man-lsearch-120: lsearch manual page
+lsearch -sorted -decreasing -increasing {a b c} b
+>>> 1
+### man-lsearch-121: lsearch manual page
+lsearch -sorted -nocase {a B c d} b
+>>> 1
+### man-lsearch-122: lsearch manual page
+lsearch -sorted -nocase {a B c d} C
+>>> 2
+### man-lsearch-123: lsearch manual page
+lsearch -sorted -all {a b b b c} b
+>>> 1 2 3
+### man-lsearch-124: lsearch manual page
+lsearch -sorted -all {a b c} d
+### man-lsearch-125: lsearch manual page
+lsearch -sorted -all {b b b} b
+>>> 0 1 2
+### man-lsearch-126: lsearch manual page
+lsearch -sorted -all -inline {a b b b c} b
+>>> b b b
+### man-lsearch-127: lsearch manual page
+lsearch -sorted -all -integer {1 2 2 3} 2
+>>> 1 2
+### man-lsearch-128: lsearch manual page
+lsearch -sorted -all -integer {1 2 2 3} 4
+### man-lsearch-129: lsearch manual page
+lsearch -sorted -all -integer {1 2 2 3} 0
+### man-lsearch-130: lsearch manual page
+lsearch -sorted -all -decreasing -integer {3 2 2 1} 2
+>>> 1 2
+### man-lsearch-131: lsearch manual page
+lsearch -sorted -not {a b c} b
+>>> 0
+### man-lsearch-132: lsearch manual page
+lsearch -sorted -not {a b c} a
+>>> 1
+### man-lsearch-133: lsearch manual page
+lsearch -sorted -not -inline {a b c} a
+>>> b
+### man-lsearch-134: lsearch manual page
+lsearch -sorted -not -all {a b c} a
+>>> 1 2
+### man-lsearch-135: lsearch manual page
+lsearch -sorted -not -all {a b b} b
+>>> 0
+### man-lsearch-136: lsearch manual page
+lsearch -sorted -start 1 {a b c d} c
+>>> 2
+### man-lsearch-137: lsearch manual page
+lsearch -sorted -start 2 {a b c d} b
+>>> -1
+### man-lsearch-138: lsearch manual page
+lsearch -sorted -start 3 {a b c d} c
+>>> -1
+### man-lsearch-139: lsearch manual page
+lsearch -sorted -start 1 -integer {1 2 3 4} 3
+>>> 2
+### man-lsearch-140: lsearch manual page
+lsearch -sorted -start 4 -integer {1 2 3 4} 3
+>>> -1
+### man-lsearch-141: lsearch manual page
+lsearch -sorted -bisect {a b c d} c
+>>> 2
+### man-lsearch-142: lsearch manual page
+lsearch -bisect {a b c d} c
+>>> 2
+### man-lsearch-143: lsearch manual page
+lsearch -bisect -sorted {a b c d} c
+>>> 2
+### man-lsearch-144: lsearch manual page
+lsearch -sorted -bisect {a b c d} bb
+>>> 1
+### man-lsearch-145: lsearch manual page
+lsearch -sorted -bisect {a b d e} c
+>>> 1
+### man-lsearch-146: lsearch manual page
+lsearch -sorted -bisect {a b d e} a
+>>> 0
+### man-lsearch-147: lsearch manual page
+lsearch -sorted -bisect {a b d e} 0
+>>> -1
+### man-lsearch-148: lsearch manual page
+lsearch -sorted -bisect {a b d e} z
+>>> 3
+### man-lsearch-149: lsearch manual page
+lsearch -sorted -bisect {a b b b e} b
+>>> 3
+### man-lsearch-150: lsearch manual page
+lsearch -sorted -bisect {a b b b e} bb
+>>> 3
+### man-lsearch-151: lsearch manual page
+lsearch -sorted -bisect -integer {1 5 10 20} 7
+>>> 1
+### man-lsearch-152: lsearch manual page
+lsearch -sorted -bisect -integer {1 5 10 20} 10
+>>> 2
+### man-lsearch-153: lsearch manual page
+lsearch -sorted -bisect -integer {1 5 10 20} 25
+>>> 3
+### man-lsearch-154: lsearch manual page
+lsearch -sorted -bisect -integer {1 5 10 20} 0
+>>> -1
+### man-lsearch-155: lsearch manual page
+lsearch -sorted -bisect -decreasing -integer {20 10 5 1} 7
+>>> 1
+### man-lsearch-156: lsearch manual page
+lsearch -sorted -bisect -decreasing -integer {20 10 5 1} 25
+>>> -1
+### man-lsearch-157: lsearch manual page
+lsearch -sorted -bisect -decreasing -integer {20 10 5 1} 0
+>>> 3
+### man-lsearch-158: lsearch manual page
+lsearch -sorted -bisect -decreasing -integer {20 10 5 1} 10
+>>> 1
+### man-lsearch-159: lsearch manual page
+lsearch -sorted -bisect -nocase {a B c} b
+>>> 1
+### man-lsearch-160: lsearch manual page
+lsearch -sorted -bisect -nocase {a B c} bb
+>>> 1
+### man-lsearch-161: lsearch manual page
+lsearch -bisect -sorted -start 1 {a b c d} c
+>>> 2
+### man-lsearch-162: lsearch manual page
+lsearch -bisect -sorted -all {a b c} b
+!!! -bisect is not compatible with -all or -not
+### man-lsearch-163: lsearch manual page
+lsearch -bisect -sorted -inline {a b c} b
+>>> b
+### man-lsearch-164: lsearch manual page
+lsearch -bisect -sorted -inline {a b d} c
+>>> b
+### man-lsearch-165: lsearch manual page
+lsearch -bisect -sorted -not {a b c} b
+!!! -bisect is not compatible with -all or -not
+### man-lsearch-166: lsearch manual page
+lsearch -dictionary {a1 a2 a10} a2
+>>> 1
+### man-lsearch-167: lsearch manual page
+lsearch -dictionary {a1 a2 a10} A2
+>>> -1
+### man-lsearch-168: lsearch manual page
+lsearch -dictionary -nocase {a1 a2 a10} A2
+>>> 1
+### man-lsearch-169: lsearch manual page
+lsearch -dictionary -sorted {a1 a2 a10} a10
+>>> 2
+### man-lsearch-170: lsearch manual page
+lsearch -dictionary -sorted {a1 a2 a10} a3
+>>> -1
+### man-lsearch-171: lsearch manual page
+lsearch -dictionary -sorted -bisect {a1 a2 a10} a3
+>>> 1
+### man-lsearch-172: lsearch manual page
+lsearch -dictionary -sorted -bisect {a1 a2 a10} a11
+>>> 2
+### man-lsearch-173: lsearch manual page
+lsearch -dictionary -sorted -bisect {a1 a2 a10} a0
+>>> -1
+### man-lsearch-174: lsearch manual page
+lsearch -index 0 {{a 1} {b 2}} b
+>>> 1
+### man-lsearch-175: lsearch manual page
+lsearch -index 1 {{a 1} {b 2}} 2
+>>> 1
+### man-lsearch-176: lsearch manual page
+lsearch -index 1 {{a 1} {b 2}} 3
+>>> -1
+### man-lsearch-177: lsearch manual page
+lsearch -index 0 {{a 1} {b 2}} *
+>>> 0
+### man-lsearch-178: lsearch manual page
+lsearch -index 0 -glob {{a 1} {b 2}} b*
+>>> 1
+### man-lsearch-179: lsearch manual page
+lsearch -index 0 -exact {{a 1} {b 2}} b*
+>>> -1
+### man-lsearch-180: lsearch manual page
+lsearch -index end {{a 1} {b 2}} 2
+>>> 1
+### man-lsearch-181: lsearch manual page
+lsearch -index end-1 {{a 1} {b 2}} b
+>>> 1
+### man-lsearch-182: lsearch manual page
+lsearch -index end-2 {{a 1} {b 2}} b
+!!! element -1 missing from sublist "a 1"
+### man-lsearch-183: lsearch manual page
+lsearch -index 2 {{a 1} {b 2}} b
+!!! element 2 missing from sublist "a 1"
+### man-lsearch-184: lsearch manual page
+lsearch -index 1 {{a 1} {b}} 1
+>>> 0
+### man-lsearch-185: lsearch manual page
+lsearch -index 1 {{a 1} {b}} b
+!!! element 1 missing from sublist "b"
+### man-lsearch-186: lsearch manual page
+lsearch -index 1 {{a 1} b} 1
+>>> 0
+### man-lsearch-187: lsearch manual page
+lsearch -index 1 {a b} b
+!!! element 1 missing from sublist "a"
+### man-lsearch-188: lsearch manual page
+lsearch -index 0 {a b} b
+>>> 1
+### man-lsearch-189: lsearch manual page
+lsearch -index 0 {a b} a
+>>> 0
+### man-lsearch-190: lsearch manual page
+lsearch -index {0 1} {{{a 1}} {{b 2}}} 2
+>>> 1
+### man-lsearch-191: lsearch manual page
+lsearch -index {0 1} {{{a 1}} {{b 2}}} 3
+>>> -1
+### man-lsearch-192: lsearch manual page
+lsearch -index {1 0} {{x {a 1}} {y {b 2}}} b
+>>> 1
+### man-lsearch-193: lsearch manual page
+lsearch -index {} {a b c} b
+>>> 1
+### man-lsearch-194: lsearch manual page
+lsearch -index x {a b c} b
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lsearch-196: lsearch manual page
+lsearch -index 1 -inline {{a 1} {b 2}} 2
+>>> b 2
+### man-lsearch-197: lsearch manual page
+lsearch -index 1 -all {{a 1} {b 2} {c 1}} 1
+>>> 0 2
+### man-lsearch-198: lsearch manual page
+lsearch -index 1 -all -inline {{a 1} {b 2} {c 1}} 1
+>>> {a 1} {c 1}
+### man-lsearch-199: lsearch manual page
+lsearch -index 1 -not {{a 1} {b 2} {c 1}} 1
+>>> 1
+### man-lsearch-200: lsearch manual page
+lsearch -index 1 -not -inline {{a 1} {b 2} {c 1}} 1
+>>> b 2
+### man-lsearch-201: lsearch manual page
+lsearch -index 1 -not -all {{a 1} {b 2} {c 1}} 1
+>>> 1
+### man-lsearch-202: lsearch manual page
+lsearch -index 1 -integer {{a 1} {b 2} {c 10}} 10
+>>> 2
+### man-lsearch-203: lsearch manual page
+lsearch -index 1 -integer -sorted {{a 1} {b 2} {c 10}} 10
+>>> 2
+### man-lsearch-204: lsearch manual page
+lsearch -index 1 -integer -sorted -bisect {{a 1} {b 2} {c 10}} 5
+>>> 1
+### man-lsearch-205: lsearch manual page
+lsearch -index 1 -integer -sorted -bisect -inline {{a 1} {b 2} {c 10}} 5
+>>> b 2
+### man-lsearch-206: lsearch manual page
+lsearch -index 0 -sorted {{a 1} {b 2} {c 3}} b
+>>> 1
+### man-lsearch-207: lsearch manual page
+lsearch -index 0 -sorted -bisect {{a 1} {b 2} {c 3}} bb
+>>> 1
+### man-lsearch-208: lsearch manual page
+lsearch -index 0 -sorted -bisect -inline {{a 1} {b 2} {c 3}} bb
+>>> b 2
+### man-lsearch-209: lsearch manual page
+lsearch -index 0 -start 1 {{a 1} {a 2} {a 3}} a
+>>> 1
+### man-lsearch-210: lsearch manual page
+lsearch -index 1 -start 1 -all {{a 1} {a 2} {a 2}} 2
+>>> 1 2
+### man-lsearch-211: lsearch manual page
+lsearch -index 1 -nocase {{a x} {b Y}} y
+>>> 1
+### man-lsearch-212: lsearch manual page
+lsearch -subindices -index 1 {{a 1} {b 2}} 2
+>>> 1 1
+### man-lsearch-213: lsearch manual page
+lsearch -subindices -index 1 -inline {{a 1} {b 2}} 2
+>>> b 2
+### man-lsearch-214: lsearch manual page
+lsearch -subindices -index 1 -all -inline {{a 1} {b 2} {c 2}} 2
+>>> 2 2
+### man-lsearch-215: lsearch manual page
+lsearch -subindices -index 1 -all {{a 1} {b 2} {c 2}} 2
+>>> {1 1} {2 1}
+### man-lsearch-216: lsearch manual page
+lsearch -subindices -index {0 1} -inline {{{a 1}} {{b 2}}} 2
+>>> {b 2}
+### man-lsearch-217: lsearch manual page
+lsearch -subindices -index {0 1} -all -inline {{{a 1}} {{b 2}}} 2
+>>> 2
+### man-lsearch-218: lsearch manual page
+lsearch -subindices {{a 1} {b 2}} 2
+!!! -subindices cannot be used without -index option
+### man-lsearch-219: lsearch manual page
+lsearch -subindices -inline {{a 1} {b 2}} a
+!!! -subindices cannot be used without -index option
+### man-lsearch-220: lsearch manual page
+lsearch -stride 2 {a 1 b 2} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-221: lsearch manual page
+lsearch -stride 2 {a 1 b 2} 2
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-222: lsearch manual page
+lsearch -stride 2 {a 1 b 2 b 3} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-223: lsearch manual page
+lsearch -stride 2 -all {a 1 b 2 b 3} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-224: lsearch manual page
+lsearch -stride 2 -inline {a 1 b 2 b 3} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-225: lsearch manual page
+lsearch -stride 2 -all -inline {a 1 b 2 b 3} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-226: lsearch manual page
+lsearch -stride 2 -index 1 {a 1 b 2} 2
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-227: lsearch manual page
+lsearch -stride 2 -index 1 -inline {a 1 b 2} 2
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-228: lsearch manual page
+lsearch -stride 2 -index 1 -all -inline {a 1 b 2 c 2} 2
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-229: lsearch manual page
+lsearch -stride 2 -index 1 -all {a 1 b 2 c 2} 2
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-230: lsearch manual page
+lsearch -stride 2 -not {a 1 b 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-231: lsearch manual page
+lsearch -stride 2 -not -all {a 1 b 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-232: lsearch manual page
+lsearch -stride 2 -not -all -inline {a 1 b 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-233: lsearch manual page
+lsearch -stride 3 {a 1 x b 2 y} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-234: lsearch manual page
+lsearch -stride 3 -index 2 {a 1 x b 2 y} y
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-235: lsearch manual page
+lsearch -stride 3 -index end {a 1 x b 2 y} y
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-236: lsearch manual page
+lsearch -stride 3 -index end-1 -all {a 1 x b 2 y c 1 z} 1
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-237: lsearch manual page
+lsearch -stride 3 -index end-1 -all -inline {a 1 x b 2 y c 1 z} 1
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-238: lsearch manual page
+lsearch -stride 3 -index 3 {a 1 x b 2 y} y
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-239: lsearch manual page
+lsearch -stride 2 {a b c} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-240: lsearch manual page
+lsearch -stride 2 {} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-241: lsearch manual page
+lsearch -stride 0 {a b} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-242: lsearch manual page
+lsearch -stride 1 {a b} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-243: lsearch manual page
+lsearch -stride -1 {a b} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-244: lsearch manual page
+lsearch -stride x {a b} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-245: lsearch manual page
+lsearch -stride 2 -sorted {a 1 b 2 c 3} b
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-246: lsearch manual page
+lsearch -stride 2 -sorted -bisect {a 1 b 2 c 3} bb
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-247: lsearch manual page
+lsearch -stride 2 -sorted -bisect -inline {a 1 b 2 c 3} bb
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-248: lsearch manual page
+lsearch -stride 2 -sorted -integer -index 1 {a 1 b 2 c 10} 10
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-249: lsearch manual page
+lsearch -stride 2 -start 2 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-250: lsearch manual page
+lsearch -stride 2 -start 1 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-251: lsearch manual page
+lsearch -stride 2 -start 3 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-252: lsearch manual page
+lsearch -stride 2 -start end {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-253: lsearch manual page
+lsearch -stride 2 -start end-1 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-254: lsearch manual page
+lsearch -stride 2 -start end-2 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-255: lsearch manual page
+lsearch -stride 2 -start end-3 {a 1 a 2} a
+!!! bad option "-stride": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-259: lsearch manual page
+lsearch -bogus {a b} a
+!!! bad option "-bogus": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-260: lsearch manual page
+lsearch -exact -glob {a b} a
+>>> 0
+### man-lsearch-261: lsearch manual page
+lsearch -glob -exact {a b*} b*
+>>> 1
+### man-lsearch-262: lsearch manual page
+lsearch -integer -exact {1 2} 2
+>>> 1
+### man-lsearch-263: lsearch manual page
+lsearch -exact -integer {1 2} 2
+>>> 1
+### man-lsearch-264: lsearch manual page
+lsearch -exact -real {1 2} 2
+>>> 1
+### man-lsearch-265: lsearch manual page
+lsearch -exact -ascii {1 2} 2
+>>> 1
+### man-lsearch-266: lsearch manual page
+lsearch -glob -integer {1 2} 2
+>>> 1
+### man-lsearch-267: lsearch manual page
+lsearch -integer -glob {1 2} 2
+>>> 1
+### man-lsearch-268: lsearch manual page
+lsearch -real -integer {1 2} 2
+>>> 1
+### man-lsearch-269: lsearch manual page
+lsearch -integer -real {1 2} 2
+>>> 1
+### man-lsearch-270: lsearch manual page
+lsearch -integer -nocase {1 2} 2
+>>> 1
+### man-lsearch-271: lsearch manual page
+lsearch -real -nocase {1 2} 2
+>>> 1
+### man-lsearch-272: lsearch manual page
+lsearch -dictionary -integer {1 2} 2
+>>> 1
+### man-lsearch-273: lsearch manual page
+lsearch -dictionary -nocase {A b} a
+>>> 0
+### man-lsearch-274: lsearch manual page
+lsearch -sorted -exact {a b} b
+>>> 1
+### man-lsearch-275: lsearch manual page
+lsearch -sorted -glob {a b} b
+>>> 1
+### man-lsearch-276: lsearch manual page
+lsearch -sorted -glob {a b} b*
+>>> 1
+### man-lsearch-277: lsearch manual page
+lsearch -sorted -ascii {a b} b
+>>> 1
+### man-lsearch-278: lsearch manual page
+lsearch -all -sorted -inline {a b b} b
+>>> b b
+### man-lsearch-279: lsearch manual page
+lsearch -inline -sorted {a b b} b
+>>> b
+### man-lsearch-280: lsearch manual page
+lsearch -inline -sorted {a b b} c
+### man-lsearch-281: lsearch manual page
+lsearch -inline -integer {1 2 3} 2
+>>> 2
+### man-lsearch-282: lsearch manual page
+lsearch -inline -integer {1 2 3} 5
+### man-lsearch-283: lsearch manual page
+lsearch -inline -real {1 2.5 3} 2.5
+>>> 2.5
+### man-lsearch-284: lsearch manual page
+lsearch -inline -all -integer {1 2 2 3} 2
+>>> 2 2
+### man-lsearch-285: lsearch manual page
+lsearch -inline -all -real {1 2.0 2 3} 2
+>>> 2
+### man-lsearch-286: lsearch manual page
+lsearch -not -integer {1 2 3} 2
+>>> 0
+### man-lsearch-287: lsearch manual page
+lsearch -not -all -integer {1 2 3} 2
+>>> 0 2
+### man-lsearch-288: lsearch manual page
+lsearch -not -all -inline -integer {1 2 3} 2
+>>> 1 3
+### man-lsearch-289: lsearch manual page
+lsearch -not -real {1 2 3} 2
+>>> 0
+### man-lsearch-290: lsearch manual page
+lsearch -not -nocase {a A b} a
+>>> 2
+### man-lsearch-291: lsearch manual page
+lsearch -not -nocase -all {a A b} a
+>>> 2
+### man-lsearch-292: lsearch manual page
+lsearch -not -all -nocase -inline {a A b} a
+>>> b
+### man-lsearch-293: lsearch manual page
+lsearch -nocase -all -inline {a A b} a
+>>> a A
+### man-lsearch-294: lsearch manual page
+lsearch -nocase -all -inline -glob {ab AB b} a*
+>>> ab AB
+### man-lsearch-295: lsearch manual page
+lsearch -nocase -inline -glob {ab AB b} A*
+>>> ab
+### man-lsearch-296: lsearch manual page
+lsearch -nocase -exact {ab AB b} AB
+>>> 0
+### man-lsearch-297: lsearch manual page
+lsearch -nocase -exact {ab AB b} aB
+>>> 0
+### man-lsearch-298: lsearch manual page
+lsearch -nocase -all {ab AB b} aB
+>>> 0 1
+### man-lsearch-299: lsearch manual page
+lsearch -nocase -sorted {ab AB b} aB
+>>> 0
+### man-lsearch-300: lsearch manual page
+lsearch -nocase -sorted -all {ab AB b} aB
+>>> 0 1
+### man-lsearch-301: lsearch manual page
+lsearch -start 1 -nocase {ab AB b} aB
+>>> 1
+### man-lsearch-302: lsearch manual page
+lsearch -start 2 -nocase {ab AB b} aB
+>>> -1
+### man-lsearch-303: lsearch manual page
+lsearch {1 2 3} 2
+>>> 1
+### man-lsearch-304: lsearch manual page
+lsearch {1 02 3} 2
+>>> -1
+### man-lsearch-305: lsearch manual page
+lsearch {1 2.0 3} 2
+>>> -1
+### man-lsearch-306: lsearch manual page
+lsearch {0x1 2 3} 1
+>>> -1
+### man-lsearch-307: lsearch manual page
+lsearch -integer {0x1 2 3} 1
+>>> -1
+### man-lsearch-308: lsearch manual page
+lsearch -integer {0b1 2 3} 1
+>>> -1
+### man-lsearch-309: lsearch manual page
+lsearch -integer {0o1 2 3} 1
+>>> -1
+### man-lsearch-310: lsearch manual page
+lsearch -integer {+1 2 3} 1
+>>> -1
+### man-lsearch-311: lsearch manual page
+lsearch -integer {-1 2 3} -1
+>>> 0
+### man-lsearch-312: lsearch manual page
+lsearch -integer {-1 2 3} 1
+>>> -1
+### man-lsearch-313: lsearch manual page
+lsearch -integer {-1 2 3} -01
+>>> -1
+### man-lsearch-314: lsearch manual page
+lsearch -integer {-1 2 3} -0x1
+>>> -1
+### man-lsearch-315: lsearch manual page
+lsearch -integer {{-1} 2 3} -1
+>>> 0
+### man-lsearch-316: lsearch manual page
+lsearch -real {-1.5 2 3} -1.5
+>>> 0
+### man-lsearch-317: lsearch manual page
+lsearch -real {-1.5 2 3} -1.50
+>>> -1
+### man-lsearch-318: lsearch manual page
+lsearch -real {-1.5 2 3} -15e-1
+>>> -1
+### man-lsearch-319: lsearch manual page
+lsearch -real {1.5 2 3} 1.5e0
+>>> -1
+### man-lsearch-320: lsearch manual page
+lsearch -real {1.5 2 3} 15e-1
+>>> -1
+### man-lsearch-321: lsearch manual page
+lsearch -real {1.5 2 3} .15e1
+>>> -1
+### man-lsearch-322: lsearch manual page
+lsearch -real {Inf 2 3} Inf
+>>> 0
+### man-lsearch-323: lsearch manual page
+lsearch -real {Inf 2 3} inf
+>>> -1
+### man-lsearch-324: lsearch manual page
+lsearch -real {-Inf 2 3} -Inf
+>>> 0
+### man-lsearch-325: lsearch manual page
+lsearch -real {1e400 2 3} Inf
+>>> -1
+### man-lsearch-326: lsearch manual page
+lsearch -real {1 2 3} Inf
+>>> -1
+### man-lsearch-327: lsearch manual page
+lsearch -real {1 2 3} NaN
+>>> -1
+### man-lsearch-328: lsearch manual page
+lsearch -integer {1 2 3} 1e0
+>>> -1
+### man-lsearch-329: lsearch manual page
+lsearch -integer {1 2 3} 1.
+>>> -1
+### man-lsearch-330: lsearch manual page
+lsearch -integer {1 2 3} 0.0
+>>> -1
+### man-lsearch-331: lsearch manual page
+lsearch -integer {1 2 3} -0
+>>> -1
+### man-lsearch-332: lsearch manual page
+lsearch -integer {0 2 3} -0
+>>> -1
+### man-lsearch-333: lsearch manual page
+lsearch -integer {-0 2 3} 0
+>>> -1
+### man-lsearch-334: lsearch manual page
+lsearch -integer {+0 2 3} 0
+>>> -1
+### man-lsearch-335: lsearch manual page
+lsearch -integer {1 2 3} " "
+>>> -1
+### man-lsearch-336: lsearch manual page
+lsearch -integer {1 2 3} {1 2}
+>>> -1
+### man-lsearch-337: lsearch manual page
+lsearch -integer {{1 2} 2 3} {1 2}
+>>> 0
+### man-lsearch-338: lsearch manual page
+lsearch -integer {{1 2} 2 3} 2
+>>> 1
+### man-lsearch-339: lsearch manual page
+lsearch -integer {2147483647 2 3} 2147483647
+>>> 0
+### man-lsearch-340: lsearch manual page
+lsearch -integer {2147483647 2 3} 2147483648
+>>> -1
+### man-lsearch-341: lsearch manual page
+lsearch -integer {-2147483648 2 3} -2147483648
+>>> 0
+### man-lsearch-342: lsearch manual page
+lsearch -integer {1 2 3} 99999999999
+>>> -1
+### man-lsearch-343: lsearch manual page
+lsearch -integer {99999999999 2 3} 2
+>>> 1
+### man-lsearch-344: lsearch manual page
+lsearch -integer {99999999999 2 3} 3
+>>> 2
+### man-lsearch-345: lsearch manual page
+lsearch {a b c} b c
+!!! bad option "a b c": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-346: lsearch manual page
+lsearch -all {a b c}
+>>> -1
+### man-lsearch-347: lsearch manual page
+lsearch -inline {a b c}
+>>> -1
+### man-lsearch-348: lsearch manual page
+lsearch -not {a b c}
+>>> -1
+### man-lsearch-349: lsearch manual page
+lsearch -start 1 {a b c}
+!!! missing starting index
+### man-lsearch-351: lsearch manual page
+lsearch -start 1
+>>> -1
+### man-lsearch-353: lsearch manual page
+lsearch -index 1
+>>> -1
+### man-lsearch-355: lsearch manual page
+lsearch -stride 2
+>>> -1
+### man-lsearch-357: lsearch manual page
+lsearch -- {a b c} b
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-358: lsearch manual page
+lsearch -glob -- {a b c} b*
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-359: lsearch manual page
+lsearch -all -- {a b c} b
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-360: lsearch manual page
+lsearch -all -- {a -- c} --
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-361: lsearch manual page
+lsearch -- {a -- c} --
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-362: lsearch manual page
+lsearch -exact -- {a -- c} --
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-363: lsearch manual page
+lsearch -exact {a -- c} --
+>>> 1
+### man-lsearch-364: lsearch manual page
+lsearch {a -- c} --
+>>> 1
+### man-lsearch-365: lsearch manual page
+lsearch {a -x c} -x
+>>> 1
+### man-lsearch-366: lsearch manual page
+lsearch -glob {a -x c} -x
+>>> 1
+### man-lsearch-367: lsearch manual page
+lsearch -glob {a -x c} -*
+>>> 1
+### man-lsearch-368: lsearch manual page
+lsearch -- -a {-a}
+!!! bad option "--": must be -all, -ascii, -bisect, -decreasing, -dictionary, -exact, -glob, -increasing, -index, -inline, -integer, -nocase, -not, -real, -regexp, -sorted, -start, or -subindices
+### man-lsearch-369: lsearch manual page
+lsearch {-a -b} -b
+>>> 1
+### man-lsearch-370: lsearch manual page
+lsearch -exact {-exact} -exact
+>>> 0
+### man-lsearch-371: lsearch manual page
+lsearch -exact {-exact -glob} -glob
+>>> 1

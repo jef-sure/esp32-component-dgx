@@ -1,0 +1,622 @@
+### man-multiline-1: multiline manual page
+set x 1
+set y 2
+list $x $y
+>>> 1 2
+### man-multiline-2: multiline manual page
+set x 1
+# set x 2
+set x
+>>> 1
+### man-multiline-3: multiline manual page
+# comment \
+continued
+set x 1
+>>> 1
+### man-multiline-4: multiline manual page
+set x 1 ;# comment \
+set x 2
+set x
+>>> 1
+### man-multiline-5: multiline manual page
+set x 1
+# comment \\
+set x 2
+set x
+>>> 2
+### man-multiline-6: multiline manual page
+set x {a
+b}
+llength $x
+>>> 2
+### man-multiline-7: multiline manual page
+set x "a
+b"
+string length $x
+>>> 3
+### man-multiline-8: multiline manual page
+set x [list a \
+  b]
+llength $x
+>>> 2
+### man-multiline-9: multiline manual page
+set x [list a b \
+c d]
+llength $x
+>>> 4
+### man-multiline-10: multiline manual page
+set x [list a b\
+c d]
+set x
+>>> a b c d
+### man-multiline-11: multiline manual page
+proc p {} {
+    # comment
+    return a
+}
+p
+>>> a
+### man-multiline-12: multiline manual page
+proc p {} {
+    return a ;# comment
+}
+p
+>>> a
+### man-multiline-13: multiline manual page
+proc p {a
+b} {
+    list $a $b
+}
+p 1 2
+>>> 1 2
+### man-multiline-14: multiline manual page
+proc p {
+    a
+    b
+} {
+    list $a $b
+}
+p 1 2
+>>> 1 2
+### man-multiline-15: multiline manual page
+proc p {a {b
+2}} {list $a $b}
+p 1
+>>> 1 2
+### man-multiline-16: multiline manual page
+if {1} {
+    set x a
+} else {
+    set x b
+}
+set x
+>>> a
+### man-multiline-17: multiline manual page
+if {0} {
+    set x a
+} else {
+    set x b
+}
+set x
+>>> b
+### man-multiline-18: multiline manual page
+if {0} {
+    set x a
+} elseif {1} {
+    set x c
+} else {
+    set x b
+}
+set x
+>>> c
+### man-multiline-20: multiline manual page
+if {1} {set x a} \
+else {set x b}
+set x
+>>> a
+### man-multiline-21: multiline manual page
+if {1} \
+{set x a}
+set x
+>>> a
+### man-multiline-22: multiline manual page
+if \
+{1} {set x a}
+set x
+>>> a
+### man-multiline-23: multiline manual page
+if {1 &&
+    1} {set x a}
+set x
+>>> a
+### man-multiline-24: multiline manual page
+if {1 &&
+    0} {set x a} else {set x b}
+set x
+>>> b
+### man-multiline-25: multiline manual page
+if {1
+    && 1} {set x a}
+set x
+>>> a
+### man-multiline-26: multiline manual page
+set i 0
+while {$i < 3} {
+    incr i
+}
+set i
+>>> 3
+### man-multiline-27: multiline manual page
+set i 0
+while {$i < 3} \
+{
+    incr i
+}
+set i
+>>> 3
+### man-multiline-28: multiline manual page
+for {set i 0} \
+    {$i < 3} \
+    {incr i} {
+    lappend l $i
+}
+set l
+>>> 0 1 2
+### man-multiline-30: multiline manual page
+foreach x {
+    a
+    b
+    c
+} {
+    lappend l $x
+}
+set l
+>>> a b c
+### man-multiline-31: multiline manual page
+foreach {a b} {
+    1 2
+    3 4
+} {
+    lappend l $a$b
+}
+set l
+>>> 12 34
+### man-multiline-32: multiline manual page
+set d {
+    a 1
+    b 2
+}
+dict get $d b
+>>> 2
+### man-multiline-33: multiline manual page
+set d [dict create \
+    a 1 \
+    b 2]
+dict get $d b
+>>> 2
+### man-multiline-34: multiline manual page
+set d {
+    a 1
+    b 2
+}
+dict size $d
+>>> 2
+### man-multiline-35: multiline manual page
+set d {
+    a 1
+    b 2
+}
+set d
+>>> 
+>>>     a 1
+>>>     b 2
+>>> 
+### man-multiline-36: multiline manual page
+set d {
+    a 1
+    b 2
+}
+dict keys $d
+>>> a b
+### man-multiline-37: multiline manual page
+set d {
+    a 1
+    b 2
+}
+dict set d c 3
+set d
+>>> a 1 b 2 c 3
+### man-multiline-38: multiline manual page
+set d {
+    a 1
+    b 2
+}
+dict unset d a
+set d
+>>> b 2
+### man-multiline-39: multiline manual page
+set l {
+    a
+    b
+}
+lappend l c
+set l
+>>> a b c
+### man-multiline-40: multiline manual page
+set l {
+    a
+    b
+}
+lindex $l 1
+>>> b
+### man-multiline-41: multiline manual page
+set l {
+    a
+    b
+}
+llength $l
+>>> 2
+### man-multiline-42: multiline manual page
+set l {
+    a
+    b
+}
+lreplace $l 0 0
+>>> b
+### man-multiline-43: multiline manual page
+set l {
+    a
+    b
+}
+linsert $l 1 X
+>>> a X b
+### man-multiline-44: multiline manual page
+set l {
+    a
+    b
+}
+lrange $l 0 end
+>>> a b
+### man-multiline-45: multiline manual page
+set l {
+    a
+    b
+}
+lsort $l
+>>> a b
+### man-multiline-46: multiline manual page
+set l {
+    b
+    a
+}
+lsort $l
+>>> a b
+### man-multiline-47: multiline manual page
+set l {
+    a
+    b
+}
+join $l ,
+>>> a,b
+### man-multiline-48: multiline manual page
+set l {
+    a
+    b
+}
+concat $l c
+>>> a
+>>>     b c
+### man-multiline-49: multiline manual page
+set l {
+    a
+    b
+}
+lset l 0 X
+set l
+>>> X b
+### man-multiline-50: multiline manual page
+set l {
+    a
+    b
+}
+lreverse $l
+>>> b a
+### man-multiline-51: multiline manual page
+set l {
+    a
+    b
+}
+lsearch $l b
+>>> 1
+### man-multiline-52: multiline manual page
+set l {
+    a
+    b
+}
+lassign $l x y
+list $x $y
+>>> a b
+### man-multiline-53: multiline manual page
+set s "
+text
+"
+string length $s
+>>> 6
+### man-multiline-54: multiline manual page
+set s "
+text
+"
+string trim $s
+>>> text
+### man-multiline-55: multiline manual page
+set s {
+text
+}
+string length $s
+>>> 6
+### man-multiline-56: multiline manual page
+set s {
+text
+}
+split $s \n
+>>> {} text {}
+### man-multiline-57: multiline manual page
+set s "a\nb\nc"
+split $s \n
+>>> a b c
+### man-multiline-58: multiline manual page
+set s "a\nb\nc"
+llength [split $s \n]
+>>> 3
+### man-multiline-59: multiline manual page
+set s "a\nb\nc"
+foreach line [split $s \n] {puts $line}
+---
+a
+b
+c
+### man-multiline-60: multiline manual page
+set s "a\n\nc"
+foreach line [split $s \n] {puts <$line>}
+---
+<a>
+<>
+<c>
+### man-multiline-61: multiline manual page
+set s "a\n\nc\n"
+foreach line [split $s \n] {puts <$line>}
+---
+<a>
+<>
+<c>
+<>
+### man-multiline-62: multiline manual page
+set s "a b\nc d"
+foreach line [split $s \n] {puts [llength $line]}
+---
+2
+2
+### man-multiline-63: multiline manual page
+set s "a b\nc d"
+foreach {x y} $s {puts $y$x}
+---
+ba
+dc
+### man-multiline-64: multiline manual page
+set s "a b\nc d"
+llength $s
+>>> 4
+### man-multiline-65: multiline manual page
+set s "a b\nc d"
+lindex $s 3
+>>> d
+### man-multiline-66: multiline manual page
+set s "k1 v1\nk2 v2"
+dict get $s k2
+>>> v2
+### man-multiline-67: multiline manual page
+set s "k1 v1\nk2 v2"
+dict size $s
+>>> 2
+### man-multiline-68: multiline manual page
+set s "k1 v1\nk2 v2"
+dict keys $s
+>>> k1 k2
+### man-multiline-69: multiline manual page
+set s "k1 v1\nk2 v2"
+dict for {k v} $s {puts "$k=$v"}
+---
+k1=v1
+k2=v2
+### man-multiline-70: multiline manual page
+catch {
+    error x
+} r
+set r
+>>> x
+### man-multiline-71: multiline manual page
+catch {
+    set x 1
+} r
+set r
+>>> 1
+### man-multiline-72: multiline manual page
+catch {
+    error x
+} r; set r
+>>> x
+### man-multiline-73: multiline manual page
+catch {
+    expr {1/0}
+} r
+set r
+>>> divide by zero
+### man-multiline-75: multiline manual page
+catch {
+    error "multi
+line"
+} r
+set r
+>>> multi
+>>> line
+### man-multiline-76: multiline manual page
+catch {
+    error {multi
+line}
+} r
+split $r \n
+>>> multi line
+### man-multiline-77: multiline manual page
+puts a
+puts b
+puts c
+---
+a
+b
+c
+### man-multiline-78: multiline manual page
+puts a; puts b
+puts c
+---
+a
+b
+c
+### man-multiline-80: multiline manual page
+puts -nonewline a
+puts -nonewline b
+puts c
+---
+abc
+### man-multiline-81: multiline manual page
+puts "a
+b"
+---
+a
+b
+### man-multiline-82: multiline manual page
+puts {a
+b}
+---
+a
+b
+### man-multiline-83: multiline manual page
+puts "a\
+b"
+---
+a b
+### man-multiline-84: multiline manual page
+puts {a\
+b}
+---
+a b
+### man-multiline-85: multiline manual page
+puts a\
+b
+!!! can not find channel named "a"
+### man-multiline-86: multiline manual page
+puts [list a \
+b]
+---
+a b
+### man-multiline-87: multiline manual page
+puts "[list a \
+b]"
+---
+a b
+### man-multiline-88: multiline manual page
+puts "[string length abc]\
+[string length abcd]"
+---
+3 4
+### man-multiline-89: multiline manual page
+set x 5
+puts "x is $x"
+---
+x is 5
+### man-multiline-90: multiline manual page
+set x 5
+puts "x is ${x}"
+---
+x is 5
+### man-multiline-91: multiline manual page
+set x 5
+puts "x is [expr {$x * 2}]"
+---
+x is 10
+### man-multiline-92: multiline manual page
+set x 5
+puts "x is [
+    expr {$x * 2}
+]"
+---
+x is 10
+### man-multiline-93: multiline manual page
+set x [
+    expr {1 + 2}
+]
+set x
+>>> 3
+### man-multiline-94: multiline manual page
+set x [
+    list a
+    list b
+]
+set x
+>>> b
+### man-multiline-95: multiline manual page
+set x [expr {
+    1 +
+    2
+}]
+set x
+>>> 3
+### man-multiline-96: multiline manual page
+set x [expr {1 +
+2}]
+set x
+>>> 3
+### man-multiline-97: multiline manual page
+set x [expr {
+1 + 2
+}]
+set x
+>>> 3
+### man-multiline-98: multiline manual page
+set x [expr 1+\
+2]
+set x
+>>> 3
+### man-multiline-100: multiline manual page
+expr {
+    1 +
+    2 *
+    3
+}
+>>> 7
+### man-multiline-101: multiline manual page
+expr {
+    (1 +
+     2) *
+    3
+}
+>>> 9
+### man-multiline-102: multiline manual page
+expr {1 ? 
+  2 : 
+  3}
+>>> 2
+### man-multiline-103: multiline manual page
+expr {1 &&
+  0 ||
+  1}
+>>> 1
+### man-multiline-104: multiline manual page
+expr { 1 }
+>>> 1
+### man-multiline-108: multiline manual page
+expr {
+
+1
+
+}
+>>> 1

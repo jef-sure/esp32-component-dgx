@@ -1,0 +1,488 @@
+### switch-list: patterns and bodies as one list
+set x b
+switch -- $x { a {list A} b {list B} default {list D} }
+>>> B
+### switch-list-no-options: the list without options
+set x a
+switch $x { a {list A} b {list B} }
+>>> A
+### switch-words: patterns and bodies as words
+set x b
+switch -- $x a {list A} b {list B}
+>>> B
+### switch-words-no-dashes: words without --
+set x b
+switch $x a {list A} b {list B}
+>>> B
+### switch-default: default takes any string, as the last pattern
+switch -- zzz { a {list A} default {list D} }
+>>> D
+### switch-default-not-last: default elsewhere is a pattern like any
+list [switch -- default { default {list D} x {list X} }] [switch -- x { default {list D} y {list Y} }]
+>>> D {}
+### switch-no-match: no pattern matches, the result is empty
+switch -- c { a {list A} b {list B} }
+>>>
+### switch-first-match: the first pattern that matches
+switch -- a { a {list 1} a {list 2} }
+>>> 1
+### switch-fall-through: a body - goes on to the next body
+list [switch -- a { a - b {list AB} c {list C} }] [switch -- b { a - b {list AB} c {list C} }]
+>>> AB AB
+### switch-fall-chain: several - in a row
+switch -- b { a - b - c {list ABC} default {list D} }
+>>> ABC
+### switch-fall-default: - before default
+switch -- q { a - default {list AD} }
+>>> AD
+### switch-exact: -exact compares strings, not numbers
+list [switch -exact -- 1 { 1.0 {list a} 1 {list b} }] [switch -- 01 { 1 {list a} default {list b} }]
+>>> b b
+### switch-glob: -glob matches as string match
+list [switch -glob -- abc { a?? {list 1} * {list 2} }] [switch -glob -- xyz { a* {list 1} * {list 2} }] [switch -glob -- {[} { {\[} {list 3} default {list 4} }]
+>>> 1 2 3
+### switch-nocase: -nocase compares without case
+list [switch -nocase -- ABC { abc {list 1} default {list 2} }] [switch -nocase -glob -- ABC { a* {list 3} default {list 4} }]
+>>> 1 3
+### switch-nocase-unicode: without case beyond ASCII
+list [switch -nocase -- Éé { éÉ {list 1} default {list 2} }] [switch -nocase -glob -- ÉCOLE { é* {list 3} default {list 4} }]
+>>> 1 3
+### switch-prefixes: options written shorter
+list [switch -g -- abc { a* {list 1} }] [switch -n -e -- A { a {list 2} }]
+>>> 1 2
+### switch-empty-string: the empty string and the empty pattern
+list [switch -- {} { {} {list e} default {list d} }] [switch -- {} {} {list e2}]
+>>> e e2
+### switch-string-number: a number is compared by its text
+set n 5
+list [switch -- $n { 5 {list five} default {list other} }] [switch -- [expr {2 + 3}] { 5 {list five} }]
+>>> five five
+### switch-pattern-vars: patterns known only when it runs
+set p1 a
+set p2 b
+set x b
+switch -- $x $p1 {list A} $p2 {list B}
+>>> B
+### switch-pattern-default-var: the last pattern from a variable may be default
+set p default
+switch -- q a {list A} $p {list D}
+>>> D
+### switch-pattern-order: all the patterns are taken before any is compared, as Tcl takes the words
+set n 0
+switch -- a a {list A} [incr n] {list B} [incr n] {list C}
+set n
+>>> 2
+### switch-body-result: the result is the result of the body
+switch -- a { a { set q 1; incr q } }
+>>> 2
+### switch-body-vars: bodies run in the variables of the caller
+proc f {x} { switch -- $x { a { set r 1 } b { set r 2 } }; set r }
+list [f a] [f b]
+>>> 1 2
+### switch-in-loop: break and continue in a body go to the loop
+set r {}
+foreach x {a b c d} {
+    switch -- $x {
+        b { continue }
+        d { break }
+        default { lappend r $x }
+    }
+}
+set r
+>>> a c
+### switch-loop-words: break and continue in the arms of a switch Tcl runs uncompiled, which keeps the pattern under the body
+set r {}
+while 1 {switch x x break; lappend r no}
+foreach a {1 2} {switch x {y} {continue}; lappend r $a}
+foreach a {1 2} {switch -exact x x continue; lappend r $a}
+foreach a {1 2 3} {switch -glob $a 2* break; lappend r $a}
+foreach c {a quit b} {switch $c quit {break} default {lappend r $c}}
+foreach c {a quit b} {switch -- $c {qu\x69t {break} default {lappend r $c}}}
+foreach c {a skip b} {switch -nocase -- $c {SKIP {continue}}; lappend r $c}
+set r
+>>> 1 2 1 a a a b
+### switch-loop-words-proc: the same in a procedure, and an arm in an arm
+proc f {} {
+    set r {}
+    while 1 {switch x x {switch y y break}; lappend r no}
+    foreach a {1 2 3} {switch -glob $a 2* break; lappend r $a}
+    foreach c {a quit b} {switch $c quit {break} default {lappend r $c}}
+    foreach c {a skip b} {switch -- $c {sk\x69p {continue} default {lappend r $c}}}
+    dict for {k v} {a 1 b 2} {switch $k a continue; lappend r $k}
+    return $r
+}
+f
+>>> 1 a a b b
+### switch-loop-pending: break and continue under the words of a command around, in a script Tcl evaluates when it runs
+proc f {} {
+    set r {}
+    foreach a {1 2} {set q [list 1 [switch x x {lappend r s; continue}]]; lappend r $a}
+    foreach a {1 2} {set q [list 1 [eval {continue}]]; lappend r $a}
+    foreach a {1 2} {set q [list 1 [while "\[continue\]" {}]]; lappend r $a}
+    return $r
+}
+set r [f]
+foreach a {1 2} {set q [list 1 [eval continue]]; lappend r $a}
+foreach a {1 2} {set q [list 1 [while "\[break\]" {}]]; lappend r $a}
+set r
+>>> s s
+### switch-return: return from a body
+proc f {x} { switch -- $x { a { return A } }; return Z }
+list [f a] [f b]
+>>> A Z
+### switch-catch: a body that fails
+list [catch { switch -- a { a { error boom } } } m] $m
+>>> 1 boom
+### switch-nested: a switch in a body
+switch -- a { a { switch -- b { b {list AB} } } }
+>>> AB
+### switch-dash-string: a string that begins with - is read as an option
+set v -1
+switch $v 0 {list A} -1 {list B}
+!!! bad option "-1": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### switch-dash-string-code: its -errorcode
+set v -foo
+catch {switch $v a {list A} b {list B}} m o
+list $m [dict get $o -errorcode]
+>>> {bad option "-foo": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --} {TCL LOOKUP INDEX option -foo}
+### switch-dash-string-list-pattern: and before patterns made as lists
+set v -x
+set y b
+switch $v [list a $y] {list A} default {list B}
+!!! bad option "-x": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### switch-dash-ambiguous: - alone is ambiguous
+set v -
+switch $v a {list A} b {list B}
+!!! ambiguous option "-": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### switch-dash-mode: a mode after a mode
+set v -e
+switch -glob $v a {list A} b {list B}
+!!! bad option "-e": -glob option already found
+### switch-dash-mode-code: its -errorcode
+set v -exact
+catch {switch -glob $v a {list A} b {list B}} m o
+list $m [dict get $o -errorcode]
+>>> {bad option "-exact": -glob option already found} {TCL OPERATION SWITCH DOUBLEOPT}
+### switch-dash-option: an option, and then the patterns do not pair
+set v -exact
+switch $v a {list A} b {list B}
+!!! extra switch pattern with no body
+### switch-dash-dashes: -- and then the patterns do not pair
+set v --
+switch $v a {list A} b {list B}
+!!! extra switch pattern with no body
+### switch-dash-matchvar: -matchvar takes the next word, and wants -regexp
+set v -matchvar
+switch $v a {list A} b {list B}
+!!! -matchvar option requires -regexp option
+### switch-dash-matchvar-one: -matchvar with no word for it
+set v -matchvar
+switch $v a {list A}
+!!! missing variable name argument to -matchvar option
+### switch-dash-nocase-option: the pattern after it read as an option
+set v -nocase
+switch $v -x {list A} b {list B}
+!!! bad option "-x": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### switch-dash-list: in the form of one list the string is never an option
+set v -1
+switch $v { 0 {list A} -1 {list B} }
+>>> B
+### switch-dash-dashes-ok: after -- the string may begin with -
+set v -1
+switch -- $v 0 {list A} -1 {list B}
+>>> B
+### switch-dash-one-arm [dgx]: what Tcl would do depends on the text of the body
+set v --
+switch $v a {list A}
+!!! switch reads "--" as an option: write -- before a string that may begin with -
+### switch-odd [dgx]: a pattern with no body
+switch -- a b {list B} c
+!!c extra switch pattern with no body
+### switch-odd-list [dgx]: in the list
+switch -- a { b {list B} c }
+!!c extra switch pattern with no body
+### switch-odd-comment [dgx]: a pattern that looks like a comment
+switch -- a {
+    # a comment
+    b {list B}
+}
+!!c extra switch pattern with no body, this may be due to a comment incorrectly placed outside of a switch body - see the "switch" documentation
+### switch-empty-list [dgx]: an empty list
+switch -- a {}
+!!c wrong # args: should be "switch ?-option ...? string {?pattern body ...? ?default body?}"
+### switch-no-body [dgx]: the last body -
+switch -- a { a - }
+!!c no body specified for pattern "a"
+### switch-wrong-args [dgx]: a string and nothing more
+switch a
+!!c wrong # args: should be "switch ?-option ...? string ?pattern body ...? ?default body?"
+### switch-bad-option [dgx]: an option it does not have
+switch -foo -- a { a {list A} }
+!!c bad option "-foo": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### switch-double-mode [dgx]: two modes
+switch -exact -glob -- a { a {list A} }
+!!c bad option "-glob": -exact option already found
+### switch-regexp [dgx]: -regexp is not there
+switch -regexp -- a { a {list A} }
+!!c switch -regexp is not supported
+### switch-matchvar [dgx]: -matchvar wants -regexp
+switch -matchvar m -- a { a {list A} }
+!!c -matchvar option requires -regexp option
+### switch-body-subst [dgx]: a body is compiled, so it is written as it is
+set b {list A}
+switch -- a a $b
+!!c body of "switch" must be in braces or have no substitution
+### switch-list-subst [dgx]: so are the patterns and bodies as one list
+set l {a {list A}}
+switch -- a $l
+!!c the patterns and bodies of "switch" must be in braces or have no substitution
+### switch-expand [dgx]: {*} is not taken
+switch {*}{a a {list A}}
+!!c {*} cannot be used with "switch"
+### switch-ei-compiled: an error in a body Tcl compiles, in a procedure
+proc f {} {
+    switch -- a {
+        a {
+            error boom
+        }
+    }
+}
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (procedure "f" line 4)
+>>>     invoked from within
+>>> "f"
+### switch-ei-arm: an error in an arm of a switch Tcl runs uncompiled
+proc f {} {
+    switch -glob a {
+        b -
+        a* {
+            error boom
+        }
+    }
+}
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     ("a*" arm line 2)
+>>>     invoked from within
+>>> "switch -glob a {
+>>>         b -
+>>>         a* {
+>>>             error boom
+>>>         }
+>>>     }"
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"
+### switch-ei-fall: the pattern that matched, before the body it falls to
+proc f {} {
+    switch -exact b {
+        b -
+        a {
+            set x 1
+            error boom
+        }
+    }
+}
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     ("b" arm line 3)
+>>>     invoked from within
+>>> "switch -exact b {
+>>>         b -
+>>>         a {
+>>>             set x 1
+>>>             error boom
+>>>         }
+>>>     }"
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"
+### switch-ei-words: words without -- in a procedure
+proc f {x} { switch $x a { error boom } }
+catch {f a} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     ("a" arm line 1)
+>>>     invoked from within
+>>> "switch $x a { error boom } "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f a"
+### switch-ei-top: at the top level of a file, even with --
+catch {set r 1}
+switch -- a {
+    a {
+        error top
+    }
+}
+!!! top
+### switch-ei-top-chain: the chain of the error that ends the file
+proc f {} { error deep }
+switch -- a { a { f } }
+!!! deep
+### switch-ei-long-pattern: a long pattern is cut
+proc f {} { switch -glob abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz { abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz* { error boom } } }
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     ("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx..." arm line 1)
+>>>     invoked from within
+>>> "switch -glob abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz { abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz* { error boom } } "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### switch-ei-line: -errorline of an error in an arm
+proc f {} {
+    switch -glob a {
+        a {
+            set x 1
+            error boom
+        }
+    }
+}
+catch f m o
+dict get $o -errorline
+>>> 1
+### switch-ei-pattern-var: a pattern from a variable
+proc f {p} { switch a $p { error boom } }
+catch {f a} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     ("a" arm line 1)
+>>>     invoked from within
+>>> "switch a $p { error boom } "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f a"
+### switch-ei-nocase: -nocase without -glob, which Tcl runs uncompiled
+proc f {} { switch -nocase -- A { a { error boom } } }
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     ("a" arm line 1)
+>>>     invoked from within
+>>> "switch -nocase -- A { a { error boom } } "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### switch-ei-nocase-glob: and with -glob, which it compiles
+proc f {} { switch -nocase -glob -- A { a* { error boom } } }
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### switch-ei-backslash: an element with a backslash sequence
+proc f {} { switch -- a {a\x41 {error boom2} a {error boom}} }
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     ("a" arm line 1)
+>>>     invoked from within
+>>> "switch -- a {a\x41 {error boom2} a {error boom}} "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### switch-ei-braced-backslash: a backslash in braces is no sequence
+proc f {} { switch -- a {{a\x41} {error boom2} a {error boom}} }
+catch f m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### switch-list-backslash-newline: a backslash-newline in the list, between the arms, after the last and in a body, a space there
+proc f {x} {
+    switch -- $x {a {format 1}\
+        b {format\
+           2} c {list [string length "x\
+           y"] {p\
+q}}\
+    }
+}
+list [switch b {a {format 1} b {format 2}\
+}] [switch b {a {format 1}\
+ b {format 2}}] [f a] [f b] [f c]
+>>> 2 2 1 2 {3 {p q}}
+### switch-ei-list-lines: the line of an arm in a list of several lines
+proc f {} {
+    switch -glob b {
+        a {
+            list 1
+        }
+        b {
+            list 2
+            error boom
+        }
+    }
+}
+catch f m o
+list [dict get $o -errorinfo] [dict get $o -errorline]
+>>> {boom
+>>>     while executing
+>>> "error boom"
+>>>     ("b" arm line 3)
+>>>     invoked from within
+>>> "switch -glob b {
+>>>         a {
+>>>             list 1
+>>>         }
+>>>         b {
+>>>             list 2
+>>>             error boom
+>>>         }
+>>>     }"
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"} 1
+### switch-names: patterns written as they are, against strings of every origin: the same text of the module, an element of a list, texts made when it runs, numbers, lists
+proc f {at} {
+    switch $at { rest {return R} tick {return T} again {return A} 5 {return five} {} {return E} {a b} {return AB} default {return D} }
+}
+set l {tick again}
+list [f rest] [f tick] [f [lindex $l 1]] [f [string cat ti ck]] [f [format %s again]] [f 5] [f [expr {2 + 3}]] [f 05] [f 5.0] [f Tick] [f {}] [f [list tick]] [f [list a b]] [f "a  b"]
+>>> R T A T A five five D D D E T AB D
+### switch-names-words: the same with the patterns and bodies as words, -exact and --, at the global level and in a loop
+set r {}
+foreach at {tick tock again tick zz} {
+    lappend r [switch -exact -- $at tick {list T} tock - again {list TA} default {list D}]
+}
+set x again
+lappend r [switch -- $x tick {list T} again {list A}] [switch $x "a\x67ain" {list esc} default {list D}]
+>>> T TA TA T D A esc
+### switch-names-modules: a string of a module before, of the text of a pattern, matches as its text does
+set ::at tick
+set ::lst {rest again}
+===
+proc f {at} { switch $at { rest {return R} tick {return T} again {return A} default {return D} } }
+list [f $::at] [f [lindex $::lst 0]] [f [lindex $::lst 1]] [switch $::at { tock {list no} tick {list yes} }]
+>>> T R A yes
+### switch-names-options: -nocase and -glob compare as before, the strings of the module among them
+proc f {at} { list [switch -nocase -- $at { TICK {list T} default {list D} }] [switch -glob -- $at { t?ck {list G} default {list D} }] }
+list [f tick] [f Tick] [f tock] [f again]
+>>> {T G} {T D} {D G} {D D}

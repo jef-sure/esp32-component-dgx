@@ -1,0 +1,33 @@
+# The commands in C of test_tcl_light.c: those of actors, each run by a light
+# context of its own, and of the game that owns them.
+prefix act_
+
+# a step of the actor: the image it shows, and how long the step lasts, which pauses its light context
+command frame {image int} {ms int}
+
+# moves the actor down by d
+command dy {d int}
+
+# the actor stays as it is: its light context pauses for good
+command hold
+
+# goes on in another procedure; a transition the game sent the actor goes there instead
+command goto {target proc}
+
+# tells the game something, which may run another actor at once, or send this one a transition it takes
+command signal {what int}
+
+# the number of the actor whose light context runs the command, -1 in any other script
+command who
+
+# runs a body once
+command run {body body}
+
+# runs the steps of another actor now, until it pauses: the value it paused with
+command poke {who int}
+
+# asks to be called again later, which a light context does not do
+command later
+
+# runs a body, and tells the game when it is cancelled, with the procedure it was given then
+command hang {target proc} {body body}

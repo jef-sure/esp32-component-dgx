@@ -1,0 +1,67 @@
+### brace-open: a brace left open
+set a {b
+!!c 1: missing close-brace
+### bracket-open: a bracket left open
+set a [list b
+!!c 1: missing close-bracket
+### quote-open: a quote left open
+set a "b
+!!c 1: missing "
+### extra-after-brace: characters after a closing brace
+set a {b}c
+!!c 1: extra characters after close-brace
+### extra-after-quote: and after a closing quote
+set a "b"c
+!!c 1: extra characters after close-quote
+### error-line: the line of an error of compiling
+set a 1
+set b 2
+nosuch
+!!c 3: invalid command name "nosuch"
+### error-line-in-proc: in the body of a procedure
+proc f {} {
+    set x 1
+    nosuch
+}
+!!c 3: invalid command name "nosuch"
+### namespace-name: a name with :: inside it
+set a::b 1
+!!c namespaces are not supported
+### namespace-proc: a procedure named with :: inside it
+proc a::b {} {}
+!!c namespaces are not supported
+### namespace-cmd: a command named so
+a::b
+!!c namespaces are not supported
+### while-bare: a condition of while with a substitution outside braces
+set x 0
+while $x<10 {incr x}
+!!c condition of "while" must be in braces or have no substitution
+### for-body-subst: a body with a substitution
+set b {incr x}
+for {set x 0} {$x < 3} {incr x} $b
+!!c body of "for" must be in braces or have no substitution
+### proc-body-subst: the body of proc
+set b {return 1}
+proc f {} $b
+!!c body of "proc" must be in braces or have no substitution
+### proc-name-subst: the name of proc
+set n f
+proc $n {} {}
+!!c name of "proc" must have no substitution
+### expand-compiled: {*} with a command that takes a script
+if {*}{1 {}}
+!!c {*} cannot be used with "if"
+### while-args: while with a wrong number of words
+while {1}
+!!c wrong # args: should be "while test command"
+### fn-unknown: a function Tcl 8.6 has that this one does not
+expr {entier(1.5)}
+!!c invalid command name "tcl::mathfunc::entier"
+### literal-overflow: an integer literal outside 32 bits
+set x [expr {4294967296}]
+!!c integer overflow
+### foreach-varlist-subst: the variable list of foreach with a substitution
+set v x
+foreach $v {1 2} {}
+!!c varList of "foreach" must be in braces or have no substitution

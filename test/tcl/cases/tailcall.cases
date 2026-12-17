@@ -1,0 +1,611 @@
+### tc-result: the command called in place of the procedure gives its result
+proc seven {} { return 7 }
+proc p {} { tailcall seven }
+p
+>>> 7
+### tc-words: the words are passed as they are, default values and args filled in
+proc d {a {b 5} args} { list $a $b $args }
+proc p1 {} { tailcall d 1 }
+proc p2 {} { tailcall d 1 2 }
+proc p3 {x} { tailcall d $x 2 "3 4" 5 }
+list [p1] [p2] [p3 0]
+>>> {1 5 {}} {1 2 {}} {0 2 {{3 4} 5}}
+### tc-defaults: words left out take their default values, and a parameter changed keeps the words of the call
+proc df {a {b 5}} { list $a $b [info level 0] }
+proc dk {a {b 5}} { incr a; list $a $b [info level 0] }
+proc p {} { tailcall df 1 }
+proc q {x} { tailcall dk $x }
+proc r {} { tailcall df 1 2 }
+list [p] [q 3] [r]
+>>> {1 5 {df 1}} {4 5 {dk 3}} {1 2 {df 1 2}}
+### tc-nothing-after: the procedure ends at tailcall, nothing after it runs
+proc seven {} { return 7 }
+proc p {} {
+    tailcall seven
+    puts never
+    return 8
+}
+p
+>>> 7
+### tc-level: the procedure called stands at the level of the one that ended
+proc lvx {args} { list [info level] [info level 0] [info level -1] }
+proc lv2 {x} { tailcall lvx $x 2 }
+proc outer {} { lv2 7 }
+outer
+>>> 2 {lvx 7 2} outer
+### tc-level-name: info level 0 gives the name as tailcall wrote it
+proc lvx {args} { info level 0 }
+proc q1 {} { tailcall ::lvx 1 }
+proc q2 {} { set n lvx; tailcall $n "a b" }
+list [q1] [q2]
+>>> {::lvx 1} {lvx {a b}}
+### tc-level-chain: a chain of tailcalls stays at one level
+proc a {n} { if {$n} { tailcall b [expr {$n - 1}] }; info level }
+proc b {n} { tailcall a $n }
+proc top {} { a 5 }
+list [top] [a 3]
+>>> 2 1
+### tc-plain-call: a call in the place of a tailcall is no tailcall: a level deeper
+proc lv {} { info level }
+proc a {} { lv }
+proc b {} { tailcall lv }
+list [a] [b]
+>>> 2 1
+### tc-outside: at the global level tailcall is an error
+list [catch {tailcall list a} m o] $m [dict get $o -errorcode]
+>>> 1 {tailcall can only be called from a proc, lambda or method} {TCL TAILCALL ILLEGAL}
+### tc-outside-empty: without words as well
+list [catch {tailcall} m o] $m [dict get $o -errorcode]
+>>> 1 {tailcall can only be called from a proc, lambda or method} {TCL TAILCALL ILLEGAL}
+### tc-outside-error: the error of tailcall at the global level ends the script
+tailcall list a
+!!! tailcall can only be called from a proc, lambda or method
+### tc-empty: tailcall without words ends the procedure with the empty result
+proc p {} { set a 5; tailcall; return no }
+list [p]
+>>> {}
+### tc-empty-expand: an empty list of words ends it so too
+proc p {} { set l {}; tailcall {*}$l; return no }
+list [p]
+>>> {}
+### tc-catch-code: catch takes tailcall as a return, the empty result and level 1
+proc p {} { set c [catch {tailcall} r o]; list $c $r $o }
+p
+>>> 2 {} {-code 0 -level 1}
+### tc-catch-later: in a catch the command is called when the procedure ends
+proc x1 {} { return x1 }
+proc p {} { catch {tailcall x1} m; return "own $m" }
+p
+>>> x1
+### tc-catch-error-end: a procedure that ends with an error drops the command
+proc x1 {} { return x1 }
+proc p {} { catch {tailcall x1}; error own }
+list [catch p m] $m
+>>> 1 own
+### tc-catch-break-end: and one that ends with break
+proc x1 {} { return x1 }
+proc p {} { catch {tailcall x1}; return -code break }
+list [catch p m] $m
+>>> 3 {}
+### tc-catch-level-end: and a return of more than one level
+proc x1 {} { return x1 }
+proc p {} { catch {tailcall x1}; return -level 2 r }
+proc q {} { p; return no }
+q
+>>> r
+### tc-catch-replace: a later tailcall replaces the command left before
+proc x1 {} { return x1 }
+proc x2 {} { return x2 }
+proc p {} { catch {tailcall x1} m; catch {tailcall x2} n; return "own $m $n" }
+p
+>>> x2
+### tc-catch-clear: tailcall without words takes it away
+proc x1 {} { return x1 }
+proc p {} { catch {tailcall x1}; catch {tailcall}; return own }
+p
+>>> own
+### tc-catch-now: a tailcall outside the catch, after one in it, ends the procedure at once
+proc x1 {} { return x1 }
+proc x2 {} { return x2 }
+proc p {} { catch {tailcall x1}; tailcall x2 }
+p
+>>> x2
+### tc-catch-error: an error of the command is not taken by a catch of the procedure
+proc ct {} { catch { tailcall error boom } r; return "caught $r" }
+if {[catch ct m o]} { list 1 $m [dict get $o -errorinfo] } else { set m }
+>>> 1 boom {boom
+>>>     while executing
+>>> "error boom"
+>>>     invoked from within
+>>> "ct"}
+### tc-catch-loop: a catch in a loop leaves the command of the last turn
+proc show {i} { return "turn $i" }
+proc p {} {
+    foreach i {1 2 3} { catch {tailcall show $i} m; append ms $m }
+    return "own $ms"
+}
+p
+>>> turn 3
+### tc-try: try takes it as a return, finally runs, then the command
+proc x1 {} { return x1 }
+proc p {} {
+    try { tailcall x1 } on return {r o} { puts "on return [list $r]" } finally { puts finally }
+    return own
+}
+p
+>>> x1
+---
+on return {}
+finally
+### tc-try-finally: in finally the procedure ends after the body of try
+proc x1 {} { return x1 }
+proc p {} {
+    try { puts body } finally { tailcall x1 }
+    return own
+}
+p
+>>> x1
+---
+body
+### tc-foreach: from the body of a loop the procedure ends at once
+proc x1 {} { return x1 }
+proc p {} { foreach i {1 2 3} { if {$i == 2} { tailcall x1 } }; return no }
+p
+>>> x1
+### tc-while: and from the body of while
+proc p {} { set i 0; while 1 { incr i; if {$i > 3} { tailcall list $i } } }
+p
+>>> 4
+### tc-switch: and from an arm of switch
+proc p {v} { switch $v { a { tailcall list A } b { tailcall list B } }; return none }
+list [p a] [p b] [p c]
+>>> A B none
+### tc-in-word: in a word of a command the procedure ends before the command runs
+proc x1 {} { return x1 }
+proc p {} { set a [tailcall x1]; return no }
+p
+>>> x1
+### tc-subst: the name may come from a substitution
+proc p {c} { tailcall $c 7 }
+list [p list] [p llength]
+>>> 7 1
+### tc-expand: the words may come from {*}
+proc p {} { set cmd {list 1 2}; tailcall {*}$cmd 3 }
+proc q {} { set l {a {b c}}; tailcall list {*}$l d }
+proc d {a {b 5} args} { list $a $b $args }
+proc r {} { tailcall d {*}{1 2 3} }
+list [p] [q] [r]
+>>> {1 2 3} {a {b c} d} {1 2 3}
+### tc-expand-bad: a list that does not parse is an error of the procedure
+proc p {} { set l "a \{b"; tailcall {*}$l }
+list [catch p m o] $m [dict get $o -errorinfo]
+>>> 1 {unmatched open brace in list} {unmatched open brace in list
+>>>     while executing
+>>> "tailcall {*}$l "
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p"}
+### tc-core: a core command runs in the variables of the caller
+proc p {} { set a 5; tailcall set a }
+proc q {} { set mine 1; tailcall info locals }
+proc r {} { set mine 1; q }
+proc s {} { tailcall incr ::g }
+set a top
+set g 1
+s
+list [p] [r] $g
+>>> top mine 2
+### tc-core-error: the error of a core command quotes its words
+proc p {} { set a 5; tailcall set nosuch }
+list [catch p m o] $m [dict get $o -errorinfo]
+>>> 1 {can't read "nosuch": no such variable} {can't read "nosuch": no such variable
+>>>     while executing
+>>> "set nosuch"
+>>>     invoked from within
+>>> "p"}
+### tc-break: break called in place of a procedure breaks the loop of its caller
+proc brk {} { tailcall break }
+set n 0
+foreach i {1 2 3} { incr n; brk; incr n 100 }
+set n
+>>> 1
+### tc-continue: and continue goes to its next turn
+proc cnt {} { tailcall continue }
+set n 0
+foreach i {1 2 3} { incr n; cnt; incr n 100 }
+set n
+>>> 3
+### tc-return-code: return called in place of a procedure acts in its caller
+proc t {} { tailcall return -code break }
+set c [catch {foreach i {1 2} { t; puts no }} m]
+list $c $m
+>>> 2 {}
+### tc-return-level: return -level 2 ends the caller and its caller
+proc t {} { tailcall return -level 2 x }
+proc o {} { t; return no }
+proc oo {} { set r [o]; return "oo $r" }
+oo
+>>> x
+### tc-return-from-called: the procedure called ends as any: return -code break is a break, break an error
+proc r {} { return -code break }
+proc t {} { tailcall r }
+proc r2 {} { break }
+proc t2 {} { tailcall r2 }
+list [catch t m] $m [catch t2 m] $m
+>>> 3 {} 1 {invoked "break" outside of a loop}
+### tc-errorinfo: the chain names the procedure called and quotes the words, then the caller
+proc a {} { tailcall b }
+proc b {} { error boom }
+proc c {} { a }
+catch c m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom "
+>>>     (procedure "b" line 1)
+>>>     invoked from within
+>>> "b"
+>>>     invoked from within
+>>> "a "
+>>>     (procedure "c" line 1)
+>>>     invoked from within
+>>> "c"
+### tc-errorinfo-words: the words are quoted as a list
+proc b {x y} { error "bad $x" }
+proc a {} { set v "1 2"; tailcall b $v {}}
+catch a m o
+dict get $o -errorinfo
+>>> bad 1 2
+>>>     while executing
+>>> "error "bad $x" "
+>>>     (procedure "b" line 1)
+>>>     invoked from within
+>>> "b {1 2} {}"
+>>>     invoked from within
+>>> "a"
+### tc-errorinfo-given: a chain given with the error goes on with the words and the caller
+proc ee {} { error boom INFO }
+proc te {} { tailcall ee }
+proc te2 {} { tailcall error boom INFO }
+list [catch te m o] [dict get $o -errorinfo] [catch te2 m o] [dict get $o -errorinfo]
+>>> 1 {INFO
+>>>     (procedure "ee" line 1)
+>>>     invoked from within
+>>> "ee"
+>>>     invoked from within
+>>> "te"} 1 {INFO
+>>>     invoked from within
+>>> "te2"}
+### tc-errorinfo-return: an error a return gives quotes the words of the call
+proc rr {} { return -code error -errorinfo FOO hi }
+proc rt {} { tailcall rr }
+proc rs {} { return -code error -errorcode {A B} hi }
+proc ru {} { tailcall rs }
+list [catch rt m o] [dict get $o -errorinfo] [catch ru m o] [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> 1 {FOO
+>>>     invoked from within
+>>> "rr"
+>>>     invoked from within
+>>> "rt"} 1 {hi
+>>>     while executing
+>>> "rs"
+>>>     invoked from within
+>>> "ru"} {A B}
+### tc-errorinfo-lines: the line of the caller, as after any call
+proc te3 {} {
+    set x 1
+    tailcall error boom
+}
+proc top {} {
+    set y 2
+
+    te3
+}
+list [catch top m o] [dict get $o -errorinfo] [dict get $o -errorline]
+>>> 1 {boom
+>>>     while executing
+>>> "error boom"
+>>>     invoked from within
+>>> "te3"
+>>>     (procedure "top" line 4)
+>>>     invoked from within
+>>> "top"} 1
+### tc-errorinfo-unknown: a name no command has is the error of the call
+proc u {} { set n zz; tailcall $n 1 }
+list [catch u m o] $m [dict get $o -errorcode] [dict get $o -errorinfo]
+>>> 1 {invalid command name "zz"} {TCL LOOKUP COMMAND zz} {invalid command name "zz"
+>>>     while executing
+>>> "zz 1"
+>>>     invoked from within
+>>> "u"}
+### tc-errorinfo-args: too many words is the error of the call
+proc b2 {x} { return $x }
+proc q {} { tailcall b2 1 2 }
+list [catch q m o] $m [dict get $o -errorinfo]
+>>> 1 {wrong # args: should be "b2 x"} {wrong # args: should be "b2 x"
+>>>     while executing
+>>> "b2 1 2"
+>>>     invoked from within
+>>> "q"}
+### tc-errorinfo-catch: an error of a command left by a tailcall in a catch
+proc b {} { error late }
+proc p {} {
+    catch { tailcall b } m
+    return "own $m"
+}
+if {[catch p m o]} { list 1 [dict get $o -errorinfo] } else { set m }
+>>> 1 {late
+>>>     while executing
+>>> "error late "
+>>>     (procedure "b" line 1)
+>>>     invoked from within
+>>> "b"
+>>>     invoked from within
+>>> "p"}
+### tc-errorinfo-eval-list: a procedure eval ran as a list ends, and the one called is told of as eval's command
+proc g {} { error gboom }
+proc f {} { tailcall g }
+proc h {} { tailcall error hboom }
+list [catch {eval [list f]} m o] [dict get $o -errorinfo] [catch {eval [list h]} m o] [dict get $o -errorinfo]
+>>> 1 {gboom
+>>>     while executing
+>>> "error gboom "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list f]"} 1 {hboom
+>>>     while executing
+>>> "error hboom"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list h]"}
+### tc-errorinfo-eval: an error in the script of eval called in place quotes the words of the call, in text compiled when the script runs
+proc s {} {}
+set t {proc s {} { tailcall eval {error inner} }}
+eval $t
+catch s m o
+dict get $o -errorinfo
+>>> inner
+>>>     while executing
+>>> "error inner"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error inner}"
+>>>     invoked from within
+>>> "s"
+### tc-errorcode: the code of an error of the command is kept
+proc t {} { tailcall throw {A B} msg }
+list [catch t m o] $m [dict get $o -errorcode]
+>>> 1 msg {A B}
+### tc-eval: in a procedure, eval of a script in braces leaves its procedure as well
+proc e1 {} { eval {tailcall list e1}; return no }
+proc e2 {} { eval {tailcall info level}; return no }
+proc e2o {} { e2 }
+list [e1] [e2o]
+>>> e1 1
+### tc-eval-text: eval of a text made when the script runs calls the command when the procedure ends
+proc e3 {s} { set r [eval $s]; return "no $r" }
+proc e4 {} { e3 {tailcall info level} }
+list [e3 {tailcall list yes}] [e4] [e3 {catch {tailcall list late} m; set m}]
+>>> yes 1 late
+### tc-eval-list: eval of a list too
+proc e5 {} { eval [list tailcall list "a b"]; return no }
+e5
+>>> {a b}
+### tc-eval-global: eval at the global level is no procedure
+list [catch {eval {tailcall list a}} m] $m [catch {eval [list tailcall list b]} m] $m
+>>> 1 {tailcall can only be called from a proc, lambda or method} 1 {tailcall can only be called from a proc, lambda or method}
+### tc-name-dynamic: tailcall named when it runs works as written
+proc p {} { set t tailcall; $t list 1 2; return no }
+proc q {} { set t tailcall; catch {$t list 3} m; return "own $m" }
+list [p] [q]
+>>> {1 2} 3
+### tc-recursion: a tailcall to itself runs far deeper than calls can go
+proc count {n acc} {
+    if {$n == 0} { return $acc }
+    incr acc $n
+    tailcall count [expr {$n - 1}] $acc
+}
+count 5000 0
+>>> 12502500
+### tc-recursion-catch: and from a catch, the command called when the procedure ends
+proc count {n acc} {
+    if {$n == 0} { return $acc }
+    catch { tailcall count [expr {$n - 1}] [incr acc $n] } m
+    return $m
+}
+count 500 0
+>>> 125250
+### tc-mutual: two procedures calling each other in turn
+proc even {n} { if {$n == 0} { return yes }; tailcall odd [expr {$n - 1}] }
+proc odd {n} { if {$n == 0} { return no }; tailcall even [expr {$n - 1}] }
+list [even 3000] [odd 3000] [even 3001]
+>>> yes no no
+### tc-locals: the locals of the procedure are gone, the caller's stay
+proc b {} { info exists x }
+proc a {} { set x 1; tailcall b }
+proc top {} { set x 2; list [a] $x }
+top
+>>> 0 2
+### tc-upvar: a procedure with links to its caller's variables ends as any
+proc a {} { upvar 1 v w; set w changed; tailcall b }
+proc b {} { upvar 1 v w; append w " again"; return $w }
+proc top {} { set v 1; list [a] $v }
+top
+>>> {changed again} {changed again}
+### tc-made-proc: a procedure a text compiled when the script runs defines anew
+proc h0 {} { return old }
+proc h1 {a} { return old }
+set s {proc h0 {} { return "h0 [info level 0]" }; proc h1 {a {b 2}} { list $a $b }}
+eval $s
+proc t0 {} { tailcall h0 }
+proc t1 {} { tailcall h1 1 }
+list [t0] [t1]
+>>> {h0 h0} {1 2}
+### tc-made-redefined: a procedure a text compiled when the script runs defined, defined anew while the one it called runs
+proc f {} {}
+proc f2 {} {}
+proc h {} { error boom }
+set s1 {proc f {} { tailcall g }}
+set s2 {proc f2 {} { tailcall g2 }}
+eval $s1
+eval $s2
+proc g {} {
+    eval {proc f {} { return new }}
+    for {set i 0} {$i < 10} {incr i} { eval "set x$i $i" }
+    list [info level 0] [f]
+}
+proc g2 {} {
+    eval {proc f2 {} { return new }}
+    for {set i 0} {$i < 10} {incr i} { eval "set x$i $i" }
+    h
+}
+list [f] [catch f2 m o] [dict get $o -errorinfo]
+>>> {g new} 1 {boom
+>>>     while executing
+>>> "error boom "
+>>>     (procedure "h" line 1)
+>>>     invoked from within
+>>> "h"
+>>>     (procedure "g2" line 4)
+>>>     invoked from within
+>>> "g2"
+>>>     invoked from within
+>>> "f2"}
+### tc-made-locals: one with locals made when it runs as well
+proc a {} { set n x; set $n 1; tailcall list [set $n] }
+a
+>>> 1
+### tc-struct [dgx]: the command of a struct gives its structure
+struct point {x {y 0}}
+proc p {} { tailcall point 1 2 }
+proc q {} { set n point; tailcall $n 3 }
+list [p] [q]
+>>> {x 1 y 2} {x 3 y 0}
+### tc-c [dgx]: a command in C called in place, its words laid out when it runs as for a name known only then
+proc p {} { tailcall collect 1 2 3 }
+proc q {} { tailcall label hi -options -pad 3 -bold 1 }
+list [p] [q]
+>>> {1 2 3} {hi 3 white 1}
+### tc-c-option [dgx]: an option is a word in its place unless -options comes before it
+proc q {} { tailcall label hi -pad 3 }
+list [catch q m] $m
+>>> 1 {wrong # args: should be "label text ?-pad value? ?-color value? ?-bold?"}
+### tc-c-sub [dgx]: a command in C of a subcommand
+proc p {} { tailcall pins set 3 1 }
+proc q {} { tailcall pins get 3 }
+p
+q
+>>> 1
+### tc-c-error [dgx]: its error quotes the words
+proc p {} { tailcall collect x }
+list [catch p m o] $m [dict get $o -errorinfo]
+>>> 1 {expected integer but got "x"} {expected integer but got "x"
+>>>     while executing
+>>> "collect x"
+>>>     invoked from within
+>>> "p"}
+### tc-c-body [dgx]: a command in C that takes a body cannot be called by tailcall: the body is compiled where it is written
+proc p {} { tailcall repeat 2 {error inside} }
+!!c 1: "repeat" takes a body and cannot be called by tailcall
+### tc-c-expr [dgx]: nor one that takes an expression
+proc p {} { tailcall dbl {1 + 2} }
+!!c 1: "dbl" takes an expression and cannot be called by tailcall
+### tc-c-wait [dgx]: one that waits ends the procedure and gives its result after the wait
+proc p {} { tailcall snooze 5 }
+list [p] [p]
+>>> done done
+### tc-c-in-body [dgx]: in a body of a command in C the procedure ends when the command passes the return on
+proc show {i} { return "turn $i" }
+proc p {} { set i 0; repeat 5 { incr i; if {$i == 3} { tailcall show $i } }; return no }
+p
+>>> turn 3
+### tc-after-script [dgx]: the script of after runs at the global level, where tailcall is an error
+proc x1 {} { return x1 }
+after 1 {catch {tailcall x1} m; puts $m}
+after 2
+>>>
+---
+tailcall can only be called from a proc, lambda or method
+### tc-unknown-literal: a name written as it is that no command has is an error of compiling
+proc p {} { tailcall nosuchcommand 1 }
+!!c 1: invalid command name "nosuchcommand"
+### tc-namespace: a name of a namespace is an error of compiling
+proc p {} { tailcall a::b 1 }
+!!c 1: namespaces are not supported
+### tc-compiled-only [dgx]: a command that runs only compiled cannot be called by tailcall
+proc p {} { tailcall if 1 {list a} }
+!!c 1: "if" runs only compiled and cannot be called by tailcall
+### tc-code-catch [dgx]: nor catch, try or lmap, whose scripts are compiled where they are written
+proc p {} { tailcall catch {lsort {b a}} m }
+!!c 1: "catch" runs only compiled and cannot be called by tailcall
+### tc-code-try [dgx]: try
+proc p {} { tailcall try {lsort {b a}} on error {} {} }
+!!c 1: "try" runs only compiled and cannot be called by tailcall
+### tc-code-lmap [dgx]: lmap
+proc p {} { tailcall lmap i {1 2} {lsort $i} }
+!!c 1: "lmap" runs only compiled and cannot be called by tailcall
+### tc-code-eval [dgx]: eval, whose script would be compiled only when it runs
+proc p {} { tailcall eval {lrange {1 2 3} 0 1} }
+!!c 1: "eval" takes a script and cannot be called by tailcall
+### tc-code-after [dgx]: after with a script
+proc p {} { tailcall after 5 {lsort {b a}} }
+!!c 1: "after" takes a script and cannot be called by tailcall
+### tc-code-after-unknown [dgx]: after whose first word is known only when it runs may take a script
+proc p {ms} { tailcall after $ms {lsort {b a}} }
+!!c 1: "after" takes a script and cannot be called by tailcall
+### tc-code-after-none [dgx]: after with no script may be called so: a pause, after next, after cancel
+proc p {} { tailcall after 5 }
+proc q {} { tailcall after next 5 }
+proc r {} { tailcall after cancel nosuch }
+list [p] [q] [r]
+>>> {} {} {}
+### tc-code-dict-for [dgx]: dict for
+proc p {} { tailcall dict for {k v} {a 1} {lreverse $k} }
+!!c 1: "dict for" takes a script and cannot be called by tailcall
+### tc-code-dict-update [dgx]: dict update and dict with as well, written by any beginning of their names
+proc p {} { tailcall dict upd d k v {lsort $v} }
+!!c 1: "dict update" takes a script and cannot be called by tailcall
+### tc-code-dict-unknown [dgx]: dict with a subcommand known only when it runs may take a script
+proc p {s} { tailcall dict $s {a 1} {set x} }
+!!c 1: "dict" takes a script and cannot be called by tailcall
+### tc-code-dict-none [dgx]: the other subcommands of dict may be called so
+proc p {} { tailcall dict get {a 1} a }
+p
+>>> 1
+### tc-code-tailcall [dgx]: the command of tailcall called by tailcall is checked the same way
+proc p {} { tailcall tailcall eval {lsort {b a}} }
+!!c 1: "eval" takes a script and cannot be called by tailcall
+### tc-code-c-script [dgx]: a command in C that takes a script
+proc p {} { tailcall defer 5 {lreverse {1 2}} }
+!!c 1: "defer" takes a script and cannot be called by tailcall
+### tc-code-c-callback [dgx]: or a callback, by its subcommand
+proc p {} { tailcall pins on 3 rising {lrepeat 2} }
+!!c 1: "pins on" takes a callback and cannot be called by tailcall
+### tc-code-c-sub-unknown [dgx]: a subcommand known only when it runs may be one that takes code
+proc p {s} { tailcall pins $s 3 rising {lrepeat 2} }
+!!c 1: a subcommand of "pins" takes a callback: tailcall cannot call it with a subcommand known only when it runs
+### tc-code-c-none [dgx]: a subcommand of the same command that takes none may be called so
+proc p {} { tailcall pins set 3 1 }
+p
+>>>
+### tc-code-chip: text compiled when the script runs may call the commands of the core that take code so
+proc p {} {}
+proc r {} {}
+set t {proc p {} { set a 5; tailcall eval {list x} }; proc r {} { tailcall dict for {k v} {a 1} {set ::kv $k$v} }}
+eval $t
+list [p] [r] $::kv
+>>> x {} a1
+### tc-code-chip-after [dgx]: after with a script as well
+proc q {} {}
+set t {proc q {} { tailcall after 10 {set ::done 1} }}
+eval $t
+set id [q]
+list $id [after cancel $id] [info exists ::done]
+>>> after#0 {} 0
+### tc-code-chip-c [dgx]: but not a command in C that takes code
+set t {proc p {} { tailcall defer 5 {set ::x 1} }}
+list [catch {eval $t} m] $m
+>>> 1 {"defer" takes a script and cannot be called by tailcall}

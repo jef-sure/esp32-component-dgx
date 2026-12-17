@@ -1,0 +1,1188 @@
+### format-literal-1: text without conversions
+format abc
+>>> abc
+### format-literal-2: text without conversions
+format "a b c"
+>>> a b c
+### format-literal-3: text without conversions
+format %%
+>>> %
+### format-literal-4: text without conversions
+format "100%%"
+>>> 100%
+### format-literal-5: text without conversions
+format "%%d"
+>>> %d
+### format-literal-6: text without conversions
+format "%d%%" 5
+>>> 5%
+### format-literal-7: text without conversions
+format ""
+### format-literal-8: text without conversions
+format "äö€"
+>>> äö€
+### format-literal-9: text without conversions
+format "tab\there"
+>>> tab	here
+### format-d-1: integer conversions
+format %d 5
+>>> 5
+### format-d-2: integer conversions
+format %d -5
+>>> -5
+### format-d-3: integer conversions
+format %i 42
+>>> 42
+### format-d-4: integer conversions
+format %d 0x10
+>>> 16
+### format-d-5: integer conversions
+format %d 0b101
+>>> 5
+### format-d-6: integer conversions
+format %d 0o17
+>>> 15
+### format-d-7 [dgx]: a leading zero does not make an octal
+format %d 010
+>>> 10
+### format-d-8: integer conversions
+format %d +5
+>>> 5
+### format-d-9: integer conversions
+format %d " 12 "
+>>> 12
+### format-d-10: integer conversions
+format %d 2147483647
+>>> 2147483647
+### format-d-11: integer conversions
+format %d -2147483648
+>>> -2147483648
+### format-d-12: integer conversions
+format %d 0
+>>> 0
+### format-d-13: integer conversions
+format %d -0
+>>> 0
+### format-d-14: integer conversions
+format {%d %d} 1 2
+>>> 1 2
+### format-d-15: integer conversions
+format %d 1 2
+>>> 1
+### format-d-16: integer conversions
+format %ld 5
+>>> 5
+### format-d-17: integer conversions
+format %lld 5
+>>> 5
+### format-d-18: integer conversions
+format %hd 70000
+>>> 4464
+### format-d-19: integer conversions
+format %hd -70000
+>>> -4464
+### format-d-20: integer conversions
+format %hd 5
+>>> 5
+### format-flags-1: flags and widths of integers
+format %5d 42
+>>>    42
+### format-flags-2: flags and widths of integers
+format %-5d| 42
+>>> 42   |
+### format-flags-3: flags and widths of integers
+format %05d 42
+>>> 00042
+### format-flags-4: flags and widths of integers
+format %05d -42
+>>> -0042
+### format-flags-5: flags and widths of integers
+format %+d 5
+>>> +5
+### format-flags-6: flags and widths of integers
+format %+d -5
+>>> -5
+### format-flags-7: flags and widths of integers
+format "% d" 5
+>>>  5
+### format-flags-8: flags and widths of integers
+format "% d" -5
+>>> -5
+### format-flags-9: flags and widths of integers
+format %+5d 5
+>>>    +5
+### format-flags-10: flags and widths of integers
+format %+05d 5
+>>> +0005
+### format-flags-11: flags and widths of integers
+format "%0 5d|" 3
+>>>  0003|
+### format-flags-12: flags and widths of integers
+format %-+5d| 3
+>>> +3   |
+### format-flags-13: flags and widths of integers
+format "%- 5d|" 5
+>>>  5   |
+### format-flags-14: flags and widths of integers
+format %-05d| 42
+>>> 00042|
+### format-flags-15: flags and widths of integers
+format %0-5d| 42
+>>> 00042|
+### format-flags-16: flags and widths of integers
+format %.3d 5
+>>> 005
+### format-flags-17: flags and widths of integers
+format %.3d -5
+>>> -005
+### format-flags-18: flags and widths of integers
+format %.0d 0
+>>> 0
+### format-flags-19: flags and widths of integers
+format %8.3d 5
+>>>      005
+### format-flags-20: flags and widths of integers
+format %-8.3d| 5
+>>> 005     |
+### format-flags-21: flags and widths of integers
+format %08.3d 5
+>>>      005
+### format-flags-22: flags and widths of integers
+format %+.3d 1
+>>> +001
+### format-flags-23: flags and widths of integers
+format "% .3d" 1
+>>>  001
+### format-flags-24: flags and widths of integers
+format %#d 5
+>>> 5
+### format-flags-25: flags and widths of integers
+format %2d 12345
+>>> 12345
+### format-flags-26: flags and widths of integers
+format %.1d 12345
+>>> 12345
+### format-unsigned-1: o x X b u of values that are positive
+format %x 255
+>>> ff
+### format-unsigned-2: o x X b u of values that are positive
+format %X 255
+>>> FF
+### format-unsigned-3: o x X b u of values that are positive
+format %x 0
+>>> 0
+### format-unsigned-4: o x X b u of values that are positive
+format %o 8
+>>> 10
+### format-unsigned-5: o x X b u of values that are positive
+format %o 0
+>>> 0
+### format-unsigned-6: o x X b u of values that are positive
+format %b 5
+>>> 101
+### format-unsigned-7: o x X b u of values that are positive
+format %b 0
+>>> 0
+### format-unsigned-8: o x X b u of values that are positive
+format %u 5
+>>> 5
+### format-unsigned-9: o x X b u of values that are positive
+format %u 2147483647
+>>> 2147483647
+### format-unsigned-10: o x X b u of values that are positive
+format %x 2147483647
+>>> 7fffffff
+### format-unsigned-11: o x X b u of values that are positive
+format %b 255
+>>> 11111111
+### format-unsigned-12: o x X b u of values that are positive
+format %08x 255
+>>> 000000ff
+### format-unsigned-13: o x X b u of values that are positive
+format %8x| 255
+>>>       ff|
+### format-unsigned-14: o x X b u of values that are positive
+format %-8x| 255
+>>> ff      |
+### format-unsigned-15: o x X b u of values that are positive
+format %08.4x 255
+>>>     00ff
+### format-unsigned-16: o x X b u of values that are positive
+format %.5b 5
+>>> 00101
+### format-unsigned-17: o x X b u of values that are positive
+format %#x 255
+>>> 0xff
+### format-unsigned-18: o x X b u of values that are positive
+format %#X 255
+>>> 0XFF
+### format-unsigned-19: o x X b u of values that are positive
+format %#x 0
+>>> 0x0
+### format-unsigned-20: o x X b u of values that are positive
+format %#o 8
+>>> 010
+### format-unsigned-21: o x X b u of values that are positive
+format %#o 0
+>>> 0
+### format-unsigned-22: o x X b u of values that are positive
+format %#o 1
+>>> 01
+### format-unsigned-23: o x X b u of values that are positive
+format %#b 5
+>>> 0b101
+### format-unsigned-24: o x X b u of values that are positive
+format %#b 0
+>>> 0b0
+### format-unsigned-25: o x X b u of values that are positive
+format %#08x 10
+>>> 0x00000a
+### format-unsigned-26: o x X b u of values that are positive
+format %#10x| 10
+>>>        0xa|
+### format-unsigned-27: o x X b u of values that are positive
+format %-#10x| 10
+>>> 0xa       |
+### format-unsigned-28: o x X b u of values that are positive
+format %#.3x 10
+>>> 0x00a
+### format-unsigned-29: o x X b u of values that are positive
+format %#010b 5
+>>> 0b00000101
+### format-unsigned-30: o x X b u of values that are positive
+format %#10b 5
+>>>      0b101
+### format-unsigned-31: o x X b u of values that are positive
+format %-#10b| 5
+>>> 0b101     |
+### format-unsigned-32: o x X b u of values that are positive
+format %5.3x 10
+>>>   00a
+### format-unsigned-33: o x X b u of values that are positive
+format %+x 5
+>>> 5
+### format-unsigned-34: o x X b u of values that are positive
+format "% x" 5
+>>> 5
+### format-unsigned-35: o x X b u of values that are positive
+format %+u 5
+>>> 5
+### format-unsigned-36: o x X b u of values that are positive
+format %hx 255
+>>> ff
+### format-unsigned-37: o x X b u of values that are positive
+format %hu 65535
+>>> 65535
+### format-unsigned-38: o x X b u of values that are positive
+format %lx 255
+>>> ff
+### format-unsigned-39: o x X b u of values that are positive
+format %lu 5
+>>> 5
+### format-unsigned-40: o x X b u of values that are positive
+format %.0x 0
+>>> 0
+### format-unsigned-41: o x X b u of values that are positive
+format %#.0x 0
+>>> 0x0
+### format-unsigned-42: o x X b u of values that are positive
+format %.0o 0
+>>> 0
+### format-unsigned-43: o x X b u of values that are positive
+format %#.0o 0
+>>> 0
+### format-unsigned-44: o x X b u of values that are positive
+format %3x| 4095
+>>> fff|
+### format-unsigned-45: o x X b u of values that are positive
+format %3x 4096
+>>> 1000
+### format-negative-1 [dgx]: negative values in the unsigned conversions are 32 bits
+format %x -1
+>>> ffffffff
+### format-negative-2 [dgx]: negative values in the unsigned conversions are 32 bits
+format %X -1
+>>> FFFFFFFF
+### format-negative-3 [dgx]: negative values in the unsigned conversions are 32 bits
+format %o -1
+>>> 37777777777
+### format-negative-4 [dgx]: negative values in the unsigned conversions are 32 bits
+format %b -1
+>>> 11111111111111111111111111111111
+### format-negative-5 [dgx]: negative values in the unsigned conversions are 32 bits
+format %u -1
+>>> 4294967295
+### format-negative-6 [dgx]: negative values in the unsigned conversions are 32 bits
+format %x -255
+>>> ffffff01
+### format-negative-7 [dgx]: negative values in the unsigned conversions are 32 bits
+format %x -2147483648
+>>> 80000000
+### format-negative-8 [dgx]: negative values in the unsigned conversions are 32 bits
+format %#x -1
+>>> 0xffffffff
+### format-negative-9 [dgx]: negative values in the unsigned conversions are 32 bits
+format %hx -1
+>>> ffff
+### format-negative-10 [dgx]: negative values in the unsigned conversions are 32 bits
+format %hu -1
+>>> 65535
+### format-negative-11 [dgx]: negative values in the unsigned conversions are 32 bits
+format %ho -1
+>>> 177777
+### format-negative-12 [dgx]: negative values in the unsigned conversions are 32 bits
+format %hb -1
+>>> 1111111111111111
+### format-negative-13 [dgx]: negative values in the unsigned conversions are 32 bits
+format %hX -255
+>>> FF01
+### format-negative-14 [dgx]: negative values in the unsigned conversions are 32 bits
+format %.3x -1
+>>> ffffffff
+### format-negative-15 [dgx]: negative values in the unsigned conversions are 32 bits
+format %x 3000000000
+>>> b2d05e00
+### format-negative-16 [dgx]: negative values in the unsigned conversions are 32 bits
+format %u 3000000000
+>>> 3000000000
+### format-negative-17 [dgx]: negative values in the unsigned conversions are 32 bits
+format %u 4294967295
+>>> 4294967295
+### format-negative-18 [dgx]: negative values in the unsigned conversions are 32 bits
+format %x 4294967296
+!!! integer overflow
+### format-negative-19 [dgx]: negative values in the unsigned conversions are 32 bits
+format %d 2147483648
+!!! integer overflow
+### format-negative-20 [dgx]: negative values in the unsigned conversions are 32 bits
+format %d 4294967296
+!!! integer overflow
+### format-negative-21 [dgx]: negative values in the unsigned conversions are 32 bits
+format %d -2147483649
+!!! integer overflow
+### format-c-1: characters
+format %c 65
+>>> A
+### format-c-2: characters
+format %c 97
+>>> a
+### format-c-3: characters
+format %c 0xe9
+>>> é
+### format-c-4: characters
+format %c 0x20ac
+>>> €
+### format-c-5: characters
+format %c 955
+>>> λ
+### format-c-7: characters
+format %5c| 65
+>>>     A|
+### format-c-8: characters
+format %-5c| 65
+>>> A    |
+### format-c-9: characters
+format %03c 65
+>>> 00A
+### format-c-10: characters
+format %-05c| 65
+>>> A0000|
+### format-c-11: characters
+format %c%c%c 72 105 33
+>>> Hi!
+### format-c-12: characters
+format %c 3.0
+!!! expected integer but got "3.0"
+### format-c-13: characters
+format %c abc
+!!! expected integer but got "abc"
+### format-c-astral-1 [dgx]: a character above U+FFFF is one character
+format %c 0x1F600
+>>> 😀
+### format-s-1: strings
+format %s abc
+>>> abc
+### format-s-2: strings
+format %s ""
+### format-s-3: strings
+format %s "a b"
+>>> a b
+### format-s-4: strings
+format %s 5
+>>> 5
+### format-s-5: strings
+format %s 1.5
+>>> 1.5
+### format-s-6: strings
+format %s 5.0
+>>> 5.0
+### format-s-7: strings
+format %s 1e10
+>>> 1e10
+### format-s-8: strings
+format %s ü
+>>> ü
+### format-s-9: strings
+format %5s abc
+>>>   abc
+### format-s-10: strings
+format "%-5s|" abc
+>>> abc  |
+### format-s-11: strings
+format %05s ab
+>>> 000ab
+### format-s-12: strings
+format %-05s| ab
+>>> ab000|
+### format-s-13: strings
+format %0-5s| ab
+>>> ab000|
+### format-s-14: strings
+format %.2s abcdef
+>>> ab
+### format-s-15: strings
+format %.0s abc
+### format-s-16: strings
+format %.10s abc
+>>> abc
+### format-s-17: strings
+format %5.1s| abc
+>>>     a|
+### format-s-18: strings
+format %05.1s| abc
+>>> 0000a|
+### format-s-19: strings
+format %5s ü
+>>>     ü
+### format-s-20: strings
+format %.1s üb
+>>> ü
+### format-s-21: strings
+format %.2s €€€
+>>> €€
+### format-s-22: strings
+format "%5.2s|%-5.2s|" abc def
+>>>    ab|de   |
+### format-s-23: strings
+format %+5s ab
+>>>    ab
+### format-s-24: strings
+format %#s 65
+>>> 65
+### format-s-25: strings
+format "%s %s" a b
+>>> a b
+### format-s-26: strings
+format %s {a b} c
+>>> a b
+### format-s-27: strings
+format %s [list a {b c}]
+>>> a {b c}
+### format-f-1: fixed-point floats
+format %f 1
+>>> 1.000000
+### format-f-2: fixed-point floats
+format %f -1
+>>> -1.000000
+### format-f-3: fixed-point floats
+format %f 0
+>>> 0.000000
+### format-f-4: fixed-point floats
+format %f 0.5
+>>> 0.500000
+### format-f-5: fixed-point floats
+format %f 0.25
+>>> 0.250000
+### format-f-6: fixed-point floats
+format %f 0.0625
+>>> 0.062500
+### format-f-7: fixed-point floats
+format %f 3.5
+>>> 3.500000
+### format-f-8: fixed-point floats
+format %f 0x10
+>>> 16.000000
+### format-f-9: fixed-point floats
+format %f 1e3
+>>> 1000.000000
+### format-f-10: fixed-point floats
+format %f 1e10
+>>> 10000000000.000000
+### format-f-11: fixed-point floats
+format %f 16777216
+>>> 16777216.000000
+### format-f-12: fixed-point floats
+format %f 0.000001
+>>> 0.000001
+### format-f-13: fixed-point floats
+format %f 5e-7
+>>> 0.000000
+### format-f-14: fixed-point floats
+format %f " 1.5 "
+>>> 1.500000
+### format-f-15: fixed-point floats
+format %.2f 3.14159
+>>> 3.14
+### format-f-16: fixed-point floats
+format %.0f 2.5
+>>> 2
+### format-f-17: fixed-point floats
+format %.0f 3.5
+>>> 4
+### format-f-18: fixed-point floats
+format %.0f 0.5
+>>> 0
+### format-f-19: fixed-point floats
+format %.0f 1.5
+>>> 2
+### format-f-20: fixed-point floats
+format %.0f 0.4
+>>> 0
+### format-f-21: fixed-point floats
+format %.0f 0.6
+>>> 1
+### format-f-22: fixed-point floats
+format %.0f 0.0
+>>> 0
+### format-f-23: fixed-point floats
+format %.1f 0.25
+>>> 0.2
+### format-f-24: fixed-point floats
+format %.1f 0.05
+>>> 0.1
+### format-f-25: fixed-point floats
+format %.1f 0.95
+>>> 0.9
+### format-f-26: fixed-point floats
+format %.1f 9.96
+>>> 10.0
+### format-f-27: fixed-point floats
+format %.1f 99.96
+>>> 100.0
+### format-f-28: fixed-point floats
+format %.2f 0.125
+>>> 0.12
+### format-f-29: fixed-point floats
+format %.2f 0.375
+>>> 0.38
+### format-f-30: fixed-point floats
+format %.3f 0.0625
+>>> 0.062
+### format-f-31: fixed-point floats
+format %.2f 0.999
+>>> 1.00
+### format-f-32: fixed-point floats
+format %.2f 0.001
+>>> 0.00
+### format-f-33: fixed-point floats
+format %.2f 0.0049
+>>> 0.00
+### format-f-34: fixed-point floats
+format %.2f 1e-10
+>>> 0.00
+### format-f-35: fixed-point floats
+format %.10f 0.5
+>>> 0.5000000000
+### format-f-36: fixed-point floats
+format %.10f 1.0
+>>> 1.0000000000
+### format-f-37: fixed-point floats
+format %.30f 1.0
+>>> 1.000000000000000000000000000000
+### format-f-38: fixed-point floats
+format %.f 2.5
+>>> 2
+### format-f-39: fixed-point floats
+format "%5.f|" 2.5
+>>>     2|
+### format-f-40: fixed-point floats
+format %#.0f 3
+>>> 3.
+### format-f-41: fixed-point floats
+format %#.0f 0.0
+>>> 0.
+### format-f-42: fixed-point floats
+format "%10.3f|" 3.14159
+>>>      3.142|
+### format-f-43: fixed-point floats
+format "%-10.3f|" 3.14159
+>>> 3.142     |
+### format-f-44: fixed-point floats
+format %010.3f 3.14159
+>>> 000003.142
+### format-f-45: fixed-point floats
+format %010.3f -3.14159
+>>> -00003.142
+### format-f-46: fixed-point floats
+format %+.2f 3
+>>> +3.00
+### format-f-47: fixed-point floats
+format "% .2f" 3
+>>>  3.00
+### format-f-48: fixed-point floats
+format %+f -0.5
+>>> -0.500000
+### format-f-49: fixed-point floats
+format %08.2f -3.14159
+>>> -0003.14
+### format-f-50: fixed-point floats
+format "%-08.2f|" 3.14159
+>>> 3.14    |
+### format-f-51: fixed-point floats
+format "%0-8.2f|" 3.14159
+>>> 3.14    |
+### format-f-52: fixed-point floats
+format %+08.2f 3.14159
+>>> +0003.14
+### format-f-53: fixed-point floats
+format %+05.1f 3
+>>> +03.0
+### format-f-54: fixed-point floats
+format %.1f -0.04
+>>> -0.0
+### format-f-55: fixed-point floats
+format %f -0.0
+>>> -0.000000
+### format-f-56: fixed-point floats
+format %f 0.0
+>>> 0.000000
+### format-f-57: fixed-point floats
+format %.2f 1234567
+>>> 1234567.00
+### format-f-58 [dgx]: fixed-point floats
+format %.0f 1e15
+>>> 999999986991104
+### format-f-59: fixed-point floats
+format %f 9999999
+>>> 9999999.000000
+### format-f-60: fixed-point floats
+format %.3f 2.5
+>>> 2.500
+### format-f-61: fixed-point floats
+format %.2f 100
+>>> 100.00
+### format-f-62: fixed-point floats
+format "%5.1f|" 99.94
+>>>  99.9|
+### format-f-63: fixed-point floats
+format "%5.1f|" 99.96
+>>> 100.0|
+### format-f-float-1 [dgx]: a float is not a double
+format %.1f 0.45
+>>> 0.4
+### format-f-float-2 [dgx]: a float is not a double
+format %.3f 2.0005
+>>> 2.000
+### format-f-float-3 [dgx]: a float is not a double
+format %f 2147483647
+>>> 2147483648.000000
+### format-f-float-4 [dgx]: a float is not a double
+format %f 4294967296
+!!! integer overflow
+### format-f-float-5 [dgx]: a float is not a double
+format %.20f 0.1
+>>> 0.10000000149011611938
+### format-f-float-6 [dgx]: a float is not a double
+format %f 3.4028235e38
+>>> 340282346638528859811704183484516925440.000000
+### format-f-float-7 [dgx]: a float is not a double
+format %.10f 0.1
+>>> 0.1000000015
+### format-f-float-8 [dgx]: a float is not a double
+format %f 16777217
+>>> 16777216.000000
+### format-e-1: exponent floats
+format %e 0
+>>> 0.000000e+00
+### format-e-2: exponent floats
+format %e 1
+>>> 1.000000e+00
+### format-e-3: exponent floats
+format %e 1234.5
+>>> 1.234500e+03
+### format-e-4: exponent floats
+format %e 123456789
+>>> 1.234568e+08
+### format-e-5: exponent floats
+format %e 1e-10
+>>> 1.000000e-10
+### format-e-6: exponent floats
+format %e 1e30
+>>> 1.000000e+30
+### format-e-7: exponent floats
+format %e 1e38
+>>> 1.000000e+38
+### format-e-8: exponent floats
+format %e 1e-5
+>>> 1.000000e-05
+### format-e-9: exponent floats
+format %e 0.0
+>>> 0.000000e+00
+### format-e-10: exponent floats
+format %e -2.5
+>>> -2.500000e+00
+### format-e-11: exponent floats
+format %E 0.000123
+>>> 1.230000E-04
+### format-e-12: exponent floats
+format %.0e 12345
+>>> 1e+04
+### format-e-13: exponent floats
+format %.0e 0.5
+>>> 5e-01
+### format-e-14: exponent floats
+format %.0e 1.5
+>>> 2e+00
+### format-e-15: exponent floats
+format %.0e 2.5
+>>> 2e+00
+### format-e-16: exponent floats
+format %.0e 9.5
+>>> 1e+01
+### format-e-17: exponent floats
+format %.0e 99.5
+>>> 1e+02
+### format-e-18: exponent floats
+format %.1e 0.25
+>>> 2.5e-01
+### format-e-19: exponent floats
+format %.3e 123456
+>>> 1.235e+05
+### format-e-20: exponent floats
+format %.3e -0.0
+>>> -0.000e+00
+### format-e-21: exponent floats
+format %#.0e 12345
+>>> 1.e+04
+### format-e-22: exponent floats
+format %+.1e 5
+>>> +5.0e+00
+### format-e-23: exponent floats
+format %08e 3.5
+>>> 3.500000e+00
+### format-e-24: exponent floats
+format "%12.3e|" 12345.678
+>>>    1.235e+04|
+### format-e-25: exponent floats
+format "%-12.3e|" 12345.678
+>>> 1.235e+04   |
+### format-e-26: exponent floats
+format %012.3e 12345.678
+>>> 0001.235e+04
+### format-e-27: exponent floats
+format %.15e 0.5
+>>> 5.000000000000000e-01
+### format-e-28 [dgx]: exponent floats
+format %e 1e-45
+>>> 1.401298e-45
+### format-e-29 [dgx]: exponent floats
+format %.9e 1e-45
+>>> 1.401298464e-45
+### format-e-30: exponent floats
+format %e 1.17549435e-38
+>>> 1.175494e-38
+### format-e-31: exponent floats
+format %e 3.4028235e38
+>>> 3.402823e+38
+### format-e-32: exponent floats
+format %.e 25
+>>> 2e+01
+### format-g-1: shortest of the two
+format %g 100000
+>>> 100000
+### format-g-2: shortest of the two
+format %g 1000000
+>>> 1e+06
+### format-g-3: shortest of the two
+format %g 0.0001
+>>> 0.0001
+### format-g-4: shortest of the two
+format %g 0.00001
+>>> 1e-05
+### format-g-5: shortest of the two
+format %g 123456789
+>>> 1.23457e+08
+### format-g-6: shortest of the two
+format %g 0.5
+>>> 0.5
+### format-g-7: shortest of the two
+format %g 100
+>>> 100
+### format-g-8: shortest of the two
+format %g 0
+>>> 0
+### format-g-9: shortest of the two
+format %g 0.0
+>>> 0
+### format-g-10: shortest of the two
+format %g -0.0
+>>> -0
+### format-g-11 [dgx]: shortest of the two
+format %g 1e100
+>>> inf
+### format-g-12: shortest of the two
+format %g 1e15
+>>> 1e+15
+### format-g-13: shortest of the two
+format %g 0.0001234
+>>> 0.0001234
+### format-g-14: shortest of the two
+format %g 123456
+>>> 123456
+### format-g-15: shortest of the two
+format %g 1234567
+>>> 1.23457e+06
+### format-g-16 [dgx]: shortest of the two
+format %g 1e-45
+>>> 1.4013e-45
+### format-g-17: shortest of the two
+format %g 3.4028235e38
+>>> 3.40282e+38
+### format-g-18: shortest of the two
+format %g 16777216
+>>> 1.67772e+07
+### format-g-19: shortest of the two
+format %G 1e-10
+>>> 1E-10
+### format-g-20: shortest of the two
+format %G 1e-5
+>>> 1E-05
+### format-g-21: shortest of the two
+format %.3g 3.14159
+>>> 3.14
+### format-g-22 [dgx]: shortest of the two
+format %.10g 0.1
+>>> 0.1000000015
+### format-g-23: shortest of the two
+format %.15g 0.5
+>>> 0.5
+### format-g-24: shortest of the two
+format %.0g 12345
+>>> 1e+04
+### format-g-25: shortest of the two
+format %.1g 9.5
+>>> 1e+01
+### format-g-26: shortest of the two
+format %.1g 0.95
+>>> 0.9
+### format-g-27: shortest of the two
+format %.2g 99.5
+>>> 1e+02
+### format-g-28: shortest of the two
+format %.2g 99.4
+>>> 99
+### format-g-29: shortest of the two
+format %.8g 1234567
+>>> 1234567
+### format-g-30: shortest of the two
+format %#g 1.5
+>>> 1.50000
+### format-g-31: shortest of the two
+format %#g 0
+>>> 0.00000
+### format-g-32: shortest of the two
+format %#g 100000
+>>> 100000.
+### format-g-33: shortest of the two
+format %#.3g 1
+>>> 1.00
+### format-g-34: shortest of the two
+format %#.8g 1234567
+>>> 1234567.0
+### format-g-35: shortest of the two
+format %+g 2
+>>> +2
+### format-g-36: shortest of the two
+format "%10g|" 2.5
+>>>        2.5|
+### format-g-37: shortest of the two
+format "%-10g|" 2.5
+>>> 2.5       |
+### format-g-38: shortest of the two
+format %010g 2.5
+>>> 00000002.5
+### format-g-39 [dgx]: shortest of the two
+format %.3g 1e-45
+>>> 1.4e-45
+### format-inf-1: infinite floats
+format %f Inf
+>>> inf
+### format-inf-2: infinite floats
+format %e -Inf
+>>> -inf
+### format-inf-3: infinite floats
+format %E Inf
+>>> INF
+### format-inf-4: infinite floats
+format %G Inf
+>>> INF
+### format-inf-5: infinite floats
+format %g -Inf
+>>> -inf
+### format-inf-6: infinite floats
+format %10f Inf
+>>>        inf
+### format-inf-7: infinite floats
+format "%-10f|" Inf
+>>> inf       |
+### format-inf-8: infinite floats
+format %010f Inf
+>>>        inf
+### format-inf-9: infinite floats
+format %+f Inf
+>>> +inf
+### format-inf-10: infinite floats
+format "% f" Inf
+>>>  inf
+### format-inf-11: infinite floats
+format %f 1e400
+>>> inf
+### format-inf-12: infinite floats
+format %f NaN
+!!! floating point value is Not a Number
+### format-inf-13: infinite floats
+format %g NaN
+!!! floating point value is Not a Number
+### format-errors-1: wrong arguments
+format
+!!c wrong # args: should be "format formatString ?arg ...?"
+### format-errors-2: wrong arguments
+format %d
+!!! not enough arguments for all format specifiers
+### format-errors-3: wrong arguments
+format %d abc
+!!! expected integer but got "abc"
+### format-errors-4: wrong arguments
+format %d ""
+!!! expected integer but got ""
+### format-errors-5: wrong arguments
+format %d 3.5
+!!! expected integer but got "3.5"
+### format-errors-6: wrong arguments
+format %d 3.0
+!!! expected integer but got "3.0"
+### format-errors-7: wrong arguments
+format %d 1e3
+!!! expected integer but got "1e3"
+### format-errors-8: wrong arguments
+format %x 0.5
+!!! expected integer but got "0.5"
+### format-errors-9: wrong arguments
+format %f abc
+!!! expected floating-point number but got "abc"
+### format-errors-10: wrong arguments
+format %f ""
+!!! expected floating-point number but got ""
+### format-errors-11: wrong arguments
+format %e xyz
+!!! expected floating-point number but got "xyz"
+### format-errors-12: wrong arguments
+format %y 1
+!!! bad field specifier "y"
+### format-errors-13: wrong arguments
+format %B 5
+!!! bad field specifier "B"
+### format-errors-14: wrong arguments
+format %a 1
+!!! bad field specifier "a"
+### format-errors-15: wrong arguments
+format %p 1
+!!! bad field specifier "p"
+### format-errors-16: wrong arguments
+format %hs a
+>>> a
+### format-errors-17: wrong arguments
+format %Ld 1
+!!! bad field specifier "L"
+### format-errors-18: wrong arguments
+format %jd 1
+!!! bad field specifier "j"
+### format-errors-19: wrong arguments
+format %hhd 5
+!!! bad field specifier "h"
+### format-errors-20: wrong arguments
+format %5% 1
+!!! bad field specifier "%"
+### format-errors-21: wrong arguments
+format %'d 5
+!!! bad field specifier "'"
+### format-errors-22: wrong arguments
+format % 1
+!!! format string ended in middle of field specifier
+### format-errors-23: wrong arguments
+format %5 1
+!!! format string ended in middle of field specifier
+### format-errors-24: wrong arguments
+format %5.2 1
+!!! format string ended in middle of field specifier
+### format-errors-25: wrong arguments
+format %- 1
+!!! format string ended in middle of field specifier
+### format-errors-26: wrong arguments
+format %ll 1
+!!! format string ended in middle of field specifier
+### format-errors-27: wrong arguments
+format %h 1
+!!! format string ended in middle of field specifier
+### format-errors-28: wrong arguments
+format "%s %s" a
+!!! not enough arguments for all format specifiers
+### format-errors-29: wrong arguments
+format "%d %d" 1
+!!! not enough arguments for all format specifiers
+### format-errors-30: wrong arguments
+format %*d 1
+!!! not enough arguments for all format specifiers
+### format-errors-31: wrong arguments
+format "%*" 1
+!!! not enough arguments for all format specifiers
+### format-errors-32: wrong arguments
+format "%.*" 1
+!!! not enough arguments for all format specifiers
+### format-errors-33: wrong arguments
+format %c
+!!! not enough arguments for all format specifiers
+### format-star-1: width and precision from arguments
+format "%*d" 5 3
+>>>     3
+### format-star-2: width and precision from arguments
+format "%-*d|" 5 3
+>>> 3    |
+### format-star-3: width and precision from arguments
+format "%*d|" -5 3
+>>> 3    |
+### format-star-4: width and precision from arguments
+format "%.*f" 2 3.14159
+>>> 3.14
+### format-star-5: width and precision from arguments
+format "%.*f" -2 3.14159
+>>> 3
+### format-star-6: width and precision from arguments
+format "%*.*f" 8 2 3.14159
+>>>     3.14
+### format-star-7: width and precision from arguments
+format "%.*s" 2 abcdef
+>>> ab
+### format-star-8: width and precision from arguments
+format "%*s|" 4 ab
+>>>   ab|
+### format-star-9: width and precision from arguments
+format "%*d" a 3
+!!! expected integer but got "a"
+### format-star-10: width and precision from arguments
+format "%*d" 3.5 3
+!!! expected integer but got "3.5"
+### format-xpg-1: arguments by position
+format {%1$s %2$s %1$s} a b
+>>> a b a
+### format-xpg-2: arguments by position
+format {%2$s %1$s} a b
+>>> b a
+### format-xpg-3: arguments by position
+format {%1$d %1$d} 5
+>>> 5 5
+### format-xpg-4: arguments by position
+format {%2$d} 5 6
+>>> 6
+### format-xpg-5: arguments by position
+format {%1$s} a
+>>> a
+### format-xpg-6: arguments by position
+format {%1$s} a b c
+>>> a
+### format-xpg-7: arguments by position
+format {%1$05d} 42
+>>> 00042
+### format-xpg-8: arguments by position
+format {%1$*d} 3 4
+>>>   4
+### format-xpg-9: arguments by position
+format {%3$d} 5 6
+!!! "%n$" argument index out of range
+### format-xpg-10: arguments by position
+format {%1$d}
+!!! "%n$" argument index out of range
+### format-xpg-11: arguments by position
+format {%0$d} 1
+!!! "%n$" argument index out of range
+### format-xpg-12: arguments by position
+format {%1$d %d} 1 2
+!!! cannot mix "%" and "%n$" conversion specifiers
+### format-xpg-13: arguments by position
+format {%d %1$d} 1 2
+!!! cannot mix "%" and "%n$" conversion specifiers
+### format-xpg-14: arguments by position
+format {%1$} 1
+!!! format string ended in middle of field specifier
+### format-xpg-15: arguments by position
+format {%1$.2f %2$s} 3.14159 x
+>>> 3.14 x
+### format-utf8-1: widths count characters
+format "%5s|" "äö"
+>>>    äö|
+### format-utf8-2: widths count characters
+format "%-5s|" "€"
+>>> €    |
+### format-utf8-3: widths count characters
+format "%.2s" "äöü"
+>>> äö
+### format-utf8-4: widths count characters
+format "%s=%d" "größe" 5
+>>> größe=5
+### format-utf8-5: widths count characters
+format "ü%dü" 5
+>>> ü5ü
+### format-variables-1: arguments from variables and calls
+set x 42; format %d $x
+>>> 42
+### format-variables-2: arguments from variables and calls
+set x 3.5; format %.1f $x
+>>> 3.5
+### format-variables-3: arguments from variables and calls
+set x [expr {1.0 / 4}]; format %.2f $x
+>>> 0.25
+### format-variables-4: arguments from variables and calls
+set w 7; format "%*d|" $w 3
+>>>       3|
+### format-variables-5: arguments from variables and calls
+proc p {a b} {format "%s-%s" $a $b}; p x y
+>>> x-y
+### format-variables-6: arguments from variables and calls
+set l {1 2 3}; format "%d %d %d" {*}$l
+>>> 1 2 3
+### format-variables-7: arguments from variables and calls
+set fmt "%03d"; format $fmt 7
+>>> 007
+### format-variables-8: arguments from variables and calls
+set r {}; foreach i {1 2 3} {append r [format %02d $i]:}; set r
+>>> 01:02:03:
+### format-variables-9: arguments from variables and calls
+format %d [expr {7 / 2}]
+>>> 3
+### format-variables-10: arguments from variables and calls
+format %s [expr {7 / 2.0}]
+>>> 3.5
+### format-star-digits-1: digits after a star
+format {%1$*2$d|} 7 5
+!!! bad field specifier "$"
+### format-star-digits-2: digits after a star
+format {%1$*d|} 7 5
+>>>       5|
+### format-star-digits-3: digits after a star
+format {%1$.*2$d|} 7 5
+!!! bad field specifier "2"
+### format-star-digits-4: digits after a star
+format {%*3d|} 7 5
+>>>       5|
+### format-width-overflow [dgx]: a width beyond 32 bits is too big, which Tcl 8.6 cuts to 32 bits
+format %9999999999d 1
+!!! max size for a Tcl value exceeded
+### format-precision-overflow [dgx]: and so is a precision
+format %.9999999999d 1
+!!! max size for a Tcl value exceeded
+### format-width-big: past the largest width by one, as Tcl tells it
+format %2147483648s a
+!!! max size for a Tcl value exceeded
+### format-precision-big [dgx]: past the largest precision by one, which Tcl 8.6 takes for one below 0 in a string
+format %.2147483648s a
+!!! max size for a Tcl value exceeded

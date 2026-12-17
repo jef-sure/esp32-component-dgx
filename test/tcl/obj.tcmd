@@ -1,0 +1,58 @@
+# Objects of a class in C for the tests, as TclOO makes them: meters made by
+# new and create, each a command by its name, and links to a made-up broker,
+# which classes of the scripts are below, whose methods C calls. obj_set.c
+# has their functions; dgx_tclc -H makes obj_tcl.h and obj_tcl.c of this
+# file.
+prefix otest_
+include obj_set.h
+
+# a meter of the made-up tests, which obj_meter_free lets go and counts
+type meter {obj_meter_t *} obj_meter_free
+class meter meter
+# its unit, and how much each count it adds weighs; a scale of 0 is refused
+constructor meter {-unit any} {-scale int 1}
+instance meter add {count int}
+instance meter read
+instance meter unit {-upper}
+# count weighed: count times the scale, times -times, with -plus added
+instance meter weigh {count int} {-times int 1} {-plus int 0}
+
+# the reading of a meter a word of its type takes, by the name of the object
+command reading {m meter}
+# the meters made and let go so far
+command meters
+# whether a value is a reference to an object of C of any type, by dgx_tcl_value_ref()
+command anyref {v value}
+
+# a link to a made-up broker: what it publishes is kept, and a script's class below it gets the messages that come
+type link {obj_link_t *} obj_link_free
+class link link
+# its broker; a host "down" is one the link cannot reach, a host "slow" one that answers after 10 ms, which the
+# constructor waits for, and "slowdown" one that is not reached after 10 ms
+constructor link {-host any localhost} {-port int 1883}
+instance link publish {topic any} {text any}
+instance link host
+# what it has published, topic=text; after each
+instance link sent
+# the methods the made-up broker calls on a link: a message that comes, and the state of the link
+callback link on_message topic payload
+callback link on_state state
+
+# a probe, whose constructor writes 1 to the variable note, then jumps to the procedure to when one is named, else
+# makes its object: what a constructor in C that a class of a module below calls at once may do; obj_probe_free lets
+# it go
+type probe {int32_t *} obj_probe_free
+class probe probe
+constructor probe {note var} {to proc {}}
+
+# a message comes to a link, as the broker gives it: dgx_tcl_method_start() of on_message, its status
+command deliver {l link} {topic any} {payload any}
+# dgx_tcl_method_start() of a method of a link with the words given, its status
+command call_link {l link} {method any} {words args}
+# dgx_tcl_method_start() of on_state of a pointer no object has, its status
+command call_nowhere
+# dgx_tcl_method_post() of on_message to a link, and to the link let go last, kept with reuse: 1 when it is in the ring
+command post_message {l link} {topic any} {payload any}
+command post_spare {topic any} {payload any}
+# the links made and let go so far
+command links

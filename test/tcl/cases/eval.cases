@@ -1,0 +1,1538 @@
+### eval-literal: a script in braces runs in place
+eval {set a 1; incr a}
+>>> 2
+### eval-words: several words are joined as concat joins them
+eval set a { 5 }
+set a
+>>> 5
+### eval-words-trimmed: each word is trimmed of white space at its ends
+eval { set b } "  7  " { ; incr b }
+>>> 8
+### eval-empty: an empty script gives the empty result
+list [eval {}] [eval { }] [eval "" ""]
+>>> {} {} {}
+### eval-text: a text made when the script runs is compiled then
+set s "set x 3; incr x 4"
+eval $s
+>>> 7
+### eval-list: a list runs as one command, its elements the words
+set s [list set y "a b \{"]
+eval $s
+set y
+>>> a b {
+### eval-list-words: lists after eval are joined into one command
+eval [list set z] [list "1 2"]
+set z
+>>> 1 2
+### eval-list-eval: a list that begins with eval runs again
+eval [list eval [list set w 9]]
+>>> 9
+### eval-list-empty: an empty list gives the empty result
+eval [list]
+>>>
+### eval-text-empty [no compiler]: without the compiler on the chip, an empty text made at run time runs as the empty list
+set e {}
+eval $e
+### eval-list-name-list: a list whose first element is a list runs the command of that name
+set y b
+eval [list [list a $y] c]
+!!! invalid command name "a b"
+### eval-words-by-name: eval by a name known only at run time joins its words too
+set e eval
+set y b
+$e list [list a $y]
+>>> a b
+### eval-text-again: the same text is compiled once and runs each time
+set s {incr n}
+set n 0
+for {set i 0} {$i < 50} {incr i} {eval $s}
+set n
+>>> 50
+### eval-text-many: texts that differ each time are compiled each time
+set n 0
+for {set i 0} {$i < 50} {incr i} {eval "incr n $i"}
+set n
+>>> 1225
+### eval-proc-locals: in a procedure the text reads and writes its locals
+proc p {a} {
+    set b 2
+    eval {set c [expr {$a + $b}]}
+    eval "incr c"
+    list $a $b $c
+}
+p 5
+>>> 5 2 8
+### eval-proc-new-local: a variable the text makes is a local of the procedure
+proc p {} {
+    eval {set fresh 1}
+    info exists fresh
+}
+list [p] [info exists fresh]
+>>> 1 0
+### eval-global: at the global level the text reads and writes global variables
+set g 1
+proc p {} { global g; set s {incr g 10}; eval $s }
+p
+set g
+>>> 11
+### eval-global-in-text: global in the text of a procedure makes the local stand for the global variable
+set g2 4
+proc p {} { set s {global g2; incr g2}; eval $s; set g2 }
+list [p] $g2
+>>> 5 5
+### eval-upvar-in-text: upvar in the text
+proc p {name} { set s {upvar 1 $name v; set v changed}; eval $s }
+set q orig
+p q
+set q
+>>> changed
+### eval-field-name [dgx]: a field of a structure by a name in the text of a procedure
+struct pt {{x 1} {y 2}}
+proc p {} { set v [pt 3 4]; set f y; eval {set v($f)} }
+p
+>>> 4
+### eval-return: return in the text ends the procedure
+proc p {} { eval {return early}; return late }
+p
+>>> early
+### eval-return-text: return in a text made when it runs ends the procedure too
+proc p {} { set s {return early}; eval $s; return late }
+p
+>>> early
+### eval-break: break in the text ends the loop around eval
+set r {}
+foreach i {1 2 3 4} { set s {if {$i == 3} break}; eval $s; lappend r $i }
+set r
+>>> 1 2
+### eval-continue: continue in the text goes on with the loop
+set r {}
+foreach i {1 2 3 4} { set s {if {$i == 2} continue}; eval $s; lappend r $i }
+set r
+>>> 1 3 4
+### eval-error: an error in the text is that of eval
+set s {set x 1; error boom}
+list [catch {eval $s} m] $m
+>>> 1 boom
+### eval-error-code: with its -errorcode
+set s {throw {MY CODE} oops}
+catch {eval $s} m o
+list $m [dict get $o -errorcode]
+>>> oops {MY CODE}
+### eval-error-uncaught: an error nobody catches ends the script
+set s {error deep}
+eval $s
+!!! deep
+### eval-error-compile: an error of compiling the text is that of eval
+set s "set x \{"
+list [catch {eval $s} m] $m
+>>> 1 {missing close-brace}
+### eval-error-compile-bracket: as an unclosed bracket is
+set s "set x \[list"
+list [catch {eval $s} m] $m
+>>> 1 {missing close-bracket}
+### eval-unknown-command: a command no one defines is an error when it is called
+set s {if 0 {nosuchcommand}; set ok 1}
+eval $s
+>>> 1
+### eval-unknown-command-called: and when it is called, the error of Tcl
+set s {nosuchcommand 1 2}
+list [catch {eval $s} m] $m
+>>> 1 {invalid command name "nosuchcommand"}
+### eval-proc-defined: a procedure the text defines stays
+set s {proc twice {x} {expr {$x * 2}}}
+eval $s
+eval [list twice 21]
+>>> 42
+### eval-proc-body-value: proc with a body from a value
+set body {return [expr {$a + $b}]}
+set s {proc add {a b} $body}
+eval $s
+eval [list add 2 3]
+>>> 5
+### eval-proc-name-value: and with a name and parameters from values
+set name sub
+set params {a b}
+set s {proc $name $params {expr {$a - $b}}}
+eval $s
+$name 9 4
+>>> 5
+### eval-later-proc: a procedure the text calls may be defined after it is compiled
+set s {proc first {} {second}; proc second {} {return 2}}
+eval $s
+eval [list first]
+>>> 2
+### eval-expr-bare: expr of a word from a substitution, in a text compiled when it runs
+set e {3 * 4}
+set s {expr $e}
+eval $s
+>>> 12
+### eval-expr-words: expr of several words, joined by spaces
+set a 6
+set s {expr $a + 1}
+eval $s
+>>> 7
+### eval-expr-twice: a substitution in the expression is done twice, as in Tcl
+set y 5
+set e {$y * 2}
+set s {expr $e}
+eval $s
+>>> 10
+### eval-if-bare: if with a condition from a substitution
+set cond {$v > 2}
+set v 3
+set s {if $cond {set r big} else {set r small}}
+eval $s
+>>> big
+### eval-if-body: and with its bodies from substitutions
+set yes {set r yes}
+set no {set r no}
+set s {if {1 > 2} $yes else $no}
+eval $s
+>>> no
+### eval-while-once: the words of while are substituted once, as in Tcl
+set x 0
+set s {while "$x < 3" {incr x; if {$x > 10} break}}
+eval $s
+set x
+>>> 11
+### eval-while-cond: a condition in braces in a value is evaluated each turn
+set x 0
+set c {$x < 3}
+set s {while $c {incr x}}
+eval $s
+set x
+>>> 3
+### eval-for-body: for with a body from a substitution
+set body {lappend r $i}
+set s {for {set i 0} {$i < 3} {incr i} $body}
+eval $s
+set r
+>>> 0 1 2
+### eval-foreach-body: foreach with a body from a variable
+set body {lappend r [expr {$i * $i}]}
+set s {foreach i {1 2 3} $body}
+eval $s
+set r
+>>> 1 4 9
+### eval-foreach-body-proc: in a procedure, the body reads its locals
+proc p {l} {
+    set body {lappend r [expr {$i + $k}]}
+    set k 10
+    set s {foreach i $l $body}
+    eval $s
+    set r
+}
+p {1 2 3}
+>>> 11 12 13
+### eval-foreach-body-break: break and continue in a body from a variable
+set body {if {$i == 2} continue; if {$i == 4} break; lappend r $i}
+set s {foreach i {1 2 3 4 5} $body}
+eval $s
+set r
+>>> 1 3
+### eval-foreach-body-once: the body is substituted once, before the loop
+set body {lappend r $i; set body {lappend r x}}
+set s {foreach i {1 2} $body}
+eval $s
+set r
+>>> 1 2
+### eval-foreach-lists: several lists and a body from a variable
+set body {lappend r $a$b}
+set s {foreach a {1 2} b {x y z} $body}
+eval $s
+set r
+>>> 1x 2y z
+### eval-lmap-body: lmap with a body from a variable
+set body {expr {$i * 10}}
+set s {lmap i {1 2 3} $body}
+eval $s
+>>> 10 20 30
+### eval-lmap-body-break: lmap keeps what came before break
+set body {if {$i == 3} break; set i}
+set s {lmap i {1 2 3 4} $body}
+eval $s
+>>> 1 2
+### eval-foreach-varlist: foreach with variables from a substitution
+set vars {a b}
+set s {foreach $vars {1 2 3 4} {lappend r $b$a}}
+eval $s
+set r
+>>> 21 43
+### eval-catch-script: catch of a script from a substitution
+set script {error inner}
+set s {catch $script m}
+list [eval $s] $m
+>>> 1 inner
+### eval-switch-bodies: switch with its patterns and bodies from a substitution
+set arms {a {set r A} b {set r B}}
+set s {switch b $arms}
+eval $s
+>>> B
+### eval-dict-for-body: dict for with a body from a substitution
+set b {lappend r $k$v}
+set s {dict for {k v} {a 1 b 2} $b}
+eval $s
+set r
+>>> a1 b2
+### eval-dict-for-vars: and with its variables from one
+set kv {k v}
+set s {dict for $kv {c 3} {lappend r $v$k}}
+eval $s
+set r
+>>> 3c
+### eval-dict-for-sub: and with its subcommand from one
+set sub for
+set s {dict $sub {k v} {d 4} {lappend r $k$v}}
+eval $s
+list $r [eval {dict $sub}]
+!!! wrong # args: should be "dict for {keyVarName valueVarName} dictionary script"
+### eval-dict-for-name: dict called by a name known only at run time
+set c dict
+$c for {k v} {e 5 f 6} {lappend r $k$v}
+set r
+>>> e5 f6
+### eval-dict-for-list: a list of dict for, to eval
+eval [list dict for {k v} {g 7} {lappend r $k$v}]
+set r
+>>> g7
+### eval-dict-for-after [dgx]: and to after
+after 0 [list dict for {k v} {h 8} {puts $k$v}]
+>>> after#0
+---
+h8
+### eval-dict-for-error: an error in such a body
+set c dict
+catch {$c for {k v} {a 1} {error bad$k}} m o
+list $m [dict get $o -errorinfo]
+>>> bada {bada
+>>>     while executing
+>>> "error bad$k"
+>>>     ("dict for" body line 1)
+>>>     invoked from within
+>>> "$c for {k v} {a 1} {error bad$k}"}
+### eval-dict-for-braces [dgx]: a module compiled with the firmware takes only a body it can compile
+set b {lappend r $k}
+dict for {k v} {a 1} $b
+!!c body of "dict for" must be in braces or have no substitution
+### eval-switch-option: an option from a substitution, which the count of the words after it says it is
+set s {switch $opt -- abc {a* {set r G}}}
+set opt -glob
+set r [eval $s]
+set opt abc
+list $r [catch {eval $s} m] $m
+>>> G 1 {extra switch pattern with no body}
+### eval-switch-option-string: with an even count, a value that begins with - where an option may be, as Tcl reads it
+set s {switch $opt abc {set r A} default {set r D}}
+set opt -glob
+list [catch {eval $s} m] $m
+>>> 1 {extra switch pattern with no body}
+### eval-try-body: try with a body from a substitution
+set body {error t}
+set s {try $body on error {m} {set m}}
+eval $s
+>>> t
+### eval-nested: eval inside eval
+set s {eval {eval {set deep 3}}}
+eval $s
+>>> 3
+### eval-nested-text: texts inside texts
+set inner {incr k}
+set k 0
+set s {eval $inner; eval $inner}
+eval $s
+>>> 2
+### eval-recursion: a procedure that evaluates its own call
+proc fact {n} { if {$n <= 1} {return 1}; set s {expr {$n * [fact [expr {$n - 1}]]}}; eval $s }
+fact 6
+>>> 720
+### eval-name: eval called by a name known only at run time
+set e eval
+$e {set q 4}
+>>> 4
+### eval-expand: eval with its words from {*}
+set w [list set r expanded]
+eval {*}$w
+>>> expanded
+### eval-dyn-core: a command that takes scripts, called by a name known only at run time
+set c foreach
+$c i {1 2} {lappend r $i}
+set r
+>>> 1 2
+### eval-dyn-core-proc: in a procedure it runs in the locals
+proc p {} { set c while; set i 0; $c {$i < 4} {incr i}; set i }
+p
+>>> 4
+### eval-wrong-args: eval takes at least one word
+eval
+!!c wrong # args: should be "eval arg ?arg ...?"
+### eval-wrong-args-run: also by a name known only at run time
+set e eval
+list [catch {$e} m] $m
+>>> 1 {wrong # args: should be "eval arg ?arg ...?"}
+### eval-error-info: the chain of calls of an error in a text
+set s {set x 1; error boom}
+catch {eval $s} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $s"
+### eval-error-info-list: a list runs as it is, and its command is quoted as eval's script
+catch {eval [list error lst]} m o
+dict get $o -errorinfo
+>>> lst
+>>>     while executing
+>>> "error lst"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list error lst]"
+### eval-error-info-list-proc: and so is the call of a procedure
+proc p {a} { error p$a }
+proc q {a b} { p $a }
+catch {eval [list q 1 2]} m o
+dict get $o -errorinfo
+>>> p1
+>>>     while executing
+>>> "error p$a "
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p $a "
+>>>     (procedure "q" line 1)
+>>>     invoked from within
+>>> "q 1 2"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list q 1 2]"
+### eval-error-info-list-script: a command of a list that takes scripts runs them as Tcl runs them, uncompiled
+catch {eval [list while 1 {error w}]} m o
+set i [dict get $o -errorinfo]
+catch {eval [list if 1 {error f}]} m o
+list $i [dict get $o -errorinfo]
+>>> {w
+>>>     while executing
+>>> "error w"
+>>>     ("while" body line 1)
+>>>     invoked from within
+>>> "while 1 {error w}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list while 1 {error w}]"} {f
+>>>     while executing
+>>> "error f"
+>>>     invoked from within
+>>> "if 1 {error f}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list if 1 {error f}]"}
+### eval-error-info-text-list: a text that reads as a list is compiled as any text
+set x 1
+set s {if {$::x} {error B}}
+catch {eval $s} m o
+dict get $o -errorinfo
+>>> B
+>>>     while executing
+>>> "error B"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $s"
+### eval-error-info-foreach-text: in a text of eval Tcl runs foreach uncompiled, in a procedure too
+set s "foreach i {1 2} {\n  if {\$i == 2} {error bad\$i}\n}"
+proc p {s} { eval $s }
+catch {p $s} m o
+dict get $o -errorinfo
+>>> bad2
+>>>     while executing
+>>> "error bad$i"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach i {1 2} {
+>>>   if {$i == 2} {error bad$i}
+>>> }"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $s "
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p $s"
+### eval-error-info-body: a body from a substitution says the line of the body
+set b "set y 1\nerror inb"
+set s {catch {foreach i {1} $b} m o; dict get $o -errorinfo}
+eval $s
+>>> inb
+>>>     while executing
+>>> "error inb"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach i {1} $b"
+### eval-error-info-while-body: as while says it
+set w "set z 1\nerror inwhile"
+set s {catch {while 1 $w} m o; dict get $o -errorinfo}
+eval $s
+>>> inwhile
+>>>     while executing
+>>> "error inwhile"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while 1 $w"
+### eval-error-info-cond: an error of a condition from a substitution is that of the command
+set c {$undefinedvar > 1}
+set e {1 + $undefinedvar}
+set s {catch {if $c {}} m o; set i [list [dict get $o -errorinfo]]; catch {while $c {}} m o; lappend i [dict get $o -errorinfo]; catch {expr $e} m o; lappend i [dict get $o -errorinfo]}
+eval $s
+>>> {can't read "undefinedvar": no such variable
+>>>     while executing
+>>> "if $c {}"} {can't read "undefinedvar": no such variable
+>>>     while executing
+>>> "while $c {}"} {can't read "undefinedvar": no such variable
+>>>     while executing
+>>> "expr $e"}
+### eval-error-info-name: a command that takes scripts, named when it runs, is quoted as it is called
+set c while
+catch {$c 1 {set a 1
+error dyn}} m o
+dict get $o -errorinfo
+>>> dyn
+>>>     while executing
+>>> "error dyn"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "$c 1 {set a 1
+>>> error dyn}"
+### eval-error-info-words: words joined are a text of their own, whose commands are quoted
+proc e {} { eval set a 1 \; error joined }
+catch {e} m o
+dict get $o -errorinfo
+>>> joined
+>>>     while executing
+>>> "error joined"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval set a 1 \; error joined "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-words-lines: when a word of them has several lines, the lines of the script they make are counted
+proc e {} {
+    eval set a 1 \; {if 1 {
+        error deep
+    }}
+}
+catch {e} m o
+dict get $o -errorinfo
+>>> deep
+>>>     while executing
+>>> "error deep"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval set a 1 \; {if 1 {
+>>>         error deep
+>>>     }}"
+>>>     (procedure "e" line 2)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-word-lines: and those of a word with backslash sequences
+proc e {} { eval "set a 1\n\nerror quoted" }
+catch {e} m o
+dict get $o -errorinfo
+>>> quoted
+>>>     while executing
+>>> "error quoted"
+>>>     ("eval" body line 3)
+>>>     invoked from within
+>>> "eval "set a 1\n\nerror quoted" "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-return: a procedure of a list that returns an error is quoted as the list
+proc pret {} { return -code error inpret }
+proc e {} { eval [list pret] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list pret] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-args: one called with the wrong words
+proc pw {a} {}
+proc e {} { eval [list pw x y] }
+catch {e} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "pw a"
+>>>     while executing
+>>> "pw x y"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list pw x y] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail: a procedure of a list that ends with tailcall: the error of the procedure called in its place
+proc perr {} { error inperr }
+proc ptail {} { tailcall perr }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail-return: the same of one that returns an error
+proc pret {} { return -code error inpret }
+proc ptail {} { tailcall pret }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail-core: of a core command called in its place
+proc ptail {} { tailcall error intail }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> intail
+>>>     while executing
+>>> "error intail"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail-unknown: of a command that is none
+proc ptail {} { set n nosuchcmd; tailcall $n a }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> invalid command name "nosuchcmd"
+>>>     while executing
+>>> "nosuchcmd a"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail-break: of a procedure that ends with break
+proc pbrk {} { break }
+proc ptail {} { tailcall pbrk }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> invoked "break" outside of a loop
+>>>     (procedure "pbrk" line 1)
+>>>     invoked from within
+>>> "pbrk"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-tail-args: and of one called with the wrong words
+proc pw {a} {}
+proc ptail {} { set n pw; tailcall $n }
+proc e {} { eval [list ptail] }
+catch {e} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "pw a"
+>>>     while executing
+>>> "pw"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list ptail] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-uplevel: a list that calls uplevel: both scripts are told
+proc e {} { eval [list uplevel 1 {error x2}] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x2
+>>>     while executing
+>>> "error x2"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error x2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list uplevel 1 {error x2}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-error-info-list-uplevel-list: and uplevel of a list
+proc e {} { eval [list uplevel 0 [list error x4]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x4
+>>>     while executing
+>>> "error x4"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 {error x4}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list uplevel 0 [list error x4]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-uplevel-proc: uplevel of a script that calls a procedure
+proc perr {} { error inperr }
+proc e {} { set s {perr}; eval [list uplevel 1 $s] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list uplevel 1 $s] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-error-info-list-if: a list of if, whose script Tcl runs uncompiled
+proc e {} { eval [list if 1 {error x5}] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x5
+>>>     while executing
+>>> "error x5"
+>>>     invoked from within
+>>> "if 1 {error x5}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list if 1 {error x5}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-return-code: a list of return -code error
+proc e {} { eval [list return -code error r18] }
+catch {e} m o
+dict get $o -errorinfo
+>>> r18
+>>>     while executing
+>>> "e"
+### eval-error-info-tail-list: eval called by tailcall with a list
+proc e {} { set c eval; tailcall $c [list error x11] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x11
+>>>     while executing
+>>> "error x11"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error x11}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-error-info-list-command [dgx]: a command in C of a list that fails after it was called is quoted as the list
+proc e {} { eval [list repeat 1 {error inbody}] }
+catch {e} m o
+dict get $o -errorinfo
+>>> cannot run "error inbody" as a body: a body is compiled where the command is written
+>>>     while executing
+>>> "repeat 1 {error inbody}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list repeat 1 {error inbody}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval: a list of eval is run by an eval of its own, which the chain tells of too
+proc e {} { eval [list eval {error x1}] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x1
+>>>     while executing
+>>> "error x1"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error x1}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval {error x1}] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-list: the same of a list of eval of a list
+proc e {} { eval [list eval [list error x2]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x2
+>>>     while executing
+>>> "error x2"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error x2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list error x2]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-proc: of a procedure
+proc perr {} { error inperr }
+proc e {} { eval [list eval [list perr]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list perr]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-three: three of them in one another
+proc perr {} { error inperr }
+proc e {} { eval [list eval [list eval [list perr]]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {eval perr}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list eval [list perr]]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-deep: and more, made in a loop
+proc e {} { set l [list error deep]; for {set i 0} {$i < 4} {incr i} { set l [list eval $l] }; eval $l }
+catch {e} m o
+dict get $o -errorinfo
+>>> deep
+>>>     while executing
+>>> "error deep"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error deep}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {eval {error deep}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {eval {eval {error deep}}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {eval {eval {eval {error deep}}}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $l "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-uplevel: a list of eval of a list of uplevel
+proc e {} { eval [list eval [list uplevel 1 {error x5}]] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> x5
+>>>     while executing
+>>> "error x5"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error x5}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {uplevel 1 {error x5}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list uplevel 1 {error x5}]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-error-info-list-eval-return: of a procedure that returns an error
+proc pret {} { return -code error inpret }
+proc e {} { eval [list eval [list pret]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval pret"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list pret]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-tail: of a procedure that ends with tailcall
+proc perr {} { error inperr }
+proc ptail {} { tailcall perr }
+proc e {} { eval [list eval [list ptail]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval ptail"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list ptail]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-args: of a procedure called with the wrong words
+proc pw {a} {}
+proc e {} { eval [list eval [list pw x y]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "pw a"
+>>>     while executing
+>>> "pw x y"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {pw x y}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list pw x y]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-unknown: of a command that is none
+proc e {} { eval [list eval [list nosuch a]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> invalid command name "nosuch"
+>>>     while executing
+>>> "nosuch a"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {nosuch a}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list nosuch a]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-text: of a text of several lines
+proc e {} { eval [list eval "set a 1\nerror x13"] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x13
+>>>     while executing
+>>> "error x13"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {set a 1
+>>> error x13}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval "set a 1\nerror x13"] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-if: of a command that takes a script
+proc e {} { eval [list eval [list if 1 {error x14}]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x14
+>>>     while executing
+>>> "error x14"
+>>>     invoked from within
+>>> "if 1 {error x14}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {if 1 {error x14}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list if 1 {error x14}]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-foreach: of foreach, which Tcl runs uncompiled there
+proc e {} { eval [list eval [list foreach i {1 2} {error x15}]] }
+catch {e} m o
+dict get $o -errorinfo
+>>> x15
+>>>     while executing
+>>> "error x15"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1 2} {error x15}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {foreach i {1 2} {error x15}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval [list foreach i {1 2} {error x15}]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-error-info-list-eval-words: words joined to a list of eval
+proc perr {} { error inperr }
+proc e {} { eval [list eval eval [list [list perr]]] }
+proc f {} { eval eval [list [list error x16]] }
+catch {e} m o
+catch {f} m2 o2
+list [dict get $o -errorinfo] [dict get $o2 -errorinfo]
+>>> {inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval eval [list [list perr]]] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"} {x16
+>>>     while executing
+>>> "error x16"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {error x16}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval eval [list [list error x16]] "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"}
+### eval-error-info-list-eval-usage: eval with no words in a list
+proc e {} { eval [list eval] }
+catch {e} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "eval arg ?arg ...?"
+>>>     while executing
+>>> "eval"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list eval] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-list-eval-result: the result of a list of eval, and of lists of eval in one another
+proc e {} { set r [eval [list eval [list set v 7]]]; list $r $v [eval [list eval {set w 8; incr w}]] [eval [list eval [list eval [list eval {}]]]] }
+e
+>>> 7 7 9 {}
+### eval-list-eval-flow: break, continue, return and a code of its own pass through lists of eval
+proc e {} {
+    set r {}
+    foreach i {1 2 3} { lappend r $i; eval [list eval [list break]] }
+    foreach i {1 2 3} { eval [list eval {continue}]; lappend r no }
+    lappend r [catch {eval [list eval [list return -level 0 -code 7 z]]} m] $m
+    eval [list eval [list return $r]]
+    return never
+}
+e
+>>> 1 7 z
+### eval-list-eval-vars: the variables are those of the procedure that called the first eval
+proc e {} { set a 1; eval [list eval [list eval [list incr a 10]]]; eval [list eval {set b $a}]; list $a $b [info level] [eval [list eval [list info level]]] }
+e
+>>> 11 11 1 1
+### eval-list-eval-many: twenty lists of eval in one another
+proc e {} { set l [list set z 1]; for {set i 0} {$i < 20} {incr i} { set l [list eval $l] }; eval $l }
+e
+>>> 1
+### eval-tail-list: eval called by tailcall with a list of a procedure: the words of the call are quoted after the list
+proc perr {} { error inperr }
+proc e {} { set c eval; tailcall $c [list perr] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-eval: with a list of eval
+proc perr {} { error inperr }
+proc e {} { set c eval; tailcall $c [list eval [list perr]] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {eval perr}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-return: with a list of a procedure that returns an error
+proc pret {} { return -code error inpret }
+proc e {} { set c eval; tailcall $c [list pret] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inpret
+>>>     while executing
+>>> "pret"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval pret"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-return-code: of return -code error itself
+proc e {} { set c eval; tailcall $c [list return -code error r5] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> r5
+>>>     while executing
+>>> "f"
+### eval-tail-list-tail: of a procedure that ends with tailcall
+proc perr {} { error inperr }
+proc ptail {} { tailcall perr }
+proc e {} { set c eval; tailcall $c [list ptail] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval ptail"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-unknown: of a command that is none
+proc e {} { set c eval; tailcall $c [list nosuch a] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> invalid command name "nosuch"
+>>>     while executing
+>>> "nosuch a"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {nosuch a}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-args: of a procedure called with the wrong words
+proc pw {a} {}
+proc e {} { set c eval; tailcall $c [list pw x y] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "pw a"
+>>>     while executing
+>>> "pw x y"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {pw x y}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-uplevel: of uplevel
+proc e {} { set c eval; tailcall $c [list uplevel 1 {error x12}] }
+proc f {} { e }
+proc g {} { f }
+catch {g} m o
+dict get $o -errorinfo
+>>> x12
+>>>     while executing
+>>> "error x12"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 {error x12}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {uplevel 1 {error x12}}"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### eval-tail-words: with words joined to a text
+proc perr {} { error inperr }
+proc e {} { set c eval; tailcall $c set v 1 \; perr }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval set v 1 {;} perr"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-list-result: the result of the list is that of the procedure, whose variables are gone
+proc e {} { set v local; set c eval; tailcall $c [list set v 10] }
+proc f {} { list [e] $v }
+f
+>>> 10 10
+### eval-tail-in-list: a procedure of a list of eval that ends with tailcall of eval: the words stand for the list
+proc perr {} { error inperr }
+proc pt {} { set c eval; tailcall $c [list perr] }
+proc e {} { eval [list pt] }
+catch {e} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval [list pt] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e"
+### eval-tail-in-list-uplevel: and of a list of uplevel
+proc perr {} { error inperr }
+proc pt {} { set c eval; tailcall $c [list perr] }
+proc e {} { uplevel 1 [list pt] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 1 [list pt] "
+>>>     (procedure "e" line 1)
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-in-tail: eval called by tailcall with a list of a procedure that calls eval by tailcall
+proc perr {} { error inperr }
+proc pt {} { set c eval; tailcall $c [list perr] }
+proc e {} { set c eval; tailcall $c [list pt] }
+proc f {} { e }
+catch {f} m o
+dict get $o -errorinfo
+>>> inperr
+>>>     while executing
+>>> "error inperr "
+>>>     (procedure "perr" line 1)
+>>>     invoked from within
+>>> "perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval perr"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval pt"
+>>>     invoked from within
+>>> "e "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### eval-tail-loop: a loop of such calls ends, each with frames of its own for the list
+proc lp {n} { if {$n} { set c eval; tailcall $c [list lp [expr {$n - 1}]] }; return done }
+lp 20
+>>> done
+### eval-error-parse: a text that does not parse: its command quoted up to where it fails, and its line
+set s "set y 1\n  set x \{"
+catch {eval $s} m o
+append i [dict get $o -errorinfo] "\n" [dict get $o -errorcode]
+>>> missing close-brace
+>>>     while executing
+>>> "set x {"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $s"
+>>> NONE
+### eval-error-parse-nested: in the body of a loop Tcl runs uncompiled there
+set s "set a 1\nforeach i {1} {\n set a 2\n set q \[a\n}"
+catch {eval $s} m o
+dict get $o -errorinfo
+>>> missing close-bracket
+>>>     while executing
+>>> "set q ["
+>>>     ("foreach" body line 3)
+>>>     invoked from within
+>>> "foreach i {1} {
+>>>  set a 2
+>>>  set q [a
+>>> }"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $s"
+### eval-error-parse-expr: an expression that does not parse, with the code Tcl gives it
+set s "set a 1\nexpr {1 +}"
+catch {eval $s} m o
+list [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> {missing operand at _@_
+>>> in expression "1 +_@_"
+>>>     (parsing expression "1 +")
+>>>     invoked from within
+>>> "expr {1 +}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $s"} {TCL PARSE EXPR MISSING}
+### eval-error-parse-expr-bare: an expression from a substitution, quoted as Tcl quotes one
+set e {(1 + [string repeat x 30]}
+set c {1 +}
+set s {catch {expr $e} m o; set i [list [dict get $o -errorinfo] [dict get $o -errorcode]]; catch {for {set j 0} $c {incr j} {}} m o; lappend i [dict get $o -errorinfo] [dict get $o -errorcode]}
+eval $s
+>>> {unbalanced open paren
+>>> in expression "...+ [string repeat x 30]"
+>>>     (parsing expression "(1 + [string repeat x ...")
+>>>     invoked from within
+>>> "expr $e"} {TCL PARSE EXPR UNBALANCED} {missing operand at _@_
+>>> in expression "1 +_@_"
+>>>     (parsing expression "1 +")
+>>>     invoked from within
+>>> "for {set j 0} $c {incr j} {}"} {TCL PARSE EXPR MISSING}
+### eval-pause: a text may pause, as any code may
+set s {after 5; set done 1}
+eval $s
+>>> 1
+### eval-no-compiler-list [dgx] [no compiler]: without the compiler on the chip a list still runs
+set s [list set a 1]
+eval $s
+>>> 1
+### eval-no-compiler-text [dgx] [no compiler]: a text that is no list does not
+set s {set a 1; set b 2}
+eval $s
+!!! cannot run "set a 1; set b 2" with eval: a text that is no list needs the compiler on the chip, DGX_TCL_COMPILER
+### eval-no-compiler-long [dgx] [no compiler]: a long text is cut in the message
+set s "set a 1; [string repeat x 60]"
+eval $s
+!!! cannot run "set a 1; xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..." with eval: a text that is no list needs the compiler on the chip, DGX_TCL_COMPILER
+### eval-no-compiler-literal [dgx] [no compiler]: a script in braces is compiled with the module, and needs no compiler on the chip
+eval {set a 1; set b 2}
+>>> 2
+### eval-proc-uncompiled-foreach: in a procedure the script of eval is compiled as Tcl compiles it outside one: foreach tells of its body
+proc t1 {} { eval {foreach i {1} {error a}} }
+catch t1 m o
+dict get $o -errorinfo
+>>> a
+>>>     while executing
+>>> "error a"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1} {error a}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {foreach i {1} {error a}} "
+>>>     (procedure "t1" line 1)
+>>>     invoked from within
+>>> "t1"
+### eval-proc-uncompiled-lmap: lmap and dict for as well
+proc t2 {} { eval {lmap i {1} {error b}} }
+proc t3 {} { eval {dict for {k v} {a 1} {error c}} }
+catch t2 m o
+set e2 [dict get $o -errorinfo]
+catch t3 m o
+list $e2 [dict get $o -errorinfo]
+>>> {b
+>>>     while executing
+>>> "error b"
+>>>     ("lmap" body line 1)
+>>>     invoked from within
+>>> "lmap i {1} {error b}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {lmap i {1} {error b}} "
+>>>     (procedure "t2" line 1)
+>>>     invoked from within
+>>> "t2"} {c
+>>>     while executing
+>>> "error c"
+>>>     ("dict for" body line 1)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} {error c}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {dict for {k v} {a 1} {error c}} "
+>>>     (procedure "t3" line 1)
+>>>     invoked from within
+>>> "t3"}
+### eval-proc-uncompiled-try: try with a handler tells of it
+proc t4 {} { eval {try {error X} on error {m} {error d}} }
+proc t8 {} { eval {try {error X} trap {} {m} {error h}} }
+catch t4 m o
+set e4 [dict get $o -errorinfo]
+catch t8 m o
+list $e4 [dict get $o -errorinfo]
+>>> {d
+>>>     while executing
+>>> "error d"
+>>>     ("try ... on" handler line 1)
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {try {error X} on error {m} {error d}} "
+>>>     (procedure "t4" line 1)
+>>>     invoked from within
+>>> "t4"} {h
+>>>     while executing
+>>> "error h"
+>>>     ("try ... trap" handler line 1)
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {try {error X} trap {} {m} {error h}} "
+>>>     (procedure "t8" line 1)
+>>>     invoked from within
+>>> "t8"}
+### eval-proc-uncompiled-try-vars: and sets the variables of the handler whose script runs, as Tcl does uncompiled
+proc p {} { eval {try {error X} on error {a} - on ok {b} {list [info exists a] [info exists b]}} }
+proc q {} { try {error X} on error {a} - on ok {b} {list [info exists a] [info exists b]} }
+list [p] [q]
+>>> {0 1} {1 0}
+### eval-proc-uncompiled-nested: nested in a loop of the script of eval, another eval as well
+proc t12 {} { eval {foreach i {1} {eval {foreach j {1} {error l}}}} }
+catch t12 m o
+dict get $o -errorinfo
+>>> l
+>>>     while executing
+>>> "error l"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach j {1} {error l}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {foreach j {1} {error l}}"
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1} {eval {foreach j {1} {error l}}}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {foreach i {1} {eval {foreach j {1} {error l}}}} "
+>>>     (procedure "t12" line 1)
+>>>     invoked from within
+>>> "t12"
+### eval-proc-uncompiled-while: while, for and switch add no line there, as in Tcl
+proc t5 {} { eval {while 1 {error e}} }
+catch t5 m o
+dict get $o -errorinfo
+>>> e
+>>>     while executing
+>>> "error e"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval {while 1 {error e}} "
+>>>     (procedure "t5" line 1)
+>>>     invoked from within
+>>> "t5"
+### eval-cr-kept: a text given while the script runs keeps its CRs, as in Tcl: a CR before a newline is in the word
+set t "set b \"x\r\ny\"; string length \$b"
+list [eval $t] [eval "string length {p\r\nq}"]
+>>> 4 4
+### eval-cr-backslash: a backslash before CR LF stands for the CR, and the newline ends the command
+set t "list a \\\r\nb"
+list [catch {eval $t} m] $m [eval "llength {a \\\r\nb}"] [eval "string length \"a\\\r\nb\""]
+>>> 1 {invalid command name "b"} 3 4
+### eval-cr-comment: a comment that ends in a backslash and CR ends at the newline
+set t "# c \\\r\nset z 1"
+eval $t
+>>> 1

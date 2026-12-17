@@ -1,0 +1,610 @@
+### scan-list-1: scan without variables gives a list of the values
+scan "12 abc" "%d %s"
+>>> 12 abc
+### scan-list-2: scan without variables gives a list of the values
+scan "12" "%d %s"
+>>> 12 {}
+### scan-list-3: scan without variables gives a list of the values
+scan "" "%d"
+### scan-list-4: scan without variables gives a list of the values
+scan "x" "%d"
+>>> {}
+### scan-list-5: scan without variables gives a list of the values
+scan "12 x" "%d %d"
+>>> 12 {}
+### scan-list-6: scan without variables gives a list of the values
+scan abc %s
+>>> abc
+### scan-list-7: scan without variables gives a list of the values
+scan "  abc def" %s
+>>> abc
+### scan-list-8: scan without variables gives a list of the values
+scan abc %2s
+>>> ab
+### scan-list-9: scan without variables gives a list of the values
+scan "abcdef" "%2s%3s"
+>>> ab cde
+### scan-list-10: scan without variables gives a list of the values
+scan "ab" "%c"
+>>> 97
+### scan-list-11: scan without variables gives a list of the values
+scan "é" "%c"
+>>> 233
+### scan-list-12: scan without variables gives a list of the values
+scan "€x" "%c%c"
+>>> 8364 120
+### scan-list-13: scan without variables gives a list of the values
+scan "12" "%*d"
+### scan-list-14: scan without variables gives a list of the values
+scan "12 34" "%*d %d"
+>>> 34
+### scan-list-15: scan without variables gives a list of the values
+scan "12abc" "%d%s"
+>>> 12 abc
+### scan-list-16: scan without variables gives a list of the values
+scan "abc123" "%\[a-z\]"
+>>> abc
+### scan-list-17: scan without variables gives a list of the values
+scan "abc123" "%\[^0-9\]%d"
+>>> abc 123
+### scan-list-18: scan without variables gives a list of the values
+scan "ab cd" "%s%n"
+>>> ab 2
+### scan-list-19: scan without variables gives a list of the values
+scan "ab cd" "%s %s%n"
+>>> ab cd 5
+### scan-list-20: scan without variables gives a list of the values
+scan "123456" "%3d%3d"
+>>> 123 456
+### scan-list-21: scan without variables gives a list of the values
+scan "1,2" "%d,%d"
+>>> 1 2
+### scan-list-22: scan without variables gives a list of the values
+scan "abc" "abc"
+### scan-list-23: scan without variables gives a list of the values
+scan "abc" "abd"
+### scan-list-24: scan without variables gives a list of the values
+scan "abc" "ab%s"
+>>> c
+### scan-list-25: scan without variables gives a list of the values
+scan "a%" "a%%"
+### scan-list-26: scan without variables gives a list of the values
+scan "a%b" "a%%%s"
+>>> b
+### scan-list-27: scan without variables gives a list of the values
+scan "1 2" "%d"
+>>> 1
+### scan-list-28: scan without variables gives a list of the values
+scan "abc" "%s"
+>>> abc
+### scan-list-29: scan without variables gives a list of the values
+scan "3.5" "%f"
+>>> 3.5
+### scan-list-30: scan without variables gives a list of the values
+scan "3.5e2" "%e"
+>>> 350.0
+### scan-list-31: scan without variables gives a list of the values
+scan ".5" "%g"
+>>> 0.5
+### scan-list-32: scan without variables gives a list of the values
+scan "5" "%f"
+>>> 5.0
+### scan-list-33: scan without variables gives a list of the values
+scan "inf" "%f"
+>>> Inf
+### scan-list-34: scan without variables gives a list of the values
+scan "-inf" "%f"
+>>> -Inf
+### scan-list-35: scan without variables gives a list of the values
+scan "nan" "%f"
+>>> {}
+### scan-list-36: scan without variables gives a list of the values
+scan "1e3" "%f"
+>>> 1000.0
+### scan-list-37: scan without variables gives a list of the values
+scan "0x10" "%f"
+>>> 0.0
+### scan-list-38: scan without variables gives a list of the values
+scan "5." "%f"
+>>> 5.0
+### scan-list-39: scan without variables gives a list of the values
+scan "1.5" "%3f"
+>>> 1.5
+### scan-list-40: scan without variables gives a list of the values
+scan "1.5" "%2f%s"
+>>> 1.0 5
+### scan-list-41: scan without variables gives a list of the values
+scan "1 2" "%2\$d %1\$d"
+>>> 2 1
+### scan-list-42: scan without variables gives a list of the values
+scan "1 2" "%2\$d"
+>>> {} 1
+### scan-list-43: scan without variables gives a list of the values
+scan "1 2" "%1\$d %3\$d"
+>>> 1 {} 2
+### scan-list-44: scan without variables gives a list of the values
+scan "abc def" "%2\$s %1\$s"
+>>> def abc
+### scan-list-45: scan without variables gives a list of the values
+scan "" ""
+### scan-list-46: scan without variables gives a list of the values
+scan "abc" ""
+### scan-list-47: scan without variables gives a list of the values
+scan "a   bc" "a bc"
+### scan-list-48: scan without variables gives a list of the values
+scan "a\nb" "a b"
+### scan-vars-1: scan with variables gives the number of conversions
+scan "12 abc" "%d %s" a b
+>>> 2
+### scan-vars-2: scan with variables gives the number of conversions
+scan "12" "%d %s" a b
+>>> 1
+### scan-vars-3: scan with variables gives the number of conversions
+scan "" "%d" a
+>>> -1
+### scan-vars-4: scan with variables gives the number of conversions
+scan "x" "%d" a
+>>> 0
+### scan-vars-5: scan with variables gives the number of conversions
+scan "12 x" "%d %d" a b
+>>> 1
+### scan-vars-6: scan with variables gives the number of conversions
+scan "abc" %2s a
+>>> 1
+### scan-vars-7: scan with variables gives the number of conversions
+scan "ab" "%c" x
+>>> 1
+### scan-vars-8: scan with variables gives the number of conversions
+scan "12 34" "%*d %d" y
+>>> 1
+### scan-vars-9: scan with variables gives the number of conversions
+scan "abc123" "%\[a-z\]%d" x y
+>>> 2
+### scan-vars-10: scan with variables gives the number of conversions
+scan "ab" "%n" x
+>>> 1
+### scan-vars-11: scan with variables gives the number of conversions
+scan "ab cd" "%s%n" x y
+>>> 2
+### scan-vars-12: scan with variables gives the number of conversions
+scan "abc" "ab%s" x
+>>> 1
+### scan-vars-13: scan with variables gives the number of conversions
+scan "12 34" "%d%d" x y
+>>> 2
+### scan-vars-14: scan with variables gives the number of conversions
+scan "12   34" "%d%d" x y
+>>> 2
+### scan-vars-15: scan with variables gives the number of conversions
+scan "12 " "%d %d" x y
+>>> 1
+### scan-vars-16: scan with variables gives the number of conversions
+scan "1 2" "%d %d %d" x y z
+>>> 2
+### scan-vars-17: scan with variables gives the number of conversions
+scan "x" "x%d" a
+>>> -1
+### scan-vars-18: scan with variables gives the number of conversions
+scan "X1" "x%d" a
+>>> 0
+### scan-vars-19: scan with variables gives the number of conversions
+scan "ab" "a%c" a
+>>> 1
+### scan-vars-20: scan with variables gives the number of conversions
+scan "ab" "ab%n" a
+>>> 1
+### scan-vars-21: scan with variables gives the number of conversions
+scan "abc" "%d%s" x y
+>>> 0
+### scan-vars-22: scan with variables gives the number of conversions
+scan "1 2 3" "%d %d %d" a b c
+>>> 3
+### scan-vars-23: scan with variables gives the number of conversions
+scan "a b" "%c%c%c" a b c
+>>> 3
+### scan-vars-24: scan with variables gives the number of conversions
+scan "abc def" "%2\$s %1\$s" x y
+>>> 2
+### scan-vars-25: scan with variables gives the number of conversions
+scan "abc" "%1\$s" x
+>>> 1
+### scan-values-1: the values scan stores
+scan "12 abc" "%d %s" a b; list $a $b
+>>> 12 abc
+### scan-values-2: the values scan stores
+scan "-5 +7" "%d %d" a b; list $a $b
+>>> -5 7
+### scan-values-3: the values scan stores
+scan "0x1f" "%x" x; set x
+>>> 31
+### scan-values-4: the values scan stores
+scan "1f" "%x" x; set x
+>>> 31
+### scan-values-5: the values scan stores
+scan "1F" "%X" x; set x
+>>> 31
+### scan-values-6: the values scan stores
+scan "-1f" "%x" x; set x
+>>> -31
+### scan-values-7: the values scan stores
+scan "17" "%o" x; set x
+>>> 15
+### scan-values-8: the values scan stores
+scan "0x1f" "%i" x; set x
+>>> 31
+### scan-values-9: the values scan stores
+scan "-0x1f" "%i" x; set x
+>>> -31
+### scan-values-10: the values scan stores
+scan "017" "%i" x; set x
+>>> 15
+### scan-values-11: the values scan stores
+scan "17" "%i" x; set x
+>>> 17
+### scan-values-12: the values scan stores
+scan "010" "%i" x; set x
+>>> 8
+### scan-values-13: the values scan stores
+scan "08" "%i" x; set x
+>>> 0
+### scan-values-14: the values scan stores
+scan "09" "%d" x; set x
+>>> 9
+### scan-values-15: the values scan stores
+scan "0x" "%x" x; set x
+>>> 0
+### scan-values-16: the values scan stores
+scan "0x" "%i" x; set x
+>>> 0
+### scan-values-17: the values scan stores
+scan "0b101" "%d" x; set x
+>>> 0
+### scan-values-18: the values scan stores
+scan "0b101" "%i" x; set x
+>>> 0
+### scan-values-19: the values scan stores
+scan "12abc" "%d%s" x y; list $x $y
+>>> 12 abc
+### scan-values-20: the values scan stores
+scan "ab cd" "%2s%s" x y; list $x $y
+>>> ab cd
+### scan-values-21: the values scan stores
+scan "ab cd" "%1s%1s%1s" x y z; list $x $y $z
+>>> a b c
+### scan-values-22: the values scan stores
+scan "  ab" "%c" x; set x
+>>> 32
+### scan-values-23: the values scan stores
+scan "a" "%c" x; set x
+>>> 97
+### scan-values-24: the values scan stores
+scan "é" "%c" x; set x
+>>> 233
+### scan-values-25: the values scan stores
+scan "€" "%c" x; set x
+>>> 8364
+### scan-values-26: the values scan stores
+scan "a b" "%c%c%c" a b c; list $a $b $c
+>>> 97 32 98
+### scan-values-27: the values scan stores
+scan "12" "%1d%1d" x y; list $x $y
+>>> 1 2
+### scan-values-28: the values scan stores
+scan "3.5" "%f" x; set x
+>>> 3.5
+### scan-values-29: the values scan stores
+scan "1e3" "%f" x; set x
+>>> 1000.0
+### scan-values-30: the values scan stores
+scan "1.5e" "%f" x; set x
+>>> 1.5
+### scan-values-31: the values scan stores
+scan "+.5" "%f" x; set x
+>>> 0.5
+### scan-values-32: the values scan stores
+scan "inf" "%f" x; set x
+>>> Inf
+### scan-values-33: the values scan stores
+scan "-inf" "%f" x; set x
+>>> -Inf
+### scan-values-34: the values scan stores
+scan "0x10" "%f" x; set x
+>>> 0.0
+### scan-values-35: the values scan stores
+scan "5." "%f" x; set x
+>>> 5.0
+### scan-values-36: the values scan stores
+scan "1.5" "%2f%s" x y; list $x $y
+>>> 1.0 5
+### scan-values-37: the values scan stores
+scan "3.5abc" "%f%s" x y; list $x $y
+>>> 3.5 abc
+### scan-values-38: the values scan stores
+scan "1.5.5" "%f%f" x y; list $x $y
+>>> 1.5 0.5
+### scan-values-39: the values scan stores
+scan "abc" "%\[a-b\]%s" x y; list $x $y
+>>> ab c
+### scan-values-40: the values scan stores
+scan "abc" "%\[^a\]" x; set x
+!!! can't read "x": no such variable
+### scan-values-41: the values scan stores
+scan "b" "%\[^a\]" x; set x
+>>> b
+### scan-values-42: the values scan stores
+scan "]a" "%\[]a\]" x; set x
+>>> ]a
+### scan-values-43: the values scan stores
+scan "a-" "%\[a-\]" x; set x
+>>> a-
+### scan-values-44: the values scan stores
+scan "-a" "%\[-a\]" x; set x
+>>> -a
+### scan-values-45: the values scan stores
+scan "bcd" "%\[b-d\]" x; set x
+>>> bcd
+### scan-values-46: the values scan stores
+scan "dcb" "%\[d-b\]" x; set x
+>>> dcb
+### scan-values-47: the values scan stores
+scan "abc" "%\[a-c\]%\[a-c\]" x y; list $x $y
+!!! can't read "y": no such variable
+### scan-values-48: the values scan stores
+scan "aé" "%\[a-ÿ\]" x; set x
+>>> aé
+### scan-values-49: the values scan stores
+scan "aaa" "%2\[a\]" x; set x
+>>> aa
+### scan-values-50: the values scan stores
+scan "ab  cd" "%s %n%s" x y z; list $x $y $z
+>>> ab 4 cd
+### scan-values-51 [dgx]: the values scan stores
+scan "é1" "%c%n" x y; list $x $y
+>>> 233 1
+### scan-values-52: the values scan stores
+scan "12.5" "%d.%d" x y; list $x $y
+>>> 12 5
+### scan-values-53: the values scan stores
+scan "1-2" "%d-%d" x y; list $x $y
+>>> 1 2
+### scan-values-54: the values scan stores
+scan "1 - 2" "%d - %d" x y; list $x $y
+>>> 1 2
+### scan-values-55: the values scan stores
+scan "1 - 2" "%d-%d" x y; list $x $y
+!!! can't read "y": no such variable
+### scan-values-56: the values scan stores
+scan "abc def" "%2\$s %1\$s" x y; list $x $y
+>>> def abc
+### scan-values-57: the values scan stores
+scan "abc def" "%*s %s" x; set x
+>>> def
+### scan-values-58: the values scan stores
+scan "ab" "%*c%c" x; set x
+>>> 98
+### scan-values-59: the values scan stores
+scan "ü 12" "%s %d" x y; list $x $y
+>>> ü 12
+### scan-values-60: the values scan stores
+scan "üñ" "%c%c" x y; list $x $y
+>>> 252 241
+### scan-values-61: the values scan stores
+scan "üñ" "%1s%1s" x y; list $x $y
+>>> ü ñ
+### scan-values-62: the values scan stores
+scan "70000" "%hd" x; set x
+>>> 70000
+### scan-values-63: the values scan stores
+scan "1" "%ld" x; set x
+>>> 1
+### scan-values-64: the values scan stores
+scan "1" "%lld" x; set x
+>>> 1
+### scan-values-65: the values scan stores
+scan "3.14" "%lf" x; set x
+>>> 3.14
+### scan-values-66: the values scan stores
+scan "3.14" "%Lf" x; set x
+>>> 3.14
+### scan-values-67: the values scan stores
+scan "abc" "%s" 5; set 5
+>>> abc
+### scan-values-wide-1 [dgx]: integers are 32 bits
+scan "ffffffff" "%x" x; set x
+>>> -1
+### scan-values-wide-2 [dgx]: integers are 32 bits
+scan "3000000000" "%d" x
+!!! integer overflow
+### scan-values-wide-3 [dgx]: integers are 32 bits
+scan "4294967296" "%d" x
+!!! integer overflow
+### scan-values-wide-4 [dgx]: integers are 32 bits
+scan "4294967295" "%u" x; set x
+>>> -1
+### scan-values-wide-5 [dgx]: integers are 32 bits
+scan "-5" "%u" x; set x
+>>> -5
+### scan-values-wide-6 [dgx]: integers are 32 bits
+scan "80000000" "%x" x; set x
+>>> -2147483648
+### scan-values-wide-7 [dgx]: integers are 32 bits
+scan "-2147483648" "%d" x; set x
+>>> -2147483648
+### scan-values-wide-8 [dgx]: integers are 32 bits
+scan "2147483647" "%d" x; set x
+>>> 2147483647
+### scan-values-wide-9 [dgx]: integers are 32 bits
+scan "2147483648" "%d" x
+!!! integer overflow
+### scan-values-wide-10 [dgx]: integers are 32 bits
+scan "100000000" "%x" x
+!!! integer overflow
+### scan-values-wide-11 [dgx]: integers are 32 bits
+scan "4294967296" "%f" x
+!!! integer overflow
+### scan-errors-1: errors of the format and of the variables
+scan "1 2" "%d" x y
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-2: errors of the format and of the variables
+scan "1 2" "%d %d" x
+!!! different numbers of variable names and field specifiers
+### scan-errors-3: errors of the format and of the variables
+scan "1 2" "%d %d %d" x y
+!!! different numbers of variable names and field specifiers
+### scan-errors-4: errors of the format and of the variables
+scan "1 2" "%d %y" x y
+!!! bad scan conversion character "y"
+### scan-errors-5: errors of the format and of the variables
+scan 1 "%z" x
+!!! bad scan conversion character "z"
+### scan-errors-6: errors of the format and of the variables
+scan 1 "%5z" x
+!!! bad scan conversion character "z"
+### scan-errors-7: errors of the format and of the variables
+scan 1 "%lz" x
+!!! bad scan conversion character "z"
+### scan-errors-8: errors of the format and of the variables
+scan 1 "%\[" x
+!!! unmatched [ in format string
+### scan-errors-9: errors of the format and of the variables
+scan 1 "%\[]" x
+!!! unmatched [ in format string
+### scan-errors-10: errors of the format and of the variables
+scan 1 "%\[^]" x
+!!! unmatched [ in format string
+### scan-errors-11: errors of the format and of the variables
+scan "a" "%3c" x
+!!! field width may not be specified in %c conversion
+### scan-errors-12: errors of the format and of the variables
+scan "ab" "%*2c" x
+!!! field width may not be specified in %c conversion
+### scan-errors-13: errors of the format and of the variables
+scan "12" "%2\$d" x
+!!! "%n$" argument index out of range
+### scan-errors-14: errors of the format and of the variables
+scan "1 2" "%1\$d %1\$d" x y
+!!! variable is assigned by multiple "%n$" conversion specifiers
+### scan-errors-15: errors of the format and of the variables
+scan "1 2" "%d %1\$d" x y
+!!! cannot mix "%" and "%n$" conversion specifiers
+### scan-errors-16: errors of the format and of the variables
+scan "1 2" "%1\$d %d" x y
+!!! cannot mix "%" and "%n$" conversion specifiers
+### scan-errors-17: errors of the format and of the variables
+scan "a b" "%s %s" x
+!!! different numbers of variable names and field specifiers
+### scan-errors-18: errors of the format and of the variables
+scan "a" "%s" x x
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-19: errors of the format and of the variables
+scan "" "" x
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-20: errors of the format and of the variables
+scan "abc" "abc" x
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-21: errors of the format and of the variables
+scan "5" "%d" x y
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-22: errors of the format and of the variables
+scan "5 6" "%d%d" x
+!!! different numbers of variable names and field specifiers
+### scan-errors-23: errors of the format and of the variables
+scan abc %s x y z
+!!! variable is not assigned by any conversion specifiers
+### scan-errors-24 [dgx]: errors of the format and of the variables
+scan "5" "%d" a(b)
+!!! can't set "a(b)": no such variable
+### scan-errors-25: errors of the format and of the variables
+scan "abc"
+!!c wrong # args: should be "scan string format ?varName ...?"
+### scan-errors-26: errors of the format and of the variables
+scan
+!!c wrong # args: should be "scan string format ?varName ...?"
+### scan-in-procedures-1: variables of a procedure, loops
+proc p {s} {scan $s "%d:%d" h m; list $h $m}; p 12:34
+>>> 12 34
+### scan-in-procedures-2: variables of a procedure, loops
+proc p {s} {if {[scan $s "%d:%d" h m] == 2} {expr {$h * 60 + $m}} else {set s bad}}; p 1:30
+>>> 90
+### scan-in-procedures-3: variables of a procedure, loops
+set r {}; foreach s {1:2 3:4} {scan $s "%d:%d" a b; lappend r [expr {$a + $b}]}; set r
+>>> 3 7
+### scan-in-procedures-4: variables of a procedure, loops
+set s "10 20 30"; set t 0; foreach v $s {scan $v %d n; incr t $n}; set t
+>>> 60
+### scan-in-procedures-5: variables of a procedure, loops
+scan "r=255 g=128 b=0" "r=%d g=%d b=%d" r g b; list $r $g $b
+>>> 255 128 0
+### scan-in-procedures-6: variables of a procedure, loops
+scan "#ff8000" "#%2x%2x%2x" r g b; list $r $g $b
+>>> 255 128 0
+### scan-in-procedures-7: variables of a procedure, loops
+scan "12.5kg" "%f%s" w u; list $w $u
+>>> 12.5 kg
+### scan-in-procedures-8: variables of a procedure, loops
+scan "hello world" "%s %s" a b; string cat $b $a
+>>> worldhello
+### scan-binary-1: %b reads binary digits
+scan 101 %b
+>>> 5
+### scan-binary-2: %b reads binary digits
+scan 101 %b x
+>>> 1
+### scan-binary-3: %b reads binary digits
+scan "101%d" %b%d
+>>> 5 {}
+### scan-binary-4: %b reads binary digits
+scan "101 7" %b%d
+>>> 5 7
+### scan-binary-5: %b reads binary digits
+scan "102" "%b" x
+>>> 1
+### scan-binary-6: %b reads binary digits
+scan "-101" "%b" x
+>>> 1
+### scan-binary-7: %b reads binary digits
+scan 5 %b
+>>> {}
+### scan-binary-8: %b reads binary digits
+scan "0b101" %b
+>>> 5
+### scan-binary-9: %b reads binary digits
+scan "11111111" "%b" x; set x
+>>> 255
+### scan-binary-10: %b reads binary digits
+scan "101" "%b" x; set x
+>>> 5
+### scan-binary-11: %b reads binary digits
+scan "1010 1" "%2b%b" x y; list $x $y
+>>> 2 2
+### scan-sign-only-1: a sign at the end of the text is the end of the text
+scan + %d
+### scan-sign-only-2: a sign at the end of the text is the end of the text
+scan - %d
+### scan-sign-only-3: a sign at the end of the text is the end of the text
+scan + %d x
+>>> -1
+### scan-sign-only-4: a sign at the end of the text is the end of the text
+scan - %d x
+>>> -1
+### scan-sign-only-5: a sign at the end of the text is the end of the text
+scan + %x
+### scan-sign-only-6: a sign at the end of the text is the end of the text
+scan + %i
+### scan-sign-only-7: a sign at the end of the text is the end of the text
+scan + %f
+### scan-sign-only-8: a sign at the end of the text is the end of the text
+scan - %f x
+>>> -1
+### scan-sign-only-9: a sign at the end of the text is the end of the text
+scan +x %d x
+>>> 0
+### scan-sign-only-10: a sign at the end of the text is the end of the text
+scan +x %f x
+>>> 0
+### scan-sign-only-11: a sign at the end of the text is the end of the text
+scan "5 +" "%d %d" x y
+>>> 1
+### scan-sign-only-12: a sign at the end of the text is the end of the text
+scan "5 +" "%d %d"
+>>> 5 {}

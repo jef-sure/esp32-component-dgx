@@ -1,0 +1,14 @@
+# an enum of numbers whose members the set gives: C has them as the constants of an enum, by their numbers
+prefix gn_
+enum dir {UP 1} {DOWN -1} {NONE 0} {FAR 010}
+enum frame
+command move {d dir} {f frame}
+# constants: C has them as macros with the values the scripts see, numbers by their values and texts as written
+const STEP 0x10
+const BACK [expr {-$STEP * 2}]
+const LEAST -2147483648
+const HALF [expr {$STEP / 32.0}]
+const RATE [expr {1000.0 / 3}]
+const WHOLE 2.0
+const TITLE {say "hi"\ there}
+const PINS {1 2 3}

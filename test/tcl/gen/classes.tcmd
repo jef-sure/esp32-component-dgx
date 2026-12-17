@@ -1,0 +1,23 @@
+# Classes of instances: commands that make them, with a path that may be left out and a body that may be too,
+# subcommands with groups of options, words given, a word of the kind of a group, and a class whose objects are let go
+# by a function of a library
+prefix gc_
+include gen_lib.h
+type dev gen_dev_t gen_dev_free
+type font {const gen_font_t *}
+class pane dev
+class knob dev
+class glyph font
+class box dev
+options pane {-title any} {-color {enum red green blue} red} {-shown} {-script script}
+command pane {path new pane} @pane {given given}
+instance pane configure @pane {given given}
+instance pane cget {option @pane}
+instance pane raise {-above dev}
+command knob {path new knob} {-value int 0}
+instance knob set {value int} {-quiet}
+instance knob new {n int}
+command glyph {path new glyph} {code int}
+instance glyph code
+command keep {d dev} {g font}
+command box {path {new box} {}} {-pad int 0} {body body {}}

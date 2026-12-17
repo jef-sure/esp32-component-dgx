@@ -1,0 +1,304 @@
+### man-while-1: while manual page
+set i 0; while {$i < 3} {incr i}; set i
+>>> 3
+### man-while-2: while manual page
+set i 0; while {$i < 3} {incr i}
+### man-while-3: while manual page
+set i 0; while {$i < 0} {incr i}; set i
+>>> 0
+### man-while-4: while manual page
+set i 0; while {0} {incr i}; set i
+>>> 0
+### man-while-5: while manual page
+set i 0; while {$i < 3} {puts $i; incr i}
+---
+0
+1
+2
+### man-while-6: while manual page
+set i 0; while {$i < 3} {incr i; if {$i == 2} continue; puts $i}
+---
+1
+3
+### man-while-7: while manual page
+set i 0; while {$i < 10} {incr i; if {$i == 3} break}; set i
+>>> 3
+### man-while-8: while manual page
+set i 0; while {1} {incr i; if {$i == 5} break}; set i
+>>> 5
+### man-while-9: while manual page
+set i 0; while {true} {incr i; if {$i == 5} break}; set i
+>>> 5
+### man-while-10: while manual page
+set i 0; while 1 {incr i; if {$i == 5} break}; set i
+>>> 5
+### man-while-11: while manual page
+set i 0; while true {incr i; if {$i == 5} break}; set i
+>>> 5
+### man-while-12: while manual page
+set i 0; while {$i < 3} {incr i} ; puts $i
+---
+3
+### man-while-13: while manual page
+set i 0; set s 0; while {$i < 5} {incr i; incr s $i}; set s
+>>> 15
+### man-while-14: while manual page
+set i 5; set f 1; while {$i > 1} {set f [expr {$f * $i}]; incr i -1}; set f
+>>> 120
+### man-while-15: while manual page
+set i 0; while {$i < 3} {set j 0; while {$j < 2} {puts "$i$j"; incr j}; incr i}
+---
+00
+01
+10
+11
+20
+21
+### man-while-16: while manual page
+set i 0; while {$i < 3} {set j 0; while {$j < 3} {incr j; if {$j == 2} break; puts "$i$j"}; incr i}
+---
+01
+11
+21
+### man-while-17: while manual page
+set i 0; while {$i < 3} {incr i; set j 0; while {$j < 3} {incr j; if {$j == 2} continue; puts "$i$j"}}
+---
+11
+13
+21
+23
+31
+33
+### man-while-18: while manual page
+set i 0; while {$i < 3} {incr i; foreach j {a b c} {if {$j eq "b"} break; puts "$i$j"}}
+---
+1a
+2a
+3a
+### man-while-19: while manual page
+set i 0; while {$i < 3} {incr i; foreach j {a b c} {if {$j eq "b"} continue; puts "$i$j"}}
+---
+1a
+1c
+2a
+2c
+3a
+3c
+### man-while-20: while manual page
+set i 0; while {$i < 3} {incr i; for {set j 0} {$j < 3} {incr j} {if {$j == 1} break; puts "$i$j"}}
+---
+10
+20
+30
+### man-while-21: while manual page
+set i 0; while {$i < 3} {incr i; for {set j 0} {$j < 3} {incr j} {if {$j == 1} continue; puts "$i$j"}}
+---
+10
+12
+20
+22
+30
+32
+### man-while-22: while manual page
+set i 0; while {$i < 3} {incr i; puts [expr {$i * $i}]}
+---
+1
+4
+9
+### man-while-23: while manual page
+set i 0; while {[incr i] < 4} {puts $i}
+---
+1
+2
+3
+### man-while-24: while manual page
+set i 0; while {[incr i] < 4} {}; set i
+>>> 4
+### man-while-25: while manual page
+set i 0; while {[incr i] < 4} {continue}; set i
+>>> 4
+### man-while-26: while manual page
+set i 0; while {[incr i] < 4} {break}; set i
+>>> 1
+### man-while-27: while manual page
+set i 0; while {$i < 3} {incr i; continue; puts never}
+### man-while-28: while manual page
+set i 0; while {$i < 3} {incr i; break; puts never}; set i
+>>> 1
+### man-while-29: while manual page
+set i 0; while {$i < 3 && $i != 2} {incr i}; set i
+>>> 2
+### man-while-30: while manual page
+set i 0; while {$i < 3 || $i < 5} {incr i}; set i
+>>> 5
+### man-while-31: while manual page
+set i 0; while {!($i >= 3)} {incr i}; set i
+>>> 3
+### man-while-32: while manual page
+set l {a b c}; set i 0; while {$i < [llength $l]} {puts [lindex $l $i]; incr i}
+---
+a
+b
+c
+### man-while-33: while manual page
+set l {a b c}; while {[llength $l] > 0} {puts [lindex $l 0]; set l [lrange $l 1 end]}
+---
+a
+b
+c
+### man-while-34: while manual page
+set l {a b c}; while {[llength $l]} {puts [lindex $l end]; set l [lrange $l 0 end-1]}
+---
+c
+b
+a
+### man-while-35: while manual page
+set l {}; while {[llength $l] < 3} {lappend l x}; set l
+>>> x x x
+### man-while-36: while manual page
+set s ""; while {[string length $s] < 5} {append s a}; set s
+>>> aaaaa
+### man-while-37: while manual page
+set s abc; while {$s ne ""} {puts [string index $s 0]; set s [string range $s 1 end]}
+---
+a
+b
+c
+### man-while-38: while manual page
+set s abc; while {$s ne ""} {puts [string index $s end]; set s [string range $s 0 end-1]}
+---
+c
+b
+a
+### man-while-39: while manual page
+set n 27; set c 0; while {$n != 1} {if {$n % 2} {set n [expr {3*$n+1}]} else {set n [expr {$n/2}]}; incr c}; set c
+>>> 111
+### man-while-40: while manual page
+set a 48; set b 18; while {$b != 0} {set t $b; set b [expr {$a % $b}]; set a $t}; set a
+>>> 6
+### man-while-41: while manual page
+while {1} {break}
+### man-while-42: while manual page
+while {1} {break}; set x done
+>>> done
+### man-while-43: while manual page
+while {0} {}
+### man-while-44: while manual page
+while {0} {}; set x done
+>>> done
+### man-while-45: while manual page
+while 0 {}
+### man-while-46: while manual page
+while {1} {error x}
+!!! x
+### man-while-47: while manual page
+while {1} {return}
+### man-while-48: while manual page
+while {1} {return a}
+>>> a
+### man-while-49: while manual page
+while {1} {return -code break}
+!!! invoked "break" outside of a loop
+### man-while-50: while manual page
+while {1} {return -code continue}
+!!! invoked "continue" outside of a loop
+### man-while-51: while manual page
+proc p {} {while {1} {return a}}; p
+>>> a
+### man-while-52: while manual page
+proc p {} {while {1} {return a}; return b}; p
+>>> a
+### man-while-53: while manual page
+proc p {} {while {0} {return a}; return b}; p
+>>> b
+### man-while-54: while manual page
+proc p {} {set i 0; while {$i < 5} {incr i; if {$i == 3} {return $i}}}; p
+>>> 3
+### man-while-55: while manual page
+proc p {} {set i 0; while {$i < 5} {incr i; if {$i == 3} {return $i}}; return none}; p
+>>> 3
+### man-while-56: while manual page
+proc p {} {set i 0; while {$i < 2} {incr i; if {$i == 3} {return $i}}; return none}; p
+>>> none
+### man-while-57: while manual page
+proc p {n} {set r {}; while {$n > 0} {lappend r $n; incr n -1}; set r}; p 5
+>>> 5 4 3 2 1
+### man-while-58: while manual page
+proc p {n} {set r {}; while {$n > 0} {lappend r $n; incr n -1}; set r}; p 0
+### man-while-59: while manual page
+proc p {n} {set r {}; while {$n > 0} {lappend r $n; incr n -1}; set r}; p -3
+### man-while-60: while manual page
+proc p {n} {set s 0; while {$n} {incr s $n; incr n -1}; set s}; p 10
+>>> 55
+### man-while-61: while manual page
+proc fib {n} {set a 0; set b 1; while {$n > 0} {lassign [list $b [expr {$a + $b}]] a b; incr n -1}; set a}; fib 10
+>>> 55
+### man-while-62: while manual page
+proc fib {n} {set a 0; set b 1; while {$n > 0} {set t $b; set b [expr {$a + $b}]; set a $t; incr n -1}; set a}; fib 20
+>>> 6765
+### man-while-63: while manual page
+catch {while {1} {error boom}} m; set m
+>>> boom
+### man-while-64: while manual page
+catch {while {1} {error boom}} m
+>>> 1
+### man-while-65: while manual page
+catch {while {1} {break}} m; set m
+### man-while-66: while manual page
+catch {while {1} {break}}
+>>> 0
+### man-while-67: while manual page
+catch {while {0} {}} m; set m
+### man-while-68: while manual page
+set i 0; catch {while {1} {incr i; if {$i > 3} {error boom}}} m; list $i $m
+>>> 4 boom
+### man-while-69: while manual page
+set i 0; catch {while {1} {incr i; if {$i > 3} {error boom}}} m
+>>> 1
+### man-while-74: while manual page
+while {"abc"} {break}
+!!! expected boolean value but got "abc"
+### man-while-75: while manual page
+while {""} {break}
+!!! expected boolean value but got ""
+### man-while-81: while manual page
+while {1} {break} ; puts after
+---
+after
+### man-while-82: while manual page
+while {1} {break}; puts after
+---
+after
+### man-while-83: while manual page
+while {1} {break}
+### man-while-84: while manual page
+puts after
+---
+after
+### man-while-85: while manual page
+while {1} {puts a; break}
+---
+a
+### man-while-86: while manual page
+while {1} {puts a; puts b; break}
+---
+a
+b
+### man-while-88: while manual page
+puts a
+---
+a
+### man-while-91: while manual page
+while {1} {break;}
+### man-while-92: while manual page
+while {1} {break ;}
+### man-while-93: while manual page
+while {1} { break }
+### man-while-94: while manual page
+while {1} {;break}
+### man-while-95: while manual page
+while {1} {break;;}
+### man-while-99: while manual page
+while {1} {break;#c}
+### man-while-100: while manual page
+while {1} {break ;# c}

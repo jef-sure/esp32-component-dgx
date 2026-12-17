@@ -1,0 +1,404 @@
+### man-lreplace-1: lreplace manual page
+lreplace {a b c} 0 0 X
+>>> X b c
+### man-lreplace-2: lreplace manual page
+lreplace {a b c} 1 1 X
+>>> a X c
+### man-lreplace-3: lreplace manual page
+lreplace {a b c} 2 2 X
+>>> a b X
+### man-lreplace-4: lreplace manual page
+lreplace {a b c} 3 3 X
+>>> a b c X
+### man-lreplace-5: lreplace manual page
+lreplace {a b c} 0 2 X
+>>> X
+### man-lreplace-6: lreplace manual page
+lreplace {a b c} 0 end X
+>>> X
+### man-lreplace-7: lreplace manual page
+lreplace {a b c} 0 end
+### man-lreplace-8: lreplace manual page
+lreplace {a b c} 0 0
+>>> b c
+### man-lreplace-9: lreplace manual page
+lreplace {a b c} 1 1
+>>> a c
+### man-lreplace-10: lreplace manual page
+lreplace {a b c} 2 2
+>>> a b
+### man-lreplace-11: lreplace manual page
+lreplace {a b c} 1 2
+>>> a
+### man-lreplace-12: lreplace manual page
+lreplace {a b c} 0 1
+>>> c
+### man-lreplace-13: lreplace manual page
+lreplace {a b c} 1 end
+>>> a
+### man-lreplace-14: lreplace manual page
+lreplace {a b c} end end
+>>> a b
+### man-lreplace-15: lreplace manual page
+lreplace {a b c} end end X
+>>> a b X
+### man-lreplace-16: lreplace manual page
+lreplace {a b c} end-1 end
+>>> a
+### man-lreplace-17: lreplace manual page
+lreplace {a b c} end-1 end X Y
+>>> a X Y
+### man-lreplace-18: lreplace manual page
+lreplace {a b c} 1 0 X
+>>> a X b c
+### man-lreplace-19: lreplace manual page
+lreplace {a b c} 2 1 X
+>>> a b X c
+### man-lreplace-20: lreplace manual page
+lreplace {a b c} 1 0
+>>> a b c
+### man-lreplace-21: lreplace manual page
+lreplace {a b c} 3 2 X
+>>> a b c X
+### man-lreplace-22: lreplace manual page
+lreplace {a b c} 4 3 X
+>>> a b c X
+### man-lreplace-23: lreplace manual page
+lreplace {a b c} 5 5 X
+>>> a b c X
+### man-lreplace-24: lreplace manual page
+lreplace {a b c} 5 6 X
+>>> a b c X
+### man-lreplace-25: lreplace manual page
+lreplace {a b c} 100 100 X
+>>> a b c X
+### man-lreplace-26: lreplace manual page
+lreplace {a b c} -1 -1 X
+>>> X a b c
+### man-lreplace-27: lreplace manual page
+lreplace {a b c} -1 0 X
+>>> X b c
+### man-lreplace-28: lreplace manual page
+lreplace {a b c} -1 1 X
+>>> X c
+### man-lreplace-29: lreplace manual page
+lreplace {a b c} -5 -3 X
+>>> X a b c
+### man-lreplace-30: lreplace manual page
+lreplace {a b c} -5 1 X
+>>> X c
+### man-lreplace-31: lreplace manual page
+lreplace {a b c} 0 -1 X
+>>> X a b c
+### man-lreplace-32: lreplace manual page
+lreplace {a b c} 0 -2 X
+>>> X a b c
+### man-lreplace-33: lreplace manual page
+lreplace {a b c} 1 100 X
+>>> a X
+### man-lreplace-34: lreplace manual page
+lreplace {a b c} 0 100 X
+>>> X
+### man-lreplace-35: lreplace manual page
+lreplace {a b c} 0 100
+### man-lreplace-36: lreplace manual page
+lreplace {a b c} 1 end-5 X
+>>> a X b c
+### man-lreplace-37: lreplace manual page
+lreplace {a b c} end-5 end X
+>>> X
+### man-lreplace-38: lreplace manual page
+lreplace {a b c} end-5 1 X
+>>> X c
+### man-lreplace-39: lreplace manual page
+lreplace {a b c} end+1 end+1 X
+>>> a b c X
+### man-lreplace-40: lreplace manual page
+lreplace {a b c} end+1 end X
+>>> a b c X
+### man-lreplace-41: lreplace manual page
+lreplace {a b c} end+5 end+5 X
+>>> a b c X
+### man-lreplace-42: lreplace manual page
+lreplace {a b c} end end+1 X
+>>> a b X
+### man-lreplace-43: lreplace manual page
+lreplace {a b c} 1+1 1+1 X
+>>> a b X
+### man-lreplace-44: lreplace manual page
+lreplace {a b c} 1 1 X Y Z
+>>> a X Y Z c
+### man-lreplace-45: lreplace manual page
+lreplace {a b c} 1 1 {X Y}
+>>> a {X Y} c
+### man-lreplace-46: lreplace manual page
+lreplace {a b c} 1 1 {}
+>>> a {} c
+### man-lreplace-47: lreplace manual page
+lreplace {a b c} 1 1 {} {}
+>>> a {} {} c
+### man-lreplace-49: lreplace manual page
+lreplace {a b c} 1 x X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-50: lreplace manual page
+lreplace {a b c} x 1 X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-51: lreplace manual page
+lreplace {a b c} 1.0 1 X
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-53: lreplace manual page
+lreplace {} 0 0 X
+>>> X
+### man-lreplace-54: lreplace manual page
+lreplace {} 0 0
+### man-lreplace-55: lreplace manual page
+lreplace {} 0 end X
+>>> X
+### man-lreplace-56: lreplace manual page
+lreplace {} 0 end
+### man-lreplace-57: lreplace manual page
+lreplace {} 1 1 X
+>>> X
+### man-lreplace-58: lreplace manual page
+lreplace {} 1 5 X
+>>> X
+### man-lreplace-59: lreplace manual page
+lreplace {} end end X
+>>> X
+### man-lreplace-60: lreplace manual page
+lreplace {} end end
+### man-lreplace-61: lreplace manual page
+lreplace {} -1 -1 X
+>>> X
+### man-lreplace-62: lreplace manual page
+lreplace {} 0 -1 X
+>>> X
+### man-lreplace-63: lreplace manual page
+lreplace {} 0 -1
+### man-lreplace-64: lreplace manual page
+lreplace a 0 0 X
+>>> X
+### man-lreplace-65: lreplace manual page
+lreplace a 0 0
+### man-lreplace-66: lreplace manual page
+lreplace a 1 1 X
+>>> a X
+### man-lreplace-67: lreplace manual page
+lreplace a end end X
+>>> X
+### man-lreplace-68: lreplace manual page
+lreplace {{a b} c} 0 0 X
+>>> X c
+### man-lreplace-69: lreplace manual page
+lreplace {{a b} c} 0 0 {X Y}
+>>> {X Y} c
+### man-lreplace-70: lreplace manual page
+lreplace {{a b} c} 1 1 X
+>>> {a b} X
+### man-lreplace-71: lreplace manual page
+lreplace {{a b} c} 0 0
+>>> c
+### man-lreplace-72: lreplace manual page
+lreplace {"a b" c} 0 0 X
+>>> X c
+### man-lreplace-73: lreplace manual page
+lreplace {a\ b c} 0 0 X
+>>> X c
+### man-lreplace-74: lreplace manual page
+lreplace {a\ b c} 1 1 X
+>>> {a b} X
+### man-lreplace-75: lreplace manual page
+lreplace {  a  b  c  } 1 1 X
+>>> a X c
+### man-lreplace-76: lreplace manual page
+lreplace {  a  b  c  } 0 0 X
+>>> X b c
+### man-lreplace-77: lreplace manual page
+lreplace {  a  b  c  } 2 2 X
+>>> a b X
+### man-lreplace-78: lreplace manual page
+lreplace {  a  b  c  } 1 1
+>>> a c
+### man-lreplace-79: lreplace manual page
+lreplace {  a  b  c  } 0 0
+>>> b c
+### man-lreplace-80: lreplace manual page
+lreplace {  a  b  c  } 0 end
+### man-lreplace-81: lreplace manual page
+lreplace {é € x} 1 1 X
+>>> é X x
+### man-lreplace-82: lreplace manual page
+lreplace {é € x} 1 1 é
+>>> é é x
+### man-lreplace-83: lreplace manual page
+lreplace {a b c} 1 1 é
+>>> a é c
+### man-lreplace-84: lreplace manual page
+lreplace {a b c} 1 1 $x
+!!! can't read "x": no such variable
+### man-lreplace-85: lreplace manual page
+lreplace {a b c} 1 1 {$x}
+>>> a {$x} c
+### man-lreplace-86: lreplace manual page
+lreplace {a b c} 1 1 {[x]}
+>>> a {[x]} c
+### man-lreplace-87: lreplace manual page
+lreplace {a b c} 1 1 a\{b
+>>> a a\{b c
+### man-lreplace-88: lreplace manual page
+lreplace {a b c} 1 1 {"}
+>>> a {"} c
+### man-lreplace-90: lreplace manual page
+lreplace {a b c} 1 1 #
+>>> a # c
+### man-lreplace-91: lreplace manual page
+lreplace {a b c} 0 0 #
+>>> {#} b c
+### man-lreplace-92: lreplace manual page
+lreplace {a b c} 0 0 #x
+>>> {#x} b c
+### man-lreplace-93: lreplace manual page
+lreplace {#a b c} 1 1 X
+>>> {#a} X c
+### man-lreplace-94: lreplace manual page
+lreplace {#a b c} 0 0 X
+>>> X b c
+### man-lreplace-95: lreplace manual page
+lreplace {#a b c} 0 0
+>>> b c
+### man-lreplace-96: lreplace manual page
+lreplace {a b c} 0 0 {a b} {c d}
+>>> {a b} {c d} b c
+### man-lreplace-97: lreplace manual page
+set l {a b c}; lreplace $l 1 1 X; set l
+>>> a b c
+### man-lreplace-98: lreplace manual page
+set l {a b c}; set m [lreplace $l 1 1 X]; list $l $m
+>>> {a b c} {a X c}
+### man-lreplace-99: lreplace manual page
+set l {a b c}; lreplace $l 1 1 {*}{X Y}
+>>> a X Y c
+### man-lreplace-100: lreplace manual page
+set l {a b c}; lreplace $l {*}{1 1} X
+>>> a X c
+### man-lreplace-101: lreplace manual page
+set l {a b c}; lreplace {*}$l 0 0
+!!! bad index "b": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-102: lreplace manual page
+set l {a b c}; lreplace $l [expr {[llength $l]-1}] end
+>>> a b
+### man-lreplace-103: lreplace manual page
+set l {a b c}; lreplace $l end-[llength $l] end
+### man-lreplace-104: lreplace manual page
+set l {a b c}; lreplace $l end end
+>>> a b
+### man-lreplace-105: lreplace manual page
+set l {a b c}; lreplace $l 0 0 {*}{}
+>>> b c
+### man-lreplace-106: lreplace manual page
+set l {a b c}; lreplace $l 0 0 {*}{} X
+>>> X b c
+### man-lreplace-107: lreplace manual page
+lreplace {a b c} 0x1 0x1 X
+>>> a X c
+### man-lreplace-108: lreplace manual page
+lreplace {a b c} 0b1 0b1 X
+>>> a X c
+### man-lreplace-109: lreplace manual page
+lreplace {a b c} +1 +1 X
+>>> a X c
+### man-lreplace-110: lreplace manual page
+lreplace {a b c} -0 -0 X
+>>> X b c
+### man-lreplace-111: lreplace manual page
+lreplace {a b c} 00 00 X
+>>> X b c
+### man-lreplace-112: lreplace manual page
+lreplace {a b c} 01 01 X
+>>> a X c
+### man-lreplace-113: lreplace manual page
+lreplace {a b c} end-0 end-0 X
+>>> a b X
+### man-lreplace-114: lreplace manual page
+lreplace {a b c} END END X
+!!! bad index "END": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-115: lreplace manual page
+lreplace {a b c} 1 {} X
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-116: lreplace manual page
+lreplace {a b c} {} 1 X
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lreplace-117: lreplace manual page
+lreplace {a b c} " 1" " 1" X
+>>> a X c
+### man-lreplace-118: lreplace manual page
+lreplace {a b c} {1 } {1 } X
+>>> a X c
+### man-lreplace-119: lreplace manual page
+lreplace {a b c} 1 1 X Y Z W V U T
+>>> a X Y Z W V U T c
+### man-lreplace-120: lreplace manual page
+lreplace {a b c d e f g h} 2 5 X
+>>> a b X g h
+### man-lreplace-121: lreplace manual page
+lreplace {a b c d e f g h} 2 5
+>>> a b g h
+### man-lreplace-122: lreplace manual page
+lreplace {a b c d e f g h} 2 5 1 2 3 4 5 6 7 8
+>>> a b 1 2 3 4 5 6 7 8 g h
+### man-lreplace-123: lreplace manual page
+lreplace {a b c d e f g h} 0 7
+### man-lreplace-124: lreplace manual page
+lreplace {a b c d e f g h} 0 6
+>>> h
+### man-lreplace-125: lreplace manual page
+lreplace {a b c d e f g h} 1 7
+>>> a
+### man-lreplace-126: lreplace manual page
+lreplace {a b c d e f g h} 0 7 X
+>>> X
+### man-lreplace-127: lreplace manual page
+lreplace {a b c d e f g h} 8 8 X
+>>> a b c d e f g h X
+### man-lreplace-128: lreplace manual page
+lreplace {a b c d e f g h} 7 7 X
+>>> a b c d e f g X
+### man-lreplace-129: lreplace manual page
+lreplace {a b c d e f g h} 7 8 X
+>>> a b c d e f g X
+### man-lreplace-130: lreplace manual page
+lreplace {a b c d e f g h} 8 7 X
+>>> a b c d e f g h X
+### man-lreplace-131: lreplace manual page
+lreplace {a b c d e f g h} 9 9 X
+>>> a b c d e f g h X
+### man-lreplace-132: lreplace manual page
+lreplace {a b c d e f g h} 3 3
+>>> a b c e f g h
+### man-lreplace-133: lreplace manual page
+lreplace {a b c d e f g h} 3 2
+>>> a b c d e f g h
+### man-lreplace-134: lreplace manual page
+lreplace {a b c d e f g h} 3 2 X
+>>> a b c X d e f g h
+### man-lreplace-135: lreplace manual page
+lreplace {a b c d e f g h} 3 1 X
+>>> a b c X d e f g h
+### man-lreplace-136: lreplace manual page
+lreplace {a b c d e f g h} 3 0 X
+>>> a b c X d e f g h
+### man-lreplace-137: lreplace manual page
+lreplace {a b c d e f g h} 3 -1 X
+>>> a b c X d e f g h
+### man-lreplace-138: lreplace manual page
+lreplace {a b c d e f g h} 3 end-10 X
+>>> a b c X d e f g h
+### man-lreplace-139: lreplace manual page
+lreplace {a b c d e f g h} end-3 end-2
+>>> a b c d g h
+### man-lreplace-140: lreplace manual page
+lreplace {a b c d e f g h} end-3 end-4 X
+>>> a b c d X e f g h
+### man-lreplace-141: lreplace manual page
+lreplace {a b c d e f g h} end-3 end-3 X
+>>> a b c d X f g h

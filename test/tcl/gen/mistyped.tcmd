@@ -1,0 +1,3 @@
+# A description that does not match the structure in C: the C file it makes does not build
+include gen_types.h
+struct bad gen_bad_t {n int16} {s string 5} {w int32}

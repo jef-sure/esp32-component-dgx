@@ -1,0 +1,582 @@
+### man-for-1: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-2: for manual page
+for {set i 0} {$i < 3} {incr i} {}
+### man-for-3: for manual page
+for {set i 0} {$i < 3} {incr i} {}; set i
+>>> 3
+### man-for-4: for manual page
+for {set i 0} {$i < 0} {incr i} {puts $i}; set i
+>>> 0
+### man-for-5: for manual page
+for {set i 0} {0} {incr i} {puts $i}; set i
+>>> 0
+### man-for-6: for manual page
+for {set i 5} {$i > 0} {incr i -1} {puts $i}
+---
+5
+4
+3
+2
+1
+### man-for-7: for manual page
+for {set i 0} {$i < 10} {incr i 3} {puts $i}
+---
+0
+3
+6
+9
+### man-for-8: for manual page
+for {set i 0} {$i < 10} {incr i 3} {puts $i}; set i
+>>> 12
+---
+0
+3
+6
+9
+### man-for-9: for manual page
+for {set i 10} {$i >= 0} {incr i -5} {puts $i}
+---
+10
+5
+0
+### man-for-10: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i; break}
+---
+0
+### man-for-11: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i; continue; puts never}
+---
+0
+1
+2
+### man-for-12: for manual page
+for {set i 0} {$i < 3} {incr i} {if {$i == 1} continue; puts $i}
+---
+0
+2
+### man-for-13: for manual page
+for {set i 0} {$i < 3} {incr i} {if {$i == 1} break; puts $i}
+---
+0
+### man-for-14: for manual page
+for {set i 0} {$i < 3} {incr i} {if {$i == 1} break; puts $i}; set i
+>>> 1
+---
+0
+### man-for-15: for manual page
+for {set i 0} {$i < 3} {incr i} {if {$i == 1} continue; puts $i}; set i
+>>> 3
+---
+0
+2
+### man-for-16: for manual page
+for {set i 0} {$i < 3} {} {puts $i; incr i}
+---
+0
+1
+2
+### man-for-17: for manual page
+for {set i 0} {$i < 3} {} {puts $i; incr i}; set i
+>>> 3
+---
+0
+1
+2
+### man-for-18: for manual page
+for {} {1} {} {break}
+### man-for-19: for manual page
+for {} {1} {} {break}; set x done
+>>> done
+### man-for-20: for manual page
+for {} {0} {} {}
+### man-for-21: for manual page
+for {} {0} {} {}; set x done
+>>> done
+### man-for-22: for manual page
+for {set i 0; set j 10} {$i < 3} {incr i; incr j -1} {puts "$i $j"}
+---
+0 10
+1 9
+2 8
+### man-for-23: for manual page
+for {set i 0; set j 10} {$i < $j} {incr i; incr j -1} {puts "$i $j"}
+---
+0 10
+1 9
+2 8
+3 7
+4 6
+### man-for-24: for manual page
+for {set i 0; set j 10} {$i < $j} {incr i; incr j -1} {}; list $i $j
+>>> 5 5
+### man-for-25: for manual page
+for {set i 0} {$i < 3} {incr i; puts next} {puts $i}
+---
+0
+next
+1
+next
+2
+next
+### man-for-26: for manual page
+for {set i 0} {$i < 3} {incr i; puts next} {puts $i; continue}
+---
+0
+next
+1
+next
+2
+next
+### man-for-27: for manual page
+for {set i 0} {$i < 3} {incr i; puts next} {puts $i; break}
+---
+0
+### man-for-28: for manual page
+for {set i 0} {$i < 3} {incr i; puts next} {if {$i == 1} continue; puts $i}
+---
+0
+next
+next
+2
+next
+### man-for-29: for manual page
+for {set i 0} {$i < 3 && $i != 2} {incr i} {puts $i}
+---
+0
+1
+### man-for-30: for manual page
+for {set i 0} {$i < 3 || $i < 5} {incr i} {}; set i
+>>> 5
+### man-for-31: for manual page
+for {set i 0} {[incr i 0] < 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-32: for manual page
+for {set i 0} {$i < [expr {1 + 2}]} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-33: for manual page
+for {set i 0} {$i < [string length abc]} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-34: for manual page
+for {set i 0} {$i < [llength {a b c}]} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-35: for manual page
+for {set i 0} {$i < 3} {incr i} {for {set j 0} {$j < 2} {incr j} {puts "$i$j"}}
+---
+00
+01
+10
+11
+20
+21
+### man-for-36: for manual page
+for {set i 0} {$i < 3} {incr i} {for {set j 0} {$j < 3} {incr j} {if {$j == 1} break; puts "$i$j"}}
+---
+00
+10
+20
+### man-for-37: for manual page
+for {set i 0} {$i < 3} {incr i} {for {set j 0} {$j < 3} {incr j} {if {$j == 1} continue; puts "$i$j"}}
+---
+00
+02
+10
+12
+20
+22
+### man-for-38: for manual page
+for {set i 0} {$i < 3} {incr i} {foreach j {a b c} {if {$j eq "b"} break; puts "$i$j"}}
+---
+0a
+1a
+2a
+### man-for-39: for manual page
+for {set i 0} {$i < 3} {incr i} {foreach j {a b c} {if {$j eq "b"} continue; puts "$i$j"}}
+---
+0a
+0c
+1a
+1c
+2a
+2c
+### man-for-40: for manual page
+for {set i 0} {$i < 3} {incr i} {set j 0; while {$j < 3} {incr j; if {$j == 2} break; puts "$i$j"}}
+---
+01
+11
+21
+### man-for-41: for manual page
+for {set i 0} {$i < 3} {incr i} {set j 0; while {$j < 3} {incr j; if {$j == 2} continue; puts "$i$j"}}
+---
+01
+03
+11
+13
+21
+23
+### man-for-42: for manual page
+for {set i 0} {$i < 5} {incr i} {lappend l $i}; set l
+>>> 0 1 2 3 4
+### man-for-43: for manual page
+for {set i 0} {$i < 5} {incr i} {lappend l [expr {$i * $i}]}; set l
+>>> 0 1 4 9 16
+### man-for-44: for manual page
+for {set i 0} {$i < 5} {incr i} {append s $i}; set s
+>>> 01234
+### man-for-45: for manual page
+for {set i 0} {$i < 5} {incr i} {append s $i,}; set s
+>>> 0,1,2,3,4,
+### man-for-46: for manual page
+for {set i 0} {$i < 5} {incr i} {incr s $i}; set s
+>>> 10
+### man-for-47: for manual page
+for {set i 1} {$i <= 5} {incr i} {set f [expr {$i * [info exists f] ? $f * $i : $i}]}; set f
+>>> 120
+### man-for-48: for manual page
+for {set i 1; set f 1} {$i <= 5} {incr i} {set f [expr {$f * $i}]}; set f
+>>> 120
+### man-for-49: for manual page
+for {set i 0; set s 0} {$i <= 100} {incr i} {incr s $i}; set s
+>>> 5050
+### man-for-50: for manual page
+for {set i 0} {$i < 3} {incr i} {dict set d $i [expr {$i * 2}]}; set d
+>>> 0 0 1 2 2 4
+### man-for-51: for manual page
+for {set i 0} {$i < 3} {incr i} {dict incr d x $i}; set d
+>>> x 3
+### man-for-52: for manual page
+for {set i 0} {$i < 3} {incr i} {lappend l [list $i [expr {$i + 1}]]}; set l
+>>> {0 1} {1 2} {2 3}
+### man-for-53: for manual page
+for {set i 0} {$i < 3} {incr i} {lappend l $i $i}; set l
+>>> 0 0 1 1 2 2
+### man-for-54: for manual page
+for {set i 0} {$i < 3} {incr i} {lappend l "$i $i"}; set l
+>>> {0 0} {1 1} {2 2}
+### man-for-55: for manual page
+for {set i 0} {$i < 3} {incr i} {lappend l "$i $i"}; llength $l
+>>> 3
+### man-for-56: for manual page
+for {set i 0} {$i < 3} {incr i} {puts "i=$i"}
+---
+i=0
+i=1
+i=2
+### man-for-57: for manual page
+for {set i 0} {$i < 3} {incr i} {puts "i=${i}x"}
+---
+i=0x
+i=1x
+i=2x
+### man-for-58: for manual page
+for {set i 0} {$i < 3} {incr i} {puts "[expr {$i + 1}]"}
+---
+1
+2
+3
+### man-for-59: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [format %03d $i]}
+---
+000
+001
+002
+### man-for-61: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [string repeat * [expr {3 - $i}]]}
+---
+***
+**
+*
+### man-for-62: for manual page
+for {set i 1} {$i < 4} {incr i} {puts [string repeat * $i]}
+---
+*
+**
+***
+### man-for-63: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [lindex {a b c} $i]}
+---
+a
+b
+c
+### man-for-64: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [lindex {a b c} end-$i]}
+---
+c
+b
+a
+### man-for-65: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [string index abc $i]}
+---
+a
+b
+c
+### man-for-66: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [string index abc end-$i]}
+---
+c
+b
+a
+### man-for-67: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [string range abc $i end]}
+---
+abc
+bc
+c
+### man-for-68: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [string range abc 0 $i]}
+---
+a
+ab
+abc
+### man-for-69: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [lrange {a b c} $i end]}
+---
+a b c
+b c
+c
+### man-for-70: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [lrange {a b c} 0 $i]}
+---
+a
+a b
+a b c
+### man-for-71: for manual page
+for {set i 0} {$i < 3} {incr i} {puts [expr {$i % 2 ? "odd" : "even"}]}
+---
+even
+odd
+even
+### man-for-72: for manual page
+for {set i 0} {$i < 5} {incr i} {puts [expr {$i % 2 == 0 ? $i : -$i}]}
+---
+0
+-1
+2
+-3
+4
+### man-for-73: for manual page
+for {set i 0.0} {$i < 1.0} {set i [expr {$i + 0.25}]} {puts $i}
+---
+0.0
+0.25
+0.5
+0.75
+### man-for-74: for manual page
+for {set i 0} {$i < 3} {incr i} {set i [expr {$i + 1}]; puts $i}
+---
+1
+3
+### man-for-75: for manual page
+for {set i 0} {$i < 3} {incr i} {incr i; puts $i}
+---
+1
+3
+### man-for-77: for manual page
+for {set i 0} {$i < 3} {incr i} {set i x}
+!!! expected integer but got "x"
+### man-for-78: for manual page
+for {set i 0} {$i < 3} {incr i} {error x}
+!!! x
+### man-for-79: for manual page
+for {set i 0} {$i < 3} {incr i} {return}
+### man-for-80: for manual page
+for {set i 0} {$i < 3} {incr i} {return a}
+>>> a
+### man-for-81: for manual page
+for {set i 0} {$i < 3} {incr i} {return -code break}
+!!! invoked "break" outside of a loop
+### man-for-82: for manual page
+for {set i 0} {$i < 3} {incr i} {return -code continue}
+!!! invoked "continue" outside of a loop
+### man-for-83: for manual page
+proc p {} {for {set i 0} {$i < 5} {incr i} {if {$i == 3} {return $i}}}; p
+>>> 3
+### man-for-84: for manual page
+proc p {} {for {set i 0} {$i < 5} {incr i} {if {$i == 3} {return $i}}; return none}; p
+>>> 3
+### man-for-85: for manual page
+proc p {} {for {set i 0} {$i < 2} {incr i} {if {$i == 3} {return $i}}; return none}; p
+>>> none
+### man-for-86: for manual page
+proc p {n} {set r {}; for {set i 0} {$i < $n} {incr i} {lappend r $i}; set r}; p 5
+>>> 0 1 2 3 4
+### man-for-87: for manual page
+proc p {n} {set r {}; for {set i 0} {$i < $n} {incr i} {lappend r $i}; set r}; p 0
+### man-for-88: for manual page
+proc p {n} {set r {}; for {set i 0} {$i < $n} {incr i} {lappend r $i}; set r}; p -1
+### man-for-89: for manual page
+proc p {n} {set s 0; for {set i 1} {$i <= $n} {incr i} {incr s $i}; set s}; p 10
+>>> 55
+### man-for-90: for manual page
+proc p {n} {set s 0; for {set i 1} {$i <= $n} {incr i} {incr s $i}; set s}; p 100
+>>> 5050
+### man-for-91: for manual page
+proc p {n} {for {set i 0} {$i < $n} {incr i} {}; set i}; p 7
+>>> 7
+### man-for-92: for manual page
+proc p {n} {for {set i 0} {$i < $n} {incr i} {}; info exists i}; p 7
+>>> 1
+### man-for-93: for manual page
+proc p {} {for {set i 0} {$i < 3} {incr i} {}; set i}; p
+>>> 3
+### man-for-94: for manual page
+proc p {} {for {set i 0} {$i < 3} {incr i} {}}; p; info exists i
+>>> 0
+### man-for-95: for manual page
+proc p {} {global i; for {set i 0} {$i < 3} {incr i} {}}; p; set i
+>>> 3
+### man-for-96: for manual page
+catch {for {set i 0} {1} {incr i} {error boom}} m; set m
+>>> boom
+### man-for-97: for manual page
+catch {for {set i 0} {1} {incr i} {break}} m; set m
+### man-for-98: for manual page
+catch {for {set i 0} {1} {incr i} {if {$i > 3} {error "boom $i"}}} m; set m
+>>> boom 4
+### man-for-99: for manual page
+catch {for {set i 0} {1} {incr i} {if {$i > 3} {error "boom $i"}}} m
+>>> 1
+### man-for-113: for manual page
+for {set i 0} {$i < 3} {incr i} {}; puts $i
+---
+3
+### man-for-114: for manual page
+for {set i 0} {$i < 3} {incr i} {}
+### man-for-115: for manual page
+puts $i
+!!! can't read "i": no such variable
+### man-for-116: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i} ; puts end
+---
+0
+1
+2
+end
+### man-for-117: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i}; puts end
+---
+0
+1
+2
+end
+### man-for-119: for manual page
+puts $i
+!!! can't read "i": no such variable
+### man-for-121: for manual page
+for {set i 0} {$i < 3} {incr i} {puts $i;}
+---
+0
+1
+2
+### man-for-122: for manual page
+for {set i 0} {$i < 3} {incr i} { puts $i }
+---
+0
+1
+2
+### man-for-123: for manual page
+for {set i 0} {$i < 3} {incr i;} {puts $i}
+---
+0
+1
+2
+### man-for-124: for manual page
+for {set i 0;} {$i < 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-125: for manual page
+for { set i 0 } { $i < 3 } { incr i } { puts $i }
+---
+0
+1
+2
+### man-for-126: for manual page
+for {set i 0} {$i<3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-127: for manual page
+for {set i 0} {$i<3} {incr i} {puts $i}; set i
+>>> 3
+---
+0
+1
+2
+### man-for-128: for manual page
+for {set i 0} {$i <3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-129: for manual page
+for {set i 0} {$i< 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-130: for manual page
+for {set i 0} {3 > $i} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-131: for manual page
+for {set i 0} {$i != 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-132: for manual page
+for {set i 0} {$i ne 3} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-133: for manual page
+for {set i 0} {$i ni {3 4}} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-134: for manual page
+for {set i 0} {$i in {0 1 2}} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-135: for manual page
+for {set i 0} {!($i == 3)} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-136: for manual page
+for {set i 0} {!($i >= 3)} {incr i} {puts $i}
+---
+0
+1
+2
+### man-for-137: for manual page
+for {set i 0} {$i < 3} {incr i} {set x $i}; set x
+>>> 2
+### man-for-138: for manual page
+for {set i 0} {$i < 3} {incr i} {set x $i}

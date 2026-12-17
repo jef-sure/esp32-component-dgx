@@ -1,0 +1,138 @@
+### family-owners-constructor-args [dgx]: a constructor with arguments, of a class whose objects no script makes
+oo::class create k {constructor {x} {set x 1}}
+!!c 1: constructor: no script makes an object of class "k" by new or create, and the constructor of a class of owners takes no arguments: constructor {} {...}
+### family-owners-constructor-body [dgx]: a constructor of such a class that sets a variable to a value made while it runs
+oo::class create k {variable a; constructor {} {set a [list x y]}}
+!!c 1: constructor: the value of "a": the value of a constant is written as it is, or as [expr {...}] of numbers and constants
+### family-owners-class-word [dgx]: a call of such a class
+oo::class create k
+k make
+!!c 2: k is a class: the objects of the classes of a module are the owners the program gives, which no script makes
+### family-owners-my-destroy [dgx]: my destroy in a method of such a class
+oo::class create k {method m {} {my destroy}}
+!!c 1: my: "destroy" is no method of its class
+### family-owners-first [dgx]: of two errors of such a class the first is told
+oo::class create k {
+    variable a
+    method m {} {unset a}
+    method n {} {next}
+}
+!!c 3: can't unset "a": a variable of the class is never unset
+### family-destructor-before: a destructor, of a class whose objects a procedure written before the class makes
+proc make {} {k new}
+oo::class create k {destructor {puts gone}}
+[make] destroy
+---
+gone
+### family-destructor-after: the same, the class first and its objects made after it
+oo::class create k {destructor {puts gone}}
+[k new] destroy
+---
+gone
+### family-constructor-args-before: a constructor with arguments, the objects made by a procedure written before the class
+proc make {} {k new 5}
+oo::class create k {variable n; constructor {x} {set n $x}; method n {} {return $n}}
+[make] n
+>>> 5
+### family-constructor-args-after: the same, the class first and its objects made after it
+oo::class create k {variable n; constructor {x} {set n $x}; method n {} {return $n}}
+[k new 5] n
+>>> 5
+### family-constructor-body-before: a constructor that sets a variable to a value made while it runs, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {variable a; constructor {} {set a [list x y]}; method a {} {return $a}}
+[make] a
+>>> x y
+### family-constructor-body-after: the same, the class first and its objects made after it
+oo::class create k {variable a; constructor {} {set a [list x y]}; method a {} {return $a}}
+[k new] a
+>>> x y
+### family-next-before: next, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create j {method m {} {return j}}
+oo::class create k {superclass j; method m {} {list k [next]}}
+[make] m
+>>> k j
+### family-next-after: the same, the classes first and the objects made after them
+oo::class create j {method m {} {return j}}
+oo::class create k {superclass j; method m {} {list k [next]}}
+[k new] m
+>>> k j
+### family-self-before: self, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {method m {} {self}}
+set o [make]
+expr {[$o m] eq $o}
+>>> 1
+### family-self-after: the same, the class first and its objects made after it
+oo::class create k {method m {} {self}}
+set o [k new]
+expr {[$o m] eq $o}
+>>> 1
+### family-my-destroy-before: my destroy, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {method m {} {my destroy; return gone}}
+[make] m
+>>> gone
+### family-my-destroy-after: the same, the class first and its objects made after it
+oo::class create k {method m {} {my destroy; return gone}}
+[k new] m
+>>> gone
+### family-unset-before: unset of a variable of the class, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {variable a; method m {} {set a 1; unset a; info exists a}}
+[make] m
+>>> 0
+### family-unset-after: the same, the class first and its objects made after it
+oo::class create k {variable a; method m {} {set a 1; unset a; info exists a}}
+[k new] m
+>>> 0
+### family-append-before: append and lappend, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {variable a b; method m {} {set a x; append a y; lappend b 1 2; list $a $b}}
+[make] m
+>>> xy {1 2}
+### family-append-after: the same, the class first and its objects made after it
+oo::class create k {variable a b; method m {} {set a x; append a y; lappend b 1 2; list $a $b}}
+[k new] m
+>>> xy {1 2}
+### family-formal-before [dgx]: no parameter of a method has the name of a variable of its class, of objects too, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {variable a; method m {a} {}}
+!!c 2: formal parameter "a" is a variable of the class
+### family-formal-after [dgx]: the same, the class first and its objects made after it
+oo::class create k {variable a; method m {a} {}}
+k new
+!!c 1: formal parameter "a" is a variable of the class
+### family-upvar-before: upvar of a name of a variable of the class links to the variable of the caller, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k {variable a; method m {} {upvar a v; incr v}}
+set a 5
+[make] m
+>>> 6
+### family-upvar-after: the same, the class first and its objects made after it
+oo::class create k {variable a; method m {} {upvar a v; incr v}}
+set a 5
+[k new] m
+>>> 6
+### family-by-name-before: a command that finds a variable by its name when it runs, the objects made by a procedure written before the class
+proc make {} {k new}
+proc q {{x 1}} {}
+oo::class create k {variable a b c; method m {} {scan 12 %d a; info default q x b; string is integer -failindex c 12z; list $a $b $c}}
+[make] m
+>>> 12 1 2
+### family-by-name-after: the same, the class first and its objects made after it
+proc q {{x 1}} {}
+oo::class create k {variable a b c; method m {} {scan 12 %d a; info default q x b; string is integer -failindex c 12z; list $a $b $c}}
+[k new] m
+>>> 12 1 2
+### family-class-word-before [dgx]: a call of a class of objects but new and create, the objects made by a procedure written before the class
+proc make {} {k new}
+oo::class create k
+k make
+!!c 3: unknown method "make": must be create or new
+### family-class-word-after [dgx]: the same, the class first and its objects made after it
+oo::class create k
+k make
+k new
+!!c 2: unknown method "make": must be create or new

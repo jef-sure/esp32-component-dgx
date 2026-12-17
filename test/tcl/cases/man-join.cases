@@ -1,0 +1,294 @@
+### man-join-1: join manual page
+join {a b c}
+>>> a b c
+### man-join-2: join manual page
+join {a b c} ,
+>>> a,b,c
+### man-join-3: join manual page
+join {a b c} {}
+>>> abc
+### man-join-4: join manual page
+join {a b c} ", "
+>>> a, b, c
+### man-join-5: join manual page
+join {a b c} " "
+>>> a b c
+### man-join-6: join manual page
+join {a b c} "\n"
+>>> a
+>>> b
+>>> c
+### man-join-7: join manual page
+join {a b c} é
+>>> aébéc
+### man-join-8: join manual page
+join {a b c} €€
+>>> a€€b€€c
+### man-join-9: join manual page
+join {a b c} abc
+>>> aabcbabcc
+### man-join-10: join manual page
+join {a b c} {a b}
+>>> aa bba bc
+### man-join-11: join manual page
+join {a} ,
+>>> a
+### man-join-12: join manual page
+join {} ,
+### man-join-13: join manual page
+join {} {}
+### man-join-14: join manual page
+join {{}} ,
+### man-join-15: join manual page
+join {{} {}} ,
+>>> ,
+### man-join-16: join manual page
+join {{} {} {}} ,
+>>> ,,
+### man-join-17: join manual page
+join {a {} b} ,
+>>> a,,b
+### man-join-18: join manual page
+join {a {} {} b} ,
+>>> a,,,b
+### man-join-19: join manual page
+join {{} a} ,
+>>> ,a
+### man-join-20: join manual page
+join {a {}} ,
+>>> a,
+### man-join-21: join manual page
+join {{a b} c} ,
+>>> a b,c
+### man-join-22: join manual page
+join {{a b} {c d}} ,
+>>> a b,c d
+### man-join-23: join manual page
+join {{a b} {c d}} {}
+>>> a bc d
+### man-join-24: join manual page
+join {{a b} {c d}} " - "
+>>> a b - c d
+### man-join-25: join manual page
+join {{a b} {{c d} e}} ,
+>>> a b,{c d} e
+### man-join-26: join manual page
+join {{{a b} c} d} ,
+>>> {a b} c,d
+### man-join-27: join manual page
+join {a b c} {*}
+>>> a*b*c
+### man-join-28: join manual page
+join {a b c} \\
+>>> a\b\c
+### man-join-30: join manual page
+join {a b c} {$}
+>>> a$b$c
+### man-join-31: join manual page
+join {a b c} {[}
+>>> a[b[c
+### man-join-32: join manual page
+join {a b c} {"}
+>>> a"b"c
+### man-join-34: join manual page
+join {a b c} \{
+>>> a{b{c
+### man-join-35: join manual page
+join {a b c} \}
+>>> a}b}c
+### man-join-36: join manual page
+join {a b c} {;}
+>>> a;b;c
+### man-join-37: join manual page
+join {a b c} #
+>>> a#b#c
+### man-join-38: join manual page
+join {a  b   c} ,
+>>> a,b,c
+### man-join-39: join manual page
+join {  a  b   c  } ,
+>>> a,b,c
+### man-join-40: join manual page
+join {"a b" c} ,
+>>> a b,c
+### man-join-41: join manual page
+join {a\ b c} ,
+>>> a b,c
+### man-join-42: join manual page
+join "a\nb c" ,
+>>> a,b,c
+### man-join-43: join manual page
+join {a\nb c} ,
+>>> a
+>>> b,c
+### man-join-44: join manual page
+join {a\tb c} ,
+>>> a	b,c
+### man-join-45: join manual page
+join {a\x41 c} ,
+>>> aA,c
+### man-join-46: join manual page
+join {aA c} ,
+>>> aA,c
+### man-join-47: join manual page
+join {é € x} ,
+>>> é,€,x
+### man-join-48: join manual page
+join {é € x}
+>>> é € x
+### man-join-49: join manual page
+join [list a b c] ,
+>>> a,b,c
+### man-join-50: join manual page
+join [list {a b} c] ,
+>>> a b,c
+### man-join-51: join manual page
+join [list {a b} c]
+>>> a b c
+### man-join-52: join manual page
+join [list]
+### man-join-53: join manual page
+join [list] ,
+### man-join-54: join manual page
+join [list {}]
+### man-join-55: join manual page
+join [list {} {}] ,
+>>> ,
+### man-join-56: join manual page
+join [list a [list b c]] ,
+>>> a,b c
+### man-join-57: join manual page
+join [list a [list b c]]
+>>> a b c
+### man-join-58: join manual page
+join a ,
+>>> a
+### man-join-59: join manual page
+join a
+>>> a
+### man-join-60: join manual page
+join 123 ,
+>>> 123
+### man-join-61: join manual page
+join 1 2
+>>> 1
+### man-join-62: join manual page
+join {1 2 3} +
+>>> 1+2+3
+### man-join-70: join manual page
+set l {a b c}; join $l ,
+>>> a,b,c
+### man-join-71: join manual page
+set l {a b c}; join $l ,; set l
+>>> a b c
+### man-join-72: join manual page
+set l {a b c}; join [lrange $l 0 1] ,
+>>> a,b
+### man-join-73: join manual page
+set l {a b c}; join [lrange $l 1 end] ,
+>>> b,c
+### man-join-74: join manual page
+set l {a b c}; join [lreverse $l] ,
+>>> c,b,a
+### man-join-75: join manual page
+set l {a b c}; join [lsort -decreasing $l] ,
+>>> c,b,a
+### man-join-76: join manual page
+set l {a b c}; join [list {*}$l] ,
+>>> a,b,c
+### man-join-77: join manual page
+set l {a b c}; join [list {*}$l d e] ,
+>>> a,b,c,d,e
+### man-join-78: join manual page
+set l {a b c}; join [concat $l d e] ,
+>>> a,b,c,d,e
+### man-join-79: join manual page
+set l {a b c}; join [linsert $l 1 X] ,
+>>> a,X,b,c
+### man-join-80: join manual page
+set l {a b c}; join [lreplace $l 1 1] ,
+>>> a,c
+### man-join-81: join manual page
+set l {}; foreach i {1 2 3} {lappend l [expr {$i * 2}]}; join $l ,
+>>> 2,4,6
+### man-join-82: join manual page
+set sep ", "; join {a b c} $sep
+>>> a, b, c
+### man-join-83: join manual page
+set sep ", "; join {a b c} $sep$sep
+>>> a, , b, , c
+### man-join-84: join manual page
+set sep ", "; join {a b c} "$sep"
+>>> a, b, c
+### man-join-85: join manual page
+set sep {}; join {a b c} $sep
+>>> abc
+### man-join-86: join manual page
+join {a b c} [string repeat - 3]
+>>> a---b---c
+### man-join-87: join manual page
+join {a b c} [format %c 44]
+>>> a,b,c
+### man-join-89: join manual page
+string length [join {a b c} [format %c 0]]
+>>> 5
+### man-join-90: join manual page
+join {a b c} é
+>>> aébéc
+### man-join-91: join manual page
+join {a b c} \x41
+>>> aAbAc
+### man-join-92: join manual page
+join {a b c} \t
+>>> a	b	c
+### man-join-93: join manual page
+join {a b c} \n
+>>> a
+>>> b
+>>> c
+### man-join-94: join manual page
+join {a b c} \\n
+>>> a\nb\nc
+### man-join-95: join manual page
+join {a b c} {\n}
+>>> a\nb\nc
+### man-join-96: join manual page
+join {a b c} "\\n"
+>>> a\nb\nc
+### man-join-97: join manual page
+join {a b {c d}} ", "
+>>> a, b, c d
+### man-join-98: join manual page
+join {a b {c d}} ","
+>>> a,b,c d
+### man-join-99: join manual page
+join {a b {c d e}} ","
+>>> a,b,c d e
+### man-join-100: join manual page
+join {a b {c {d e}}} ","
+>>> a,b,c {d e}
+### man-join-101: join manual page
+join {a b {}} ","
+>>> a,b,
+### man-join-102: join manual page
+join {a b { }} ","
+>>> a,b, 
+### man-join-103: join manual page
+join {a b {  }} ","
+>>> a,b,  
+### man-join-104: join manual page
+join {a b "\n"} ","
+>>> a,b,
+>>> 
+### man-join-105: join manual page
+join {a b \{} ","
+>>> a,b,{
+### man-join-106: join manual page
+join {a b \}} ","
+>>> a,b,}
+### man-join-107: join manual page
+join {a b \"} ","
+>>> a,b,"
+### man-join-108: join manual page
+join {a b \\} ","
+>>> a,b,\

@@ -1,0 +1,441 @@
+### inst-made [dgx]: a command of a class makes an instance at a path and gives the path
+list [label .l -text hi] [.l cget -text] [.l cget -align]
+>>> .l hi left
+### inst-subcommand-prefix [dgx]: a subcommand of a class by any unambiguous prefix, as Tk takes it
+label .l -text hi
+.l conf -text ho
+.l cg -te
+>>> ho
+### inst-given [dgx]: a subcommand is told which options the call gave: an empty text given is a text, one left out stays
+label .l -text a -align center
+.l configure -text ""
+set g1 [given]
+set t1 [.l cget -text]
+.l configure -text b
+.l configure -align right
+list $g1 $t1 [given] [.l cget -text] [.l cget -align]
+>>> 1 {} 2 b right
+### inst-given-order [dgx]: options in any order, the call laid out when it runs, tell the same bits
+label .l
+.l configure -align right -text x
+list [given] [.l cget -text] [.l cget -align]
+>>> 3 x right
+### inst-given-flag [dgx]: a flag is an option of the word given, of a command that makes an instance too
+button .b -wide
+set g [given]
+.b configure -text t
+list $g [given] [.b cget -wide] [.b cget -text]
+>>> 4 1 1 t
+### inst-given-pairs [dgx]: options after -options tell their bits when the call runs
+label .l
+set o {-align center}
+.l configure -options {*}$o
+list [given] [.l cget -align]
+>>> 2 center
+### inst-cget-options [dgx]: a word of the kind of a group of options is one of their names
+label .l -text hi -align right
+set o -align
+list [.l cget -text] [.l cget $o]
+>>> hi right
+### inst-make-option-misspelt [dgx]: a misspelt option of a command that makes an instance, path given or not
+label .state -styl centre -text Heating
+!!c 1: bad option "-styl": must be -text or -align
+### inst-make-option-misspelt-no-path [dgx]: the same without a path
+label -styl centre -text Heating
+!!c 1: bad option "-styl": must be -text or -align
+### inst-box-option-misspelt [dgx]: a misspelt option of a box before its body
+row -pad 12 -gapp 8 {label -text x}
+!!c 1: bad option "-gapp": must be -pad or -gap
+### inst-cget-bad: a name that is no option of the group, when the build sees it
+label .l
+.l cget -foo
+!!c 2: bad option "-foo": must be -text or -align
+### inst-cget-bad-substituted [dgx]: one when it runs, with the code Tcl gives
+label .l
+set o -foo
+catch {.l cget $o} m opts
+list $m [dict get $opts -errorcode]
+>>> {bad option "-foo": must be -text or -align} {TCL LOOKUP INDEX option -foo}
+### inst-no-subcommand: a path called with no subcommand
+label .l
+.l
+!!c 2: wrong # args: should be ".l subcommand ?arg ...?"
+### inst-bad-subcommand: a subcommand the class has not
+label .l
+.l frob
+!!c 2: unknown or ambiguous subcommand "frob": must be cget, configure, or destroy
+### inst-wrong-args: the usage names the path
+label .l
+.l cget
+!!c 2: wrong # args: should be ".l cget option"
+### inst-subcommand-substituted [dgx]: a subcommand from a substitution is found when it runs, by its beginning too
+label .l -text hi
+set s cg
+.l $s -text
+>>> hi
+### inst-subcommand-substituted-bad [dgx]: one the class has not, with the code Tcl gives
+label .l
+set s frob
+catch {.l $s} m o
+list $m [dict get $o -errorcode]
+>>> {unknown or ambiguous subcommand "frob": must be cget, configure, or destroy} {TCL LOOKUP SUBCOMMAND frob}
+### inst-by-name [dgx]: a path from a variable is called by its name when it runs, its options told as Tk tells them
+set w [label .w -text a]
+$w configure -text b -align center
+set cmd [list $w cget -text]
+list $w [{*}$cmd] [$w cg -align] [given]
+>>> .w b center 3
+### inst-by-name-option-unknown [dgx]: an option the class has not, by a path from a variable
+set w [label .w]
+catch {$w configure -txt x} m o
+list $m [dict get $o -errorcode]
+>>> {bad option "-txt": must be -text or -align} {TCL LOOKUP INDEX option -txt}
+### inst-by-name-value-missing [dgx]: an option without its value, by a path from a variable
+set w [label .w]
+$w configure -text
+!!! value for "-text" missing
+### inst-by-name-wrong-args [dgx]: too many words, by a path from a variable: the usage names the path
+set w [label .w]
+$w cget -text more
+!!! wrong # args: should be ".w cget option"
+### inst-by-name-none [dgx]: a path no instance has, from a variable
+set w .nothere
+catch {$w configure} m o
+list $m [dict get $o -errorcode]
+>>> {invalid command name ".nothere"} {TCL LOOKUP COMMAND .nothere}
+### inst-ref-word [dgx]: a word of the type of a class takes the path of an instance
+label .w -text hi
+list [text .w] [catch {text .nope} m] $m
+>>> hi 1 {can not find widget named ".nope"}
+### inst-ref-word-value [dgx]: and the path a command of the class gave, held in a variable
+set w [label .w -text hi]
+text $w
+>>> hi
+### inst-destroy-tree [dgx]: a widget destroyed by the set, those under it by their paths: their calls are invalid command names
+frame .f
+label .f.ok -text hi
+label .f.no
+set c [.f children]
+destroy .f
+list $c [catch {.f.ok cget -text} m] $m [catch {.f children} m2] $m2 [nodes]
+>>> {.f.no .f.ok} 1 {invalid command name ".f.ok"} 1 {invalid command name ".f"} {3 3}
+### inst-destroy-self [dgx]: a subcommand that takes its own path away, as the program does
+label .l -text a
+.l destroy
+catch {.l cget -text} m o
+list $m [dict get $o -errorcode] [nodes]
+>>> {invalid command name ".l"} {TCL LOOKUP COMMAND .l} {1 1}
+### inst-destroy-held [dgx]: a path held in a variable leads nowhere once the instance is destroyed
+set w [label .w -text a]
+destroy $w
+catch {$w cget -text} m
+list $m [catch {text $w} m2] $m2
+>>> {invalid command name ".w"} 1 {can not find widget named ".w"}
+### inst-made-again [dgx]: a path destroyed is made again of the same class, a new instance
+label .l -text a
+.l destroy
+label .l -text b
+list [.l cget -text] [nodes]
+>>> b {2 1}
+### inst-made-again-other [dgx]: a path made again of another class: the subcommand of the first class is an error that names both
+label .l -text a
+.l destroy
+set p .l
+button $p -text b
+list [catch {.l cget -text} m] $m [$p cget -text] [nodes]
+>>> 1 {".l" is an instance of button, not of label} b {2 1}
+### inst-exists [dgx]: a path an instance has is no path for another
+label .l
+label .l
+!!! ".l" already exists
+### inst-exists-code [dgx]: with the code of a name taken
+label .l
+set p .l
+catch {button $p} m o
+list $m [dict get $o -errorcode] [nodes]
+>>> {".l" already exists} {TCL OPERATION REFERENCE EXISTS} {1 0}
+### inst-parent-missing [dgx]: a function that makes no instance, as a widget without its parent: no instance, and the path stays free
+catch {label .a.b} m
+list $m [catch {.a.b cget -text} m2] $m2 [nodes]
+>>> {bad window path name ".a.b"} 1 {invalid command name ".a.b"} {0 0}
+### inst-two-classes: a path made of two classes in one module, both places
+label .z
+button .z
+!!c 2: ".z" is made a button here, and a label at inst-two-classes:1
+### inst-bad-path: a path the command of a class makes is a dot and parts
+frame foo
+!!c 1: bad path "foo": a path is a dot and parts of letters, digits and _ joined by dots, as .f.ok
+### inst-bad-path-form: one written as a path is, a dot and no white space, is checked as a path
+label .a-b
+!!c 1: bad path ".a-b": a path is a dot and parts of letters, digits and _ joined by dots, as .f.ok
+### inst-bad-path-root: the root is no instance a script makes
+label .
+!!c 1: bad path ".": the root . is no instance a script makes
+### inst-bad-path-substituted [dgx]: a path from a substitution, when it runs
+set p foo.bar
+label $p
+!!! bad path "foo.bar": a path is a dot and parts of letters, digits and _ joined by dots, as .f.ok
+### inst-root-call: the root is no command
+. configure
+!!c 1: invalid command name "."
+### inst-proc-path: a procedure cannot be named as a path
+proc .x {} {}
+!!c 1: ".x" cannot be a procedure or a struct: a name that begins with . is the path of an instance
+### inst-struct-path: nor a struct
+struct .x {a}
+!!c 1: ".x" cannot be a procedure or a struct: a name that begins with . is the path of an instance
+### inst-callback [dgx]: a callback that names a path, its value added as the last word
+label .l
+notify 7 {.l configure -text}
+after 1
+.l cget -text
+>>> 7
+### inst-callback-start [dgx]: a callback the program kept starts with an integer, a float and a text as its last word
+proc got {name value} { lappend ::got $name $value }
+set got {}
+slide {got v} 75 0.5 {hello there}
+after 1
+set got
+>>> v 75 v 0.5 v {hello there}
+### inst-callback-start-path [dgx]: one that names a path, as -command of a slider does
+label .l
+slide {.l configure -text} 3 1.5 last
+after 1
+.l cget -text
+>>> last
+### inst-callback-start-empty [dgx]: the empty list starts nothing
+set n 0
+slide {} 1 2 x
+after 1
+set n
+>>> 0
+### inst-callback-start-no-list [dgx]: a callback from a variable that is no list is the error of the call
+set cb "got \{"
+catch {slide $cb 1 2 x} m
+set m
+>>> unmatched open brace in list
+### inst-callback-bad-option: a callback that names a path is checked as a call of it
+label .l
+notify 7 {.l configure -txt}
+!!c 2: bad option "-txt": must be -text or -align
+### inst-callback-path-unknown: a callback that names a path no call makes
+label .l
+notify 7 {.m configure -text}
+!!c 2: invalid command name ".m"
+### inst-callback-later [dgx]: a callback that names a path made after it
+proc later {} { notify 3 {.l configure -text} }
+label .l
+later
+after 1
+.l cget -text
+>>> 3
+### inst-script-path [dgx]: a script of a button that calls a path, checked as a call
+label .l
+button .b -command {.l configure -text pressed}
+.b invoke
+after 1
+.l cget -text
+>>> pressed
+### inst-script-path-bad: and one that calls it wrong
+label .l
+button .b -command {.l configure -txt pressed}
+!!c 2: bad option "-txt": must be -text or -align
+### inst-end [dgx]: the instances left go with the interpreter, each let go by its type
+label .a
+frame .f
+label .f.b
+button .c -command {puts c}
+nodes
+>>> 4 0
+### inst-no-path [dgx]: a path may be left out: the command makes no instance, and its result is empty
+list [label -text hi] [button -wide] [nodes]
+>>> {} {} {2 0}
+### inst-no-path-word: a word in its place that is not written as a path is no path, and takes the next place
+label foo
+!!c 1: wrong # args: should be "label ?path? ?-text value? ?-align value?"
+### inst-no-path-empty [dgx]: an empty path from a substitution is no path
+set p {}
+list [label $p -text x] [nodes]
+>>> {} {1 0}
+### inst-path-by-name [dgx]: by a name made when it runs, the first word written as a path is the path, a command by its name too
+set c label
+set q [$c .q -options -text a]
+list $q [$c -options -text b] [$q cget -text] [nodes]
+>>> .q {} a {2 0}
+### inst-body-left-out [dgx]: a body that may be left out runs nothing
+list [row -pad 12] [row .r -pad 3] [.r configure -gap 2] [given] [nodes] [depth]
+>>> {} .r {} 2 {2 0} 0
+### inst-body-dot [dgx]: a body that begins with a dot is a body, not a path
+label .l
+row {.l configure -text x}
+.l cget -text
+>>> x
+### inst-body-parent [dgx]: the widgets of a body are made with the box the parent, the box before it the parent again after
+row .a {
+    set p1 [parent]
+    column {
+        set p2 [parent]
+    }
+    set p3 [parent]
+}
+list $p1 $p2 $p3 [parent] [depth]
+>>> .a {} .a {} 0
+### inst-body-error [dgx]: an error in a body is that of the box, which is the parent no more
+catch {row .a { column { error inner } }} m
+list $m [depth] [parent] [nodes]
+>>> inner 0 {} {2 0}
+### inst-nested-five [dgx]: five boxes one inside another; the paths made in the innermost are commands after the outermost
+row .a {
+    column {
+        row .c {
+            column {
+                row .e { set d [depth]; set p [parent]; label .deep -text in }
+            }
+        }
+    }
+}
+.deep configure -text out
+.c configure -pad 3
+list $d $p [.deep cget -text] [depth] [given] [nodes]
+>>> 5 .e out 0 1 {6 0}
+### inst-nested-page [dgx]: a page of bodies inside bodies, with paths only for the widgets the script calls
+proc degrees {t} { format %.1f° $t }
+proc step {n} {}
+set room 22
+row -pad 12 -gap 8 {
+    column -pad 58 {
+        column -pad 1 {
+            row
+            label -text Room
+            label .room -text 21.5°
+        }
+        label .state -text Heating
+    }
+    button -text + -wide -command {step 5}
+}
+.room configure -text [degrees $room]
+list [.room cget -text] [.state cget -text] [nodes] [depth]
+>>> 22.0° Heating {8 0} 0
+### inst-eval-made-again [dgx]: a text compiled on the chip calls a path it does not make by its name: run again after the path is made again of another class, from the cache too
+set p .x
+set s {.x configure -text hi}
+label $p
+eval $s
+destroy $p
+button $p
+eval $s
+list [$p cget -text] [eval [string range " $s" 1 end]]
+>>> hi {}
+### inst-eval-cget-made-again [dgx]: the same of a subcommand whose result is used
+set p .s
+label $p -text a
+set t {.s cget -text}
+set a [eval $t]
+destroy $p
+button $p -text b
+list $a [eval $t]
+>>> a b
+### inst-eval-proc-later [dgx]: a procedure compiled on the chip calls a path made after it
+set s {proc p {} {.later configure -text a}}
+set m [catch {eval $s} e]
+set q .later
+label $q
+set f p
+list $m $e [catch {$f} e2] $e2 [$q cget -text]
+>>> 0 {} 0 {} a
+### inst-eval-option-unknown [dgx]: on the chip a mistyped option is an error when the call runs
+label .l
+set t {.l configure -txt x}
+catch {eval $t} m
+set m
+>>> bad option "-txt": must be -text or -align
+### inst-body-destroys-box [dgx]: a body destroys the box it runs in, which is the parent no more
+row .r { destroy .r; set p [parent] }
+list $p [catch {.r configure -pad 1} m] $m [nodes] [depth] [parent]
+>>> {} 1 {invalid command name ".r"} {1 1} 0 {}
+### inst-body-destroys-outer [dgx]: a body destroys a box around the one it runs in
+row .a {
+    column .a.b { destroy .a; set p [parent] }
+    set q [parent]
+}
+list $p $q [nodes] [depth]
+>>> {} {} {2 2} 0
+### inst-body-made-again [dgx]: a box destroyed in its body, and its path made again
+set p .r
+set r [row $p { destroy $p; label $p -text x }]
+list $r [$p cget -text] [nodes] [depth] [parent]
+>>> .r x {2 1} 0 {}
+### inst-script-path-value-missing: a script that calls a path is a call, not a callback: an option needs its value
+label .status
+button .b -command {.status configure -text}
+!!c 2: value for "-text" missing
+### inst-expand-literal [dgx]: a path written as it is with words of {*} has them told apart when it runs, as Tk does
+label .l
+set o {-text a -align right}
+.l configure {*}$o
+list [.l cget -text] [.l cget -align] [given]
+>>> a right 3
+### inst-options-literal [dgx]: and with -options
+label .l
+set o {-text b}
+.l configure -options {*}$o -align center
+list [.l cget -text] [.l cget -align] [given]
+>>> b center 3
+### inst-expand-literal-bad [dgx]: its subcommand is still checked at build time
+label .l
+set o {-text a}
+.l confgure {*}$o
+!!c 3: unknown or ambiguous subcommand "confgure": must be cget, configure, or destroy
+### inst-global-path [dgx]: ::.l names the path .l, as a command ::f names f
+label .l -text a
+::.l configure -text b
+.l cget -text
+>>> b
+### inst-global-path-callback [dgx]: in a callback too
+label .l
+notify 7 {::.l configure -text}
+after 1
+.l cget -text
+>>> 7
+### inst-no-subcommands: a class without subcommands
+spacer .s
+.s frob
+!!c 2: unknown or ambiguous subcommand "frob": the class spacer has no subcommands
+### inst-no-subcommands-by-name [dgx]: the same when it runs
+spacer .s
+set w .s
+catch {$w frob} m
+set m
+>>> unknown or ambiguous subcommand "frob": the class spacer has no subcommands
+### inst-tailcall [dgx]: a subcommand of the class of a path called by tailcall in place of the procedure, its words laid out when it runs
+label .l -text hi
+proc set_text {t} { tailcall .l configure -options -text $t }
+proc get_text {} { tailcall .l cget -text }
+set_text ho
+get_text
+>>> ho
+### inst-tailcall-sub [dgx]: a subcommand the class does not have is an error of compiling
+label .l -text hi
+proc p {} { tailcall .l nosuch }
+!!c 2: unknown or ambiguous subcommand "nosuch": must be cget, configure, or destroy
+### inst-tailcall-body [dgx]: a command in C that makes an instance and takes a body cannot be called by tailcall
+proc p {} { tailcall row .r {label .r.l} }
+!!c 1: "row" takes a body and cannot be called by tailcall
+### inst-tailcall-script [dgx]: nor a subcommand of a class that may take a script, an option among its words
+button .b -text hi
+proc p {} { tailcall .b configure -options -command {lsort {b a}} }
+!!c 2: ".b configure" takes a script and cannot be called by tailcall
+### inst-tailcall-script-unknown [dgx]: nor a subcommand known only when it runs of a class one of whose subcommands takes code
+button .b -text hi
+proc p {s} { tailcall .b $s -text x }
+!!c 2: a subcommand of ".b" takes a script: tailcall cannot call it with a subcommand known only when it runs
+### inst-tailcall-none [dgx]: a subcommand of the class that takes none may be called so
+button .b -text hi
+proc p {} { tailcall .b cget -text }
+p
+>>> hi
+### inst-class-base [dgx]: a class of instances in C, which has no constructor, is no base of a class of a module
+oo::class create panel {
+    superclass label
+}
+!!c 2: superclass: class "label" in C makes no objects: a class of the module is below one with a line constructor

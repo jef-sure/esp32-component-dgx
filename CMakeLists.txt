@@ -170,6 +170,65 @@ if(CONFIG_DGX_ENABLE_MORPH)
 	endif()
 endif()
 
+# The Tcl interpreter, include/dgx_tcl.h: what runs the modules of scripts, and the queue of events and the ring of
+# messages of include/dgx_tcl_freertos.h. The compiler, which makes the modules on the computer, stays out unless
+# DGX_TCL_COMPILER brings it to the chip: parse.c, compile*.c, tcmd.c, then eval.c and console.c, what compiles
+# text that comes while the scripts run; unit_listing.c, which prints a module, and unit_lines.c, the tables of lines
+# a module without them leaves beside it, stay out always. Of expr.c the
+# check of a module reads the table of math functions, and the linker keeps only that. The interpreter calls nothing
+# else of DGX. The table of the core commands kept, src/tcl/dgx_tcl_build.h, comes at the end of the configure step
+# (project_include.cmake): src/tcl/build_all.c, every one, or that of the scripts of dgx_tcl_need(); without that
+# step, build_all.c.
+if(CONFIG_DGX_ENABLE_TCL)
+	list(APPEND srcs
+		"src/tcl/mem.c" "src/tcl/num.c" "src/tcl/text.c" "src/tcl/unicode.c" "src/tcl/value.c" "src/tcl/list.c"
+		"src/tcl/dict.c" "src/tcl/struct.c" "src/tcl/expr.c" "src/tcl/unit.c" "src/tcl/vm.c" "src/tcl/context.c" "src/tcl/light.c"
+		"src/tcl/cmd_core.c" "src/tcl/cmd_lists.c" "src/tcl/cmd_strings.c" "src/tcl/cmd_format.c" "src/tcl/cmd_binary.c"
+		"src/tcl/cmd_dict.c" "src/tcl/cmd_struct.c" "src/tcl/cmd_info.c" "src/tcl/cdesc.c" "src/tcl/api.c" "src/tcl/link.c"
+		"src/tcl/ref.c" "src/tcl/freertos.c")
+	if(CONFIG_DGX_TCL_COMPILER)
+		list(APPEND srcs
+			"src/tcl/parse.c" "src/tcl/compile.c" "src/tcl/compile_var.c" "src/tcl/compile_flow.c" "src/tcl/compile_list.c"
+			"src/tcl/compile_lists.c" "src/tcl/compile_dict.c" "src/tcl/compile_struct.c" "src/tcl/compile_errors.c"
+			"src/tcl/compile_switch.c" "src/tcl/compile_after.c" "src/tcl/compile_c.c" "src/tcl/fold.c" "src/tcl/tcmd.c" "src/tcl/eval.c"
+			"src/tcl/console.c")
+	endif()
+	if(DGX_FONTS_TOO_OLD)
+		list(APPEND srcs "src/tcl/build_all.c")
+	elseif(NOT dgx_linux)
+		# the commands gpio, include/dgx_tcl_gpio.h, on a chip: their table is made at the end of the configure
+		# step from src/tcl/gpio.tcmd, which dgx_tcl_commands() below declares
+		list(APPEND srcs "src/tcl/gpio.c")
+	endif()
+	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
+	# src/tcl/draw/dgx_draw.tcmd and, with DGX_ENABLE_VSCREEN, dgx_vscreen.tcmd, which dgx_tcl_commands() below declares
+	if(NOT DGX_FONTS_TOO_OLD)
+		list(APPEND srcs "src/tcl/draw/dgx_draw.c")
+		if(CONFIG_DGX_ENABLE_VSCREEN)
+			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c")
+		endif()
+	endif()
+	# With -O2 the Tcl sources also get two passes of -O3 that do not grow the code: partial redundancy elimination on
+	# the tree and global common subexpression elimination after register allocation. A step of the executor takes up to
+	# 4.6% fewer instructions with them, counted on an emulator of the ESP32-S3; timed on the boards, a call of a
+	# command in C is 2-4% faster on an ESP32-S3, and on an ESP32-P4 calls are 2-3% faster and arithmetic 7% slower. The
+	# code changes by a few hundred bytes either way. With -Os GCC turns out the same code with or without them; -Og is
+	# left as the debugger expects it, and clang does not have them.
+	#
+	# The loop of the executor, src/tcl/vm.c, also gets the simple order of blocks with -O2. GCC then keeps its handlers
+	# in the order they are written, the common ones together, and lays the short way of each out straight, as vm.c
+	# marks the labels of the general ways unlikely. Without it the Xtensa build keeps the written order but takes jumps
+	# on many short ways, and the RISC-V one scatters the handlers anew with every change of the file. Timed on the
+	# boards: single operations 7-8% faster on an ESP32-S3 and an ESP32 and a step of an actor 2.5-3% faster on the S3;
+	# on an ESP32-P4 operations 2.5% faster and the code 2 KB smaller. With -Os it is left out: there it gains 1%.
+	if(CONFIG_COMPILER_OPTIMIZATION_PERF AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+		set(dgx_tcl_srcs ${srcs})
+		list(FILTER dgx_tcl_srcs INCLUDE REGEX "^src/tcl/")
+		set_property(SOURCE ${dgx_tcl_srcs} APPEND PROPERTY COMPILE_OPTIONS -fgcse-after-reload -ftree-partial-pre)
+		set_property(SOURCE "src/tcl/vm.c" APPEND PROPERTY COMPILE_OPTIONS -freorder-blocks -freorder-blocks-algorithm=simple)
+	endif()
+endif()
+
 set(dgx_include_dirs "include")
 if(dgx_linux)
 	# esp_rom_sys.h and esp_timer.h are there; FreeRTOS, the log and heap_caps every component has
@@ -201,11 +260,16 @@ if(NOT dgx_linux)
 		list(APPEND dgx_priv_requires esp_driver_jpeg)
 	endif()
 endif()
+# the ready-made ring of the messages of dgx_tcl_method_post(), src/tcl/freertos.c, is a ring buffer of ESP-IDF; the
+# requirements are read before the configuration is, so it is one whether the build has Tcl or not, and costs nothing
+# without it
+list(APPEND dgx_priv_requires esp_ringbuf)
 
 # The linker fragment. It has to name the archive, and the archive is named after the component, that is after
 # its directory or by the component manager; so the fragment is written here.
 # - The code marked DGX_HOT, what a display behind a bus runs for every window and the shapes made of such
-#   windows, goes into flash in one piece: see src/dgx_hot_priv.h.
+#   windows, goes into flash in one piece: see src/dgx_hot_priv.h. The code every step of a Tcl script runs, marked
+#   DGXT_HOT, joins it on the chips other than the ESP32: see src/tcl/dgx_tcl_priv.h.
 # - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md and DGX_JPEG_IN_IRAM in Kconfig.
 set(dgx_ldfragments "")
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
@@ -233,6 +297,20 @@ idf_component_register(
 	INCLUDE_DIRS ${dgx_include_dirs}
 	LDFRAGMENTS ${dgx_ldfragments}
 )
+# The commands gpio of the scripts: dgx_tcl_init() adds them by dgx_tcl_gpio_init() when the scripts of the build call
+# one, and a firmware whose scripts call none holds nothing of them.
+if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
+	dgx_tcl_commands(src/tcl/gpio.tcmd INIT dgx_tcl_gpio_init)
+endif()
+# The commands dgx, which draw: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose
+# scripts call none holds nothing of them. The commands of the screens in memory come with DGX_ENABLE_VSCREEN alone:
+# without it a script that calls one does not build.
+if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
+	dgx_tcl_commands(src/tcl/draw/dgx_draw.tcmd)
+	if(CONFIG_DGX_ENABLE_VSCREEN)
+		dgx_tcl_commands(src/tcl/draw/dgx_vscreen.tcmd)
+	endif()
+endif()
 if(dgx_ldfragments)
 	# the section of DGX_HOT has a place only with the fragment
 	target_compile_definitions(${COMPONENT_LIB} PRIVATE DGX_HOT_SECTION=1)

@@ -1,0 +1,783 @@
+### man-expr-funcs-1: expr-funcs manual page
+expr {abs(5)}
+>>> 5
+### man-expr-funcs-2: expr-funcs manual page
+expr {abs(-5)}
+>>> 5
+### man-expr-funcs-3: expr-funcs manual page
+expr {abs(0)}
+>>> 0
+### man-expr-funcs-4: expr-funcs manual page
+expr {abs(-0)}
+>>> 0
+### man-expr-funcs-5: expr-funcs manual page
+expr {abs(5.5)}
+>>> 5.5
+### man-expr-funcs-6: expr-funcs manual page
+expr {abs(-5.5)}
+>>> 5.5
+### man-expr-funcs-7: expr-funcs manual page
+expr {abs(-0.0)}
+>>> 0.0
+### man-expr-funcs-8: expr-funcs manual page
+expr {abs("5")}
+>>> 5
+### man-expr-funcs-9: expr-funcs manual page
+expr {abs("-5")}
+>>> 5
+### man-expr-funcs-10: expr-funcs manual page
+expr {abs("0x10")}
+>>> 16
+### man-expr-funcs-11: expr-funcs manual page
+expr {abs("-0x10")}
+>>> 16
+### man-expr-funcs-13: expr-funcs manual page
+expr {abs("")}
+!!! expected number but got ""
+### man-expr-funcs-17: expr-funcs manual page
+expr {abs(-2147483647)}
+>>> 2147483647
+### man-expr-funcs-18: expr-funcs manual page
+expr {int(5.5)}
+>>> 5
+### man-expr-funcs-19: expr-funcs manual page
+expr {int(-5.5)}
+>>> -5
+### man-expr-funcs-20: expr-funcs manual page
+expr {int(5.9)}
+>>> 5
+### man-expr-funcs-21: expr-funcs manual page
+expr {int(-5.9)}
+>>> -5
+### man-expr-funcs-22: expr-funcs manual page
+expr {int(0.5)}
+>>> 0
+### man-expr-funcs-23: expr-funcs manual page
+expr {int(-0.5)}
+>>> 0
+### man-expr-funcs-24: expr-funcs manual page
+expr {int(5)}
+>>> 5
+### man-expr-funcs-25: expr-funcs manual page
+expr {int(-5)}
+>>> -5
+### man-expr-funcs-26: expr-funcs manual page
+expr {int("5")}
+>>> 5
+### man-expr-funcs-27: expr-funcs manual page
+expr {int("5.5")}
+>>> 5
+### man-expr-funcs-28: expr-funcs manual page
+expr {int("0x10")}
+>>> 16
+### man-expr-funcs-30: expr-funcs manual page
+expr {int("")}
+!!! expected number but got ""
+### man-expr-funcs-31: expr-funcs manual page
+expr {int(1e3)}
+>>> 1000
+### man-expr-funcs-32: expr-funcs manual page
+expr {int(1.5e3)}
+>>> 1500
+### man-expr-funcs-33: expr-funcs manual page
+expr {int(123456.789)}
+>>> 123456
+### man-expr-funcs-34: expr-funcs manual page
+expr {int(-123456.789)}
+>>> -123456
+### man-expr-funcs-35: expr-funcs manual page
+expr {int(0)}
+>>> 0
+### man-expr-funcs-36: expr-funcs manual page
+expr {int(0.0)}
+>>> 0
+### man-expr-funcs-37: expr-funcs manual page
+expr {int(-0.0)}
+>>> 0
+### man-expr-funcs-38: expr-funcs manual page
+expr {int(2.0)}
+>>> 2
+### man-expr-funcs-39: expr-funcs manual page
+expr {int(2.999)}
+>>> 2
+### man-expr-funcs-40: expr-funcs manual page
+expr {int(-2.999)}
+>>> -2
+### man-expr-funcs-43: expr-funcs manual page
+expr {double(5)}
+>>> 5.0
+### man-expr-funcs-44: expr-funcs manual page
+expr {double(5.5)}
+>>> 5.5
+### man-expr-funcs-45: expr-funcs manual page
+expr {double(-5)}
+>>> -5.0
+### man-expr-funcs-46: expr-funcs manual page
+expr {double(0)}
+>>> 0.0
+### man-expr-funcs-47: expr-funcs manual page
+expr {double("5")}
+>>> 5.0
+### man-expr-funcs-48: expr-funcs manual page
+expr {double("5.5")}
+>>> 5.5
+### man-expr-funcs-50: expr-funcs manual page
+expr {double("")}
+!!! expected floating-point number but got ""
+### man-expr-funcs-51: expr-funcs manual page
+expr {double(1e3)}
+>>> 1000.0
+### man-expr-funcs-54: expr-funcs manual page
+expr {round(5.5)}
+>>> 6
+### man-expr-funcs-55: expr-funcs manual page
+expr {round(5.4)}
+>>> 5
+### man-expr-funcs-56: expr-funcs manual page
+expr {round(5.6)}
+>>> 6
+### man-expr-funcs-57: expr-funcs manual page
+expr {round(-5.5)}
+>>> -6
+### man-expr-funcs-58: expr-funcs manual page
+expr {round(-5.4)}
+>>> -5
+### man-expr-funcs-59: expr-funcs manual page
+expr {round(-5.6)}
+>>> -6
+### man-expr-funcs-60: expr-funcs manual page
+expr {round(0.5)}
+>>> 1
+### man-expr-funcs-61: expr-funcs manual page
+expr {round(-0.5)}
+>>> -1
+### man-expr-funcs-62: expr-funcs manual page
+expr {round(1.5)}
+>>> 2
+### man-expr-funcs-63: expr-funcs manual page
+expr {round(2.5)}
+>>> 3
+### man-expr-funcs-64: expr-funcs manual page
+expr {round(-1.5)}
+>>> -2
+### man-expr-funcs-65: expr-funcs manual page
+expr {round(-2.5)}
+>>> -3
+### man-expr-funcs-66: expr-funcs manual page
+expr {round(0)}
+>>> 0
+### man-expr-funcs-67: expr-funcs manual page
+expr {round(0.0)}
+>>> 0
+### man-expr-funcs-68: expr-funcs manual page
+expr {round(5)}
+>>> 5
+### man-expr-funcs-69: expr-funcs manual page
+expr {round(-5)}
+>>> -5
+### man-expr-funcs-70: expr-funcs manual page
+expr {round("5.5")}
+>>> 6
+### man-expr-funcs-71: expr-funcs manual page
+expr {round("abc")}
+!!! expected number but got "abc"
+### man-expr-funcs-74: expr-funcs manual page
+expr {round(0.49)}
+>>> 0
+### man-expr-funcs-75: expr-funcs manual page
+expr {round(0.51)}
+>>> 1
+### man-expr-funcs-76: expr-funcs manual page
+expr {round(-0.49)}
+>>> 0
+### man-expr-funcs-77: expr-funcs manual page
+expr {round(-0.51)}
+>>> -1
+### man-expr-funcs-78: expr-funcs manual page
+expr {round(100.5)}
+>>> 101
+### man-expr-funcs-79: expr-funcs manual page
+expr {round(1000.4)}
+>>> 1000
+### man-expr-funcs-80: expr-funcs manual page
+expr {floor(5.5)}
+>>> 5.0
+### man-expr-funcs-81: expr-funcs manual page
+expr {floor(5.0)}
+>>> 5.0
+### man-expr-funcs-82: expr-funcs manual page
+expr {floor(5)}
+>>> 5.0
+### man-expr-funcs-83: expr-funcs manual page
+expr {floor(-5.5)}
+>>> -6.0
+### man-expr-funcs-84: expr-funcs manual page
+expr {floor(-5.0)}
+>>> -5.0
+### man-expr-funcs-85: expr-funcs manual page
+expr {floor(-5)}
+>>> -5.0
+### man-expr-funcs-86: expr-funcs manual page
+expr {floor(0.5)}
+>>> 0.0
+### man-expr-funcs-87: expr-funcs manual page
+expr {floor(-0.5)}
+>>> -1.0
+### man-expr-funcs-88: expr-funcs manual page
+expr {floor(0)}
+>>> 0.0
+### man-expr-funcs-89: expr-funcs manual page
+expr {floor(0.0)}
+>>> 0.0
+### man-expr-funcs-90: expr-funcs manual page
+expr {floor(-0.0)}
+>>> -0.0
+### man-expr-funcs-91: expr-funcs manual page
+expr {floor(1e3)}
+>>> 1000.0
+### man-expr-funcs-92: expr-funcs manual page
+expr {floor(1.9999)}
+>>> 1.0
+### man-expr-funcs-93: expr-funcs manual page
+expr {floor(-1.0001)}
+>>> -2.0
+### man-expr-funcs-94: expr-funcs manual page
+expr {floor("5.5")}
+>>> 5.0
+### man-expr-funcs-95: expr-funcs manual page
+expr {floor("abc")}
+!!! expected floating-point number but got "abc"
+### man-expr-funcs-98: expr-funcs manual page
+expr {ceil(5.5)}
+>>> 6.0
+### man-expr-funcs-99: expr-funcs manual page
+expr {ceil(5.0)}
+>>> 5.0
+### man-expr-funcs-100: expr-funcs manual page
+expr {ceil(5)}
+>>> 5.0
+### man-expr-funcs-101: expr-funcs manual page
+expr {ceil(-5.5)}
+>>> -5.0
+### man-expr-funcs-102: expr-funcs manual page
+expr {ceil(-5.0)}
+>>> -5.0
+### man-expr-funcs-103: expr-funcs manual page
+expr {ceil(-5)}
+>>> -5.0
+### man-expr-funcs-104: expr-funcs manual page
+expr {ceil(0.5)}
+>>> 1.0
+### man-expr-funcs-105: expr-funcs manual page
+expr {ceil(-0.5)}
+>>> -0.0
+### man-expr-funcs-106: expr-funcs manual page
+expr {ceil(0)}
+>>> 0.0
+### man-expr-funcs-107: expr-funcs manual page
+expr {ceil(0.0)}
+>>> 0.0
+### man-expr-funcs-108: expr-funcs manual page
+expr {ceil(1e3)}
+>>> 1000.0
+### man-expr-funcs-109: expr-funcs manual page
+expr {ceil(1.0001)}
+>>> 2.0
+### man-expr-funcs-110: expr-funcs manual page
+expr {ceil(-1.9999)}
+>>> -1.0
+### man-expr-funcs-111: expr-funcs manual page
+expr {ceil("5.5")}
+>>> 6.0
+### man-expr-funcs-112: expr-funcs manual page
+expr {ceil("abc")}
+!!! expected floating-point number but got "abc"
+### man-expr-funcs-115: expr-funcs manual page
+expr {sqrt(4)}
+>>> 2.0
+### man-expr-funcs-116: expr-funcs manual page
+expr {sqrt(0)}
+>>> 0.0
+### man-expr-funcs-117: expr-funcs manual page
+expr {sqrt(1)}
+>>> 1.0
+### man-expr-funcs-118: expr-funcs manual page
+expr {sqrt(9)}
+>>> 3.0
+### man-expr-funcs-119: expr-funcs manual page
+expr {sqrt(16)}
+>>> 4.0
+### man-expr-funcs-120: expr-funcs manual page
+expr {sqrt(0.25)}
+>>> 0.5
+### man-expr-funcs-121: expr-funcs manual page
+expr {sqrt(2.25)}
+>>> 1.5
+### man-expr-funcs-122: expr-funcs manual page
+expr {sqrt(100)}
+>>> 10.0
+### man-expr-funcs-123: expr-funcs manual page
+expr {sqrt(1e4)}
+>>> 100.0
+### man-expr-funcs-125: expr-funcs manual page
+expr {sqrt(-0.0)}
+>>> -0.0
+### man-expr-funcs-126: expr-funcs manual page
+expr {sqrt("4")}
+>>> 2.0
+### man-expr-funcs-127: expr-funcs manual page
+expr {sqrt("abc")}
+!!! expected floating-point number but got "abc"
+### man-expr-funcs-130: expr-funcs manual page
+expr {sin(0)}
+>>> 0.0
+### man-expr-funcs-131: expr-funcs manual page
+expr {cos(0)}
+>>> 1.0
+### man-expr-funcs-132: expr-funcs manual page
+expr {tan(0)}
+>>> 0.0
+### man-expr-funcs-133: expr-funcs manual page
+expr {asin(0)}
+>>> 0.0
+### man-expr-funcs-134: expr-funcs manual page
+expr {acos(1)}
+>>> 0.0
+### man-expr-funcs-135: expr-funcs manual page
+expr {atan(0)}
+>>> 0.0
+### man-expr-funcs-136: expr-funcs manual page
+expr {atan2(0, 1)}
+>>> 0.0
+### man-expr-funcs-137: expr-funcs manual page
+expr {atan2(0, -1) > 3.14}
+>>> 1
+### man-expr-funcs-141: expr-funcs manual page
+expr {exp(0)}
+>>> 1.0
+### man-expr-funcs-142: expr-funcs manual page
+expr {log(1)}
+>>> 0.0
+### man-expr-funcs-143: expr-funcs manual page
+expr {log10(1)}
+>>> 0.0
+### man-expr-funcs-144: expr-funcs manual page
+expr {log10(10)}
+>>> 1.0
+### man-expr-funcs-145: expr-funcs manual page
+expr {log10(100)}
+>>> 2.0
+### man-expr-funcs-146: expr-funcs manual page
+expr {log10(1000)}
+>>> 3.0
+### man-expr-funcs-147: expr-funcs manual page
+expr {log10(0.1)}
+>>> -1.0
+### man-expr-funcs-149: expr-funcs manual page
+expr {log10(0)}
+>>> -Inf
+### man-expr-funcs-151: expr-funcs manual page
+expr {log10(-1)}
+!!! domain error: argument not in valid range
+### man-expr-funcs-152: expr-funcs manual page
+expr {exp(1) > 2.7}
+>>> 1
+### man-expr-funcs-153: expr-funcs manual page
+expr {exp(1) < 2.8}
+>>> 1
+### man-expr-funcs-154: expr-funcs manual page
+expr {log(exp(1)) > 0.99}
+>>> 1
+### man-expr-funcs-155: expr-funcs manual page
+expr {sin(0.0)}
+>>> 0.0
+### man-expr-funcs-156: expr-funcs manual page
+expr {cos(0.0)}
+>>> 1.0
+### man-expr-funcs-158: expr-funcs manual page
+expr {acos(2)}
+!!! domain error: argument not in valid range
+### man-expr-funcs-163: expr-funcs manual page
+expr {sin("")}
+!!! expected floating-point number but got ""
+### man-expr-funcs-164: expr-funcs manual page
+expr {pow(2, 3)}
+>>> 8.0
+### man-expr-funcs-165: expr-funcs manual page
+expr {pow(2, 0)}
+>>> 1.0
+### man-expr-funcs-166: expr-funcs manual page
+expr {pow(0, 0)}
+>>> 1.0
+### man-expr-funcs-167: expr-funcs manual page
+expr {pow(2, -1)}
+>>> 0.5
+### man-expr-funcs-168: expr-funcs manual page
+expr {pow(2, 0.5) > 1.41}
+>>> 1
+### man-expr-funcs-169: expr-funcs manual page
+expr {pow(-2, 3)}
+>>> -8.0
+### man-expr-funcs-170: expr-funcs manual page
+expr {pow(-2, 2)}
+>>> 4.0
+### man-expr-funcs-171: expr-funcs manual page
+expr {pow(2, 10)}
+>>> 1024.0
+### man-expr-funcs-172: expr-funcs manual page
+expr {pow(10, 2)}
+>>> 100.0
+### man-expr-funcs-173: expr-funcs manual page
+expr {pow(2.0, 3)}
+>>> 8.0
+### man-expr-funcs-174: expr-funcs manual page
+expr {pow(2, 3.0)}
+>>> 8.0
+### man-expr-funcs-175: expr-funcs manual page
+expr {pow(1.5, 2)}
+>>> 2.25
+### man-expr-funcs-179: expr-funcs manual page
+expr {pow("a", 2)}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-180: expr-funcs manual page
+expr {pow(2, "a")}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-181: expr-funcs manual page
+expr {fmod(5, 3)}
+>>> 2.0
+### man-expr-funcs-182: expr-funcs manual page
+expr {fmod(-5, 3)}
+>>> -2.0
+### man-expr-funcs-183: expr-funcs manual page
+expr {fmod(5, -3)}
+>>> 2.0
+### man-expr-funcs-184: expr-funcs manual page
+expr {fmod(-5, -3)}
+>>> -2.0
+### man-expr-funcs-185: expr-funcs manual page
+expr {fmod(5.5, 2)}
+>>> 1.5
+### man-expr-funcs-187: expr-funcs manual page
+expr {fmod(0, 5)}
+>>> 0.0
+### man-expr-funcs-188: expr-funcs manual page
+expr {fmod(5, 5)}
+>>> 0.0
+### man-expr-funcs-189: expr-funcs manual page
+expr {fmod(6, 3)}
+>>> 0.0
+### man-expr-funcs-190: expr-funcs manual page
+expr {fmod(1, 3) > 0.99}
+>>> 1
+### man-expr-funcs-191: expr-funcs manual page
+expr {fmod(10, 3.0)}
+>>> 1.0
+### man-expr-funcs-194: expr-funcs manual page
+expr {fmod("a", 1)}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-196: expr-funcs manual page
+expr {hypot(0, 0)}
+>>> 0.0
+### man-expr-funcs-197: expr-funcs manual page
+expr {hypot(-3, -4)}
+>>> 5.0
+### man-expr-funcs-198: expr-funcs manual page
+expr {hypot(5, 12)}
+>>> 13.0
+### man-expr-funcs-201: expr-funcs manual page
+expr {hypot("a", 1)}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-202: expr-funcs manual page
+expr {min(1, 2)}
+>>> 1
+### man-expr-funcs-203: expr-funcs manual page
+expr {min(2, 1)}
+>>> 1
+### man-expr-funcs-204: expr-funcs manual page
+expr {min(1, 1)}
+>>> 1
+### man-expr-funcs-205: expr-funcs manual page
+expr {min(1)}
+>>> 1
+### man-expr-funcs-206: expr-funcs manual page
+expr {min(1, 2, 3)}
+>>> 1
+### man-expr-funcs-207: expr-funcs manual page
+expr {min(3, 2, 1)}
+>>> 1
+### man-expr-funcs-208: expr-funcs manual page
+expr {min(2, 1, 3)}
+>>> 1
+### man-expr-funcs-209: expr-funcs manual page
+expr {min(-1, 1)}
+>>> -1
+### man-expr-funcs-210: expr-funcs manual page
+expr {min(-1, -2)}
+>>> -2
+### man-expr-funcs-211: expr-funcs manual page
+expr {min(1.5, 2)}
+>>> 1.5
+### man-expr-funcs-212: expr-funcs manual page
+expr {min(1.5, 1)}
+>>> 1
+### man-expr-funcs-213: expr-funcs manual page
+expr {min(1, 1.0)}
+>>> 1
+### man-expr-funcs-214: expr-funcs manual page
+expr {min(1.0, 1)}
+>>> 1.0
+### man-expr-funcs-215: expr-funcs manual page
+expr {min(1, 2.5, 0.5)}
+>>> 0.5
+### man-expr-funcs-216: expr-funcs manual page
+expr {min("1", 2)}
+>>> 1
+### man-expr-funcs-217: expr-funcs manual page
+expr {min("a", 2)}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-219: expr-funcs manual page
+expr {min("")}
+!!! expected floating-point number but got ""
+### man-expr-funcs-220: expr-funcs manual page
+expr {max(1, 2)}
+>>> 2
+### man-expr-funcs-221: expr-funcs manual page
+expr {max(2, 1)}
+>>> 2
+### man-expr-funcs-222: expr-funcs manual page
+expr {max(1, 1)}
+>>> 1
+### man-expr-funcs-223: expr-funcs manual page
+expr {max(1)}
+>>> 1
+### man-expr-funcs-224: expr-funcs manual page
+expr {max(1, 2, 3)}
+>>> 3
+### man-expr-funcs-225: expr-funcs manual page
+expr {max(3, 2, 1)}
+>>> 3
+### man-expr-funcs-226: expr-funcs manual page
+expr {max(2, 3, 1)}
+>>> 3
+### man-expr-funcs-227: expr-funcs manual page
+expr {max(-1, 1)}
+>>> 1
+### man-expr-funcs-228: expr-funcs manual page
+expr {max(-1, -2)}
+>>> -1
+### man-expr-funcs-229: expr-funcs manual page
+expr {max(1.5, 2)}
+>>> 2
+### man-expr-funcs-230: expr-funcs manual page
+expr {max(1.5, 1)}
+>>> 1.5
+### man-expr-funcs-231: expr-funcs manual page
+expr {max(1, 1.0)}
+>>> 1
+### man-expr-funcs-232: expr-funcs manual page
+expr {max(1.0, 1)}
+>>> 1.0
+### man-expr-funcs-233: expr-funcs manual page
+expr {max(1, 2.5, 0.5)}
+>>> 2.5
+### man-expr-funcs-234: expr-funcs manual page
+expr {max("1", 2)}
+>>> 2
+### man-expr-funcs-235: expr-funcs manual page
+expr {max("a", 2)}
+!!! expected floating-point number but got "a"
+### man-expr-funcs-237: expr-funcs manual page
+expr {max("")}
+!!! expected floating-point number but got ""
+### man-expr-funcs-238: expr-funcs manual page
+expr {bool(1)}
+>>> 1
+### man-expr-funcs-239: expr-funcs manual page
+expr {bool(0)}
+>>> 0
+### man-expr-funcs-240: expr-funcs manual page
+expr {bool(5)}
+>>> 1
+### man-expr-funcs-241: expr-funcs manual page
+expr {bool(-5)}
+>>> 1
+### man-expr-funcs-242: expr-funcs manual page
+expr {bool(0.5)}
+>>> 1
+### man-expr-funcs-243: expr-funcs manual page
+expr {bool(0.0)}
+>>> 0
+### man-expr-funcs-244: expr-funcs manual page
+expr {bool("true")}
+>>> 1
+### man-expr-funcs-245: expr-funcs manual page
+expr {bool("false")}
+>>> 0
+### man-expr-funcs-246: expr-funcs manual page
+expr {bool("yes")}
+>>> 1
+### man-expr-funcs-247: expr-funcs manual page
+expr {bool("no")}
+>>> 0
+### man-expr-funcs-248: expr-funcs manual page
+expr {bool("on")}
+>>> 1
+### man-expr-funcs-249: expr-funcs manual page
+expr {bool("off")}
+>>> 0
+### man-expr-funcs-250: expr-funcs manual page
+expr {bool("abc")}
+!!! expected boolean value but got "abc"
+### man-expr-funcs-251: expr-funcs manual page
+expr {bool("")}
+!!! expected boolean value but got ""
+### man-expr-funcs-252: expr-funcs manual page
+expr {bool("1")}
+>>> 1
+### man-expr-funcs-253: expr-funcs manual page
+expr {bool("0")}
+>>> 0
+### man-expr-funcs-254: expr-funcs manual page
+expr {bool(true)}
+>>> 1
+### man-expr-funcs-255: expr-funcs manual page
+expr {bool(false)}
+>>> 0
+### man-expr-funcs-263: expr-funcs manual page
+expr {rand() < 1}
+>>> 1
+### man-expr-funcs-264: expr-funcs manual page
+expr {rand() >= 0}
+>>> 1
+### man-expr-funcs-265: expr-funcs manual page
+expr {int(rand()) == 0}
+>>> 1
+### man-expr-funcs-269: expr-funcs manual page
+expr {srand("a")}
+!!! expected integer but got "a"
+### man-expr-funcs-273: expr-funcs manual page
+expr {srand(1) == srand(1)}
+>>> 1
+### man-expr-funcs-278: expr-funcs manual page
+expr {abs(abs(-5))}
+>>> 5
+### man-expr-funcs-279: expr-funcs manual page
+expr {abs(-abs(5))}
+>>> 5
+### man-expr-funcs-280: expr-funcs manual page
+expr {abs(1 - 5)}
+>>> 4
+### man-expr-funcs-281: expr-funcs manual page
+expr {abs(1 - 5) + 1}
+>>> 5
+### man-expr-funcs-282: expr-funcs manual page
+expr {1 + abs(-5)}
+>>> 6
+### man-expr-funcs-283: expr-funcs manual page
+expr {2 * abs(-5)}
+>>> 10
+### man-expr-funcs-284: expr-funcs manual page
+expr {abs(-5) * 2}
+>>> 10
+### man-expr-funcs-285: expr-funcs manual page
+expr {-abs(5)}
+>>> -5
+### man-expr-funcs-286: expr-funcs manual page
+expr {!abs(5)}
+>>> 0
+### man-expr-funcs-287: expr-funcs manual page
+expr {!abs(0)}
+>>> 1
+### man-expr-funcs-288: expr-funcs manual page
+expr {~abs(5)}
+>>> -6
+### man-expr-funcs-289: expr-funcs manual page
+expr {abs(5) ** 2}
+>>> 25
+### man-expr-funcs-290: expr-funcs manual page
+expr {2 ** abs(-3)}
+>>> 8
+### man-expr-funcs-291: expr-funcs manual page
+expr {max(1, 2) + min(3, 4)}
+>>> 5
+### man-expr-funcs-292: expr-funcs manual page
+expr {max(1 + 2, 2 * 2)}
+>>> 4
+### man-expr-funcs-293: expr-funcs manual page
+expr {max(min(1, 2), min(3, 4))}
+>>> 3
+### man-expr-funcs-294: expr-funcs manual page
+expr {min(max(1, 2), max(3, 4))}
+>>> 2
+### man-expr-funcs-295: expr-funcs manual page
+expr {max(1, 2) ? 3 : 4}
+>>> 3
+### man-expr-funcs-296: expr-funcs manual page
+expr {max(0, 0) ? 3 : 4}
+>>> 4
+### man-expr-funcs-297: expr-funcs manual page
+expr {int(max(1.5, 2.5))}
+>>> 2
+### man-expr-funcs-298: expr-funcs manual page
+expr {int(5.5) + int(2.5)}
+>>> 7
+### man-expr-funcs-299: expr-funcs manual page
+expr {int(5.5 + 2.5)}
+>>> 8
+### man-expr-funcs-300: expr-funcs manual page
+expr {round(5.5) + round(2.5)}
+>>> 9
+### man-expr-funcs-301: expr-funcs manual page
+expr {round(5.5 + 2.5)}
+>>> 8
+### man-expr-funcs-302: expr-funcs manual page
+expr {floor(5.5) + ceil(2.5)}
+>>> 8.0
+### man-expr-funcs-303: expr-funcs manual page
+expr {double(5) / 2}
+>>> 2.5
+### man-expr-funcs-304: expr-funcs manual page
+expr {double(5) / double(2)}
+>>> 2.5
+### man-expr-funcs-305: expr-funcs manual page
+expr {5 / double(2)}
+>>> 2.5
+### man-expr-funcs-306: expr-funcs manual page
+expr {int(5 / double(2))}
+>>> 2
+### man-expr-funcs-307: expr-funcs manual page
+expr {int(double(5) / 2)}
+>>> 2
+### man-expr-funcs-308: expr-funcs manual page
+expr {double(int(5.5))}
+>>> 5.0
+### man-expr-funcs-309: expr-funcs manual page
+expr {int(double(5))}
+>>> 5
+### man-expr-funcs-310: expr-funcs manual page
+expr { abs( -5 ) }
+>>> 5
+### man-expr-funcs-311: expr-funcs manual page
+expr {abs (5)}
+>>> 5
+### man-expr-funcs-312: expr-funcs manual page
+expr {abs( 5 )}
+>>> 5
+### man-expr-funcs-313: expr-funcs manual page
+expr {abs(5 )}
+>>> 5
+### man-expr-funcs-314: expr-funcs manual page
+expr {abs( 5)}
+>>> 5
+### man-expr-funcs-315: expr-funcs manual page
+expr {max( 1 , 2 )}
+>>> 2
+### man-expr-funcs-316: expr-funcs manual page
+expr {max(1,2)}
+>>> 2
+### man-expr-funcs-317: expr-funcs manual page
+expr {max(1 ,2)}
+>>> 2
+### man-expr-funcs-322: expr-funcs manual page
+expr {max((1), (2))}
+>>> 2

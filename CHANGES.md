@@ -15,6 +15,10 @@ their use; they go in 1.0.
 
 Added:
 
+- **Tcl scripts**: an interpreter of a subset of Tcl 8.6, compiled to bytecode
+  when the firmware is built and run from flash, with commands written in C,
+  classes and objects, and a compiler and a console on the chip; see
+  [Tcl scripts](docs/tcl-en.md).
 - **Charts**, `dgx_chart.h`: `dgx_chart_draw()` draws series of the
   program's own `int32_t` values in a field: straight lines, smooth curves
   that show no peak the values do not have, and bars; the area under a line

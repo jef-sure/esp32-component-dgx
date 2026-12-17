@@ -1,0 +1,305 @@
+### man-lappend-1: lappend manual page
+set l {}; lappend l a
+>>> a
+### man-lappend-2: lappend manual page
+set l {}; lappend l a b c
+>>> a b c
+### man-lappend-3: lappend manual page
+set l {a}; lappend l b
+>>> a b
+### man-lappend-4: lappend manual page
+set l {a}; lappend l {b c}
+>>> a {b c}
+### man-lappend-5: lappend manual page
+set l {a}; lappend l {}
+>>> a {}
+### man-lappend-6: lappend manual page
+set l {a}; lappend l {} {}
+>>> a {} {}
+### man-lappend-7: lappend manual page
+set l {}; lappend l {}
+>>> {}
+### man-lappend-8: lappend manual page
+set l {}; lappend l {} {}
+>>> {} {}
+### man-lappend-9: lappend manual page
+lappend l
+### man-lappend-10: lappend manual page
+lappend l a
+>>> a
+### man-lappend-11: lappend manual page
+lappend l {}
+>>> {}
+### man-lappend-12: lappend manual page
+lappend l {} {}
+>>> {} {}
+### man-lappend-13: lappend manual page
+set l a; lappend l
+>>> a
+### man-lappend-14: lappend manual page
+set l a; lappend l
+>>> a
+### man-lappend-15: lappend manual page
+set l {a b}; lappend l
+>>> a b
+### man-lappend-16: lappend manual page
+set l {a  b}; lappend l
+>>> a  b
+### man-lappend-17: lappend manual page
+set l {a  b}; lappend l c
+>>> a b c
+### man-lappend-18: lappend manual page
+set l { a }; lappend l c
+>>> a c
+### man-lappend-19: lappend manual page
+set l {a {b}}; lappend l c
+>>> a b c
+### man-lappend-20: lappend manual page
+set l "a\nb"; lappend l c
+>>> a b c
+### man-lappend-21: lappend manual page
+set l {a {b c}}; lappend l d
+>>> a {b c} d
+### man-lappend-22: lappend manual page
+set l {a "b c"}; lappend l d
+>>> a {b c} d
+### man-lappend-23: lappend manual page
+set l {a "b c"}; lappend l d; set l
+>>> a {b c} d
+### man-lappend-24: lappend manual page
+set l {}; lappend l {a b} {c d}; llength $l
+>>> 2
+### man-lappend-25: lappend manual page
+set l {}; lappend l "a b"; set l
+>>> {a b}
+### man-lappend-26: lappend manual page
+set l {}; lappend l a\{b; set l
+>>> a\{b
+### man-lappend-28: lappend manual page
+set l {}; lappend l a\}b; set l
+>>> a\}b
+### man-lappend-29: lappend manual page
+set l {}; lappend l {$x}; set l
+>>> {$x}
+### man-lappend-30: lappend manual page
+set l {}; lappend l {[x]}; set l
+>>> {[x]}
+### man-lappend-31: lappend manual page
+set l {}; lappend l {"x}; set l
+>>> {"x}
+### man-lappend-33: lappend manual page
+set l {}; lappend l a\; set l
+>>> {a;} set l
+### man-lappend-35: lappend manual page
+set l {}; lappend l { }; set l
+>>> { }
+### man-lappend-36: lappend manual page
+set l {}; lappend l "\t"; set l
+>>> {	}
+### man-lappend-37: lappend manual page
+set l {}; lappend l "a\tb"; set l
+>>> {a	b}
+### man-lappend-38: lappend manual page
+set l {}; lappend l ";"; set l
+>>> {;}
+### man-lappend-39: lappend manual page
+set l {}; lappend l #; set l
+>>> {#}
+### man-lappend-40: lappend manual page
+set l {}; lappend l {#a}; set l
+>>> {#a}
+### man-lappend-41: lappend manual page
+set l {}; lappend l a#; set l
+>>> a#
+### man-lappend-42: lappend manual page
+set l a; lappend l #b; set l
+>>> a #b
+### man-lappend-43: lappend manual page
+set l {}; lappend l é €; set l
+>>> é €
+### man-lappend-44: lappend manual page
+set l {}; lappend l {*}{a b} c; set l
+>>> a b c
+### man-lappend-45: lappend manual page
+set l {}; lappend l {*}{a b} {*}{c d}; set l
+>>> a b c d
+### man-lappend-46: lappend manual page
+set l {}; lappend l {*}{} ; set l
+### man-lappend-47: lappend manual page
+set l {}; lappend l {*}{}; llength $l
+>>> 0
+### man-lappend-48: lappend manual page
+set l a; lappend l {*}{}; set l
+>>> a
+### man-lappend-49: lappend manual page
+set l a; lappend l {*}{} b; set l
+>>> a b
+### man-lappend-50: lappend manual page
+set n 5; lappend n 6; set n
+>>> 5 6
+### man-lappend-51: lappend manual page
+set n 5; lappend n 6; llength $n
+>>> 2
+### man-lappend-52: lappend manual page
+set n 1.50; lappend n x; set n
+>>> 1.50 x
+### man-lappend-53: lappend manual page
+set n 0x10; lappend n x; set n
+>>> 0x10 x
+### man-lappend-54: lappend manual page
+set n 007; lappend n x; set n
+>>> 007 x
+### man-lappend-55: lappend manual page
+set l {a b}; lappend l c; set l; lappend l d; set l
+>>> a b c d
+### man-lappend-56: lappend manual page
+set l {a b}; set m $l; lappend l c; list $l $m
+>>> {a b c} {a b}
+### man-lappend-57: lappend manual page
+set l {a b}; set m $l; lappend m c; list $l $m
+>>> {a b} {a b c}
+### man-lappend-58: lappend manual page
+set l {a b}; lappend l $l
+>>> a b {a b}
+### man-lappend-59: lappend manual page
+set l {a b}; lappend l $l; llength $l
+>>> 3
+### man-lappend-60: lappend manual page
+set l {a b}; lappend l $l $l; llength $l
+>>> 4
+### man-lappend-61: lappend manual page
+set l {a b}; lappend l [lappend l c]
+>>> a b c {a b c}
+### man-lappend-62: lappend manual page
+proc p {} {lappend x 1 2; set x}; p
+>>> 1 2
+### man-lappend-63: lappend manual page
+proc p {} {lappend x; set x}; p
+### man-lappend-64: lappend manual page
+proc p {} {lappend x {}; llength $x}; p
+>>> 1
+### man-lappend-65: lappend manual page
+proc p {} {global l; lappend l 1; set l}; set l a; p
+>>> a 1
+### man-lappend-66: lappend manual page
+proc p {} {global g; lappend g 1; set g}; p
+>>> 1
+### man-lappend-67: lappend manual page
+proc p {x} {lappend x 1; set x}; p {a b}
+>>> a b 1
+### man-lappend-68: lappend manual page
+proc p {x} {lappend x 1; set x}; set a {a b}; list [p $a] $a
+>>> {a b 1} {a b}
+### man-lappend-69: lappend manual page
+set l {a b}; foreach i {1 2 3} {lappend l $i}; set l
+>>> a b 1 2 3
+### man-lappend-70: lappend manual page
+set l {}; foreach i {1 2 3} {lappend l [expr {$i * 2}]}; set l
+>>> 2 4 6
+### man-lappend-71: lappend manual page
+set l {}; for {set i 0} {$i < 5} {incr i} {lappend l $i}; set l
+>>> 0 1 2 3 4
+### man-lappend-72: lappend manual page
+set l {}; for {set i 0} {$i < 3} {incr i} {lappend l $i $i}; set l
+>>> 0 0 1 1 2 2
+### man-lappend-73: lappend manual page
+set l {}; for {set i 0} {$i < 3} {incr i} {lappend l [list $i]}; set l
+>>> 0 1 2
+### man-lappend-74: lappend manual page
+set l {}; for {set i 0} {$i < 3} {incr i} {lappend l [list $i $i]}; set l
+>>> {0 0} {1 1} {2 2}
+### man-lappend-75: lappend manual page
+set l {}; for {set i 0} {$i < 3} {incr i} {lappend l [list $i $i]}; llength $l
+>>> 3
+### man-lappend-79: lappend manual page
+set x {}; lappend x; set x
+### man-lappend-80: lappend manual page
+set x a; lappend x; set x
+>>> a
+### man-lappend-81: lappend manual page
+unset -nocomplain l; lappend l a; lappend l b; set l
+>>> a b
+### man-lappend-82: lappend manual page
+unset -nocomplain l; lappend l a b; lindex $l 1
+>>> b
+### man-lappend-83: lappend manual page
+unset -nocomplain l; lappend l a b; llength $l
+>>> 2
+### man-lappend-84: lappend manual page
+unset -nocomplain l; lappend l {a b}; llength $l
+>>> 1
+### man-lappend-85: lappend manual page
+unset -nocomplain l; lappend l a b; lappend l; set l
+>>> a b
+### man-lappend-86: lappend manual page
+unset -nocomplain l; lappend l; info exists l
+>>> 1
+### man-lappend-87: lappend manual page
+unset -nocomplain l; lappend l {}; info exists l
+>>> 1
+### man-lappend-88: lappend manual page
+unset -nocomplain l; lappend l; set l
+### man-lappend-89: lappend manual page
+set l {{a b} c}; lappend l d; lindex $l 0
+>>> a b
+### man-lappend-90: lappend manual page
+set l {{a b} c}; lappend l d; lindex $l 0 1
+>>> b
+### man-lappend-91: lappend manual page
+set l {{a b} c}; lappend l d; llength $l
+>>> 3
+### man-lappend-92: lappend manual page
+set l {a {b}c}; lappend l d
+!!! list element in braces followed by "c" instead of space
+### man-lappend-93: lappend manual page
+set l {a "b"c}; lappend l d
+!!! list element in quotes followed by "c" instead of space
+### man-lappend-94: lappend manual page
+set l {a {b}}; lappend l d; lindex $l 1
+>>> b
+### man-lappend-95: lappend manual page
+set l a\ b; lappend l c; llength $l
+>>> 3
+### man-lappend-96: lappend manual page
+set l a\ b; lappend l c; set l
+>>> a b c
+### man-lappend-97: lappend manual page
+set l {a\ b}; lappend l c; set l
+>>> {a b} c
+### man-lappend-98: lappend manual page
+set l {a b}; lappend l {}; set l
+>>> a b {}
+### man-lappend-99: lappend manual page
+set l {a b}; lappend l {} {}; set l
+>>> a b {} {}
+### man-lappend-100: lappend manual page
+set l {a b}; lappend l ""; set l
+>>> a b {}
+### man-lappend-101: lappend manual page
+set l {a b}; lappend l "" ""; set l
+>>> a b {} {}
+### man-lappend-102: lappend manual page
+set l {a b}; lappend l {} c; set l
+>>> a b {} c
+### man-lappend-103: lappend manual page
+set l {a b}; lappend l c {}; set l
+>>> a b c {}
+### man-lappend-104: lappend manual page
+set l {a b}; lappend l {c d} {}; set l
+>>> a b {c d} {}
+### man-lappend-105: lappend manual page
+set l {a b}; lappend l {{}}; set l
+>>> a b {{}}
+### man-lappend-106: lappend manual page
+set l {a b}; lappend l {{} {}}; set l
+>>> a b {{} {}}
+### man-lappend-107: lappend manual page
+set l {a b}; lappend l {{a}}; set l
+>>> a b {{a}}
+### lappend-bad-list-code: one value appended in a procedure to a variable that is no list: the -errorcode of writing it, as in Tcl
+proc p1 {} { set l "\{a"; list [catch {lappend l b} m o] $m [dict get $o -errorcode] }
+proc p2 {} { set l "\{a"; list [catch {lappend l b c} m o] $m [dict get $o -errorcode] }
+proc p3 {} { set l "\{a"; set n l; list [catch {lappend $n b} m o] $m [dict get $o -errorcode] }
+set l "\{a"
+list [p1] [p2] [p3] [catch {lappend l b} m o] $m [dict get $o -errorcode]
+>>> {1 {unmatched open brace in list} {TCL WRITE VARNAME}} {1 {unmatched open brace in list} {TCL VALUE LIST BRACE}} {1 {unmatched open brace in list} {TCL WRITE VARNAME}} 1 {unmatched open brace in list} {TCL VALUE LIST BRACE}

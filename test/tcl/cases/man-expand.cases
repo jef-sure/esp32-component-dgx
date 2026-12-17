@@ -1,0 +1,277 @@
+### man-expand-1: expand manual page
+list {*}{a b c}
+>>> a b c
+### man-expand-2: expand manual page
+list {*}{}
+### man-expand-3: expand manual page
+list {*}{a}
+>>> a
+### man-expand-4: expand manual page
+list {*}{{a b} c}
+>>> {a b} c
+### man-expand-5: expand manual page
+list {*}{a {b c}}
+>>> a {b c}
+### man-expand-6: expand manual page
+list {*}"a b"
+>>> a b
+### man-expand-7: expand manual page
+list {*}a
+>>> a
+### man-expand-8: expand manual page
+list {*}a b
+>>> a b
+### man-expand-9: expand manual page
+list {*}{a b} {*}{c d}
+>>> a b c d
+### man-expand-13: expand manual page
+list a{*}
+>>> a{*}
+### man-expand-14: expand manual page
+list a {*}
+>>> a *
+### man-expand-15: expand manual page
+list {*} a
+>>> * a
+### man-expand-16: expand manual page
+list {*}
+>>> *
+### man-expand-17: expand manual page
+list {*}{}
+### man-expand-18: expand manual page
+list {*}{} {*}{}
+### man-expand-19: expand manual page
+list {*}{} a {*}{}
+>>> a
+### man-expand-20: expand manual page
+list {*}{*}
+>>> *
+### man-expand-23: expand manual page
+list {*}{{*}a}
+!!! list element in braces followed by "a" instead of space
+### man-expand-24: expand manual page
+list {*}[list a b]
+>>> a b
+### man-expand-25: expand manual page
+list {*}[list a b] {*}[list c d]
+>>> a b c d
+### man-expand-26: expand manual page
+list {*}[list]
+### man-expand-27: expand manual page
+list {*}[list {}]
+>>> {}
+### man-expand-28: expand manual page
+list {*}[list {} {}]
+>>> {} {}
+### man-expand-29: expand manual page
+list {*}[list a b]c
+>>> a bc
+### man-expand-30: expand manual page
+list {*}[list a b]$x
+!!! can't read "x": no such variable
+### man-expand-31: expand manual page
+list {*}$x
+!!! can't read "x": no such variable
+### man-expand-32: expand manual page
+set x {a b}; list {*}$x
+>>> a b
+### man-expand-33: expand manual page
+set x {a b}; list {*}$x$x
+>>> a ba b
+### man-expand-34: expand manual page
+set x {a b}; list {*}"$x"
+>>> a b
+### man-expand-35: expand manual page
+set x {a b}; list {*}"$x c"
+>>> a b c
+### man-expand-38: expand manual page
+set x {a b}; list {*}${x}
+>>> a b
+### man-expand-39: expand manual page
+set x {a b}; list {*}[set x]
+>>> a b
+### man-expand-40: expand manual page
+set x {a b}; list {*}[lrange $x 0 0]
+>>> a
+### man-expand-41: expand manual page
+set x {a b}; list {*}$x {*}$x
+>>> a b a b
+### man-expand-42: expand manual page
+set x {a b}; list {*}$x $x
+>>> a b {a b}
+### man-expand-43: expand manual page
+set x {a b}; list $x {*}$x
+>>> {a b} a b
+### man-expand-44: expand manual page
+set x {a b}; list {*}$x $x {*}$x
+>>> a b {a b} a b
+### man-expand-45: expand manual page
+set x {a b}; llength [list {*}$x $x {*}$x]
+>>> 5
+### man-expand-46: expand manual page
+set x {a b}; list {*}"$x $x"
+>>> a b a b
+### man-expand-47: expand manual page
+set x {a b}; list {*}"a $x"
+>>> a a b
+### man-expand-48: expand manual page
+set x {a b}; lindex [list {*}$x] end
+>>> b
+### man-expand-49: expand manual page
+set x {a b}; concat {*}$x
+>>> a b
+### man-expand-50: expand manual page
+set x {a b}; concat {*}$x c
+>>> a b c
+### man-expand-51: expand manual page
+set x {a b}; concat {*}$x {*}$x
+>>> a b a b
+### man-expand-52: expand manual page
+set x {a b}; join {*}$x
+>>> a
+### man-expand-53: expand manual page
+set x {a b}; join [list {*}$x] ,
+>>> a,b
+### man-expand-54: expand manual page
+set x {a b}; string length {*}$x
+!!! wrong # args: should be "string length string"
+### man-expand-55: expand manual page
+set x {a b}; string equal {*}$x
+>>> 0
+### man-expand-56: expand manual page
+set x {a b}; string equal {*}$x $x
+!!! bad option "a": must be -nocase or -length
+### man-expand-57: expand manual page
+set x {a a}; string equal {*}$x
+>>> 1
+### man-expand-58: expand manual page
+set x {a b}; string compare {*}$x
+>>> -1
+### man-expand-59: expand manual page
+set x {a b}; string first {*}$x
+>>> -1
+### man-expand-60: expand manual page
+set x {a abc}; string first {*}$x
+>>> 0
+### man-expand-61: expand manual page
+set x {b abc}; string first {*}$x
+>>> 1
+### man-expand-62: expand manual page
+set x {a b}; expr {[llength $x] * 2}
+>>> 4
+### man-expand-64: expand manual page
+set x {1 2 3}; expr {[join $x +]}
+>>> 1+2+3
+### man-expand-68: expand manual page
+set x {1 2 3}; incr {*}{x 5}
+!!! expected integer but got "1 2 3"
+### man-expand-69: expand manual page
+set x 1; incr {*}{x 5}
+>>> 6
+### man-expand-70: expand manual page
+set x 1; incr {*}{x}
+>>> 2
+### man-expand-71: expand manual page
+set x 1; incr {*}{x} 5
+>>> 6
+### man-expand-72: expand manual page
+set x 1; set {*}{x 5}
+>>> 5
+### man-expand-73: expand manual page
+set {*}{x 5}; set x
+>>> 5
+### man-expand-74: expand manual page
+set {*}{x}
+!!! can't read "x": no such variable
+### man-expand-75: expand manual page
+set x 5; set {*}{x}
+>>> 5
+### man-expand-76: expand manual page
+set x 5; set {*}x
+>>> 5
+### man-expand-77: expand manual page
+set x 5; set {*}$x
+!!! can't read "5": no such variable
+### man-expand-78: expand manual page
+set {*}{x y z}
+!!! wrong # args: should be "set varName ?newValue?"
+### man-expand-79: expand manual page
+append {*}{x a b}; set x
+>>> ab
+### man-expand-80: expand manual page
+lappend {*}{x a b}; set x
+>>> a b
+### man-expand-81: expand manual page
+unset -nocomplain {*}{x y}
+### man-expand-82: expand manual page
+proc p {args} {llength $args}; p {*}{}
+>>> 0
+### man-expand-83: expand manual page
+proc p {args} {llength $args}; p {*}{a b}
+>>> 2
+### man-expand-84: expand manual page
+proc p {args} {llength $args}; p {*}{a b} {*}{c}
+>>> 3
+### man-expand-85: expand manual page
+proc p {args} {llength $args}; p {*}{a b} c
+>>> 3
+### man-expand-86: expand manual page
+proc p {args} {llength $args}; p {*}{{a b}}
+>>> 1
+### man-expand-87: expand manual page
+proc p {args} {llength $args}; p {*}{{a b} c}
+>>> 2
+### man-expand-88: expand manual page
+proc p {a b} {list $a $b}; p {*}{1 2}
+>>> 1 2
+### man-expand-89: expand manual page
+proc p {a b} {list $a $b}; p {*}{1} 2
+>>> 1 2
+### man-expand-90: expand manual page
+proc p {a b} {list $a $b}; p 1 {*}{2}
+>>> 1 2
+### man-expand-91: expand manual page
+proc p {a b} {list $a $b}; p {*}{1 2 3}
+!!! wrong # args: should be "p a b"
+### man-expand-92: expand manual page
+proc p {a b} {list $a $b}; p {*}{1}
+!!! wrong # args: should be "p a b"
+### man-expand-93: expand manual page
+proc p {a {b 2}} {list $a $b}; p {*}{1}
+>>> 1 2
+### man-expand-94: expand manual page
+proc p {a {b 2}} {list $a $b}; p {*}{1 3}
+>>> 1 3
+### man-expand-95: expand manual page
+proc p {a {b 2}} {list $a $b}; p {*}{}
+!!! wrong # args: should be "p a ?b?"
+### man-expand-107: expand manual page
+string length {*}{abc}
+>>> 3
+### man-expand-108: expand manual page
+string length {*}{}
+!!! wrong # args: should be "string length string"
+### man-expand-109: expand manual page
+string length {*}{a b}
+!!! wrong # args: should be "string length string"
+### man-expand-110: expand manual page
+string length {*}{{a b}}
+>>> 3
+### man-expand-111: expand manual page
+lindex {*}{{a b c} 1}
+>>> b
+### man-expand-112: expand manual page
+lindex {{a b c}} {*}{0 1}
+>>> b
+### man-expand-113: expand manual page
+lindex {{a b c}} {*}{0} 1
+>>> b
+### man-expand-114: expand manual page
+lindex {*}{{{a b c}} 0 1}
+>>> b
+### man-expand-115: expand manual page
+llength {*}{{a b c}}
+>>> 3
+### man-expand-116: expand manual page
+llength {*}{a b c}
+!!! wrong # args: should be "llength list"

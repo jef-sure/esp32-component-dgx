@@ -1,0 +1,161 @@
+### man-throw-1: the type and the message
+catch {throw {A B} message} m o
+list $m [dict get $o -errorcode]
+>>> message {A B}
+### man-throw-2: the result of catch is 1
+catch {throw X y}
+>>> 1
+### man-throw-3: the message is the result of catch
+catch {throw X "hello world"} m
+set m
+>>> hello world
+### man-throw-4: the type of one word
+catch {throw ONE msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> ONE
+### man-throw-5: the type of three words
+catch {throw {A B C} msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> A B C
+### man-throw-6: the type as a list with a quoted element
+catch {throw {A {B C}} msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> A {B C}
+### man-throw-7: the type is normalised as a list
+catch {throw "A   B" msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> A   B
+### man-throw-8: the -code of the options
+catch {throw X y} m o
+dict get $o -code
+>>> 1
+### man-throw-9: the -level of the options
+catch {throw X y} m o
+dict get $o -level
+>>> 0
+### man-throw-10: the empty message
+catch {throw X {}} m o
+if {$m eq "out of memory"} {set m} else {list [string length $m] [dict get $o -errorcode]}
+>>> 0 X
+### man-throw-11: a multi-line message
+catch {throw X "line1\nline2"} m
+set m
+>>> line1
+>>> line2
+### man-throw-12: an empty type is an error
+catch {throw {} msg} m o
+list $m [dict get $o -errorcode]
+>>> {type must be non-empty list} {TCL OPERATION THROW BADEXCEPTION}
+### man-throw-13: a type that is not a list
+catch {throw "\{" msg} m o
+list $m [dict get $o -errorcode]
+>>> {unmatched open brace in list} {TCL VALUE LIST BRACE}
+### man-throw-14: a type of a single space
+catch {throw " " msg} m
+set m
+>>> type must be non-empty list
+### man-throw-15 [dgx]: no words
+throw
+!!c 1: wrong # args: should be "throw type message"
+### man-throw-16 [dgx]: one word
+throw A
+!!c 1: wrong # args: should be "throw type message"
+### man-throw-17 [dgx]: three words
+throw A B C
+!!c 1: wrong # args: should be "throw type message"
+### man-throw-18: manual example, a procedure that throws
+proc check {x} {
+    if {$x < 0} {throw {MY NEGATIVE} "negative: $x"}
+    return $x
+}
+catch {check -3} m o
+list $m [dict get $o -errorcode]
+>>> {negative: -3} {MY NEGATIVE}
+### man-throw-19: manual example, caught by try with trap
+proc check {x} {
+    if {$x < 0} {throw {MY NEGATIVE} "negative: $x"}
+    return $x
+}
+try {check -3} trap {MY NEGATIVE} {m} {set m}
+>>> negative: -3
+### man-throw-20: trap on the first word only
+try {throw {MY NEGATIVE} msg} trap MY {m} {set m}
+>>> msg
+### man-throw-21: trap with a different first word does not take it
+catch {try {throw {MY NEGATIVE} msg} trap OTHER {m} {set m}} m
+set m
+>>> msg
+### man-throw-22: on error takes a throw
+try {throw X msg} on error {m o} {list $m [dict get $o -errorcode]}
+>>> msg X
+### man-throw-23: throw in a procedure, the errorinfo
+proc p {} {throw {A B} oops}
+catch p m o
+dict get $o -errorinfo
+>>> oops
+>>>     while executing
+>>> "throw {A B} oops"
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p"
+### man-throw-24: throw at the top level, the errorinfo
+catch {throw {A B} oops} m o
+dict get $o -errorinfo
+>>> oops
+>>>     while executing
+>>> "throw {A B} oops"
+### man-throw-25: throw ends the procedure
+proc p {} {throw X stop; return no}
+catch p m
+set m
+>>> stop
+### man-throw-26: throw in a loop leaves the loop
+set r {}
+catch {foreach x {1 2 3} {lappend r $x; if {$x == 2} {throw X stop}}} m
+if {$m eq "out of memory"} {set m} else {set r}
+>>> 1 2
+### man-throw-27: errorcode in a nested catch rethrown by throw
+catch {catch {throw A first} m1 o1; throw B "second after $m1"} m o
+list $m [dict get $o -errorcode]
+>>> {second after first} B
+### man-throw-28: throw with a variable type and message
+set t {V W}
+set msg "var message"
+catch {throw $t $msg} m o
+list $m [dict get $o -errorcode]
+>>> {var message} {V W}
+### man-throw-29: throw with a command in the message
+catch {throw X [string toupper abc]} m
+set m
+>>> ABC
+### man-throw-30: the uncaught throw message
+throw {A B} "uncaught one"
+!!! uncaught one
+### man-throw-31: the uncaught throw with an empty message
+throw X {}
+!!!
+### man-throw-32: throw with the type being a number
+catch {throw 42 msg} m o
+if {$m eq "out of memory"} {set m} else {dict get $o -errorcode}
+>>> 42
+### man-throw-33: throw in finally replaces
+catch {try {format ok} finally {throw F fin}} m o
+list $m [dict get $o -errorcode]
+>>> fin F
+### man-throw-34: throw result after error command
+catch {error "plain"} m o
+dict get $o -errorcode
+>>> NONE
+### man-throw-35: error with the code is the same as throw
+catch {error msg {} {A B}} m o
+catch {throw {A B} msg} m2 o2
+if {$m eq "out of memory"} {set m} elseif {$m2 eq "out of memory"} {set m2} else {expr {$m eq $m2 && [dict get $o -errorcode] eq [dict get $o2 -errorcode]}}
+>>> 1
+### man-throw-36: throw in a handler of try
+catch {try {error x} on error {} {throw H handler}} m o
+list $m [dict get $o -errorcode]
+>>> handler H
+### man-throw-37: the -errorline
+catch {throw X y} m o
+dict get $o -errorline
+>>> 1

@@ -1,0 +1,346 @@
+### man-syntax-1: syntax manual page
+set x [set y 5]; list $x $y
+>>> 5 5
+### man-syntax-2: syntax manual page
+set x [set y [set z 5]]; list $x $y $z
+>>> 5 5 5
+### man-syntax-3: syntax manual page
+set x [expr {[expr {1+1}] + 1}]; set x
+>>> 3
+### man-syntax-4: syntax manual page
+set x [list [list a b] [list c d]]; set x
+>>> {a b} {c d}
+### man-syntax-5: syntax manual page
+set x [list [list a b] [list c d]]; llength $x
+>>> 2
+### man-syntax-6: syntax manual page
+set x "[list a b] [list c d]"; llength $x
+>>> 4
+### man-syntax-7: syntax manual page
+set x "[list a b][list c d]"; set x
+>>> a bc d
+### man-syntax-8: syntax manual page
+set x [list]; set x
+### man-syntax-9: syntax manual page
+set x [list ]; set x
+### man-syntax-10: syntax manual page
+set x [ list a ]; set x
+>>> a
+### man-syntax-12: syntax manual page
+list a
+>>> a
+### man-syntax-14: syntax manual page
+set x [list a; list b]; set x
+>>> b
+### man-syntax-15: syntax manual page
+set x [list a;list b]; set x
+>>> b
+### man-syntax-16: syntax manual page
+set x [list a ; list b]; set x
+>>> b
+### man-syntax-17: syntax manual page
+set x [set y 1; set z 2]; list $x $y $z
+>>> 2 1 2
+### man-syntax-18: syntax manual page
+set x [;]; set x
+### man-syntax-19: syntax manual page
+set x [ ]; set x
+### man-syntax-20: syntax manual page
+set x []; set x
+### man-syntax-21: syntax manual page
+set x [set y 1;]; set x
+>>> 1
+### man-syntax-22: syntax manual page
+set x [;set y 1]; set x
+>>> 1
+### man-syntax-24: syntax manual page
+set y 1]; set x
+!!! can't read "x": no such variable
+### man-syntax-27: syntax manual page
+set x {[list a b]}; set x
+>>> [list a b]
+### man-syntax-28: syntax manual page
+set x "{[list a b]}"; set x
+>>> {a b}
+### man-syntax-29: syntax manual page
+set x {{[list a b]}}; set x
+>>> {[list a b]}
+### man-syntax-30: syntax manual page
+set x "a [list b c] d"; llength $x
+>>> 4
+### man-syntax-31: syntax manual page
+set x "a[list b c]d"; set x
+>>> ab cd
+### man-syntax-32: syntax manual page
+set x a[list b c]d; set x
+>>> ab cd
+### man-syntax-33: syntax manual page
+set x a[list b c]d; llength $x
+>>> 2
+### man-syntax-34: syntax manual page
+set x [list b c]d; set x
+>>> b cd
+### man-syntax-35: syntax manual page
+set x [list b c]d; llength $x
+>>> 2
+### man-syntax-36: syntax manual page
+set x d[list b c]; set x
+>>> db c
+### man-syntax-37: syntax manual page
+set x [list b c][list d e]; set x
+>>> b cd e
+### man-syntax-38: syntax manual page
+set x [list b c][list d e]; llength $x
+>>> 3
+### man-syntax-39: syntax manual page
+set x [list b c]$y
+!!! can't read "y": no such variable
+### man-syntax-40: syntax manual page
+set y 1; set x [list b c]$y; set x
+>>> b c1
+### man-syntax-41: syntax manual page
+set y 1; set x $y[list b c]; set x
+>>> 1b c
+### man-syntax-42: syntax manual page
+set y 1; set x $y$y; set x
+>>> 11
+### man-syntax-43: syntax manual page
+set y 1; set x $y$y$y; set x
+>>> 111
+### man-syntax-44: syntax manual page
+set y 1; set x $y.$y; set x
+>>> 1.1
+### man-syntax-45: syntax manual page
+set y 1; set x $y\n$y; string length $x
+>>> 3
+### man-syntax-46: syntax manual page
+set y 1; set x "$y\n$y"; string length $x
+>>> 3
+### man-syntax-47: syntax manual page
+set y 1; set x {$y\n$y}; string length $x
+>>> 6
+### man-syntax-48: syntax manual page
+set y 1; set x ${y}0; set x
+>>> 10
+### man-syntax-49: syntax manual page
+set y 1; set x $y0
+!!! can't read "y0": no such variable
+### man-syntax-50: syntax manual page
+set y 1; set x $y(0)
+!!! can't read "y(0)": variable isn't array
+### man-syntax-51: syntax manual page
+set y 1; set x ${y(0)}
+!!! can't read "y(0)": variable isn't array
+### man-syntax-52: syntax manual page
+set y 1; set x "$y(0)"
+!!! can't read "y(0)": variable isn't array
+### man-syntax-53: syntax manual page
+set y 1; set x "${y}(0)"
+>>> 1(0)
+### man-syntax-54: syntax manual page
+set y 1; set x "$y\(0)"
+>>> 1(0)
+### man-syntax-55: syntax manual page
+set y 1; set x $y\(0); set x
+>>> 1(0)
+### man-syntax-57: syntax manual page
+set y 1; set x $y:z
+>>> 1:z
+### man-syntax-58: syntax manual page
+set y 1; set x $y:; set x
+>>> 1:
+### man-syntax-59: syntax manual page
+set y 1; set x "$y:"; set x
+>>> 1:
+### man-syntax-62: syntax manual page
+set y 1; set x $::y; set x
+>>> 1
+### man-syntax-63: syntax manual page
+set y 1; set x "$::y"; set x
+>>> 1
+### man-syntax-64: syntax manual page
+set y 1; set x ${::y}; set x
+>>> 1
+### man-syntax-65: syntax manual page
+set y 1; set x ::$y; set x
+>>> ::1
+### man-syntax-66: syntax manual page
+set y 1; set x $y.; set x
+>>> 1.
+### man-syntax-67: syntax manual page
+set y 1; set x $y,; set x
+>>> 1,
+### man-syntax-68: syntax manual page
+set y 1; set x $y;; set x
+>>> 1
+### man-syntax-69: syntax manual page
+set y 1; set x $y\; ; set x
+>>> 1;
+### man-syntax-70: syntax manual page
+set y 1; set x $y\;; set x
+>>> 1;
+### man-syntax-71: syntax manual page
+set y 1; set x $y\ ; set x
+>>> 1 
+### man-syntax-72: syntax manual page
+set y 1; set x $y\a; scan $x %c%c a b
+>>> 2
+### man-syntax-74: syntax manual page
+set y 1; set x $y\n; string length $x
+>>> 2
+### man-syntax-75: syntax manual page
+set y 1; set x "$y"; set x
+>>> 1
+### man-syntax-76: syntax manual page
+set y 1; set x "$y "; string length $x
+>>> 2
+### man-syntax-77: syntax manual page
+set y 1; set x " $y"; string length $x
+>>> 2
+### man-syntax-78: syntax manual page
+set y 1; set x " $y "; string length $x
+>>> 3
+### man-syntax-79: syntax manual page
+set y 1; set x "$y$y"; set x
+>>> 11
+### man-syntax-80: syntax manual page
+set y 1; set x "$y $y"; set x
+>>> 1 1
+### man-syntax-81: syntax manual page
+set y 1; set x "${y}${y}"; set x
+>>> 11
+### man-syntax-82: syntax manual page
+set y 1; set x "a${y}b"; set x
+>>> a1b
+### man-syntax-83: syntax manual page
+set y 1; set x "a$y b"; set x
+>>> a1 b
+### man-syntax-84: syntax manual page
+set y 1; set x "a $y b"; set x
+>>> a 1 b
+### man-syntax-85: syntax manual page
+set y 1; set x "a${y} b"; set x
+>>> a1 b
+### man-syntax-86: syntax manual page
+set y 1; set x {a${y}b}; set x
+>>> a${y}b
+### man-syntax-87: syntax manual page
+set y 1; set x {a$yb}; set x
+>>> a$yb
+### man-syntax-88: syntax manual page
+set y 1; set x "a$y"; set x
+>>> a1
+### man-syntax-89: syntax manual page
+set y 1; set x "a$"; set x
+>>> a$
+### man-syntax-90: syntax manual page
+set y 1; set x "$"; set x
+>>> $
+### man-syntax-91: syntax manual page
+set y 1; set x "$ "; set x
+>>> $ 
+### man-syntax-92: syntax manual page
+set y 1; set x "$$y"; set x
+>>> $1
+### man-syntax-93: syntax manual page
+set y 1; set x "$$"; set x
+>>> $$
+### man-syntax-94: syntax manual page
+set y 1; set x $$y
+>>> $1
+### man-syntax-95: syntax manual page
+set y 1; set x $$
+>>> $$
+### man-syntax-96: syntax manual page
+set y y; set yy 5; set x $$y; set x
+>>> $y
+### man-syntax-97: syntax manual page
+set y y; set x $$y; set x
+>>> $y
+### man-syntax-98: syntax manual page
+set y yy; set yy 5; set x $y; set x
+>>> yy
+### man-syntax-99: syntax manual page
+set {y y} 5; set x ${y y}; set x
+>>> 5
+### man-syntax-100: syntax manual page
+set {y y} 5; set x "${y y}"; set x
+>>> 5
+### man-syntax-101: syntax manual page
+set {y y} 5; set x [set {y y}]; set x
+>>> 5
+### man-syntax-103: syntax manual page
+set {y y} 5; set x $y\ y
+!!! can't read "y": no such variable
+### man-syntax-104: syntax manual page
+set {y} 5; set x ${y}; set x
+>>> 5
+### man-syntax-105: syntax manual page
+set {y} 5; set x ${y}${y}; set x
+>>> 55
+### man-syntax-106: syntax manual page
+set {y} 5; set x ${y}$y; set x
+>>> 55
+### man-syntax-107: syntax manual page
+set {y} 5; set x $y${y}; set x
+>>> 55
+### man-syntax-108: syntax manual page
+set {y} 5; set x "${y}${y}"; set x
+>>> 55
+### man-syntax-109: syntax manual page
+set é 5; set x ${é}; set x
+>>> 5
+### man-syntax-110: syntax manual page
+set é 5; set x $é; set x
+>>> $é
+### man-syntax-111: syntax manual page
+set é 5; set x "$é"; set x
+>>> $é
+### man-syntax-112: syntax manual page
+set é 5; set x "$éa"
+>>> $éa
+### man-syntax-113: syntax manual page
+set é 5; set x "${é}a"; set x
+>>> 5a
+### man-syntax-114: syntax manual page
+set é 5; set x $é$é; set x
+>>> $é$é
+### man-syntax-115: syntax manual page
+set é 5; set x "é$é"; set x
+>>> é$é
+### man-syntax-116: syntax manual page
+set é 5; set x "$é€"
+>>> $é€
+### man-syntax-117: syntax manual page
+set a1 5; set x $a1; set x
+>>> 5
+### man-syntax-118: syntax manual page
+set a_1 5; set x $a_1; set x
+>>> 5
+### man-syntax-119: syntax manual page
+set A 5; set x $A; set x
+>>> 5
+### man-syntax-120: syntax manual page
+set _ 5; set x $_; set x
+>>> 5
+### man-syntax-121: syntax manual page
+set _a 5; set x $_a; set x
+>>> 5
+### man-syntax-122: syntax manual page
+set __ 5; set x $__; set x
+>>> 5
+### man-syntax-123: syntax manual page
+set 1 5; set x $1; set x
+>>> 5
+### man-syntax-124: syntax manual page
+set 1 5; set x "$1"; set x
+>>> 5
+### man-syntax-125: syntax manual page
+set 12 5; set x $12; set x
+>>> 5
+### man-syntax-126: syntax manual page
+set 1a 5; set x $1a; set x
+>>> 5
+### man-syntax-127: syntax manual page
+set 1a 5; set x $1; set x
+!!! can't read "1": no such variable

@@ -1,0 +1,869 @@
+### man-expr-vars-1: expr-vars manual page
+set x 5; expr {$x}
+>>> 5
+### man-expr-vars-2: expr-vars manual page
+set x 5; expr {$x + 1}
+>>> 6
+### man-expr-vars-3: expr-vars manual page
+set x 5; expr {$x * $x}
+>>> 25
+### man-expr-vars-4: expr-vars manual page
+set x 5; expr {$x / 2}
+>>> 2
+### man-expr-vars-5: expr-vars manual page
+set x 5; expr {$x / 2.0}
+>>> 2.5
+### man-expr-vars-6: expr-vars manual page
+set x 5; expr {$x % 2}
+>>> 1
+### man-expr-vars-7: expr-vars manual page
+set x 5; expr {$x ** 2}
+>>> 25
+### man-expr-vars-8: expr-vars manual page
+set x 5; expr {-$x}
+>>> -5
+### man-expr-vars-9: expr-vars manual page
+set x 5; expr {!$x}
+>>> 0
+### man-expr-vars-10: expr-vars manual page
+set x 5; expr {~$x}
+>>> -6
+### man-expr-vars-11: expr-vars manual page
+set x 5; expr {$x == 5}
+>>> 1
+### man-expr-vars-12: expr-vars manual page
+set x 5; expr {$x == 5.0}
+>>> 1
+### man-expr-vars-13: expr-vars manual page
+set x 5; expr {$x eq 5}
+>>> 1
+### man-expr-vars-14: expr-vars manual page
+set x 5; expr {$x eq "5"}
+>>> 1
+### man-expr-vars-15: expr-vars manual page
+set x 5; expr {$x eq 5.0}
+>>> 0
+### man-expr-vars-16: expr-vars manual page
+set x 5; expr {$x < 10}
+>>> 1
+### man-expr-vars-17: expr-vars manual page
+set x 5; expr {$x > 10}
+>>> 0
+### man-expr-vars-18: expr-vars manual page
+set x 5; expr {$x ? "t" : "f"}
+>>> t
+### man-expr-vars-19: expr-vars manual page
+set x 0; expr {$x ? "t" : "f"}
+>>> f
+### man-expr-vars-20: expr-vars manual page
+set x 5; expr {${x} + 1}
+>>> 6
+### man-expr-vars-21: expr-vars manual page
+set x 5; expr {$x+1}
+>>> 6
+### man-expr-vars-22: expr-vars manual page
+set x 5; expr {$x +1}
+>>> 6
+### man-expr-vars-23: expr-vars manual page
+set x 5; expr {$x+ 1}
+>>> 6
+### man-expr-vars-24: expr-vars manual page
+set x 5; expr {$x-1}
+>>> 4
+### man-expr-vars-25: expr-vars manual page
+set x 5; expr {$x*2}
+>>> 10
+### man-expr-vars-26: expr-vars manual page
+set x 5; expr {$x/2}
+>>> 2
+### man-expr-vars-27: expr-vars manual page
+set x 5; expr {$x%2}
+>>> 1
+### man-expr-vars-28: expr-vars manual page
+set x 5; expr {($x)}
+>>> 5
+### man-expr-vars-29: expr-vars manual page
+set x 5; expr {(($x))}
+>>> 5
+### man-expr-vars-30: expr-vars manual page
+set x 5; expr {($x + 1) * 2}
+>>> 12
+### man-expr-vars-31: expr-vars manual page
+set x 5; expr {$x + 1 * 2}
+>>> 7
+### man-expr-vars-35: expr-vars manual page
+$x
+!!! can't read "x": no such variable
+### man-expr-vars-37: expr-vars manual page
+set x 5; expr { $x }
+>>> 5
+### man-expr-vars-40: expr-vars manual page
+set x 5; expr "\$x + 1"
+>>> 6
+### man-expr-vars-41: expr-vars manual page
+set x 5; expr {"$x"}
+>>> 5
+### man-expr-vars-42: expr-vars manual page
+set x 5; expr {"$x" + 1}
+>>> 6
+### man-expr-vars-43: expr-vars manual page
+set x 5; expr {"a$x"}
+>>> a5
+### man-expr-vars-44: expr-vars manual page
+set x 5; expr {"a${x}b"}
+>>> a5b
+### man-expr-vars-45: expr-vars manual page
+set x 5; expr {"a${x}b" eq "a5b"}
+>>> 1
+### man-expr-vars-46: expr-vars manual page
+set x 5; expr {"$x$x"}
+>>> 55
+### man-expr-vars-47: expr-vars manual page
+set x 5; expr {"$x$x" + 1}
+>>> 56
+### man-expr-vars-48: expr-vars manual page
+set x 5; expr {{$x}}
+>>> $x
+### man-expr-vars-49: expr-vars manual page
+set x 5; expr {{a b}}
+>>> a b
+### man-expr-vars-50: expr-vars manual page
+set x 5; expr {{a b} eq "a b"}
+>>> 1
+### man-expr-vars-51: expr-vars manual page
+set x 5; expr {{$x} eq "\$x"}
+>>> 1
+### man-expr-vars-52: expr-vars manual page
+set x 5; expr {{}}
+### man-expr-vars-53: expr-vars manual page
+set x 5; expr {{} eq ""}
+>>> 1
+### man-expr-vars-54: expr-vars manual page
+set x 5; expr {[set x]}
+>>> 5
+### man-expr-vars-55: expr-vars manual page
+set x 5; expr {[set x] + 1}
+>>> 6
+### man-expr-vars-56: expr-vars manual page
+set x 5; expr {[expr {$x + 1}] * 2}
+>>> 12
+### man-expr-vars-57: expr-vars manual page
+set x 5; expr {[incr x]}
+>>> 6
+### man-expr-vars-58: expr-vars manual page
+set x 5; expr {[incr x] + [incr x]}
+>>> 13
+### man-expr-vars-59: expr-vars manual page
+set x 5; expr {$x + [incr x]}
+>>> 11
+### man-expr-vars-60: expr-vars manual page
+set x 5; expr {[incr x] + $x}
+>>> 12
+### man-expr-vars-61: expr-vars manual page
+set x 5; expr {[incr x] * 0 + $x}
+>>> 6
+### man-expr-vars-62: expr-vars manual page
+set x 5; expr {$x * 0 + [incr x]}
+>>> 6
+### man-expr-vars-63: expr-vars manual page
+set x 5; expr {0 && [incr x]}; set x
+>>> 5
+### man-expr-vars-64: expr-vars manual page
+set x 5; expr {1 || [incr x]}; set x
+>>> 5
+### man-expr-vars-65: expr-vars manual page
+set x 5; expr {1 && [incr x]}; set x
+>>> 6
+### man-expr-vars-66: expr-vars manual page
+set x 5; expr {0 || [incr x]}; set x
+>>> 6
+### man-expr-vars-67: expr-vars manual page
+set x 5; expr {1 ? 2 : [incr x]}; set x
+>>> 5
+### man-expr-vars-68: expr-vars manual page
+set x 5; expr {0 ? [incr x] : 3}; set x
+>>> 5
+### man-expr-vars-69: expr-vars manual page
+set x 5; expr {0 ? [incr x] : [incr x 10]}; set x
+>>> 15
+### man-expr-vars-70: expr-vars manual page
+set x 5; expr {1 ? [incr x] : [incr x 10]}; set x
+>>> 6
+### man-expr-vars-71: expr-vars manual page
+set x 5; expr {$x ? [incr x] : [incr x 10]}; set x
+>>> 6
+### man-expr-vars-72: expr-vars manual page
+set x 0; expr {$x ? [incr x] : [incr x 10]}; set x
+>>> 10
+### man-expr-vars-73: expr-vars manual page
+set x 5.5; expr {$x}
+>>> 5.5
+### man-expr-vars-74: expr-vars manual page
+set x 5.5; expr {$x + 1}
+>>> 6.5
+### man-expr-vars-75: expr-vars manual page
+set x 5.5; expr {int($x)}
+>>> 5
+### man-expr-vars-76: expr-vars manual page
+set x 5.5; expr {round($x)}
+>>> 6
+### man-expr-vars-77: expr-vars manual page
+set x 5.5; expr {floor($x)}
+>>> 5.0
+### man-expr-vars-78: expr-vars manual page
+set x 5.5; expr {ceil($x)}
+>>> 6.0
+### man-expr-vars-79: expr-vars manual page
+set x 5.5; expr {$x * 2}
+>>> 11.0
+### man-expr-vars-80: expr-vars manual page
+set x 5.5; expr {$x == 5.5}
+>>> 1
+### man-expr-vars-81: expr-vars manual page
+set x 5.5; expr {$x eq 5.5}
+>>> 1
+### man-expr-vars-82: expr-vars manual page
+set x 5.5; expr {$x eq "5.5"}
+>>> 1
+### man-expr-vars-83: expr-vars manual page
+set x 5.5; expr {$x < 6}
+>>> 1
+### man-expr-vars-84: expr-vars manual page
+set x 5.5; expr {$x > 5}
+>>> 1
+### man-expr-vars-85: expr-vars manual page
+set x 5.5; expr {-$x}
+>>> -5.5
+### man-expr-vars-86: expr-vars manual page
+set x 5.5; expr {!$x}
+>>> 0
+### man-expr-vars-87: expr-vars manual page
+set x 5.5; expr {~$x}
+!!! can't use floating-point value as operand of "~"
+### man-expr-vars-88: expr-vars manual page
+set x 5.5; expr {$x % 2}
+!!! can't use floating-point value as operand of "%"
+### man-expr-vars-89: expr-vars manual page
+set x 5.5; expr {$x ** 2}
+>>> 30.25
+### man-expr-vars-90: expr-vars manual page
+set x 5.5; expr {$x / 2}
+>>> 2.75
+### man-expr-vars-91: expr-vars manual page
+set x 5.50; expr {$x}
+>>> 5.5
+### man-expr-vars-92: expr-vars manual page
+set x 5.50; expr {$x + 0}
+>>> 5.5
+### man-expr-vars-93: expr-vars manual page
+set x 5.50; expr {$x eq "5.50"}
+>>> 1
+### man-expr-vars-94: expr-vars manual page
+set x 5.50; expr {$x == 5.5}
+>>> 1
+### man-expr-vars-95: expr-vars manual page
+set x 0x10; expr {$x}
+>>> 16
+### man-expr-vars-96: expr-vars manual page
+set x 0x10; expr {$x + 0}
+>>> 16
+### man-expr-vars-97: expr-vars manual page
+set x 0x10; expr {$x + 1}
+>>> 17
+### man-expr-vars-98: expr-vars manual page
+set x 0x10; expr {$x == 16}
+>>> 1
+### man-expr-vars-99: expr-vars manual page
+set x 0x10; expr {$x eq 16}
+>>> 0
+### man-expr-vars-100: expr-vars manual page
+set x 0x10; expr {$x eq "0x10"}
+>>> 1
+### man-expr-vars-101: expr-vars manual page
+set x 0b101; expr {$x + 0}
+>>> 5
+### man-expr-vars-102: expr-vars manual page
+set x 0o17; expr {$x + 0}
+>>> 15
+### man-expr-vars-103: expr-vars manual page
+set x 007; expr {$x + 0}
+>>> 7
+### man-expr-vars-105: expr-vars manual page
+set x 1e3; expr {$x}
+>>> 1000.0
+### man-expr-vars-106: expr-vars manual page
+set x 1e3; expr {$x + 0}
+>>> 1000.0
+### man-expr-vars-107: expr-vars manual page
+set x 1e3; expr {$x + 1}
+>>> 1001.0
+### man-expr-vars-108: expr-vars manual page
+set x 1e3; expr {$x == 1000}
+>>> 1
+### man-expr-vars-109: expr-vars manual page
+set x 1e3; expr {$x eq 1000}
+>>> 0
+### man-expr-vars-110: expr-vars manual page
+set x " 5 "; expr {$x + 1}
+>>> 6
+### man-expr-vars-111: expr-vars manual page
+set x " 5 "; expr {$x == 5}
+>>> 1
+### man-expr-vars-112: expr-vars manual page
+set x " 5 "; expr {$x eq 5}
+>>> 0
+### man-expr-vars-113: expr-vars manual page
+set x " 5 "; expr {$x}
+>>> 5
+### man-expr-vars-114: expr-vars manual page
+set x " 5"; expr {$x + 1}
+>>> 6
+### man-expr-vars-115: expr-vars manual page
+set x "5 "; expr {$x + 1}
+>>> 6
+### man-expr-vars-116: expr-vars manual page
+set x "\n5\n"; expr {$x + 1}
+>>> 6
+### man-expr-vars-117: expr-vars manual page
+set x "\t5\t"; expr {$x + 1}
+>>> 6
+### man-expr-vars-118: expr-vars manual page
+set x "5 5"; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-119: expr-vars manual page
+set x "5a"; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-120: expr-vars manual page
+set x "a5"; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-121: expr-vars manual page
+set x ""; expr {$x + 1}
+!!! can't use empty string as operand of "+"
+### man-expr-vars-122: expr-vars manual page
+set x ""; expr {$x == 0}
+>>> 0
+### man-expr-vars-123: expr-vars manual page
+set x ""; expr {$x eq ""}
+>>> 1
+### man-expr-vars-124: expr-vars manual page
+set x ""; expr {$x == ""}
+>>> 1
+### man-expr-vars-125 [dgx]: expr-vars manual page
+set x ""; expr {$x < 1}
+!!! can't use empty string as operand of "<"
+### man-expr-vars-126 [dgx]: expr-vars manual page
+set x ""; expr {$x lt "a"}
+>>> 1
+### man-expr-vars-127: expr-vars manual page
+set x ""; expr {$x ? 1 : 2}
+!!! expected boolean value but got ""
+### man-expr-vars-128: expr-vars manual page
+set x ""; expr {!$x}
+!!! can't use empty string as operand of "!"
+### man-expr-vars-129: expr-vars manual page
+set x ""; expr {$x && 1}
+!!! expected boolean value but got ""
+### man-expr-vars-130: expr-vars manual page
+set x ""; expr {$x || 1}
+!!! expected boolean value but got ""
+### man-expr-vars-131: expr-vars manual page
+set x abc; expr {$x}
+>>> abc
+### man-expr-vars-132: expr-vars manual page
+set x abc; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-133: expr-vars manual page
+set x abc; expr {$x == "abc"}
+>>> 1
+### man-expr-vars-134: expr-vars manual page
+set x abc; expr {$x eq "abc"}
+>>> 1
+### man-expr-vars-136 [dgx]: expr-vars manual page
+set x abc; expr {$x lt "abd"}
+>>> 1
+### man-expr-vars-137 [dgx]: expr-vars manual page
+set x abc; expr {$x gt "abd"}
+>>> 0
+### man-expr-vars-138: expr-vars manual page
+set x abc; expr {$x ? 1 : 2}
+!!! expected boolean value but got "abc"
+### man-expr-vars-139: expr-vars manual page
+set x abc; expr {!$x}
+!!! can't use non-numeric string as operand of "!"
+### man-expr-vars-140: expr-vars manual page
+set x abc; expr {$x && 1}
+!!! expected boolean value but got "abc"
+### man-expr-vars-141: expr-vars manual page
+set x abc; expr {$x || 1}
+!!! expected boolean value but got "abc"
+### man-expr-vars-142: expr-vars manual page
+set x abc; expr {$x in {abc def}}
+>>> 1
+### man-expr-vars-143: expr-vars manual page
+set x abc; expr {$x ni {abc def}}
+>>> 0
+### man-expr-vars-144: expr-vars manual page
+set x abc; expr {"$x" in {abc def}}
+>>> 1
+### man-expr-vars-145: expr-vars manual page
+set x abc; expr {[string length $x] > 2}
+>>> 1
+### man-expr-vars-146: expr-vars manual page
+set x abc; expr {[string length $x] == 3}
+>>> 1
+### man-expr-vars-147: expr-vars manual page
+set x abc; expr {[string length $x] * 2}
+>>> 6
+### man-expr-vars-148: expr-vars manual page
+set x abc; expr {[string index $x 0] eq "a"}
+>>> 1
+### man-expr-vars-149: expr-vars manual page
+set x abc; expr {[string index $x 0] == "a"}
+>>> 1
+### man-expr-vars-150: expr-vars manual page
+set x abc; expr {$x eq "ABC"}
+>>> 0
+### man-expr-vars-151: expr-vars manual page
+set x abc; expr {[string toupper $x] eq "ABC"}
+>>> 1
+### man-expr-vars-152: expr-vars manual page
+set x true; expr {$x}
+>>> true
+### man-expr-vars-153: expr-vars manual page
+set x true; expr {!$x}
+>>> 0
+### man-expr-vars-154: expr-vars manual page
+set x true; expr {$x && 1}
+>>> 1
+### man-expr-vars-155: expr-vars manual page
+set x true; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-156: expr-vars manual page
+set x true; expr {$x == 1}
+>>> 0
+### man-expr-vars-157: expr-vars manual page
+set x true; expr {$x eq "true"}
+>>> 1
+### man-expr-vars-158: expr-vars manual page
+set x true; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-159: expr-vars manual page
+set x false; expr {!$x}
+>>> 1
+### man-expr-vars-160: expr-vars manual page
+set x false; expr {$x || 0}
+>>> 0
+### man-expr-vars-161: expr-vars manual page
+set x false; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-162: expr-vars manual page
+set x yes; expr {!$x}
+>>> 0
+### man-expr-vars-163: expr-vars manual page
+set x no; expr {!$x}
+>>> 1
+### man-expr-vars-164: expr-vars manual page
+set x on; expr {!$x}
+>>> 0
+### man-expr-vars-165: expr-vars manual page
+set x off; expr {!$x}
+>>> 1
+### man-expr-vars-166: expr-vars manual page
+set x Yes; expr {!$x}
+>>> 0
+### man-expr-vars-167: expr-vars manual page
+set x YES; expr {!$x}
+>>> 0
+### man-expr-vars-168: expr-vars manual page
+set x TRUE; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-169: expr-vars manual page
+set x TrUe; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-170: expr-vars manual page
+set x t; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-171: expr-vars manual page
+set x f; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-172: expr-vars manual page
+set x y; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-173: expr-vars manual page
+set x n; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-174: expr-vars manual page
+set x 1; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-175: expr-vars manual page
+set x 0; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-176: expr-vars manual page
+set x -1; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-177: expr-vars manual page
+set x 2; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-178: expr-vars manual page
+set x 0.0; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-179: expr-vars manual page
+set x 0.1; expr {$x ? 1 : 2}
+>>> 1
+### man-expr-vars-180: expr-vars manual page
+set x 00; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-181: expr-vars manual page
+set x 0x0; expr {$x ? 1 : 2}
+>>> 2
+### man-expr-vars-182: expr-vars manual page
+set x " "; expr {$x ? 1 : 2}
+!!! expected boolean value but got " "
+### man-expr-vars-183: expr-vars manual page
+set x {}; expr {$x ? 1 : 2}
+!!! expected boolean value but got ""
+### man-expr-vars-184: expr-vars manual page
+set x é; expr {$x eq "é"}
+>>> 1
+### man-expr-vars-185: expr-vars manual page
+set x é; expr {$x == "é"}
+>>> 1
+### man-expr-vars-186 [dgx]: expr-vars manual page
+set x é; expr {$x lt "z"}
+>>> 0
+### man-expr-vars-187 [dgx]: expr-vars manual page
+set x é; expr {$x gt "z"}
+>>> 1
+### man-expr-vars-188: expr-vars manual page
+set x é; expr {[string length $x]}
+>>> 1
+### man-expr-vars-189: expr-vars manual page
+set x é; expr {$x in {é €}}
+>>> 1
+### man-expr-vars-190: expr-vars manual page
+set x é; expr {$x ni {é €}}
+>>> 0
+### man-expr-vars-191: expr-vars manual page
+set x {a b}; expr {$x in {{a b} c}}
+>>> 1
+### man-expr-vars-192: expr-vars manual page
+set x {a b}; expr {"a" in $x}
+>>> 1
+### man-expr-vars-193: expr-vars manual page
+set x {a b}; expr {"c" in $x}
+>>> 0
+### man-expr-vars-194: expr-vars manual page
+set x {a b}; expr {"c" ni $x}
+>>> 1
+### man-expr-vars-195: expr-vars manual page
+set x {a b}; expr {[llength $x] == 2}
+>>> 1
+### man-expr-vars-196: expr-vars manual page
+set x {a b}; expr {[llength $x] * 2}
+>>> 4
+### man-expr-vars-197: expr-vars manual page
+set x {a b}; expr {[lindex $x 0] eq "a"}
+>>> 1
+### man-expr-vars-198: expr-vars manual page
+set x {a b}; expr {$x eq "a b"}
+>>> 1
+### man-expr-vars-199: expr-vars manual page
+set x {a b}; expr {$x ne "a b"}
+>>> 0
+### man-expr-vars-200: expr-vars manual page
+set x {a b}; expr {$x == "a b"}
+>>> 1
+### man-expr-vars-201 [dgx]: expr-vars manual page
+set x {a b}; expr {$x lt "b"}
+>>> 1
+### man-expr-vars-202: expr-vars manual page
+set x {a b}; expr {$x ? 1 : 2}
+!!! expected boolean value but got "a b"
+### man-expr-vars-203: expr-vars manual page
+set x {a b}; expr {$x + 1}
+!!! can't use non-numeric string as operand of "+"
+### man-expr-vars-204: expr-vars manual page
+set x {a b}; expr {$x}
+>>> a b
+### man-expr-vars-205: expr-vars manual page
+set x {a b}; expr {"$x"}
+>>> a b
+### man-expr-vars-206: expr-vars manual page
+set x {a b}; expr {{$x}}
+>>> $x
+### man-expr-vars-207: expr-vars manual page
+set x {a b}; expr {[list $x]}
+>>> {a b}
+### man-expr-vars-208: expr-vars manual page
+set x {a b}; expr {[list $x] eq "{a b}"}
+>>> 1
+### man-expr-vars-209: expr-vars manual page
+set x {a b}; expr {[list $x] eq {{a b}}}
+>>> 1
+### man-expr-vars-210: expr-vars manual page
+set x {a b}; expr {[list $x] == {{a b}}}
+>>> 1
+### man-expr-vars-211: expr-vars manual page
+set x 1; set y 2; expr {$x + $y}
+>>> 3
+### man-expr-vars-212: expr-vars manual page
+set x 1; set y 2; expr {$x - $y}
+>>> -1
+### man-expr-vars-213: expr-vars manual page
+set x 1; set y 2; expr {$x * $y}
+>>> 2
+### man-expr-vars-214: expr-vars manual page
+set x 1; set y 2; expr {$x / $y}
+>>> 0
+### man-expr-vars-215: expr-vars manual page
+set x 1; set y 2; expr {$x / double($y)}
+>>> 0.5
+### man-expr-vars-216: expr-vars manual page
+set x 1; set y 2; expr {$x % $y}
+>>> 1
+### man-expr-vars-217: expr-vars manual page
+set x 1; set y 2; expr {$x ** $y}
+>>> 1
+### man-expr-vars-218: expr-vars manual page
+set x 1; set y 2; expr {$x << $y}
+>>> 4
+### man-expr-vars-219: expr-vars manual page
+set x 1; set y 2; expr {$x >> $y}
+>>> 0
+### man-expr-vars-220: expr-vars manual page
+set x 1; set y 2; expr {$x & $y}
+>>> 0
+### man-expr-vars-221: expr-vars manual page
+set x 1; set y 2; expr {$x | $y}
+>>> 3
+### man-expr-vars-222: expr-vars manual page
+set x 1; set y 2; expr {$x ^ $y}
+>>> 3
+### man-expr-vars-223: expr-vars manual page
+set x 1; set y 2; expr {$x && $y}
+>>> 1
+### man-expr-vars-224: expr-vars manual page
+set x 1; set y 2; expr {$x || $y}
+>>> 1
+### man-expr-vars-225: expr-vars manual page
+set x 1; set y 2; expr {$x == $y}
+>>> 0
+### man-expr-vars-226: expr-vars manual page
+set x 1; set y 2; expr {$x != $y}
+>>> 1
+### man-expr-vars-227: expr-vars manual page
+set x 1; set y 2; expr {$x < $y}
+>>> 1
+### man-expr-vars-228: expr-vars manual page
+set x 1; set y 2; expr {$x <= $y}
+>>> 1
+### man-expr-vars-229: expr-vars manual page
+set x 1; set y 2; expr {$x > $y}
+>>> 0
+### man-expr-vars-230: expr-vars manual page
+set x 1; set y 2; expr {$x >= $y}
+>>> 0
+### man-expr-vars-231: expr-vars manual page
+set x 1; set y 2; expr {$x eq $y}
+>>> 0
+### man-expr-vars-232: expr-vars manual page
+set x 1; set y 2; expr {$x ne $y}
+>>> 1
+### man-expr-vars-233: expr-vars manual page
+set x 1; set y 2; expr {max($x, $y)}
+>>> 2
+### man-expr-vars-234: expr-vars manual page
+set x 1; set y 2; expr {min($x, $y)}
+>>> 1
+### man-expr-vars-235: expr-vars manual page
+set x 1; set y 2; expr {$x < $y ? $x : $y}
+>>> 1
+### man-expr-vars-236: expr-vars manual page
+set x 1; set y 2; expr {$x > $y ? $x : $y}
+>>> 2
+### man-expr-vars-237: expr-vars manual page
+set x 1; set y 2; expr {$x + $y * 2}
+>>> 5
+### man-expr-vars-238: expr-vars manual page
+set x 1; set y 2; expr {($x + $y) * 2}
+>>> 6
+### man-expr-vars-239: expr-vars manual page
+set x 1; set y 2; expr {$x * $y + $x * $y}
+>>> 4
+### man-expr-vars-240: expr-vars manual page
+set x 1; set y 2; expr {$x - $y - $x}
+>>> -2
+### man-expr-vars-241: expr-vars manual page
+set x 1; set y 2; expr {$y / $x / $y}
+>>> 1
+### man-expr-vars-242: expr-vars manual page
+set x 1; set y 2; expr {$y ** $y ** $y}
+>>> 16
+### man-expr-vars-243: expr-vars manual page
+set x 1; set y 2; expr {-$x - -$y}
+>>> 1
+### man-expr-vars-244: expr-vars manual page
+set x 1; set y 2; expr {$x+$y}
+>>> 3
+### man-expr-vars-245: expr-vars manual page
+set x 1; set y 2; expr {$x-$y}
+>>> -1
+### man-expr-vars-246: expr-vars manual page
+set x 1; set y 2; expr {$x*$y}
+>>> 2
+### man-expr-vars-247: expr-vars manual page
+set x 1; set y 2; expr {$x/$y}
+>>> 0
+### man-expr-vars-248: expr-vars manual page
+set x 1; set y 2; expr {$x<$y}
+>>> 1
+### man-expr-vars-249: expr-vars manual page
+set x 1; set y 2; expr {$x>$y}
+>>> 0
+### man-expr-vars-250: expr-vars manual page
+set x 1; set y 2; expr {$x==$y}
+>>> 0
+### man-expr-vars-251: expr-vars manual page
+set x 1; set y 2; expr {$x!=$y}
+>>> 1
+### man-expr-vars-252: expr-vars manual page
+set x 1; set y 2; expr {$x<=$y}
+>>> 1
+### man-expr-vars-253: expr-vars manual page
+set x 1; set y 2; expr {$x>=$y}
+>>> 0
+### man-expr-vars-254: expr-vars manual page
+set x 1; set y 2; expr {$x&&$y}
+>>> 1
+### man-expr-vars-255: expr-vars manual page
+set x 1; set y 2; expr {$x||$y}
+>>> 1
+### man-expr-vars-256: expr-vars manual page
+set x 1; set y 2; expr {$x&$y}
+>>> 0
+### man-expr-vars-257: expr-vars manual page
+set x 1; set y 2; expr {$x|$y}
+>>> 3
+### man-expr-vars-258: expr-vars manual page
+set x 1; set y 2; expr {$x^$y}
+>>> 3
+### man-expr-vars-259: expr-vars manual page
+set x 1; set y 2; expr {$x<<$y}
+>>> 4
+### man-expr-vars-260: expr-vars manual page
+set x 1; set y 2; expr {$x>>$y}
+>>> 0
+### man-expr-vars-261: expr-vars manual page
+set x 1; set y 2; expr {$x**$y}
+>>> 1
+### man-expr-vars-262: expr-vars manual page
+set x 1; set y 2; expr {$x%$y}
+>>> 1
+### man-expr-vars-263: expr-vars manual page
+set x 1; set y 2; expr {$x?$y:3}
+>>> 2
+### man-expr-vars-264: expr-vars manual page
+set x 1; set y 2; expr {!$x||$y}
+>>> 1
+### man-expr-vars-265: expr-vars manual page
+set x 1; set y 2; expr {~$x&$y}
+>>> 2
+### man-expr-vars-266: expr-vars manual page
+set x 1; set y 2; expr {-$x*$y}
+>>> -2
+### man-expr-vars-267: expr-vars manual page
+set x 1; set y 2; expr {-$x+$y}
+>>> 1
+### man-expr-vars-268: expr-vars manual page
+set x 1; set y 2; expr {$x ni {1 2}}
+>>> 0
+### man-expr-vars-269: expr-vars manual page
+set x 1; set y 2; expr {$x in {1 2}}
+>>> 1
+### man-expr-vars-270: expr-vars manual page
+set x 1; set y 2; expr {$y in {1 2}}
+>>> 1
+### man-expr-vars-271: expr-vars manual page
+set x 1; set y 2; expr {3 in {1 2}}
+>>> 0
+### man-expr-vars-272: expr-vars manual page
+set x 1; set y 2; expr {$x in $y}
+>>> 0
+### man-expr-vars-273: expr-vars manual page
+set x 1; set y {1 2}; expr {$x in $y}
+>>> 1
+### man-expr-vars-274: expr-vars manual page
+set x 1; set y {1 2}; expr {$x ni $y}
+>>> 0
+### man-expr-vars-275: expr-vars manual page
+set x 3; set y {1 2}; expr {$x in $y}
+>>> 0
+### man-expr-vars-276: expr-vars manual page
+set x 3; set y {1 2}; expr {$x ni $y}
+>>> 1
+### man-expr-vars-277: expr-vars manual page
+unset -nocomplain x; expr {$x}
+!!! can't read "x": no such variable
+### man-expr-vars-278: expr-vars manual page
+unset -nocomplain x; expr {$x + 1}
+!!! can't read "x": no such variable
+### man-expr-vars-279: expr-vars manual page
+unset -nocomplain x; expr {1 + $x}
+!!! can't read "x": no such variable
+### man-expr-vars-280: expr-vars manual page
+unset -nocomplain x; expr {$x == 1}
+!!! can't read "x": no such variable
+### man-expr-vars-281: expr-vars manual page
+unset -nocomplain x; expr {0 && $x}
+>>> 0
+### man-expr-vars-282: expr-vars manual page
+unset -nocomplain x; expr {1 || $x}
+>>> 1
+### man-expr-vars-283: expr-vars manual page
+unset -nocomplain x; expr {1 && $x}
+!!! can't read "x": no such variable
+### man-expr-vars-284: expr-vars manual page
+unset -nocomplain x; expr {0 || $x}
+!!! can't read "x": no such variable
+### man-expr-vars-285: expr-vars manual page
+unset -nocomplain x; expr {1 ? 2 : $x}
+>>> 2
+### man-expr-vars-286: expr-vars manual page
+unset -nocomplain x; expr {0 ? $x : 3}
+>>> 3
+### man-expr-vars-287: expr-vars manual page
+unset -nocomplain x; expr {0 ? 2 : $x}
+!!! can't read "x": no such variable
+### man-expr-vars-288: expr-vars manual page
+unset -nocomplain x; expr {1 ? $x : 3}
+!!! can't read "x": no such variable
+### man-expr-vars-289: expr-vars manual page
+unset -nocomplain x; expr {abs($x)}
+!!! can't read "x": no such variable
+### man-expr-vars-290: expr-vars manual page
+unset -nocomplain x; expr {[set x]}
+!!! can't read "x": no such variable
+### man-expr-vars-291: expr-vars manual page
+unset -nocomplain x; expr {[info exists x]}
+>>> 0
+### man-expr-vars-292: expr-vars manual page
+unset -nocomplain x; expr {[info exists x] ? $x : "none"}
+>>> none
+### man-expr-vars-293: expr-vars manual page
+unset -nocomplain x; expr {![info exists x]}
+>>> 1
+### man-expr-vars-294: expr-vars manual page
+unset -nocomplain x; expr {[info exists x] && $x > 0}
+>>> 0
+### man-expr-vars-295: expr-vars manual page
+unset -nocomplain x; expr {![info exists x] || $x > 0}
+>>> 1
+### man-expr-vars-296: expr-vars manual page
+unset -nocomplain x; set x 5; expr {[info exists x] && $x > 0}
+>>> 1
+### man-expr-vars-297: expr-vars manual page
+unset -nocomplain x; set x -5; expr {[info exists x] && $x > 0}
+>>> 0
+### man-expr-vars-298: expr-vars manual page
+unset -nocomplain x; set x 5; expr {![info exists x] || $x > 0}
+>>> 1

@@ -1,0 +1,946 @@
+# binary: bytes laid out by a format and read back, the texts of hex, base64 and uuencode, and values of bytes in
+# the commands on strings. A result of bytes is shown by binary encode hex, as its characters may be anything.
+### binary-1: a pads with NULs
+binary encode hex [binary format a5 ab]
+>>> 6162000000
+### binary-2: A pads with spaces
+binary encode hex [binary format A5 ab]
+>>> 6162202020
+### binary-3: a cuts a longer string
+binary encode hex [binary format a2 abcdef]
+>>> 6162
+### binary-4: a without a count is one byte
+binary encode hex [binary format a abc]
+>>> 61
+### binary-5: a* is the whole string
+binary encode hex [binary format a* abc]
+>>> 616263
+### binary-6: A* is the whole string
+binary encode hex [binary format A* abc]
+>>> 616263
+### binary-7: a0 takes its word and writes nothing
+binary encode hex [binary format a0c abc 65]
+>>> 41
+### binary-8: a takes the characters of a text as bytes
+binary encode hex [binary format a* \xe9\xff\x00]
+>>> e9ff00
+### binary-9: b writes bits from the lowest
+binary encode hex [binary format b8 10000001]
+>>> 81
+### binary-10: B writes bits from the highest
+binary encode hex [binary format B8 10000001]
+>>> 81
+### binary-11: b with fewer digits than its count
+binary encode hex [binary format b10 1]
+>>> 0100
+### binary-12: B with more digits than its count
+binary encode hex [binary format B4 11111111]
+>>> f0
+### binary-13: b* takes all digits
+binary encode hex [binary format b* 1111000011]
+>>> 0f03
+### binary-14: B without a count is one bit
+binary encode hex [binary format B 1]
+>>> 80
+### binary-15: h writes nibbles from the lowest
+binary encode hex [binary format h* 1234]
+>>> 2143
+### binary-16: H writes nibbles from the highest
+binary encode hex [binary format H* 1234aBcD]
+>>> 1234abcd
+### binary-17: H with an odd count
+binary encode hex [binary format H3 abc]
+>>> abc0
+### binary-18: h with an odd count
+binary encode hex [binary format h3 abc]
+>>> ba0c
+### binary-19: H past its digits writes zeros
+binary encode hex [binary format H6 ab]
+>>> ab0000
+### binary-20: a non-binary digit
+binary format B* 1z
+!!! expected binary string but got "1z" instead
+### binary-21: a non-hex digit
+binary format H* abcz
+!!! expected hexadecimal string but got "abcz" instead
+### binary-22: h reads only its count of digits
+binary encode hex [binary format h 1g]
+>>> 01
+### binary-23: a digit past the count is not read
+binary encode hex [binary format b2 11z]
+>>> 03
+### binary-24: digits over bytes X went back to
+binary encode hex [binary format a3X3b8 xyz 1]
+>>> 01797a
+### binary-25: c of integers
+binary encode hex [binary format c3 {1 -1 255}]
+>>> 01ffff
+### binary-26: c of one integer
+binary encode hex [binary format c 65]
+>>> 41
+### binary-27: c keeps the low byte
+binary encode hex [binary format c 300]
+>>> 2c
+### binary-28: c* of a list
+binary encode hex [binary format c* {1 2 3 4}]
+>>> 01020304
+### binary-29: c of more elements than its count
+binary encode hex [binary format c2 {1 2 3}]
+>>> 0102
+### binary-30: s little-endian
+binary encode hex [binary format s 258]
+>>> 0201
+### binary-31: S big-endian
+binary encode hex [binary format S -2]
+>>> fffe
+### binary-32: t is native, little-endian on every chip
+binary encode hex [binary format t 258]
+>>> 0201
+### binary-33: i little-endian
+binary encode hex [binary format i 0x12345678]
+>>> 78563412
+### binary-34: I big-endian
+binary encode hex [binary format I 0x12345678]
+>>> 12345678
+### binary-35: n is native
+binary encode hex [binary format n 258]
+>>> 02010000
+### binary-36: i of a negative integer
+binary encode hex [binary format i -2]
+>>> feffffff
+### binary-37: I of 32 bits without a sign
+binary encode hex [binary format I 0xffffffff]
+>>> ffffffff
+### binary-38: I of 2^32 - 1 in decimal
+binary encode hex [binary format I 4294967295]
+>>> ffffffff
+### binary-39: w of a negative integer
+binary encode hex [binary format w -2]
+>>> feffffffffffffff
+### binary-40: W big-endian
+binary encode hex [binary format W 0x12345678]
+>>> 0000000012345678
+### binary-41: m is native
+binary encode hex [binary format m 258]
+>>> 0201000000000000
+### binary-42: w of 32 bits without a sign is positive
+binary encode hex [binary format w 0xffffffff]
+>>> ffffffff00000000
+### binary-43: W* of a list
+binary encode hex [binary format W* {1 -1}]
+>>> 0000000000000001ffffffffffffffff
+### binary-44: f native
+binary encode hex [binary format f 1.5]
+>>> 0000c03f
+### binary-45: r little-endian
+binary encode hex [binary format r 1.5]
+>>> 0000c03f
+### binary-46: R big-endian
+binary encode hex [binary format R -2.25]
+>>> c0100000
+### binary-47: f of an integer
+binary encode hex [binary format f 3]
+>>> 00004040
+### binary-48: f keeps an infinity within the floats
+binary encode hex [binary format f Inf]
+>>> ffff7f7f
+### binary-49: f keeps a large value within the floats
+binary encode hex [binary format f -1e39]
+>>> ffff7fff
+### binary-50: f of NaN
+binary encode hex [binary format R NaN]
+>>> 7fc00000
+### binary-51: d native
+binary encode hex [binary format d 1.5]
+>>> 000000000000f83f
+### binary-52: q little-endian
+binary encode hex [binary format q -2]
+>>> 00000000000000c0
+### binary-53: Q big-endian
+binary encode hex [binary format Q 0.25]
+>>> 3fd0000000000000
+### binary-54: Q* of a list
+binary encode hex [binary format Q* {1 2}]
+>>> 3ff00000000000004000000000000000
+### binary-55: d of an infinity
+binary encode hex [binary format Q -Inf]
+>>> fff0000000000000
+### binary-56: i with leading and trailing spaces
+binary encode hex [binary format i " 7 "]
+>>> 07000000
+### binary-57: an integer that is no integer
+binary format c abc
+!!! expected integer but got "abc"
+### binary-58: a float for an integer
+binary format i 1.5
+!!! expected integer but got "1.5"
+### binary-59: a list for one integer
+binary format i {1 2}
+!!! expected integer but got "1 2"
+### binary-60: an empty string for an integer
+binary format s {}
+!!! expected integer but got ""
+### binary-61: a float that is no float
+binary format f abc
+!!! expected floating-point number but got "abc"
+### binary-62: an element that is no integer
+binary format c2 {1 x}
+!!! expected integer but got "x"
+### binary-63: a list that is no list
+binary format c2 "\{"
+!!! unmatched open brace in list
+### binary-64: fewer elements than the count
+binary format c3 {1 2}
+!!! number of elements in list does not match count
+### binary-65: a count past INT_MAX is INT_MAX
+binary format c99999999999 1
+!!! number of elements in list does not match count
+### binary-66: x writes NULs
+binary encode hex [binary format a1x2a1 a b]
+>>> 61000062
+### binary-67: x without a count is one
+binary encode hex [binary format x]
+>>> 00
+### binary-68: x* is an error
+binary format x*
+!!! cannot use "*" in format string with "x"
+### binary-69: X goes back
+binary encode hex [binary format a3Xa1 abc z]
+>>> 61627a
+### binary-70: X past the start stops there
+binary encode hex [binary format a3X9a1 abc z]
+>>> 7a6263
+### binary-71: X* goes to the start
+binary encode hex [binary format a3X*a1 abc z]
+>>> 7a6263
+### binary-72: @ goes to a place
+binary encode hex [binary format a5@2c abcde 3]
+>>> 6162036465
+### binary-73: @ past the end fills with NULs
+binary encode hex [binary format @3a x]
+>>> 00000078
+### binary-74: @* goes to the end
+binary encode hex [binary format a4@1a@*a xxxx y z]
+>>> 787978787a
+### binary-75: @ without a count is an error
+binary format @
+!!! missing count for "@" field specifier
+### binary-76: @ with a sign is without a count
+binary format @-1
+!!! missing count for "@" field specifier
+### binary-77: spaces between fields
+binary encode hex [binary format "c  c c" 1 2 3]
+>>> 010203
+### binary-78: a tab is no field
+binary format "c\tc" 1 2
+!!! bad field specifier "	"
+### binary-79: a field it does not know
+binary format z
+!!! bad field specifier "z"
+### binary-80: a field of a character above ASCII
+binary format \u0100 x
+!!! bad field specifier "Ā"
+### binary-81: u after a field of format is read and does nothing
+binary encode hex [binary format cu 200]
+>>> c8
+### binary-82: too few arguments
+binary format c
+!!! not enough arguments for all format specifiers
+### binary-83: too few arguments for a string
+binary format a5a5 x
+!!! not enough arguments for all format specifiers
+### binary-84: arguments left over are not read
+binary encode hex [binary format c 1 2 3]
+>>> 01
+### binary-85: an empty format is the empty string
+binary format {}
+### binary-86: no bytes is the empty string
+string length [binary format a0]
+!!! not enough arguments for all format specifiers
+### binary-87: an error in a later field writes nothing
+catch {binary format a3c x y} m; set m
+>>> expected integer but got "y"
+### binary-88: wrong # args
+binary format
+!!! wrong # args: should be "binary format formatString ?arg ...?"
+### binary-89: c reads signed bytes
+binary scan [binary format H* 80ff7f] c3 x; set x
+>>> -128 -1 127
+### binary-90: cu reads bytes without a sign
+binary scan [binary format H* 80ff7f] cu3 x; set x
+>>> 128 255 127
+### binary-91: c* reads all bytes
+binary scan [binary format H* 0102] cu* x; set x
+>>> 1 2
+### binary-92: c without a count is one integer
+binary scan [binary format H* ff] c x; set x
+>>> -1
+### binary-93: s and S
+binary scan [binary format H* 0102fffe] sS x y; list $x $y
+>>> 513 -2
+### binary-94: su and Su
+binary scan [binary format H* 0102fffe] suSu x y; list $x $y
+>>> 513 65534
+### binary-95: t is native
+binary scan [binary format H* 0102] t x; set x
+>>> 513
+### binary-96: i and I
+binary scan [binary format H* 7856341212345678] iI x y; list $x $y
+>>> 305419896 305419896
+### binary-97: n is native
+binary scan [binary format H* feffffff] n x; set x
+>>> -2
+### binary-98: i of a negative integer
+binary scan [binary format i -5] i x; set x
+>>> -5
+### binary-99: iu of an integer of 31 bits
+binary scan [binary format i 0x7fffffff] iu x; set x
+>>> 2147483647
+### binary-100: w of an integer of 32 bits
+binary scan [binary format w -5] w x; set x
+>>> -5
+### binary-101: W and m
+binary scan [binary format Wm 7 -8] Wm x y; list $x $y
+>>> 7 -8
+### binary-102: wu of a small integer
+binary scan [binary format w 9] wu x; set x
+>>> 9
+### binary-103: f of a float
+binary scan [binary format f 1.5] f x; set x
+>>> 1.5
+### binary-104: r and R
+binary scan [binary format rR -2.25 0.5] rR x y; list $x $y
+>>> -2.25 0.5
+### binary-105: d, q and Q of a double
+binary scan [binary format dqQ 1.5 -2 0.25] dqQ x y z; list $x $y $z
+>>> 1.5 -2.0 0.25
+### binary-106: f* of a list
+binary scan [binary format f* {1 2 3}] f* x; set x
+>>> 1.0 2.0 3.0
+### binary-107: a reads bytes
+binary scan abcdef a3 x; set x
+>>> abc
+### binary-108: a* reads the rest
+binary scan abcdef x2a* x; set x
+>>> cdef
+### binary-109: A trims NULs and spaces at its end
+binary scan "ab  \0\0" A* x; set x
+>>> ab
+### binary-110: a keeps them
+binary encode hex [binary scan "ab  \0\0" a* x; set x]
+>>> 616220200000
+### binary-111: b reads bits from the lowest
+binary scan [binary format H* 0102] b* x; set x
+>>> 1000000001000000
+### binary-112: B reads bits from the highest
+binary scan [binary format H* 0102] B* x; set x
+>>> 0000000100000010
+### binary-113: b with a count
+binary scan [binary format H* 0102] b5 x; set x
+>>> 10000
+### binary-114: h and H
+binary scan [binary format H* 0102] h*X2H3 x y; list $x $y
+>>> 1020 010
+### binary-115: u after a field of bytes is read and does nothing
+binary scan abc au x; set x
+>>> a
+### binary-116: a field past the data stops the scan
+binary scan abc a4 x
+>>> 0
+### binary-117: the variables before it are set
+binary scan abc a2a2 x y; list [info exists x] [info exists y]
+>>> 1 0
+### binary-118: a number past the data stops it
+binary scan abcdef i x
+>>> 1
+### binary-119: a counted number past the data stops it
+binary scan abcdef s4 x
+>>> 0
+### binary-120: s* reads whole numbers
+binary scan abcdef s* x; set x
+>>> 25185 25699 26213
+### binary-121: c0 gives the empty list
+binary scan abcdef c0 x; list [info exists x] $x
+>>> 1 {}
+### binary-122: x skips
+binary scan abcdef x2a2 x; set x
+>>> cd
+### binary-123: x past the end goes to the end
+binary scan abcdef x9a* x; list [info exists x] $x
+>>> 1 {}
+### binary-124: X goes back
+binary scan abcdef a2Xa* x y; list $x $y
+>>> ab bcdef
+### binary-125: X* goes to the start
+binary scan abcdef a2X*a* x y; list $x $y
+>>> ab abcdef
+### binary-126: X past the start stops there
+binary scan abcdef a2X9a* x y; list $x $y
+>>> ab abcdef
+### binary-127: @ goes to a place
+binary scan abcdef @4a* x; set x
+>>> ef
+### binary-128: @* goes to the end
+binary scan abcdef @*a* x; list [info exists x] $x
+>>> 1 {}
+### binary-129: @ past the end goes to the end
+binary scan abcdef @9a* x; list [info exists x] $x
+>>> 1 {}
+### binary-130: @ without a count
+binary scan abc @
+!!! missing count for "@" field specifier
+### binary-131: a field it does not know
+binary scan abc z x
+!!! bad field specifier "z"
+### binary-132: too few variables
+binary scan abc cc x
+!!! not enough arguments for all format specifiers
+### binary-133: too few variables for bytes
+binary scan abc a
+!!! not enough arguments for all format specifiers
+### binary-134: variables left over are not set
+binary scan abc c x y
+>>> 1
+### binary-135: no fields
+binary scan abc {}
+>>> 0
+### binary-136: wrong # args
+binary scan abc
+!!! wrong # args: should be "binary scan value formatString ?varName ...?"
+### binary-137: scan reads the characters of a text as bytes
+binary scan \xe9\xff cu* x; set x
+>>> 233 255
+### binary-138: scan of a number
+binary scan 12 a* x; set x
+>>> 12
+### binary-139: scan of a list
+binary scan [list a b] a* x; set x
+>>> a b
+### binary-140: a round trip of every kind
+set f {c s S t i I n w W m f r R d q Q}
+set d [binary format [join $f {}] 1 2 3 4 5 6 7 8 9 10 1.5 2.5 3.5 4.5 5.5 6.5]
+list [string length $d] [binary scan $d [join $f {}] a b c d e f g h i j k l m o p q] $a $b $c $d $e $f $g $h $i $j $k $l $m $o $p $q
+>>> 79 16 1 2 3 4 5 6 7 8 9 10 1.5 2.5 3.5 4.5 5.5 6.5
+### binary-141: encode hex
+binary encode hex [binary format H* 00ff7f]
+>>> 00ff7f
+### binary-142: encode hex of a text
+binary encode hex abc
+>>> 616263
+### binary-143: encode hex of nothing
+binary encode hex {}
+### binary-144: encode hex takes no options
+binary encode hex -maxlen 1 x
+!!! wrong # args: should be "binary encode hex data"
+### binary-145: decode hex
+binary encode hex [binary decode hex 00FF7f]
+>>> 00ff7f
+### binary-146: decode hex of an odd count drops the last digit
+binary encode hex [binary decode hex abc]
+>>> ab
+### binary-147: decode hex skips white space
+binary encode hex [binary decode hex " 4 1 "]
+>>> 41
+### binary-148: decode hex -strict of white space
+binary decode hex -strict "41 42"
+!!! invalid hexadecimal digit " " at position 2
+### binary-149: decode hex of a character that is no digit
+binary decode hex zz
+!!! invalid hexadecimal digit "z" at position 0
+### binary-150: decode hex names the character of a text
+binary decode hex 41\u00e9
+!!! invalid hexadecimal digit "é" at position 2
+### binary-151: decode hex names the byte of bytes
+binary decode hex [binary format a* 41\xe9]
+!!! invalid hexadecimal digit "é" at position 2
+### binary-152: decode hex with an option it does not know
+binary decode hex -str 41
+!!! bad option "-str": must be -strict
+### binary-153: decode hex with an option as data
+binary decode hex -strict
+!!! invalid hexadecimal digit "-" at position 0
+### binary-154: decode hex with too many words
+binary decode hex -strict -strict 41
+!!! wrong # args: should be "binary decode hex ?options? data"
+### binary-155: encode base64
+binary encode base64 abcdefgh
+>>> YWJjZGVmZ2g=
+### binary-156: encode base64 of one byte
+binary encode base64 A
+>>> QQ==
+### binary-157: encode base64 of bytes
+binary encode base64 [binary format H* ff00ee]
+>>> /wDu
+### binary-158: encode base64 -maxlen
+binary encode base64 -maxlen 4 abcdefgh
+>>> YWJj
+>>> ZGVm
+>>> Z2g=
+### binary-159: encode base64 -maxlen of a line not full
+binary encode base64 -maxlen 5 abcdef
+>>> YWJjZ
+>>> GVm
+### binary-160: encode base64 -wrapchar
+binary encode base64 -maxlen 3 -wrapchar :: abcdefgh
+>>> YWJ::jZG::VmZ::2g=
+### binary-161: encode base64 -wrapchar empty does not wrap
+binary encode base64 -maxlen 4 -wrapchar {} abcdefgh
+>>> YWJjZGVmZ2g=
+### binary-162: encode base64 -maxlen of the whole
+binary encode base64 -maxlen 4 abc
+>>> YWJj
+### binary-163: encode base64 options twice, the last kept
+binary encode base64 -maxlen 1 -maxlen 2 x
+>>> eA
+>>> ==
+### binary-164: encode base64 of an option alone is its data
+binary encode base64 -maxlen
+>>> LW1heGxlbg==
+### binary-165: encode base64 with a negative -maxlen
+binary encode base64 -maxlen -1 x
+!!! line length out of range
+### binary-166: encode base64 with a -maxlen that is no integer
+binary encode base64 -maxlen abc x
+!!! expected integer but got "abc"
+### binary-167: encode base64 with an option written in part
+binary encode base64 -m 1 x
+!!! bad option "-m": must be -maxlen or -wrapchar
+### binary-168: encode base64 checks the options in order
+binary encode base64 -maxlen -1 -bad 1 x
+!!! line length out of range
+### binary-169: encode base64 wrong # args
+binary encode base64
+!!! wrong # args: should be "binary encode base64 ?-maxlen len? ?-wrapchar char? data"
+### binary-170: decode base64
+binary decode base64 YWJjZGVmZ2g=
+>>> abcdefgh
+### binary-171: decode base64 skips white space
+binary decode base64 "QUJD RA=="
+>>> ABCD
+### binary-172: decode base64 without its =
+binary decode base64 QUJDRA
+>>> ABCD
+### binary-173: decode base64 of one = too few
+binary decode base64 QUJDRA=
+>>> ABCD
+### binary-174: decode base64 of a lone character
+binary decode base64 QUJDR
+>>> ABC
+### binary-175: decode base64 -strict of a lone character
+binary decode base64 -strict QUJDR
+!!! invalid base64 character "R" at position 4
+### binary-176: decode base64 -strict of white space
+binary decode base64 -strict "Q Q=="
+!!! invalid base64 character " " at position 1
+### binary-177: decode base64 -strict of = first
+binary decode base64 -strict =QUJD
+!!! invalid base64 character "=" at position 0
+### binary-178: decode base64 of = first
+binary encode hex [binary decode base64 =QUJD]
+>>> 010509
+### binary-179: decode base64 -strict of = second
+binary decode base64 -strict Q=JD
+!!! invalid base64 character "=" at position 1
+### binary-180: decode base64 past =
+binary decode base64 QQ==QQ==
+>>> A
+### binary-181: decode base64 -strict past =
+binary decode base64 -strict QQ==QQ==
+!!! invalid base64 character "=" at position 3
+### binary-182: decode base64 -strict of a bad character
+binary decode base64 -strict QQ=x
+!!! invalid base64 character "x" at position 3
+### binary-183: decode base64 skips a character of a text
+binary decode base64 \u00e9QUJD
+>>> ABC
+### binary-184: decode base64 -strict names a character of a text
+binary decode base64 -strict \u00e9
+!!! invalid base64 character "é" at position 0
+### binary-185: decode base64 of nothing
+binary decode base64 {}
+### binary-186: a round trip through base64
+set b [binary format H* 00ff10e9c3]
+string equal [binary decode base64 [binary encode base64 $b]] $b
+>>> 1
+### binary-187: encode uuencode
+binary encode uuencode abc
+>>> #86)C
+>>>
+### binary-188: encode uuencode -maxlen
+binary encode uuencode -maxlen 9 abcdefghijklmnop
+>>> &86)C9&5F
+>>> &9VAI:FML
+>>> $;6YO<`
+>>>
+### binary-189: encode uuencode -maxlen too short
+binary encode uuencode -maxlen 4 x
+!!! line length out of range
+### binary-190: encode uuencode -maxlen too long
+binary encode uuencode -maxlen 86 x
+!!! line length out of range
+### binary-191: encode uuencode -wrapchar CR LF
+binary encode hex [binary encode uuencode -wrapchar \r\n ab]
+>>> 223836280d0a
+### binary-192: encode uuencode -wrapchar empty
+binary encode uuencode -wrapchar {} ab
+>>> "86(
+### binary-193: encode uuencode -wrapchar after a newline is not looked at
+binary encode hex [binary encode uuencode -wrapchar \nx ab]
+>>> 223836280a78
+### binary-194: encode uuencode -wrapchar of a letter
+binary encode uuencode -wrapchar x y
+!!! invalid wrapchar; will defeat decoding
+### binary-195: decode uuencode
+binary decode uuencode "#86)C\n#86)C"
+>>> abcabc
+### binary-196: decode uuencode of a short line
+binary encode hex [binary decode uuencode -strict "#86)C\n#86)"]
+>>> 616263616260
+### binary-197: decode uuencode -strict of a short line
+binary decode uuencode -strict "#86)C \n"
+!!! short uuencode data
+### binary-198: decode uuencode -strict of a bad character
+binary decode uuencode -strict "#86)a"
+!!! invalid uuencode character "a" at position 4
+### binary-199: a round trip through uuencode
+set b [binary format H* 00ff10e9c3414243]
+string equal [binary decode uuencode [binary encode uuencode $b]] $b
+>>> 1
+### binary-200: encode of a coding it does not know
+binary encode bogus x
+!!! unknown subcommand "bogus": must be base64, hex, or uuencode
+### binary-201: encode takes no part of a name
+binary encode h x
+!!! unknown subcommand "h": must be base64, hex, or uuencode
+### binary-202: decode of a coding it does not know
+binary decode bogus x
+!!! unknown subcommand "bogus": must be base64, hex, or uuencode
+### binary-203: encode without a coding
+binary encode
+!!! wrong # args: should be "binary encode subcommand ?arg ...?"
+### binary-204: decode without a coding
+binary decode
+!!! wrong # args: should be "binary decode subcommand ?arg ...?"
+### binary-205: a part of a subcommand
+binary encode hex [binary f c 65]
+>>> 41
+### binary-206: a subcommand it does not know
+binary bogus
+!!! unknown or ambiguous subcommand "bogus": must be decode, encode, format, or scan
+### binary-207: the empty subcommand
+binary {}
+!!! unknown or ambiguous subcommand "": must be decode, encode, format, or scan
+### binary-208: a number as the bytes of a
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary encode hex [binary format a*a* $n $f]
+>>> 3132332e30
+### binary-209: a number as binary digits
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary encode hex [binary format B* [expr {101}]]
+>>> a0
+### binary-210: a number as hex digits
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary encode hex [binary format H* $n]
+>>> 12
+### binary-211: a number scanned
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary scan $n a* x; set x
+>>> 12
+### binary-212: a number as a format
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary encode hex [binary format $n]
+!!! bad field specifier "1"
+### binary-213: a number decoded from hex
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+binary encode hex [binary decode hex $n]
+>>> 12
+### binary-214: a number decoded from base64
+binary encode hex [binary decode base64 [expr {12345678}]]
+>>> d76df8e7aefc
+### binary-215: a number decoded from uuencode
+binary encode hex [binary decode uuencode [expr {12345678}]]
+>>> 493515597620
+### binary-216: a number as the end of a line of base64
+binary encode base64 -maxlen 2 -wrapchar [expr {7}] abcd
+>>> YW7Jj7ZA7==
+### binary-217: a number encoded
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+list [binary encode hex $n] [binary encode base64 $f]
+>>> 3132 My4w
+### binary-218: numbers compared as strings
+set n [expr {6 * 2}]
+set f [expr {1.5 * 2}]
+list [string compare $n 9] [string equal $f 3.0] [string compare [binary format a2 12] $n]
+>>> -1 1 0
+### binary-219: a list as bytes
+binary encode hex [binary format a* [list a {b c}]]
+>>> 61207b6220637d
+### binary-220: a list of numbers built for a field
+set l {}
+foreach i {1 2 3} {lappend l [expr {$i * 100}]}
+binary encode hex [binary format S* $l]
+>>> 006400c8012c
+### binary-221: string length counts bytes
+set b [binary format H* 41ff00c3e9]
+string length $b
+>>> 5
+### binary-222: string index of bytes
+set b [binary format H* 41ff00c3e9]
+string index $b 1
+>>> ÿ
+### binary-223: string index past the end
+set b [binary format H* 41ff00c3e9]
+string index $b 9
+### binary-224: string index end
+set b [binary format H* 41ff00c3e9]
+binary encode hex [string index $b end]
+>>> e9
+### binary-225: string range of bytes
+set b [binary format H* 41ff00c3e9]
+binary encode hex [string range $b 1 2]
+>>> ff00
+### binary-226: string range of all of them
+set b [binary format H* 41ff00c3e9]
+string equal [string range $b 0 end] $b
+>>> 1
+### binary-227: string range of none
+set b [binary format H* 41ff00c3e9]
+string range $b 3 1
+### binary-228: string equal of bytes
+set b [binary format H* 41ff00c3e9]
+string equal $b $b
+>>> 1
+### binary-229: string equal of bytes and a text
+set b [binary format H* 41ff00c3e9]
+string equal $b "A\xff\x00\xc3\xe9"
+>>> 1
+### binary-230: string equal of a text and bytes
+set b [binary format H* 41ff00c3e9]
+string equal "A\xff\x00\xc3\xe9" $b
+>>> 1
+### binary-231: string equal -nocase of bytes
+set b [binary format H* 41ff00c3e9]
+string equal -nocase $b "a\xff\x00\xe3\xc9"
+>>> 1
+### binary-232: string equal -length of bytes
+set b [binary format H* 41ff00c3e9]
+string equal -length 3 $b [binary format H* 41ff01]
+>>> 0
+### binary-233: string compare of bytes
+set b [binary format H* 41ff00c3e9]
+string compare $b "A\xff"
+>>> 1
+### binary-234: string compare -length of bytes
+set b [binary format H* 41ff00c3e9]
+string compare -length 2 $b "A\xff"
+>>> 0
+### binary-235: string compare orders the bytes
+string compare [binary format H* 7f] [binary format H* 80]
+>>> -1
+### binary-236: eq of bytes and a text
+set b [binary format H* 41ff00c3e9]
+expr {$b eq "A\xff\x00\xc3\xe9"}
+>>> 1
+### binary-237: puts of bytes
+puts [binary format H* 41ff42e9]
+---
+AÿBé
+### binary-238: puts of bytes longer than a piece
+puts -nonewline [binary format H* [string repeat 41ff 50]]
+puts {}
+---
+AÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿAÿ
+### binary-239: append of bytes to bytes
+set b [binary format H* 41ff00c3e9]
+set x $b
+append x $b [binary format a2 xy]
+binary encode hex $x
+>>> 41ff00c3e941ff00c3e97879
+### binary-240: append of bytes to the empty string
+set b [binary format H* 41ff00c3e9]
+set x {}
+append x $b {} $b
+string length $x
+>>> 10
+### binary-241: append of bytes to no variable
+set b [binary format H* 41ff00c3e9]
+unset -nocomplain y
+append y $b
+binary encode hex $y
+>>> 41ff00c3e9
+### binary-242: append of a text to bytes
+set b [binary format H* 41ff00c3e9]
+set x $b
+append x \u00e9z
+list [string length $x] [string index $x 5]
+>>> 7 é
+### binary-243: append of bytes to a text
+set b [binary format H* 41ff00c3e9]
+set x ab
+append x $b
+string length $x
+>>> 7
+### binary-244: append in a loop
+set x {}
+for {set i 0} {$i < 300} {incr i} {append x [binary format c $i]}
+list [string length $x] [binary encode hex [string range $x 254 258]]
+>>> 300 feff000102
+### binary-245: bytes in a list
+set b [binary format H* 41ff00c3e9]
+set l [list $b abc]
+list [llength $l] [string equal [lindex $l 0] $b]
+>>> 2 1
+### binary-246: the text of a list of bytes
+list [binary format a3 {a b}] [binary format H* e9]
+>>> {a b} é
+### binary-247: bytes as a key of a dictionary
+set b [binary format H* 41ff00c3e9]
+dict get [dict create $b 1 x 2] "A\xff\x00\xc3\xe9"
+>>> 1
+### binary-248: bytes of digits are a number
+expr {[binary format a* 42] + 1}
+>>> 43
+### binary-249: bytes with spaces around digits are a number
+expr {[binary format a* " 42 "] + 1}
+>>> 43
+### binary-250: bytes of a word are a boolean
+if {[binary format a* yes]} {set r 1} else {set r 0}
+>>> 1
+### binary-251: bytes past 0x7f are no number
+expr {[binary format H* ff] + 1}
+!!! can't use non-numeric string as operand of "+"
+### binary-252: bytes past 0x7f are no boolean
+if {[binary format H* ff]} {set r 1}
+!!! expected boolean value but got "ÿ"
+### binary-253: string toupper of bytes
+string toupper [binary format H* 61e9]
+>>> AÉ
+### binary-254: format %s of bytes
+format <%s> [binary format H* 41e9]
+>>> <Aé>
+### binary-255: string first in bytes
+string first \xe9 [binary format H* 41e9]
+>>> 1
+### binary-256: split of bytes
+split [binary format a* a,b] ,
+>>> a b
+### binary-257 [dgx]: a character above U+00FF is no byte, which Tcl 8.6 cuts to its low byte
+binary format a* x\u0100
+!!! expected byte sequence but character 1 was 'Ā' (U+000100)
+### binary-258 [dgx]: the -errorcode of a character above U+00FF
+catch {binary format a \u20ac} m o
+list $m [dict get $o -errorcode]
+>>> {expected byte sequence but character 0 was '€' (U+0020AC)} {TCL VALUE BYTES}
+### binary-259 [dgx]: scan of a character above U+00FF
+binary scan ab\U0001F600 c x
+!!! expected byte sequence but character 2 was '😀' (U+01F600)
+### binary-260 [dgx]: encode of a character above U+00FF
+binary encode base64 \u0100
+!!! expected byte sequence but character 0 was 'Ā' (U+000100)
+### binary-261 [dgx]: an integer past 32 bits is an overflow, where Tcl keeps its low bits
+binary format i 4294967296
+!!! integer overflow
+### binary-262 [dgx]: an integer past 64 bits is an overflow, where Tcl tells it is too large
+binary format w 99999999999999999999999
+!!! integer overflow
+### binary-263 [dgx]: iu past 2^31 - 1 is an overflow, where Tcl gives 4294967295
+binary scan [binary format i -1] iu x
+!!! integer overflow
+### binary-264 [dgx]: W past 2^31 - 1 is an overflow
+binary scan [binary format H* 0000000080000000] W x
+!!! integer overflow
+### binary-265: W of -2^31 is an integer
+binary scan [binary format H* ffffffff80000000] W x; set x
+>>> -2147483648
+### binary-266 [dgx]: wu past 2^31 - 1 is an overflow
+binary scan [binary format H* ffffffffffffffff] wu x
+!!! integer overflow
+### binary-267 [dgx]: an overflow stops the scan, with the variables before it set
+list [catch {binary scan [binary format H* 01ffffffff] cIu x y} m] $m [info exists x] [info exists y]
+>>> 1 {integer overflow} 1 0
+### binary-268 [dgx]: f gives a float, as written
+binary scan [binary format f 0.1] f x; set x
+>>> 0.1
+### binary-269 [dgx]: d holds a float
+binary encode hex [binary format d 0.1]
+>>> 000000a09999b93f
+### binary-270 [dgx]: d gives a float
+binary scan [binary format H* 9a9999999999b93f] d x; set x
+>>> 0.1
+### binary-271 [dgx]: d past the floats is infinite
+binary scan [binary format H* 7e37e43c8800759c] Q x; set x
+>>> Inf
+### binary-272 [dgx]: a word of bytes takes bytes
+bytes hex [binary format H* 00ff41]
+>>> 3 00ff41
+### binary-273 [dgx]: a word of bytes takes a text, each character a byte
+bytes hex A\xe9\x00
+>>> 3 41e900
+### binary-274 [dgx]: a word of bytes takes a number
+bytes hex [expr {6 * 7}]
+>>> 2 3432
+### binary-275 [dgx]: a word of bytes takes a list
+bytes hex [list a {b c}]
+>>> 7 61207b6220637d
+### binary-276 [dgx]: a word of bytes takes the empty string
+bytes hex {}
+>>> 0 {}
+### binary-277 [dgx]: a word of bytes of a character above U+00FF
+set t x\u0100
+bytes hex $t
+!!! expected byte sequence but character 1 was 'Ā' (U+000100)
+### binary-278 [dgx]: a literal of bytes of a character above U+00FF does not build
+bytes hex ab\u20ac
+!!c 1: expected byte sequence but character 2 was '€' (U+0020AC)
+### binary-279 [dgx]: bytes are read where they lie
+set b [binary format H* 00ff]
+bytes same $b $b
+>>> 1
+### binary-280 [dgx]: a text of ASCII is read where it lies
+set t [string repeat ab 3]
+bytes same $t $t
+>>> 1
+### binary-281 [dgx]: bytes are made of a text past ASCII
+set t [string repeat \xe9 3]
+bytes same $t $t
+>>> 0
+### binary-282 [dgx]: bytes are made of a number
+set n 12
+bytes same $n $n
+>>> 0
+### binary-283 [dgx]: bytes given back
+binary encode hex [bytes xor [binary format H* 00ff10] 255]
+>>> ff00ef
+### binary-284 [dgx]: bytes given back are bytes
+set b [bytes xor abc 32]
+list $b [string length $b]
+>>> ABC 3
+### binary-285 [dgx]: no bytes given back are the empty string
+string length [bytes xor {}]
+>>> 0
+### binary-286 [dgx]: bytes as elements
+lmap p [bytes cut [binary format H* 0102030405] 2] {binary encode hex $p}
+>>> 0102 0304 05
+### binary-287 [dgx]: a value read as bytes
+bytes read [binary format H* e9]
+>>> 1 e9
+### binary-288 [dgx]: a value of a character above U+00FF read as bytes
+bytes read [string cat a \u0100]
+!!! expected byte sequence but character 1 was 'Ā' (U+000100)
+### binary-289 [dgx]: the -errorcode of a value read as bytes
+catch {bytes read [string cat a \u0100]} m o
+list $m [dict get $o -errorcode]
+>>> {expected byte sequence but character 1 was 'Ā' (U+000100)} {TCL VALUE BYTES}
+### binary-290 [dgx]: an option of bytes left out
+bytes pad ab
+>>> ab=
+### binary-291 [dgx]: an option of bytes given
+binary encode hex [bytes pad ab -fill [binary format H* ff00]]
+>>> 6162ff00

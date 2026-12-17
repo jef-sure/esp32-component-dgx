@@ -1,0 +1,285 @@
+### man-lrange-1: lrange manual page
+lrange {a b c d} 1 2
+>>> b c
+### man-lrange-2: lrange manual page
+lrange {a b c d} 0 0
+>>> a
+### man-lrange-3: lrange manual page
+lrange {a b c d} 0 end
+>>> a b c d
+### man-lrange-4: lrange manual page
+lrange {a b c d} 1 end
+>>> b c d
+### man-lrange-5: lrange manual page
+lrange {a b c d} 1 end-1
+>>> b c
+### man-lrange-6: lrange manual page
+lrange {a b c d} end end
+>>> d
+### man-lrange-7: lrange manual page
+lrange {a b c d} end-1 end
+>>> c d
+### man-lrange-8: lrange manual page
+lrange {a b c d} -1 1
+>>> a b
+### man-lrange-9: lrange manual page
+lrange {a b c d} -5 -1
+### man-lrange-10: lrange manual page
+lrange {a b c d} 2 1
+### man-lrange-11: lrange manual page
+lrange {a b c d} 2 2
+>>> c
+### man-lrange-12: lrange manual page
+lrange {a b c d} 3 10
+>>> d
+### man-lrange-13: lrange manual page
+lrange {a b c d} 4 10
+### man-lrange-14: lrange manual page
+lrange {a b c d} 10 20
+### man-lrange-15: lrange manual page
+lrange {a b c d} 0 -1
+### man-lrange-16: lrange manual page
+lrange {a b c d} 0 end-10
+### man-lrange-17: lrange manual page
+lrange {a b c d} end-10 end
+>>> a b c d
+### man-lrange-18: lrange manual page
+lrange {a b c d} end+1 end
+### man-lrange-19: lrange manual page
+lrange {a b c d} 1+1 end-1
+>>> c
+### man-lrange-20: lrange manual page
+lrange {a b c d} 1 1+1
+>>> b c
+### man-lrange-21: lrange manual page
+lrange {a b c d} x 1
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-22: lrange manual page
+lrange {a b c d} 1 x
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-25: lrange manual page
+lrange {} 0 0
+### man-lrange-26: lrange manual page
+lrange {} 0 end
+### man-lrange-27: lrange manual page
+lrange {} end end
+### man-lrange-28: lrange manual page
+lrange {} 1 2
+### man-lrange-29: lrange manual page
+lrange {a} 0 0
+>>> a
+### man-lrange-30: lrange manual page
+lrange {a} 0 end
+>>> a
+### man-lrange-31: lrange manual page
+lrange {a} 1 end
+### man-lrange-32: lrange manual page
+lrange {a} end end
+>>> a
+### man-lrange-33: lrange manual page
+lrange {a {b c} d} 1 1
+>>> {b c}
+### man-lrange-34: lrange manual page
+lrange {a {b c} d} 1 2
+>>> {b c} d
+### man-lrange-35: lrange manual page
+lrange {a {b c} d} 0 1
+>>> a {b c}
+### man-lrange-36: lrange manual page
+lrange {a "b c" d} 1 1
+>>> {b c}
+### man-lrange-37: lrange manual page
+lrange {a  b   c} 0 1
+>>> a b
+### man-lrange-38: lrange manual page
+lrange {a  b   c} 1 2
+>>> b c
+### man-lrange-39: lrange manual page
+lrange {  a  b   c  } 0 end
+>>> a b c
+### man-lrange-40: lrange manual page
+lrange {  a  b   c  } 1 1
+>>> b
+### man-lrange-41: lrange manual page
+lrange {a\ b c} 0 0
+>>> {a b}
+### man-lrange-42: lrange manual page
+lrange {a\ b c} 0 1
+>>> {a b} c
+### man-lrange-43: lrange manual page
+lrange {a\ b c} 1 1
+>>> c
+### man-lrange-44: lrange manual page
+lrange "a\nb c" 0 1
+>>> a b
+### man-lrange-45: lrange manual page
+lrange "a\nb c" 0 0
+>>> a
+### man-lrange-46: lrange manual page
+lrange {a {} c} 1 1
+>>> {}
+### man-lrange-47: lrange manual page
+lrange {a {} c} 0 1
+>>> a {}
+### man-lrange-48: lrange manual page
+lrange {a {} c} 1 2
+>>> {} c
+### man-lrange-49: lrange manual page
+lrange {a {} {}} 1 2
+>>> {} {}
+### man-lrange-50: lrange manual page
+lrange {a {} {}} 1 end
+>>> {} {}
+### man-lrange-51: lrange manual page
+lrange {{a b} {c d} e} 0 1
+>>> {a b} {c d}
+### man-lrange-52: lrange manual page
+lrange {{a b} {c d} e} 0 0
+>>> {a b}
+### man-lrange-53: lrange manual page
+lrange {{a b} {c d} e} 2 2
+>>> e
+### man-lrange-54: lrange manual page
+lrange {{a b} {c d} e} 1 1
+>>> {c d}
+### man-lrange-55: lrange manual page
+lrange {é € x y} 1 2
+>>> € x
+### man-lrange-56: lrange manual page
+lrange [list a b c] 1 1
+>>> b
+### man-lrange-57: lrange manual page
+lrange [list {a b} c] 0 0
+>>> {a b}
+### man-lrange-58: lrange manual page
+lrange [list {a b} c] 0 1
+>>> {a b} c
+### man-lrange-59: lrange manual page
+lrange [list a b c] 0 end-1
+>>> a b
+### man-lrange-60: lrange manual page
+lrange [list] 0 0
+### man-lrange-61: lrange manual page
+lrange [list] 0 end
+### man-lrange-62: lrange manual page
+lrange [list a] 0 end
+>>> a
+### man-lrange-63: lrange manual page
+lrange 12345 0 0
+>>> 12345
+### man-lrange-64: lrange manual page
+lrange 12 0 1
+>>> 12
+### man-lrange-65: lrange manual page
+lrange a 0 0
+>>> a
+### man-lrange-66: lrange manual page
+lrange a 1 1
+### man-lrange-67: lrange manual page
+lrange {a b c} 0x1 2
+>>> b c
+### man-lrange-68: lrange manual page
+lrange {a b c} 0b1 2
+>>> b c
+### man-lrange-69: lrange manual page
+lrange {a b c} 1.0 2
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-71: lrange manual page
+lrange {a b c} 00 2
+>>> a b c
+### man-lrange-72: lrange manual page
+lrange {a b c} 01 2
+>>> b c
+### man-lrange-73: lrange manual page
+lrange {a b c} +1 2
+>>> b c
+### man-lrange-74: lrange manual page
+lrange {a b c} -0 2
+>>> a b c
+### man-lrange-75: lrange manual page
+lrange {a b c} {} 2
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-76: lrange manual page
+lrange {a b c} 1 {}
+!!! bad index "": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-77: lrange manual page
+lrange {a b c} { 1} 2
+>>> b c
+### man-lrange-78: lrange manual page
+lrange {a b c} {1 } 2
+>>> b c
+### man-lrange-79: lrange manual page
+lrange {a b c} 1 { 2}
+>>> b c
+### man-lrange-80: lrange manual page
+lrange {a b c} {1 2} 2
+!!! bad index "1 2": must be integer?[+-]integer? or end?[+-]integer?
+### man-lrange-81: lrange manual page
+lrange {a b c} end-0 end
+>>> c
+### man-lrange-82: lrange manual page
+lrange {a b c} end 0
+### man-lrange-83: lrange manual page
+lrange {a b c} end end-1
+### man-lrange-84: lrange manual page
+lrange {a b c} end-1 end-1
+>>> b
+### man-lrange-85: lrange manual page
+lrange {a b c} end-2 end-1
+>>> a b
+### man-lrange-86: lrange manual page
+lrange {a b c} end-3 end-1
+>>> a b
+### man-lrange-87: lrange manual page
+lrange {a b c} end-4 end-1
+>>> a b
+### man-lrange-88: lrange manual page
+lrange {a b c} 0 end+0
+>>> a b c
+### man-lrange-89: lrange manual page
+lrange {a b c} 0 end+1
+>>> a b c
+### man-lrange-90: lrange manual page
+lrange {a b c} 0 end-3
+### man-lrange-91: lrange manual page
+lrange {a b c} 0 end-2
+>>> a
+### man-lrange-92: lrange manual page
+lrange {a b c} 0 end-1
+>>> a b
+### man-lrange-93: lrange manual page
+lrange {a b c} 1 end-1
+>>> b
+### man-lrange-94: lrange manual page
+lrange {a b c} 2 end-1
+### man-lrange-95: lrange manual page
+lrange {a b c} 2 end-2
+### man-lrange-96: lrange manual page
+lrange {a b c} 1 end-2
+### man-lrange-97: lrange manual page
+lrange {a b c} 0 3
+>>> a b c
+### man-lrange-98: lrange manual page
+lrange {a b c} 0 2
+>>> a b c
+### man-lrange-99: lrange manual page
+lrange {a b c} 0 1
+>>> a b
+### man-lrange-100: lrange manual page
+lrange {a b c} 0 0
+>>> a
+### man-lrange-101: lrange manual page
+lrange {a b c} 0 -1
+### man-lrange-102: lrange manual page
+lrange {a b c} 0 -2
+### man-lrange-103: lrange manual page
+lrange {a b c} -2 0
+>>> a
+### man-lrange-104: lrange manual page
+lrange {a b c} -2 -1
+### man-lrange-105: lrange manual page
+lrange {a b c} -2 2
+>>> a b c
+### man-lrange-106: lrange manual page
+lrange {a b c} -2 3
+>>> a b c

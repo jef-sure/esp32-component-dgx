@@ -1,0 +1,4 @@
+prefix ow_
+struct ow gen_actor_t {image int32}
+owner gen_actor_t
+field image

@@ -1,0 +1,7 @@
+guard 0 0
+prince 1 0
+enum consts/guard.tcl mood calm 0
+enum consts/guard.tcl mood wary 3
+enum consts/guard.tcl mood alert 4
+enum consts/prince.tcl mood run 0
+enum consts/prince.tcl mood jump 1

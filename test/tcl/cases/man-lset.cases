@@ -1,0 +1,439 @@
+### man-lset-1: lset manual page
+set l {a b c}; lset l 1 X; set l
+>>> a X c
+### man-lset-2: lset manual page
+set l {a b c}; lset l 0 X
+>>> X b c
+### man-lset-3: lset manual page
+set l {a b c}; lset l end X
+>>> a b X
+### man-lset-4: lset manual page
+set l {a b c}; lset l end-1 X
+>>> a X c
+### man-lset-5: lset manual page
+set l {a b c}; lset l 3 X
+>>> a b c X
+### man-lset-6: lset manual page
+set l {a b c}; lset l 4 X
+!!! list index out of range
+### man-lset-7: lset manual page
+set l {a b c}; lset l -1 X
+!!! list index out of range
+### man-lset-8: lset manual page
+set l {a b c}; lset l end+1 X
+>>> a b c X
+### man-lset-9: lset manual page
+set l {a b c}; lset l end-3 X
+!!! list index out of range
+### man-lset-10: lset manual page
+set l {a b c}; lset l 1+1 X
+>>> a b X
+### man-lset-11: lset manual page
+set l {a b c}; lset l 1 {X Y}
+>>> a {X Y} c
+### man-lset-12: lset manual page
+set l {a b c}; lset l 1 {}
+>>> a {} c
+### man-lset-13: lset manual page
+set l {a b c}; lset l {} X
+>>> X
+### man-lset-14: lset manual page
+set l {a b c}; lset l {} {X Y}
+>>> X Y
+### man-lset-15: lset manual page
+set l {a b c}; lset l X
+>>> X
+### man-lset-16: lset manual page
+set l {a b c}; lset l {1} X
+>>> a X c
+### man-lset-17: lset manual page
+set l {a b c}; lset l 1 1 X
+>>> a {b X} c
+### man-lset-18: lset manual page
+set l {a {b c} d}; lset l 1 1 X
+>>> a {b X} d
+### man-lset-19: lset manual page
+set l {a {b c} d}; lset l 1 0 X
+>>> a {X c} d
+### man-lset-20: lset manual page
+set l {a {b c} d}; lset l 1 2 X
+>>> a {b c X} d
+### man-lset-21: lset manual page
+set l {a {b c} d}; lset l 1 3 X
+!!! list index out of range
+### man-lset-22: lset manual page
+set l {a {b c} d}; lset l 1 end X
+>>> a {b X} d
+### man-lset-23: lset manual page
+set l {a {b c} d}; lset l end end X
+>>> a {b c} X
+### man-lset-24: lset manual page
+set l {a {b c} d}; lset l {1 1} X
+>>> a {b X} d
+### man-lset-25: lset manual page
+set l {a {b c} d}; lset l {1 end} X
+>>> a {b X} d
+### man-lset-26: lset manual page
+set l {a {b c} d}; lset l {end 0} X
+>>> a {b c} X
+### man-lset-27: lset manual page
+set l {a {b c} d}; lset l {} X
+>>> X
+### man-lset-28: lset manual page
+set l {a {b c} d}; lset l {1} {X Y}
+>>> a {X Y} d
+### man-lset-29: lset manual page
+set l {a {b c} d}; lset l 1 1 {X Y}
+>>> a {b {X Y}} d
+### man-lset-30: lset manual page
+set l {a {b c} d}; lset l 1 1 {}
+>>> a {b {}} d
+### man-lset-31: lset manual page
+set l {a {b c} d}; lset l 0 0 X
+>>> X {b c} d
+### man-lset-32: lset manual page
+set l {a {b c} d}; lset l 0 1 X
+>>> {a X} {b c} d
+### man-lset-33: lset manual page
+set l {a {b c} d}; lset l 2 0 X
+>>> a {b c} X
+### man-lset-34: lset manual page
+set l {a {b c} d}; lset l 2 1 X
+>>> a {b c} {d X}
+### man-lset-35: lset manual page
+set l {a {b c} d}; lset l 0 0 0 X
+>>> X {b c} d
+### man-lset-36: lset manual page
+set l {{{a b} c} d}; lset l 0 0 1 X
+>>> {{a X} c} d
+### man-lset-37: lset manual page
+set l {{{a b} c} d}; lset l {0 0 1} X
+>>> {{a X} c} d
+### man-lset-38: lset manual page
+set l {{{a b} c} d}; lset l 0 0 0 X
+>>> {{X b} c} d
+### man-lset-39: lset manual page
+set l {{{a b} c} d}; lset l 0 0 2 X
+>>> {{a b X} c} d
+### man-lset-40: lset manual page
+set l {{{a b} c} d}; lset l 0 0 3 X
+!!! list index out of range
+### man-lset-41: lset manual page
+set l {}; lset l 0 X
+>>> X
+### man-lset-42: lset manual page
+set l {}; lset l end X
+!!! list index out of range
+### man-lset-43: lset manual page
+set l {}; lset l 1 X
+!!! list index out of range
+### man-lset-44: lset manual page
+set l {}; lset l {} X
+>>> X
+### man-lset-45: lset manual page
+set l {}; lset l -1 X
+!!! list index out of range
+### man-lset-46: lset manual page
+set l {}; lset l end-1 X
+!!! list index out of range
+### man-lset-47: lset manual page
+set l {}; lset l 0 0 X
+>>> X
+### man-lset-48: lset manual page
+set l a; lset l 0 X
+>>> X
+### man-lset-49: lset manual page
+set l a; lset l 1 X
+>>> a X
+### man-lset-50: lset manual page
+set l a; lset l end X
+>>> X
+### man-lset-51: lset manual page
+set l a; lset l 0 0 X
+>>> X
+### man-lset-52: lset manual page
+set l a; lset l 0 0 0 X
+>>> X
+### man-lset-53: lset manual page
+set l {a b}; lset l 0 {}
+>>> {} b
+### man-lset-54: lset manual page
+set l {a b}; lset l 0 {} ; llength $l
+>>> 2
+### man-lset-55: lset manual page
+set l {a b}; lset l 1 {a b}; llength $l
+>>> 2
+### man-lset-56: lset manual page
+set l {a b}; lset l 1 {a b}; lindex $l 1 1
+>>> b
+### man-lset-57: lset manual page
+set l {a b}; lset l 1 "a\nb"; set l
+>>> a {a
+>>> b}
+### man-lset-58: lset manual page
+set l {a b}; lset l 1 {$x}; set l
+>>> a {$x}
+### man-lset-59: lset manual page
+set l {a b}; lset l 1 {[x]}; set l
+>>> a {[x]}
+### man-lset-60: lset manual page
+set l {a b}; lset l 1 a\{b; set l
+>>> a a\{b
+### man-lset-61: lset manual page
+set l {a b}; lset l 1 {"}; set l
+>>> a {"}
+### man-lset-62: lset manual page
+set l {a b}; lset l 1 \; set l
+!!! bad index ";": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-63: lset manual page
+set l {a b}; lset l 1 #; set l
+>>> a #
+### man-lset-64: lset manual page
+set l {a b}; lset l 0 #; set l
+>>> {#} b
+### man-lset-65: lset manual page
+set l {a b}; lset l 0 #x; set l
+>>> {#x} b
+### man-lset-66: lset manual page
+set l {a b}; lset l 1 é; set l
+>>> a é
+### man-lset-67: lset manual page
+set l {é €}; lset l 0 x; set l
+>>> x €
+### man-lset-68: lset manual page
+set l {é €}; lset l 1 x; set l
+>>> é x
+### man-lset-69: lset manual page
+set l {a  b   c}; lset l 1 X; set l
+>>> a X c
+### man-lset-70: lset manual page
+set l {  a  b   c  }; lset l 1 X; set l
+>>> a X c
+### man-lset-71: lset manual page
+set l {  a  b   c  }; lset l 0 X; set l
+>>> X b c
+### man-lset-72: lset manual page
+set l {a\ b c}; lset l 1 X; set l
+>>> {a b} X
+### man-lset-73: lset manual page
+set l {a\ b c}; lset l 0 X; set l
+>>> X c
+### man-lset-74: lset manual page
+set l {"a b" c}; lset l 1 X; set l
+>>> {a b} X
+### man-lset-75: lset manual page
+set l {"a b" c}; lset l 0 X; set l
+>>> X c
+### man-lset-76: lset manual page
+set l {a b}; set m $l; lset l 0 X; list $l $m
+>>> {X b} {a b}
+### man-lset-77: lset manual page
+set l {a b}; set m $l; lset m 0 X; list $l $m
+>>> {a b} {X b}
+### man-lset-78: lset manual page
+set l {a b}; lset l 0 $l
+>>> {a b} b
+### man-lset-79: lset manual page
+set l {a b}; lset l 0 $l; llength $l
+>>> 2
+### man-lset-80: lset manual page
+set l {a b}; lset l 0 $l; lindex $l 0 1
+>>> b
+### man-lset-81: lset manual page
+set l {a b}; lset l 1 [lindex $l 0]
+>>> a a
+### man-lset-82: lset manual page
+set l {a b}; lset l 0 [lset l 1 Z]
+>>> {a Z} Z
+### man-lset-83: lset manual page
+set l {a b c}; lset l 1 X; lset l 1 Y; set l
+>>> a Y c
+### man-lset-84: lset manual page
+set l {a b c}; lset l 1 X; lset l 0 Y; lset l 2 Z; set l
+>>> Y X Z
+### man-lset-85: lset manual page
+set l {a b c}; foreach i {0 1 2} {lset l $i $i}; set l
+>>> 0 1 2
+### man-lset-86: lset manual page
+set l {a b c}; for {set i 0} {$i < 3} {incr i} {lset l $i [string toupper [lindex $l $i]]}; set l
+>>> A B C
+### man-lset-87: lset manual page
+set l {0 0 0}; for {set i 0} {$i < 3} {incr i} {lset l $i [expr {$i * $i}]}; set l
+>>> 0 1 4
+### man-lset-88: lset manual page
+set l {{0 0} {0 0}}; lset l 0 1 X; lset l 1 0 Y; set l
+>>> {0 X} {Y 0}
+### man-lset-89: lset manual page
+set l {{0 0} {0 0}}; for {set i 0} {$i < 2} {incr i} {for {set j 0} {$j < 2} {incr j} {lset l $i $j [expr {$i + $j}]}}; set l
+>>> {0 1} {1 2}
+### man-lset-90: lset manual page
+lset l 0 X
+!!! can't read "l": no such variable
+### man-lset-93: lset manual page
+lset nosuchvar 0 X
+!!! can't read "nosuchvar": no such variable
+### man-lset-94: lset manual page
+lset nosuchvar X
+!!! can't read "nosuchvar": no such variable
+### man-lset-95: lset manual page
+lset nosuchvar {} X
+!!! can't read "nosuchvar": no such variable
+### man-lset-96: lset manual page
+lset {a b} 0 X
+!!! can't read "a b": no such variable
+### man-lset-98: lset manual page
+set l {a b}; lset l 0
+>>> 0
+### man-lset-99: lset manual page
+set l {a b}; lset l x X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-100: lset manual page
+set l {a b}; lset l 1.0 X
+!!! bad index "1.0": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-101: lset manual page
+set l {a b}; lset l {1 x} X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-102: lset manual page
+set l {a b}; lset l 0 x X
+!!! bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-103: lset manual page
+set l {a b}; lset l { } X
+>>> X
+### man-lset-104: lset manual page
+set l {a b}; lset l " 1" X
+>>> a X
+### man-lset-105: lset manual page
+set l {a b}; lset l "1 " X
+>>> a X
+### man-lset-106: lset manual page
+set l {a b}; lset l {1 } X
+>>> a X
+### man-lset-107: lset manual page
+set l {a b}; lset l 0x1 X
+>>> a X
+### man-lset-108: lset manual page
+set l {a b}; lset l 0b1 X
+>>> a X
+### man-lset-109: lset manual page
+set l {a b}; lset l +1 X
+>>> a X
+### man-lset-110: lset manual page
+set l {a b}; lset l -0 X
+>>> X b
+### man-lset-111: lset manual page
+set l {a b}; lset l 00 X
+>>> X b
+### man-lset-112: lset manual page
+set l {a b}; lset l 01 X
+>>> a X
+### man-lset-113: lset manual page
+set l {a b}; lset l end-0 X
+>>> a X
+### man-lset-114: lset manual page
+set l {a b}; lset l end+0 X
+>>> a X
+### man-lset-115: lset manual page
+set l {a b}; lset l END X
+!!! bad index "END": must be integer?[+-]integer? or end?[+-]integer?
+### man-lset-116: lset manual page
+set l {a b}; lset l 2-1 X
+>>> a X
+### man-lset-117: lset manual page
+set l {a b}; lset l 1-0 X
+>>> a X
+### man-lset-118: lset manual page
+set l {a b}; lset l 0+1 X
+>>> a X
+### man-lset-119: lset manual page
+set l {a b}; lset l -1+2 X
+>>> a X
+### man-lset-120: lset manual page
+set l {a b}; lset l 5-10 X
+!!! list index out of range
+### man-lset-121: lset manual page
+set l {a b}; lset l end-+1 X
+>>> X b
+### man-lset-122: lset manual page
+set l {a b}; lset l end--1 X
+>>> a b X
+### man-lset-123: lset manual page
+set l {a b}; lset l end+-1 X
+>>> X b
+### man-lset-124: lset manual page
+set l {a b}; lset l 1+-1 X
+>>> X b
+### man-lset-125: lset manual page
+set l {a b}; lset l 1--1 X
+>>> a b X
+### man-lset-126: lset manual page
+set l {a b}; lset l {end end} X
+>>> a X
+### man-lset-127: lset manual page
+set l {a b}; lset l {0 0} X
+>>> X b
+### man-lset-128: lset manual page
+set l {a b}; lset l {0 end} X
+>>> X b
+### man-lset-129: lset manual page
+set l {a b}; lset l {0 end+1} X
+>>> {a X} b
+### man-lset-130: lset manual page
+set l {a b}; lset l {0 -1} X
+!!! list index out of range
+### man-lset-131: lset manual page
+set l {a b}; lset l {0 0 0} X
+>>> X b
+### man-lset-132: lset manual page
+set l {{a b} c}; lset l {0 0 0} X
+>>> {X b} c
+### man-lset-133: lset manual page
+set l {{a b} c}; lset l {0 0 1} X
+>>> {{a X} b} c
+### man-lset-134: lset manual page
+set l {{a b} c}; lset l {1 0 0} X
+>>> {a b} X
+### man-lset-135: lset manual page
+set l {{a b} c}; lset l {1 0 1} X
+>>> {a b} {{c X}}
+### man-lset-136: lset manual page
+set l {{a b} c}; lset l {1 1} X
+>>> {a b} {c X}
+### man-lset-137: lset manual page
+set l {{a b} c}; lset l {1 1 0} X
+>>> {a b} {c X}
+### man-lset-138: lset manual page
+set l {{a b} {}}; lset l {1 0} X
+>>> {a b} X
+### man-lset-139: lset manual page
+set l {{a b} {}}; lset l {1 1} X
+!!! list index out of range
+### man-lset-140: lset manual page
+set l {{a b} {}}; lset l {1 2} X
+!!! list index out of range
+### man-lset-141: lset manual page
+set l {{a b} {}}; lset l {1 end} X
+!!! list index out of range
+### man-lset-142: lset manual page
+set l {{a b} {}}; lset l {1 end+1} X
+>>> {a b} X
+### man-lset-143: lset manual page
+set l {{a b} {}}; lset l {1 end-1} X
+!!! list index out of range
+### man-lset-144: lset manual page
+set l {{a b} {}}; lset l {1 -1} X
+!!! list index out of range
+### man-lset-145: lset manual page
+set l {{a b} {}}; lset l {1 0 0} X
+>>> {a b} X
+### man-lset-146: lset manual page
+set l {{a b} {}}; lset l {end end} X
+!!! list index out of range
+### man-lset-147: lset manual page
+set l {{a b} {}}; lset l {end 0} X
+>>> {a b} X
+### man-lset-148: lset manual page
+set l {{a b} {}}; lset l {end} X
+>>> {a b} X
+### man-lset-149: lset manual page
+set l {{a b} {}}; lset l end X
+>>> {a b} X

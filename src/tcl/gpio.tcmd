@@ -1,0 +1,8 @@
+# The commands gpio of DGX, for the pins of the chip: their functions are in gpio.c. The set is built only with
+# ESP-IDF, and dgx_tcl_init() adds it by dgx_tcl_gpio_init() when the scripts of the build call one of its commands.
+prefix dgx_tcl_gpio_
+command gpio mode {pin int} {mode enum input output pullup opendrain}
+command gpio set  {pin int} {level bool}
+command gpio get  {pin int}
+command gpio wait {pin int} {edge enum rising falling any} {-timeout int -1}
+command gpio on   {pin int} {edge enum rising falling any} {handler callback}

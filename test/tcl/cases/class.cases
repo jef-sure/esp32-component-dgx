@@ -1,0 +1,147 @@
+### class-top [dgx]: oo::class create stands only at the top level of a file
+proc a {} { oo::class create k }
+!!c oo::class stands only at the top level of a file
+### class-nested [dgx]: nor in a script inside a command there
+if 1 { oo::define k {} }
+!!c oo::define stands only at the top level of a file
+### class-twice [dgx]: a class is made once
+oo::class create k
+oo::class create k
+!!c can't create object "k": command already exists with that name
+### class-variable-subst [dgx]: a variable is written as it is
+set n a
+oo::class create k { variable $n }
+!!c the name of a variable is written as it is, with no substitution
+### class-variable-name [dgx]: a simple name of a variable
+oo::class create k { variable a(b) }
+!!c variable: "a(b)" is no simple name
+### class-unset [dgx]: a variable of a class is never unset
+oo::class create k { variable a; method p {} { unset a } }
+!!c can't unset "a": a variable of the class is never unset
+### class-append [dgx]: only set and incr change it
+oo::class create k { variable a; method p {} { append a x } }
+!!c can't set "a": a variable of the class is an integer, which only set and incr change
+### class-formal [dgx]: no parameter of a method has its name
+oo::class create k { variable a; method p {a} {} }
+!!c formal parameter "a" is a variable of the class
+### class-global [dgx]: nor a link global makes
+oo::class create k { variable a; method p {} { global a } }
+!!c "a" is a variable of the class and cannot be global
+### class-global-uplevel [dgx]: in a script of uplevel written as it is too
+oo::class create k { variable a; method p {} { uplevel 1 { global a } } }
+!!c "a" is a variable of the class and cannot be global
+### class-by-name [dgx]: a command that finds a variable by its name when it runs does not find it
+oo::class create k { variable a; method p {} { scan 12 %d a } }
+!!c "a" is a variable of the class, which a command that finds a variable by its name when it runs cannot take
+### class-info-default [dgx]: nor info default, which writes a variable by its name
+proc q {{x 1}} {}
+oo::class create k { variable a; method p {} { info default q x a } }
+!!c "a" is a variable of the class, which a command that finds a variable by its name when it runs cannot take
+### class-failindex [dgx]: nor -failindex of string is
+oo::class create k { variable a; method p {} { string is integer -failindex a 12z } }
+!!c "a" is a variable of the class, which a command that finds a variable by its name when it runs cannot take
+### class-upvar [dgx]: nor upvar at any level, which would reach a variable of the caller
+oo::class create k { variable a; method q {} { upvar a m; incr m } }
+!!c "a" is a variable of the class and cannot be a variable upvar links to
+### class-dynamic [dgx]: a class is made with the module: oo::class named at run time is no command
+set c oo::class
+list [catch {$c create k} m] $m
+>>> 1 {invalid command name "oo::class"}
+### class-after-text [dgx]: a script of after made at run time is compiled alone, and keeps no class
+set s "oo::class create k {method m {} {return 1}}; set x 1"
+list [catch {after 0 $s} m] $m
+>>> 1 {oo::class is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole}
+### class-after-define [dgx]: nor oo::define
+oo::class create k { method m {} { return 1 } }
+set s "oo::define k method n {} {return 2}; set x 1"
+list [catch {after 0 $s} m] $m
+>>> 1 {oo::define is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole}
+### class-script-word [dgx]: nor a word of the kind script of a command in C made so
+set s "::oo::class create k; set x 1"
+list [catch {defer 0 $s} m] $m
+>>> 1 {::oo::class is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole}
+### class-eval [dgx]: nor the text of eval, at its top level or inside
+set s {oo::class create k {method m {} {return 1}}}
+set t {if 1 {oo::define k method n {} {}}}
+list [catch {eval $s} m] $m [catch {eval $t} m] $m
+>>> 1 {oo::class is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole} 1 {oo::define is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole}
+### class-uplevel-text [dgx]: nor that of uplevel, nor the body of a command named at run time
+proc p {} { set s {oo::class create k}; uplevel 1 $s }
+set c if
+set s {oo::class create j}
+list [catch p m] $m [catch {$c 1 $s} m] $m
+>>> 1 {oo::class is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole} 1 {oo::class is not taken in text compiled while the scripts run: a class is defined in a file, which is compiled whole}
+### class-runs [dgx]: a module with classes runs its scripts as any: nothing of the classes runs
+oo::class create k { method p {} { return 1 } }
+oo::define k method q {} { my p }
+oo::class create j { superclass k; method p {} { return 2 } }
+set a 1
+proc p {} { set a 1; incr a; info exists a }
+list [p] [info exists a] $a
+>>> 1 1 1
+### class-other-names [dgx]: the commands find other names as before, in a method too
+proc q {{x 1}} {}
+oo::class create k { method p {} { info default q x d; string is integer -failindex f 12z; list $d $f } }
+proc p {} { info default q x d; string is integer -failindex f 12z; list $d $f }
+p
+>>> 1 2
+### class-proc [dgx]: a class is no procedure
+oo::class create k
+proc k {} {}
+!!c "k" is a class and cannot be redefined as a procedure
+### class-define-later [dgx]: oo::define of a class made after it
+oo::define k method p {} {}
+oo::class create k
+!!c k does not refer to an object
+### class-base-later [dgx]: the base of a class may come after it
+oo::class create j { superclass k; method q {} { my p } }
+oo::class create k { method p {} {} }
+>>>
+### class-base-none [dgx]: the base is a class of the module
+oo::class create j { superclass k }
+!!c superclass: "k" is no class of the module
+### class-cycle [dgx]: no class is a base of itself
+oo::class create j { superclass k }
+oo::class create k { superclass j }
+!!c superclass: class "j" would be a base of itself
+### class-my-outside [dgx]: my stands only in a method
+proc p {} { my q }
+!!c my stands only in a method of a class
+### class-my-unknown [dgx]: my calls a method of the class of the method, or of a base
+oo::class create k { method p {} { my q } }
+!!c my: "q" is no method of its class
+### class-next [dgx]: next is not taken
+oo::class create k { method p {} { next } }
+!!c next is not taken: a method of a class of a module calls its methods by my, and no method of a base
+### class-method-name [dgx]: a name of a method in a method calls a command of the name
+oo::class create k {
+    method p {} { q }
+    method q {} {}
+}
+!!c invalid command name "q"
+### class-mixin [dgx]: mixin is not taken
+oo::class create k { mixin j }
+!!c mixin is not taken: a class of a module is defined by superclass, variable, constructor, destructor, method, export and unexport
+### class-objdefine [dgx]: nor oo::objdefine
+oo::objdefine k method p {} {}
+!!c oo::objdefine is not taken: an object has the methods of its class alone
+### class-constant [dgx]: a variable of a class is no constant the class sees
+const a 1
+oo::class create k { variable a }
+!!c variable: "a" is a constant
+### class-constant-descriptions [dgx]: nor one of the descriptions
+oo::class create k { variable TICK_MS }
+!!c variable: "TICK_MS" is a constant
+### class-after-my [dgx]: the script of after runs at the global level, as in TclOO, where my is no command
+oo::class create k { method p {} { after 10 { my p } } }
+!!c my stands only in a method of a class
+### class-script-my [dgx]: so does a script a command in C starts later
+oo::class create k { method p {} { defer 1 { my p } } }
+!!c my stands only in a method of a class
+### class-callback-my [dgx]: and a callback, whose command my is not
+oo::class create k { method p {} { pins on 1 rising {my p} } }
+!!c invalid command name "my"
+### class-after-variable [dgx]: a variable of the script of after is a global one, not one of the class
+oo::class create k { method p {} { after 10 { set v 1 } } }
+set v 0
+>>> 0

@@ -1,0 +1,23 @@
+### inner-dyn: what a command the compiler writes runs is no command a name made when the script runs finds
+set n {dict for pairs}
+set m {switch option}
+list [catch {$n {a 1}} r1] $r1 [catch {$m a -exact 1 a b} r2] $r2
+>>> 1 {invalid command name "dict for pairs"} 1 {invalid command name "switch option"}
+### inner-eval: nor eval of a list or of a text
+set s "{switch option} a -exact 1 a b"
+list [catch {eval [list {dict for pairs} {a 1}]} r1] $r1 [catch {eval $s} r2] $r2
+>>> 1 {invalid command name "dict for pairs"} 1 {invalid command name "switch option"}
+### inner-tailcall: nor tailcall of such a name
+proc p {} { set n {dict for pairs}; tailcall $n {a 1} }
+list [catch p r] $r
+>>> 1 {invalid command name "dict for pairs"}
+### inner-literal: a name written as it is is unknown to the compiler
+proc r {} { {dict for pairs} {a 1} }
+!!c 1: invalid command name "dict for pairs"
+### inner-proc: a procedure may have such a name, as in Tcl
+proc {dict for pairs} {d} { return "proc $d" }
+{dict for pairs} {a 1}
+>>> proc a 1
+### inner-info: info commands names none of them
+list [info commands {dict for*}] [info commands {switch *}]
+>>> {} {}

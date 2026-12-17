@@ -1,0 +1,95 @@
+### jump-proc [dgx]: a command in C ends the procedure that called it and runs another in its place
+proc b {} { return b }
+proc a {} { jump b; return a }
+a
+>>> b
+### jump-catch [dgx]: inside catch the jump waits for the procedure to end, as tailcall does
+proc b {} { return b }
+proc a {} { set r [catch {jump b} m]; return "a $r $m" }
+a
+>>> b
+### jump-catch-error [dgx]: a jump that waits is dropped when the procedure ends with an error
+proc b {} { return b }
+proc a {} { catch {jump b}; error late }
+list [catch a m] $m
+>>> 1 late
+### jump-body [dgx]: from a body another command runs, the jump waits for the procedure to end
+proc b {} { return b }
+proc a {} { repeat 2 {jump b}; return a }
+a
+>>> b
+### jump-chain [dgx]: a chain of jumps does not grow the stack
+set n 0
+proc c {} { if {[incr ::n] < 20000} { jump c }; return $::n }
+c
+>>> 20000
+### jump-global [dgx]: at the global level no procedure ends
+proc b {} {}
+jump b
+!!! cannot jump: no procedure runs the command
+### jump-misspelt [dgx]: a name that no procedure has stops the build
+proc a {} { jump nosuch }
+!!c "nosuch" isn't a procedure
+### jump-command-name [dgx]: a name of a command in C that the same text calls, compiled on the chip, names no procedure
+set text {proc a {} { jump jump }}
+eval $text
+set p a
+list [catch {$p} m] $m $::errorCode
+>>> 1 {"jump" isn't a procedure} {TCL LOOKUP PROCEDURE jump}
+### jump-subst [dgx]: a name from a substitution is looked for when it runs
+proc b {} { return b }
+proc a {t} { jump $t }
+list [a b] [catch {a nosuch} m] $m $::errorCode
+>>> b 1 {"nosuch" isn't a procedure} {TCL LOOKUP PROCEDURE nosuch}
+### jump-words [dgx]: a procedure that needs words cannot be jumped to
+proc b {x} { return $x }
+proc a {} { jump b }
+a
+!!! wrong # args: should be "b x"
+### jump-defaults [dgx]: one whose parameters have default values can
+proc b {{x 7} args} { list $x $args }
+proc a {} { jump b }
+a
+>>> 7 {}
+### jump-none [dgx]: the empty word names no procedure
+proc a {} { jump {} }
+a
+!!! cannot jump: no such procedure
+### jump-info [dgx]: the procedure jumped to is called as tailcall calls one
+proc b {} { list [info level] [info level 0] }
+proc a {} { jump b }
+proc top {} { a }
+top
+>>> 2 b
+### jump-error [dgx]: an error of the procedure jumped to quotes its name, then the call of the one that ended, as of tailcall
+proc b {} { error oops }
+proc a {} { jump b }
+catch a m o
+dict get $o -errorinfo
+>>> oops
+>>>     while executing
+>>> "error oops "
+>>>     (procedure "b" line 1)
+>>>     invoked from within
+>>> "b"
+>>>     invoked from within
+>>> "a"
+### jump-defined-in-branch [dgx]: a name written in the script finds the procedure a call of it finds when it runs, as tailcall does
+if {1} { proc b {} { return first } } else { proc b {} { return second } }
+proc a {} { jump b }
+proc t {} { tailcall b }
+list [a] [t]
+>>> first first
+### jump-defined-again [dgx]: a procedure defined again later in the script: the jump goes to the one defined when it runs
+proc b {} { return old }
+proc a {} { jump b }
+set r [a]
+proc b {} { return new }
+list $r [a]
+>>> old new
+### jump-qualified [dgx]: a name with :: before it names the procedure without it, written or from a substitution
+proc b {} { return b }
+proc a {} { jump ::b }
+proc c {} { set n ::b; jump $n }
+list [a] [c]
+>>> b b

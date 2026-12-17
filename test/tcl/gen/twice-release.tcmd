@@ -1,0 +1,3 @@
+prefix tr_
+type x {void *} free
+command release_x

@@ -1,0 +1,13 @@
+# The Tcl interpreter of DGX with the compiler on the chip, and nothing else of DGX
+CONFIG_DGX_ENABLE_TCL=y
+CONFIG_DGX_TCL_COMPILER=y
+
+# CYD: 4 MB flash, full speed, and a tick of 1 ms for the pauses of the scripts
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+
+# app_main runs the scripts and compiles what is typed: eval of if or try nested 8 levels deep, DGX_TCL_COMPILER_DEPTH,
+# takes the task up to 11 KB of stack with -O2 (docs/tcl-c-api-en.md, "Stack"), so 12 KB in place of the 8 KB of the
+# other examples
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288

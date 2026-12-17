@@ -1,0 +1,100 @@
+### enum-set [dgx]: the name of a member of an enum the set gives is its number for a word of its kind
+list [shade RED] [shade BLUE] [shade 2]
+>>> 1 4 2
+### enum-descriptions [dgx]: and of an enum whose members the description of the module gives
+list [lamp LOW] [lamp HIGH] [lamp OFF]
+>>> 0 100 -100
+### enum-member-constant [dgx]: a member of the descriptions of the module is a constant too
+list $HIGH $OFF [expr {$HIGH + 1}]
+>>> 1 -1 2
+### enum-set-names [dgx]: one of an enum the set gives itself is a name for its words only, no constant
+proc p {RED} { return $RED }
+set BLUE 5
+list [p 7] $BLUE [shade BLUE]
+>>> 7 5 4
+### enum-subst [dgx]: a word with a substitution is an integer, any one, as the command reads it
+set l 7
+lamp $l
+>>> 700
+### enum-subst-text [dgx]: which a text is not, when the command runs
+set l HIGH
+lamp $l
+!!! expected integer but got "HIGH"
+### enum-unknown [dgx]: a name of no member is an error of compiling, the members told when they are few
+lamp MEDIUM
+!!c bad level "MEDIUM": must be LOW, HIGH, or OFF
+### enum-unknown-set [dgx]: the same for an enum the set gives
+shade PINK
+!!c bad color "PINK": must be RED, GREEN, or BLUE
+### enum-float [dgx]: a number that is no integer is the error of an integer
+shade 1.5
+!!c expected integer but got "1.5"
+### enum-file [dgx]: the members of an enum each file gives, numbered on from 0, or from a number given
+enum mood calm happy {angry 7} furious
+list [lamp LOW -mood calm] [lamp LOW -mood happy] [lamp HIGH -mood angry] [lamp HIGH -mood furious]
+>>> 0 1 107 108
+### enum-file-in-proc [dgx]: in the procedures of the file as well, the line before or after them
+proc p {} { lamp HIGH -mood glad }
+enum mood sad glad
+p
+>>> 101
+### enum-file-module [dgx]: each file its own: another module gives other members, or none
+enum mood a b
+proc p {} { lamp LOW -mood b }
+===
+enum mood x y z
+list [p] [lamp LOW -mood z]
+>>> 1 2
+### enum-file-none [dgx]: a file that gives no members of it names none
+lamp LOW -mood happy
+!!c the members of enum "mood" are those the file gives at its top level, and it gives none: enum name member ...
+### enum-file-unknown [dgx]: a name it does not give
+enum mood calm happy
+lamp LOW -mood sad
+!!c bad mood "sad": must be calm or happy
+### enum-file-not-variables [dgx]: the members of a file are no variables
+enum mood calm happy
+list [info exists calm] [lamp LOW -mood 1]
+>>> 0 1
+### enum-file-twice [dgx]: one line of an enum in a file
+enum mood a
+enum mood b
+!!c enum: the members of enum "mood" are given twice in the file
+### enum-file-member-twice [dgx]: a member once
+enum mood a b a
+!!c enum mood: the member "a" is given twice
+### enum-file-number [dgx]: a number of 32 bits
+enum mood {a x}
+!!c enum mood: the number "x" of member "a" is no integer of 32 bits
+### enum-file-number-name [dgx]: a name that reads as a number would be taken for the number
+enum mood {5 1} calm
+!!c enum mood: "5 1" is no name of a member
+### enum-file-inf [dgx]: Inf reads as a float
+enum mood Inf calm
+!!c enum mood: "Inf" is no name of a member
+### enum-file-past [dgx]: the numbers stay within 32 bits
+enum mood {a 2147483647} b
+!!c enum mood: the number of member "b" would be past 2147483647
+### enum-file-const [dgx]: the words of enum are written as they are, constants not put in place of their names
+const K mood
+enum $K a
+!!c enum: its name and its members are written as they are, with no substitution
+### enum-file-member [dgx]: a member is a name, or a name and its number
+enum mood {a 1 2}
+!!c enum mood: "a 1 2" is no member, a name or {name number}
+### enum-file-descriptions [dgx]: a file gives no members of an enum the descriptions give
+enum level a b
+!!c enum: the members of enum "level" are those of the descriptions
+### enum-file-unknown-enum [dgx]: nor of an enum no description declares as one of files
+enum weather sun rain
+!!c enum: no enum "weather" is described whose members a file gives: enum weather file
+### enum-file-top [dgx]: enum stands at the top level of a file
+proc p {} { enum mood a }
+!!c enum stands only at the top level of a file
+### enum-file-subst [dgx]: its words written as they are
+set m a
+enum mood $m
+!!c enum: its name and its members are written as they are, with no substitution
+### enum-callback [dgx]: a callback gives its words when it runs, where an enum has no names
+pins on 1 rising {shade RED}
+!!c expected integer but got "RED"

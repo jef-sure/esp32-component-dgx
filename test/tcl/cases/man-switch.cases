@@ -1,0 +1,258 @@
+### man-switch-1: manual example, exact match with fall through
+switch abc a - b {format 1} abc {format 2} default {format 3}
+>>> 2
+### man-switch-2: manual example, fall through goes to the next body
+switch a a - b {format 1} abc {format 2} default {format 3}
+>>> 1
+### man-switch-3: manual example, default
+switch xyz a - b {format 1} abc {format 2} default {format 3}
+>>> 3
+### man-switch-4: manual example, glob
+switch -glob aaab {
+    ^a*b$ {format 1}
+    a*b {format 2}
+}
+>>> 2
+### man-switch-5: manual example, glob with a character class
+switch -glob -- aaab {
+    *a*b {format 1}
+    a*b {format 2}
+}
+>>> 1
+### man-switch-6: manual example, a list of alternatives with the same body
+set x b
+switch $x {
+    a - b - c {format abc}
+    d {format d}
+}
+>>> abc
+### man-switch-7: manual example, the last arm is default
+set x q
+switch $x {
+    a - b - c {format abc}
+    d {format d}
+    default {format other}
+}
+>>> other
+### man-switch-8 [dgx]: a body that is a substitution in quotes
+set x 5
+switch $x 5 "format v=$x" default {format no}
+!!c 2: body of "switch" must be in braces or have no substitution
+### man-switch-9: -exact is the default
+switch a* {a* {format yes} default {format no}}
+>>> yes
+### man-switch-10: -exact given
+switch -exact -- a* {a* {format yes} default {format no}}
+>>> yes
+### man-switch-11: -glob star
+switch -glob -- hello {h* {format yes} default {format no}}
+>>> yes
+### man-switch-12: -glob question mark
+switch -glob -- hello {h?llo {format yes} default {format no}}
+>>> yes
+### man-switch-13: -glob bracket
+switch -glob -- hello {[a-h]ello {format yes} default {format no}}
+>>> yes
+### man-switch-14: -glob bracket, no match
+switch -glob -- hello {[x-z]ello {format yes} default {format no}}
+>>> no
+### man-switch-15: -glob backslash
+switch -glob -- a*b {a\*b {format yes} default {format no}}
+>>> yes
+### man-switch-16: -glob backslash, other string
+switch -glob -- aXb {a\*b {format yes} default {format no}}
+>>> yes
+### man-switch-17: -glob matches the whole string
+switch -glob -- hello {h {format yes} default {format no}}
+>>> no
+### man-switch-18: -glob empty pattern matches empty string only
+list [switch -glob -- {} {{} {format yes} default {format no}}] [switch -glob -- a {{} {format yes} default {format no}}]
+>>> yes no
+### man-switch-19: -exact compares as strings, 1.0 is not 1
+switch 1.0 {1 {format int} 1.0 {format real} default {format no}}
+>>> real
+### man-switch-20: strings that look like numbers are compared as text
+switch 0x10 {16 {format dec} 0x10 {format hex}}
+>>> hex
+### man-switch-21: the string is compared case-sensitively
+switch ABC {abc {format lower} ABC {format upper}}
+>>> upper
+### man-switch-22: -nocase exact
+switch -nocase -- ABC {abc {format lower} default {format no}}
+>>> lower
+### man-switch-23: -nocase glob
+switch -nocase -glob -- ABC {a* {format yes} default {format no}}
+>>> yes
+### man-switch-24: default is only special in the last place
+switch default {a {format a} default {format d}}
+>>> d
+### man-switch-25: default as a string given
+switch default {a {format a} b {format b}}
+### man-switch-26: default in quotes is still default
+switch zzz {a {format a} "default" {format d}}
+>>> d
+### man-switch-27: default in braces is still default
+switch zzz {a {format a} {default} {format d}}
+>>> d
+### man-switch-28: no arm matches
+switch x {a {format a} b {format b}}
+### man-switch-29: the result of no match is empty and no error
+list [catch {switch x {a {format a}}} m] $m
+>>> 0 {}
+### man-switch-30: a dash body falls through to the first body that is not a dash
+switch b {a - b - c - d {format abcd}}
+>>> abcd
+### man-switch-31: fall through into default
+switch a {a - default {format ad}}
+>>> ad
+### man-switch-32: fall through chain with different bodies
+switch a {a - b {format X} c {format Y}}
+>>> X
+### man-switch-33 [dgx]: a dash on the last arm
+switch a {a -}
+!!c 1: no body specified for pattern "a"
+### man-switch-34 [dgx]: a dash on the last arm, after other
+list [catch {switch a {b {format b} a -}} m] $m
+!!c 1: no body specified for pattern "a"
+### man-switch-35: the pattern - is only a body when in the body place
+switch - {- {format dash}}
+>>> dash
+### man-switch-36: -- ends options
+switch -- -exact {-exact {format yes} default {format no}}
+>>> yes
+### man-switch-37: without -- a string starting with - is an option
+list [catch {switch -foo {a {format a}}} m] $m
+>>> 0 {}
+### man-switch-38: -- then string with a dash
+switch -- -x {-x {format yes}}
+>>> yes
+### man-switch-39 [dgx]: error for a bad option lists the options
+catch {switch -bogus x {a {format a}}} m
+set m
+!!c 1: bad option "-bogus": must be -exact, -glob, -indexvar, -matchvar, -nocase, -regexp, or --
+### man-switch-40 [dgx]: wrong # args, no words
+switch
+!!c 1: wrong # args: should be "switch ?-option ...? string ?pattern body ...? ?default body?"
+### man-switch-41 [dgx]: wrong # args, string only
+switch abc
+!!c 1: wrong # args: should be "switch ?-option ...? string ?pattern body ...? ?default body?"
+### man-switch-42 [dgx]: wrong # args, string and one word that is a list
+list [catch {switch abc {a}} m] $m
+!!c 1: extra switch pattern with no body
+### man-switch-43 [dgx]: pattern with no body in the list
+list [catch {switch abc {a {format 1} b}} m] $m
+!!c 1: extra switch pattern with no body
+### man-switch-44 [dgx]: pattern with no body in words
+list [catch {switch abc a {format 1} b} m] $m
+!!c 1: extra switch pattern with no body
+### man-switch-45 [dgx]: no arms as an empty list
+switch abc {}
+!!c 1: wrong # args: should be "switch ?-option ...? string {?pattern body ...? ?default body?}"
+### man-switch-46 [dgx]: only options, no arms
+switch -exact abc
+!!c 1: extra switch pattern with no body
+### man-switch-47: a body that returns a value of its own
+proc f {x} {switch $x {a {return one} b {return two}}; return none}
+list [f a] [f b] [f c]
+>>> one two none
+### man-switch-48: break in a body breaks the loop around
+set r {}
+foreach x {a b c} {switch $x {b break default {lappend r $x}}}
+set r
+>>> a
+### man-switch-49: continue in a body continues the loop around
+set r {}
+foreach x {a b c} {switch $x {b continue default {lappend r $x}}; lappend r .}
+set r
+>>> a . c .
+### man-switch-50: error in a body passes through
+list [catch {switch a {a {error boom}}} m] $m
+>>> 1 boom
+### man-switch-51: the options of an error in a body
+catch {switch a {a {error boom {} {MY CODE}}}} m o
+list $m [dict get $o -errorcode]
+>>> boom {MY CODE}
+### man-switch-52: body result can be empty
+switch a {a {}}
+### man-switch-53: nested switch
+set x a; set y b
+switch $x {a {switch $y {a {format aa} b {format ab}}} b {format b}}
+>>> ab
+### man-switch-54: switch in a procedure with arguments in words form
+proc kind {s} {switch -glob -- $s {[0-9]* {return number} [a-z]* {return word} default {return other}}}
+list [kind 5x] [kind abc] [kind ?]
+>>> number word other
+### man-switch-55: variables in patterns
+set a 1; set b 2
+switch 2 $a {format one} $b {format two}
+>>> two
+### man-switch-56: patterns and bodies as words, with default
+switch q a {format 1} default {format 2}
+>>> 2
+### man-switch-57: words with a fall through
+switch b a - b - c {format abc} d {format d}
+>>> abc
+### man-switch-58: a string with spaces
+switch "a b" {{a b} {format spaced} default {format no}}
+>>> spaced
+### man-switch-59: a pattern with a command substitution in words
+switch ab [string cat a b] {format yes} default {format no}
+>>> yes
+### man-switch-60: a string by command substitution
+switch [string toupper a] {A {format upper} a {format lower}}
+>>> upper
+### man-switch-61: the first of equal patterns wins
+switch a {a {format 1} a {format 2}}
+>>> 1
+### man-switch-62: glob arms in order
+switch -glob -- abc {a* {format first} *c {format second}}
+>>> first
+### man-switch-63: glob star matches empty
+switch -glob -- {} {* {format any}}
+>>> any
+### man-switch-64: -- before a list
+switch -- abc {abc {format ok}}
+>>> ok
+### man-switch-65: option -exact -nocase
+switch -exact -nocase -- aBc {ABC {format yes}}
+>>> yes
+### man-switch-66: option abbreviation -g
+switch -g -- abc {a* {format yes}}
+>>> yes
+### man-switch-67: option abbreviation -e
+switch -e -- abc {abc {format yes}}
+>>> yes
+### man-switch-68: option abbreviation -n
+switch -n -- ABC {abc {format yes}}
+>>> yes
+### man-switch-69 [dgx]: -regexp is not in dgx
+list [catch {switch -regexp -- abc {^a {format yes}}} m] $m
+!!c 1: switch -regexp is not supported
+### man-switch-70 [dgx]: -matchvar needs -regexp, -indexvar too
+list [catch {switch -matchvar v -- abc {a {format x}}} m] $m
+!!c 1: -matchvar option requires -regexp option
+### man-switch-71: bodies on one line split in the list
+switch b {a {format 1}
+          b {format 2}}
+>>> 2
+### man-switch-72: braces and newlines in the list
+switch b {
+    a {
+        format 1
+    }
+    b {
+        format 2
+    }
+}
+>>> 2
+### man-switch-73: a comment-looking pattern in the list is an ordinary pattern
+list [catch {switch a {a {format 1} # {format 2}}} m] $m
+>>> 0 1
+### man-switch-74: the body of the matching arm runs in the caller's variables
+set n 0
+switch a {a {incr n} b {incr n 10}}
+set n
+>>> 1
+### man-switch-75: the value of a switch as an argument
+set r [list [switch a {a {format 1}}] [switch b {a {format 1}}] [switch c {a {format 1} default {format 3}}]]
+>>> 1 {} 3

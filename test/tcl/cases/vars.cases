@@ -1,0 +1,426 @@
+### set-store: set stores a value and gives it
+set x 5
+>>> 5
+### set-load: set with one word reads the variable
+set x hello
+set x
+>>> hello
+### set-replace: a second set replaces the value
+set x 1
+set x 2
+set x
+>>> 2
+### set-none: reading a variable that has no value
+set nope
+!!! can't read "nope": no such variable
+### set-dollar: $name reads it too
+set a 3
+set b $a$a
+>>> 33
+### set-braced-name: ${name} takes any characters but the brace
+set {a b} 7
+set c ${a b}
+>>> 7
+### set-name-subst: the name may be made at run time
+set n var
+set $n 9
+set var
+>>> 9
+### set-global-colons: ::name is the global variable
+set ::g 4
+set g
+>>> 4
+### set-global-colons-read: ::name reads it
+set g 6
+set ::g
+>>> 6
+### set-wrong-args: set takes one or two words
+set a b c
+!!c wrong # args: should be "set varName ?newValue?"
+### set-dyn-wrong-args: set run by a substituted name checks its words when it runs
+set cmd set
+$cmd
+!!! wrong # args: should be "set varName ?newValue?"
+### set-dyn: set run by a substituted name
+set cmd set
+$cmd v 12
+set v
+>>> 12
+### unset-one: unset removes the value
+set x 1
+unset x
+info exists x
+>>> 0
+### unset-many: unset takes several names
+set a 1
+set b 2
+unset a b
+list [info exists a] [info exists b]
+>>> 0 0
+### unset-none: unset of a variable without a value
+unset nope
+!!! can't unset "nope": no such variable
+### unset-nocomplain: -nocomplain hides that
+unset -nocomplain nope
+>>>
+### unset-dashdash: -- ends the options
+set -x 1
+unset -- -x
+info exists -x
+>>> 0
+### unset-nothing: unset with no name does nothing
+unset
+>>>
+### unset-stops: the first missing name stops unset; those before are unset
+set a 1
+set c 3
+catch {unset a b c} m
+list $m [info exists a] [info exists c]
+>>> {can't unset "b": no such variable} 0 1
+### unset-dyn: unset by a substituted name
+set a 1
+set cmd unset
+$cmd -nocomplain a b
+info exists a
+>>> 0
+### incr-new: incr makes a variable that has no value
+incr x
+set x
+>>> 1
+### incr-by: incr by an amount
+set x 10
+incr x -3
+>>> 7
+### incr-hex: the amount may be written in hex
+set x 1
+incr x 0x10
+>>> 17
+### incr-not-int: incr of a value that is no integer
+set x abc
+incr x
+!!! expected integer but got "abc"
+### incr-float: a float is no integer for incr
+set x 1.5
+incr x
+!!! expected integer but got "1.5"
+### incr-bad-amount: an amount that is no integer
+incr x foo
+!!! expected integer but got "foo"
+### incr-value-first: the value of the variable is checked before the amount
+set x a
+incr x foo
+!!! expected integer but got "a"
+### incr-amount-var: the amount from a variable
+set step 5
+set x 1
+incr x $step
+>>> 6
+### incr-wrong-args: incr takes one or two words
+incr
+!!c wrong # args: should be "incr varName ?increment?"
+### incr-dyn: incr by a substituted name
+set cmd incr
+set x 1
+$cmd x 4
+>>> 5
+### incr-overflow [dgx]: an integer that leaves 32 bits is an error
+set x 2147483647
+incr x
+!!! integer overflow
+### incr-overflow-down [dgx]: also below
+set x -2147483648
+incr x -1
+!!! integer overflow
+### incr-literal-overflow [dgx]: an amount written outside 32 bits does not compile
+incr x 99999999999
+!!c integer overflow
+### append-new: append makes a variable that has no value
+append s abc
+>>> abc
+### append-more: append adds texts in order
+set s a
+append s b c d
+>>> abcd
+### append-read: append with no value reads the variable
+set s xyz
+append s
+>>> xyz
+### append-read-none: and reading one without a value is the error of set
+append s
+!!! can't read "s": no such variable
+### append-self: a value appended to itself
+set s ab
+append s $s $s
+>>> ababab
+### append-number: a number appended as its text
+set s 1
+append s 2
+incr s
+>>> 13
+### append-loop: append in a loop grows the string
+set s {}
+foreach c {a b c d e f g h i j} { append s $c $c }
+set s
+>>> aabbccddeeffgghhiijj
+### append-shared: a value appended to does not change a copy of it
+set a x
+set b $a
+append a y
+list $a $b
+>>> xy x
+### append-dyn: append by a substituted name
+set cmd append
+$cmd s 1 2
+>>> 12
+### append-empty: appending nothing to nothing makes an empty value
+append s {}
+info exists s
+>>> 1
+### info-exists: info exists of a variable with and without a value
+set a 1
+list [info exists a] [info exists b]
+>>> 1 0
+### info-exists-proc: info exists of a local and a parameter
+proc f {p} { list [info exists p] [info exists q] }
+f 1
+>>> 1 0
+### info-subcommand: info body is not there, a procedure being kept as code
+proc f {} {}
+info body f
+!!c info body is not supported
+### info-exists-args: info exists takes one name
+info exists
+!!c wrong # args: should be "info exists varName"
+### info-dyn-args: info exists by a substituted name without its name
+set cmd info
+$cmd exists
+!!! wrong # args: should be "info exists varName"
+### info-prefix: a subcommand written shorter, as far as it is still the only one
+set a 1
+list [info ex a] [info exis b]
+>>> 1 0
+### info-prefix-dyn: and so by a substituted name
+set cmd info
+set a 1
+$cmd ex a
+>>> 1
+### info-prefix-args: a short subcommand without its name
+info exi
+!!c wrong # args: should be "info exists varName"
+### info-prefix-ambiguous: a beginning that other subcommands of Tcl have too
+info e x
+!!! unknown or ambiguous subcommand "e": must be args, body, class, cmdcount, commands, complete, coroutine, default, errorstack, exists, frame, functions, globals, hostname, level, library, loaded, locals, nameofexecutable, object, patchlevel, procs, script, sharedlibextension, tclversion, or vars
+### global-colons-message: a global variable named with :: is quoted so
+puts $::nope
+!!! can't read "::nope": no such variable
+### global-colons-unset: and in unset
+unset ::nope
+!!! can't unset "::nope": no such variable
+### global-colons-proc-message: also in a procedure
+proc f {} { incr ::q; set ::nope }
+f
+!!! can't read "::nope": no such variable
+### unset-list-option: -nocomplain made by list is an option too
+set q 1
+unset [list -nocomplain] q
+unset [list -nocomplain] q
+info exists q
+>>> 0
+### info-dyn: info exists by a substituted name
+set cmd info
+set a 1
+$cmd exists a
+>>> 1
+### global-proc: global makes a local stand for the global variable
+set g 5
+proc f {} { global g; incr g }
+f
+set g
+>>> 6
+### global-new: global of a variable that has no value yet, set in the procedure
+proc f {} { global h; set h 3 }
+f
+set h
+>>> 3
+### global-twice: global may run again in a loop
+set g 0
+proc f {} { foreach i {1 2 3} { global g; incr g } }
+f
+set g
+>>> 3
+### global-unset: unset through global unsets the global variable, the link stays
+set g 1
+proc f {} { global g; unset g; set g 5 }
+f
+set g
+>>> 5
+### global-exists: a local of its own value before global
+proc f {} { set x 1; global x }
+f
+!!! variable "x" already exists
+### global-param: a parameter is a local of its own value
+proc f {x} { global x }
+f 1
+!!! variable "x" already exists
+### global-level: global at the global level does nothing
+set a 1
+global a
+set a
+>>> 1
+### global-colons: global ::name links the local name
+set g 2
+proc f {} { global ::g; set g }
+f
+>>> 2
+### global-dyn: global by a substituted name
+set g 8
+proc f {} { set cmd global; $cmd g; set g }
+f
+>>> 8
+### global-dyn-new-local: a name not among the locals of the block
+set gg 8
+proc f {n} { global $n; set $n }
+f gg
+>>> 8
+### global-element: a name that looks like an element
+proc f {} { global x(a) }
+f
+!!c bad variable name "x(a)": can't create a scalar variable that looks like an array element
+### global-dyn-element: the same at run time
+proc f {n} { global $n }
+f x(a)
+!!! bad variable name "x(a)": can't create a scalar variable that looks like an array element
+### colons-in-proc: ::name in a procedure is the global variable
+set g 1
+proc f {} { incr ::g; set ::g }
+f
+>>> 2
+### local-hides-global: a procedure's variables are its own
+set x global
+proc f {} { set x local; set x }
+list [f] $x
+>>> local global
+### late-local: a name made at run time in a procedure is a local of its own
+proc f {n} { set $n 5; set $n }
+list [f zz] [info exists zz]
+>>> 5 0
+### late-local-reuse: the same name twice finds the same local
+proc f {} { set n q; set $n 1; incr $n; set $n }
+f
+>>> 2
+### late-local-unset: such a local can be unset and tested
+proc f {} { set n q; set $n 1; unset $n; info exists $n }
+f
+>>> 0
+### name-subst-global-level: at the global level a name made at run time is global
+set n v
+set $n 1
+proc f {} { global v; set v }
+f
+>>> 1
+### element-scalar: an element of a variable that holds no structure
+set x 1
+set x(a)
+!!! can't read "x(a)": variable isn't array
+### element-scalar-set: setting one
+set x 1
+set x(a) 2
+!!! can't set "x(a)": variable isn't array
+### element-none: an element of a variable without a value
+set y(a)
+!!! can't read "y(a)": no such variable
+### element-incr: incr of one
+set x 1
+incr x(a)
+!!! can't read "x(a)": variable isn't array
+### element-append: append to one
+set x 1
+append x(a) b
+!!! can't set "x(a)": variable isn't array
+### element-lappend: lappend to one
+set x 1
+lappend x(a) b
+!!! can't set "x(a)": variable isn't array
+### element-unset: unset of one
+set x 1
+unset x(a)
+!!! can't unset "x(a)": variable isn't array
+### element-unset-none: unset of one of a variable without a value
+unset y(a)
+!!! can't unset "y(a)": no such variable
+### element-exists: info exists of one
+set x 1
+info exists x(a)
+>>> 0
+### element-dollar: $x(a) reads one
+set x 1
+puts $x(a)
+!!! can't read "x(a)": variable isn't array
+### element-index-subst: the index made at run time
+set x 1
+set i a
+set x($i)
+!!! can't read "x(a)": variable isn't array
+### element-local: an element of a local
+proc f {} { set x 1; set x(b) }
+f
+!!! can't read "x(b)": variable isn't array
+### element-name-subst: a name made at run time with an element
+set x 1
+set n x(c)
+set $n
+!!! can't read "x(c)": variable isn't array
+### element-store-none [dgx]: setting an element of a variable without a value makes no array
+set y(a) 1
+!!! can't set "y(a)": no such variable
+### global-foreach: a loop variable that is global through global
+proc f {} { global g; foreach g {1 2 3} {} }
+f
+set g
+>>> 3
+### global-lappend-append: lappend and append through global
+set l {}
+set s ""
+proc f {} { global l s; lappend l a b; append s x y; list $l $s }
+list [f] $l $s
+>>> {{a b} xy} {a b} xy
+### global-unset-exists: info exists through global after unset
+set g 1
+proc f {} { global g; unset g; info exists g }
+list [f] [info exists g]
+>>> 0 0
+### global-read-none: reading through global a variable without a value
+proc f {} { global nothere; set nothere }
+f
+!!! can't read "nothere": no such variable
+### global-incr-none: incr through global makes it
+proc f {} { global c; incr c; incr c }
+list [f] $c
+>>> 2 2
+### set-returns-value: set gives the value it stored, numbers included
+list [set a 0x10] [set b 1.50]
+>>> 0x10 1.50
+### var-text-kept: a number keeps the text it was written with
+set x 0x10
+set y $x
+list $y [expr {$y + 0}]
+>>> 0x10 16
+### var-many-locals: a procedure with many locals
+proc f {} {
+    set a1 1; set a2 2; set a3 3; set a4 4; set a5 5; set a6 6; set a7 7; set a8 8
+    expr {$a1 + $a2 + $a3 + $a4 + $a5 + $a6 + $a7 + $a8}
+}
+f
+>>> 36
+### unset-names-subst: several names made at run time, all substituted before any is unset
+set n1 a
+set n2 b
+set a 1
+set b 2
+unset $n1 $n2
+list [info exists a] [info exists b]
+>>> 0 0
+### unset-in-proc: unset of locals in a procedure, then set again
+proc f {} { set x 1; unset x; set y [info exists x]; set x 2; list $y $x }
+f
+>>> 0 2

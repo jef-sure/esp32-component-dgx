@@ -1,0 +1,37 @@
+### inst-page [dgx]: a page of widgets: a procedure above the widgets it calls, a path made inside a procedure, a script of a button that calls a path
+proc started {} { .status configure -text "идёт" }
+proc make {} { label .x -text made }
+label .status -text "стоит"
+button .ok -text "Пуск" -command started
+.ok configure -text "Стоп"
+make
+.ok invoke
+after 1
+list [.status cget -text] [.ok cget -text] [.x cget -text] [nodes]
+>>> идёт Стоп made {3 0}
+### inst-page-option-unknown: an option the class has not is an error of the build, with its line
+proc started {} { .status configure -text "идёт" }
+label .status -text "стоит"
+button .ok -text "Пуск" -command started
+.ok configure -text "Стоп"
+.status configure -txt "x"
+!!c 5: bad option "-txt": must be -text or -align
+### inst-page-path-unknown: a path no call makes is an error of the build, with its line
+proc started {} { .status configure -text "идёт" }
+label .status -text "стоит"
+button .ok -text "Пуск" -command started
+.ok configure -text "Стоп"
+.stauts configure -text "x"
+!!c 5: invalid command name ".stauts"
+### inst-page-path-unknown-in-proc: a path no call makes, in a procedure above the widgets
+proc started {} {
+    .stauts configure -text "идёт"
+}
+label .status -text "стоит"
+!!c 2: invalid command name ".stauts"
+### inst-page-made-in-if [dgx]: a path made in a body of if, or in a script of a button never run, is a command in the whole module
+proc show {} { list [.a cget -text] [catch {.c cget -text} m] $m }
+if {[nodes] eq "0 0"} { label .a -text a }
+button .b -command {label .c -text c}
+show
+>>> a 1 {invalid command name ".c"}

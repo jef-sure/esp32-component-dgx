@@ -1,0 +1,3 @@
+prefix set_
+struct set set_t {a int8}
+command desc

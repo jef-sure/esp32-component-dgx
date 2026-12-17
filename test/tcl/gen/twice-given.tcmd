@@ -1,0 +1,3 @@
+prefix tg_
+command lamp {-on} {g given}
+command other {lamp_g enum on off}

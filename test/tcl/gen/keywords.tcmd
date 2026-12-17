@@ -1,0 +1,4 @@
+# words named as keywords of C and C++, which the functions in C cannot take as names
+prefix kw_
+command button {text any} {new int} {delete any} {bool any} {-default bool} {-class any} {-call int 0} {-operator {enum and or not} or}
+command class {this int} {args}

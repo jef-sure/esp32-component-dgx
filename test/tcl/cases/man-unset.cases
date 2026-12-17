@@ -1,0 +1,262 @@
+### man-unset-1: unset manual page
+set x 1; unset x
+### man-unset-2: unset manual page
+set x 1; unset x; info exists x
+>>> 0
+### man-unset-3: unset manual page
+set x 1; unset x; set x
+!!! can't read "x": no such variable
+### man-unset-4: unset manual page
+set x 1; unset x y
+!!! can't unset "y": no such variable
+### man-unset-5: unset manual page
+set x 1; set y 2; unset x y; info exists x
+>>> 0
+### man-unset-6: unset manual page
+set x 1; set y 2; unset x y; info exists y
+>>> 0
+### man-unset-7: unset manual page
+set x 1; set y 2; unset x y; list [info exists x] [info exists y]
+>>> 0 0
+### man-unset-8: unset manual page
+set x 1; set y 2; unset x y z
+!!! can't unset "z": no such variable
+### man-unset-9: unset manual page
+set x 1; set y 2; unset x z y; info exists y
+!!! can't unset "z": no such variable
+### man-unset-10: unset manual page
+set x 1; set y 2; unset z x y; info exists x
+!!! can't unset "z": no such variable
+### man-unset-11: unset manual page
+set x 1; unset -nocomplain x
+### man-unset-12: unset manual page
+set x 1; unset -nocomplain x; info exists x
+>>> 0
+### man-unset-13: unset manual page
+set x 1; unset -nocomplain x y; info exists x
+>>> 0
+### man-unset-14: unset manual page
+set x 1; unset -nocomplain y x; info exists x
+>>> 0
+### man-unset-15: unset manual page
+set x 1; unset -nocomplain y; info exists x
+>>> 1
+### man-unset-16: unset manual page
+set x 1; unset -nocomplain
+### man-unset-17: unset manual page
+set x 1; unset -nocomplain; info exists x
+>>> 1
+### man-unset-18: unset manual page
+set x 1; unset -nocomplain -nocomplain x; info exists x
+>>> 0
+### man-unset-19: unset manual page
+set x 1; unset -- x; info exists x
+>>> 0
+### man-unset-20: unset manual page
+set x 1; unset -nocomplain -- x; info exists x
+>>> 0
+### man-unset-21: unset manual page
+set x 1; unset -nocomplain --; info exists x
+>>> 1
+### man-unset-22: unset manual page
+set x 1; unset --
+### man-unset-23: unset manual page
+set x 1; unset -bogus x
+!!! can't unset "-bogus": no such variable
+### man-unset-24: unset manual page
+set x 1; unset -nocomplain -bogus x
+### man-unset-25: unset manual page
+set x 1; unset x; unset x
+!!! can't unset "x": no such variable
+### man-unset-26: unset manual page
+set x 1; unset x; unset -nocomplain x
+### man-unset-27: unset manual page
+set x 1; unset x; catch {unset x} r; set r
+>>> can't unset "x": no such variable
+### man-unset-28: unset manual page
+set x 1; unset x; catch {unset x}
+>>> 1
+### man-unset-29: unset manual page
+set x 1; catch {unset y} r; set r
+>>> can't unset "y": no such variable
+### man-unset-30: unset manual page
+set x 1; catch {unset y z} r; set r
+>>> can't unset "y": no such variable
+### man-unset-31: unset manual page
+set x 1; catch {unset y x} r; info exists x
+>>> 1
+### man-unset-32: unset manual page
+set x 1; catch {unset x y} r; info exists x
+>>> 0
+### man-unset-33: unset manual page
+set x 1; catch {unset x y} r; set r
+>>> can't unset "y": no such variable
+### man-unset-34: unset manual page
+set x {}; unset x; info exists x
+>>> 0
+### man-unset-35: unset manual page
+set x {a b}; unset x; info exists x
+>>> 0
+### man-unset-36: unset manual page
+set x 1; set y $x; unset x; set y
+>>> 1
+### man-unset-37: unset manual page
+set x 1; set y $x; unset y; set x
+>>> 1
+### man-unset-38: unset manual page
+set x 1; unset x; set x 2; set x
+>>> 2
+### man-unset-39: unset manual page
+set x 1; unset x; set x 2; unset x; info exists x
+>>> 0
+### man-unset-40: unset manual page
+set x 1; unset x; append x a; set x
+>>> a
+### man-unset-41: unset manual page
+set x 1; unset x; lappend x a; set x
+>>> a
+### man-unset-42: unset manual page
+set x 1; unset x; incr x; set x
+>>> 1
+### man-unset-43: unset manual page
+set x 1; unset x; dict set x a 1; set x
+>>> a 1
+### man-unset-44: unset manual page
+unset -nocomplain nosuch
+### man-unset-45: unset manual page
+unset nosuch
+!!! can't unset "nosuch": no such variable
+### man-unset-47: unset manual page
+unset -nocomplain
+### man-unset-48: unset manual page
+unset {}
+!!! can't unset "": no such variable
+### man-unset-49: unset manual page
+unset ""
+!!! can't unset "": no such variable
+### man-unset-50: unset manual page
+unset { }
+!!! can't unset " ": no such variable
+### man-unset-51: unset manual page
+unset é
+!!! can't unset "é": no such variable
+### man-unset-52: unset manual page
+unset -nocomplain é
+### man-unset-53: unset manual page
+set é 1; unset é; info exists é
+>>> 0
+### man-unset-54: unset manual page
+set {a b} 1; unset {a b}; info exists {a b}
+>>> 0
+### man-unset-55: unset manual page
+set {} 1; unset {}; info exists {}
+>>> 0
+### man-unset-57: unset manual page
+set ::x 5; unset ::x; info exists x
+>>> 0
+### man-unset-58: unset manual page
+set ::x 5; unset x; info exists x
+>>> 0
+### man-unset-59: unset manual page
+set x 5; unset ::x; info exists x
+>>> 0
+### man-unset-60: unset manual page
+set x 5; unset ::x; info exists ::x
+>>> 0
+### man-unset-61: unset manual page
+unset ::x
+!!! can't unset "::x": no such variable
+### man-unset-62: unset manual page
+unset -nocomplain ::x
+### man-unset-63: unset manual page
+proc p {} {set x 1; unset x; info exists x}; p
+>>> 0
+### man-unset-64: unset manual page
+proc p {} {set x 1; unset x; set x}; p
+!!! can't read "x": no such variable
+### man-unset-65: unset manual page
+proc p {} {set x 1; unset x; set x 2; set x}; p
+>>> 2
+### man-unset-66: unset manual page
+proc p {} {unset x}; p
+!!! can't unset "x": no such variable
+### man-unset-67: unset manual page
+proc p {} {unset -nocomplain x}; p
+### man-unset-68: unset manual page
+proc p {} {unset -nocomplain x; info exists x}; p
+>>> 0
+### man-unset-69: unset manual page
+proc p {x} {unset x; info exists x}; p 1
+>>> 0
+### man-unset-70: unset manual page
+proc p {x} {unset x; set x}; p 1
+!!! can't read "x": no such variable
+### man-unset-71: unset manual page
+proc p {x} {unset x; set x 2}; p 1
+>>> 2
+### man-unset-72: unset manual page
+proc p {x} {unset x}; p 1
+### man-unset-73: unset manual page
+proc p {x} {unset x; return ok}; p 1
+>>> ok
+### man-unset-74: unset manual page
+proc p {x} {unset x; unset x}; p 1
+!!! can't unset "x": no such variable
+### man-unset-75: unset manual page
+proc p {x} {unset x; unset -nocomplain x; return ok}; p 1
+>>> ok
+### man-unset-76: unset manual page
+proc p {} {global x; unset x}; set x 1; p; info exists x
+>>> 0
+### man-unset-77: unset manual page
+proc p {} {global x; unset x}; set x 1; p; set x
+!!! can't read "x": no such variable
+### man-unset-78: unset manual page
+proc p {} {global x; unset x; set x 2}; set x 1; p; set x
+>>> 2
+### man-unset-79: unset manual page
+proc p {} {global x; unset x; info exists x}; set x 1; p
+>>> 0
+### man-unset-80: unset manual page
+proc p {} {global x; unset x; info exists x}; set x 1; p; info exists x
+>>> 0
+### man-unset-81: unset manual page
+proc p {} {global x; unset x}; unset -nocomplain x; p
+!!! can't unset "x": no such variable
+### man-unset-82: unset manual page
+proc p {} {global x; unset -nocomplain x}; unset -nocomplain x; p
+### man-unset-83: unset manual page
+proc p {} {unset ::x}; set x 1; p; info exists x
+>>> 0
+### man-unset-84: unset manual page
+proc p {} {unset ::x}; unset -nocomplain x; p
+!!! can't unset "::x": no such variable
+### man-unset-85: unset manual page
+proc p {} {unset -nocomplain ::x}; unset -nocomplain x; p
+### man-unset-86: unset manual page
+proc p {} {unset x}; set x 1; p
+!!! can't unset "x": no such variable
+### man-unset-87: unset manual page
+proc p {} {unset x}; set x 1; catch p r; set r
+>>> can't unset "x": no such variable
+### man-unset-88: unset manual page
+proc p {} {unset x}; set x 1; catch p r; set x
+>>> 1
+### man-unset-89: unset manual page
+proc p {} {set x 1; unset x}; set x 5; p; set x
+>>> 5
+### man-unset-90: unset manual page
+foreach i {1 2 3} {set v$i $i}; unset v1 v2 v3; info exists v1
+>>> 0
+### man-unset-91: unset manual page
+foreach i {1 2 3} {set v$i $i}; unset v1 v3; list [info exists v1] [info exists v2] [info exists v3]
+>>> 0 1 0
+### man-unset-92: unset manual page
+foreach i {1 2 3} {set v$i $i}; foreach i {1 2 3} {unset v$i}; info exists v2
+>>> 0
+### man-unset-93: unset manual page
+foreach i {1 2 3} {set v$i $i}; foreach i {1 2 3 4} {unset -nocomplain v$i}; info exists v2
+>>> 0
+### man-unset-94: unset manual page
+foreach i {1 2 3} {unset -nocomplain v$i}; info exists v1
+>>> 0

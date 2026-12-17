@@ -1,0 +1,422 @@
+### ei-raise: the command where an error is raised
+catch {error boom} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+### ei-innermost: the innermost command, not the one it is a word of
+catch {set a [list 1 [error inner]]} m o
+dict get $o -errorinfo
+>>> inner
+>>>     while executing
+>>> "error inner"
+### ei-proc: a procedure and its call
+proc f {} {
+    set x 1
+    error boom
+}
+catch {f} m o
+dict get $o -errorinfo
+>>> boom
+>>>     while executing
+>>> "error boom"
+>>>     (procedure "f" line 3)
+>>>     invoked from within
+>>> "f"
+### ei-procs: procedures calling one another
+proc a {} { b 1 }
+proc b {x} {
+    c
+}
+proc c {} { expr {1 / $::zero} }
+set zero 0
+catch {a} m o
+dict get $o -errorinfo
+>>> divide by zero
+>>>     while executing
+>>> "expr {1 / $::zero} "
+>>>     (procedure "c" line 1)
+>>>     invoked from within
+>>> "c"
+>>>     (procedure "b" line 2)
+>>>     invoked from within
+>>> "b 1 "
+>>>     (procedure "a" line 1)
+>>>     invoked from within
+>>> "a"
+### ei-call-in-word: the call inside a word of a command of a procedure
+proc f {} { error deep }
+proc g {} { set y [list a [f]] }
+catch g m o
+dict get $o -errorinfo
+>>> deep
+>>>     while executing
+>>> "error deep "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### ei-cmd-ends: the text of a command ends at its newline or ;, spaces before them kept
+proc f {} {
+    set x 1;  error a  ;set y 2
+}
+catch f m o
+dict get $o -errorinfo
+>>> a
+>>>     while executing
+>>> "error a  "
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"
+### ei-multiline-cmd: a command of several lines is quoted whole, its line its first
+proc f {} {
+    set x {a
+        b}
+    list [
+        error two]
+}
+catch f m o
+dict get $o -errorinfo
+>>> two
+>>>     while executing
+>>> "error two"
+>>>     (procedure "f" line 5)
+>>>     invoked from within
+>>> "f"
+### ei-long-cmd: a command is quoted to 150 bytes
+proc f {} { lindex {a b} x 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789 }
+catch f m o
+dict get $o -errorinfo
+>>> bad index "x": must be integer?[+-]integer? or end?[+-]integer?
+>>>     while executing
+>>> "lindex {a b} x 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234..."
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-long-name: and the name of a procedure to 60 bytes
+proc aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {} { error x }
+catch aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x "
+>>>     (procedure "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..." line 1)
+>>>     invoked from within
+>>> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+### ei-name-as-called: the procedure named as its call names it
+proc q {} { error qq }
+catch {::q} m o
+dict get $o -errorinfo
+>>> qq
+>>>     while executing
+>>> "error qq "
+>>>     (procedure "::q" line 1)
+>>>     invoked from within
+>>> "::q"
+### ei-name-dyn: by a name known when it runs
+proc q {} { error qq }
+set n q
+catch {$n} m o
+dict get $o -errorinfo
+>>> qq
+>>>     while executing
+>>> "error qq "
+>>>     (procedure "q" line 1)
+>>>     invoked from within
+>>> "$n"
+### ei-name-expand: with words from {*}
+proc q {args} { error qq }
+set w {1 2}
+catch {q {*}$w} m o
+dict get $o -errorinfo
+>>> qq
+>>>     while executing
+>>> "error qq "
+>>>     (procedure "q" line 1)
+>>>     invoked from within
+>>> "q {*}$w"
+### ei-error-info: error with errorInfo begins the chain with it
+proc f {} {
+    error a INFO
+}
+catch {f} m o
+dict get $o -errorinfo
+>>> INFO
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-error-info-empty: an empty errorInfo begins none
+catch {error a ""} m o
+dict get $o -errorinfo
+>>> a
+>>>     while executing
+>>> "error a """
+### ei-return-error: an error of return begins at the call, with no line of its procedure
+proc e {} { return -code error x }
+catch e m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "e"
+### ei-return-errorinfo: a return with -errorinfo begins the chain with it
+proc g {} { return -code error -errorinfo INF b }
+catch g m o
+list $m [dict get $o -errorinfo]
+>>> b {INF
+>>>     invoked from within
+>>> "g"}
+### ei-return-level2: return -level 2 of an error begins two calls up
+proc e3 {} { return -level 2 -code error x }
+proc e4 {} { e3; return no }
+catch e4 m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "e4"
+### ei-break-proc: a break that leaves a procedure is an error there
+proc br {} { break }
+catch br m o
+list [dict get $o -errorinfo] [dict get $o -errorcode]
+>>> {invoked "break" outside of a loop
+>>>     (procedure "br" line 1)
+>>>     invoked from within
+>>> "br"} {TCL RESULT UNEXPECTED}
+### ei-wrong-args: wrong # args of a procedure is an error of its call
+proc f13 {a} { }
+proc f14 {} { f13 }
+catch {f14} m o
+dict get $o -errorinfo
+>>> wrong # args: should be "f13 a"
+>>>     while executing
+>>> "f13 "
+>>>     (procedure "f14" line 1)
+>>>     invoked from within
+>>> "f14"
+### ei-cond: an error in the condition of if quotes the if
+proc f {} { set a 0; if {1/$a} {} }
+catch f m o
+dict get $o -errorinfo
+>>> divide by zero
+>>>     while executing
+>>> "if {1/$a} {} "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-while-cond: and of while the while
+proc f {} { set a 0; while {1/$a} {} }
+catch f m o
+dict get $o -errorinfo
+>>> divide by zero
+>>>     while executing
+>>> "while {1/$a} {} "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-var: an error of a variable quotes its command
+proc f8 {} { set nope }
+catch f8 m o
+dict get $o -errorinfo
+>>> can't read "nope": no such variable
+>>>     while executing
+>>> "set nope "
+>>>     (procedure "f8" line 1)
+>>>     invoked from within
+>>> "f8"
+### ei-in-proc-loops: loops and if in a procedure add nothing
+proc f {} { if {1} { foreach i {1} { while 1 { error inproc } } } }
+catch f m o
+dict get $o -errorinfo
+>>> inproc
+>>>     while executing
+>>> "error inproc "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-foreach-global: at the global level foreach adds its line and its command
+catch {
+  foreach i {1} {
+     error x
+  }
+} m o
+list [dict get $o -errorinfo] [dict get $o -errorline]
+>>> {x
+>>>     while executing
+>>> "error x"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach i {1} {
+>>>      error x
+>>>   }"} 2
+### ei-foreach-nested-global: each foreach of the global level does
+catch { foreach i {1} { foreach j {1} {
+   error x } } } m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x "
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach j {1} {
+>>>    error x } "
+>>>     ("foreach" body line 1)
+>>>     invoked from within
+>>> "foreach i {1} { foreach j {1} {
+>>>    error x } } "
+### ei-lmap-global: and lmap
+catch { lmap i {1} {
+   error x } } m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x "
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap i {1} {
+>>>    error x } "
+### ei-dict-for-global: and dict for
+catch { dict for {k v} {a 1} {
+   error x } } m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x "
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} {
+>>>    error x } "
+### ei-while-global: while and if of the global level add nothing in a catch
+catch { while 1 { if 1 {
+   error x } } } m o
+dict get $o -errorinfo
+>>> x
+>>>     while executing
+>>> "error x "
+### ei-try-global: try with a handler at the global level adds the line of its body
+catch {try {
+  error a
+} on break {} {}} m o
+list [dict get $o -errorinfo] [dict get $o -errorline]
+>>> {a
+>>>     while executing
+>>> "error a"
+>>>     ("try" body line 2)} 2
+### ei-try-handler-global: and of a handler
+catch {try {error a} on error {} {
+  set x 1
+  error b
+}} m o
+dict get $o -errorinfo
+>>> b
+>>>     while executing
+>>> "error b"
+>>>     ("try ... on" handler line 3)
+### ei-try-trap-global: and of a trap
+catch {try {error a} trap {} {} {error b}} m o
+dict get $o -errorinfo
+>>> b
+>>>     while executing
+>>> "error b"
+>>>     ("try ... trap" handler line 1)
+### ei-try-finally-global: and of finally
+catch {try {error a} on break {} {} finally {
+ error f}} m o
+dict get $o -errorinfo
+>>> f
+>>>     while executing
+>>> "error f"
+>>>     ("try ... finally" body line 2)
+### ei-try-no-handler-global: try with finally alone is compiled, adding nothing
+catch {try {error a} finally {
+ error f}} m o
+list [dict get $o -errorinfo] [dict get $o -errorline]
+>>> {f
+>>>     while executing
+>>> "error f"} 2
+### ei-try-proc-vars3: a handler of three variables makes try uncompiled in a procedure too
+proc p3 {} { try {
+   error a } on error {m o x} { return [list $m $o $x] } }
+catch p3 m o
+dict get $o -errorinfo
+>>> can't read "x": no such variable
+>>>     while executing
+>>> "list $m $o $x"
+>>>     ("try ... on" handler line 1)
+>>>     (procedure "p3" line 1)
+>>>     invoked from within
+>>> "p3"
+### ei-global-vars: an error caught sets errorInfo and errorCode
+catch {error a b {C D}}
+list $::errorInfo $::errorCode
+>>> b {C D}
+### ei-global-vars-chain: errorInfo is the chain
+proc f {} { error x }
+catch f
+set ::errorInfo
+>>> x
+>>>     while executing
+>>> "error x "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### ei-global-code-internal: errorCode of an error of the interpreter
+list [catch {expr {1 / 0}} m] $m $::errorCode
+>>> 1 {divide by zero} {ARITH DIVZERO {divide by zero}}
+### ei-global-none: an error with no code has NONE
+catch {error a}
+set errorCode
+>>> NONE
+### ei-global-in-handler: a handler of try sees them
+try {error a} on error {} {set r $::errorInfo}
+>>> a
+>>>     while executing
+>>> "error a"
+>>>     ("try" body line 1)
+### ei-global-unset: before any error they have no value
+list [info exists errorInfo] [info exists errorCode]
+>>> 0 0
+### ei-global-return-level1: a return of an error caught at its level sets neither
+list [catch {return -code error -errorcode {A} x} m] $m [info exists errorInfo] [info exists errorCode]
+>>> 2 x 0 0
+### ei-global-proc-return: but at its caller it is an error that does
+proc e {} { return -code error -errorcode {X Y} x }
+catch e
+list $::errorCode $::errorInfo
+>>> {X Y} {x
+>>>     while executing
+>>> "e"}
+### ei-errorline-given: -errorline of return is the line of the error
+catch {
+ set x 1
+ return -level 0 -code error -errorline 9 -errorinfo INF b} m o
+list [dict get $o -errorline] [dict get $o -errorinfo]
+>>> 9 INF
+### ei-errorline-call: the line of a call in the script of catch
+proc f {} { error a INFO }
+catch {
+ set x 1
+ f} m o
+list $m [dict get $o -errorline]
+>>> a 3
+### ei-incr-increment: an increment that is no integer adds where it was read
+proc p {} { set x 1; incr x foo }
+catch p m o
+dict get $o -errorinfo
+>>> expected integer but got "foo"
+>>>     (reading increment)
+>>>     invoked from within
+>>> "incr x foo "
+>>>     (procedure "p" line 1)
+>>>     invoked from within
+>>> "p"
+### ei-incr-value: a value that is no integer does not
+proc q {} { set x foo; incr x }
+catch q m o
+dict get $o -errorinfo
+>>> expected integer but got "foo"
+>>>     while executing
+>>> "incr x "
+>>>     (procedure "q" line 1)
+>>>     invoked from within
+>>> "q"

@@ -1,0 +1,168 @@
+### man-global-1: global manual page
+global x
+### man-global-2: global manual page
+global x; set x 1
+>>> 1
+### man-global-3: global manual page
+global x y
+### man-global-4: global manual page
+global x y; set x 1; set y 2; list $x $y
+>>> 1 2
+### man-global-5: global manual page
+global
+### man-global-6: global manual page
+global {}
+### man-global-7: global manual page
+global ""
+### man-global-8: global manual page
+global é
+### man-global-9: global manual page
+global {a b}
+### man-global-10: global manual page
+global 1
+### man-global-11: global manual page
+global x(1)
+### man-global-12: global manual page
+global ::x
+### man-global-13: global manual page
+global x x
+### man-global-14: global manual page
+global x x; set x 1
+>>> 1
+### man-global-15: global manual page
+set x 1; global x; set x
+>>> 1
+### man-global-16: global manual page
+set x 1; global x; set x 2; set x
+>>> 2
+### man-global-17: global manual page
+proc p {} {global x}; p
+### man-global-18: global manual page
+proc p {} {global x; set x}; set x 1; p
+>>> 1
+### man-global-19: global manual page
+proc p {} {global x; set x}; unset -nocomplain x; catch p r; set r
+>>> can't read "x": no such variable
+### man-global-20: global manual page
+proc p {} {global x y; list $x $y}; set x 1; set y 2; p
+>>> 1 2
+### man-global-21: global manual page
+proc p {} {global x y; list $x $y}; set x 1; unset -nocomplain y; catch p r; set r
+>>> can't read "y": no such variable
+### man-global-22: global manual page
+proc p {} {global x; global x; set x}; set x 1; p
+>>> 1
+### man-global-23: global manual page
+proc p {} {global x x; set x}; set x 1; p
+>>> 1
+### man-global-24: global manual page
+proc p {} {global x; set x 2}; set x 1; p; set x
+>>> 2
+### man-global-25: global manual page
+proc p {} {global x; set x 2}; unset -nocomplain x; p; set x
+>>> 2
+### man-global-26: global manual page
+proc p {} {global x; incr x}; set x 1; p; p; set x
+>>> 3
+### man-global-27: global manual page
+proc p {} {global x; lappend x a}; unset -nocomplain x; p; p; set x
+>>> a a
+### man-global-28: global manual page
+proc p {} {global x; append x a}; unset -nocomplain x; p; p; set x
+>>> aa
+### man-global-29: global manual page
+proc p {} {global x; dict set x a 1}; unset -nocomplain x; p; set x
+>>> a 1
+### man-global-30: global manual page
+proc p {} {global x; dict set x a 1; dict set x b 2}; unset -nocomplain x; p; set x
+>>> a 1 b 2
+### man-global-31: global manual page
+proc p {} {global x; dict incr x a}; unset -nocomplain x; p; p; set x
+>>> a 2
+### man-global-32: global manual page
+proc p {} {global x; set x}; set x {a b}; llength [p]
+>>> 2
+### man-global-33: global manual page
+proc p {} {global x; foreach i $x {lappend r $i}; set r}; set x {a b}; p
+>>> a b
+### man-global-34: global manual page
+proc p {} {global x; foreach i $x {lappend ::r $i}}; set x {a b}; p; set r
+>>> a b
+### man-global-35: global manual page
+proc p {} {global x; lindex $x 1}; set x {a b}; p
+>>> b
+### man-global-36: global manual page
+proc p {} {global x; llength $x}; set x {a b}; p
+>>> 2
+### man-global-37: global manual page
+proc p {} {global x; string length $x}; set x {a b}; p
+>>> 3
+### man-global-38: global manual page
+proc p {} {global x; expr {$x * 2}}; set x 5; p
+>>> 10
+### man-global-39: global manual page
+proc p {} {global x; expr {$x * 2}}; set x 5.5; p
+>>> 11.0
+### man-global-40: global manual page
+proc p {} {global x; if {$x} {return yes} else {return no}}; set x 1; p
+>>> yes
+### man-global-41: global manual page
+proc p {} {global x; if {$x} {return yes} else {return no}}; set x 0; p
+>>> no
+### man-global-42: global manual page
+proc p {} {global x; while {$x > 0} {incr x -1}}; set x 3; p; set x
+>>> 0
+### man-global-43: global manual page
+proc p {} {global x; for {} {$x < 5} {incr x} {}}; set x 0; p; set x
+>>> 5
+### man-global-44: global manual page
+proc p {} {global x; foreach i {1 2 3} {incr x $i}}; set x 0; p; set x
+>>> 6
+### man-global-45: global manual page
+proc a {} {global x; set x 1; b}; proc b {} {global x; incr x}; unset -nocomplain x; a; set x
+>>> 2
+### man-global-46: global manual page
+proc a {} {global x; set x 1; b; set x}; proc b {} {global x; incr x}; unset -nocomplain x; a
+>>> 2
+### man-global-47: global manual page
+proc a {} {global x; b; set x}; proc b {} {global x; set x 7}; unset -nocomplain x; a
+>>> 7
+### man-global-48: global manual page
+proc a {} {set x 1; b; set x}; proc b {} {global x; set x 7}; unset -nocomplain x; a
+>>> 1
+### man-global-49: global manual page
+proc a {} {set x 1; b; set x}; proc b {} {global x; set x 7}; unset -nocomplain x; a; set x
+>>> 7
+### man-global-50: global manual page
+proc a {} {global x; set x 1}; proc b {} {set x 2}; unset -nocomplain x; a; b; set x
+>>> 1
+### man-global-51: global manual page
+proc a {} {global x; set x 1}; proc b {} {set x 2; set x}; unset -nocomplain x; a; b
+>>> 2
+### man-global-52: global manual page
+proc a {} {global x; set x 1}; proc b {} {global x; set x 2; set x}; unset -nocomplain x; a; b
+>>> 2
+### man-global-53: global manual page
+proc a {} {global x; set x 1}; proc b {} {global x; set x}; unset -nocomplain x; a; b
+>>> 1
+### man-global-54: global manual page
+proc p {x} {global x}; catch {p 1} r; set r
+>>> variable "x" already exists
+### man-global-55: global manual page
+proc p {x} {global x; set x}; set x 5; catch {p 1} r; set r
+>>> variable "x" already exists
+### man-global-56: global manual page
+proc p {x} {global y; set x}; set y 5; p 1
+>>> 1
+### man-global-57: global manual page
+proc p {x} {global y; list $x $y}; set y 5; p 1
+>>> 1 5
+### man-global-58: global manual page
+proc p {x} {set y 1; global y}; catch {p 1} r; set r
+>>> variable "y" already exists
+### man-global-59: global manual page
+proc p {} {set y 1; global y}; catch p r; set r
+>>> variable "y" already exists
+### man-global-60: global manual page
+proc p {} {set y 1; global y; set y}; set y 5; catch p r; set r
+>>> variable "y" already exists

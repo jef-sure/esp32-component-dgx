@@ -1,0 +1,6205 @@
+### unc-proc-if-0: if with a condition that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2}
+}
+proc f1 {} {
+    set z 0
+    if "1\x20" {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1\x20" {set q 1
+>>>         error E}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-if-1: if with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} "set q 1\nset q 2"
+}
+proc f1 {} {
+    set z 0
+    if {1} "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1} "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-ifelse-0: if with else with a condition that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} else {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    if "0\x20" {set q 1
+        set q 2} else {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}"
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-ifelse-1: if with else with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    if {0} "set q 1\nset q 2" else {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}"
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-ifelse-2: if with else with an else body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} {set q 1
+        set q 2} else "set q 1\nset q 2"
+}
+proc f2 {} {
+    set z 0
+    if {0} {set q 1
+        set q 2} else "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E""
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-ifelif-0: if with elseif with a first condition that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} elseif {1} {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    if "0\x20" {set q 1
+        set q 2} elseif {1 + [error E]} {set q 1
+        set q 2}
+}
+proc f3 {} {
+    set z 0
+    if "0\x20" {set q 1
+        set q 2} elseif {1} {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}"
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-ifelif-1: if with elseif with a first body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+        set q 2}
+}
+proc f3 {} {
+    set z 0
+    if {0} "set q 1\nset q 2" elseif {1} {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}"
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-ifelif-2: if with elseif with a second condition that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    if {0} {set q 1
+        set q 2} elseif "1 +\x20\[error E\]" {set q 1
+        set q 2}
+}
+proc f3 {} {
+    set z 0
+    if {0} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}"
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-ifelif-3: if with elseif with a second body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    if {1 + [error E]} {set q 1
+        set q 2} elseif {1} "set q 1\nset q 2"
+}
+proc f2 {} {
+    set z 0
+    if {0} {set q 1
+        set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+}
+proc f3 {} {
+    set z 0
+    if {0} {set q 1
+        set q 2} elseif {1} "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2""
+>>>     (procedure "f2" line 3)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E""
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-while-0: while with a test that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    while "1 +\x20\[error E\]" {break}
+}
+proc f1 {} {
+    set z 0
+    while "1\x20" {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while "1 +\x20\[error E\]" {break}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while "1\x20" {set q 1
+>>>         error E}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-while-1: while with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    while {1 + [error E]} "set q 1\nbreak"
+}
+proc f1 {} {
+    set z 0
+    while {1} "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while {1 + [error E]} "set q 1\nbreak""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while {1} "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-for-0: for with a start that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    for "set q 1\nerror E" {1} {set q 1
+        set q 2} {break}
+}
+proc f1 {} {
+    set z 0
+    for "set q 1\nset q 2" {1 + [error E]} {set q 1
+        set q 2} {break}
+}
+proc f3 {} {
+    set z 0
+    for "set q 1\nset q 2" {1} {set q 1
+        set q 2} {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f3" line 5)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-for-1: for with a test that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    for {set q 1
+        error E} "1\x20" {set q 1
+        set q 2} {break}
+}
+proc f1 {} {
+    set z 0
+    for {set q 1
+        set q 2} "1 +\x20\[error E\]" {set q 1
+        set q 2} {break}
+}
+proc f3 {} {
+    set z 0
+    for {set q 1
+        set q 2} "1\x20" {set q 1
+        set q 2} {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}"
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-for-2: for with a next script that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    for {set q 1
+        error E} {1} "set q 1\nset q 2" {break}
+}
+proc f1 {} {
+    set z 0
+    for {set q 1
+        set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+}
+proc f3 {} {
+    set z 0
+    for {set q 1
+        set q 2} {1} "set q 1\nset q 2" {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}"
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-for-3: for with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    for {set q 1
+        error E} {1} {set q 1
+        set q 2} "set q 1\nbreak"
+}
+proc f1 {} {
+    set z 0
+    for {set q 1
+        set q 2} {1 + [error E]} {set q 1
+        set q 2} "set q 1\nbreak"
+}
+proc f3 {} {
+    set z 0
+    for {set q 1
+        set q 2} {1} {set q 1
+        set q 2} "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E""
+>>>     (procedure "f3" line 3)
+>>>     invoked from within
+>>> "f3"
+### unc-proc-foreach-0: foreach with a list of variables that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    foreach "i\x20j" {1 2} {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-foreach-1: foreach with a body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    foreach {i j} {1 2} "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach {i j} {1 2} "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-lmap-0: lmap with a list of variables that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    lmap "i\x20j" {1 2} {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-lmap-1: lmap with a body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    lmap {i j} {1 2} "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap {i j} {1 2} "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-dictfor-0: dict for with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    dict for {k v} {a 1} "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} "set q 1\nerror E""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+### unc-proc-catch-0: catch with a script that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    catch "set q 1\nerror E" m o; return -options $o $m
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E" m o"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+### unc-proc-try-0: try with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    try "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E""
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+### unc-proc-tryfin-0: try with finally with a body that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    try "set q 1\nerror E" finally {set q 1
+        set q 2}
+}
+proc f1 {} {
+    set z 0
+    try "set q 1\nset q 2" finally {set q 1
+        error E}
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}"
+>>>     (procedure "f0" line 3)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryfin-1: try with finally with a finally script that is no plain text, in a procedure
+proc f0 {} {
+    set z 0
+    try {set q 1
+        error E} finally "set q 1\nset q 2"
+}
+proc f1 {} {
+    set z 0
+    try {set q 1
+        set q 2} finally "set q 1\nerror E"
+}
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try" body line 2)
+>>>     (procedure "f0" line 2)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     (procedure "f1" line 2)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryon-0: try with a handler with a body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryon-1: try with a handler with a handler that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try {error first} on error {m} "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     (procedure "f1" line 2)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryonok-0: try with a handler of ok with a body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try "set q 1\nset q 2" on ok {m} {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryonok-1: try with a handler of ok with a handler that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try {set q 1
+        set q 2} on ok {m} "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     (procedure "f1" line 2)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-tryonfin-0: try with a handler and finally with a body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E} finally {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    try "set q 1\nerror first" on error {m} {set q 1
+        set q 2} finally {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f1" line 4)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     (procedure "f2" line 5)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-tryonfin-1: try with a handler and finally with a handler that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+        set q 2}
+}
+proc f2 {} {
+    set z 0
+    try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     (procedure "f1" line 2)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     (procedure "f2" line 2)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-tryonfin-2: try with a handler and finally with a finally script that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    try {error first} on error {m} {set q 1
+        error E} finally "set q 1\nset q 2"
+}
+proc f2 {} {
+    set z 0
+    try {error first} on error {m} {set q 1
+        set q 2} finally "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     (procedure "f1" line 2)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     (procedure "f2" line 2)
+>>>     invoked from within
+>>> "f2"
+### unc-proc-switch-0: switch with a first body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    switch -- b a "set q 1\nset q 2" b {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-switch-1: switch with a second body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    switch -- b a {set q 1
+        set q 2} b "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-switchd-0: switch with default with a first body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    switch -- z a "set q 1\nset q 2" default {set q 1
+        error E}
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}"
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-proc-switchd-1: switch with default with a default body that is no plain text, in a procedure
+proc f1 {} {
+    set z 0
+    switch -- z a {set q 1
+        set q 2} default "set q 1\nerror E"
+}
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E""
+>>>     (procedure "f1" line 3)
+>>>     invoked from within
+>>> "f1"
+### unc-top-if-0: if with a condition that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if "1\x20" {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1\x20" {set q 1
+>>>         error E}"
+### unc-top-if-1: if with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {1} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1} "set q 1\nerror E""
+### unc-top-ifelse-0: if with else with a condition that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} else {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if "0\x20" {set q 1
+        set q 2} else {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}"
+### unc-top-ifelse-1: if with else with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} "set q 1\nset q 2" else {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}"
+### unc-top-ifelse-2: if with else with an else body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} {set q 1
+        set q 2} else "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} {set q 1
+        set q 2} else "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E""
+### unc-top-ifelif-0: if with elseif with a first condition that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} elseif {1} {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if "0\x20" {set q 1
+        set q 2} elseif {1 + [error E]} {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if "0\x20" {set q 1
+        set q 2} elseif {1} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}"
+### unc-top-ifelif-1: if with elseif with a first body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} "set q 1\nset q 2" elseif {1} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}"
+### unc-top-ifelif-2: if with elseif with a second condition that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} {set q 1
+        set q 2} elseif "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}"
+### unc-top-ifelif-3: if with elseif with a second body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif {1} "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} {set q 1
+        set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    if {0} {set q 1
+        set q 2} elseif {1} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E""
+### unc-top-while-0: while with a test that is no plain text, in the script of a catch at the top level of a file
+catch {
+    while "1 +\x20\[error E\]" {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    while "1\x20" {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while "1 +\x20\[error E\]" {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while "1\x20" {set q 1
+>>>         error E}"
+### unc-top-while-1: while with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    while {1 + [error E]} "set q 1\nbreak"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    while {1} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while {1 + [error E]} "set q 1\nbreak""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while {1} "set q 1\nerror E""
+### unc-top-for-0: for with a start that is no plain text, in the script of a catch at the top level of a file
+catch {
+    for "set q 1\nerror E" {1} {set q 1
+        set q 2} {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for "set q 1\nset q 2" {1 + [error E]} {set q 1
+        set q 2} {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for "set q 1\nset q 2" {1} {set q 1
+        set q 2} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>> E
+>>>     while executing
+>>> "error E"
+### unc-top-for-1: for with a test that is no plain text, in the script of a catch at the top level of a file
+catch {
+    for {set q 1
+        error E} "1\x20" {set q 1
+        set q 2} {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} "1 +\x20\[error E\]" {set q 1
+        set q 2} {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} "1\x20" {set q 1
+        set q 2} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}"
+### unc-top-for-2: for with a next script that is no plain text, in the script of a catch at the top level of a file
+catch {
+    for {set q 1
+        error E} {1} "set q 1\nset q 2" {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} {1} "set q 1\nset q 2" {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}"
+### unc-top-for-3: for with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    for {set q 1
+        error E} {1} {set q 1
+        set q 2} "set q 1\nbreak"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} {1 + [error E]} {set q 1
+        set q 2} "set q 1\nbreak"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    for {set q 1
+        set q 2} {1} {set q 1
+        set q 2} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E""
+### unc-top-foreach-0: foreach with a list of variables that is no plain text, in the script of a catch at the top level of a file
+catch {
+    foreach "i\x20j" {1 2} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach "i\x20j" {1 2} {set q 1
+>>>         error E}"
+### unc-top-foreach-1: foreach with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    foreach {i j} {1 2} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach {i j} {1 2} "set q 1\nerror E""
+### unc-top-lmap-0: lmap with a list of variables that is no plain text, in the script of a catch at the top level of a file
+catch {
+    lmap "i\x20j" {1 2} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap "i\x20j" {1 2} {set q 1
+>>>         error E}"
+### unc-top-lmap-1: lmap with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    lmap {i j} {1 2} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap {i j} {1 2} "set q 1\nerror E""
+### unc-top-dictfor-0: dict for with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    dict for {k v} {a 1} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} "set q 1\nerror E""
+### unc-top-catch-0: catch with a script that is no plain text, in the script of a catch at the top level of a file
+catch {
+    catch "set q 1\nerror E" m o; lappend r [dict get $o -errorinfo]; error caught
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>> caught
+>>>     while executing
+>>> "error caught"
+### unc-top-try-0: try with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E""
+### unc-top-tryfin-0: try with finally with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try "set q 1\nerror E" finally {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    try "set q 1\nset q 2" finally {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}"
+>>> E
+>>>     while executing
+>>> "error E"
+### unc-top-tryfin-1: try with finally with a finally script that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try {set q 1
+        error E} finally "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    try {set q 1
+        set q 2} finally "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try" body line 2)
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+### unc-top-tryon-0: try with a handler with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+### unc-top-tryon-1: try with a handler with a handler that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try {error first} on error {m} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+### unc-top-tryonok-0: try with a handler of ok with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try "set q 1\nset q 2" on ok {m} {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+### unc-top-tryonok-1: try with a handler of ok with a handler that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try {set q 1
+        set q 2} on ok {m} "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+### unc-top-tryonfin-0: try with a handler and finally with a body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E} finally {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    try "set q 1\nerror first" on error {m} {set q 1
+        set q 2} finally {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+### unc-top-tryonfin-1: try with a handler and finally with a handler that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+        set q 2}
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+### unc-top-tryonfin-2: try with a handler and finally with a finally script that is no plain text, in the script of a catch at the top level of a file
+catch {
+    try {error first} on error {m} {set q 1
+        error E} finally "set q 1\nset q 2"
+} m o; lappend r [dict get $o -errorinfo]
+catch {
+    try {error first} on error {m} {set q 1
+        set q 2} finally "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+### unc-top-switch-0: switch with a first body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    switch -- b a "set q 1\nset q 2" b {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}"
+### unc-top-switch-1: switch with a second body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    switch -- b a {set q 1
+        set q 2} b "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E""
+### unc-top-switchd-0: switch with default with a first body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    switch -- z a "set q 1\nset q 2" default {set q 1
+        error E}
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}"
+### unc-top-switchd-1: switch with default with a default body that is no plain text, in the script of a catch at the top level of a file
+catch {
+    switch -- z a {set q 1
+        set q 2} default "set q 1\nerror E"
+} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E""
+### unc-text-if-0: if with a condition that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if "1 +\x20\[error E\]" {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s1 {if "1\x20" {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-if-1: if with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} "set q 1\nset q 2"}
+proc f0 {} { eval $::s0 }
+set s1 {if {1} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-ifelse-0: if with else with a condition that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if "1 +\x20\[error E\]" {set q 1
+        set q 2} else {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s2 {if "0\x20" {set q 1
+        set q 2} else {set q 1
+        error E}}
+proc f2 {} { eval $::s2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-ifelse-1: if with else with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s2 {if {0} "set q 1\nset q 2" else {set q 1
+        error E}}
+proc f2 {} { eval $::s2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-ifelse-2: if with else with an else body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} {set q 1
+        set q 2} else "set q 1\nset q 2"}
+proc f0 {} { eval $::s0 }
+set s2 {if {0} {set q 1
+        set q 2} else "set q 1\nerror E"}
+proc f2 {} { eval $::s2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-ifelif-0: if with elseif with a first condition that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if "1 +\x20\[error E\]" {set q 1
+        set q 2} elseif {1} {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s2 {if "0\x20" {set q 1
+        set q 2} elseif {1 + [error E]} {set q 1
+        set q 2}}
+proc f2 {} { eval $::s2 }
+set s3 {if "0\x20" {set q 1
+        set q 2} elseif {1} {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-ifelif-1: if with elseif with a first body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s2 {if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+        set q 2}}
+proc f2 {} { eval $::s2 }
+set s3 {if {0} "set q 1\nset q 2" elseif {1} {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-ifelif-2: if with elseif with a second condition that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s2 {if {0} {set q 1
+        set q 2} elseif "1 +\x20\[error E\]" {set q 1
+        set q 2}}
+proc f2 {} { eval $::s2 }
+set s3 {if {0} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-ifelif-3: if with elseif with a second body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {if {1 + [error E]} {set q 1
+        set q 2} elseif {1} "set q 1\nset q 2"}
+proc f0 {} { eval $::s0 }
+set s2 {if {0} {set q 1
+        set q 2} elseif {1 + [error E]} "set q 1\nset q 2"}
+proc f2 {} { eval $::s2 }
+set s3 {if {0} {set q 1
+        set q 2} elseif {1} "set q 1\nerror E"}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-while-0: while with a test that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {while "1 +\x20\[error E\]" {break}}
+proc f0 {} { eval $::s0 }
+set s1 {while "1\x20" {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while "1 +\x20\[error E\]" {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-while-1: while with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {while {1 + [error E]} "set q 1\nbreak"}
+proc f0 {} { eval $::s0 }
+set s1 {while {1} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while {1 + [error E]} "set q 1\nbreak""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while {1} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-for-0: for with a start that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {for "set q 1\nerror E" {1} {set q 1
+        set q 2} {break}}
+proc f0 {} { eval $::s0 }
+set s1 {for "set q 1\nset q 2" {1 + [error E]} {set q 1
+        set q 2} {break}}
+proc f1 {} { eval $::s1 }
+set s3 {for "set q 1\nset q 2" {1} {set q 1
+        set q 2} {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 3)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-for-1: for with a test that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {for {set q 1
+        error E} "1\x20" {set q 1
+        set q 2} {break}}
+proc f0 {} { eval $::s0 }
+set s1 {for {set q 1
+        set q 2} "1 +\x20\[error E\]" {set q 1
+        set q 2} {break}}
+proc f1 {} { eval $::s1 }
+set s3 {for {set q 1
+        set q 2} "1\x20" {set q 1
+        set q 2} {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-for-2: for with a next script that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {for {set q 1
+        error E} {1} "set q 1\nset q 2" {break}}
+proc f0 {} { eval $::s0 }
+set s1 {for {set q 1
+        set q 2} {1 + [error E]} "set q 1\nset q 2" {break}}
+proc f1 {} { eval $::s1 }
+set s3 {for {set q 1
+        set q 2} {1} "set q 1\nset q 2" {set q 1
+        error E}}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-for-3: for with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {for {set q 1
+        error E} {1} {set q 1
+        set q 2} "set q 1\nbreak"}
+proc f0 {} { eval $::s0 }
+set s1 {for {set q 1
+        set q 2} {1 + [error E]} {set q 1
+        set q 2} "set q 1\nbreak"}
+proc f1 {} { eval $::s1 }
+set s3 {for {set q 1
+        set q 2} {1} {set q 1
+        set q 2} "set q 1\nerror E"}
+proc f3 {} { eval $::s3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-text-foreach-0: foreach with a list of variables that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {foreach "i\x20j" {1 2} {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-foreach-1: foreach with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {foreach {i j} {1 2} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach {i j} {1 2} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-lmap-0: lmap with a list of variables that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {lmap "i\x20j" {1 2} {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-lmap-1: lmap with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {lmap {i j} {1 2} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap {i j} {1 2} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-dictfor-0: dict for with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {dict for {k v} {a 1} "set q 1\nerror E"}
+proc f0 {} { eval $::s0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-text-catch-0: catch with a script that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {catch "set q 1\nerror E" m o; return -code error -errorinfo [dict get $o -errorinfo] $m}
+proc f0 {} { eval $::s0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "f0"
+### unc-text-try-0: try with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {try "set q 1\nerror E"}
+proc f0 {} { eval $::s0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-text-tryfin-0: try with finally with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {try "set q 1\nerror E" finally {set q 1
+        set q 2}}
+proc f0 {} { eval $::s0 }
+set s1 {try "set q 1\nset q 2" finally {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryfin-1: try with finally with a finally script that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s0 {try {set q 1
+        error E} finally "set q 1\nset q 2"}
+proc f0 {} { eval $::s0 }
+set s1 {try {set q 1
+        set q 2} finally "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryon-0: try with a handler with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try "set q 1\nerror first" on error {m} {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryon-1: try with a handler with a handler that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try {error first} on error {m} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryonok-0: try with a handler of ok with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try "set q 1\nset q 2" on ok {m} {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryonok-1: try with a handler of ok with a handler that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try {set q 1
+        set q 2} on ok {m} "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-tryonfin-0: try with a handler and finally with a body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try "set q 1\nerror first" on error {m} {set q 1
+        error E} finally {set q 1
+        set q 2}}
+proc f1 {} { eval $::s1 }
+set s2 {try "set q 1\nerror first" on error {m} {set q 1
+        set q 2} finally {set q 1
+        error E}}
+proc f2 {} { eval $::s2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-tryonfin-1: try with a handler and finally with a handler that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+        set q 2}}
+proc f1 {} { eval $::s1 }
+set s2 {try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+        error E}}
+proc f2 {} { eval $::s2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-tryonfin-2: try with a handler and finally with a finally script that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {try {error first} on error {m} {set q 1
+        error E} finally "set q 1\nset q 2"}
+proc f1 {} { eval $::s1 }
+set s2 {try {error first} on error {m} {set q 1
+        set q 2} finally "set q 1\nerror E"}
+proc f2 {} { eval $::s2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval $::s2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-text-switch-0: switch with a first body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {switch -- b a "set q 1\nset q 2" b {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-switch-1: switch with a second body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {switch -- b a {set q 1
+        set q 2} b "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-switchd-0: switch with default with a first body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {switch -- z a "set q 1\nset q 2" default {set q 1
+        error E}}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}"
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-text-switchd-1: switch with default with a default body that is no plain text, in a text of eval compiled when it runs, in a procedure
+set s1 {switch -- z a {set q 1
+        set q 2} default "set q 1\nerror E"}
+proc f1 {} { eval $::s1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E""
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval $::s1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-if-0: if with a condition that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    if "1\x20" {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1\x20" {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-if-1: if with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} "set q 1\nset q 2"
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    if {1} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-ifelse-0: if with else with a condition that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} else {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if "0\x20" {set q 1
+        set q 2} else {set q 1
+        error E}
+} }
+proc f2 {} { u2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-ifelse-1: if with else with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if {0} "set q 1\nset q 2" else {set q 1
+        error E}
+} }
+proc f2 {} { u2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-ifelse-2: if with else with an else body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} {set q 1
+        set q 2} else "set q 1\nset q 2"
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if {0} {set q 1
+        set q 2} else "set q 1\nerror E"
+} }
+proc f2 {} { u2 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-ifelif-0: if with elseif with a first condition that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} elseif {1} {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if "0\x20" {set q 1
+        set q 2} elseif {1 + [error E]} {set q 1
+        set q 2}
+} }
+proc f2 {} { u2 }
+proc u3 {} { uplevel 1 {
+    if "0\x20" {set q 1
+        set q 2} elseif {1} {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-ifelif-1: if with elseif with a first body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+        set q 2}
+} }
+proc f2 {} { u2 }
+proc u3 {} { uplevel 1 {
+    if {0} "set q 1\nset q 2" elseif {1} {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-ifelif-2: if with elseif with a second condition that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if {0} {set q 1
+        set q 2} elseif "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} }
+proc f2 {} { u2 }
+proc u3 {} { uplevel 1 {
+    if {0} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-ifelif-3: if with elseif with a second body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif {1} "set q 1\nset q 2"
+} }
+proc f0 {} { u0 }
+proc u2 {} { uplevel 1 {
+    if {0} {set q 1
+        set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+} }
+proc f2 {} { u2 }
+proc u3 {} { uplevel 1 {
+    if {0} {set q 1
+        set q 2} elseif {1} "set q 1\nerror E"
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-while-0: while with a test that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    while "1 +\x20\[error E\]" {break}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    while "1\x20" {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while "1 +\x20\[error E\]" {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     while "1 +\x20\[error E\]" {break}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while "1\x20" {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     while "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-while-1: while with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    while {1 + [error E]} "set q 1\nbreak"
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    while {1} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while {1 + [error E]} "set q 1\nbreak""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     while {1 + [error E]} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while {1} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     while {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-for-0: for with a start that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    for "set q 1\nerror E" {1} {set q 1
+        set q 2} {break}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    for "set q 1\nset q 2" {1 + [error E]} {set q 1
+        set q 2} {break}
+} }
+proc f1 {} { u1 }
+proc u3 {} { uplevel 1 {
+    for "set q 1\nset q 2" {1} {set q 1
+        set q 2} {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for "set q 1\nset q 2" {1 + [error E]} {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("uplevel" body line 4)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for "set q 1\nset q 2" {1} {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-for-1: for with a test that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    for {set q 1
+        error E} "1\x20" {set q 1
+        set q 2} {break}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    for {set q 1
+        set q 2} "1 +\x20\[error E\]" {set q 1
+        set q 2} {break}
+} }
+proc f1 {} { u1 }
+proc u3 {} { uplevel 1 {
+    for {set q 1
+        set q 2} "1\x20" {set q 1
+        set q 2} {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-for-2: for with a next script that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    for {set q 1
+        error E} {1} "set q 1\nset q 2" {break}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    for {set q 1
+        set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+} }
+proc f1 {} { u1 }
+proc u3 {} { uplevel 1 {
+    for {set q 1
+        set q 2} {1} "set q 1\nset q 2" {set q 1
+        error E}
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-for-3: for with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    for {set q 1
+        error E} {1} {set q 1
+        set q 2} "set q 1\nbreak"
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    for {set q 1
+        set q 2} {1 + [error E]} {set q 1
+        set q 2} "set q 1\nbreak"
+} }
+proc f1 {} { u1 }
+proc u3 {} { uplevel 1 {
+    for {set q 1
+        set q 2} {1} {set q 1
+        set q 2} "set q 1\nerror E"
+} }
+proc f3 {} { u3 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u3" line 1)
+>>>     invoked from within
+>>> "u3 "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-up-foreach-0: foreach with a list of variables that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    foreach "i\x20j" {1 2} {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     foreach "i\x20j" {1 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-foreach-1: foreach with a body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    foreach {i j} {1 2} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach {i j} {1 2} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     foreach {i j} {1 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-lmap-0: lmap with a list of variables that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    lmap "i\x20j" {1 2} {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     lmap "i\x20j" {1 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-lmap-1: lmap with a body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    lmap {i j} {1 2} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap {i j} {1 2} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     lmap {i j} {1 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-dictfor-0: dict for with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    dict for {k v} {a 1} "set q 1\nerror E"
+} }
+proc f0 {} { u0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     dict for {k v} {a 1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-up-catch-0: catch with a script that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    catch "set q 1\nerror E" m o; return -code error -errorinfo [dict get $o -errorinfo] $m
+} }
+proc f0 {} { u0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-up-try-0: try with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    try "set q 1\nerror E"
+} }
+proc f0 {} { u0 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-up-tryfin-0: try with finally with a body that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    try "set q 1\nerror E" finally {set q 1
+        set q 2}
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    try "set q 1\nset q 2" finally {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("uplevel" body line 3)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nset q 2" finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryfin-1: try with finally with a finally script that is no plain text, in a script of uplevel written as it is
+proc u0 {} { uplevel 1 {
+    try {set q 1
+        error E} finally "set q 1\nset q 2"
+} }
+proc f0 {} { u0 }
+proc u1 {} { uplevel 1 {
+    try {set q 1
+        set q 2} finally "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try" body line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {set q 1
+>>>         error E} finally "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u0" line 1)
+>>>     invoked from within
+>>> "u0 "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {set q 1
+>>>         set q 2} finally "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryon-0: try with a handler with a body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryon-1: try with a handler with a handler that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try {error first} on error {m} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {error first} on error {m} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryonok-0: try with a handler of ok with a body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try "set q 1\nset q 2" on ok {m} {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nset q 2" on ok {m} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryonok-1: try with a handler of ok with a handler that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try {set q 1
+        set q 2} on ok {m} "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {set q 1
+>>>         set q 2} on ok {m} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-tryonfin-0: try with a handler and finally with a body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E} finally {set q 1
+        set q 2}
+} }
+proc f1 {} { u1 }
+proc u2 {} { uplevel 1 {
+    try "set q 1\nerror first" on error {m} {set q 1
+        set q 2} finally {set q 1
+        error E}
+} }
+proc f2 {} { u2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         error E} finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         set q 2} finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-tryonfin-1: try with a handler and finally with a handler that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+        set q 2}
+} }
+proc f1 {} { u1 }
+proc u2 {} { uplevel 1 {
+    try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+        error E}
+} }
+proc f2 {} { u2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-tryonfin-2: try with a handler and finally with a finally script that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    try {error first} on error {m} {set q 1
+        error E} finally "set q 1\nset q 2"
+} }
+proc f1 {} { u1 }
+proc u2 {} { uplevel 1 {
+    try {error first} on error {m} {set q 1
+        set q 2} finally "set q 1\nerror E"
+} }
+proc f2 {} { u2 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {error first} on error {m} {set q 1
+>>>         error E} finally "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     try {error first} on error {m} {set q 1
+>>>         set q 2} finally "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u2" line 1)
+>>>     invoked from within
+>>> "u2 "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-up-switch-0: switch with a first body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    switch -- b a "set q 1\nset q 2" b {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-switch-1: switch with a second body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    switch -- b a {set q 1
+        set q 2} b "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-switchd-0: switch with default with a first body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    switch -- z a "set q 1\nset q 2" default {set q 1
+        error E}
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}"
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-up-switchd-1: switch with default with a default body that is no plain text, in a script of uplevel written as it is
+proc u1 {} { uplevel 1 {
+    switch -- z a {set q 1
+        set q 2} default "set q 1\nerror E"
+} }
+proc f1 {} { u1 }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E""
+>>>     ("uplevel" body line 2)
+>>>     invoked from within
+>>> "uplevel 1 {
+>>>     switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E"
+>>> } "
+>>>     (procedure "u1" line 1)
+>>>     invoked from within
+>>> "u1 "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-if-0: if with a condition that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} }
+proc f1 {} { eval {
+    if "1\x20" {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-if-1: if with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} "set q 1\nset q 2"
+} }
+proc f1 {} { eval {
+    if {1} "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-ifelse-0: if with else with a condition that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} else {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    if "0\x20" {set q 1
+        set q 2} else {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} else {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} else {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-ifelse-1: if with else with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    if {0} "set q 1\nset q 2" else {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} "set q 1\nset q 2" else {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} "set q 1\nset q 2" else {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-ifelse-2: if with else with an else body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} {set q 1
+        set q 2} else "set q 1\nset q 2"
+} }
+proc f2 {} { eval {
+    if {0} {set q 1
+        set q 2} else "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} else "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} {set q 1
+>>>         set q 2} else "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-ifelif-0: if with elseif with a first condition that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if "1 +\x20\[error E\]" {set q 1
+        set q 2} elseif {1} {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    if "0\x20" {set q 1
+        set q 2} elseif {1 + [error E]} {set q 1
+        set q 2}
+} }
+proc f3 {} { eval {
+    if "0\x20" {set q 1
+        set q 2} elseif {1} {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} elseif {1 + [error E]} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if "0\x20" {set q 1
+>>>         set q 2} elseif {1} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-ifelif-1: if with elseif with a first body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+        set q 2}
+} }
+proc f3 {} { eval {
+    if {0} "set q 1\nset q 2" elseif {1} {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} "set q 1\nset q 2" elseif {1 + [error E]} {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} "set q 1\nset q 2" elseif {1} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-ifelif-2: if with elseif with a second condition that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    if {0} {set q 1
+        set q 2} elseif "1 +\x20\[error E\]" {set q 1
+        set q 2}
+} }
+proc f3 {} { eval {
+    if {0} {set q 1
+        set q 2} elseif "1\x20" {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif "1 +\x20\[error E\]" {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-ifelif-3: if with elseif with a second body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    if {1 + [error E]} {set q 1
+        set q 2} elseif {1} "set q 1\nset q 2"
+} }
+proc f2 {} { eval {
+    if {0} {set q 1
+        set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+} }
+proc f3 {} { eval {
+    if {0} {set q 1
+        set q 2} elseif {1} "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {1 + [error E]} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif {1 + [error E]} "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     if {0} {set q 1
+>>>         set q 2} elseif {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-while-0: while with a test that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    while "1 +\x20\[error E\]" {break}
+} }
+proc f1 {} { eval {
+    while "1\x20" {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while "1 +\x20\[error E\]" {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     while "1 +\x20\[error E\]" {break}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while "1\x20" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     while "1\x20" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-while-1: while with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    while {1 + [error E]} "set q 1\nbreak"
+} }
+proc f1 {} { eval {
+    while {1} "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "while {1 + [error E]} "set q 1\nbreak""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     while {1 + [error E]} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while {1} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     while {1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-for-0: for with a start that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    for "set q 1\nerror E" {1} {set q 1
+        set q 2} {break}
+} }
+proc f1 {} { eval {
+    for "set q 1\nset q 2" {1 + [error E]} {set q 1
+        set q 2} {break}
+} }
+proc f3 {} { eval {
+    for "set q 1\nset q 2" {1} {set q 1
+        set q 2} {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for "set q 1\nerror E" {1} {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for "set q 1\nset q 2" {1 + [error E]} {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 4)
+>>>     invoked from within
+>>> "eval {
+>>>     for "set q 1\nset q 2" {1} {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-for-1: for with a test that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    for {set q 1
+        error E} "1\x20" {set q 1
+        set q 2} {break}
+} }
+proc f1 {} { eval {
+    for {set q 1
+        set q 2} "1 +\x20\[error E\]" {set q 1
+        set q 2} {break}
+} }
+proc f3 {} { eval {
+    for {set q 1
+        set q 2} "1\x20" {set q 1
+        set q 2} {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         error E} "1\x20" {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} "1 +\x20\[error E\]" {set q 1
+>>>         set q 2} {break}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} "1\x20" {set q 1
+>>>         set q 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-for-2: for with a next script that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    for {set q 1
+        error E} {1} "set q 1\nset q 2" {break}
+} }
+proc f1 {} { eval {
+    for {set q 1
+        set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+} }
+proc f3 {} { eval {
+    for {set q 1
+        set q 2} {1} "set q 1\nset q 2" {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         error E} {1} "set q 1\nset q 2" {break}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} {1 + [error E]} "set q 1\nset q 2" {break}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} {1} "set q 1\nset q 2" {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-for-3: for with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    for {set q 1
+        error E} {1} {set q 1
+        set q 2} "set q 1\nbreak"
+} }
+proc f1 {} { eval {
+    for {set q 1
+        set q 2} {1 + [error E]} {set q 1
+        set q 2} "set q 1\nbreak"
+} }
+proc f3 {} { eval {
+    for {set q 1
+        set q 2} {1} {set q 1
+        set q 2} "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f3} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" initial command)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         error E} {1} {set q 1
+>>>         set q 2} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} {1 + [error E]} {set q 1
+>>>         set q 2} "set q 1\nbreak"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     for {set q 1
+>>>         set q 2} {1} {set q 1
+>>>         set q 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "f3"
+### unc-eval-foreach-0: foreach with a list of variables that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    foreach "i\x20j" {1 2} {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     foreach "i\x20j" {1 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-foreach-1: foreach with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    foreach {i j} {1 2} "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach {i j} {1 2} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     foreach {i j} {1 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-lmap-0: lmap with a list of variables that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    lmap "i\x20j" {1 2} {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap "i\x20j" {1 2} {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     lmap "i\x20j" {1 2} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-lmap-1: lmap with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    lmap {i j} {1 2} "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap {i j} {1 2} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     lmap {i j} {1 2} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-dictfor-0: dict for with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    dict for {k v} {a 1} "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     dict for {k v} {a 1} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-eval-catch-0: catch with a script that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    catch "set q 1\nerror E" m o; return -code error -errorinfo [dict get $o -errorinfo] $m
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "f0"
+### unc-eval-try-0: try with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    try "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+### unc-eval-tryfin-0: try with finally with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    try "set q 1\nerror E" finally {set q 1
+        set q 2}
+} }
+proc f1 {} { eval {
+    try "set q 1\nset q 2" finally {set q 1
+        error E}
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nerror E" finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("eval" body line 3)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nset q 2" finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryfin-1: try with finally with a finally script that is no plain text, in a script of eval written as it is, in a procedure
+proc f0 {} { eval {
+    try {set q 1
+        error E} finally "set q 1\nset q 2"
+} }
+proc f1 {} { eval {
+    try {set q 1
+        set q 2} finally "set q 1\nerror E"
+} }
+catch {f0} m o; lappend r [dict get $o -errorinfo]
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {set q 1
+>>>         error E} finally "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f0" line 1)
+>>>     invoked from within
+>>> "f0"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {set q 1
+>>>         set q 2} finally "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryon-0: try with a handler with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryon-1: try with a handler with a handler that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try {error first} on error {m} "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {error first} on error {m} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryonok-0: try with a handler of ok with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try "set q 1\nset q 2" on ok {m} {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nset q 2" on ok {m} {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryonok-1: try with a handler of ok with a handler that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try {set q 1
+        set q 2} on ok {m} "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {set q 1
+>>>         set q 2} on ok {m} "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-tryonfin-0: try with a handler and finally with a body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try "set q 1\nerror first" on error {m} {set q 1
+        error E} finally {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    try "set q 1\nerror first" on error {m} {set q 1
+        set q 2} finally {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         error E} finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try "set q 1\nerror first" on error {m} {set q 1
+>>>         set q 2} finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-tryonfin-1: try with a handler and finally with a handler that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+        set q 2}
+} }
+proc f2 {} { eval {
+    try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {error first} on error {m} "set q 1\nerror E" finally {set q 1
+>>>         set q 2}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {error first} on error {m} "set q 1\nset q 2" finally {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-tryonfin-2: try with a handler and finally with a finally script that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    try {error first} on error {m} {set q 1
+        error E} finally "set q 1\nset q 2"
+} }
+proc f2 {} { eval {
+    try {error first} on error {m} {set q 1
+        set q 2} finally "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+catch {f2} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... on" handler line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {error first} on error {m} {set q 1
+>>>         error E} finally "set q 1\nset q 2"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("try ... finally" body line 2)
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     try {error first} on error {m} {set q 1
+>>>         set q 2} finally "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "f2"
+### unc-eval-switch-0: switch with a first body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    switch -- b a "set q 1\nset q 2" b {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     switch -- b a "set q 1\nset q 2" b {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-switch-1: switch with a second body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    switch -- b a {set q 1
+        set q 2} b "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("b" arm line 2)
+>>>     invoked from within
+>>> "switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     switch -- b a {set q 1
+>>>         set q 2} b "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-switchd-0: switch with default with a first body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    switch -- z a "set q 1\nset q 2" default {set q 1
+        error E}
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     switch -- z a "set q 1\nset q 2" default {set q 1
+>>>         error E}
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-eval-switchd-1: switch with default with a default body that is no plain text, in a script of eval written as it is, in a procedure
+proc f1 {} { eval {
+    switch -- z a {set q 1
+        set q 2} default "set q 1\nerror E"
+} }
+catch {f1} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> E
+>>>     while executing
+>>> "error E"
+>>>     ("default" arm line 2)
+>>>     invoked from within
+>>> "switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E""
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {
+>>>     switch -- z a {set q 1
+>>>         set q 2} default "set q 1\nerror E"
+>>> } "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "f1"
+### unc-flow-foreach: continue and break in a body that is no plain text
+proc f {} { set r {}; foreach i {1 2 3 4} "if {\$i == 2} continue\nif {\$i == 4} break\nlappend r \$i"; return $r }
+f
+>>> 1 3
+### unc-flow-while: break in such a body of while, and a test that is none
+proc f {} { set i 0; while {$i < 10} "incr i\nif {\$i == 3} break"; set n 0; while "\$n < 5\x20" { incr n }; list $i $n }
+f
+>>> 3 5
+### unc-flow-for: every script of for
+proc f {} { for "set i 0\nset j 5" {$i < 3} "incr i\nincr j" "lappend r \$i\$j"; for {set i 0} "\$i < 3\x20" {incr i} { lappend r t$i }; return $r }
+f
+>>> 05 16 27 t0 t1 t2
+### unc-flow-if: return in such a body of if ends the procedure; the conditions and the bodies of else
+proc f {} { if "1\x20" "return\x20early"; return late }
+proc g {} { set x 4; if "\$x > 3\x20" "set y big\n" else "set y small\n"; if {$x > 9} "set w 1\n" elseif "\$x == 4\x20" {set w 2} else {set w 3}; list $y $w }
+list [f] [g]
+>>> early {big 2}
+### unc-flow-catch: the codes a script of catch that is no plain text ends with
+proc f {} { list [catch "set q 1\nreturn -level 0 -code 7 x" m] $m [catch "break"] [catch "continue\x20"] [catch "error\x20e" m] $m [catch "set q\x205" m] $m }
+f
+>>> 7 x 3 4 1 e 0 5
+### unc-flow-try: the body, a handler and finally of try
+proc f {} { set r [try "set q 5\nincr q" on ok {v} { list ok $v }]; lappend r [try "error bad" on error "m" "list caught\x20\$m"]; try { lappend r body } finally "lappend r\x20end"; return $r }
+f
+>>> ok 6 {caught bad} body end
+### unc-flow-dict-for: the body of dict for, and of lmap
+proc f {} { set d {}; dict for {k v} {a 1 b 2} "lappend d \$k\n lappend d \$v"; list $d [lmap i {1 2 3} "expr {\$i * 2}\n"] }
+f
+>>> {a 1 b 2} {2 4 6}
+### unc-flow-expr: expr of several words, and of a word that is no plain text
+proc f {} { list [expr {1 +} {2 *} 3] [expr "1 +\x202"] [expr "2 *\n 3"] [expr {[string length abc] +} 1] }
+f
+>>> 7 3 6 4
+### unc-flow-switch: the bodies of switch
+proc f {} { switch -- b a "list A\n" b "list B\x20b" }
+f
+>>> B b
+### unc-flow-nested: such a loop in such a loop
+proc f {} { set n 0; foreach i {1 2} "foreach j {1 2} \"incr n\\n\""; return $n }
+f
+>>> 4
+### unc-flow-locals: the variables of the procedure are those of the script, and a variable the script makes is one of the procedure
+proc f {a} { if 1 "set b \[expr {\$a + 1}\]\nset c new"; while 1 "incr a\nbreak"; list $a $b $c [info locals] }
+f 5
+>>> 6 6 new {a b c}
+### unc-flow-values: the results of such commands, as words of other commands
+proc f {} { set x [if 1 "set q 5\n"]; set y [if 0 {list a} else "list b\x20c"]; set z [if "0\x20" {list a}]; list $x $y $z [while 0 "set x 1\n"] [for {} 0 {} "set x 1\n"] [foreach i {} "set x 1\n"] [catch "list\x201" m] $m [try "list 1\x202"] [expr {2 *} {[llength {a b}]}] }
+f
+>>> 5 {b c} {} {} {} {} 0 1 {1 2} 4
+### unc-flow-in-loop: an if with such bodies in such a body of for
+proc f {n} { set r {}; for {set i 0} {$i < $n} {incr i} "if {\$i % 2} \"lappend r odd\\n\" else \"lappend r even\\n\"\nlappend r \$i"; return $r }
+f 4
+>>> even 0 odd 1 even 2 odd 3
+### unc-flow-continue: continue and break in such bodies of while and for, and return in one of foreach
+proc f {} { set c 0; while {$c < 3} "incr c\ncontinue\nincr c 100"; set d 0; for {set i 0} {$i < 5} {incr i} "if {\$i == 1} continue\nif {\$i == 3} break\nincr d"; list $c $d }
+proc g {} { foreach i {1 2} "return from\$i\n"; return no }
+list [f] [g]
+>>> {3 2} from1
+### unc-flow-unset: unset and global in such a body act on the variables of the procedure
+proc f {} { set v 1; if 1 "unset v\nset w 2"; list [info exists v] $w }
+proc g {} { if 1 "global gv\nset gv 7"; return $gv }
+list [f] [g] $gv
+>>> {0 2} 7 7
+### unc-info-nested-while: a while with such a body in an if with such a body
+proc f {} { if 1 "while 1 \"set q 1\\nerror N1\"" }
+catch {f} m o
+dict get $o -errorinfo
+>>> N1
+>>>     while executing
+>>> "error N1"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while 1 "set q 1\nerror N1""
+>>>     invoked from within
+>>> "if 1 "while 1 \"set q 1\\nerror N1\"" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-nested-foreach: in a script Tcl evaluates when the command runs, foreach adds its line, as outside a procedure
+proc f {} { while 1 "if 1 {\n set a 1\n foreach i {1 2} {\n error N2\n}\n}" }
+catch {f} m o
+dict get $o -errorinfo
+>>> N2
+>>>     while executing
+>>> "error N2"
+>>>     ("foreach" body line 2)
+>>>     invoked from within
+>>> "foreach i {1 2} {
+>>>  error N2
+>>> }"
+>>>     ("while" body line 3)
+>>>     invoked from within
+>>> "while 1 "if 1 {\n set a 1\n foreach i {1 2} {\n error N2\n}\n}" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-nested-in-compiled: such an if in the body of a foreach Tcl compiles
+proc f {} { foreach i {1 2} { if 1 "set q 1\nerror N3" } }
+catch {f} m o
+dict get $o -errorinfo
+>>> N3
+>>>     while executing
+>>> "error N3"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N3" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-nested-catch: such an if in such a script of catch
+proc f {} { catch "if 1 \"set q 1\\nerror N4\"" m o; return -options $o $m }
+catch {f} m o
+dict get $o -errorinfo
+>>> N4
+>>>     while executing
+>>> "error N4"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N4""
+>>>     invoked from within
+>>> "catch "if 1 \"set q 1\\nerror N4\"" m o"
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-after-catch: an error after a catch that took one, in such a body
+proc f {} { if 1 "catch {error inner} m\nerror N5\$m" }
+catch {f} m o
+dict get $o -errorinfo
+>>> N5inner
+>>>     while executing
+>>> "error N5$m"
+>>>     invoked from within
+>>> "if 1 "catch {error inner} m\nerror N5\$m" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-eval-in: eval in such a body, and such an if in a script of eval and of uplevel
+proc f {} { if 1 "eval {set q 1\nerror N6}" }
+proc g {} { eval { if 1 "set q 1\nerror N7" } }
+proc h {} { uplevel 0 { while 1 "set q 1\nerror N8" } }
+catch {f} m o; lappend r [dict get $o -errorinfo]
+catch {g} m o; lappend r [dict get $o -errorinfo]
+catch {h} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> N6
+>>>     while executing
+>>> "error N6"
+>>>     ("eval" body line 2)
+>>>     invoked from within
+>>> "eval {set q 1
+>>> error N6}"
+>>>     invoked from within
+>>> "if 1 "eval {set q 1\nerror N6}" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+>>> N7
+>>>     while executing
+>>> "error N7"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N7" "
+>>>     ("eval" body line 1)
+>>>     invoked from within
+>>> "eval { if 1 "set q 1\nerror N7" } "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+>>> N8
+>>>     while executing
+>>> "error N8"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while 1 "set q 1\nerror N8" "
+>>>     ("uplevel" body line 1)
+>>>     invoked from within
+>>> "uplevel 0 { while 1 "set q 1\nerror N8" } "
+>>>     (procedure "h" line 1)
+>>>     invoked from within
+>>> "h"
+### unc-info-call: a procedure such a body calls, which fails in such a body
+proc f {} { if 1 "set q 1\ng" }
+proc g {} { if 1 "set q 1\nerror N9" }
+catch {f} m o
+dict get $o -errorinfo
+>>> N9
+>>>     while executing
+>>> "error N9"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N9" "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+>>>     invoked from within
+>>> "if 1 "set q 1\ng" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-lines: the lines of such a body are counted
+proc f {} { while 1 "set q 1\n\nset w 2\n\n\nerror N10" }
+catch {f} m o
+dict get $o -errorinfo
+>>> N10
+>>>     while executing
+>>> "error N10"
+>>>     ("while" body line 6)
+>>>     invoked from within
+>>> "while 1 "set q 1\n\nset w 2\n\n\nerror N10" "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+### unc-info-try-in: try, dict for, switch and lmap in such a body
+proc f1 {} { for {set i 0} {$i < 1} {incr i} "try {\n error N11 \n} finally {\n set f 1 \n}" }
+proc f2 {} { if 1 "dict for {k v} {a 1} {\n error N12\n}" }
+proc f3 {} { if 1 "try {\n error first\n} on error {m} {\n set w 1\n error N13\n}" }
+proc f4 {} { if 1 "switch a {\n a {\n error N14\n}\n}" }
+proc f5 {} { if 1 "switch -- a a {\n error N15\n}" }
+proc f6 {} { if 1 "lmap i {1 2} {\n error N16\n}" }
+foreach p {f1 f2 f3 f4 f5 f6} { catch {$p} m o; lappend r [dict get $o -errorinfo] }
+join $r \n
+>>> N11
+>>>     while executing
+>>> "error N11 "
+>>>     ("for" body line 2)
+>>>     invoked from within
+>>> "for {set i 0} {$i < 1} {incr i} "try {\n error N11 \n} finally {\n set f 1 \n}" "
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N12
+>>>     while executing
+>>> "error N12"
+>>>     ("dict for" body line 2)
+>>>     invoked from within
+>>> "dict for {k v} {a 1} {
+>>>  error N12
+>>> }"
+>>>     invoked from within
+>>> "if 1 "dict for {k v} {a 1} {\n error N12\n}" "
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N13
+>>>     while executing
+>>> "error N13"
+>>>     ("try ... on" handler line 3)
+>>>     invoked from within
+>>> "if 1 "try {\n error first\n} on error {m} {\n set w 1\n error N13\n}" "
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N14
+>>>     while executing
+>>> "error N14"
+>>>     invoked from within
+>>> "if 1 "switch a {\n a {\n error N14\n}\n}" "
+>>>     (procedure "f4" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N15
+>>>     while executing
+>>> "error N15"
+>>>     invoked from within
+>>> "if 1 "switch -- a a {\n error N15\n}" "
+>>>     (procedure "f5" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N16
+>>>     while executing
+>>> "error N16"
+>>>     ("lmap" body line 2)
+>>>     invoked from within
+>>> "lmap i {1 2} {
+>>>  error N16
+>>> }"
+>>>     invoked from within
+>>> "if 1 "lmap i {1 2} {\n error N16\n}" "
+>>>     (procedure "f6" line 1)
+>>>     invoked from within
+>>> "$p"
+### unc-info-word: such a command as a word of another, and in an expression
+proc f1 {} { expr {[if 1 "set q 1\nerror N21"]} }
+proc f2 {} { set x [if 1 "set q 1\nerror N22"] }
+proc f3 {} { return [list [if 1 "set q 1\nerror N23"]] }
+proc f4 {} { if 1 "expr {1 +} {\[error N20\]}" }
+foreach p {f1 f2 f3 f4} { catch {$p} m o; lappend r [dict get $o -errorinfo] }
+join $r \n
+>>> N21
+>>>     while executing
+>>> "error N21"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N21""
+>>>     (procedure "f1" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N22
+>>>     while executing
+>>> "error N22"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N22""
+>>>     (procedure "f2" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N23
+>>>     while executing
+>>> "error N23"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror N23""
+>>>     (procedure "f3" line 1)
+>>>     invoked from within
+>>> "$p"
+>>> N20
+>>>     while executing
+>>> "error N20"
+>>>     invoked from within
+>>> "expr {1 +} {[error N20]}"
+>>>     invoked from within
+>>> "if 1 "expr {1 +} {\[error N20\]}" "
+>>>     (procedure "f4" line 1)
+>>>     invoked from within
+>>> "$p"
+### unc-errorline-catch: -errorline of a catch in such a body counts from the script of the catch, as in a script of eval
+proc f {} { set l {}; if 1 "catch {\n set w 1\n error N19\n} m o\nlappend l \[dict get \$o -errorline\]"; catch {
+   set w 1
+   error N19b } m o; lappend l [dict get $o -errorline]; return $l }
+proc g {} { eval { catch {
+    set w 1
+    error N18
+} m o }; return [dict get $o -errorline] }
+list [f] [g]
+>>> {3 3} 3
+### unc-catch-script: a script of catch that is no plain text: in a procedure the error is at catch, and -errorline is its line
+proc f {} {
+    set z 0
+    catch "set q 1\nerror E" m o
+    return [list [dict get $o -errorline] [dict get $o -errorinfo]]
+}
+proc g {} {
+    set z 0
+    catch "set q 1\nerror E"
+    return $::errorInfo
+}
+list [f] [g]
+>>> {3 {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E" m o"}} {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E""}
+### unc-catch-script-top: at the top level of a file catch with a variable adds nothing, and -errorline is the line in the script
+catch "set q 1\nerror E" m o
+list [dict get $o -errorline] [dict get $o -errorinfo]
+>>> 2 {E
+>>>     while executing
+>>> "error E"}
+### unc-catch-script-top-bare [dgx]: nor with none, as when tclsh runs the file itself: sourcing it, tclsh adds that the error is at catch
+catch "set q 1\nerror E"
+set ::errorInfo
+>>> E
+>>>     while executing
+>>> "error E"
+### unc-catch-script-no-proc: with a variable and no procedure Tcl runs catch uncompiled; with none it is at catch
+if 1 {
+    catch "set q 1\nerror E" m o
+    lappend r [dict get $o -errorline] [dict get $o -errorinfo]
+    catch "set q 1\nerror E"
+    lappend r $::errorInfo
+    catch "set q 1\nerror E" m
+    lappend r $::errorInfo
+}
+set r
+>>> 2 {E
+>>>     while executing
+>>> "error E"} {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E""} {E
+>>>     while executing
+>>> "error E"}
+### unc-catch-script-text: and so in a text of eval, in a procedure too
+set s {
+    catch "set q 1\nerror E" m o
+    lappend r [dict get $o -errorline] [dict get $o -errorinfo]
+    catch "set q 1\nerror E"
+    lappend r $::errorInfo
+}
+proc f {} { eval $::s; return $r }
+list [f] [eval $s]
+>>> {2 {E
+>>>     while executing
+>>> "error E"} {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E""}} {2 {E
+>>>     while executing
+>>> "error E"} {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "catch "set q 1\nerror E""}}
+### unc-try-script: the body of a try with a handler, in a procedure
+proc f {} {
+    set z 0
+    try "set q 1\nerror E" on error {m o} { return [list [dict get $o -errorline] [dict get $o -errorinfo]] }
+}
+f
+>>> 3 {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "try "set q 1\nerror E" on error {m o} { return [list [dict get $o -errorline] [dict get $o -errorinfo]] }"}
+### unc-catch-around: the chain a catch around such a command takes
+proc f1 {} {
+    catch {
+        set z 1
+        if 1 "set q 1\nerror E"
+    } m o
+    return [list [dict get $o -errorline] [dict get $o -errorinfo]]
+}
+proc f2 {} {
+    catch {
+        set z 1
+        while 1 "set q 1\nerror E"
+    } m o
+    return [list [dict get $o -errorline] [dict get $o -errorinfo]]
+}
+proc f3 {} {
+    catch {
+        set z 1
+        expr {1 +} {[error E]}
+    } m o
+    return [list [dict get $o -errorline] [dict get $o -errorinfo]]
+}
+list [f1] [f2] [f3]
+>>> {4 {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "if 1 "set q 1\nerror E""}} {4 {E
+>>>     while executing
+>>> "error E"
+>>>     ("while" body line 2)
+>>>     invoked from within
+>>> "while 1 "set q 1\nerror E""}} {4 {E
+>>>     while executing
+>>> "error E"
+>>>     invoked from within
+>>> "expr {1 +} {[error E]}"}}
+### unc-expr-own: an error of the expression itself is at the command, quoted once
+proc f {} {
+    catch { expr {1 /} {0} } m o
+    set r [list [dict get $o -errorinfo]]
+    catch { if "1/0\x20" {set a 1} } m o
+    lappend r [dict get $o -errorinfo]
+    catch { while "1/0\x20" {set a 1} } m o
+    lappend r [dict get $o -errorinfo]
+    catch { for {set i 0} "1/0\x20" {incr i} {set a 1} } m o
+    lappend r [dict get $o -errorinfo]
+    catch { expr "1/0\x20" } m o
+    lappend r [dict get $o -errorinfo]
+    return [join $r \n]
+}
+f
+>>> divide by zero
+>>>     while executing
+>>> "expr {1 /} {0} "
+>>> divide by zero
+>>>     while executing
+>>> "if "1/0\x20" {set a 1} "
+>>> divide by zero
+>>>     while executing
+>>> "while "1/0\x20" {set a 1} "
+>>> divide by zero
+>>>     while executing
+>>> "for {set i 0} "1/0\x20" {incr i} {set a 1} "
+>>> divide by zero
+>>>     while executing
+>>> "expr "1/0\x20" "
+### unc-proc-body: the body of a procedure that is no plain text: its lines are counted, its commands quoted
+proc f {} "set a 1\nerror x"
+proc g {} { if 1 "set a 1\nf" }
+catch {f} m o; lappend r [dict get $o -errorinfo]
+catch {g} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> x
+>>>     while executing
+>>> "error x"
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"
+>>> x
+>>>     while executing
+>>> "error x"
+>>>     (procedure "f" line 2)
+>>>     invoked from within
+>>> "f"
+>>>     invoked from within
+>>> "if 1 "set a 1\nf" "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"
+### unc-switch-list: an arm of a switch written as one list, with a body that is no plain text
+proc f {} { switch -- a { a "set a 1\nerror x" } }
+proc g {} { switch a a "set a 1\nerror x" }
+catch {f} m o; lappend r [dict get $o -errorinfo]
+catch {g} m o; lappend r [dict get $o -errorinfo]
+join $r \n
+>>> x
+>>>     while executing
+>>> "error x"
+>>>     ("a" arm line 2)
+>>>     invoked from within
+>>> "switch -- a { a "set a 1\nerror x" } "
+>>>     (procedure "f" line 1)
+>>>     invoked from within
+>>> "f"
+>>> x
+>>>     while executing
+>>> "error x"
+>>>     ("a" arm line 2)
+>>>     invoked from within
+>>> "switch a a "set a 1\nerror x" "
+>>>     (procedure "g" line 1)
+>>>     invoked from within
+>>> "g"

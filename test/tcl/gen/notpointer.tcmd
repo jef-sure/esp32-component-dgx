@@ -1,0 +1,4 @@
+# a type of references whose objects are numbers as large as a pointer, which no computer takes for pointers
+include <stdint.h>
+type h uint64_t
+command use {v h}

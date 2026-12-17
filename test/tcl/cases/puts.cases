@@ -1,0 +1,85 @@
+### puts-line: puts writes its text and a newline
+puts hello
+---
+hello
+### puts-nonewline: -nonewline leaves the newline out
+puts -nonewline a
+puts b
+---
+ab
+### puts-stdout: the channel stdout
+puts stdout x
+---
+x
+### puts-nonewline-stdout: -nonewline with a channel
+puts -nonewline stdout y
+puts z
+---
+yz
+### puts-result: puts gives the empty result
+puts q
+---
+q
+### puts-word: puts of a single word that looks like an option prints it
+puts -nonewline
+---
+-nonewline
+### puts-channel-word: and one that looks like a channel
+puts stdout
+---
+stdout
+### puts-bad-channel: a channel that is not there
+puts foo bar
+!!! can not find channel named "foo"
+### puts-bad-channel-nonewline: also after -nonewline
+puts -nonewline a b
+!!! can not find channel named "a"
+### puts-three: three words the first not -nonewline
+puts a b c
+!!! wrong # args: should be "puts ?-nonewline? ?channelId? string"
+### puts-none: no word
+puts
+!!c wrong # args: should be "puts ?-nonewline? ?channelId? string"
+### puts-many-lines: lines in order, from procedures as well
+proc say {x} { puts "said $x" }
+foreach w {a b c} { say $w }
+---
+said a
+said b
+said c
+### puts-numbers: numbers print as their text
+puts [expr {1 + 1}]
+puts [expr {0.5 * 3}]
+puts 0x10
+---
+2
+1.5
+0x10
+### puts-long: a long line
+set s ""
+for {set i 0} {$i < 30} {incr i} { append s "word$i " }
+puts $s
+---
+word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 
+### puts-utf8: text in UTF-8
+puts "привет ✓"
+---
+привет ✓
+### puts-dyn: puts by a substituted name
+set c puts
+$c dyn
+---
+dyn
+### puts-list-option: -nonewline made by list is the option
+puts [list -nonewline] hi
+puts ""
+---
+hi
+### puts-old-nonewline: the old form with nonewline last
+puts stdout x nonewline
+puts y
+---
+xy
+### puts-old-nonewline-channel: its channel is checked too
+puts foo x nonewline
+!!! can not find channel named "foo"

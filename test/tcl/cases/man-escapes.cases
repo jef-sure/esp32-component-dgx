@@ -1,0 +1,327 @@
+### man-escapes-1: escapes manual page
+set x "\x41"; set x
+>>> A
+### man-escapes-3: escapes manual page
+set x "\x"; string length $x
+>>> 1
+### man-escapes-4: escapes manual page
+set x "\x414"; set x
+>>> A4
+### man-escapes-5: escapes manual page
+set x "\x4g"; string length $x
+>>> 2
+### man-escapes-6: escapes manual page
+set x "\xe9"; string length $x
+>>> 1
+### man-escapes-7: escapes manual page
+set x "\xe9"; scan $x %c
+>>> 233
+### man-escapes-8: escapes manual page
+set x "\xFF"; scan $x %c
+>>> 255
+### man-escapes-9: escapes manual page
+set x "A"; set x
+>>> A
+### man-escapes-10: escapes manual page
+set x "é"; scan $x %c
+>>> 233
+### man-escapes-11: escapes manual page
+set x "€"; scan $x %c
+>>> 8364
+### man-escapes-12: escapes manual page
+set x "€x"; string length $x
+>>> 2
+### man-escapes-13: escapes manual page
+set x "\u20"; string length $x
+>>> 1
+### man-escapes-14: escapes manual page
+set x "\u2"; string length $x
+>>> 1
+### man-escapes-15: escapes manual page
+set x "\u"; string length $x
+>>> 1
+### man-escapes-16: escapes manual page
+set x "éé"; string length $x
+>>> 2
+### man-escapes-17: escapes manual page
+set x "ég"; string length $x
+>>> 2
+### man-escapes-18: escapes manual page
+set x "\u00eg"; string length $x
+>>> 2
+### man-escapes-19: escapes manual page
+set x "AB"; set x
+>>> AB
+### man-escapes-20: escapes manual page
+set x "A0"; scan $x %c
+>>> 65
+### man-escapes-21: escapes manual page
+set x "A0"; string length $x
+>>> 2
+### man-escapes-22: escapes manual page
+set x "\101"; set x
+>>> A
+### man-escapes-23: escapes manual page
+set x "\1"; scan $x %c
+>>> 1
+### man-escapes-24: escapes manual page
+set x "\12"; scan $x %c
+>>> 10
+### man-escapes-25: escapes manual page
+set x "\123"; set x
+>>> S
+### man-escapes-26: escapes manual page
+set x "\1234"; string length $x
+>>> 2
+### man-escapes-27: escapes manual page
+set x "\18"; string length $x
+>>> 2
+### man-escapes-28: escapes manual page
+set x "\0"; string length $x
+>>> 1
+### man-escapes-29: escapes manual page
+set x "\08"; string length $x
+>>> 2
+### man-escapes-30: escapes manual page
+set x "\400"; string length $x
+>>> 2
+### man-escapes-31: escapes manual page
+set x "\777"; string length $x
+>>> 2
+### man-escapes-32: escapes manual page
+set x "\a"; scan $x %c
+>>> 7
+### man-escapes-33: escapes manual page
+set x "\b"; scan $x %c
+>>> 8
+### man-escapes-34: escapes manual page
+set x "\f"; scan $x %c
+>>> 12
+### man-escapes-35: escapes manual page
+set x "\n"; scan $x %c
+>>> 10
+### man-escapes-36: escapes manual page
+set x "\r"; scan $x %c
+>>> 13
+### man-escapes-37: escapes manual page
+set x "\t"; scan $x %c
+>>> 9
+### man-escapes-38: escapes manual page
+set x "\v"; scan $x %c
+>>> 11
+### man-escapes-39: escapes manual page
+set x "\e"; string length $x
+>>> 1
+### man-escapes-40: escapes manual page
+set x "\q"; set x
+>>> q
+### man-escapes-41: escapes manual page
+set x "\z"; set x
+>>> z
+### man-escapes-42: escapes manual page
+set x "\$"; set x
+>>> $
+### man-escapes-43: escapes manual page
+set x "\["; set x
+>>> [
+### man-escapes-44: escapes manual page
+set x "\]"; set x
+>>> ]
+### man-escapes-45: escapes manual page
+set x "\{"; set x
+>>> {
+### man-escapes-46: escapes manual page
+set x "\}"; set x
+>>> }
+### man-escapes-47: escapes manual page
+set x "\\"; set x
+>>> \
+### man-escapes-48: escapes manual page
+set x "\""; set x
+>>> "
+### man-escapes-49: escapes manual page
+set x "\;"; set x
+>>> ;
+### man-escapes-50: escapes manual page
+set x "\ "; string length $x
+>>> 1
+### man-escapes-51: escapes manual page
+set x "\#"; set x
+>>> #
+### man-escapes-52: escapes manual page
+set x "\é"; set x
+>>> é
+### man-escapes-53: escapes manual page
+set x "\€"; set x
+>>> €
+### man-escapes-70: escapes manual page
+set x {\n}; string length $x
+>>> 2
+### man-escapes-71: escapes manual page
+set x {\\}; string length $x
+>>> 2
+### man-escapes-72: escapes manual page
+set x {\{}; string length $x
+>>> 2
+### man-escapes-73: escapes manual page
+set x {\}}; string length $x
+>>> 2
+### man-escapes-74: escapes manual page
+set x {\"}; string length $x
+>>> 2
+### man-escapes-75: escapes manual page
+set x {\$}; string length $x
+>>> 2
+### man-escapes-76: escapes manual page
+set x {a\\}; string length $x
+>>> 3
+### man-escapes-77: escapes manual page
+set x {\x41}; string length $x
+>>> 4
+### man-escapes-78: escapes manual page
+set x \x41; set x
+>>> A
+### man-escapes-79: escapes manual page
+set x \n; scan $x %c
+>>> 10
+### man-escapes-80: escapes manual page
+set x \t; scan $x %c
+>>> 9
+### man-escapes-81: escapes manual page
+set x é; scan $x %c
+>>> 233
+### man-escapes-82: escapes manual page
+set x \101; set x
+>>> A
+### man-escapes-83: escapes manual page
+set x \$; set x
+>>> $
+### man-escapes-84: escapes manual page
+set x \[; set x
+>>> [
+### man-escapes-85: escapes manual page
+set x \{; set x
+>>> {
+### man-escapes-86: escapes manual page
+set x \}; set x
+>>> }
+### man-escapes-87: escapes manual page
+set x \"; set x
+>>> "
+### man-escapes-89: escapes manual page
+set x \;; set x
+>>> ;
+### man-escapes-90: escapes manual page
+set x a\ b; set x
+>>> a b
+### man-escapes-91: escapes manual page
+set x a\ b; llength $x
+>>> 2
+### man-escapes-92: escapes manual page
+set x a\tb; string length $x
+>>> 3
+### man-escapes-93: escapes manual page
+set x a\nb; string length $x
+>>> 3
+### man-escapes-94: escapes manual page
+set x a\
+>>> a
+### man-escapes-96: escapes manual page
+set x a\
+>>> a
+### man-escapes-98: escapes manual page
+set x a\\b; set x
+>>> a\b
+### man-escapes-99: escapes manual page
+set x a\\\\b; set x
+>>> a\\b
+### man-escapes-100: escapes manual page
+set x a\\\nb; string length $x
+>>> 4
+### man-escapes-101: escapes manual page
+set x "a\\\nb"; string length $x
+>>> 4
+### man-escapes-102: escapes manual page
+set x "\\\\"; set x
+>>> \\
+### man-escapes-103: escapes manual page
+set x "\\\\\\"; string length $x
+>>> 3
+### man-escapes-104: escapes manual page
+set x "\\x41"; set x
+>>> \x41
+### man-escapes-105: escapes manual page
+set x "\\n"; set x
+>>> \n
+### man-escapes-106: escapes manual page
+set x "\\$x"; set x
+!!! can't read "x": no such variable
+### man-escapes-107: escapes manual page
+set x 5; set y "\\$x"; set y
+>>> \5
+### man-escapes-108: escapes manual page
+set x 5; set y "\$x"; set y
+>>> $x
+### man-escapes-109: escapes manual page
+set x 5; set y "\\\$x"; set y
+>>> \$x
+### man-escapes-110: escapes manual page
+set x 5; set y "$x\$x"; set y
+>>> 5$x
+### man-escapes-111: escapes manual page
+set x 5; set y "\\[set x]"; set y
+>>> \5
+### man-escapes-112: escapes manual page
+set x 5; set y "\[set x]"; set y
+>>> [set x]
+### man-escapes-113: escapes manual page
+set x 5; set y "[set x]"; set y
+>>> 5
+### man-escapes-114: escapes manual page
+set x 5; set y "\[set x\]"; set y
+>>> [set x]
+### man-escapes-115: escapes manual page
+set x 5; set y "[set x]\[set x]"; set y
+>>> 5[set x]
+### man-escapes-116: escapes manual page
+set x 5; set y \$x; set y
+>>> $x
+### man-escapes-117: escapes manual page
+set x 5; set y \\$x; set y
+>>> \5
+### man-escapes-118: escapes manual page
+set x 5; set y \\\$x; set y
+>>> \$x
+### man-escapes-119: escapes manual page
+set x 5; set y a\$x; set y
+>>> a$x
+### man-escapes-120: escapes manual page
+set x 5; set y a\\$x; set y
+>>> a\5
+### man-escapes-121: escapes manual page
+set x 5; set y {\$x}; set y
+>>> \$x
+### man-escapes-122: escapes manual page
+set x 5; set y {\\$x}; set y
+>>> \\$x
+### man-escapes-123: escapes manual page
+set x 5; set y "a b\tc"; string length $y
+>>> 5
+### man-escapes-124: escapes manual page
+set x 5; set y {a b\tc}; string length $y
+>>> 6
+### man-escapes-125: escapes manual page
+set x "a\tb"; string length $x
+>>> 3
+### man-escapes-126: escapes manual page
+set x {a\tb}; string length $x
+>>> 4
+### man-escapes-127: escapes manual page
+set x "a\u0000b"; string length $x
+>>> 3
+### man-escapes-128: escapes manual page
+set x "\u0000"; string length $x
+>>> 1
+### man-escapes-129: escapes manual page
+set x "a\x00b"; string length $x
+>>> 3

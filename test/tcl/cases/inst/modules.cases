@@ -1,0 +1,20 @@
+### inst-library [dgx]: a module compiled with a library knows the paths the library makes
+proc make {} { label .lib -text fromlib }
+===
+make
+.lib configure -align right
+list [.lib cget -text] [.lib cget -align]
+>>> fromlib right
+### inst-library-hidden [dgx]: a path the module makes hides that of the library, as a procedure does
+proc make {} { label .p -text lib }
+===
+button .p -text own
+.p invoke
+.p cget -text
+>>> own
+### inst-library-unknown: a path neither makes is an error of the build of the module
+proc make {} { label .p -text lib }
+===
+make
+.q cget -text
+!!c 2: invalid command name ".q"

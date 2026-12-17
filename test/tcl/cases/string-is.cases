@@ -1,0 +1,474 @@
+### string-is-integer-1: string is integer
+string is integer 12
+>>> 1
+### string-is-integer-2: string is integer
+string is integer " 12 "
+>>> 1
+### string-is-integer-3: string is integer
+string is integer ""
+>>> 1
+### string-is-integer-4: string is integer
+string is integer -strict ""
+>>> 0
+### string-is-integer-5: string is integer
+string is integer 12.5
+>>> 0
+### string-is-integer-6: string is integer
+string is integer 0x10
+>>> 1
+### string-is-integer-7: string is integer
+string is integer 4294967296
+>>> 0
+### string-is-integer-8: string is integer
+string is integer 2147483647
+>>> 1
+### string-is-integer-9: string is integer
+string is integer 2147483648
+>>> 1
+### string-is-integer-10: string is integer
+string is integer -2147483649
+>>> 1
+### string-is-integer-11: string is integer
+string is integer -4294967295
+>>> 1
+### string-is-integer-12: string is integer
+string is integer 010
+>>> 1
+### string-is-integer-13: string is integer
+string is integer +5
+>>> 1
+### string-is-integer-14: string is integer
+string is integer -
+>>> 0
+### string-is-integer-15: string is integer
+string is integer +
+>>> 0
+### string-is-integer-16: string is integer
+string is integer 1_0
+>>> 0
+### string-is-integer-17: string is integer
+string is integer 0b101
+>>> 1
+### string-is-integer-18: string is integer
+string is integer 0o17
+>>> 1
+### string-is-integer-19: string is integer
+string is integer 1e3
+>>> 0
+### string-is-integer-20: string is integer
+string is integer 12abc
+>>> 0
+### string-is-integer-21: string is integer
+string is integer Inf
+>>> 0
+### string-is-integer-22: string is integer
+string is integer " "
+>>> 0
+### string-is-integer-23: string is integer
+string is integer 99999999999
+>>> 0
+### string-is-integer-octal-1 [dgx]: 08 is a decimal integer here
+string is integer 08
+>>> 1
+### string-is-double-1: string is double
+string is double 1e3
+>>> 1
+### string-is-double-2: string is double
+string is double .5
+>>> 1
+### string-is-double-3: string is double
+string is double 5.
+>>> 1
+### string-is-double-4: string is double
+string is double Inf
+>>> 1
+### string-is-double-5: string is double
+string is double NaN
+>>> 1
+### string-is-double-6: string is double
+string is double infinity
+>>> 1
+### string-is-double-7: string is double
+string is double +Inf
+>>> 1
+### string-is-double-8: string is double
+string is double nan(0)
+>>> 1
+### string-is-double-9: string is double
+string is double 1e999
+>>> 1
+### string-is-double-10: string is double
+string is double 4294967296
+>>> 1
+### string-is-double-11: string is double
+string is double 0x10
+>>> 1
+### string-is-double-12: string is double
+string is double ""
+>>> 1
+### string-is-double-13: string is double
+string is double -strict ""
+>>> 0
+### string-is-double-14: string is double
+string is double abc
+>>> 0
+### string-is-double-15: string is double
+string is double 1e
+>>> 0
+### string-is-double-16: string is double
+string is double 1.5e+
+>>> 0
+### string-is-double-17: string is double
+string is double " 1.5 "
+>>> 1
+### string-is-double-18: string is double
+string is double 1.5x
+>>> 0
+### string-is-double-19: string is double
+string is double -.5
+>>> 1
+### string-is-double-20: string is double
+string is double .
+>>> 0
+### string-is-double-21: string is double
+string is double " "
+>>> 0
+### string-is-double-22: string is double
+string is double e5
+>>> 0
+### string-is-double-23: string is double
+string is double 1__0
+>>> 0
+### string-is-boolean-1: string is boolean
+string is boolean true
+>>> 1
+### string-is-boolean-2: string is boolean
+string is boolean t
+>>> 1
+### string-is-boolean-3: string is boolean
+string is boolean maybe
+>>> 0
+### string-is-boolean-4: string is boolean
+string is boolean 1
+>>> 1
+### string-is-boolean-5: string is boolean
+string is boolean 0
+>>> 1
+### string-is-boolean-6: string is boolean
+string is boolean 2
+>>> 0
+### string-is-boolean-7: string is boolean
+string is boolean ""
+>>> 1
+### string-is-boolean-8: string is boolean
+string is boolean -strict ""
+>>> 0
+### string-is-boolean-9: string is boolean
+string is boolean on
+>>> 1
+### string-is-boolean-10: string is boolean
+string is boolean o
+>>> 0
+### string-is-boolean-11: string is boolean
+string is boolean of
+>>> 1
+### string-is-boolean-12: string is boolean
+string is boolean 0.0
+>>> 0
+### string-is-boolean-13: string is boolean
+string is boolean Y
+>>> 1
+### string-is-boolean-14: string is boolean
+string is boolean TRUE
+>>> 1
+### string-is-boolean-15: string is boolean
+string is boolean yes
+>>> 1
+### string-is-boolean-16: string is boolean
+string is boolean nope
+>>> 0
+### string-is-boolean-17: string is boolean
+string is boolean fal
+>>> 1
+### string-is-boolean-18: string is boolean
+string is boolean " 1"
+>>> 0
+### string-is-boolean-19: string is boolean
+string is boolean 01
+>>> 0
+### string-is-boolean-20: string is boolean
+string is boolean -1
+>>> 0
+### string-is-chars-1: character classes
+string is digit 123
+>>> 1
+### string-is-chars-2: character classes
+string is digit 12a
+>>> 0
+### string-is-chars-3: character classes
+string is digit ""
+>>> 1
+### string-is-chars-4: character classes
+string is digit -strict ""
+>>> 0
+### string-is-chars-5: character classes
+string is digit ٣
+>>> 1
+### string-is-chars-6: character classes
+string is alpha abc
+>>> 1
+### string-is-chars-7: character classes
+string is alpha ab1
+>>> 0
+### string-is-chars-8: character classes
+string is alpha äß
+>>> 1
+### string-is-chars-9: character classes
+string is alpha привет
+>>> 1
+### string-is-chars-10: character classes
+string is alpha 日本語
+>>> 1
+### string-is-chars-11: character classes
+string is alpha ""
+>>> 1
+### string-is-chars-12: character classes
+string is alnum a1
+>>> 1
+### string-is-chars-13: character classes
+string is alnum "a "
+>>> 0
+### string-is-chars-14: character classes
+string is alnum ü٣
+>>> 1
+### string-is-chars-15: character classes
+string is space " \t\n"
+>>> 1
+### string-is-chars-16: character classes
+string is space a
+>>> 0
+### string-is-chars-17: character classes
+string is space " "
+>>> 1
+### string-is-chars-18: character classes
+string is space " 　"
+>>> 1
+### string-is-chars-19: character classes
+string is space ""
+>>> 1
+### string-is-chars-20: character classes
+string is upper ABC
+>>> 1
+### string-is-chars-21: character classes
+string is upper ABc
+>>> 0
+### string-is-chars-22: character classes
+string is upper ""
+>>> 1
+### string-is-chars-23: character classes
+string is upper ÀЖ
+>>> 1
+### string-is-chars-24: character classes
+string is upper 1A
+>>> 0
+### string-is-chars-25: character classes
+string is lower abc
+>>> 1
+### string-is-chars-26: character classes
+string is lower aBc
+>>> 0
+### string-is-chars-27: character classes
+string is lower ß
+>>> 1
+### string-is-chars-28: character classes
+string is lower 1a
+>>> 0
+### string-is-chars-29: character classes
+string is lower éжα
+>>> 1
+### string-is-chars-30: character classes
+string is upper ÉЖΑ
+>>> 1
+### string-is-failindex-1: -failindex
+set v X; list [string is integer -failindex v 12x] $v
+>>> 0 2
+### string-is-failindex-2: -failindex
+set v X; list [string is integer -failindex v 12] $v
+>>> 1 X
+### string-is-failindex-3: -failindex
+set v X; list [string is integer -failindex v " 12 x"] $v
+>>> 0 4
+### string-is-failindex-4: -failindex
+set v X; list [string is integer -failindex v x] $v
+>>> 0 0
+### string-is-failindex-5: -failindex
+set v X; list [string is integer -failindex v ""] $v
+>>> 1 X
+### string-is-failindex-6: -failindex
+set v X; list [string is integer -strict -failindex v ""] $v
+>>> 0 0
+### string-is-failindex-7 [dgx]: -failindex
+set v X; list [string is integer -failindex v 08] $v
+>>> 1 X
+### string-is-failindex-8: -failindex
+set v X; list [string is integer -failindex v 99999999999] $v
+>>> 0 -1
+### string-is-failindex-9: -failindex
+set v X; list [string is integer -failindex v 0x] $v
+>>> 0 1
+### string-is-failindex-10: -failindex
+set v X; list [string is integer -failindex v "1 2"] $v
+>>> 0 2
+### string-is-failindex-11: -failindex
+set v X; list [string is integer -failindex v "-"] $v
+>>> 0 0
+### string-is-failindex-12: -failindex
+set v X; list [string is integer -failindex v 12.5] $v
+>>> 0 2
+### string-is-failindex-13: -failindex
+set v X; list [string is integer -failindex v 1e3] $v
+>>> 0 1
+### string-is-failindex-14: -failindex
+set v X; list [string is integer -failindex v 0x1fg] $v
+>>> 0 4
+### string-is-failindex-15: -failindex
+set v X; list [string is integer -failindex v Inf] $v
+>>> 0 0
+### string-is-failindex-16: -failindex
+set v X; list [string is integer -failindex v " 1.5"] $v
+>>> 0 2
+### string-is-failindex-17: -failindex
+set v X; list [string is integer -failindex v 1.5.5] $v
+>>> 0 1
+### string-is-failindex-18: -failindex
+set v X; list [string is digit -failindex v 12a] $v
+>>> 0 2
+### string-is-failindex-19: -failindex
+set v X; list [string is digit -failindex v ab] $v
+>>> 0 0
+### string-is-failindex-20: -failindex
+set v X; list [string is digit -strict -failindex v ""] $v
+>>> 0 0
+### string-is-failindex-21: -failindex
+set v X; list [string is alpha -failindex v abc] $v
+>>> 1 X
+### string-is-failindex-22: -failindex
+set v X; list [string is alpha -failindex v ab1d] $v
+>>> 0 2
+### string-is-failindex-23: -failindex
+set v X; list [string is alpha -failindex v äb1] $v
+>>> 0 2
+### string-is-failindex-24: -failindex
+set v X; list [string is double -failindex v 1.5x] $v
+>>> 0 3
+### string-is-failindex-25: -failindex
+set v X; list [string is double -failindex v 1.5] $v
+>>> 1 X
+### string-is-failindex-26: -failindex
+set v X; list [string is double -failindex v " 1.5 y"] $v
+>>> 0 5
+### string-is-failindex-27: -failindex
+set v X; list [string is double -failindex v 1.5.5] $v
+>>> 0 3
+### string-is-failindex-28: -failindex
+set v X; list [string is double -failindex v 1e] $v
+>>> 0 1
+### string-is-failindex-29: -failindex
+set v X; list [string is double -failindex v abc] $v
+>>> 0 0
+### string-is-failindex-30: -failindex
+set v X; list [string is double -failindex v " "] $v
+>>> 0 0
+### string-is-failindex-31: -failindex
+set v X; list [string is double -failindex v 1.5e+] $v
+>>> 0 3
+### string-is-failindex-32: -failindex
+set v X; list [string is double -failindex v "1 2"] $v
+>>> 0 2
+### string-is-failindex-33: -failindex
+set v X; list [string is boolean -failindex v maybe] $v
+>>> 0 0
+### string-is-failindex-34: -failindex
+set v X; list [string is boolean -failindex v tru] $v
+>>> 1 X
+### string-is-failindex-35: -failindex
+set v X; list [string is boolean -strict -failindex v ""] $v
+>>> 0 0
+### string-is-failindex-36: -failindex
+set v X; list [string is upper -failindex v ABcD] $v
+>>> 0 2
+### string-is-failindex-37: -failindex
+set v X; list [string is space -failindex v "  x"] $v
+>>> 0 2
+### string-is-failindex-38: -failindex
+set v X; list [string is alnum -failindex v "ab ü1"] $v
+>>> 0 2
+### string-is-failindex-39: -failindex
+string is integer -failindex 12 x
+>>> 0
+### string-is-failindex-40: -failindex
+string is integer -failindex v
+!!! wrong # args: should be "string is integer ?-strict? ?-failindex var? str"
+### string-is-failindex-41: -failindex
+string is integer -failindex v -strict 1
+>>> 1
+### string-is-failindex-42: -failindex
+string is integer -strict -strict 1
+>>> 1
+### string-is-failindex-43: -failindex
+string is integer -failindex v -failindex w 1
+!!! wrong # args: should be "string is class ?-strict? ?-failindex var? str"
+### string-is-failindex-44: -failindex
+string is integer -failindex -strict 12x
+>>> 0
+### string-is-failindex-45: -failindex
+string is digit -str 1
+>>> 1
+### string-is-failindex-46: -failindex
+string is digit -f v 1
+>>> 1
+### string-is-failindex-47: -failindex
+string is integer -foo a
+!!! bad option "-foo": must be -strict or -failindex
+### string-is-failindex-48: -failindex
+string is integer -strict
+>>> 0
+### string-is-errors-1: classes and arguments
+string is foo a
+!!! bad class "foo": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit
+### string-is-errors-2: classes and arguments
+string is
+!!! wrong # args: should be "string is class ?-strict? ?-failindex var? str"
+### string-is-errors-3: classes and arguments
+string is integer
+!!! wrong # args: should be "string is class ?-strict? ?-failindex var? str"
+### string-is-errors-4: classes and arguments
+string is a x
+!!! ambiguous class "a": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit
+### string-is-errors-5: classes and arguments
+string is al x
+!!! ambiguous class "al": must be alnum, alpha, ascii, control, boolean, digit, double, entier, false, graph, integer, list, lower, print, punct, space, true, upper, wideinteger, wordchar, or xdigit
+### string-is-errors-6: classes and arguments
+string is i 5
+>>> 1
+### string-is-errors-7: classes and arguments
+string is dig 5
+>>> 1
+### string-is-errors-8: classes and arguments
+string is up A
+>>> 1
+### string-is-errors-9: classes and arguments
+string is doub 1.5
+>>> 1
+### string-is-other-1 [dgx]: classes of Tcl that are not here
+string is control a
+!!! bad class "control": must be alnum, alpha, boolean, digit, double, integer, lower, space, or upper
+### string-is-other-2 [dgx]: classes of Tcl that are not here
+string is ascii a
+!!! bad class "ascii": must be alnum, alpha, boolean, digit, double, integer, lower, space, or upper
+### string-is-other-3 [dgx]: classes of Tcl that are not here
+string is xdigit a
+!!! bad class "xdigit": must be alnum, alpha, boolean, digit, double, integer, lower, space, or upper
+### string-is-other-4 [dgx]: classes of Tcl that are not here
+string is wordchar a
+!!! bad class "wordchar": must be alnum, alpha, boolean, digit, double, integer, lower, space, or upper

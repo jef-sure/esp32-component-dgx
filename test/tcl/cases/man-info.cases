@@ -1,0 +1,258 @@
+### man-info-1: info manual page
+info exists x
+>>> 0
+### man-info-2: info manual page
+info exists nosuch
+>>> 0
+### man-info-3: info manual page
+set x 1; info exists x
+>>> 1
+### man-info-5: info manual page
+set x {}; info exists x
+>>> 1
+### man-info-6: info manual page
+set x ""; info exists x
+>>> 1
+### man-info-7: info manual page
+set x 1; unset x; info exists x
+>>> 0
+### man-info-8: info manual page
+set x 1; info exists X
+>>> 0
+### man-info-9: info manual page
+set x 1; info exists {x}
+>>> 1
+### man-info-10: info manual page
+set x 1; info exists "x"
+>>> 1
+### man-info-11: info manual page
+set x 1; set n x; info exists $n
+>>> 1
+### man-info-12: info manual page
+set x 1; set n y; info exists $n
+>>> 0
+### man-info-13: info manual page
+set x 1; info exists ${x}
+>>> 0
+### man-info-14: info manual page
+set x 1; info exists $x
+>>> 0
+### man-info-15: info manual page
+set é 1; info exists é
+>>> 1
+### man-info-16: info manual page
+set é 1; info exists É
+>>> 0
+### man-info-17: info manual page
+set {a b} 1; info exists {a b}
+>>> 1
+### man-info-18: info manual page
+set {a b} 1; info exists a
+>>> 0
+### man-info-19: info manual page
+set {} 1; info exists {}
+>>> 1
+### man-info-20: info manual page
+info exists {}
+>>> 0
+### man-info-21: info manual page
+info exists ""
+>>> 0
+### man-info-22: info manual page
+info exists " "
+>>> 0
+### man-info-23: info manual page
+set x 1; info exists "x "
+>>> 0
+### man-info-24: info manual page
+set x 1; info exists " x"
+>>> 0
+### man-info-25: info manual page
+set ::x 1; info exists x
+>>> 1
+### man-info-26: info manual page
+set ::x 1; info exists ::x
+>>> 1
+### man-info-27: info manual page
+set x 1; info exists ::x
+>>> 1
+### man-info-28: info manual page
+set x 1; info exists ::nosuch
+>>> 0
+### man-info-29: info manual page
+info exists ::nosuch
+>>> 0
+### man-info-30: info manual page
+proc p {} {info exists x}; p
+>>> 0
+### man-info-31: info manual page
+proc p {} {set x 1; info exists x}; p
+>>> 1
+### man-info-32: info manual page
+proc p {x} {info exists x}; p 1
+>>> 1
+### man-info-33: info manual page
+proc p {{x 1}} {info exists x}; p
+>>> 1
+### man-info-34: info manual page
+proc p {args} {info exists args}; p
+>>> 1
+### man-info-35: info manual page
+proc p {args} {info exists args}; p 1
+>>> 1
+### man-info-36: info manual page
+proc p {} {info exists x}; set x 1; p
+>>> 0
+### man-info-37: info manual page
+proc p {} {global x; info exists x}; set x 1; p
+>>> 1
+### man-info-38: info manual page
+proc p {} {global x; info exists x}; p
+>>> 0
+### man-info-39: info manual page
+proc p {} {global x; info exists x}; unset -nocomplain x; p
+>>> 0
+### man-info-40: info manual page
+proc p {} {global x; set x 1}; p; info exists x
+>>> 1
+### man-info-41: info manual page
+proc p {} {global x; info exists x}; unset -nocomplain x; p; info exists x
+>>> 0
+### man-info-42: info manual page
+proc p {} {info exists ::x}; set x 1; p
+>>> 1
+### man-info-43: info manual page
+proc p {} {info exists ::x}; unset -nocomplain x; p
+>>> 0
+### man-info-44: info manual page
+proc p {} {set x 1; unset x; info exists x}; p
+>>> 0
+### man-info-45: info manual page
+proc p {} {set x 1; info exists x}; p; info exists x
+>>> 0
+### man-info-46: info manual page
+proc p {} {foreach i {a b} {}; info exists i}; p
+>>> 1
+### man-info-47: info manual page
+proc p {} {foreach i {} {}; info exists i}; p
+>>> 0
+### man-info-48: info manual page
+proc p {} {for {set i 0} {$i < 2} {incr i} {}; info exists i}; p
+>>> 1
+### man-info-49: info manual page
+proc p {} {catch {error x} m; info exists m}; p
+>>> 1
+### man-info-50: info manual page
+proc p {} {catch {set x 1} m; info exists m}; p
+>>> 1
+### man-info-51: info manual page
+proc p {} {catch {error x}; info exists m}; p
+>>> 0
+### man-info-52: info manual page
+proc p {} {scan 5 %d x; info exists x}; p
+>>> 1
+### man-info-53: info manual page
+proc p {} {scan a %d x; info exists x}; p
+>>> 0
+### man-info-54: info manual page
+proc p {} {scan 5 %d x; set x}; p
+>>> 5
+### man-info-55: info manual page
+proc p {} {lassign {a b} x y; info exists y}; p
+>>> 1
+### man-info-56: info manual page
+proc p {} {lassign {a} x y; info exists y}; p
+>>> 1
+### man-info-57: info manual page
+proc p {} {lassign {a} x y; string length $y}; p
+>>> 0
+### man-info-58: info manual page
+proc p {} {lappend x; info exists x}; p
+>>> 1
+### man-info-59: info manual page
+proc p {} {lappend x {}; info exists x}; p
+>>> 1
+### man-info-60: info manual page
+proc p {} {append x; info exists x}; p
+!!! can't read "x": no such variable
+### man-info-61: info manual page
+proc p {} {append x {}; info exists x}; p
+>>> 1
+### man-info-62: info manual page
+proc p {} {incr x; info exists x}; p
+>>> 1
+### man-info-63: info manual page
+proc p {} {dict set x a 1; info exists x}; p
+>>> 1
+### man-info-64: info manual page
+proc p {} {dict lappend x a; info exists x}; p
+>>> 1
+### man-info-65: info manual page
+proc p {} {dict append x a; info exists x}; p
+>>> 1
+### man-info-66: info manual page
+proc p {} {dict incr x a; info exists x}; p
+>>> 1
+### man-info-67: info manual page
+proc p {} {dict unset x a; info exists x}; p
+>>> 1
+### man-info-68: info manual page
+proc p {} {dict exists $x a}; catch p r; set r
+>>> can't read "x": no such variable
+### man-info-69: info manual page
+proc p {} {dict get $x a}; catch p r; set r
+>>> can't read "x": no such variable
+### man-info-74: info manual page
+set x 1; info exists -x
+>>> 0
+### man-info-76: info manual page
+set x 1; info ex x
+>>> 1
+### man-info-77: info manual page
+set x 1; info exi x
+>>> 1
+### man-info-78: info manual page
+set x 1; info exis x
+>>> 1
+### man-info-79: info manual page
+set x 1; info exist x
+>>> 1
+### man-info-82: info manual page
+set x 1; expr {[info exists x]}
+>>> 1
+### man-info-83: info manual page
+set x 1; expr {[info exists x] ? "y" : "n"}
+>>> y
+### man-info-84: info manual page
+set x 1; expr {![info exists y]}
+>>> 1
+### man-info-85: info manual page
+set x 1; expr {[info exists x] && [info exists y]}
+>>> 0
+### man-info-86: info manual page
+set x 1; expr {[info exists x] || [info exists y]}
+>>> 1
+### man-info-87: info manual page
+set x 1; if {[info exists x]} {set r y} else {set r n}; set r
+>>> y
+### man-info-88: info manual page
+set x 1; if {[info exists y]} {set r y} else {set r n}; set r
+>>> n
+### man-info-89: info manual page
+set x 1; if {![info exists y]} {set y 5}; set y
+>>> 5
+### man-info-90: info manual page
+set x 1; if {![info exists x]} {set x 5}; set x
+>>> 1
+### man-info-91: info manual page
+unset -nocomplain x; if {![info exists x]} {set x 5}; set x
+>>> 5
+### man-info-92: info manual page
+unset -nocomplain x; if {![info exists x]} {set x 5}; if {![info exists x]} {set x 6}; set x
+>>> 5
+### man-info-93: info manual page
+unset -nocomplain x; foreach i {1 2} {if {![info exists x]} {set x $i}}; set x
+>>> 1
+### man-info-94: info manual page
+unset -nocomplain x; foreach i {1 2} {if {[info exists x]} {incr x} else {set x 10}}; set x
+>>> 11
