@@ -3,6 +3,7 @@
 
 #include "dgx_bitmap.h"
 #include "dgx_morph_sources.h"
+#include "../text/dgx_morph_glyph_priv.h"
 #include "../text/dgx_font_priv.h"
 
 typedef struct {
@@ -186,6 +187,38 @@ static int dgx_morph_symbol_step(int a, int b, float t)
     return a + (int)(d < 0.0f ? d - 0.5f : d + 0.5f);
 }
 
+void dgx_morph_glyph_draw(const dgx_morph_glyph_t *morph, float t, int x, int y, int cell, dgx_morph_dot_func_t dot, void *user_data)
+{
+    if (!morph || !dot || morph->number_of_dots <= 0 || cell < 1) return;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    /* a glyph out of nothing comes out of the middle of the other and lights up; one into nothing goes there and fades */
+    float   lit       = !morph->to ? 1.0f - t : !morph->from ? t : 1.0f;
+    uint8_t intensity = (uint8_t)(255.0f * lit + 0.5f);
+    if (!intensity) return;
+    const int64_t  mx   = (int64_t)x + (int64_t)morph->middle_at.x * cell + (int64_t)morph->middle_size.x * cell / 2;
+    const int64_t  my   = (int64_t)y + (int64_t)morph->middle_at.y * cell + (int64_t)morph->middle_size.y * cell / 2;
+    const int      half = cell / 2;
+    dgx_point_2d_t last = {0};
+    for (int i = 0; i < morph->number_of_dots; ++i) {
+        const int64_t sx = morph->from ? (int64_t)x + (int64_t)morph->from[i].x * cell : mx;
+        const int64_t sy = morph->from ? (int64_t)y + (int64_t)morph->from[i].y * cell : my;
+        const int64_t ex = morph->to ? (int64_t)x + (int64_t)morph->to[i].x * cell : mx;
+        const int64_t ey = morph->to ? (int64_t)y + (int64_t)morph->to[i].y * cell : my;
+        if (sx < INT16_MIN || sx > INT16_MAX || sy < INT16_MIN || sy > INT16_MAX || ex < INT16_MIN || ex > INT16_MAX || ey < INT16_MIN ||
+            ey > INT16_MAX)
+            continue;
+        int px = dgx_morph_symbol_step((int16_t)sx, (int16_t)ex, t) + half;
+        int py = dgx_morph_symbol_step((int16_t)sy, (int16_t)ey, t) + half;
+        if (px < INT16_MIN || px > INT16_MAX || py < INT16_MIN || py > INT16_MAX) continue;
+        dgx_point_2d_t p = {.x = (int16_t)px, .y = (int16_t)py};
+        if (i && p.x == last.x && p.y == last.y) continue;
+        last = p;
+        dot(user_data, &p, intensity);
+    }
+}
+
+DGX_DEPRECATED_USE_BEGIN
 void dgx_morph_symbol_draw(const dgx_font_symbol_morph_t *morph, float t, dgx_morph_dot_func_t dot, void *user_data)
 {
     if (!morph || !dot || morph->number_of_dots <= 0) return;
@@ -207,6 +240,7 @@ void dgx_morph_symbol_draw(const dgx_font_symbol_morph_t *morph, float t, dgx_mo
         dot(user_data, &p, intensity);
     }
 }
+DGX_DEPRECATED_USE_END
 
 int64_t dgx_morph_text_duration_us(const dgx_morph_text_t *text, int64_t duration_us, int64_t stagger_us)
 {

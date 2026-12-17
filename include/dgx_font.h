@@ -107,7 +107,7 @@ typedef struct {
     bool is_from_empty;
     bool is_to_empty;
     int scale;  ///< A dot is scale x scale pixels; m_start and m_end are their top left corners.
-} dgx_font_symbol_morph_t;
+} dgx_font_symbol_morph_t DGX_DEPRECATED("use dgx_morph_glyph_t of dgx_morph_sources.h, placed and sized when drawn");
 
 struct dgx_font_;
 /* The glyph function of the calls before dgx_font_context_t; deprecated with them. */
@@ -455,53 +455,50 @@ int dgx_font_bounds(const dgx_font_context_t *ctx, const char *str, int *top, in
 DGX_DEPRECATED("use dgx_morph_make_dot8() of dgx_morph_render.h")
 void dgx_font_make_point8(dgx_screen_t *vpoint);
 
+/*
+ * The morph of one glyph into another by the order of their dots, placed and sized when it is made: deprecated, it
+ * goes in 1.0. dgx_morph_glyph_create() of dgx_morph_sources.h makes the same morph, placed and sized when
+ * dgx_morph_glyph_draw() draws it.
+ */
+DGX_DEPRECATED_USE_BEGIN
 /**
- * @brief Build a morph descriptor that interpolates between two dot-model glyphs.
+ * @brief Build a morph descriptor that interpolates between two dot-model glyphs, in pixels.
+ * @deprecated dgx_morph_glyph_create(), with the place and the size given to dgx_morph_glyph_draw().
  *
- * Used to animate one glyph smoothly into another. Dot i of one glyph flies
- * to dot i of the other, so a font whose dots are listed in an order chosen
- * for that, as CasusDotView, morphs stroke into stroke. The dots one glyph
- * has more than the other come out of its last dot, or go into it; a glyph
- * out of nothing comes out of its middle. dgx_morph_symbol_draw() draws it
- * with the renderers of the morphing framework. Free the result with
- * dgx_font_morph_destroy().
- *
- * @param font  Dot-model font.
- * @param fromCP Source code point.
- * @param toCP   Target code point.
  * @param from_x,from_y Position of the source glyph.
  * @param to_x,to_y     Position of the target glyph.
  * @param scale  Integer scale factor.
  * @return Newly allocated morph descriptor, or NULL on failure.
  */
+DGX_DEPRECATED("use dgx_morph_glyph_create() of dgx_morph_sources.h, placed and sized by dgx_morph_glyph_draw()")
 dgx_font_symbol_morph_t *dgx_font_morph_create(  //
-    const dgx_font_t *font,                            //
-    uint32_t fromCP,                             //
-    uint32_t toCP,                               //
-    int from_x,                                  //
-    int from_y,                                  //
-    int to_x,                                    //
-    int to_y,                                    //
-    int scale                                    //
+    const dgx_font_t *font,                      //
+    uint32_t          fromCP,                    //
+    uint32_t          toCP,                      //
+    int               from_x,                    //
+    int               from_y,                    //
+    int               to_x,                      //
+    int               to_y,                      //
+    int               scale                      //
 );
 
 /**
  * @brief Destroy a morph descriptor created by dgx_font_morph_create().
- * @param ms In/out pointer to the descriptor; set to NULL on return. NULL
- *           and a pointer to NULL are valid, as when the descriptor was not
- *           made.
+ * @deprecated dgx_morph_glyph_destroy().
  */
+DGX_DEPRECATED("use dgx_morph_glyph_destroy() with dgx_morph_glyph_create()")
 void dgx_font_morph_destroy(dgx_font_symbol_morph_t **ms);
 
 /** @deprecated The names dgx_font_morph_create() and dgx_font_morph_destroy() had before. */
-DGX_DEPRECATED("use dgx_font_morph_create()")
+DGX_DEPRECATED("use dgx_morph_glyph_create() of dgx_morph_sources.h")
 static inline dgx_font_symbol_morph_t *dgx_font_make_morph_struct(const dgx_font_t *font, uint32_t from_cp, uint32_t to_cp, int from_x, int from_y,
                                                                   int to_x, int to_y, int scale)
 {
     return dgx_font_morph_create(font, from_cp, to_cp, from_x, from_y, to_x, to_y, scale);
 }
-DGX_DEPRECATED("use dgx_font_morph_destroy()")
+DGX_DEPRECATED("use dgx_morph_glyph_destroy()")
 static inline void dgx_font_make_morph_struct_destroy(dgx_font_symbol_morph_t **ms) { dgx_font_morph_destroy(ms); }
+DGX_DEPRECATED_USE_END
 
 #ifdef __cplusplus
 // @formatter:off

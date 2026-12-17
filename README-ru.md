@@ -1223,16 +1223,17 @@ dgx_matrix_destroy(&to);
 морфинг, как в `CasusDotView`, глиф может превращаться и точка за точкой:
 точка i одного глифа летит в точку i другого, а лишние точки того глифа, у
 которого их больше, сливаются в его последнюю точку или выходят из неё.
-Такой план строится в пикселях и рисуется теми же рендерерами:
+Место и размер такого морфа задаются при рисовании, рисуют его те же
+рендереры:
 
 ```c
-// both glyphs at (x, y) of the glow's frame, a dot of cell x cell pixels
-dgx_font_symbol_morph_t *digit = dgx_font_morph_create(&CasusDotView, '0', '2', x, y, x, y, cell);
+dgx_morph_glyph_t *digit = dgx_morph_glyph_create(&CasusDotView, '0', '2');
 
-dgx_morph_symbol_draw(digit, dgx_ease(DGX_EASE_SMOOTHSTEP, t), dgx_morph_glow_dot, glow);
+// the glyph at (x, y) of the glow's frame, a dot of cell x cell pixels
+dgx_morph_glyph_draw(digit, dgx_ease(DGX_EASE_SMOOTHSTEP, t), x, y, cell, dgx_morph_glow_dot, glow);
 dgx_morph_glow_present(glow, t, scr, left, top);
 
-dgx_font_morph_destroy(&digit);
+dgx_morph_glyph_destroy(&digit);
 ```
 
 Примеры: [examples/glyph_morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/glyph_morph_demo) (один

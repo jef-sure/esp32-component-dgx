@@ -8,6 +8,7 @@
 #include "vscreen/dgx_bw_screen_priv.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
+#include "dgx_morph_sources.h"
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
 
@@ -314,6 +315,12 @@ static void test_packed_depths(void)
     }
 }
 
+static void count_dot(void *user_data, const dgx_point_2d_t *p, uint8_t intensity)
+{
+    (void)p;
+    if (intensity) ++*(int *)user_data;
+}
+
 static void test_font_morph(void)
 {
     const dgx_font_t *font = &TerminusTTFMedium12;
@@ -321,17 +328,28 @@ static void test_font_morph(void)
     CHECK(dgx_font_glyph(font, 'A', &adv) != NULL);
     CHECK(dgx_font_glyph(font, 0x10ffff, &adv) == NULL);
 
-    dgx_font_symbol_morph_t *m = dgx_font_morph_create(font, 'A', 0x10ffff, 0, 12, 20, 12, 1);
-    CHECK(m && m->number_of_dots > 0 && !m->is_from_empty && m->is_to_empty);
-    if (m) dgx_font_morph_destroy(&m);
+    /* a glyph the font does not have is one of no dots: the other goes out into its middle, or comes out of it */
+    int                dots = 0;
+    dgx_morph_glyph_t *m    = dgx_morph_glyph_create(font, 'A', 0x10ffff);
+    dgx_morph_glyph_draw(m, 0.0f, 0, 12, 1, count_dot, &dots);
+    CHECK(m && dots > 0);
+    dots = 0;
+    dgx_morph_glyph_draw(m, 1.0f, 0, 12, 1, count_dot, &dots);
+    CHECK(dots == 0);
+    dgx_morph_glyph_destroy(&m);
 
-    m = dgx_font_morph_create(font, 0x10ffff, 'A', 0, 12, 20, 12, 1);
-    CHECK(m && m->number_of_dots > 0 && m->is_from_empty && !m->is_to_empty);
-    if (m) dgx_font_morph_destroy(&m);
+    m = dgx_morph_glyph_create(font, 0x10ffff, 'A');
+    dgx_morph_glyph_draw(m, 0.0f, 0, 12, 1, count_dot, &dots);
+    CHECK(m && dots == 0);
+    dgx_morph_glyph_draw(m, 1.0f, 0, 12, 1, count_dot, &dots);
+    CHECK(dots > 0);
+    dgx_morph_glyph_destroy(&m);
 
-    m = dgx_font_morph_create(font, 0x10ffff, 0x10fffe, 0, 12, 20, 12, 1);
-    CHECK(m && m->number_of_dots == 0 && m->is_from_empty && m->is_to_empty);
-    if (m) dgx_font_morph_destroy(&m);
+    dots = 0;
+    m    = dgx_morph_glyph_create(font, 0x10ffff, 0x10fffe);
+    for (float t = 0.0f; t <= 1.0f; t += 0.25f) dgx_morph_glyph_draw(m, t, 0, 12, 1, count_dot, &dots);
+    CHECK(m && dots == 0);
+    dgx_morph_glyph_destroy(&m);
 }
 
 /* src pixel (x, y) holds x + 16 * y + 1; dst starts at zero */

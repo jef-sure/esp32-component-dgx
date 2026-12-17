@@ -255,8 +255,8 @@ static void use(const dgx_font_t *font)
         dgx_bit_matrix_t *m = dgx_morph_glyph_matrix(font, cp);
         dgx_matrix_destroy(&m);
     }
-    dgx_font_symbol_morph_t *ms = dgx_font_morph_create(font, 'A', '0', 0, 0, 10, 0, 1);
-    dgx_font_morph_destroy(&ms);
+    dgx_morph_glyph_t *ms = dgx_morph_glyph_create(font, 'A', '0');
+    dgx_morph_glyph_destroy(&ms);
 }
 
 /* every cut of a file is refused; every byte spoiled four ways is refused or gives a font that is used safely */

@@ -146,9 +146,10 @@ the lines of the panel, then what the panel is. These change in 1.0:
 - The morph of one glyph into another by the order of its dots,
   `dgx_font_morph_create()`, is placed and sized when it is made; the other
   morphs are placed and sized when they are drawn. A form placed and sized
-  when drawn comes in a 0.12 version, and `dgx_font_morph_create()`,
-  `dgx_font_morph_destroy()` and `dgx_font_symbol_morph_t` are deprecated
-  then.
+  when drawn came in 0.12.21, `dgx_morph_glyph_create()` and
+  `dgx_morph_glyph_draw()`, and `dgx_font_morph_create()`,
+  `dgx_font_morph_destroy()`, `dgx_font_symbol_morph_t` and
+  `dgx_morph_symbol_draw()`, which draws it, are deprecated there.
 - `dgx_font_make_point8()`, which draws a round dot into a small virtual
   screen of 8 bits for the dot renderers, becomes a call of
   `dgx_morph_render.h` that returns `esp_err_t` and refuses a screen that

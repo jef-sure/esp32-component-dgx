@@ -1037,52 +1037,64 @@ static bool symbol_is_glyph(const symbol_dots_t *d, const dgx_font_t *font, uint
 /* a morph by the order of the dots: the dots "0" has more than "2" end in the last dot of "2" as one dot */
 static void test_symbol_draw(void)
 {
-    const dgx_font_t              *font = &CasusDotView;
-    dgx_font_symbol_morph_t *m = dgx_font_morph_create(font, '0', '2', 10, 50, 10, 50, 3);
-    CHECK(m && m->scale == 3 && m->number_of_dots == 27);
-    symbol_dots_t d = { 0 };
-    dgx_morph_symbol_draw(m, 1.0f, symbol_dot, &d);
+    const dgx_font_t  *font = &CasusDotView;
+    dgx_morph_glyph_t *m    = dgx_morph_glyph_create(font, '0', '2');
+    CHECK(m != NULL);
+    symbol_dots_t d = {0};
+    dgx_morph_glyph_draw(m, 1.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(symbol_is_glyph(&d, font, '2', 10, 50, 3) && d.intensity == 255);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 0.0f, symbol_dot, &d);
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 0.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(symbol_is_glyph(&d, font, '0', 10, 50, 3));
-    dgx_font_morph_destroy(&m);
+    /* placed and sized when drawn: the same morph elsewhere and larger */
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 0.0f, 100, 20, 5, symbol_dot, &d);
+    CHECK(symbol_is_glyph(&d, font, '0', 100, 20, 5));
+    dgx_morph_glyph_destroy(&m);
+    CHECK(m == NULL);
 
     /* and the other way: they come out of it */
-    m = dgx_font_morph_create(font, '2', '0', 10, 50, 10, 50, 3);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 0.0f, symbol_dot, &d);
+    m = dgx_morph_glyph_create(font, '2', '0');
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 0.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(symbol_is_glyph(&d, font, '2', 10, 50, 3));
-    dgx_font_morph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
 
     /* out of nothing: nothing at the start, half lit from the middle half way */
-    m = dgx_font_morph_create(font, ' ', '2', 10, 50, 10, 50, 3);
-    CHECK(m && m->is_from_empty && !m->is_to_empty);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 0.0f, symbol_dot, &d);
+    m = dgx_morph_glyph_create(font, ' ', '2');
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 0.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(d.count == 0);
-    dgx_morph_symbol_draw(m, 0.5f, symbol_dot, &d);
+    dgx_morph_glyph_draw(m, 0.5f, 10, 50, 3, symbol_dot, &d);
     CHECK(d.count > 0 && d.intensity == 128);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 1.0f, symbol_dot, &d);
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 1.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(symbol_is_glyph(&d, font, '2', 10, 50, 3));
-    dgx_font_morph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
 
     /* into nothing: gone at the end */
-    m = dgx_font_morph_create(font, '2', ' ', 10, 50, 10, 50, 3);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 1.0f, symbol_dot, &d);
+    m = dgx_morph_glyph_create(font, '2', ' ');
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 1.0f, 10, 50, 3, symbol_dot, &d);
     CHECK(d.count == 0);
-    dgx_font_morph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
 
     /* nothing to draw and nothing to draw with */
-    dgx_morph_symbol_draw(NULL, 0.5f, symbol_dot, &d);
-    m = dgx_font_morph_create(font, ' ', ' ', 0, 0, 0, 0, 1);
-    d = (symbol_dots_t){ 0 };
-    dgx_morph_symbol_draw(m, 0.5f, symbol_dot, &d);
-    dgx_morph_symbol_draw(m, 0.5f, NULL, NULL);
+    dgx_morph_glyph_draw(NULL, 0.5f, 0, 0, 1, symbol_dot, &d);
+    m = dgx_morph_glyph_create(font, ' ', ' ');
+    CHECK(m != NULL);
+    d = (symbol_dots_t){0};
+    dgx_morph_glyph_draw(m, 0.5f, 0, 0, 1, symbol_dot, &d);
+    dgx_morph_glyph_draw(m, 0.5f, 0, 0, 1, NULL, NULL);
     CHECK(d.count == 0);
-    dgx_font_morph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
+    dgx_morph_glyph_destroy(NULL);
+    m = dgx_morph_glyph_create(font, '0', '2');
+    dgx_morph_glyph_draw(m, 0.5f, 0, 0, 0, symbol_dot, &d); /* a cell of no pixels */
+    CHECK(d.count == 0);
+    dgx_morph_glyph_destroy(&m);
+    CHECK(dgx_morph_glyph_create(NULL, '0', '2') == NULL);
 }
 
 /* a bitmap glyph larger than the 8 bits a dot of a dot font has: its dots keep their places */
@@ -1091,18 +1103,60 @@ static void test_symbol_large(void)
     enum { SIDE = 150, PITCH = (SIDE + 7) / 8 };
     static uint8_t diagonal[SIDE * PITCH];
     for (int i = 0; i < SIDE; ++i) diagonal[i * PITCH + i / 8] |= (uint8_t)(0x80u >> (i % 8));
-    const dgx_glyph_t            glyph[] = { { 0, SIDE, SIDE, SIDE + 2, 1, 1 - SIDE, 0 } };
-    const dgx_glyph_array_t      ranges[] = { { '\\', 1, 0 }, { 0, 0, 0 } };
-    dgx_font_t               font = { .glyph_ranges = ranges, .y_advance = SIDE + 4, .f_type = DGX_FONT_BITMAP_LINES, .glyphs = glyph, .data = diagonal };
-    dgx_font_symbol_morph_t *m = dgx_font_morph_create(&font, '\\', '\\', 20, 400, 30, 410, 2);
-    bool                     placed = m && m->number_of_dots == SIDE;
-    for (int i = 0; placed && i < SIDE; ++i) {
-        placed = m->m_start[i].x == 20 + (1 + i) * 2 && m->m_start[i].y == 400 + (1 - SIDE + i) * 2 &&
-                 m->m_end[i].x == 30 + (1 + i) * 2 && m->m_end[i].y == 410 + (1 - SIDE + i) * 2;
-    }
+    const dgx_glyph_t       glyph[]  = {{0, SIDE, SIDE, SIDE + 2, 1, 1 - SIDE, 0}};
+    const dgx_glyph_array_t ranges[] = {{'\\', 1, 0}, {0, 0, 0}};
+    dgx_font_t              font = {.glyph_ranges = ranges, .y_advance = SIDE + 4, .f_type = DGX_FONT_BITMAP_LINES, .glyphs = glyph, .data = diagonal};
+    dgx_morph_glyph_t      *m    = dgx_morph_glyph_create(&font, '\\', '\\');
+    symbol_dots_t           d    = {0};
+    dgx_morph_glyph_draw(m, 0.0f, 20, 400, 2, symbol_dot, &d);
+    bool placed = m && d.count == SIDE;
+    for (int i = 0; placed && i < 64; ++i) placed = d.x[i] == 20 + (1 + i) * 2 + 1 && d.y[i] == 400 + (1 - SIDE + i) * 2 + 1;
     CHECK(placed);
-    dgx_font_morph_destroy(&m);
+    dgx_morph_glyph_destroy(&m);
 }
+
+/*
+ * The form of 0.12.20, deprecated: dgx_font_morph_create() at one place and dgx_morph_symbol_draw() emit the dots of
+ * dgx_morph_glyph_create() drawn there, one by one, for dot fonts and bitmap ones, glyphs of no dots too.
+ */
+typedef struct {
+    int     count;
+    int16_t x[400], y[400];
+    uint8_t intensity[400];
+} glyph_trace_t;
+
+static void glyph_trace(void *user_data, const dgx_point_2d_t *p, uint8_t intensity)
+{
+    glyph_trace_t *g = user_data;
+    if (g->count < 400) g->x[g->count] = p->x, g->y[g->count] = p->y, g->intensity[g->count] = intensity;
+    ++g->count;
+}
+
+DGX_DEPRECATED_USE_BEGIN
+static void test_symbol_old_form(void)
+{
+    const dgx_font_t *fonts[]  = {&CasusDotView, &TerminusTTFMedium12, &WeatherIconsRegular13};
+    static const char pairs[][2] = {{'0', '2'}, {'8', '1'}, {' ', '7'}, {'4', ' '}, {' ', ' '}, {'A', 'g'}};
+    static const int  places[][3] = {{10, 50, 3}, {-7, 200, 1}, {300, 30, 4}};
+    for (size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f)
+        for (size_t k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k)
+            for (size_t p = 0; p < sizeof(places) / sizeof(places[0]); ++p) {
+                const int                x = places[p][0], y = places[p][1], cell = places[p][2];
+                dgx_font_symbol_morph_t *old = dgx_font_morph_create(fonts[f], (uint32_t)pairs[k][0], (uint32_t)pairs[k][1], x, y, x, y, cell);
+                dgx_morph_glyph_t       *now = dgx_morph_glyph_create(fonts[f], (uint32_t)pairs[k][0], (uint32_t)pairs[k][1]);
+                CHECK(old && now);
+                for (float t = 0.0f; old && now && t <= 1.0f; t += 0.125f) {
+                    static glyph_trace_t a, b;
+                    memset(&a, 0, sizeof(a)), memset(&b, 0, sizeof(b));
+                    dgx_morph_symbol_draw(old, t, glyph_trace, &a);
+                    dgx_morph_glyph_draw(now, t, x, y, cell, glyph_trace, &b);
+                    CHECK(a.count == b.count && a.count <= 400 && memcmp(&a, &b, sizeof(a)) == 0);
+                }
+                dgx_font_morph_destroy(&old);
+                dgx_morph_glyph_destroy(&now);
+            }
+}
+DGX_DEPRECATED_USE_END
 
 /* the same plan, the merging flights counted too */
 static void check_same_merge(dgx_morph_t *a, dgx_morph_t *b)
@@ -1217,6 +1271,7 @@ int main(void)
     test_merge_to_empty();
     test_symbol_draw();
     test_symbol_large();
+    test_symbol_old_form();
     test_text_options();
     test_old_forms();
 

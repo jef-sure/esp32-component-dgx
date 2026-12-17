@@ -173,10 +173,14 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     measures += font->yBottomMax;                                           // deprecated
     measures += font->xOffsetLowest;                                        // deprecated
     measures += font->xRightMax;                                            // deprecated
-    dgx_font_symbol_morph_t *dm = dgx_font_morph_create(font, 'a', 'b', 0, 0, 10, 0, 1);
+    dgx_font_symbol_morph_t *dm = dgx_font_morph_create(font, 'a', 'b', 0, 0, 10, 0, 1); // deprecated
     if (dm) measures += (int)dm->fromCP;                                    // deprecated
     if (dm) measures += (int)dm->toCP;                                      // deprecated
-    dgx_font_morph_destroy(&dm);
+    dgx_morph_symbol_draw(dm, 0.5f, NULL, NULL);                            // deprecated
+    dgx_font_morph_destroy(&dm);                                            // deprecated
+    dgx_morph_glyph_t *glyph_morph = dgx_morph_glyph_create(font, 'a', 'b');
+    dgx_morph_glyph_draw(glyph_morph, 0.5f, 0, 0, 1, NULL, NULL);
+    dgx_morph_glyph_destroy(&glyph_morph);
     (void)g, (void)ranges, (void)measures;
 
     /* handwriting */

@@ -6,6 +6,13 @@ Charts of values: lines, smooth curves and bars over a grid, with axes whose
 scales are found from the values, drawn whole or only where values have
 changed, and pies.
 
+All the new forms of calls that [Changes planned for DGX 1.0](docs/changes-1.0-en.md)
+promised for a 0.12 version: one call with options for a gauge and for a
+dot morph, `user_data` first in every function a program gives to DGX, a
+glyph morph placed and sized when it is drawn, the names of easing, the SPI
+mode in the options. The old forms are deprecated beside them and warn at
+their use; they go in 1.0.
+
 Added:
 
 - **Charts**, `dgx_chart.h`: `dgx_chart_draw()` draws series of the
@@ -65,6 +72,11 @@ Added:
   `dgx_gauge_init_with()` and `dgx_gauge_init_soft()`, which took thirteen
   and fourteen arguments. It returns `ESP_ERR_INVALID_ARG` for a NULL
   argument.
+- `dgx_morph_glyph_create()`, `dgx_morph_glyph_draw()` and
+  `dgx_morph_glyph_destroy()` of `dgx_morph_sources.h`: the morph of one
+  glyph into another by the order of their dots, made in dots of the font
+  and placed and sized when it is drawn, as the other morphs are. The same
+  morph may be drawn in several places and sizes.
 
 Deprecated, until DGX 1.0, each with a warning at its use that names the new
 form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
@@ -80,7 +92,11 @@ form, as [Changes planned for DGX 1.0](docs/changes-1.0-en.md) says:
   give the plans `dgx_morph_plan()` gives; sources of a program's own in
   the old form are called as before;
 - `dgx_gauge_init_with()`, `dgx_gauge_init_soft()` and
-  `dgx_gauge_color_with_fn_t`. They draw the ring `dgx_gauge_setup()` draws.
+  `dgx_gauge_color_with_fn_t`. They draw the ring `dgx_gauge_setup()` draws;
+- `dgx_font_morph_create()`, `dgx_font_morph_destroy()`,
+  `dgx_font_symbol_morph_t` and `dgx_morph_symbol_draw()`, the glyph morph
+  placed and sized when it is made. It emits the dots of
+  `dgx_morph_glyph_draw()`.
 
 Tests:
 
@@ -94,6 +110,10 @@ Tests:
 - test_gauge.c compares the rings of the old gauge calls with those of
   `dgx_gauge_setup()`, hard and soft, at several values, and checks the
   refusals of a NULL argument.
+- test_morph.c compares the dots of the old glyph morph with those of
+  `dgx_morph_glyph_draw()`, one by one, for a dot font and two bitmap ones,
+  glyphs of no dots included; test_bw.c, test_hw_font.c and test_soft_text.c
+  use the new glyph morph.
 
 Fixed:
 

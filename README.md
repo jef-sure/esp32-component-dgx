@@ -1203,17 +1203,17 @@ dgx_matrix_destroy(&to);
 In a dot font whose dots are listed in an order meant for morphing, such as
 `CasusDotView`, a glyph can also morph dot by dot: dot i of one glyph flies
 to dot i of the other, and the dots one glyph has more than the other go into
-its last dot or come out of it. Such a plan is made in pixels and drawn by the
-same renderers:
+its last dot or come out of it. Such a morph is placed and sized when it is
+drawn, by the same renderers:
 
 ```c
-// both glyphs at (x, y) of the glow's frame, a dot of cell x cell pixels
-dgx_font_symbol_morph_t *digit = dgx_font_morph_create(&CasusDotView, '0', '2', x, y, x, y, cell);
+dgx_morph_glyph_t *digit = dgx_morph_glyph_create(&CasusDotView, '0', '2');
 
-dgx_morph_symbol_draw(digit, dgx_ease(DGX_EASE_SMOOTHSTEP, t), dgx_morph_glow_dot, glow);
+// the glyph at (x, y) of the glow's frame, a dot of cell x cell pixels
+dgx_morph_glyph_draw(digit, dgx_ease(DGX_EASE_SMOOTHSTEP, t), x, y, cell, dgx_morph_glow_dot, glow);
 dgx_morph_glow_present(glow, t, scr, left, top);
 
-dgx_font_morph_destroy(&digit);
+dgx_morph_glyph_destroy(&digit);
 ```
 
 Examples: [examples/glyph_morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/glyph_morph_demo) (one large

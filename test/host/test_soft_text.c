@@ -547,6 +547,20 @@ static void test_dots(void)
     dgx_screen_destroy(&scr), dgx_screen_destroy(&a);
 }
 
+/* the dots a glyph morph emits, in order */
+typedef struct {
+    int            count;
+    dgx_point_2d_t at[256];
+    uint8_t        intensity[256];
+} dot_trace_t;
+
+static void trace_dot(void *user_data, const dgx_point_2d_t *p, uint8_t intensity)
+{
+    dot_trace_t *t = user_data;
+    if (t->count < 256) t->at[t->count] = *p, t->intensity[t->count] = intensity;
+    ++t->count;
+}
+
 /* the morphs take of a soft font the pixels DGX_FONT_MONO draws: as of the font of one bit cut from it */
 static void test_morph_sources(void)
 {
@@ -557,14 +571,16 @@ static void test_morph_sources(void)
         CHECK(a && b && dgx_matrix_equals(a, b) && a->number_of_set_cells > 0);
         dgx_matrix_destroy(&a), dgx_matrix_destroy(&b);
     }
-    dgx_font_symbol_morph_t *a = dgx_font_morph_create(&f.font, 'A', 'B', 0, 0, 10, 0, 2);
-    dgx_font_symbol_morph_t *b = dgx_font_morph_create(&mono.font, 'A', 'B', 0, 0, 10, 0, 2);
-    CHECK(a && b && a->number_of_dots == b->number_of_dots && a->number_of_dots > 0);
-    if (a && b && a->number_of_dots == b->number_of_dots) {
-        CHECK(!memcmp(a->m_start, b->m_start, sizeof(*a->m_start) * a->number_of_dots));
-        CHECK(!memcmp(a->m_end, b->m_end, sizeof(*a->m_end) * a->number_of_dots));
+    dgx_morph_glyph_t *a = dgx_morph_glyph_create(&f.font, 'A', 'B');
+    dgx_morph_glyph_t *b = dgx_morph_glyph_create(&mono.font, 'A', 'B');
+    CHECK(a && b);
+    for (float t = 0.0f; a && b && t <= 1.0f; t += 0.25f) {
+        dot_trace_t ta = {0}, tb = {0};
+        dgx_morph_glyph_draw(a, t, 0, 0, 2, trace_dot, &ta);
+        dgx_morph_glyph_draw(b, t, 0, 0, 2, trace_dot, &tb);
+        CHECK(ta.count > 0 && ta.count == tb.count && !memcmp(&ta, &tb, sizeof(ta)));
     }
-    dgx_font_morph_destroy(&a), dgx_font_morph_destroy(&b);
+    dgx_morph_glyph_destroy(&a), dgx_morph_glyph_destroy(&b);
 }
 
 /* the measures of a text by a context: those of the old call, times the scale */
