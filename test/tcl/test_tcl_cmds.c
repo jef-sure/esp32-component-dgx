@@ -1441,6 +1441,21 @@ static void test_oom_descriptions(void)
     CHECK(cmem.used == cmds_bytes);
 }
 
+/* an error text cut to fit its room ends with "..." after its last whole word, as on a chip, where the room is short */
+static void test_error_cut(void)
+{
+    static const char *const subs[] = {"arc", "batch", "circle", "clip", "copy", "destroy", "ellipse", "fill", "flush", "get"};
+    char                     out[64];
+    size_t                   n = dgxt_cdesc_sub_error(subs, 10, "arcs", 4, out, sizeof out);
+    CHECK(n > sizeof out - 1);
+    size_t len = strlen(out);
+    CHECK(len <= sizeof out - 1 && len >= 4 && !strcmp(out + len - 3, "...") && out[len - 4] == ' ');
+    CHECK(!strncmp(out, "unknown or ambiguous subcommand \"arcs\": must be arc, ", 52));
+    /* a text that fits is whole */
+    char big[512];
+    CHECK(dgxt_cdesc_sub_error(subs, 10, "arcs", 4, big, sizeof big) == strlen(big) && !strstr(big, "...") && strstr(big, ", or get"));
+}
+
 int main(void)
 {
     read_cmds();
@@ -1454,6 +1469,7 @@ int main(void)
     test_bytes_memory();
     test_var_scope();
     test_made_held();
+    test_error_cut();
     test_reads();
     test_reads_leave_result();
     test_nan();

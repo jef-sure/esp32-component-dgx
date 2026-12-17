@@ -196,10 +196,13 @@ What makes up the figures:
   firmware whose scripts call them, take 1.4 KB of flash, 134 bytes of IRAM
   for their interrupt handler, and 128 bytes of RAM on an ESP32 with
   `-Os`, besides the functions of the ESP-IDF GPIO driver they call.
-- The [`dgx` commands](#the-gpio-and-dgx-sets) take 0.6 KB
+- The [`dgx` commands](#the-gpio-and-dgx-sets) take 1.8 KB
   of flash on an ESP32 with `-Os` in a firmware whose scripts call one of
-  them, and 2.9 KB with all eleven; the screens in memory add 4 bytes of
-  RAM. The DGX functions they call cost the same as when called from C.
+  them, `dgx line`, and 13.6 KB with all twenty-nine; the screens in
+  memory add 4 bytes of RAM. The DGX functions they call cost the same as
+  when called from C. A command keeps every function its options may
+  call: `dgx line` brings the strokes of a pen and the shapes of DGX for
+  `-width` and paint, 19 KB more, though its script gives neither.
 - [Byte strings](#bytes-from-c) take 1.6 KB of flash on an ESP32 with
   `-Os` in every firmware: their kind of value, words of the kind
   `bytes`, `append` and `puts` of bytes. `binary`, in a firmware whose
@@ -4622,18 +4625,36 @@ dgx_tcl_draw_memory(&pixels);
 Each command calls one function of DGX, and the firmware keeps only the
 commands its scripts call, so it holds only the functions of DGX those
 call: a script that draws lines brings in no font, no JPEG decoder and
-no curves. `-fill` chooses between two functions when the script is
-compiled, as every option is a word written literally in the script.
+no curves. The options of a command are read when it runs, so the
+firmware keeps every function of DGX a command it calls may take:
+`dgx line` keeps those of `-width` and of paint too.
 
 | Command | Function of DGX |
 | --- | --- |
 | `dgx fill` | `dgx_fill_rectangle()` |
 | `dgx pixel` | `dgx_set_pixel()` |
-| `dgx line` | `dgx_draw_line()` |
-| `dgx rect`, `dgx rect -fill` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()` |
-| `dgx circle`, `dgx circle -fill` | `dgx_draw_circle()`, `dgx_fill_circle()` |
+| `dgx line` | `dgx_draw_line()`; with `-width` or `-round`, `dgx_draw_thick_segment()`; with paint, `dgx_draw_polyline_with()` |
+| `dgx rect` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()`, `dgx_draw_round_rectangle()`, `dgx_fill_round_rectangle()`; with paint or a fraction, `dgx_fill_round_rectangle_with()` |
+| `dgx circle` | `dgx_draw_circle()`, `dgx_fill_circle()`; with paint, `dgx_fill_ring_with()`, `dgx_fill_ellipse_with()` |
+| `dgx ellipse` | `dgx_draw_ellipse()`, `dgx_fill_ellipse()`; with paint or a fraction, `dgx_fill_ellipse_with()` |
+| `dgx arc` | `dgx_draw_arc()` |
+| `dgx sector` | `dgx_fill_sector()` |
+| `dgx ring` | `dgx_fill_ring_with()` |
+| `dgx wedge` | `dgx_draw_wedge_with()` |
+| `dgx triangle` | `dgx_draw_triangle()`, `dgx_fill_triangle()` |
+| `dgx polygon` | `dgx_draw_polyline()`, `dgx_fill_polygon_with()`, `dgx_draw_polyline_with()` |
+| `dgx polyline` | `dgx_draw_polyline()`; with a fraction, `-smooth`, `-monotone` or paint, `dgx_draw_polyline_with()` |
+| `dgx bezier` | `dgx_draw_bezier3()`, `dgx_draw_bezier4()` |
 | `dgx text` | `dgx_font_draw()` |
+| `dgx textsize` | `dgx_font_bounds()` |
 | `dgx size` | none |
+| `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
+| `dgx texture` | `dgx_draw_texture_rect()` |
+| `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
+| `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
+| `dgx flush` | `dgx_screen_flush()` |
+| `dgx snapshot` | `dgx_screen_snapshot_print()` |
 | `dgx vscreen` | `dgx_vscreen_from_array()` |
 | `dgx copy` | `dgx_vscreen_to_screen()` |
 | `dgx get` | `dgx_vscreen_to_argb8888()` |
@@ -4642,7 +4663,7 @@ compiled, as every option is a word written literally in the script.
 The last four, the screens in memory, exist only with
 `DGX_ENABLE_VSCREEN`. Without it they are not described, and a script
 that calls one does not build:
-`unknown or ambiguous subcommand "vscreen": must be circle, fill, line, pixel, rect, size, or text`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
 
 The pixels of the screens the scripts make come from the memory the
 program gives them with `dgx_tcl_draw_memory()`, not from the memory of

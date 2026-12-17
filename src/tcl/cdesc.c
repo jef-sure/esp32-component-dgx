@@ -32,9 +32,24 @@ static void put_str(put_t *p, const char *text)
     put(p, text, strlen(text));
 }
 
+/* ends the text; one cut to fit ends with "..." after its last whole word */
 static size_t done(put_t *p)
 {
-    if (p->cap) p->out[p->len < p->cap ? p->len : p->cap - 1] = 0;
+    if (!p->cap) return p->len;
+    if (p->len < p->cap) {
+        p->out[p->len] = 0;
+        return p->len;
+    }
+    if (p->cap < 5) {
+        p->out[p->cap - 1] = 0;
+        return p->len;
+    }
+    /* room for "..." and the NUL, back to the space before the word that was cut */
+    size_t n = p->cap - 4;
+    while (n > 0 && p->out[n - 1] != ' ')
+        n--;
+    if (!n) n = p->cap - 4;
+    memcpy(p->out + n, "...", 4);
     return p->len;
 }
 

@@ -49,7 +49,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx circle`](#dgx-circle), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx fill`](#dgx-fill), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx rect`](#dgx-rect), [`dgx size`](#dgx-size), [`dgx text`](#dgx-text), [`dgx vscreen`](#dgx-vscreen), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5386,13 +5386,44 @@ gpio on 0 falling pressed
   или 8 бит. Любое другое целое — ошибка
   `bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff`.
 - Координаты и размеры — целые, в точках, от левого верхнего угла экрана.
+  Исключение — фигуры, края которых могут лежать между точками:
+  `rect -fill`, `ellipse -fill`, `ring`, `wedge`, `polygon` и `polyline`.
+  Их слова — числа, в том числе дробные; место считается с точностью до
+  шестнадцатой доли точки, так что стрелка или мяч сдвигаются за кадр
+  меньше чем на точку. Целое число значит там то же, что везде: `x` —
+  середина точки `x`.
+- **Список точек** — плоский список чисел, `{x0 y0 x1 y1 ...}`.
+- **Краска** — опции команд `line`, `rect`, `circle`, `ellipse`, `ring`,
+  `wedge`, `polygon` и `polyline`:
+
+  | Опция | Что делает |
+  | --- | --- |
+  | `-soft` | мягкие края: точка на краю фигуры смешивается с тем, что под ней, по тому, какую её долю фигура закрывает |
+  | `-opacity n` | полупрозрачная краска, от 0 — её нет — до 255 — непрозрачна |
+  | `-paper color` | мягкие края и полупрозрачная краска смешиваются с этим цветом, а не с тем, что лежит на экране |
+  | `-linear {x0 y0 x1 y1 color}` | переход цвета вдоль линии от `x0 y0`, где цвет фигуры, до `x1 y1`, где `color` |
+  | `-radial {x0 y0 x1 y1 color}` | переход цвета от `x0 y0`, где цвет фигуры, к окружности через `x1 y1`, где `color` |
+
+  Фигуру с краской рисуют фигуры DGX, см.
+  [Фигуры между пикселями](api-ru.md#фигуры-между-пикселями), фигуру без
+  краски — вызов целых точек, как раньше. Смешивать краску можно на
+  экране, точки которого читаются: на экране в памяти, на дисплее DSI, на
+  дисплее, который рисуют сначала в памяти. Дисплей за шиной, как ILI9341
+  на CYD, прочитать нельзя: там точка мягкого края закрашивается целиком,
+  если фигура закрывает её хотя бы наполовину, и не закрашивается совсем,
+  если меньше, — разве что `-paper` скажет, какой цвет под ней.
 
 Команды проверяются по описаниям при компиляции скрипта:
 `dgx line &screen 0 0 1 1 red` останавливает сборку с ошибкой
-`expected integer but got "red"`, `dgx rect &screen 0 0 10 10 0xff -fil`
-— с ошибкой `bad option "-fil": must be -fill`. Опция — слово, записанное
-как есть, поэтому `-fill` выбирает одну из двух функций DGX ещё при
-компиляции скрипта.
+`expected integer but got "red"`, `dgx circle &screen 0 0 10 0xff -fil`
+— с ошибкой `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, or -radial`.
+Опция — слово, записанное как есть, поэтому опечатка в ней останавливает
+сборку.
+
+Значения опций читаются, когда команда работает, поэтому прошивка держит
+код всех способов, которыми может рисовать вызванная команда. `dgx line`
+держит штрихи пера и фигуры DGX ради `-width` и краски — около 19 КБ
+флеша на ESP32, — даже если ни один скрипт их не задаёт.
 
 Мяч, который летит через экран: каждый кадр рисуется в куске памяти,
 который накрывает его старое и новое место, и кладётся на дисплей
@@ -5433,36 +5464,200 @@ dgx pixel screen x y color
 ### dgx line
 
 ```
-dgx line screen x0 y0 x1 y1 color
+dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?краска?
 ```
 
-Рисует линию толщиной в одну точку от `x0 y0` до `x1 y1`, через
-`dgx_draw_line()`.
+Рисует линию от `x0 y0` до `x1 y1`: в одну точку толщиной через
+`dgx_draw_line()` или толщиной `-width`, от 1 до 1436, через
+`dgx_draw_thick_segment()`. Концы срезаны поперёк, если `-round` не
+ставит на каждый круг. С [краской](#команды-dgx) линию рисует
+`dgx_draw_polyline_with()`, всегда с круглыми концами, и её точки должны
+лежать в пределах 2047 точек экрана.
+
+```
+bad width 0: must be from 1 to 1436
+```
 
 ### dgx rect
 
 ```
-dgx rect screen x y width height color ?-fill?
+dgx rect screen x y width height color ?-fill? ?-radius r? ?краска?
 ```
 
 Рисует контур прямоугольника с левым верхним углом в `x y`, через
 `dgx_draw_rectangle()`, а с `-fill` — залитый прямоугольник, через
-`dgx_fill_rectangle()`.
+`dgx_fill_rectangle()`. `-radius` скругляет углы, через
+`dgx_draw_round_rectangle()` и `dgx_fill_round_rectangle()`.
+
+Здесь целое `x` — левый край точки `x`, как у `dgx_fill_rectangle()`.
+Залитый прямоугольник с краской или с дробью хоть в одном слове рисует
+`dgx_fill_round_rectangle_with()`, и края его лежат между точками. Контур
+рисуется целыми точками: дробь округляется, а краска — ошибка
+`paint is for the inside of a rectangle: add -fill`.
 
 ### dgx circle
 
 ```
-dgx circle screen x y radius color ?-fill?
+dgx circle screen x y radius color ?-fill? ?краска?
 ```
 
 Рисует окружность с центром в `x y`, через `dgx_draw_circle()`, а с
 `-fill` — залитый круг, через `dgx_fill_circle()`. Радиус — от 0 до
 32767: `bad radius -1: must be from 0 to 32767`.
 
+С краской залитый круг рисует `dgx_fill_ellipse_with()`, а окружность —
+это кольцо шириной в точку по точкам, лежащим в `radius` от центра, через
+`dgx_fill_ring_with()`. Круг фигуры и круг `dgx_fill_circle()` могут
+отличаться несколькими точками края.
+
+### dgx ellipse
+
+```
+dgx ellipse screen x y rx ry color ?-fill? ?краска?
+```
+
+Рисует контур эллипса с центром в `x y` и осями вдоль строк и столбцов,
+через `dgx_draw_ellipse()`, а с `-fill` — залитый эллипс, через
+`dgx_fill_ellipse()`. Залитый эллипс с краской или с дробью хоть в одном
+слове рисует `dgx_fill_ellipse_with()`. Контур рисуется целыми точками, а
+краска на нём — ошибка `paint is for the inside of an ellipse: add -fill`.
+
+### dgx arc
+
+```
+dgx arc screen x y rx ry from to color ?-width w?
+```
+
+Рисует часть контура эллипса между двумя углами, через `dgx_draw_arc()`,
+толщиной `-width`, с круглыми концами. Углы — в градусах против часовой
+стрелки от луча вправо, 90 — вверх. Мягкая дуга окружности — это
+`dgx ring` с `-from`, `-to`, `-round` и `-soft`.
+
+### dgx sector
+
+```
+dgx sector screen x y rx ry from to color
+```
+
+Заливает часть эллипса между двумя лучами, через `dgx_fill_sector()`;
+углы те же, что у `dgx arc`.
+
+### dgx ring
+
+```
+dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?краска?
+```
+
+Заливает точки, которые лежат от середины точки `x y` дальше `inner` и не
+дальше `outer`, через `dgx_fill_ring_with()`. Кольцо от 0 до `r` — тот же
+круг, что `dgx ellipse x y r r -fill` с краской. `-from` и `-to`
+оставляют часть между двумя лучами, углы — как у `dgx arc`, по умолчанию
+кольцо целое; `-round` закрывает её концы половинками круга шириной с
+кольцо. Дуга шкалы в 270 градусов, серая, и поверх неё часть, которую
+занимает значение от 0 до 100:
+
+```tcl
+dgx ring &screen 120 120 70 80 0x303030 -from 225 -to -45 -round -soft
+dgx ring &screen 120 120 70 80 0x40c0ff -from 225 -to [expr {225 - 2.7 * $value}] -round -soft
+```
+
+```
+bad radii 5.0 4.0: from 0 to 32767, the inner one not past the outer one
+```
+
+### dgx wedge
+
+```
+dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?краска?
+```
+
+Рисует прямую, толщина которой ровно меняется от `width0` в `x0 y0` до
+`width1` в `x1 y1`, через `dgx_draw_wedge_with()`: стрелку прибора.
+Концы срезаны поперёк, а с `-round` это круги той толщины, какая у линии
+там. Стрелка шкалы выше, которая сдвигается меньше чем на точку за раз:
+
+```tcl
+set a [expr {(225 - 2.7 * $value) * 3.14159265 / 180}]
+dgx wedge &screen 120 120 [expr {120 + 60 * cos($a)}] [expr {120 - 60 * sin($a)}] 6 1.5 0xff4040 -round -soft
+```
+
+### dgx triangle
+
+```
+dgx triangle screen x0 y0 x1 y1 x2 y2 color ?-fill?
+```
+
+Рисует контур треугольника, через `dgx_draw_triangle()`, а с `-fill` —
+залитый треугольник, через `dgx_fill_triangle()`.
+
+### dgx polygon
+
+```
+dgx polygon screen points color ?-fill? ?краска?
+```
+
+Рисует контур многоугольника из трёх углов и больше, последний угол
+соединён с первым, толщиной в точку, через `dgx_draw_polyline()`, а с
+краской — через `dgx_draw_polyline_with()`. С `-fill` многоугольник
+заливает `dgx_fill_polygon_with()`: выпуклый или нет, со сторонами,
+которые пересекаются, или без них. Залитый многоугольник и многоугольник
+с краской лежат в пределах 2047 точек.
+
+```
+bad points: a list of pairs x y, not of 5 numbers
+bad points: must be at least 3, not 2
+bad point 3000.0 0.0: a shape with paint or an edge between pixels must lie within 2047 pixels
+```
+
+### dgx polyline
+
+```
+dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?краска?
+```
+
+Рисует линию через точки, через `dgx_draw_polyline()`: прямо от одной к
+следующей, толщиной `-width`, по умолчанию 1, с круглыми стыками. Концы
+срезаны поперёк, если `-round` не ставит на каждый круг; `-closed`
+соединяет последнюю точку с первой.
+
+С дробью в точке или в толщине, с `-smooth` или `-monotone`, с краской
+линию рисует `dgx_draw_polyline_with()`: толщиной от шестнадцатой доли
+точки, всегда с круглыми концами, в пределах 2047 точек. `-smooth` ведёт
+через точки плавную кривую; `-monotone` — кривую для значений графика,
+у которых `x` растёт от точки к точке: она не показывает пиков, которых
+нет в значениях. График списка значений:
+
+```tcl
+set points {}
+set x 10
+foreach v $values {
+    lappend points $x [expr {200 - $v}]
+    incr x 20
+}
+dgx polyline &screen $points 0x40c0ff -width 2.5 -monotone -soft
+```
+
+```
+a curve is -smooth or -monotone, not both
+a curve of -monotone goes right and cannot be -closed
+the x of the points of a curve of -monotone must grow
+```
+
+### dgx bezier
+
+```
+dgx bezier screen points color ?-width w? ?-pieces n?
+```
+
+Рисует кривую Безье по трём точкам, через `dgx_draw_bezier3()`, или по
+четырём, через `dgx_draw_bezier4()`, толщиной `-width`, с круглыми
+концами. Кривая рисуется `-pieces` прямыми кусками, от 0 до 1000; 0, по
+умолчанию, — столько, чтобы отойти от кривой не больше чем на полточки.
+
 ### dgx text
 
 ```
-dgx text screen x y text ?-font font? ?-color color? ?-bg color?
+dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
 ```
 
 Рисует текст от начала его базовой линии в `x y`, через
@@ -5473,12 +5668,43 @@ dgx text screen x y text ?-font font? ?-color color? ?-bg color?
 `-bg` заливает клетку текста этим цветом и рисует символы поверх, как
 `DGX_FONT_FILL`: число, нарисованное заново на том же месте, — счётчик —
 не оставляет следов предыдущего. У шрифта в 2 или 4 бита на точку мягкие
-края, а дисплей за шиной даёт их только с `-bg`: его точки нельзя прочитать
-обратно, так что без `-bg` краям не с чем смешиваться, и текст рисуется с
-жёсткими краями.
+края, а дисплей за шиной даёт их только с `-bg` или `-paper`: его точки
+нельзя прочитать обратно, так что без них краям не с чем смешиваться, и
+текст рисуется с жёсткими краями.
+
+`-paper` говорит, какой цвет под текстом, не заливая его клетку, как
+`DGX_FONT_BG`: мягкие края смешиваются с ним, а то, что лежит вокруг
+букв, остаётся как было. Так рисуется мягкий текст по фону одного цвета
+на дисплее за шиной. `-bg` и `-paper` вместе — ошибка
+`-bg fills the cell of the text and -paper is only mixed into its edges: give one of them`.
+`-mono` рисует шрифт в 2 или 4 бита как шрифт в один бит, `-hard` красит
+в полный цвет каждую точку, которой касается буква, — чтобы стереть
+мягкий текст без ореола.
+
+`-scale` рисует каждую точку шрифта квадратом `n` на `n`, от 1 до 255.
+`-field` ставит текст в поле шириной в столько точек, по `-align`: всё
+поле, кроме букв, получает цвет `-bg`, так что счётчик или часы,
+нарисованные заново на том же месте, не оставляют ничего от прежнего, как
+бы длинно оно ни было. Тогда команда возвращает ширину поля.
 
 Слово шрифта, которое не шрифт, — ошибка
 `expected reference to font but "&screen" refers to screen`.
+
+### dgx textsize
+
+```
+dgx textsize text ?-font font? ?-scale n?
+```
+
+Возвращает размер текста таким, каким его рисует `dgx text`, через
+`dgx_font_bounds()`, списком: на сколько он уходит вдоль строки, где верх
+самой высокой буквы от базовой линии, над ней — отрицательно, и высоту от
+этого верха до низа самой низкой буквы. Текст посреди экрана 320x240:
+
+```tcl
+lassign [dgx textsize $s -font &title] width top height
+dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
+```
 
 ### dgx size
 
@@ -5487,6 +5713,100 @@ dgx size screen
 ```
 
 Возвращает ширину и высоту экрана списком.
+
+### dgx scroll
+
+```
+dgx scroll screen x y width height dx dy ?-fill color?
+```
+
+Сдвигает картинку в прямоугольнике экрана на `dx` вправо и `dy` вниз,
+отрицательные — в другую сторону, через `dgx_scroll()`, и заливает
+освободившуюся полосу цветом `-fill`; без него, через
+`dgx_scroll_no_fill()`, полосу рисует сам скрипт. Экран, который можно
+прочитать, сдвигает любую картинку. Дисплей за шиной сдвигает только то,
+что его панель сдвигает сама, как ILI9341 вдоль длинной стороны панели;
+любой другой сдвиг — ошибка
+`the screen can neither be read nor move this picture itself`.
+
+### dgx clip
+
+```
+dgx clip screen ?x y width height?
+```
+
+Задаёт область отсечения экрана, через `dgx_screen_clip()`: с этого
+момента всё, что рисуют на экране любой скрипт и сама программа,
+попадает только внутрь прямоугольника. Без прямоугольника возвращает
+область списком, `0 0 320 240`, если её нет. `dgx unclip` её снимает.
+
+### dgx unclip
+
+```
+dgx unclip screen
+```
+
+Снимает область отсечения экрана, через `dgx_screen_unclip()`.
+
+### dgx batch
+
+```
+dgx batch screen body
+```
+
+Выполняет тело, открыв пакет экрана, через `dgx_screen_batch_begin()` и
+`dgx_screen_batch_end()`: всё, что тело нарисовало, уходит на дисплей
+одним обновлением, когда тело кончается, и кадр из многих фигур не
+мигает. Пакеты вкладываются друг в друга. Пакет закрывается, как бы тело
+ни кончилось, и с ошибкой тоже, а также когда скрипт кончается, пока
+тело ждёт. Тело, которое ждёт, с `after` внутри, не даёт дисплею
+обновиться, пока не кончится.
+
+### dgx flush
+
+```
+dgx flush screen
+```
+
+Отправляет то, что нарисовано на экране и ещё не отправлено, через
+`dgx_screen_flush()`: внутри пакета — чтобы показать часть кадра.
+
+### dgx texture
+
+```
+dgx texture screen x y width height texture ?tx ty tw th?
+```
+
+Кладёт часть текстуры — экрана в памяти той же глубины, что и экран, —
+на прямоугольник, растягивая или сжимая её, через
+`dgx_draw_texture_rect()`. Часть — вся текстура, если `tx ty tw th` не
+говорят иначе; размер 0 значит «до края текстуры».
+
+### dgx quad
+
+```
+dgx quad screen points texture ?tx ty tw th?
+```
+
+Кладёт часть текстуры на выпуклый четырёхугольник из четырёх точек, через
+`dgx_draw_texture_quad()`, без поправки на перспективу.
+
+```
+bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
+the texture cannot be read, or the screen takes no windows
+```
+
+### dgx snapshot
+
+```
+dgx snapshot screen name ?x y width height?
+```
+
+Печатает снимок прямоугольника экрана, по умолчанию всего экрана, в
+консоль, через `dgx_screen_snapshot_print()`: строками, которые читает
+`tools/dgx_snapshot.py` и превращает в файл `.dgxi`. Имя — из букв, цифр,
+`-`, `_` и `.`, а точки экрана должны читаться. Строки идут в консоль
+чипа, а не в вывод `puts`.
 
 ### dgx vscreen
 
@@ -5567,8 +5887,10 @@ dgx destroy screen
 
 Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen`, `dgx copy`, `dgx get` и
 `dgx destroy` в наборе нет, и скрипт, который вызывает одну из них, не
-собирается: `unknown or ambiguous subcommand "vscreen": must be circle,
-fill, line, pixel, rect, size, or text`.
+собирается: `unknown or ambiguous subcommand "vscreen": must be arc,
+batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon,
+polyline, quad, rect, ring, scroll, sector, size, snapshot, text,
+textsize, texture, triangle, unclip, or wedge`.
 
 ## Чего нет
 

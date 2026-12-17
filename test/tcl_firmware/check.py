@@ -53,12 +53,15 @@ TRACE = ("trace_written", "trace_go", "run_traces")
 # the same of draw.tcl: the command dgx it calls, and the function of DGX that draws a line
 DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line"}
 DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel", "dgx_tcl_draw_rect", "dgx_tcl_draw_circle", "dgx_tcl_draw_text",
+                   "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_textsize", "dgx_tcl_draw_batch",
                    "dgx_tcl_draw_size", "dgx_tcl_vscreen_vscreen", "dgx_tcl_vscreen_copy", "dgx_tcl_vscreen_get",
                    "dgx_tcl_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
                    "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
 # what a script of one command dgx must not bring: fonts and text, handwriting, JPEG, curves and the strokes of the pen
-DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_thick",
-              "dgx_draw_polyline", "dgx_draw_arc", "dgx_stroke_", "dgx_morph")
+# A line of a width or with paint is drawn by the strokes of the pen and the shapes of DGX, which dgx line keeps for its
+# options, so those are not among them.
+DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
+              "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph")
 
 
 def symbols(build):

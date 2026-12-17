@@ -1,7 +1,7 @@
-# The commands dgx of DGX that draw on a screen: their functions are in dgx_draw.c. A screen is a reference, a display
-# or a screen in memory the program lends, or one a script made by dgx vscreen (dgx_vscreen.tcmd); a color is an
-# integer 0xRRGGBB, which dgx_screen_rgb() makes a color of the screen. dgx_tcl_init() adds the set when the scripts of
-# the build call one of its commands, and a firmware whose scripts call none holds nothing of it.
+# The commands dgx of DGX that draw on a screen: their functions are in dgx_draw.c and dgx_shape.c. A screen is a
+# reference, a display or a screen in memory the program lends, or one a script made by dgx vscreen (dgx_vscreen.tcmd);
+# a color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color of the screen. dgx_tcl_init() adds the set when
+# the scripts of the build call one of its commands, and a firmware whose scripts call none holds nothing of it.
 prefix dgx_tcl_draw_
 include dgx_tcl_draw.h
 
@@ -10,10 +10,44 @@ type screen {dgx_screen_t *} dgx_tcl_draw_screen_release
 # a font the program asks for in its CMakeLists and lends: dgx text takes the one named &font unless -font names another
 type font {const dgx_font_t *}
 
-command dgx fill   {screen screen} {color int}
-command dgx pixel  {screen screen} {x int} {y int} {color int}
-command dgx line   {screen screen} {x0 int} {y0 int} {x1 int} {y1 int} {color int}
-command dgx rect   {screen screen} {x int} {y int} {width int} {height int} {color int} {-fill}
-command dgx circle {screen screen} {x int} {y int} {radius int} {color int} {-fill}
-command dgx text   {screen screen} {x int} {y int} {text any} {-font font &font} {-color int 0xffffff} {-bg int -1}
-command dgx size   {screen screen}
+# The paint of a shape, the last words of the commands that take it: soft edges, translucent, mixed with a paper
+# instead of with what lies on the screen, a gradient {x0 y0 x1 y1 color} from the color of the shape to that color.
+# A shape given none of them is drawn by the call of DGX of whole pixels, where there is one.
+
+command dgx fill     {screen screen} {color int}
+command dgx pixel    {screen screen} {x int} {y int} {color int}
+command dgx line     {screen screen} {x0 int} {y0 int} {x1 int} {y1 int} {color int} {-width int 1} {-round} \
+                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx rect     {screen screen} {x float} {y float} {width float} {height float} {color int} {-fill} \
+                     {-radius float 0} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx circle   {screen screen} {x int} {y int} {radius int} {color int} {-fill} \
+                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx ellipse  {screen screen} {x float} {y float} {rx float} {ry float} {color int} {-fill} \
+                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx arc      {screen screen} {x int} {y int} {rx int} {ry int} {from float} {to float} {color int} {-width int 1}
+command dgx sector   {screen screen} {x int} {y int} {rx int} {ry int} {from float} {to float} {color int}
+command dgx ring     {screen screen} {x float} {y float} {inner float} {outer float} {color int} {-from float 0} \
+                     {-to float 360} {-round} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx wedge    {screen screen} {x0 float} {y0 float} {x1 float} {y1 float} {width0 float} {width1 float} \
+                     {color int} {-round} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx triangle {screen screen} {x0 int} {y0 int} {x1 int} {y1 int} {x2 int} {y2 int} {color int} {-fill}
+command dgx polygon  {screen screen} {points list} {color int} {-fill} \
+                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx polyline {screen screen} {points list} {color int} {-width float 1} {-closed} {-round} {-smooth} \
+                     {-monotone} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+command dgx bezier   {screen screen} {points list} {color int} {-width int 1} {-pieces int 0}
+command dgx text     {screen screen} {x int} {y int} {text any} {-font font &font} {-color int 0xffffff} \
+                     {-bg int -1} {-paper int -1} {-mono} {-hard} {-scale int 1} {-field int 0} \
+                     {-align {enum left center right} left}
+command dgx textsize {text any} {-font font &font} {-scale int 1}
+command dgx size     {screen screen}
+command dgx scroll   {screen screen} {x int} {y int} {width int} {height int} {dx int} {dy int} {-fill int -1}
+command dgx texture  {screen screen} {x int} {y int} {width int} {height int} {texture screen} \
+                     {tx int 0} {ty int 0} {tw int 0} {th int 0}
+command dgx quad     {screen screen} {points list} {texture screen} {tx int 0} {ty int 0} {tw int 0} {th int 0}
+# dgx clip screen ?x y width height?: without the rectangle it gives the one of the screen, so the words come as args
+command dgx clip     {screen screen} {args}
+command dgx unclip   {screen screen}
+command dgx batch    {screen screen} {body body}
+command dgx flush    {screen screen}
+command dgx snapshot {screen screen} {name any} {x int 0} {y int 0} {width int 0} {height int 0}

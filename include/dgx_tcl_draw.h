@@ -7,14 +7,37 @@
  *
  *     dgx fill screen color                        the whole screen
  *     dgx pixel screen x y color                   one pixel
- *     dgx line screen x0 y0 x1 y1 color            a line a pixel wide
- *     dgx rect screen x y width height color ?-fill?
- *     dgx circle screen x y radius color ?-fill?
- *     dgx text screen x y text ?-font font? ?-color color? ?-bg color?
+ *     dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
+ *     dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
+ *     dgx circle screen x y radius color ?-fill? ?paint?
+ *     dgx ellipse screen x y rx ry color ?-fill? ?paint?
+ *     dgx arc screen x y rx ry from to color ?-width w?
+ *     dgx sector screen x y rx ry from to color
+ *     dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?paint?
+ *     dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?paint?
+ *     dgx triangle screen x0 y0 x1 y1 x2 y2 color ?-fill?
+ *     dgx polygon screen points color ?-fill? ?paint?
+ *     dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?paint?
+ *     dgx bezier screen points color ?-width w? ?-pieces n?
+ *     dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n?
+ *              ?-field width? ?-align left|center|right?
  *                                                  gives how far the text goes along its line
+ *     dgx textsize text ?-font font? ?-scale n?    gives {advance top height}
  *     dgx size screen                              gives {width height}
+ *     dgx scroll screen x y width height dx dy ?-fill color?
+ *     dgx texture screen x y width height texture ?tx ty tw th?
+ *     dgx quad screen points texture ?tx ty tw th?
+ *     dgx clip screen ?x y width height?           without the rectangle gives the clip
+ *     dgx unclip screen
+ *     dgx batch screen body                        the body drawn as one update
+ *     dgx flush screen
+ *     dgx snapshot screen name ?x y width height?  to the console, for tools/dgx_snapshot.py
  *
- *   and with DGX_ENABLE_VSCREEN, screens in memory:
+ *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
+ *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
+ *   a whole x being the middle of pixel x.
+ *
+ *   With DGX_ENABLE_VSCREEN, screens in memory:
  *
  *     dgx vscreen ?name? width height ?-bits bits? gives a new screen, of 16 bits a pixel unless -bits says
  *     dgx copy from to ?x y? ?-transparent? ?-scale n?

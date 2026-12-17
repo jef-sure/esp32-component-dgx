@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "asan_cap.h"
 #include "check.h"
@@ -80,7 +81,7 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[4096], vscreen[4096];
+    static char          draw[16384], vscreen[4096];
     size_t               nd, nv;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
@@ -175,7 +176,17 @@ static bool same(const dgx_screen_t *a, const dgx_screen_t *b)
 {
     bool equal = a->width == b->width && a->height == b->height && a->color_bits == b->color_bits &&
                  !memcmp(((const dgx_vscreen_t *)a)->v_array, ((const dgx_vscreen_t *)b)->v_array, bytes_of(a));
-    if (!equal) fprintf(stderr, "    the pictures differ\n");
+    if (!equal) {
+        int n = 0, fx = -1, fy = -1;
+        for (int y = 0; y < a->height && a->color_bits == b->color_bits; y++)
+            for (int x = 0; x < a->width; x++) {
+                uint32_t pa = 0, pb = 0;
+                dgx_vscreen_to_argb8888((dgx_screen_t *)a, x, y, 1, 1, NULL, &pa, 1);
+                dgx_vscreen_to_argb8888((dgx_screen_t *)b, x, y, 1, 1, NULL, &pb, 1);
+                if (pa != pb && !n++) fx = x, fy = y;
+            }
+        fprintf(stderr, "    the pictures differ in %d pixels, the first at %d,%d\n", n, fx, fy);
+    }
     return equal;
 }
 
@@ -257,6 +268,9 @@ static void test_colors(void)
     CHECK(dgx_tcl_ref_remove(&tcl, "&deep") == DGX_TCL_OK);
     CHECK(run(&tcl, "puts [catch {dgx fill &deep 0} e]:$e\n") && said("1:can not find screen named \"&deep\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
+          said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle, clip, copy, destroy, ellipse, fill, flush, get, line, "
+               "pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
     done(&tcl);
@@ -291,6 +305,274 @@ static void test_text(void)
     CHECK(run(&tcl, "puts [dgx text &screen 0 40 hi -font &small]\n") && said(want));
     CHECK(!error[0]);
     done(&tcl);
+}
+
+/* the paint of a shape as the commands make it: one color, nothing else */
+static dgx_paint_t plain(uint32_t c)
+{
+    return (dgx_paint_t){.color = rgb(expect, c)};
+}
+
+/* lines of a width, with round ends, and soft; rectangles with round corners, between pixels, translucent, a gradient */
+static void test_pens(void)
+{
+    dgx_tcl_t tcl;
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(run(&tcl, "dgx line &screen 2 3 50 20 0xff8000 -width 3 -round\ndgx line &screen 5 40 60 30 0x00ff00 -width 2\n"));
+    dgx_draw_thick_segment(expect, 2, 3, 50, 20, 3 | DGX_PEN_START_DISC | DGX_PEN_END_DISC, rgb(expect, 0xff8000));
+    dgx_draw_thick_segment(expect, 5, 40, 60, 30, 2, rgb(expect, 0x00ff00));
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "dgx line &screen 4 10 40 44 0x8080ff -width 4 -soft\n"));
+    {
+        dgx_paint_t          paint = plain(0x8080ff);
+        const dgx_point_2d_t ends[2] = {{4 * 16 + 8, 10 * 16 + 8}, {40 * 16 + 8, 44 * 16 + 8}};
+        paint.flags                  = DGX_PAINT_SOFT;
+        CHECK(dgx_draw_polyline_with(expect, &(dgx_polyline_t){.points = ends, .count = 2, .width = 64, .paint = paint}) == ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx rect &screen 2 2 20 12 0xffffff -radius 4\ndgx rect &screen 30 2 20 12 0xff0000 -fill -radius 5\n"
+                    "dgx rect &screen 2.5 20 10.25 8 0x00ff00 -fill\ndgx rect &screen 20 20 16 16 0x0000ff -fill -opacity 128\n"
+                    "dgx rect &screen 40 20 20 20 0xff0000 -fill -linear {40 20 59 20 0x0000ff}\n"));
+    dgx_draw_round_rectangle(expect, 2, 2, 20, 12, 4, rgb(expect, 0xffffff));
+    dgx_fill_round_rectangle(expect, 30, 2, 20, 12, 5, rgb(expect, 0xff0000));
+    CHECK(dgx_fill_round_rectangle_with(expect, &(dgx_round_rectangle_t){.x = 40, .y = 320, .w = 164, .h = 128, .paint = plain(0x00ff00)}) == ESP_OK);
+    {
+        dgx_paint_t paint = plain(0x0000ff);
+        paint.flags = DGX_PAINT_OPACITY, paint.opacity = 128;
+        CHECK(dgx_fill_round_rectangle_with(expect, &(dgx_round_rectangle_t){.x = 320, .y = 320, .w = 256, .h = 256, .paint = paint}) == ESP_OK);
+        paint       = plain(0xff0000);
+        paint.flags = DGX_PAINT_LINEAR, paint.color2 = rgb(expect, 0x0000ff);
+        paint.gx[0] = 40 * 16 + 8, paint.gy[0] = 20 * 16 + 8, paint.gx[1] = 59 * 16 + 8, paint.gy[1] = 20 * 16 + 8;
+        CHECK(dgx_fill_round_rectangle_with(expect, &(dgx_round_rectangle_t){.x = 640, .y = 320, .w = 320, .h = 320, .paint = paint}) == ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    CHECK(pixel(screen, 41, 30) != pixel(screen, 58, 30));
+    /* the errors of the words of a pen and of paint */
+    CHECK(run(&tcl, "puts [catch {dgx line &screen 0 0 1 1 0 -width 0} e]:$e\n") && said("1:bad width 0: must be from 1 to 1436\n"));
+    CHECK(run(&tcl, "puts [catch {dgx rect &screen 0 0 4 4 0 -soft} e]:$e\n") && said("1:paint is for the inside of a rectangle: add -fill\n"));
+    CHECK(run(&tcl, "puts [catch {dgx rect &screen 0 0 4 4 0 -fill -opacity 300} e]:$e\n") && said("1:bad opacity 300: must be from 0 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx rect &screen 0 0 4 4 0 -fill -linear {0 0 1 1}} e]:$e\n") && said("1:bad gradient: must be {x0 y0 x1 y1 color}\n"));
+    CHECK(run(&tcl, "puts [catch {dgx rect &screen 0 0 4 4 0 -fill -linear {0 0 1 1 0} -radial {0 0 1 1 0}} e]:$e\n") &&
+          said("1:a gradient is -linear or -radial, not both\n"));
+    CHECK(run(&tcl, "puts [catch {dgx rect &screen 0 0 4 4 0 -fill -radius -1} e]:$e\n") && said("1:bad radius -1.0: must be from 0 to 32767\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+}
+
+/* circles, ellipses, arcs, sectors, rings and wedges: by whole pixels, or by the shapes of DGX for paint and edges between pixels */
+static void test_round(void)
+{
+    dgx_tcl_t tcl;
+    clear();
+    CHECK(setup(&tcl, 0));
+    /* a ring of 0 and r is the disc of dgx ellipse r r -fill with paint, pixel for pixel */
+    CHECK(run(&tcl, "dgx ring &screen 20 20 0 9 0xffffff\ndgx ellipse &screen 44 20 9 9 0xffffff -fill -opacity 254\n"));
+    {
+        dgx_paint_t paint = plain(0xffffff);
+        CHECK(dgx_fill_ellipse_with(expect, &(dgx_ellipse_t){.x = 328, .y = 328, .rx = 152, .ry = 152, .paint = paint}) == ESP_OK);
+        paint.flags = DGX_PAINT_OPACITY, paint.opacity = 254;
+        CHECK(dgx_fill_ellipse_with(expect, &(dgx_ellipse_t){.x = 712, .y = 328, .rx = 152, .ry = 152, .paint = paint}) == ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx circle &screen 15 15 10 0xff0000 -fill -soft\ndgx circle &screen 45 15 10 0x00ff00 -soft\n"));
+    {
+        dgx_paint_t paint = plain(0xff0000);
+        paint.flags       = DGX_PAINT_SOFT;
+        CHECK(dgx_fill_ellipse_with(expect, &(dgx_ellipse_t){.x = 248, .y = 248, .rx = 168, .ry = 168, .paint = paint}) == ESP_OK);
+        paint.color = rgb(expect, 0x00ff00);
+        CHECK(dgx_fill_ring_with(expect, &(dgx_ring_t){.x = 728, .y = 248, .r_inner = 152, .r_outer = 168, .from = 0, .to = 360, .paint = paint}) == ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx ellipse &screen 15 20 12 7 0xffffff\ndgx ellipse &screen 45 20 12 7 0xff0000 -fill\n"
+                    "dgx ellipse &screen 20.5 38 8 5.5 0x00ff00 -fill\n"));
+    dgx_draw_ellipse(expect, 15, 20, 12, 7, rgb(expect, 0xffffff));
+    dgx_fill_ellipse(expect, 45, 20, 12, 7, rgb(expect, 0xff0000));
+    CHECK(dgx_fill_ellipse_with(expect, &(dgx_ellipse_t){.x = 336, .y = 616, .rx = 136, .ry = 96, .paint = plain(0x00ff00)}) == ESP_OK);
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx arc &screen 20 24 15 15 0 135 0xffffff -width 3\ndgx sector &screen 45 24 15 10 -30 60 0xff0000\n"));
+    dgx_draw_arc(expect, 20, 24, 15, 15, 0, 135, 3, rgb(expect, 0xffffff));
+    dgx_fill_sector(expect, 45, 24, 15, 10, -30, 60, rgb(expect, 0xff0000));
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx ring &screen 24.5 24 12 20 0x40c0ff -from 200 -to -20 -round -soft\n"
+                    "dgx wedge &screen 30 40 55 10 6 1.5 0xff8000 -round\n"));
+    {
+        dgx_paint_t paint = plain(0x40c0ff);
+        paint.flags       = DGX_PAINT_SOFT;
+        CHECK(dgx_fill_ring_with(expect, &(dgx_ring_t){.x = 400, .y = 392, .r_inner = 184, .r_outer = 328, .from = 200, .to = -20, .round = true,
+                                                       .paint = paint}) == ESP_OK);
+        CHECK(dgx_draw_wedge_with(expect, &(dgx_wedge_t){.x = {488, 888}, .y = {648, 168}, .width = {96, 24}, .round = true, .paint = plain(0xff8000)}) ==
+              ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "puts [catch {dgx ring &screen 0 0 5 4 0} e]:$e\n") &&
+          said("1:bad radii 5.0 4.0: from 0 to 32767, the inner one not past the outer one\n"));
+    CHECK(run(&tcl, "puts [catch {dgx ellipse &screen 0 0 5 4 0 -soft} e]:$e\n") && said("1:paint is for the inside of an ellipse: add -fill\n"));
+    CHECK(run(&tcl, "puts [catch {dgx arc &screen 0 0 -5 4 0 90 0} e]:$e\n") && said("1:bad radii -5 4: each must be from 0 to 32767\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+}
+
+/* triangles, polygons, polylines straight and smooth, curves of three and four points; the lists of points they take */
+static void test_points(void)
+{
+    dgx_tcl_t tcl;
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(run(&tcl, "dgx triangle &screen 2 2 30 6 10 30 0xffffff\ndgx triangle &screen 34 2 62 6 40 30 0xff0000 -fill\n"
+                    "dgx polygon &screen {5 35 20 33 25 46 3 44} 0x00ff00\n"));
+    dgx_draw_triangle(expect, 2, 2, 30, 6, 10, 30, rgb(expect, 0xffffff));
+    dgx_fill_triangle(expect, 34, 2, 62, 6, 40, 30, rgb(expect, 0xff0000));
+    {
+        const dgx_point_2d_t outline[5] = {{5, 35}, {20, 33}, {25, 46}, {3, 44}, {5, 35}};
+        dgx_draw_polyline(expect, outline, 5, 1, rgb(expect, 0x00ff00));
+    }
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx polygon &screen {5 5 30 8 20 30} 0xffff00 -fill -soft\n"
+                    "dgx polyline &screen {35 5 45 25 55 5 62 20} 0x00ffff -width 3 -round\n"
+                    "dgx polyline &screen {2 40 15 32 30 44 45 33 60 40} 0xff00ff -width 2.5 -smooth\n"));
+    {
+        dgx_paint_t          paint   = plain(0xffff00);
+        const dgx_point_2d_t tri[3]  = {{88, 88}, {488, 136}, {328, 488}};
+        const dgx_point_2d_t zig[4]  = {{35, 5}, {45, 25}, {55, 5}, {62, 20}};
+        const dgx_point_2d_t wave[5] = {{40, 648}, {248, 520}, {488, 712}, {728, 536}, {968, 648}};
+        paint.flags                  = DGX_PAINT_SOFT;
+        CHECK(dgx_fill_polygon_with(expect, &(dgx_polygon_t){.points = tri, .count = 3, .paint = paint}) == ESP_OK);
+        dgx_draw_polyline(expect, zig, 4, 3 | DGX_PEN_START_DISC | DGX_PEN_END_DISC, rgb(expect, 0x00ffff));
+        CHECK(dgx_draw_polyline_with(expect, &(dgx_polyline_t){.points = wave, .count = 5, .width = 40, .way = DGX_POLYLINE_SMOOTH, .paint = plain(0xff00ff)}) ==
+              ESP_OK);
+    }
+    CHECK(same(screen, expect));
+    clear();
+    CHECK(run(&tcl, "dgx bezier &screen {2 40 30 0 60 40} 0xffffff -width 2\ndgx bezier &screen {2 46 20 20 44 60 62 30} 0xff0000\n"));
+    {
+        const dgx_point_2d_t three[3] = {{2, 40}, {30, 0}, {60, 40}}, four[4] = {{2, 46}, {20, 20}, {44, 60}, {62, 30}};
+        dgx_draw_bezier3(expect, three, 0, 2, rgb(expect, 0xffffff));
+        dgx_draw_bezier4(expect, four, 0, 1, rgb(expect, 0xff0000));
+    }
+    CHECK(same(screen, expect));
+    /* a list longer than the points kept on the stack */
+    CHECK(run(&tcl, "set p {}\nfor {set i 0} {$i < 40} {incr i} {lappend p $i [expr {$i % 7}]}\ndgx polyline &screen $p 0x123456 -width 2\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polygon &screen {1 2 3 4 5} 0} e]:$e\n") && said("1:bad points: a list of pairs x y, not of 5 numbers\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polygon &screen {1 2 3 4} 0} e]:$e\n") && said("1:bad points: must be at least 3, not 2\n"));
+    CHECK(run(&tcl, "puts [catch {dgx bezier &screen {1 2 3 4} 0} e]:$e\n") && said("1:bad points: must be 3 to 4, not 2\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polyline &screen {1 2 x 4} 0} e]:$e\n") && said("1:expected floating-point number but got \"x\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polyline &screen {1 2 3 4} 0 -smooth -monotone} e]:$e\n") && said("1:a curve is -smooth or -monotone, not both\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polyline &screen {5 2 3 4} 0 -monotone} e]:$e\n") &&
+          said("1:the x of the points of a curve of -monotone must grow\n"));
+    CHECK(run(&tcl, "puts [catch {dgx polygon &screen {0 0 3000 0 0 5} 0 -fill} e]:$e\n") &&
+          said("1:bad point 3000.0 0.0: a shape with paint or an edge between pixels must lie within 2047 pixels\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+}
+
+/* text on a paper its soft edges are mixed with, larger, in a field; the size of a text */
+static void test_text_more(void)
+{
+    dgx_tcl_t tcl;
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_font_context_t ctx = {.scr = expect, .font = &GLCD5x7, .color = rgb(expect, 0xffffff)};
+    CHECK(run(&tcl, "dgx text &screen 2 10 ab -paper 0x000080 -scale 2\ndgx text &screen 2 30 7 -field 40 -align right -bg 0x800000 -hard\n"));
+    ctx.bg = rgb(expect, 0x000080), ctx.flags = DGX_FONT_BG, ctx.scale = 2;
+    dgx_font_draw(&ctx, 2, 10, "ab");
+    ctx.bg = rgb(expect, 0x800000), ctx.flags = DGX_FONT_FILL | DGX_FONT_HARD, ctx.scale = 1, ctx.field = 40, ctx.align = DGX_FONT_ALIGN_RIGHT;
+    dgx_font_draw(&ctx, 2, 30, "7");
+    CHECK(same(screen, expect));
+    {
+        dgx_font_context_t size = {.font = &GLCD5x7, .scale = 3};
+        int                top, height;
+        char               want[64];
+        const int          advance = dgx_font_bounds(&size, "Hi!", &top, &height);
+        snprintf(want, sizeof want, "%d %d %d\n", advance, top, height);
+        CHECK(run(&tcl, "puts [dgx textsize Hi! -scale 3]\n") && said(want));
+    }
+    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 a -bg 0 -paper 0} e]:$e\n") &&
+          said("1:-bg fills the cell of the text and -paper is only mixed into its edges: give one of them\n"));
+    CHECK(run(&tcl, "puts [catch {dgx textsize a -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+}
+
+/* scrolling, the clip, a batch around a body, flushing, textures, a snapshot */
+static void test_screen_ops(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(run(&tcl, "dgx rect &screen 10 10 8 8 0xff0000 -fill\ndgx scroll &screen 0 0 64 48 5 -3 -fill 0x0000ff\n"));
+    dgx_fill_rectangle(expect, 10, 10, 8, 8, rgb(expect, 0xff0000));
+    CHECK(dgx_scroll(expect, 0, 0, 64, 48, 5, -3, rgb(expect, 0x0000ff)) == ESP_OK);
+    CHECK(same(screen, expect));
+    /* the clip set, read back and taken away; what is drawn falls inside it only */
+    CHECK(run(&tcl, "dgx clip &screen 4 4 10 10\nputs [dgx clip &screen]\ndgx fill &screen 0x00ff00\ndgx unclip &screen\nputs [dgx clip &screen]\n") &&
+          said("4 4 10 10\n0 0 64 48\n"));
+    dgx_screen_clip(expect, 4, 4, 10, 10);
+    dgx_fill_rectangle(expect, 0, 0, 64, 48, rgb(expect, 0x00ff00));
+    dgx_screen_unclip(expect);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "puts [catch {dgx clip &screen 1 2} e]:$e\n") && said("1:wrong # args: should be \"dgx clip screen ?x y width height?\"\n"));
+    /* a batch is open while its body runs and closed after it, also when the body fails or pauses and the script ends */
+    CHECK(run(&tcl, "dgx batch &screen {dgx pixel &screen 1 1 0xffffff}\ndgx flush &screen\n") && screen->in_progress == 0);
+    CHECK(run(&tcl, "puts [catch {dgx batch &screen {error inside}} e]:$e\n") && said("1:inside\n") && screen->in_progress == 0);
+    {
+        dgxt_compile_error_t err;
+        CHECK(start_with(&tcl, &cmds, "b.tcl", "dgx batch &screen {after 100; puts never}\n", &err));
+        CHECK(dgx_tcl_step(&tcl, now_ms, 1000000) > 0 && screen->in_progress == 1);
+    }
+    dgx_tcl_deinit(&tcl);
+    free_modules();
+    CHECK(screen->in_progress == 0 && memory.used == 0);
+    /* a texture of a screen of the script laid onto a rectangle and onto a quad */
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(run(&tcl, "set t [dgx vscreen 8 8]\ndgx fill $t 0xff0000\ndgx rect $t 0 0 4 8 0x00ff00 -fill\n"
+                    "dgx texture &screen 2 2 16 16 $t\ndgx texture &screen 20 2 8 8 $t 4 0 4 8\ndgx quad &screen {30 30 50 28 52 44 32 46} $t\n"));
+    {
+        dgx_screen_t *t = dgx_vscreen_init(8, 8, 16, DgxScreenRGB);
+        CHECK(t != NULL);
+        dgx_fill_rectangle(t, 0, 0, 8, 8, rgb(t, 0xff0000));
+        dgx_fill_rectangle(t, 0, 0, 4, 8, rgb(t, 0x00ff00));
+        const dgx_point_2d_t quad[4] = {{30, 30}, {50, 28}, {52, 44}, {32, 46}};
+        CHECK(dgx_draw_texture_rect(expect, 2, 2, 16, 16, t, 0, 0, 8, 8) == ESP_OK);
+        CHECK(dgx_draw_texture_rect(expect, 20, 2, 8, 8, t, 4, 0, 4, 8) == ESP_OK);
+        CHECK(dgx_draw_texture_quad(expect, quad, t, 0, 0, 8, 8) == ESP_OK);
+        dgx_screen_destroy(&t);
+    }
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "set d [dgx vscreen 2 2 -bits 24]\nputs [catch {dgx texture &screen 0 0 4 4 $d} e]:$e\n") &&
+          said("1:bad texture: of another depth than the screen, a part outside it, or a quad that is not convex\n"));
+    /* a snapshot of a corner, in the lines tools/dgx_snapshot.py reads, to the console */
+    {
+        char   line[256] = "";
+        FILE  *f         = tmpfile();
+        int    saved     = dup(1);
+        CHECK(f != NULL && saved >= 0);
+        fflush(stdout);
+        dup2(fileno(f), 1);
+        CHECK(run(&tcl, "dgx snapshot &screen corner 0 0 4 2\n"));
+        fflush(stdout);
+        dup2(saved, 1);
+        close(saved);
+        rewind(f);
+        CHECK(fgets(line, sizeof line, f) && !strcmp(line, "\n"));
+        CHECK(fgets(line, sizeof line, f) && !strcmp(line, "DGXSNAP BEGIN corner\n"));
+        fclose(f);
+    }
+    CHECK(run(&tcl, "puts [catch {dgx snapshot &screen {a b}} e]:$e\n") &&
+          said("1:bad snapshot: a name of letters, digits, -, _ and . and a rectangle on the screen\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+    dgx_tcl_draw_memory(NULL);
 }
 
 /* ---- Screens in memory -------------------------------------------------- */
@@ -414,18 +696,19 @@ static void test_compile(void)
 {
     CHECK(refused(&cmds, "dgx line &screen 0 0 1 1 0xffffff\ndgx rect &screen 0 0 4 4 0 -fill\ndgx text &screen 0 9 hi -bg 0 -font &f\n", ""));
     CHECK(refused(&cmds, "set s [dgx vscreen 4 4 -bits 8]\ndgx copy $s &screen -transparent 5 6\ndgx get $s 0 0\ndgx destroy $s\n", ""));
-    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color\""));
+    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
     CHECK(refused(&cmds, "dgx fill &screen red\n", "expected integer but got \"red\""));
-    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill"));
-    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill?\""));
+    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill, -soft, -opacity, -paper, -linear, or -radial"));
+    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
     CHECK(refused(&cmds, "dgx text &screen 0 0 hi -font title\n", "expected reference to font but got \"title\""));
     /* the options are words of the script as they are: a flag from a variable is a value, here one too many */
-    CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill?\""));
-    CHECK(refused(&cmds, "dgx arc &screen\n", "unknown or ambiguous subcommand \"arc\": must be circle, copy, destroy, fill, get, line, pixel, rect, size, text, or vscreen"));
+    CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill? ?-radius value? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
+    CHECK(!strncmp(compiled(&cmds, "dgx arcs &screen\n"), "unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle,", 70));
     CHECK(refused(&cmds, "dgx vscreen 1 1 -bits many\n", "expected integer but got \"many\""));
     /* a build without screens in memory knows no command of them */
     CHECK(refused(&draw_only, "dgx fill &screen 0\n", ""));
-    CHECK(refused(&draw_only, "dgx vscreen 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be circle, fill, line, pixel, rect, size, or text"));
+    CHECK(refused(&draw_only, "dgx vscreen 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, "
+                                              "polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge"));
 }
 
 /* ---- The script of examples/tcl_draw ------------------------------------ */
@@ -454,7 +737,7 @@ static bool has(dgx_screen_t *s, int x, int y, int w, int h, uint32_t color)
 /*
  * draw.tcl with the memory and the stack its program gives it, on a screen
  * of 320x240 of 16 bits, a font of DGX lent for both of its own: the
- * picture, then a ball that stays in its box, frame by frame, for ten
+ * picture and the gauge, then a ball that stays in its box, frame by frame, for ten
  * seconds, whose frames the log counts.
  */
 static void test_example(void)
@@ -493,6 +776,8 @@ static void test_example(void)
     CHECK(all_are(cyd, 8, 140, 304, 1, edge, true) && all_are(cyd, 8, 231, 304, 1, edge, true));
     CHECK(all_are(cyd, 8, 140, 1, 92, edge, true) && all_are(cyd, 311, 140, 1, 92, edge, true));
     CHECK(!has(cyd, 9, 141, 302, 90, ball));
+    /* the gauge: its gray ring, and the blue part the ball 30 pixels into the box gives it */
+    CHECK(has(cyd, 256, 8, 56, 56, on16(0x303848)) && has(cyd, 256, 8, 56, 56, on16(0x40c0ff)) && has(cyd, 256, 8, 56, 56, on16(0xff4040)));
     /* the ball, frame by frame: always inside the box, nothing else of the screen changed */
     dgx_screen_t *before = dgx_vscreen_clone(cyd);
     CHECK(before != NULL);
@@ -503,9 +788,11 @@ static void test_example(void)
     }
     for (int row = 141; row <= 230; row++)
         memcpy(((dgx_vscreen_t *)before)->v_array + (row * 320 + 9) * 2, ((dgx_vscreen_t *)cyd)->v_array + (row * 320 + 9) * 2, 302 * 2);
+    for (int row = 8; row < 64; row++)
+        memcpy(((dgx_vscreen_t *)before)->v_array + (row * 320 + 256) * 2, ((dgx_vscreen_t *)cyd)->v_array + (row * 320 + 256) * 2, 56 * 2);
     CHECK(same(cyd, before));
     CHECK(said("tcl_draw: 250 frames in 10000 ms\n") && !error[0]);
-    CHECK(pixels.used == 28 * 28 * 2 && little.peak < little.limit);
+    CHECK(pixels.used == 28 * 28 * 2 + 56 * 56 * 2 && little.peak < little.limit);
     dgx_screen_destroy(&before);
     dgx_tcl_deinit(&tcl);
     free_modules();
@@ -523,9 +810,14 @@ int main(void)
     test_shapes();
     test_colors();
     test_text();
+    test_pens();
+    test_round();
+    test_points();
+    test_text_more();
     test_vscreen();
     test_copy();
     test_unreadable();
+    test_screen_ops();
     test_compile();
     test_example();
     dgxt_tcmd_free(&cmds);

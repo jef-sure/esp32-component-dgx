@@ -1511,8 +1511,17 @@ typedef struct
     void *classes_arg;
 } dgxt_compile_opts_t;
 
-/* the longest error text, with its NUL */
+/*
+ * The longest error text of compiling, with its NUL: on a chip it lies on
+ * the stack of the compiler, which keeps it short; dgx_tclc and dgx_tclsh
+ * give the whole text of a long list of subcommands or a long usage. A
+ * text cut to fit ends with "...".
+ */
+#if defined(__XTENSA__) || defined(__riscv)
 #define DGXT_COMPILE_ERROR_MAX 256
+#else
+#define DGXT_COMPILE_ERROR_MAX 1024
+#endif
 
 /* a place of an error of compiling that is not known */
 #define DGXT_COMPILE_NOWHERE UINT32_MAX

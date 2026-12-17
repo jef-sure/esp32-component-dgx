@@ -49,7 +49,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx circle`](#dgx-circle), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx fill`](#dgx-fill), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx rect`](#dgx-rect), [`dgx size`](#dgx-size), [`dgx text`](#dgx-text), [`dgx vscreen`](#dgx-vscreen), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5363,14 +5363,42 @@ The words the commands take:
   a screen of 1, 4 or 8 bits. Any other integer is the error
   `bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff`.
 - Coordinates and sizes are integers, in pixels, from the top left corner
-  of the screen.
+  of the screen, but for the shapes whose edges may lie between pixels:
+  `rect -fill`, `ellipse -fill`, `ring`, `wedge`, `polygon` and
+  `polyline`. Their words are numbers that may have a fraction, placed to
+  a sixteenth of a pixel, so a needle or a ball moves by less than a pixel
+  a frame. An integer there means what it means elsewhere: `x` is the
+  middle of pixel `x`.
+- **A list of points** is a flat list of numbers, `{x0 y0 x1 y1 ...}`.
+- **Paint** is a set of options of `line`, `rect`, `circle`, `ellipse`,
+  `ring`, `wedge`, `polygon` and `polyline`:
+
+  | Option | What it does |
+  | --- | --- |
+  | `-soft` | soft edges: a pixel on the edge of the shape is mixed with what lies under it by the share of it the shape covers |
+  | `-opacity n` | translucent paint, from 0, nothing, to 255, opaque |
+  | `-paper color` | soft edges and translucent paint are mixed with this color instead of with what lies on the screen |
+  | `-linear {x0 y0 x1 y1 color}` | a gradient along the line from `x0 y0`, in the color of the shape, to `x1 y1`, in `color` |
+  | `-radial {x0 y0 x1 y1 color}` | a gradient out from `x0 y0`, in the color of the shape, to the circle through `x1 y1`, in `color` |
+
+  A shape with paint is drawn by the shapes of DGX, see
+  [Shapes between pixels](api-en.md#shapes-between-pixels); one without
+  paint by the call of whole pixels, as before. Paint is mixed on a
+  screen whose pixels can be read: a screen in memory, a DSI display, a
+  display drawn in memory first. A display behind a bus, as the ILI9341
+  of the CYD, cannot be read: there a pixel of a soft edge is drawn whole
+  from half on, unless `-paper` gives the color under it.
 
 The commands are checked against their descriptions when the script is
 compiled: `dgx line &screen 0 0 1 1 red` stops the build with
-`expected integer but got "red"`, `dgx rect &screen 0 0 10 10 0xff -fil`
-with `bad option "-fil": must be -fill`. An option is a word written as it
-is, so `-fill` chooses between two functions of DGX when the script is
-compiled.
+`expected integer but got "red"`, `dgx circle &screen 0 0 10 0xff -fil`
+with `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, or -radial`.
+An option is a word written as it is, so a misspelt one stops the build.
+
+The options are read when the command runs, so a firmware keeps the code
+of every way a command it calls can draw. `dgx line` keeps the strokes of
+a pen and the shapes of DGX for `-width` and paint, about 19 KB of flash
+on an ESP32, even when no script gives them.
 
 A ball that flies across the screen, each frame drawn in a piece of memory
 that covers its old place and its new one, and put on the display whole:
@@ -5410,26 +5438,42 @@ Sets one pixel, by `dgx_set_pixel()`.
 ### dgx line
 
 ```
-dgx line screen x0 y0 x1 y1 color
+dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
 ```
 
-Draws a line one pixel wide from `x0 y0` to `x1 y1`, by
-`dgx_draw_line()`.
+Draws a line from `x0 y0` to `x1 y1`: one pixel wide by
+`dgx_draw_line()`, or as wide as `-width` says, from 1 to 1436, by
+`dgx_draw_thick_segment()`, its ends cut straight across unless `-round`
+puts a disc on each. With [paint](#the-dgx-commands) the line is drawn by
+`dgx_draw_polyline_with()`, always with round ends, and its points must
+lie within 2047 pixels.
+
+```
+bad width 0: must be from 1 to 1436
+```
 
 ### dgx rect
 
 ```
-dgx rect screen x y width height color ?-fill?
+dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
 ```
 
 Draws the outline of a rectangle with its top left corner at `x y`, by
 `dgx_draw_rectangle()`, or with `-fill` the rectangle filled, by
-`dgx_fill_rectangle()`.
+`dgx_fill_rectangle()`. `-radius` rounds the corners, by
+`dgx_draw_round_rectangle()` and `dgx_fill_round_rectangle()`.
+
+Here a whole `x` is the left edge of pixel `x`, as for
+`dgx_fill_rectangle()`. A filled rectangle with paint, or with a fraction
+in any of its words, is drawn by `dgx_fill_round_rectangle_with()`, its
+edges between pixels. An outline is of whole pixels: a fraction is
+rounded, and paint is the error
+`paint is for the inside of a rectangle: add -fill`.
 
 ### dgx circle
 
 ```
-dgx circle screen x y radius color ?-fill?
+dgx circle screen x y radius color ?-fill? ?paint?
 ```
 
 Draws the outline of a circle with its center at `x y`, by
@@ -5437,10 +5481,162 @@ Draws the outline of a circle with its center at `x y`, by
 `dgx_fill_circle()`. The radius is from 0 to 32767:
 `bad radius -1: must be from 0 to 32767`.
 
+With paint, the filled circle is drawn by `dgx_fill_ellipse_with()`, and
+the outline is a ring a pixel wide over the pixels `radius` away, by
+`dgx_fill_ring_with()`. A disc of a shape and that of `dgx_fill_circle()`
+may differ by a few pixels of the edge.
+
+### dgx ellipse
+
+```
+dgx ellipse screen x y rx ry color ?-fill? ?paint?
+```
+
+Draws the outline of an ellipse with its center at `x y` and its axes
+along the rows and the columns, by `dgx_draw_ellipse()`, or with `-fill`
+the ellipse filled, by `dgx_fill_ellipse()`. A filled ellipse with paint,
+or with a fraction in any of its words, is drawn by
+`dgx_fill_ellipse_with()`. An outline is of whole pixels, and paint is the
+error `paint is for the inside of an ellipse: add -fill`.
+
+### dgx arc
+
+```
+dgx arc screen x y rx ry from to color ?-width w?
+```
+
+Draws the part of the outline of an ellipse between two angles, by
+`dgx_draw_arc()`, as wide as `-width` says, with round ends. The angles
+are in degrees, counter-clockwise from the ray that goes right, 90 up. A
+soft arc of a circle is `dgx ring` with `-from`, `-to`, `-round` and
+`-soft`.
+
+### dgx sector
+
+```
+dgx sector screen x y rx ry from to color
+```
+
+Fills the part of an ellipse between two rays, by `dgx_fill_sector()`;
+the angles are those of `dgx arc`.
+
+### dgx ring
+
+```
+dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?paint?
+```
+
+Fills the pixels from `inner` to `outer` away from the middle of pixel
+`x y`, by `dgx_fill_ring_with()`. A ring of 0 and `r` is the disc of
+`dgx ellipse x y r r -fill` with paint. `-from` and `-to` leave the part
+between two rays, the angles of `dgx arc`, the whole ring by default;
+`-round` closes its ends with half a disc as wide as the ring. The arc of
+a gauge of 270 degrees, gray, and over it the part a value from 0 to 100
+takes:
+
+```tcl
+dgx ring &screen 120 120 70 80 0x303030 -from 225 -to -45 -round -soft
+dgx ring &screen 120 120 70 80 0x40c0ff -from 225 -to [expr {225 - 2.7 * $value}] -round -soft
+```
+
+```
+bad radii 5.0 4.0: from 0 to 32767, the inner one not past the outer one
+```
+
+### dgx wedge
+
+```
+dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?paint?
+```
+
+Draws a straight line whose width changes evenly from `width0` at
+`x0 y0` to `width1` at `x1 y1`, by `dgx_draw_wedge_with()`: the needle
+of a dial. Its ends are cut straight across, or with `-round` are discs
+as wide as the line there. The needle of the gauge above, moving by less
+than a pixel at a time:
+
+```tcl
+set a [expr {(225 - 2.7 * $value) * 3.14159265 / 180}]
+dgx wedge &screen 120 120 [expr {120 + 60 * cos($a)}] [expr {120 - 60 * sin($a)}] 6 1.5 0xff4040 -round -soft
+```
+
+### dgx triangle
+
+```
+dgx triangle screen x0 y0 x1 y1 x2 y2 color ?-fill?
+```
+
+Draws the outline of a triangle, by `dgx_draw_triangle()`, or with
+`-fill` the triangle filled, by `dgx_fill_triangle()`.
+
+### dgx polygon
+
+```
+dgx polygon screen points color ?-fill? ?paint?
+```
+
+Draws the outline of a polygon of three corners or more, its last corner
+joined to its first, one pixel wide, by `dgx_draw_polyline()`, or with
+paint by `dgx_draw_polyline_with()`. With `-fill` the polygon is filled
+by `dgx_fill_polygon_with()`: convex or not, its sides crossing or not.
+A polygon filled or with paint lies within 2047 pixels.
+
+```
+bad points: a list of pairs x y, not of 5 numbers
+bad points: must be at least 3, not 2
+bad point 3000.0 0.0: a shape with paint or an edge between pixels must lie within 2047 pixels
+```
+
+### dgx polyline
+
+```
+dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?paint?
+```
+
+Draws a line through the points, by `dgx_draw_polyline()`: straight from
+one to the next, as wide as `-width` says, 1 by default, with round
+joints. Its ends are cut straight across unless `-round` puts a disc on
+each; `-closed` joins the last point to the first.
+
+With a fraction in a point or in the width, with `-smooth` or
+`-monotone`, or with paint, the line is drawn by
+`dgx_draw_polyline_with()`: from a width of a sixteenth of a pixel,
+always with round ends, within 2047 pixels. `-smooth` draws a curve
+through the points; `-monotone` draws one for the values of a chart,
+whose `x` grows from point to point, and which shows no peak the values
+do not have. A chart of a list of values:
+
+```tcl
+set points {}
+set x 10
+foreach v $values {
+    lappend points $x [expr {200 - $v}]
+    incr x 20
+}
+dgx polyline &screen $points 0x40c0ff -width 2.5 -monotone -soft
+```
+
+```
+a curve is -smooth or -monotone, not both
+a curve of -monotone goes right and cannot be -closed
+the x of the points of a curve of -monotone must grow
+```
+
+### dgx bezier
+
+```
+dgx bezier screen points color ?-width w? ?-pieces n?
+```
+
+Draws a Bezier curve of three points, by `dgx_draw_bezier3()`, or of
+four, by `dgx_draw_bezier4()`, as wide as `-width` says, with round ends.
+The curve is drawn as `-pieces` straight pieces, from 0 to 1000; 0, the
+default, takes as many as keep it within half a pixel of the curve.
+
 ### dgx text
 
 ```
-dgx text screen x y text ?-font font? ?-color color? ?-bg color?
+dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
 ```
 
 Draws `text` from the start of its base line at `x y`, by
@@ -5451,12 +5647,46 @@ goes along the line, in pixels.
 `-bg` fills the cell of the text with the color and draws the characters
 over it, as `DGX_FONT_FILL` does: a number drawn again in its place, a
 counter, leaves nothing of the one before. A font of 2 or 4 bits a pixel
-has soft edges, which a display behind a bus gives only with `-bg`: its
-pixels cannot be read back, so without `-bg` the edges have no color to
-be mixed with, and the text is drawn with hard edges.
+has soft edges, which a display behind a bus gives only with `-bg` or
+`-paper`: its pixels cannot be read back, so without them the edges have
+no color to be mixed with, and the text is drawn with hard edges.
+
+`-paper` gives the color under the text without filling its cell, as
+`DGX_FONT_BG` does: the soft edges are mixed with it, and what lies
+around the letters stays as it is. This is soft text over a background of
+one color on a display behind a bus. `-bg` and `-paper` together are the
+error
+`-bg fills the cell of the text and -paper is only mixed into its edges: give one of them`.
+`-mono` draws a font of 2 or 4 bits as one of one bit, `-hard` draws
+every pixel a letter touches in the full color, to take soft text off
+again without a halo.
+
+`-scale` draws every pixel of the font as a square of `n` by `n`, from 1
+to 255. `-field` sets the text in a field as wide as it says, in pixels,
+by `-align`: the whole field takes the color of `-bg` where the letters
+are not, so a counter or a clock drawn again in its place leaves nothing
+of what was there, however long it was. The command then returns the
+width of the field.
 
 A word of a font that is not one is the error
 `expected reference to font but "&screen" refers to screen`.
+
+### dgx textsize
+
+```
+dgx textsize text ?-font font? ?-scale n?
+```
+
+Returns the size of the text as `dgx text` draws it, by
+`dgx_font_bounds()`, as a list: how far it goes along its line, the top
+of its highest letter from the base line, negative above it, and the
+height from there to the bottom of its lowest letter. A text in the
+middle of a screen of 320x240:
+
+```tcl
+lassign [dgx textsize $s -font &title] width top height
+dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
+```
 
 ### dgx size
 
@@ -5465,6 +5695,101 @@ dgx size screen
 ```
 
 Returns the width and the height of the screen, as a list.
+
+### dgx scroll
+
+```
+dgx scroll screen x y width height dx dy ?-fill color?
+```
+
+Moves the picture in a rectangle of the screen by `dx` to the right and
+`dy` down, negative the other way, by `dgx_scroll()`, and fills the strip
+it leaves with the color of `-fill`; without it, by
+`dgx_scroll_no_fill()`, the strip is left for the script to draw. A
+screen that can be read moves any picture. A display behind a bus moves
+only what its panel moves itself, as an ILI9341 does along the long side
+of its panel; any other move is the error
+`the screen can neither be read nor move this picture itself`.
+
+### dgx clip
+
+```
+dgx clip screen ?x y width height?
+```
+
+Sets the clip of the screen, by `dgx_screen_clip()`: from then on
+everything drawn on the screen, by any script and by the program, falls
+inside the rectangle only. Without the rectangle it returns the clip as
+a list, `0 0 320 240` for none. `dgx unclip` takes the clip away.
+
+### dgx unclip
+
+```
+dgx unclip screen
+```
+
+Takes the clip of the screen away, by `dgx_screen_unclip()`.
+
+### dgx batch
+
+```
+dgx batch screen body
+```
+
+Runs the body with a batch of the screen open, by
+`dgx_screen_batch_begin()` and `dgx_screen_batch_end()`: what the body
+draws reaches the display as one update when the body ends, and a frame
+of many shapes does not flicker. Batches nest. The batch is closed when
+the body ends in any way, with an error too, and when the script ends
+while the body waits. A body that waits, `after` in it, keeps the display
+from being updated until it ends.
+
+### dgx flush
+
+```
+dgx flush screen
+```
+
+Sends what was drawn on the screen and not sent yet, by
+`dgx_screen_flush()`: inside a batch, to show a part of the frame.
+
+### dgx texture
+
+```
+dgx texture screen x y width height texture ?tx ty tw th?
+```
+
+Lays a part of a texture, a screen in memory of the depth of the screen,
+onto a rectangle, larger or smaller, by `dgx_draw_texture_rect()`. The
+part is the whole texture unless `tx ty tw th` say otherwise; a size of
+0 goes to the edge of the texture.
+
+### dgx quad
+
+```
+dgx quad screen points texture ?tx ty tw th?
+```
+
+Lays a part of a texture onto a convex quadrangle of four points, by
+`dgx_draw_texture_quad()`, with no correction of perspective.
+
+```
+bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
+the texture cannot be read, or the screen takes no windows
+```
+
+### dgx snapshot
+
+```
+dgx snapshot screen name ?x y width height?
+```
+
+Prints a snapshot of a rectangle of the screen, the whole screen by
+default, to the console, by `dgx_screen_snapshot_print()`: the lines
+`tools/dgx_snapshot.py` reads and turns into a `.dgxi` file. The name is
+of letters, digits, `-`, `_` and `.`, and the screen is one whose pixels
+can be read. The lines go to the console of the chip, not to the output
+of `puts`.
 
 ### dgx vscreen
 
@@ -5546,8 +5871,10 @@ Destroys a screen a script made, and its pixels go back.
 
 Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx get` and
 `dgx destroy` are not in the set, and a script that calls one does not
-build: `unknown or ambiguous subcommand "vscreen": must be circle, fill,
-line, pixel, rect, size, or text`.
+build: `unknown or ambiguous subcommand "vscreen": must be arc, batch,
+bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon,
+polyline, quad, rect, ring, scroll, sector, size, snapshot, text,
+textsize, texture, triangle, unclip, or wedge`.
 
 ## What is left out
 

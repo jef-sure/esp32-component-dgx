@@ -198,10 +198,12 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   IRAM под свой обработчик прерывания и 128 байт ОЗУ, не считая функций
   драйвера GPIO из ESP-IDF, которые они вызывают.
 - [Команды `dgx`](#наборы-gpio-и-dgx) занимают на ESP32 с
-  `-Os` 0,6 КБ flash в прошивке, чьи скрипты вызывают одну из них, и
-  2,9 КБ со всеми одиннадцатью; экраны в памяти добавляют 4 байта ОЗУ.
-  Функции DGX, которые они вызывают, стоят столько же, сколько при вызове
-  из C.
+  `-Os` 1,8 КБ flash в прошивке, чьи скрипты вызывают одну из них,
+  `dgx line`, и 13,6 КБ со всеми двадцатью девятью; экраны в памяти
+  добавляют 4 байта ОЗУ. Функции DGX, которые они вызывают, стоят столько
+  же, сколько при вызове из C. Команда держит все функции, к которым ведут
+  её опции: `dgx line` тянет штрихи пера и фигуры DGX ради `-width` и
+  краски — ещё 19 КБ, — даже если скрипт не задаёт ни того ни другого.
 - [Байтовые строки](#байты-из-c) занимают на ESP32 с `-Os` 1,6 КБ flash
   в каждой прошивке: их вид значения, слова вида `bytes`, `append` и
   `puts` байтов. `binary` в прошивке, чьи скрипты его вызывают, занимает
@@ -4619,18 +4621,37 @@ dgx_tcl_draw_memory(&pixels);
 Каждая команда вызывает одну функцию DGX, а прошивка оставляет только те
 команды, которые вызывают её скрипты, и значит, только те функции DGX,
 которые вызывают они: скрипт, рисующий линии, не тянет ни шрифтов, ни
-разбора JPEG, ни кривых. `-fill` выбирает одну из двух функций при сборке
-скрипта: любая опция — это слово, записанное в скрипте как есть.
+разбора JPEG, ни кривых. Опции команды читаются, когда она работает,
+поэтому прошивка держит все функции DGX, к которым может обратиться
+вызванная команда: `dgx line` держит и те, что нужны для `-width` и
+краски.
 
 | Команда | Функция DGX |
 | --- | --- |
 | `dgx fill` | `dgx_fill_rectangle()` |
 | `dgx pixel` | `dgx_set_pixel()` |
-| `dgx line` | `dgx_draw_line()` |
-| `dgx rect`, `dgx rect -fill` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()` |
-| `dgx circle`, `dgx circle -fill` | `dgx_draw_circle()`, `dgx_fill_circle()` |
+| `dgx line` | `dgx_draw_line()`; с `-width` или `-round` — `dgx_draw_thick_segment()`; с краской — `dgx_draw_polyline_with()` |
+| `dgx rect` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()`, `dgx_draw_round_rectangle()`, `dgx_fill_round_rectangle()`; с краской или дробью — `dgx_fill_round_rectangle_with()` |
+| `dgx circle` | `dgx_draw_circle()`, `dgx_fill_circle()`; с краской — `dgx_fill_ring_with()`, `dgx_fill_ellipse_with()` |
+| `dgx ellipse` | `dgx_draw_ellipse()`, `dgx_fill_ellipse()`; с краской или дробью — `dgx_fill_ellipse_with()` |
+| `dgx arc` | `dgx_draw_arc()` |
+| `dgx sector` | `dgx_fill_sector()` |
+| `dgx ring` | `dgx_fill_ring_with()` |
+| `dgx wedge` | `dgx_draw_wedge_with()` |
+| `dgx triangle` | `dgx_draw_triangle()`, `dgx_fill_triangle()` |
+| `dgx polygon` | `dgx_draw_polyline()`, `dgx_fill_polygon_with()`, `dgx_draw_polyline_with()` |
+| `dgx polyline` | `dgx_draw_polyline()`; с дробью, `-smooth`, `-monotone` или краской — `dgx_draw_polyline_with()` |
+| `dgx bezier` | `dgx_draw_bezier3()`, `dgx_draw_bezier4()` |
 | `dgx text` | `dgx_font_draw()` |
+| `dgx textsize` | `dgx_font_bounds()` |
 | `dgx size` | нет |
+| `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
+| `dgx texture` | `dgx_draw_texture_rect()` |
+| `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
+| `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
+| `dgx flush` | `dgx_screen_flush()` |
+| `dgx snapshot` | `dgx_screen_snapshot_print()` |
 | `dgx vscreen` | `dgx_vscreen_from_array()` |
 | `dgx copy` | `dgx_vscreen_to_screen()` |
 | `dgx get` | `dgx_vscreen_to_argb8888()` |
@@ -4639,7 +4660,7 @@ dgx_tcl_draw_memory(&pixels);
 Последние четыре, команды экранов в памяти, есть только при
 `DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be circle, fill, line, pixel, rect, size, or text`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
 
 Точки экранов, которые создают скрипты, берутся из памяти, которую им
 даёт программа через `dgx_tcl_draw_memory()`, а не из памяти
