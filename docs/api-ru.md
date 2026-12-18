@@ -186,7 +186,7 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 верхний, правый верхний, правый нижний, левый нижний. Текстуре нужна та же
 глубина цвета, что и у экрана, на который она рисуется; см.
 [A picture at any size and angle](../README.md#a-picture-at-any-size-and-angle),
-а `examples/flip_clock_demo` использует обе функции.
+а `dgx_draw_texture_quad()` — в `examples/texture_demo`.
 
 `dgx_draw_texture_quad_with()` — квад для движения медленнее пикселя за
 кадр. Его вершины задаются в шестнадцатых долях пикселя, `DGX_SUBPIXEL`, от

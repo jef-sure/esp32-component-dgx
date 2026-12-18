@@ -188,7 +188,7 @@ part of the edge lighter than the paper, and the edge looks hard.
 top-left, top-right, bottom-right, bottom-left. The texture needs the same
 color depth as the target screen; see
 [A picture at any size and angle](../README.md#a-picture-at-any-size-and-angle), and
-`examples/flip_clock_demo` uses both functions.
+`examples/texture_demo` for `dgx_draw_texture_quad()`.
 
 `dgx_draw_texture_quad_with()` is the quad for motion slower than a pixel a
 frame. Its corners are in sixteenths of a pixel, `DGX_SUBPIXEL`, from the

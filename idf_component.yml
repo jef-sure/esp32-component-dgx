@@ -172,6 +172,8 @@ files:
     - "examples/*/main/*.png"
     # the Tcl scripts examples compile with the firmware
     - "examples/*/main/*.tcl"
+    # the settings pages of examples, which board-setup makes into code at build time
+    - "examples/*/main/*.html"
     # tcl_host, a program in C on the computer that runs a Tcl script, built by its Makefile with no ESP-IDF: its
     # sources, its script and the descriptions of its commands
     - "examples/tcl_host/*.c"

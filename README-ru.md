@@ -794,8 +794,8 @@ dgx_draw_texture_quad_with(scr, &q);
 [Примитивы рисования](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/api-ru.md#примитивы-рисования).
 Примеры: [examples/texture_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/texture_demo) масштабирует, вращает и
 раскачивает карточку (`card_corners()`),
-[examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo) переворачивает цифры
-перекидных часов, а
+[examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo) переворачивает карточки
+перекидных часов, тень на них даёт таблица цветов, а
 [examples/soft_shapes_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/soft_shapes_demo) поворачивает карточку
 через `dgx_draw_texture_quad()` рядом с `dgx_draw_texture_quad_with()`,
 растворяет карточку по карте прозрачности и двигает линзы из 8-битной
@@ -1650,7 +1650,7 @@ idf.py flash monitor
 | [jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo) | CYD | картинки JPEG из flash и с чтением по частям: большая, уменьшенная; движущаяся под экраном, у которой декодируется только видимая часть; увеличенная и повёрнутая; время каждой; работает и на компьютере, через `make run` |
 | [pixel_scale_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/pixel_scale_demo) | CYD, JC1060P470 или JC8012P4A1C | маленькая картинка, увеличенная в два, три и четыре раза квадратами, Scale2x и Scale3x, Scale2xSFX и Scale3xSFX, со временем каждого способа |
 | [alpha_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/alpha_demo) | CYD, JC1060P470 или JC8012P4A1C | две картинки, плавно переходящие одна в другую, мягкая фигура, много раз поставленная маской поверх картинки, полупрозрачный слой кнопок с лёгкой тенью поверх прокручивающейся картинки; время каждого |
-| [flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo) | CYD | перекидные часы на четырёхугольниках с текстурой |
+| [flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo) | CYD | перекидные часы со временем из сети через board-setup; карточки переворачиваются четырёхугольниками с текстурой |
 | [morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/morph_demo) | CYD | слова, перетекающие буква за буквой; работает и на компьютере, через `make run` или для цели linux в ESP-IDF ([Эффект на компьютере](#эффект-на-компьютере)) |
 | [glyph_morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/glyph_morph_demo) | CYD | один большой символ, перетекающий в следующий |
 | [weather_morph_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/weather_morph_demo) | CYD | погодные символы часов, перетекающие друг в друга в том порядке, в каком меняется погода |
