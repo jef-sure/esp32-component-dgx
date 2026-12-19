@@ -26,15 +26,14 @@ static const char *TAG = "dgx_dsi_demo";
 
 static dgx_bus_protocols_t *demo_bus;
 
-/* a number of its own for every build that is looked at on a display */
-#define BUILD 335
+/* the bit rate of each lane, chosen in the menu; the panel bounds it */
+#define EXAMPLE_LCD_DSI_LANE_MBPS CONFIG_EXAMPLE_LCD_DSI_LANE_MBPS
 
 #ifdef CONFIG_EXAMPLE_BOARD_JC8012P4A1C
 /* Guition JC8012P4A1C: a 10.1-inch 800x1280 display with a JD9365 on two DSI lanes */
 enum
 {
     EXAMPLE_LCD_DSI_LANES     = 2,
-    EXAMPLE_LCD_DSI_LANE_MBPS = 1000,
     EXAMPLE_LCD_PHY_LDO_CHAN  = 3,    /* the regulator of the chip that powers the DSI PHY */
     EXAMPLE_LCD_PHY_LDO_MV    = 2500,
     EXAMPLE_LCD_PIN_NUM_RST   = 27,
@@ -44,12 +43,36 @@ enum
 };
 #define example_lcd_init        dgx_jd9365_init
 #define example_lcd_orientation dgx_screen_orientation
+#elif defined(CONFIG_EXAMPLE_BOARD_UEP4S070)
+/*
+ * VIEWE UEP4S070: a 7-inch 1024x600 display with a JD9165 on two DSI lanes.
+ * The board switches the supplies of the panel by two lines of the chip.
+ */
+enum
+{
+    EXAMPLE_LCD_DSI_LANES     = 2,
+    EXAMPLE_LCD_PHY_LDO_CHAN  = 3,    /* the regulator of the chip that powers the DSI PHY */
+    EXAMPLE_LCD_PHY_LDO_MV    = 2500,
+    EXAMPLE_LCD_PIN_NUM_RST   = 22,
+    EXAMPLE_LCD_PIN_NUM_BL    = 23,
+    EXAMPLE_LCD_PIN_NUM_1V8   = 4,    /* the 1.8 V supply of the panel, on at high level */
+    EXAMPLE_LCD_PIN_NUM_3V3   = 5,    /* its 3.3 V supply, on at high level, 30 ms after the 1.8 V one */
+    EXAMPLE_LCD_PANEL_WIDTH   = 1024, /* of the panel, before any orientation */
+    EXAMPLE_LCD_PANEL_HEIGHT  = 600,
+};
+/* the glass of this board lies turned half round against the Guition's: the panel scans it from the other corner */
+static dgx_screen_t *example_lcd_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                                      dgx_dsi_frames_t frames)
+{
+    const dgx_jd9165_options_t options = {.upside_down = true};
+    return dgx_jd9165_init_with(bus, rst, backlight, color_bits, cbo, frames, &options);
+}
+#define example_lcd_orientation dgx_screen_orientation
 #else
 /* Guition JC1060P470: a 7-inch 1024x600 display with a JD9165 on two DSI lanes */
 enum
 {
     EXAMPLE_LCD_DSI_LANES     = 2,
-    EXAMPLE_LCD_DSI_LANE_MBPS = 750,
     EXAMPLE_LCD_PHY_LDO_CHAN  = 3,    /* the regulator of the chip that powers the DSI PHY */
     EXAMPLE_LCD_PHY_LDO_MV    = 2500,
     EXAMPLE_LCD_PIN_NUM_RST   = 0,
@@ -103,8 +126,6 @@ static inline uint32_t demo_rgb(uint8_t r, uint8_t g, uint8_t b)
     return EXAMPLE_LCD_COLOR_BITS == 24 ? dgx_rgb_to_24(r, g, b) : dgx_rgb_to_16(r, g, b);
 }
 
-static void demo_build_label(dgx_screen_t *screen);
-
 static void demo_text(dgx_screen_t *screen, int x, int y, const char *text, uint32_t color)
 {
     const dgx_font_context_t big = {.scr = screen, .font = &DejaVuSansBook32, .color = color};
@@ -136,7 +157,7 @@ static void demo_test_card(dgx_screen_t *screen)
     char size[48];
     snprintf(size, sizeof(size), "DGX on MIPI-DSI, %dx%d", w, h);
     demo_text(screen, bar, top - 30, size, demo_rgb(255, 200, 40));
-    snprintf(size, sizeof(size), "%s, %d-bit color, build %d", screen->screen_name, EXAMPLE_LCD_COLOR_BITS, BUILD);
+    snprintf(size, sizeof(size), "%s, %d-bit color", screen->screen_name, EXAMPLE_LCD_COLOR_BITS);
     const dgx_font_context_t small = {.scr = screen, .font = &LiberationSansRegular12, .color = demo_rgb(60, 190, 255)};
     dgx_font_draw(&small, bar, top + 170, size);
 }
@@ -296,7 +317,6 @@ static void demo_moving_bars(dgx_screen_t *screen, uint32_t run_ms)
     dgx_screen_batch_begin(screen);
     dgx_fill_rectangle(screen, 0, 0, screen->width, screen->height, DGX_BLACK(demo_rgb));
     demo_text(screen, 16, 44, demo_numbers.frames == DgxDsiTwoFrames ? "two frame buffers" : "one frame buffer", DGX_WHITE(demo_rgb));
-    demo_build_label(screen);
     dgx_screen_batch_end(screen);
     int64_t     start = esp_timer_get_time();
     int         frames = 0, offset = 0;
@@ -333,7 +353,7 @@ static void demo_tuning_card(dgx_screen_t *screen)
     const demo_tuning_t    *n = &demo_numbers;
     const dgx_dsi_tuning_t *a = &n->built_in, *b = &n->tuning;
     const uint32_t          white = DGX_WHITE(demo_rgb), yellow = demo_rgb(255, 200, 40), cyan = demo_rgb(60, 190, 255), grey = demo_rgb(150, 160, 180);
-    /* 16 lines of DejaVu Sans 32 at most, above the build label: 34 pixels a line fit the 600 rows of the 7-inch panel */
+    /* 16 lines of DejaVu Sans 32 at most: 34 pixels a line fit the 600 rows of the 7-inch panel */
     const int               left = 16, col_a = screen->width * 58 / 100, col_b = screen->width * 79 / 100, step = 34;
     char                    line[80], va[16], vb[16];
     int                     y = 36;
@@ -385,22 +405,12 @@ static void demo_tuning_card(dgx_screen_t *screen)
     if (n->restart) demo_text(screen, left, y, "restarting with two frame buffers...", yellow);
 }
 
-/* the number of the build, large, in the lower left corner of every scene */
-static void demo_build_label(dgx_screen_t *screen)
-{
-    char label[16];
-    snprintf(label, sizeof(label), "b%d", BUILD);
-    dgx_fill_rectangle(screen, 0, screen->height - 48, 120, 48, DGX_BLACK(demo_rgb));
-    demo_text(screen, 12, screen->height - 12, label, demo_rgb(255, 200, 40));
-}
-
 static void demo_run_step(dgx_screen_t *screen, const char *name, demo_step_fn_t step, uint32_t hold_ms)
 {
     int64_t start_us = esp_timer_get_time();
     /* one batch: what a scene has drawn is brought out to the display once, at its end */
     dgx_screen_batch_begin(screen);
     step(screen);
-    demo_build_label(screen);
     dgx_screen_batch_end(screen);
     int64_t elapsed_ms = (esp_timer_get_time() - start_us) / 1000;
     ESP_LOGI(TAG, "%s rendered in %" PRId64 " ms", name, elapsed_ms);
@@ -523,6 +533,14 @@ static void demo_tune(dgx_bus_protocols_t *bus, dgx_screen_t *screen, const dgx_
 
 void app_main(void)
 {
+#ifdef CONFIG_EXAMPLE_BOARD_UEP4S070
+    /* the supplies of the panel, 1.8 V first, as VIEWE's code switches them on */
+    gpio_set_direction((gpio_num_t)EXAMPLE_LCD_PIN_NUM_1V8, GPIO_MODE_OUTPUT);
+    gpio_set_direction((gpio_num_t)EXAMPLE_LCD_PIN_NUM_3V3, GPIO_MODE_OUTPUT);
+    gpio_set_level((gpio_num_t)EXAMPLE_LCD_PIN_NUM_1V8, 1);
+    vTaskDelay(pdMS_TO_TICKS(30));
+    gpio_set_level((gpio_num_t)EXAMPLE_LCD_PIN_NUM_3V3, 1);
+#endif
     dgx_bus_protocols_t *bus =
         dgx_dsi_init(0, EXAMPLE_LCD_DSI_LANES, EXAMPLE_LCD_DSI_LANE_MBPS, EXAMPLE_LCD_PHY_LDO_CHAN, EXAMPLE_LCD_PHY_LDO_MV);
     if (!bus) {
@@ -547,7 +565,7 @@ void app_main(void)
         return;
     }
     example_lcd_orientation(screen, EXAMPLE_LCD_DIR_X, EXAMPLE_LCD_DIR_Y, EXAMPLE_LCD_SWAP_XY);
-    ESP_LOGI(TAG, "build %d: %s, %dx%d, %s", BUILD, screen->screen_name, screen->width, screen->height,
+    ESP_LOGI(TAG, "%s, %dx%d, %s", screen->screen_name, screen->width, screen->height,
              demo_numbers.frames == DgxDsiTwoFrames ? "two frame buffers" : "one frame buffer");
     demo_bus = bus;
     demo_tune(bus, screen, have_kept ? &kept : NULL);

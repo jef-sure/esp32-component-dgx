@@ -94,6 +94,18 @@ video mode. The Espressif component `espressif/esp_lcd_jd9165` is not used
 by DGX; only a diagnostic bench used it, to light the panel with the factory
 table before the own driver worked.
 
+A VIEWE UEP4S070 (ESP32-P4 revision v1.3, 16 MB flash, 32 MB PSRAM) has the
+same 7-inch JD9165 1024x600 panel; VIEWE's own code sets up an EK79007 as
+well, for boards that have one. Two lines of the chip switch the supplies of
+the panel: GPIO 4 for 1.8 V, and 30 ms later GPIO 5 for 3.3 V. The reset is
+on GPIO 22, the backlight on GPIO 23. VIEWE's code runs the lanes at
+600 Mbit/s; the JD9165 takes 400 to 750 for 1024x600 on two lanes, and at
+1000 the panel stayed dark. The glass lies turned half round against the
+Guition's: `dgx_jd9165_init_with()` with `upside_down`. With one frame
+buffer the moving bars of [examples/dsi_demo](../examples/dsi_demo) tear
+there as on the Guition, a little less at 750 Mbit/s than at 600; with two
+frame buffers they do not.
+
 The chip revision is not a formality. It decides when the IDF driver
 reports the end of a frame, see "The scan". The bus has two branches, one
 per revision, and each is checked on its own board.
@@ -2408,7 +2420,7 @@ if (dgx_dsi_bench(bus, &tuning)) dgx_dsi_tune(bus, &tuning);
 | Function | What it does |
 | --- | --- |
 | `dgx_dsi_bench(bus, &tuning)` | measures the board and gives the numbers. The bus keeps its old ones meanwhile |
-| `dgx_dsi_tune(bus, &tuning)` | gives the numbers to the bus. It takes nothing before the display exists, nor numbers of another version of the structure, another panel, another colour depth or another PSRAM clock, nor numbers that make no sense; it returns `false` and logs the reason |
+| `dgx_dsi_tune(bus, &tuning)` | gives the numbers to the bus. It takes nothing before the display exists, nor numbers of another version of the structure, another panel, another colour depth, another PSRAM clock or another bit rate of the DSI lanes, nor numbers that make no sense; it returns `false` and logs the reason |
 | `dgx_dsi_tuning(bus, &tuning)` | reads the numbers the bus works with now |
 | `dgx_dsi_advise(&tuning)` | says from the measured numbers whether the display needs two buffers, see "Advice from the numbers" |
 | `dgx_dsi_tuning_text(&tuning, text, size)` | puts in words what the numbers say about the board, for the developer; `dgx_dsi_bench()` logs the same |

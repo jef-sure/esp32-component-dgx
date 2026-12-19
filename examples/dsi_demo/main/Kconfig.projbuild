@@ -16,7 +16,24 @@ config EXAMPLE_BOARD_JC8012P4A1C
     bool "Guition JC8012P4A1C: 10.1-inch 800x1280, JD9365"
     select DGX_ENABLE_JD9365
 
+config EXAMPLE_BOARD_UEP4S070
+    bool "VIEWE UEP4S070: 7-inch 1024x600, JD9165"
+    select DGX_ENABLE_JD9165
+
 endchoice
+
+config EXAMPLE_LCD_DSI_LANE_MBPS
+    int "Bit rate of each DSI data lane, Mbit/s"
+    range 80 1500
+    default 1000 if EXAMPLE_BOARD_JC8012P4A1C
+    default 750
+    help
+        What dgx_dsi_init() is given. The panel bounds it: a JD9165 takes
+        400 to 750 Mbit/s for 1024x600 on two lanes, and above that the
+        screen stays dark. Below what the pixels need, 52 MHz times 16 or
+        24 bits over two lanes, the display runs short of data. The board
+        is measured again when this changes. VIEWE's code for the UEP4S070
+        has 600.
 
 config EXAMPLE_LCD_COLOR_BITS
     int "Bits a pixel: 16 or 24"

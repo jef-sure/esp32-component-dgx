@@ -330,7 +330,8 @@ void dgx_dsi_tuning(dgx_bus_protocols_t *bus, dgx_dsi_tuning_t *tuning);
 
 /**
  * @brief Give the bus numbers to decide by: those dgx_dsi_bench() measured, now or at an earlier start.
- * @return false when they are not taken: another form, another panel or color depth, or a number that makes no sense.
+ * @return false when they are not taken: another form, another panel or color depth, another PSRAM clock or bit rate of the
+ *         lanes, or a number that makes no sense.
  */
 bool dgx_dsi_tune(dgx_bus_protocols_t *bus, const dgx_dsi_tuning_t *tuning);
 

@@ -1165,6 +1165,12 @@ the MIPI display command set. The bus answers those itself from
 `dgx_dsi_video_start()` on; before it everything goes to the display, so a
 controller that has registers of its own under those numbers gets them.
 [src/drivers/jd9165.c](../src/drivers/jd9165.c) is such a driver in full.
+`dgx_jd9165_init_with()` is `dgx_jd9165_init()` with a
+`dgx_jd9165_options_t`: its `upside_down` is for a glass that lies turned
+half round on its board, as on the VIEWE UEP4S070, which the panel then
+scans from the other corner. That turns the whole picture, once, when the
+screen is made, and costs nothing; `dgx_screen_orientation()` turns what is
+drawn next, in the frame buffer.
 
 For a driver the header has `dgx_dsi_video_setup()`,
 `dgx_dsi_video_start()`, `dgx_dsi_screen_functions()`,

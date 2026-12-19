@@ -19,6 +19,8 @@
 #define JD9165_COLMOD 0x3A
 
 #define JD9165_MADCTL_BGR 0x08
+#define JD9165_MADCTL_SS  0x02 // the columns of the glass scanned from its other side
+#define JD9165_MADCTL_GS  0x01 // its rows scanned from the bottom up
 
 #define JD9165_WIDTH  1024
 #define JD9165_HEIGHT 600
@@ -27,6 +29,7 @@ typedef struct _dgx_jd9165_t {
     dgx_screen_with_bus_t base;
     gpio_num_t            rst;
     gpio_num_t            backlight;
+    bool                  upside_down; /* the glass lies turned half round: the panel scans it from the other corner */
 } dgx_jd9165_t;
 
 static const char TAG[] = "DGX JD9165";
@@ -48,6 +51,7 @@ static uint8_t *dgx_jd9165_adj_madctl(dgx_screen_with_bus_t *scr, const struct _
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.rgb_order == DgxScreenBGR ? JD9165_MADCTL_BGR : 0x00;
+    if (((const dgx_jd9165_t *)scr)->upside_down) adj_data[0] |= JD9165_MADCTL_SS | JD9165_MADCTL_GS;
     return adj_data;
 }
 
@@ -151,9 +155,14 @@ static const dgx_screen_control_t dgx_jd9165_control = {
     .display     = dgx_jd9165_display,
 };
 
-// Initialize the display
 dgx_screen_t *dgx_jd9165_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
                             dgx_dsi_frames_t frames)
+{
+    return dgx_jd9165_init_with(bus, rst, backlight, color_bits, cbo, frames, NULL);
+}
+
+dgx_screen_t *dgx_jd9165_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                                 dgx_dsi_frames_t frames, const dgx_jd9165_options_t *options)
 {
     if (!bus || bus->bus_type != DGX_BUS_DSI) {
         ESP_LOGE(TAG, "the display needs a bus made by dgx_dsi_init()");
@@ -166,6 +175,7 @@ dgx_screen_t *dgx_jd9165_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     }
     scr->rst                      = rst;
     scr->backlight                = backlight;
+    scr->upside_down              = options && options->upside_down;
     scr->base.bus                 = bus;
     scr->base.scr.cg_row_shift    = 0;
     scr->base.scr.cg_col_shift    = 0;

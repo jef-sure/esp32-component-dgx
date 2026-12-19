@@ -172,7 +172,8 @@ while the display keeps running, so nothing on the screen changes. It takes
 about 0.3 s, which is too long for every start. The result is a flat 48-byte
 structure, `dgx_dsi_tuning_t`: keep it, in NVS for example, and give it to
 the bus with `dgx_dsi_tune()`. The bus does not take numbers of another
-panel, color depth or PSRAM clock: the program then measures again.
+panel, color depth, PSRAM clock or bit rate of the DSI lanes: the program
+then measures again.
 `examples/dsi_demo` shows the whole cycle: the board measured and the
 numbers written to NVS at the first start, read from there at the next
 ones, and a second scene, "tuning", with the numbers on the screen. What the

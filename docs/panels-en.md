@@ -125,7 +125,9 @@ JD9165 is a MIPI-DSI display for an ESP32-P4 with PSRAM. The chip keeps a
 frame buffer for it, 1.2 MB at 16 bits per pixel for 1024x600, and drawing
 changes that buffer, so a pixel can be read back and all eight orientations
 work. The driver has the init commands of the 7-inch panel of the Guition
-JC1060P470 board. JD9365 works the same way: an 800x1280 portrait panel with
+JC1060P470 board. On the VIEWE UEP4S070 the same panel lies turned half
+round: `dgx_jd9165_init_with()` with `upside_down` makes the panel scan it
+from the other corner. JD9365 works the same way: an 800x1280 portrait panel with
 the init commands of the newer panel of the 10.1-inch Guition JC8012P4A1C
 board, 2 MB a frame at 16 bits. So does ST7701S, a 480x800 portrait panel
 with the init commands of the 4.3-inch Guition JC4880P443C board, 750 KB a

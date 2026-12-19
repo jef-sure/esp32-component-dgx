@@ -1,12 +1,14 @@
 # DGX MIPI-DSI Demo
 
-This example drives a MIPI-DSI display on an ESP32-P4, on one of two boards:
+This example drives a MIPI-DSI display on an ESP32-P4, on one of three boards:
 
 - Guition JC1060P470, a 7-inch 1024x600 display with a JD9165 controller,
   the revision that has the reset of the display on GPIO 0. This is the
   default;
 - Guition JC8012P4A1C, a 10.1-inch 800x1280 display with a JD9365
-  controller, the newer of its two panels; see the end of this file.
+  controller, the newer of its two panels; see "The 10.1-inch board";
+- VIEWE UEP4S070, a 7-inch 1024x600 display with a JD9165 controller; see
+  the end of this file.
 
 It opens the DGX DSI bus, creates the screen and cycles through a
 test card, ramps of colors, lines, circles, triangles and color bars. The
@@ -16,8 +18,7 @@ none in 24-bit. The
 test card names two corners of the screen and the three colors: if "top
 left" is somewhere else, change `EXAMPLE_LCD_DIR_X`, `EXAMPLE_LCD_DIR_Y` and
 `EXAMPLE_LCD_SWAP_XY` at the top of `main/main.c`; if the colors are named
-wrong, pass `DgxScreenBGR` to the constructor. The number of the build is
-shown in the lower left corner of every scene.
+wrong, pass `DgxScreenBGR` to the constructor.
 
 The last scene is bars moving sideways in a band of the screen. It is there to
 show tearing: the display is sent the frame buffer all the time, also while
@@ -148,3 +149,33 @@ writes rows at 82 a millisecond and the display reads them at 79.5, so the
 two run side by side for most of the band. Two frame buffers, 2 MB more of
 PSRAM, show them whole.
 
+## The VIEWE board
+
+The VIEWE UEP4S070 has the same JD9165 panel as the 7-inch Guition and a
+chip of revision 1.3, and has a file of settings of its own, read after
+`sdkconfig.defaults`:
+
+```sh
+idf.py -B build_uep4s070 -D SDKCONFIG=build_uep4s070/sdkconfig \
+       -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.uep4s070" \
+       flash monitor
+```
+
+What the board gives:
+
+- DSI: 2 data lanes, the PHY powered by regulator channel 3 of the chip at
+  2500 mV. VIEWE's code runs the lanes at 600 Mbit/s; the JD9165 takes 400
+  to 750 for 1024x600 on two lanes, and the demo runs them at 750, where the
+  moving bars tear a little less. At 1000 the panel stays dark. The bit rate
+  is `CONFIG_EXAMPLE_LCD_DSI_LANE_MBPS` in the menu "DGX DSI demo", for
+  every board; the board is measured again when it changes.
+- the supplies of the panel: GPIO 4 for 1.8 V, then, 30 ms later, GPIO 5
+  for 3.3 V, both on at high level. The demo switches them on before it
+  makes the display.
+- `RST`: GPIO 22
+- `Backlight`: GPIO 23, on at high level
+
+The glass lies turned half round against the Guition's. The demo makes the
+screen with `dgx_jd9165_init_with()` and `upside_down`, so the panel scans
+the glass from the other corner and the frame buffer is written as on the
+Guition: the picture stands as with the firmware the board comes with.

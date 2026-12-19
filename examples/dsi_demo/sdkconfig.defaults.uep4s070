@@ -1,0 +1,5 @@
+# The VIEWE UEP4S070, 7-inch: read after sdkconfig.defaults with
+#   idf.py -B build_uep4s070 -D SDKCONFIG=build_uep4s070/sdkconfig \
+#          -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.uep4s070" build
+# Its chip is of revision 1.3, as sdkconfig.defaults has it.
+CONFIG_EXAMPLE_BOARD_UEP4S070=y

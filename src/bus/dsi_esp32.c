@@ -3137,6 +3137,9 @@ bool dgx_dsi_tune(dgx_bus_protocols_t *_bus, const dgx_dsi_tuning_t *tuning)
         why = "they are of another panel or color depth";
     } else if (tuning->psram_mhz != has->psram_mhz) {
         why = "they were measured with the PSRAM at another clock";
+    } else if (tuning->lanes_percent != has->lanes_percent) {
+        /* the share of the lanes is the bus's own, by the timings: another one is of the lanes at another bit rate */
+        why = "they were measured with the DSI lanes at another bit rate";
     } else {
         /* what the bus divides by, and what would make it wait for ever or never */
         const bool divisors_ok = tuning->window_kb_a_ms && tuning->out_kb_a_ms && tuning->fill_div && tuning->shared_halves >= 2u;
