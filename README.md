@@ -1742,7 +1742,7 @@ the other libraries and what LovyanGFX draws wrong:
 
 ## What's in the box
 
-- Panel drivers for ST7735, ST7789, ST7796S, ILI9341, NV3041A, NV3007, ST77916, GC9A01, SSD1351, SSD1306,
+- Panel drivers for ST7735, ST7789, ST7796S, ILI9341, NV3041A, NV3007, ST77916, GC9A01, GC9B72, SSD1351, SSD1306,
   SSD1309, SH1106, ST7565R, ST7920, SSD1322, JD9165, JD9365, ST7701S and AXS15231B,
   CO5300 for AMOLED, and SSD1680 for e-paper of black, white and red; glasses on parallel RGB
   described by their timing.

@@ -1,5 +1,24 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **GC9B72**, the controller of round 360x360 panels on SPI, such as the
+  2.1-inch modules: `dgx_gc9b72_init(bus, rst, backlight, color_bits, cbo)`
+  and `dgx_panel_gc9b72`, `CONFIG_DGX_ENABLE_GC9B72`, 16 or 18 bits a pixel,
+  with the init table of VIEWE's esp_lcd_gc9b72 component. A 2.1-inch module
+  on an ESP32-S3 drew right at 40 and 80 MHz over 20 cm jumper leads, at both
+  depths and in all eight orientations; a fill of the whole screen takes
+  26.4 ms at 80 MHz.
+- `DGX_PANEL_SPLIT_THREE_PAIRS` for a `dgx_panel_t`. With the columns split
+  into pairs, 0 and 1, 2 and 3 and so on, a window one row high whose pixels
+  fall into exactly three pairs (5 pixels from any column, 4 from an odd one
+  or 6 from an even one) is sent as two, of one pair and of two. The
+  GC9B72 writes such a window wrong when it comes on the row below the window
+  before it, and letters, drawn in such windows row under row, came out
+  ragged; its driver sets the flag.
+
 ## 0.12.21 - 2026-12-17
 
 Charts of values: lines, smooth curves and bars over a grid, with axes whose

@@ -35,10 +35,15 @@ static const char TAG[] = "DGX PANEL";
 #define DGX_PANEL_BGR 0x08u
 
 typedef struct dgx_panel_screen_t {
-    dgx_screen_with_bus_t base;
-    const dgx_panel_t    *panel;
-    gpio_num_t            rst;
-    gpio_num_t            backlight;
+    dgx_screen_with_bus_t   base;
+    const dgx_panel_t      *panel;
+    gpio_num_t              rst;
+    gpio_num_t              backlight;
+    /* DGX_PANEL_SPLIT_THREE_PAIRS: the window and pixels of the screen, and the second window of one split */
+    dgx_scr_set_area_func   area_set;
+    dgx_scr_write_area_func area_write;
+    uint32_t                split_bits; /* bits of pixels still to go into the first window; 0 for no split */
+    uint16_t                split_left, split_right, split_row;
 } dgx_panel_screen_t;
 
 /* the place of a depth in colmod[]: 12, 16, 18 and 24 bits, -1 for any other */
@@ -131,6 +136,51 @@ DGX_HOT static void dgx_panel_set_area_both(dgx_screen_t *_scr, uint16_t left, u
     top += _scr->cg_row_shift;
     bottom += _scr->cg_row_shift;
     dgx_screen_with_bus_set_area_window_full(scr, left, right, top, bottom);
+}
+
+/*
+ * DGX_PANEL_SPLIT_THREE_PAIRS. A window one row high whose columns in memory
+ * touch three pairs (2k, 2k + 1) is sent as its first pair, and the rest as a
+ * window of its own once the pixels of the first are in: two windows of one
+ * pair and of two, which the panel writes right.
+ */
+DGX_HOT static void dgx_panel_set_area_split(dgx_screen_t *_scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom)
+{
+    dgx_panel_screen_t *scr = (dgx_panel_screen_t *)_scr;
+    scr->split_bits         = 0;
+    if (top == bottom && left <= right && left < _scr->width && top < _scr->height) {
+        if (right > _scr->width - 1) right = _scr->width - 1;
+        const int first = left + _scr->cg_col_shift, last = right + _scr->cg_col_shift;
+        if (last / 2 - first / 2 == 2) {
+            const uint16_t end = (uint16_t)((first | 1) - _scr->cg_col_shift); /* the last column of the first pair */
+            scr->split_bits    = dgx_color_points_to_bytes(_scr->color_bits, (uint32_t)(end - left + 1)) * 8u;
+            scr->split_left    = (uint16_t)(end + 1);
+            scr->split_right   = right;
+            scr->split_row     = top;
+            scr->area_set(_scr, left, end, top, bottom);
+            return;
+        }
+    }
+    scr->area_set(_scr, left, right, top, bottom);
+}
+
+DGX_HOT static void dgx_panel_write_area_split(dgx_screen_t *_scr, uint8_t *data, uint32_t lenbits)
+{
+    dgx_panel_screen_t *scr = (dgx_panel_screen_t *)_scr;
+    if (!scr->split_bits) {
+        scr->area_write(_scr, data, lenbits);
+        return;
+    }
+    if (lenbits < scr->split_bits) {
+        scr->area_write(_scr, data, lenbits);
+        scr->split_bits -= lenbits;
+        return;
+    }
+    const uint32_t first = scr->split_bits;
+    scr->area_write(_scr, data, first);
+    scr->split_bits = 0;
+    scr->area_set(_scr, scr->split_left, scr->split_right, scr->split_row, scr->split_row);
+    if (lenbits > first) scr->area_write(_scr, data + first / 8u, lenbits - first);
 }
 
 /* is the depth at `depth` of colmod[] set up: named in `depths`, or with a COLMOD that is not 0 where `depths` is 0 */
@@ -243,6 +293,12 @@ dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel,
     }
     dgx_scr_init_slow_bus_optimized_funcs(s);
     if (panel->flags & DGX_PANEL_BOTH_BOUNDS) s->set_area = dgx_panel_set_area_both;
+    if (panel->flags & DGX_PANEL_SPLIT_THREE_PAIRS) {
+        scr->area_set   = s->set_area;
+        scr->area_write = s->write_area;
+        s->set_area     = dgx_panel_set_area_split;
+        s->write_area   = dgx_panel_write_area_split;
+    }
     if (clear_first) {
         dgx_fill_rectangle(s, 0, 0, panel->width, panel->height, 0);
         s->wait(s);

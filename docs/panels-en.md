@@ -21,6 +21,7 @@ board does not wire.
 | NV3041A | color TFT, 480x272 | QSPI | `dgx_nv3041a_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_NV3041A` |
 | NV3007 | color TFT, a 142x428 bar | SPI, P8 | `dgx_nv3007_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_NV3007` |
 | ST77916 | round color TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
+| GC9B72 | round color TFT, 360x360 | SPI | `dgx_gc9b72_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9B72` |
 | CO5300 | color AMOLED, round 466x466; 480x480, 368x448 and 280x456 described | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_CO5300` |
 | AXS15231B | color IPS TFT, 320x480, the touch controller in the same chip | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | round color TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
@@ -201,6 +202,26 @@ scrolls by its own hardware. An init table belongs to its glass: with the table 
 another one the picture comes out as stripes, so a module of another glass
 takes its own, see [A panel of your own module](#a-panel-of-your-own-module).
 
+GC9B72 is the controller of round 360x360 panels on SPI, 2.1-inch modules
+among them. The driver has the init table of VIEWE's esp_lcd_gc9b72
+component, which Arduino_GC9B72 has as well, takes 16 or 18 bits, and keeps
+the backlight off until the panel memory is black. A 2.1-inch module with
+the pads GND VCC SCL SDA RST DC CS BL SDO TE, on an ESP32-S3 over 20 cm
+jumper leads, drew right at 40 and 80 MHz, at both depths and in all eight
+orientations; a fill of the whole screen took 26.4 ms at 80 MHz and 16 bits,
+the time of its bits on the wire.
+
+The controller writes one kind of window wrong. Split the columns into
+pairs, 0 and 1, 2 and 3, 4 and 5 and so on: it is a window one row high
+whose pixels fall into exactly three pairs, 5 pixels from any column, 4 from
+an odd one or 6 from an even one. Five pixels from column 10 (columns 10 to
+14), for one, fall into the pairs 10-11, 12-13 and 14-15. Written on the row
+below the window before it, such a window loses some of its pixels or has
+them moved sideways. Letters are drawn in such windows, row under row, and
+come out ragged. The driver sends such a window as two, of one pair and of
+two (`DGX_PANEL_SPLIT_THREE_PAIRS`); the extra window goes for those runs
+alone.
+
 ST7796S is the controller of 320x480 panels, often 4-inch modules on SPI.
 The driver has the init table that TFT_eSPI, LovyanGFX and Espressif's
 esp_lcd_st7796 share, and takes 16 or 18 bits. Its serial interface takes no
@@ -372,6 +393,7 @@ controller takes over that bus but DGX does not set up, where they are known:
 | GC9A01 | SPI, P8 | 12, 16, 18 | |
 | ILI9341 | SPI, P8 | 16, 18 | |
 | ST77916 | QSPI, SPI | 16, 18 | |
+| GC9B72 | SPI | 16, 18 | |
 | CO5300 | QSPI | 16 | |
 | AXS15231B | QSPI | 16 | 18 |
 | NV3041A | QSPI | 16, 18 | |
@@ -390,16 +412,16 @@ An empty cell in the last column means that the datasheet of the controller
 was not checked for more, not that there is none. 24 bits come only over
 MIPI-DSI: no panel DGX drives on SPI, QSPI or the parallel bus has them set
 up. Of the 18-bit depths, only those of the ST77916 and the NV3041A, both
-on QSPI, and of the ST7796S on SPI have been seen on a panel; see [docs/18-bit-pixels-en.md](18-bit-pixels-en.md).
+on QSPI, and of the ST7796S and the GC9B72 on SPI have been seen on a panel; see [docs/18-bit-pixels-en.md](18-bit-pixels-en.md).
 
 ## A panel of your own module
 
-ST7735, ST7789, ST7796S, ILI9341, GC9A01, NV3041A, NV3007 and ST77916 are descriptions of
+ST7735, ST7789, ST7796S, ILI9341, GC9A01, GC9B72, NV3041A, NV3007 and ST77916 are descriptions of
 their panels, `dgx_panel_t` of [include/drivers/dgx_panel.h](../include/drivers/dgx_panel.h),
 and their constructors make a screen of one with `dgx_panel_init()`. Their
 headers have them under the names `dgx_panel_st7735`, `dgx_panel_st7735_80x160`, `dgx_panel_st7789_240x240`,
 `dgx_panel_st7789_240x320`, `dgx_panel_st7789_76x284`, `dgx_panel_st7789_135x240`, `dgx_panel_st7796s`, `dgx_panel_ili9341`, `dgx_panel_gc9a01`,
-`dgx_panel_nv3041a`, `dgx_panel_nv3007_142x428` and `dgx_panel_st77916`. A module of another glass is a
+`dgx_panel_gc9b72`, `dgx_panel_nv3041a`, `dgx_panel_nv3007_142x428` and `dgx_panel_st77916`. A module of another glass is a
 copy of one with what the module has otherwise: the size of its glass and
 where the glass lies in the memory of the controller, the table of commands
 of its maker. For a glass of 240x280 that lies 20 rows down in the 240x320 of

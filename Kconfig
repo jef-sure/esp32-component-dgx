@@ -155,6 +155,13 @@ config DGX_ENABLE_SPI_GC9A01
     depends on DGX_ENABLE_SPI || DGX_ENABLE_P8
     default n
 
+config DGX_ENABLE_GC9B72
+    bool "Enable GC9B72 panel driver"
+    depends on DGX_ENABLE_SPI
+    default n
+    help
+        The 360x360 controller of round panels, on the bus of dgx_spi_init().
+
 config DGX_ENABLE_SPI_ILI_9341
     bool "Enable ILI9341 panel driver"
     depends on DGX_ENABLE_SPI || DGX_ENABLE_P8

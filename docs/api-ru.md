@@ -1209,7 +1209,7 @@ I2S, каждая передача начинается с байта коман
 
 | Дисплей | Ориентация | Подсветка | Включение и выключение | Яркость |
 | --- | --- | --- | --- | --- |
-| ILI9341, ST7789, ST7796S, ST7735, GC9A01, NV3041A, NV3007, ST77916, панель `dgx_panel_init()` | контроллером | линией | DISPON / DISPOFF | - |
+| ILI9341, ST7789, ST7796S, ST7735, GC9A01, GC9B72, NV3041A, NV3007, ST77916, панель `dgx_panel_init()` | контроллером | линией | DISPON / DISPOFF | - |
 | CO5300 | контроллером; изображение в памяти поворачивается вместе с ним, ничего не отправляется | - | DISPON / DISPOFF | яркость панели, 256 шагов |
 | AXS15231B | в памяти экрана, ложится на стекло так при отправке; при повороте ничего не отправляется | линией | DISPON / DISPOFF | - |
 | окно на компьютере | как у панели | - | окно темнеет | - |
@@ -1521,6 +1521,7 @@ swap_xy)`, каким бы ни был его драйвер, см.
 | `CONFIG_DGX_ENABLE_SPI_ST7789` | `drivers/st7789.c` | нужна SPI или P8 |
 | `CONFIG_DGX_ENABLE_SPI_ST7796S` | `drivers/st7796s.c` | нужна SPI или P8 |
 | `CONFIG_DGX_ENABLE_SPI_GC9A01` | `drivers/gc9a01.c` | нужна SPI или P8 |
+| `CONFIG_DGX_ENABLE_GC9B72` | `drivers/gc9b72.c` | нужна SPI |
 | `CONFIG_DGX_ENABLE_SPI_ILI_9341` | `drivers/ili9341.c` | нужна SPI или P8 |
 | `CONFIG_DGX_ENABLE_SSD1351` | `drivers/ssd1351.c` | нужна SPI или P8 |
 | `CONFIG_DGX_ENABLE_SSD1322` | `drivers/ssd1322.c` | нужна SPI или P8; включает `VSCREEN` |

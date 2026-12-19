@@ -38,6 +38,13 @@ extern "C" {
  * then the commands of `on` go and the backlight comes on.
  */
 #define DGX_PANEL_CLEAR_FIRST 0x02u
+/**
+ * With the columns split into pairs, 0 and 1, 2 and 3 and so on, a window
+ * one row high whose pixels fall into exactly three pairs (5 pixels from any
+ * column, 4 from an odd one, 6 from an even one) goes as two windows, of one pair and of two: the GC9B72 writes
+ * such a window wrong when it comes on the row below the window before it.
+ */
+#define DGX_PANEL_SPLIT_THREE_PAIRS 0x04u
 
 /**
  * Depths for `depths` of dgx_panel_t, for a panel one of whose pixel formats
@@ -69,7 +76,7 @@ typedef struct dgx_panel_t {
     uint8_t     reset_high_ms;            /**< The reset line high so long first; 0 to begin with it low. */
     uint8_t     reset_low_ms;             /**< Then low so long. */
     uint8_t     reset_after_ms;           /**< And high again, waited for so long. */
-    uint8_t     flags;                    /**< DGX_PANEL_BOTH_BOUNDS, DGX_PANEL_CLEAR_FIRST. */
+    uint8_t     flags;                    /**< DGX_PANEL_BOTH_BOUNDS, DGX_PANEL_CLEAR_FIRST, DGX_PANEL_SPLIT_THREE_PAIRS. */
     uint16_t    scroll_lines;             /**< Rows of memory the vertical scroll of the panel goes along; 0 for a panel not scrolled so. */
     uint8_t     scroll_area_cmd;          /**< The command that sets the scrolled area, VSCRDEF. */
     uint8_t     scroll_start_cmd;         /**< The command that sets its first row, VSCRSADD. */
