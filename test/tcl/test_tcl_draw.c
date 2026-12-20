@@ -798,6 +798,10 @@ static bool has(dgx_screen_t *s, int x, int y, int w, int h, uint32_t color)
  * picture and the gauge, then a ball that stays in its box, frame by frame, for ten
  * seconds, whose frames the log counts.
  */
+/* the mask the example lends as &icon, made by make_more_pictures() */
+static dgx_image_file_t mask_file;
+static void             make_more_pictures(void);
+
 static void test_example(void)
 {
     static char            text[8192];
@@ -814,7 +818,10 @@ static void test_example(void)
     now_ms            = 0;
     dgx_tcl_draw_memory(&pixels);
     CHECK(cyd && dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(&tcl, &dgx_tcl_draw_commands, NULL) == DGX_TCL_OK &&
-          dgx_tcl_add_commands(&tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK);
+          dgx_tcl_add_commands(&tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK &&
+          dgx_tcl_add_commands(&tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK);
+    make_more_pictures();
+    CHECK(dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &mask_file) == DGX_TCL_OK);
     CHECK(dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, cyd) == DGX_TCL_OK &&
           dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK &&
           dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK &&
@@ -831,6 +838,8 @@ static void test_example(void)
     CHECK(pixel(cyd, 122 + 24, 90) == 0xffffff && pixel(cyd, 196, 112) != paper);
     CHECK(pixel(cyd, 256 + 10, 70 + 20) == on16(60 << 16 | 120 << 8 | 0x60));
     CHECK(has(cyd, 10, 22, 120, 9, on16(0xffc828)) && has(cyd, 10, 44, 80, 9, on16(0xa0a8c0)) && has(cyd, 28, 124, 40, 9, on16(0xa0a8c0)));
+    /* the icon beside the line of the heap: a mask in yellow, its edges mixed with the paper */
+    CHECK(pixel(cyd, 200 + 4, 32 + 2) != paper && pixel(cyd, 200 + 6, 32) == paper);
     CHECK(all_are(cyd, 8, 140, 304, 1, edge, true) && all_are(cyd, 8, 231, 304, 1, edge, true));
     CHECK(all_are(cyd, 8, 140, 1, 92, edge, true) && all_are(cyd, 311, 140, 1, 92, edge, true));
     CHECK(!has(cyd, 9, 141, 302, 90, ball));
@@ -910,7 +919,6 @@ static void make_more_pictures(void)
 static void test_picture_draw(void)
 {
     dgx_tcl_t tcl;
-    make_more_pictures();
     CHECK(setup(&tcl, 0));
     CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
     CHECK(dgx_tcl_ref_add(&tcl, "&soft", &dgx_tcl_image_picture_type, &soft_file) == DGX_TCL_OK);

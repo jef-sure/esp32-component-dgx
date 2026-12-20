@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+Added:
+
+- **Pictures in Tcl scripts.** A program lends a file of pictures of
+  `dgx_image_file_open()`, made by `dgx_image_need()` from PNG, SVG or GIF
+  files, as a reference of the new type `picture`:
+  `dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &file)`.
+  `dgx image screen x y picture` draws one, with `-index`, `-scale`,
+  `-turn`, `-color` for a mask or with `-silhouette`, `-bg`, `-paper` and
+  `-soft`; `dgx count`, `dgx delay` and `dgx frame` tell how many pictures
+  a file holds, how long a frame of an animation is shown and which frame
+  a time shows, so a script plays a GIF; `dgx size` gives the size of a
+  picture too. The four commands take 1.8 KB of flash on an ESP32 with
+  `-Os`, and a firmware whose program lends no picture holds none of
+  their code. examples/tcl_draw draws an icon.
+
 Documentation:
 
 - The Tcl of DGX is called a dialect of Tcl 8.6, not a subset: it leaves

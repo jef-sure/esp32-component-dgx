@@ -6,12 +6,13 @@ What the program gives the script:
 
 - the display, as the reference `&screen`: `dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen)`;
 - two fonts made at build time by `dgx_font_need()` in `main/CMakeLists.txt`, DejaVu Sans Bold of 22 px as `&title` and DejaVu Sans of 14 px as `&font`, the font `dgx text` takes unless `-font` names another;
+- an icon made at build time from `main/icon.png` by `dgx_image_need()`, a mask of 4 bits a pixel, as `&icon`: `dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &icon)`, with the file opened by `dgx_image_file_open()`;
 - the free heap at its start, in KB, in the variable `heap_kb`, linked to a variable of the program by `dgx_tcl_link_int()`;
 - memory for the screens the script makes, apart from its own: at most 8 KB of the common heap, by `dgx_tcl_draw_memory()`; the piece of the ball and that of the gauge take 7.7 KB of it.
 
 What the screen shows:
 
-1. A dark blue screen in a blue frame. At the top, in yellow, the title "Tcl draws on DGX", and under it, in grey, how much heap was free at the start, "… kb of heap free". In the top right corner, a gauge of 270 degrees: a grey ring, its blue part and a red needle, all with soft edges, showing how far across its box the ball is.
+1. A dark blue screen in a blue frame. At the top, in yellow, the title "Tcl draws on DGX", and under it, in grey, how much heap was free at the start, "… kb of heap free", and beside it a yellow icon, drawn by `dgx image` with `-paper`, so that its soft edges are mixed with the paper. In the top right corner, a gauge of 270 degrees: a grey ring, its blue part and a red needle, all with soft edges, showing how far across its box the ball is.
 2. A row of four shapes, each with its name under it: a red rectangle in a white frame, a green circle in a white ring, a fan of nine lines from red to blue, and a square of 40x40 pixels drawn one by one, red growing to the right and green down.
 3. Below them a box in a blue frame, where an orange ball flies and bounces off the sides, 25 frames a second. Each frame is drawn in a piece of memory of 28x28 pixels that `dgx vscreen` made, the old place of the ball and the new one, and `dgx copy` sends the piece to the display whole: the ball does not blink.
 

@@ -49,7 +49,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5381,6 +5381,11 @@ gpio on 0 falling pressed
   `&title`. Таблицы всех шрифтов DGX по именам нет, и шрифта, которого
   программа не дала, в прошивке нет. `dgx text` берёт шрифт с именем
   `&font`, если `-font` не называет другой.
+- **Картинка** — тоже ссылка: файл картинок, который программа делает из
+  файлов PNG, SVG или GIF через `dgx_image_need()`, открывает через
+  `dgx_image_file_open()` и даёт под именем вроде `&icon`. В файле одна
+  картинка, набор картинок, например значки погоды, или кадры анимации с
+  их задержками.
 - **Цвет** — целое `0xRRGGBB`; оно становится цветом того экрана, на
   котором рисуют: RGB565 на дисплее в 16 бит, яркостью на экране в 1, 4
   или 8 бит. Любое другое целое — ошибка
@@ -5710,9 +5715,20 @@ dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}]
 
 ```
 dgx size screen
+dgx size picture ?-index n?
 ```
 
-Возвращает ширину и высоту экрана списком.
+Возвращает списком ширину и высоту экрана или картинки из файла: первой,
+если `-index` не называет другую.
+
+```
+-index is for a picture, not a screen
+no picture 9: the file holds 3, from 0
+expected reference to screen or picture but got "&font"
+```
+
+Если программа не даёт скриптам ни одной картинки, кода картинок для
+`dgx size` в прошивке нет: команда достаёт его через слабые символы.
 
 ### dgx scroll
 
@@ -5794,6 +5810,98 @@ dgx quad screen points texture ?tx ty tw th?
 ```
 bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
 the texture cannot be read, or the screen takes no windows
+```
+
+### dgx image
+
+```
+dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette?
+```
+
+Рисует картинку из файла так, что её начало ложится в `x y`, через
+`dgx_image_blit()`: первую картинку файла, если `-index` не называет
+другую. Картинка в 1, 4 или 8 бит берёт цвета из палитры своего файла,
+переведённые в цвета экрана, а значение 0 у неё прозрачное. Маска, то
+есть файл, где у каждого пикселя записано, насколько его покрывает один
+цвет, рисуется цветом из `-color`; так же рисуется любая картинка в 1, 4
+или 8 бит с `-silhouette`. У картинки в 16 бит свои цвета и своя
+плоскость непрозрачности.
+
+`-bg` записывает прямоугольник картинки целиком, прозрачные пиксели — этим
+цветом, как `DGX_IMAGE_OPAQUE`: картинка, нарисованная поверх себя же на
+дисплее за шиной, не мигает, и кадры анимации ложатся на место один за
+другим. `-soft` смешивает края с тем, что лежит на экране, по их
+непрозрачности; `-paper` смешивает их с этим цветом и не трогает пиксели
+вокруг картинки, как `-paper` у `dgx text`.
+
+`-scale` рисует каждый пиксель квадратом `n` на `n`, от 1 до 255.
+`-turn` поворачивает картинку вокруг её начала: `none`, `90`, `180` и
+`270` градусов по часовой стрелке, `mirrorx`, `mirrory`, `transpose` и
+`transverse`.
+
+```
+no picture 3: the file holds 3, from 0
+a mask is drawn in one color: give -color
+a silhouette is drawn in one color: give -color
+-color is the color of a mask or of a silhouette
+-bg and -paper exclude each other
+```
+
+### dgx count
+
+```
+dgx count picture
+```
+
+Возвращает, сколько картинок в файле: 1 для одной картинки, больше для
+набора или анимации.
+
+### dgx delay
+
+```
+dgx delay picture index
+```
+
+Возвращает, сколько миллисекунд показывается картинка `index` анимации,
+через `dgx_image_file_delay()`; 0 для файла, который не анимация. Время
+одного прохода — сумма задержек.
+
+### dgx frame
+
+```
+dgx frame picture ms
+```
+
+Возвращает картинку анимации, которую надо показать через `ms`
+миллисекунд после её начала, через `dgx_image_file_frame()`: каждая
+картинка держится свою задержку, проходов столько, сколько велит GIF, а
+потом остаётся последняя картинка; 0 для файла, который не анимация.
+Анимация из трёх картинок по 100, 200 и 50 мс, которую играют дважды:
+
+```tcl
+foreach t {0 100 300 350 699 5000} {lappend f [dgx frame &spinner $t]}
+puts $f
+```
+
+```
+0 1 2 0 2 2
+```
+
+GIF, который играет, пока скрипт занят другим: каждый кадр рисуется,
+только когда пришло его время, а прямоугольник записывается целиком,
+чтобы не мигать:
+
+```tcl
+set start [uptime]
+set shown -1
+while {1} {
+    set f [dgx frame &spinner [uptime since $start]]
+    if {$f != $shown} {
+        dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
+        set shown $f
+    }
+    after next 20
+}
 ```
 
 ### dgx snapshot
@@ -5888,9 +5996,9 @@ dgx destroy screen
 Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen`, `dgx copy`, `dgx get` и
 `dgx destroy` в наборе нет, и скрипт, который вызывает одну из них, не
 собирается: `unknown or ambiguous subcommand "vscreen": must be arc,
-batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon,
-polyline, quad, rect, ring, scroll, sector, size, snapshot, text,
-textsize, texture, triangle, unclip, or wedge`.
+batch, bezier, circle, clip, count, delay, ellipse, fill, flush, frame,
+image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector,
+size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
 
 ## Чего нет
 

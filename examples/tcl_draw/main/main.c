@@ -1,7 +1,7 @@
 /*
  * tcl_draw: a Tcl script draws on the display of a CYD (ESP32-2432S028R: an ESP32 with a 320x240 ILI9341 on SPI),
  * compiled with the firmware and run by the interpreter of DGX. The program sets up the display and the interpreter,
- * lends the script the display as &screen and the two fonts of main/CMakeLists.txt as &title and &font, gives it
+ * lends the script the display as &screen, the two fonts of main/CMakeLists.txt as &title and &font and its icon as &icon, gives it
  * the free heap at its start, in KB, in the variable heap_kb and memory for the screens it makes, and runs it. The script, draw.tcl,
  * draws the picture and moves a ball; its commands dgx are added by dgx_tcl_init(), as it calls them.
  */
@@ -45,6 +45,7 @@ void app_main(void)
     static dgx_tcl_t        tcl;
     static dgx_tcl_unit_t   draw;
     static int32_t          heap_kb;
+    static dgx_image_file_t icon;
 
     heap_kb = (int32_t)(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024);
     ESP_LOGI(TAG, "%u bytes of heap free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
@@ -66,9 +67,12 @@ void app_main(void)
     dgx_tcl_config_t config = dgx_tcl_config_default(&memory);
     config.stack_cells      = 128;
     if (dgx_tcl_init(&tcl, &config) != DGX_TCL_OK) return;
-    /* what the script draws on and with: the display, the fonts, which are constants, and the memory of its screens */
+    /* what the script draws on and with: the display, the fonts, which are constants, the icon, a file of pictures that
+       lives as long as the program, and the memory of its screens */
     dgx_tcl_draw_memory(&pixels);
+    if (dgx_image_file_open(dgx_asset_icon, dgx_asset_icon_size, &icon) != ESP_OK) return;
     if (dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen) != DGX_TCL_OK ||
+        dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &icon) != DGX_TCL_OK ||
         dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&dgx_font_title) != DGX_TCL_OK ||
         dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)&dgx_font_body) != DGX_TCL_OK ||
         dgx_tcl_link_int(&tcl, "heap_kb", &heap_kb) != DGX_TCL_OK)

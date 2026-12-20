@@ -1,7 +1,7 @@
 # The script of tcl_draw, on a CYD (ESP32-2432S028R). It draws on the display
 # the program lends it as &screen, writes with the fonts it lends as &title
-# and &font, and shows the free heap the program gives it in the variable
-# heap_kb. Then a ball flies in a box at the bottom of the screen, 25 frames a
+# and &font, draws the icon it lends as &icon, and shows the free heap the
+# program gives it in the variable heap_kb. Then a ball flies in a box at the bottom of the screen, 25 frames a
 # second, each frame drawn in a piece of memory and sent to the display whole,
 # and a gauge in the top right corner shows how far across the box it is.
 
@@ -20,6 +20,10 @@ dgx rect &screen 0 0 $width $height $edge
 # bus cannot be read, so they would be hard without it
 dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg $paper
 dgx text &screen 10 52 "$heap_kb kb of heap free" -color $ink -bg $paper
+# an icon made at build time from a PNG, the program lends it as &icon: a mask
+# of how much of each pixel it covers, drawn in yellow, its soft edges mixed
+# with the paper
+dgx image &screen 200 32 &icon -color 0xffc828 -paper $paper
 
 # a rectangle, filled, in a frame
 dgx rect &screen 14 70 56 40 0xe04848 -fill

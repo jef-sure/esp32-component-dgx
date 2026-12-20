@@ -200,7 +200,9 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
 - [Команды `dgx`](#наборы-gpio-и-dgx) занимают на ESP32 с
   `-Os` 1,8 КБ flash в прошивке, чьи скрипты вызывают одну из них,
   `dgx line`, и 13,6 КБ со всеми двадцатью девятью; экраны в памяти
-  добавляют 4 байта ОЗУ. Функции DGX, которые они вызывают, стоят столько
+  добавляют 4 байта ОЗУ. Четыре команды картинок, `dgx image`,
+  `dgx count`, `dgx delay` и `dgx frame`, добавляют ещё 1,8 КБ, не считая
+  функций DGX, которые читают файлы и рисуют картинки. Функции DGX, которые они вызывают, стоят столько
   же, сколько при вызове из C. Команда держит все функции, к которым ведут
   её опции: `dgx line` тянет штрихи пера и фигуры DGX ради `-width` и
   краски — ещё 19 КБ, — даже если скрипт не задаёт ни того ни другого.
@@ -4583,14 +4585,16 @@ puts [format "%.1f C" [tsens celsius &chip]]
 скрипты, его добавляет `dgx_tcl_init()`, если скрипты вызывают хоть одну
 его команду, а в прошивке, чьи скрипты его не вызывают, от него ничего
 нет. Программа без запросов добавляет его сама: `dgx_tcl_add_commands()`
-с `dgx_tcl_draw_commands` и, при `DGX_ENABLE_VSCREEN`, с
-`dgx_tcl_vscreen_commands` — они объявлены в заголовках, которые делает
-сборка, `dgx_draw_tcl.h` и `dgx_vscreen_tcl.h`. Вызовы для программы — в
+с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок и, при
+`DGX_ENABLE_VSCREEN`, с `dgx_tcl_vscreen_commands` — они объявлены в
+заголовках, которые делает сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h` и
+`dgx_vscreen_tcl.h`. Вызовы для программы — в
 `dgx_tcl_draw.h`.
 
 Программа даёт скриптам, на чём и чем рисовать:
 
 ```c
+#include "dgx_assets.h"
 #include "dgx_fonts.h"
 #include "dgx_tcl_draw.h"
 
@@ -4600,6 +4604,11 @@ dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, display);
 dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&dgx_font_title);
 dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)&dgx_font_body);
 dgx_tcl_draw_memory(&pixels);
+
+/* картинка, которую сделал dgx_image_need(sun ...) в CMakeLists */
+static dgx_image_file_t sun;
+if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
+    dgx_tcl_ref_add(&tcl, "&sun", &dgx_tcl_image_picture_type, &sun);
 ```
 
 - Экран — это [ссылка](#ссылки-на-объекты), одна и та же для дисплея и
@@ -4614,6 +4623,10 @@ dgx_tcl_draw_memory(&pixels);
   шрифтов DGX по именам нет: шрифта, который программа не дала, в
   прошивке нет. `dgx text` берёт шрифт с именем `&font`, если `-font` не
   называет другой.
+- Картинка — тоже ссылка: файл картинок, который программа запросила
+  через `dgx_image_need()` и открыла через `dgx_image_file_open()`. Файл
+  должен жить, пока скрипты могут к нему обратиться; статический, как
+  выше, живёт.
 - Цвет — целое `0xRRGGBB`; цветом экрана, на котором рисуют, его делает
   `dgx_screen_rgb()`: RGB565 на дисплее в 16 бит, яркость на экране в 1,
   4 или 8 бит.
@@ -4644,10 +4657,14 @@ dgx_tcl_draw_memory(&pixels);
 | `dgx bezier` | `dgx_draw_bezier3()`, `dgx_draw_bezier4()` |
 | `dgx text` | `dgx_font_draw()` |
 | `dgx textsize` | `dgx_font_bounds()` |
-| `dgx size` | нет |
+| `dgx size` | нет; у картинки — `dgx_image_file_picture()` |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
 | `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
+| `dgx count` | нет |
+| `dgx delay` | `dgx_image_file_delay()` |
+| `dgx frame` | `dgx_image_file_frame()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
@@ -4660,7 +4677,7 @@ dgx_tcl_draw_memory(&pixels);
 Последние четыре, команды экранов в памяти, есть только при
 `DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, circle, clip, count, delay, ellipse, fill, flush, frame, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
 
 Точки экранов, которые создают скрипты, берутся из памяти, которую им
 даёт программа через `dgx_tcl_draw_memory()`, а не из памяти

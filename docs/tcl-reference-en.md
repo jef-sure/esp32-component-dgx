@@ -49,7 +49,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx get`](#dgx-get), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5358,6 +5358,11 @@ The words the commands take:
   `&title`. There is no table of all the fonts of DGX by name, and a font
   the program does not lend is not in the firmware. `dgx text` takes the
   font named `&font` unless `-font` names another.
+- **A picture** is a reference too: a file of pictures, which the program
+  makes from PNG, SVG or GIF files with `dgx_image_need()`, opens with
+  `dgx_image_file_open()` and lends under a name, such as `&icon`. A file
+  holds one picture, a set of them, such as the icons of the weather, or
+  the frames of an animation with their delays.
 - **A color** is an integer `0xRRGGBB`, which becomes a color of the
   screen it is drawn on: RGB565 on a display of 16 bits, a brightness on
   a screen of 1, 4 or 8 bits. Any other integer is the error
@@ -5692,9 +5697,20 @@ dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}]
 
 ```
 dgx size screen
+dgx size picture ?-index n?
 ```
 
-Returns the width and the height of the screen, as a list.
+Returns the width and the height of the screen, or of a picture of a
+file, the first unless `-index` names another, as a list.
+
+```
+-index is for a picture, not a screen
+no picture 9: the file holds 3, from 0
+expected reference to screen or picture but got "&font"
+```
+
+A firmware whose program lends no picture holds no code of pictures for
+`dgx size`: it reaches them through weak symbols.
 
 ### dgx scroll
 
@@ -5776,6 +5792,98 @@ Lays a part of a texture onto a convex quadrangle of four points, by
 ```
 bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
 the texture cannot be read, or the screen takes no windows
+```
+
+### dgx image
+
+```
+dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette?
+```
+
+Draws a picture of a file with its origin at `x y`, by
+`dgx_image_blit()`: the first picture of the file unless `-index` names
+another. A picture of 1, 4 or 8 bits takes the colors of the palette of
+its file, made colors of the screen, and its value 0 is transparent. A
+mask, a file of how much of one color covers each pixel, is drawn in the
+color `-color` gives, and so is any picture of 1, 4 or 8 bits with
+`-silhouette`. A picture of 16 bits has colors of its own and a plane of
+opacity.
+
+`-bg` writes the box of the picture whole, its transparent pixels in that
+color, as `DGX_IMAGE_OPAQUE` does: a picture drawn again over itself on a
+display behind a bus does not blink, and the frames of an animation go in
+place one after another. `-soft` mixes the edges with what lies on the
+screen by their opacity; `-paper` mixes them with that color instead and
+leaves the pixels around the picture as they are, as `-paper` of
+`dgx text` does.
+
+`-scale` draws every pixel as a square of `n` by `n`, from 1 to 255.
+`-turn` turns the picture around its origin: `none`, `90`, `180` and
+`270` degrees clockwise, `mirrorx`, `mirrory`, `transpose` and
+`transverse`.
+
+```
+no picture 3: the file holds 3, from 0
+a mask is drawn in one color: give -color
+a silhouette is drawn in one color: give -color
+-color is the color of a mask or of a silhouette
+-bg and -paper exclude each other
+```
+
+### dgx count
+
+```
+dgx count picture
+```
+
+Returns how many pictures the file holds: 1 for one picture, more for a
+set or an animation.
+
+### dgx delay
+
+```
+dgx delay picture index
+```
+
+Returns how many milliseconds picture `index` of an animation is shown,
+by `dgx_image_file_delay()`; 0 for a file that is not an animation. The
+time of a whole round is the sum of the delays.
+
+### dgx frame
+
+```
+dgx frame picture ms
+```
+
+Returns the picture of an animation to show `ms` milliseconds after it
+began, by `dgx_image_file_frame()`: each picture for its delay, as many
+rounds as the GIF asks for, and then the last picture for good; 0 for a
+file that is not an animation. An animation of three pictures of 100,
+200 and 50 ms, played twice:
+
+```tcl
+foreach t {0 100 300 350 699 5000} {lappend f [dgx frame &spinner $t]}
+puts $f
+```
+
+```
+0 1 2 0 2 2
+```
+
+A GIF played while the script does other work, each frame drawn only
+when its time comes, the box written whole so that it does not blink:
+
+```tcl
+set start [uptime]
+set shown -1
+while {1} {
+    set f [dgx frame &spinner [uptime since $start]]
+    if {$f != $shown} {
+        dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
+        set shown $f
+    }
+    after next 20
+}
 ```
 
 ### dgx snapshot
@@ -5872,9 +5980,9 @@ Destroys a screen a script made, and its pixels go back.
 Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx get` and
 `dgx destroy` are not in the set, and a script that calls one does not
 build: `unknown or ambiguous subcommand "vscreen": must be arc, batch,
-bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon,
-polyline, quad, rect, ring, scroll, sector, size, snapshot, text,
-textsize, texture, triangle, unclip, or wedge`.
+bezier, circle, clip, count, delay, ellipse, fill, flush, frame, image,
+line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size,
+snapshot, text, textsize, texture, triangle, unclip, or wedge`.
 
 ## What is left out
 
