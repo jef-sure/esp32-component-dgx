@@ -746,7 +746,7 @@ static void test_example(void)
     size_t                 n;
     dgx_tcl_memory_t       little = DGX_TCL_MEMORY_HEAP(16 * 1024);
     dgx_tcl_memory_t       pixels = DGX_TCL_MEMORY_HEAP(8 * 1024);
-    int32_t                build  = 1401;
+    int32_t                heap_kb = 175;
     const dgx_tcl_config_t config = {.memory = &little, .stack_cells = 128, .uptime_us = uptime, .output = put_out, .error = put_error};
     dgxt_compile_error_t   err;
     dgx_tcl_t              tcl;
@@ -760,10 +760,10 @@ static void test_example(void)
     CHECK(dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, cyd) == DGX_TCL_OK &&
           dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK &&
           dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK &&
-          dgx_tcl_link_int(&tcl, "build", &build) == DGX_TCL_OK);
+          dgx_tcl_link_int(&tcl, "heap_kb", &heap_kb) == DGX_TCL_OK);
     CHECK(start_with(&tcl, &cmds, "draw.tcl", text, &err));
     CHECK(dgx_tcl_step(&tcl, 0, 1000000) == 40);
-    CHECK(said("tcl_draw: build 1401, the picture drawn in 0 ms\n"));
+    CHECK(said("tcl_draw: the picture drawn in 0 ms\n"));
     /* the frame of the screen, the paper, the shapes, a pixel of the square, the texts, the frame of the box */
     const uint32_t paper = on16(0x0a1430), edge = on16(0x2850a0), ball = on16(0xff7828);
     CHECK(pixel(cyd, 5, 60) == paper && pixel(cyd, 300, 200) == paper);
