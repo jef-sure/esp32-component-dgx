@@ -524,27 +524,27 @@ dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text,
 dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_tcl_value_t of, int32_t index)
 {
     void *object;
-    /* a screen first, and, when it is none, a picture: a value tried one way may be tried another */
-    if (dgx_tcl_value_ref(call, of, &dgx_tcl_draw_screen_type, &object) == DGX_TCL_OK) {
-        const dgx_screen_t *screen = object;
-        if (index != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-index is for a picture, not a screen"));
-        if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        return dgx_tcl_append_int(call, screen->height);
+    /*
+     * A picture first, where the program can lend one, and then a screen: a value tried one way may be tried another,
+     * and a word that is neither keeps the error of a screen, with its -errorcode.
+     */
+    if (&dgx_tcl_image_picture_type && dgx_image_file_picture &&
+        dgx_tcl_value_ref(call, of, &dgx_tcl_image_picture_type, &object) == DGX_TCL_OK) {
+        const dgx_image_file_t  *file = object;
+        dgx_image_file_picture_t one;
+        if (index == -1) index = 0;
+        if (index < 0 || index >= (int32_t)file->count)
+            return dgx_tcl_errorf(call, "no picture %d: the file holds %d, from 0", (int)index, (int)file->count);
+        if (dgx_image_file_picture(file, (unsigned)index, &one) != ESP_OK)
+            return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
+        if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        return dgx_tcl_append_int(call, one.height);
     }
-    if (!&dgx_tcl_image_picture_type || !dgx_image_file_picture) return DGX_TCL_ERROR;
-    if (dgx_tcl_value_ref(call, of, &dgx_tcl_image_picture_type, &object) != DGX_TCL_OK) {
-        dgx_tcl_str_t text;
-        if (dgx_tcl_value_str(call, of, &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        return dgx_tcl_errorf(call, "expected reference to screen or picture but got \"%.*s\"", (int)text.len, text.text);
-    }
-    const dgx_image_file_t  *file = object;
-    dgx_image_file_picture_t one;
-    if (index == -1) index = 0;
-    if (index < 0 || index >= (int32_t)file->count)
-        return dgx_tcl_errorf(call, "no picture %d: the file holds %d, from 0", (int)index, (int)file->count);
-    if (dgx_image_file_picture(file, (unsigned)index, &one) != ESP_OK) return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
-    if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    return dgx_tcl_append_int(call, one.height);
+    if (dgx_tcl_value_ref(call, of, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    const dgx_screen_t *screen = object;
+    if (index != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-index is for a picture, not a screen"));
+    if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return dgx_tcl_append_int(call, screen->height);
 }
 
 dgx_tcl_status_t dgx_tcl_draw_scroll(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t width, int32_t height, int32_t dx, int32_t dy,

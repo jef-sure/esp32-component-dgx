@@ -59,13 +59,25 @@ static const dgx_output_orientation_t turns[] = {
     [DGX_TCL_IMAGE_TURN_TRANSPOSE] = DgxOutputTranspose, [DGX_TCL_IMAGE_TURN_TRANSVERSE] = DgxOutputTransverse,
 };
 
+/*
+ * A picture of a palette drawn in the colors of its file: the colors and the opacities, 1.25 KB, are on the stack of
+ * this call alone, not of the command, so that a mask, a silhouette or a picture of 16 bits does not take them.
+ */
+static __attribute__((noinline)) esp_err_t blit_in_colors(dgx_screen_t *scr, int x, int y, const dgx_image_file_t *file, const dgx_image_t *image,
+                                                          dgx_image_blit_t how)
+{
+    uint32_t colors[256];
+    uint8_t  alpha[256];
+    if (dgx_image_file_colors(file, scr, colors, alpha) != ESP_OK) return ESP_ERR_INVALID_ARG;
+    how.colors = colors, how.alpha = alpha;
+    return dgx_image_blit(scr, x, y, image, &how);
+}
+
 dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t screen, int32_t x, int32_t y, const dgx_image_file_t *picture,
                                      int32_t index, int32_t scale, dgx_tcl_image_turn_t turn, int32_t color, int32_t bg, int32_t paper, bool soft,
                                      bool silhouette)
 {
     void            *ref;
-    uint32_t         colors[256];
-    uint8_t          alpha[256];
     dgx_image_t      image;
     dgx_image_blit_t how = {.orientation = turns[turn], .scale = (uint8_t)scale};
     if (dgx_tcl_value_ref(call, screen, &dgx_tcl_draw_screen_type, &ref) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -74,6 +86,8 @@ dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (scale < 1 || scale > 255) return dgx_tcl_errorf(call, "bad scale %d: must be from 1 to 255", (int)scale);
     if (bg != -1 && paper != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-bg and -paper exclude each other"));
     const bool mask = picture->kind == DGX_IMAGE_FILE_MASK;
+    if (silhouette && picture->kind == DGX_IMAGE_FILE_PIXELS)
+        return dgx_tcl_error(call, DGX_TCL_LIT("-silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors"));
     if ((mask || silhouette) && color == -1)
         return mask ? dgx_tcl_error(call, DGX_TCL_LIT("a mask is drawn in one color: give -color"))
                     : dgx_tcl_error(call, DGX_TCL_LIT("a silhouette is drawn in one color: give -color"));
@@ -91,11 +105,11 @@ dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (mask || silhouette) how.flags |= DGX_IMAGE_SILHOUETTE;
     if (dgx_image_file_image(picture, (unsigned)index, &image) != ESP_OK)
         return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no picture DGX draws: a file of pixels of another depth than 16"));
-    if (picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette) {
-        dgx_image_file_colors(picture, scr, colors, alpha);
-        how.colors = colors, how.alpha = alpha;
-    }
-    if (dgx_image_blit(scr, (int)x, (int)y, &image, &how) != ESP_OK)
-        return dgx_tcl_error(call, DGX_TCL_LIT("the picture can not be drawn on this screen"));
-    return DGX_TCL_OK;
+    const esp_err_t err = picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette ? blit_in_colors(scr, (int)x, (int)y, picture, &image, how)
+                                                                                 : dgx_image_blit(scr, (int)x, (int)y, &image, &how);
+    if (err == ESP_OK) return DGX_TCL_OK;
+    /* an error of DGX with its code, as ESP_ERR ESP_ERR_NO_MEM 257 */
+    if (err == ESP_ERR_NO_MEM)
+        return dgx_tcl_error_code(call, "no memory for a row of the picture on its way to the display", "ESP_ERR", "ESP_ERR_NO_MEM", err);
+    return dgx_tcl_error_code(call, "the picture can not be drawn on this screen", "ESP_ERR", esp_err_to_name(err), err);
 }

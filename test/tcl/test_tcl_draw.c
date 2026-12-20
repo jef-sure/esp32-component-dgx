@@ -172,6 +172,9 @@ static dgx_image_file_t set_file, anim_file;
 
 static void make_pictures(void)
 {
+    static bool made;
+    if (made) return;
+    made = true;
     static const dgxi_spec_t set  = {.bits = 4, .kind = DGX_IMAGE_FILE_INDEXED, .count = 3, .w = {4, 2, 5}, .h = {2, 3, 1}, .colors = 2};
     static const dgxi_spec_t anim = {.bits   = 4,
                                 .kind   = DGX_IMAGE_FILE_INDEXED,
@@ -209,8 +212,8 @@ static void test_picture_info(void)
     CHECK(run(&tcl, "puts [dgx size &screen]\n") && said("64 48\n"));
     CHECK(run(&tcl, "puts [catch {dgx size &set -index 9} e]:$e\n") && said("1:no picture 9: the file holds 3, from 0\n"));
     CHECK(run(&tcl, "puts [catch {dgx size &screen -index 1} e]:$e\n") && said("1:-index is for a picture, not a screen\n"));
-    CHECK(run(&tcl, "puts [catch {dgx size &font} e]:$e\n") &&
-          said("1:expected reference to screen or picture but got \"&font\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx size &font} e o]:$e:[dict get $o -errorcode]\n") &&
+          said("1:expected reference to screen but \"&font\" refers to font:TCL VALUE REFERENCE\n"));
     CHECK(run(&tcl, "puts [catch {dgx count &screen} e]:$e\n") &&
           said("1:expected reference to picture but \"&screen\" refers to screen\n"));
     done(&tcl);
@@ -899,6 +902,9 @@ static dgx_image_file_t soft_file, mask_file, one_file, deep_file;
    plane of opacity */
 static void make_more_pictures(void)
 {
+    static bool made;
+    if (made) return;
+    made = true;
     static const dgxi_spec_t soft = {.bits = 4, .kind = DGX_IMAGE_FILE_INDEXED, .count = 1, .w = {6}, .h = {4}, .colors = 2};
     static const dgxi_spec_t mask = {.bits = 8, .kind = DGX_IMAGE_FILE_MASK, .count = 1, .w = {5}, .h = {3}, .colors = 1};
     static const dgxi_spec_t one  = {.bits = 1, .kind = DGX_IMAGE_FILE_INDEXED, .count = 1, .w = {9}, .h = {3}, .colors = 2};
@@ -919,6 +925,8 @@ static void make_more_pictures(void)
 static void test_picture_draw(void)
 {
     dgx_tcl_t tcl;
+    make_pictures();
+    make_more_pictures();
     CHECK(setup(&tcl, 0));
     CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
     CHECK(dgx_tcl_ref_add(&tcl, "&soft", &dgx_tcl_image_picture_type, &soft_file) == DGX_TCL_OK);
@@ -968,6 +976,22 @@ static void test_picture_draw(void)
     CHECK(run(&tcl, "dgx image &eight 2 2 &set\n"));
     blit(b, 2, 2, &set_file, 0, (dgx_image_blit_t){0});
     CHECK(same(a, b));
+    CHECK(run(&tcl, "dgx image &eight 2 2 &mask -color 0xff8000 -soft\n"));
+    blit(b, 2, 2, &mask_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = rgb(b, 0xff8000)});
+    CHECK(same(a, b));
+    CHECK(run(&tcl, "dgx image &eight 2 2 &one -silhouette -color 0x00ff00 -bg 0x102030\n"));
+    blit(b, 2, 2, &one_file, 0,
+         (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_OPAQUE, .color = rgb(b, 0x00ff00), .bg = rgb(b, 0x102030)});
+    CHECK(same(a, b));
+    /* on a screen of 1 bit, a color is lit or dark: a silhouette goes there, and a picture of a palette as well */
+    dgx_screen_t *c = dgx_vscreen_init(16, 16, 1, DgxScreenRGB), *d = dgx_vscreen_init(16, 16, 1, DgxScreenRGB);
+    CHECK(c && d && dgx_tcl_ref_add(&tcl, "&mono", &dgx_tcl_draw_screen_type, c) == DGX_TCL_OK);
+    CHECK(run(&tcl, "dgx image &mono 1 1 &one -silhouette -color 0xffffff\n"));
+    blit(d, 1, 1, &one_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE, .color = rgb(d, 0xffffff)});
+    CHECK(same(c, d));
+    CHECK(run(&tcl, "dgx image &mono 4 4 &set -bg 0\n"));
+    blit(d, 4, 4, &set_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_OPAQUE, .bg = rgb(d, 0)});
+    CHECK(same(c, d));
     /* the errors */
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -index 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &mask} e]:$e\n") && said("1:a mask is drawn in one color: give -color\n"));
@@ -975,12 +999,16 @@ static void test_picture_draw(void)
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &deep -color 0xff0000} e]:$e\n") &&
           said("1:-color is the color of a mask or of a silhouette\n"));
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &deep -silhouette -color 0xff0000} e]:$e\n") &&
+          said("1:-silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors\n"));
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0 -paper 0} e]:$e\n") && said("1:-bg and -paper exclude each other\n"));
     CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0x1000000} e]:$e\n") &&
           said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
     done(&tcl);
     dgx_screen_destroy(&a);
     dgx_screen_destroy(&b);
+    dgx_screen_destroy(&c);
+    dgx_screen_destroy(&d);
 }
 
 int main(void)

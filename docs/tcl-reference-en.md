@@ -5706,7 +5706,7 @@ file, the first unless `-index` names another, as a list.
 ```
 -index is for a picture, not a screen
 no picture 9: the file holds 3, from 0
-expected reference to screen or picture but got "&font"
+expected reference to screen but "&font" refers to font
 ```
 
 A firmware whose program lends no picture holds no code of pictures for
@@ -5829,10 +5829,15 @@ no picture 3: the file holds 3, from 0
 a mask is drawn in one color: give -color
 a silhouette is drawn in one color: give -color
 -color is the color of a mask or of a silhouette
+-silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors
 -bg and -paper exclude each other
 bad scale 0: must be from 1 to 255
+no memory for a row of the picture on its way to the display
 the picture can not be drawn on this screen
 ```
+
+The last two are refusals of `dgx_image_blit()`, with the `-errorcode`
+of its code, such as `ESP_ERR ESP_ERR_NO_MEM 257`.
 
 ### dgx count
 
