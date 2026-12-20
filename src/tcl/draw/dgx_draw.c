@@ -20,6 +20,7 @@
 #include "dgx_snapshot.h"
 #include "dgx_tcl_draw.h"
 #include "dgx_vscreen.h"
+#include "image_size.h"
 
 #include "dgx_draw_tcl.h"
 
@@ -512,10 +513,30 @@ dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text,
 
 /* ---- The screen ----------------------------------------------------------- */
 
-dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_screen_t *screen)
+/*
+ * The pictures of dgx_image.c, weak: a firmware whose scripts draw no picture links none of their code, the type is
+ * NULL there, and dgx size takes screens alone.
+ */
+#pragma weak dgx_tcl_image_picture_type
+#pragma weak dgx_tcl_image_size_of
+
+dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_tcl_value_t of, int32_t index)
 {
-    if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    return dgx_tcl_append_int(call, screen->height);
+    void *object;
+    /* a screen first, and, when it is none, a picture: a value tried one way may be tried another */
+    if (dgx_tcl_value_ref(call, of, &dgx_tcl_draw_screen_type, &object) == DGX_TCL_OK) {
+        const dgx_screen_t *screen = object;
+        if (index != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-index is for a picture, not a screen"));
+        if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        return dgx_tcl_append_int(call, screen->height);
+    }
+    if (!&dgx_tcl_image_picture_type || !dgx_tcl_image_size_of) return DGX_TCL_ERROR;
+    if (dgx_tcl_value_ref(call, of, &dgx_tcl_image_picture_type, &object) != DGX_TCL_OK) {
+        dgx_tcl_str_t text;
+        if (dgx_tcl_value_str(call, of, &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        return dgx_tcl_errorf(call, "expected reference to screen or picture but got \"%.*s\"", (int)text.len, text.text);
+    }
+    return dgx_tcl_image_size_of(call, object, index);
 }
 
 dgx_tcl_status_t dgx_tcl_draw_scroll(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t width, int32_t height, int32_t dx, int32_t dy,

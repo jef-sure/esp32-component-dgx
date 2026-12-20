@@ -12,6 +12,7 @@
 #include "dgx_image.h"
 #include "dgx_image_file.h"
 #include "dgx_tcl_draw.h"
+#include "image_size.h"
 
 #include "dgx_image_tcl.h"
 
@@ -98,4 +99,14 @@ dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (dgx_image_blit(scr, (int)x, (int)y, &image, &how) != ESP_OK)
         return dgx_tcl_error(call, DGX_TCL_LIT("the picture can not be drawn on this screen"));
     return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t dgx_tcl_image_size_of(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t index)
+{
+    dgx_image_file_picture_t one;
+    if (index == -1) index = 0;
+    else if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
+    if (dgx_image_file_picture(picture, (unsigned)index, &one) != ESP_OK) return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
+    if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return dgx_tcl_append_int(call, one.height);
 }

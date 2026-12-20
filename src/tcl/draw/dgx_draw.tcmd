@@ -40,7 +40,8 @@ command dgx text     {screen screen} {x int} {y int} {text any} {-font font &fon
                      {-bg int -1} {-paper int -1} {-mono} {-hard} {-scale int 1} {-field int 0} \
                      {-align {enum left center right} left}
 command dgx textsize {text any} {-font font &font} {-scale int 1}
-command dgx size     {screen screen}
+# dgx size of a screen, or of a picture of dgx_image.tcmd, the first of its file unless -index names another
+command dgx size     {of value} {-index int -1}
 command dgx scroll   {screen screen} {x int} {y int} {width int} {height int} {dx int} {dy int} {-fill int -1}
 command dgx texture  {screen screen} {x int} {y int} {width int} {height int} {texture screen} \
                      {tx int 0} {ty int 0} {tw int 0} {th int 0}

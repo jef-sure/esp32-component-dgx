@@ -203,6 +203,14 @@ static void test_picture_info(void)
     CHECK(run(&tcl, "puts [catch {dgx delay &anim 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
     CHECK(run(&tcl, "puts [catch {dgx delay &anim -1} e]:$e\n") && said("1:no picture -1: the file holds 3, from 0\n"));
     CHECK(run(&tcl, "puts [catch {dgx frame &anim -5} e]:$e\n") && said("1:a time before the start: -5\n"));
+    /* the size of a picture of a file, the first unless -index names another; that of a screen as before */
+    CHECK(run(&tcl, "puts [dgx size &set]\n") && said("4 2\n"));
+    CHECK(run(&tcl, "puts [dgx size &set -index 1]\n") && said("2 3\n"));
+    CHECK(run(&tcl, "puts [dgx size &screen]\n") && said("64 48\n"));
+    CHECK(run(&tcl, "puts [catch {dgx size &set -index 9} e]:$e\n") && said("1:no picture 9: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx size &screen -index 1} e]:$e\n") && said("1:-index is for a picture, not a screen\n"));
+    CHECK(run(&tcl, "puts [catch {dgx size &font} e]:$e\n") &&
+          said("1:expected reference to screen or picture but got \"&font\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx count &screen} e]:$e\n") &&
           said("1:expected reference to picture but \"&screen\" refers to screen\n"));
     done(&tcl);
