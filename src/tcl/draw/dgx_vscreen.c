@@ -16,19 +16,12 @@
 
 #include "dgx_tcl_draw.h"
 #include "dgx_vscreen.h"
+#include "draw_memory.h"
 
 #include "dgx_vscreen_tcl.h"
 
 /* the largest side of a screen in pixels, as DGX keeps the places it changed */
 #define SIDE_MAX 32767
-
-/* the memory of the pixels of the screens the scripts make, NULL for none */
-static dgx_tcl_memory_t *pixels;
-
-void dgx_tcl_draw_memory(dgx_tcl_memory_t *memory)
-{
-    pixels = memory;
-}
 
 /* the depths a screen in memory may have */
 static bool depth_ok(int32_t bits)
@@ -54,6 +47,7 @@ dgx_tcl_status_t dgx_tcl_vscreen_vscreen(dgx_tcl_call_t *call, dgx_tcl_list_t ar
     if (width < 1 || height < 1 || width > SIDE_MAX || height > SIDE_MAX)
         return dgx_tcl_errorf(call, "bad size %dx%d: each side must be from 1 to %d", (int)width, (int)height, SIDE_MAX);
     if (!depth_ok(bits)) return dgx_tcl_errorf(call, "bad depth %d: must be 1, 4, 8, 12, 16, 18, 24, or 32 bits", (int)bits);
+    dgx_tcl_memory_t *pixels = dgx_tcl_draw_memory_of();
     if (!pixels) return dgx_tcl_error(call, DGX_TCL_LIT("no memory for screens: the program gives it by dgx_tcl_draw_memory()"));
 
     const size_t size = dgx_color_points_to_bytes((uint8_t)bits, (uint32_t)width * (uint32_t)height);

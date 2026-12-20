@@ -129,6 +129,15 @@ void dgx_tcl_draw_memory(dgx_tcl_memory_t *memory);
  */
 void dgx_tcl_draw_screen_release(dgx_screen_t *screen);
 
+/** @brief A chart of the commands dgx: one a script makes by dgx chart, or one the program lends. */
+typedef struct dgx_tcl_chart_t dgx_tcl_chart_t;
+
+/**
+ * @brief Let a chart a script made go, its record and values back to the drawing memory: what the type chart calls
+ * when the last reference to it goes. The program does not call it.
+ */
+void dgx_tcl_charts_release(dgx_tcl_chart_t *chart);
+
 #ifdef __cplusplus
 // @formatter:off
 }

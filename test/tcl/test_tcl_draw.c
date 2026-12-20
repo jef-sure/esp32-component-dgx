@@ -21,6 +21,8 @@
 #include "asan_cap.h"
 #include "check.h"
 #include "dgx_draw.h"
+#include "dgx_chart.h"
+#include "dgx_chart_tcl.h"
 #include "dgx_draw_tcl.h"
 #include "dgx_font.h"
 #include "dgx_image_file.h"
@@ -84,15 +86,16 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096];
-    size_t               nd, nv, ni;
+    static char          draw[16384], vscreen[4096], image[4096], chart[8192];
+    size_t               nd, nv, ni, nc;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
     read_file("../../src/tcl/draw/dgx_image.tcmd", image, sizeof image, &ni);
+    read_file("../../src/tcl/draw/dgx_chart.tcmd", chart, sizeof chart, &nc);
     dgxt_tcmd_init(&cmds, &cmem);
     CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
-          dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err));
+          dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -128,6 +131,7 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
     return dgx_tcl_init(tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(tcl, &dgx_tcl_draw_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -330,8 +334,9 @@ static void test_colors(void)
     CHECK(run(&tcl, "puts [catch {dgx fill &deep 0} e]:$e\n") && said("1:can not find screen named \"&deep\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
-          said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle, clip, copy, count, delay, destroy, ellipse, fill, flush, "
-               "frame, get, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
+          said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, chart, circle, clip, copy, count, delay, destroy, ellipse, "
+               "fill, flush, frame, get, hide, image, line, pixel, plot, polygon, polyline, quad, rect, ring, scroll, sector, series, size, snapshot, "
+               "text, textsize, texture, triangle, unclip, values, vscreen, or wedge\n"));
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
     done(&tcl);
@@ -764,7 +769,7 @@ static void test_compile(void)
     CHECK(refused(&cmds, "dgx text &screen 0 0 hi -font title\n", "expected reference to font but got \"title\""));
     /* the options are words of the script as they are: a flag from a variable is a value, here one too many */
     CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill? ?-radius value? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
-    CHECK(!strncmp(compiled(&cmds, "dgx arcs &screen\n"), "unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle,", 70));
+    CHECK(!strncmp(compiled(&cmds, "dgx arcs &screen\n"), "unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, chart,", 70));
     CHECK(refused(&cmds, "dgx vscreen 1 1 -bits many\n", "expected integer but got \"many\""));
     /* a build without screens in memory knows no command of them */
     CHECK(refused(&draw_only, "dgx fill &screen 0\n", ""));
@@ -1011,6 +1016,74 @@ static void test_picture_draw(void)
     dgx_screen_destroy(&d);
 }
 
+/* ---- Charts ------------------------------------------------------------------ */
+
+/* a chart a script makes, its series and their values, drawn whole as the same chart made in C draws */
+static void test_chart_make(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t draws = DGX_TCL_MEMORY_HEAP(0);
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(run(&tcl, "puts [catch {dgx chart 10 10 40 20 8} e]:$e\n") && said("1:no memory for charts: the program gives it by dgx_tcl_draw_memory()\n"));
+    dgx_tcl_draw_memory(&draws);
+    CHECK(run(&tcl, "set c [dgx chart 10 10 40 20 8 -paper 0x102030 -grid 0x404040]\n"
+                    "puts [dgx series $c curve 0xff8000]\n"
+                    "puts [dgx series $c bars 0x4080ff -right]\n"
+                    "dgx values $c 0 {1 5 3 {} 7 2 6 4}\n"
+                    "dgx values $c 1 {10 20 30 40 50 60 70 80}\n"
+                    "dgx plot &screen $c\n") &&
+          said("0\n1\n"));
+    int32_t            a[8] = {1, 5, 3, DGX_CHART_GAP, 7, 2, 6, 4}, b[8] = {10, 20, 30, 40, 50, 60, 70, 80};
+    dgx_chart_series_t two[2] = {{.values = a, .kind = DGX_CHART_CURVE, .paint = {.color = rgb(expect, 0xff8000)}},
+                                 {.values = b, .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .paint = {.color = rgb(expect, 0x4080ff)}}};
+    dgx_chart_t        c      = {.x            = 10,
+                                 .y            = 10,
+                                 .w            = 40,
+                                 .h            = 20,
+                                 .series       = two,
+                                 .series_count = 2,
+                                 .count        = 8,
+                                 .paper        = rgb(expect, 0x102030),
+                                 .grid         = rgb(expect, 0x404040),
+                                 .flags        = DGX_CHART_GRID};
+    CHECK(dgx_chart_draw(expect, &c) == ESP_OK);
+    CHECK(same(screen, expect));
+    /* a series hidden, a line of a width with soft edges and an area under it, a scale the chart is given */
+    clear();
+    CHECK(run(&tcl, "set d [dgx chart 4 4 50 30 8 -min 0 -max 100]\n"
+                    "dgx series $d line 0xffffff -width 2.5 -soft -area 0x203040\n"
+                    "dgx series $d bars 0xff0000\n"
+                    "dgx values $d 0 {10 90 40 60 20 80 30 70}\n"
+                    "dgx values $d 1 {5 5 5 5 5 5 5 5}\n"
+                    "dgx hide $d 1 yes\n"
+                    "dgx plot &screen $d\n"));
+    int32_t            l[8] = {10, 90, 40, 60, 20, 80, 30, 70}, h[8] = {5, 5, 5, 5, 5, 5, 5, 5};
+    dgx_chart_series_t more[2] = {{.values = l,
+                                   .kind   = DGX_CHART_LINE,
+                                   .width  = 40,
+                                   .flags  = DGX_CHART_AREA,
+                                   .paint  = {.color = rgb(expect, 0xffffff), .flags = DGX_PAINT_SOFT},
+                                   .area   = {.color = rgb(expect, 0x203040)}},
+                                  {.values = h, .kind = DGX_CHART_BARS, .flags = DGX_CHART_HIDDEN, .paint = {.color = rgb(expect, 0xff0000)}}};
+    dgx_chart_t        d       = {.x = 4, .y = 4, .w = 50, .h = 30, .series = more, .series_count = 2, .count = 8, .min = {0}, .max = {100}};
+    CHECK(dgx_chart_draw(expect, &d) == ESP_OK);
+    CHECK(same(screen, expect));
+    /* the errors */
+    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 4 4 0} e]:$e\n") && said("1:bad count 0: a chart has at least one place\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 2 4 40} e]:$e\n") && said("1:40 values do not fit 2 pixels: at most 16 a pixel\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 0 4 4} e]:$e\n") && said("1:bad field 0x4: each side must be from 1 to 32767\n"));
+    CHECK(run(&tcl, "puts [catch {dgx values $c 0 {1 2 3}} e]:$e\n") && said("1:3 values to a chart of 8 places\n"));
+    CHECK(run(&tcl, "puts [catch {dgx values $c 2 {1 2 3 4 5 6 7 8}} e]:$e\n") && said("1:no series 2: the chart has 2, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx values $c 0 {1 2 3 4 5 6 7 x}} e]:$e\n") && said("1:expected integer but got \"x\"\n"));
+    CHECK(run(&tcl, "set e [dgx chart 0 0 40 20 4]\nfor {set i 0} {$i < 8} {incr i} {dgx series $e line 0}\n"
+                    "puts [catch {dgx series $e line 0} m]:$m\n") &&
+          said("1:a chart has at most 8 series\n"));
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
+    CHECK(draws.used == 0);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -1032,6 +1105,7 @@ int main(void)
     test_example();
     test_picture_info();
     test_picture_draw();
+    test_chart_make();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

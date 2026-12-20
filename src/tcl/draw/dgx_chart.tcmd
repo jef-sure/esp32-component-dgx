@@ -1,0 +1,18 @@
+# The commands dgx of DGX for charts of values, dgx_chart.h: their functions are in dgx_chart.c. A chart is a reference:
+# one a script makes by dgx chart, its record and its values in the drawing memory the program gives by
+# dgx_tcl_draw_memory(), or one the program lends by dgx_tcl_chart_add(). The commands that draw take the screen first,
+# as a value checked by the type screen of dgx_draw.tcmd, so a chart is drawn on any screen. dgx_tcl_init() adds the
+# set when the scripts of the build call one of its commands.
+prefix dgx_tcl_charts_
+include dgx_tcl_draw.h
+
+# a chart; one a script made is let go by dgx_tcl_charts_release(), with its values
+type chart {dgx_tcl_chart_t *} dgx_tcl_charts_release
+
+command dgx chart  {x int} {y int} {width int} {height int} {count int} {-paper int 0} {-grid int -1} {-gridx int 0} \
+                   {-min int 0} {-max int 0} {-rmin int 0} {-rmax int 0} {-step int 0} {-sweep}
+command dgx series {chart chart} {kind {enum line curve bars}} {color int} {-width float 0} {-area int -1} {-right} \
+                   {-hidden} {-soft} {-opacity int 255} {-paper int -1}
+command dgx hide   {chart chart} {series int} {on bool}
+command dgx values {chart chart} {series int} {values list}
+command dgx plot   {screen value} {chart chart}

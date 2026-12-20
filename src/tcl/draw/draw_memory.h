@@ -1,0 +1,27 @@
+/*
+ * draw_memory.h
+ *
+ *  The drawing memory the program gives the commands dgx by dgx_tcl_draw_memory(): the pixels of the screens of
+ *  dgx vscreen and the records and values of the charts of dgx chart, counted against one limit.
+ *  Copyright (c) 2026 Anton Petrusevich
+ *      Author: Anton Petrusevich
+ */
+#pragma once
+
+#include <stddef.h>
+
+#include "dgx_tcl.h"
+
+/** The drawing memory given now, NULL for none. */
+dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void);
+
+/**
+ * Bytes of the drawing memory, zeroed, for what a command makes: NULL with the error of Tcl set when there is no
+ * drawing memory, when the bytes would pass its limit, or when its allocator refuses them. @p what names the thing in
+ * the error, "a chart", and @p kind what the program gives the memory for, "charts". *@p from tells the memory to
+ * give them back to.
+ */
+void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, const char *kind, dgx_tcl_memory_t **from);
+
+/** Give back bytes of dgx_tcl_draw_alloc(). */
+void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size);

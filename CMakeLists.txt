@@ -205,10 +205,10 @@ if(CONFIG_DGX_ENABLE_TCL)
 		list(APPEND srcs "src/tcl/gpio.c")
 	endif()
 	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
-	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd and, with DGX_ENABLE_VSCREEN, dgx_vscreen.tcmd, which dgx_tcl_commands()
-	# below declares
+	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd and, with DGX_ENABLE_VSCREEN, dgx_vscreen.tcmd, which
+	# dgx_tcl_commands() below declares
 	if(NOT DGX_FONTS_TOO_OLD)
-		list(APPEND srcs "src/tcl/draw/dgx_draw.c" "src/tcl/draw/dgx_image.c")
+		list(APPEND srcs "src/tcl/draw/dgx_draw.c" "src/tcl/draw/dgx_image.c" "src/tcl/draw/dgx_chart.c" "src/tcl/draw/draw_memory.c")
 		if(CONFIG_DGX_ENABLE_VSCREEN)
 			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c")
 		endif()
@@ -316,12 +316,13 @@ idf_component_register(
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
 	dgx_tcl_commands(src/tcl/gpio.tcmd INIT dgx_tcl_gpio_init)
 endif()
-# The commands dgx, which draw, and those of the pictures of .dgxi files: dgx_tcl_init() adds them when the scripts of
+# The commands dgx, which draw, those of the pictures of .dgxi files and those of charts: dgx_tcl_init() adds them when the scripts of
 # the build call one, and a firmware whose scripts call none holds nothing of them. The commands of the screens in
 # memory come with DGX_ENABLE_VSCREEN alone: without it a script that calls one does not build.
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/draw/dgx_draw.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_image.tcmd)
+	dgx_tcl_commands(src/tcl/draw/dgx_chart.tcmd)
 	if(CONFIG_DGX_ENABLE_VSCREEN)
 		dgx_tcl_commands(src/tcl/draw/dgx_vscreen.tcmd)
 	endif()
