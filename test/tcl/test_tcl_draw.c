@@ -1263,6 +1263,10 @@ static void test_chart_more(void)
         CHECK(same(screen, expect));
     }
     CHECK(run(&tcl, "puts [catch {dgx series &lent line 0} e]:$e\n") && said("1:the program set up this chart: its series are its own\n"));
+    /* values and hiding go to the program's own series */
+    CHECK(run(&tcl, "dgx values &lent 0 {1 2 3 4 5 6}\ndgx hide &lent 0 yes\n"));
+    for (int i = 0; i < 6; ++i) CHECK(lv[(lc.first + i) % 6] == i + 1);
+    CHECK(ls.flags & DGX_CHART_HIDDEN);
     CHECK(run(&tcl, "puts [catch {dgx plot &screen &font} e]:$e\n") && said("1:expected reference to chart but \"&font\" refers to font\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);

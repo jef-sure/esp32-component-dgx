@@ -7,7 +7,7 @@ The script blink.tcl calls one command of the core, puts, two commands lamp of t
 the subcommand configure of its class; the firmware keeps only those of the core and of the set lamp, not the
 subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls two commands dgx, a line and the size of the screen and
 of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
-the set lamp, and of the rest of DGX no font, no JPEG, no curve and nothing that draws a picture, whatever the program
+the set lamp, and of the rest of DGX no font, no JPEG, no curve, no chart and nothing that draws a picture, whatever the program
 and the line take of it. dgx size reaches the size of a picture through a weak symbol, which the firmware must hold. The commands of the core are those of DGXT_CORE_FUNCTIONS
 of src/tcl/dgx_tcl_build.h; the build lists those the module calls in dgx_tcl/<module>.used. Neither script uses
 the fields of an owner, classes or objects, classes below classes in C or the methods C calls, and the firmware keeps nothing of them,
@@ -59,13 +59,14 @@ DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel", "dgx_tcl_draw_rect
                    "dgx_tcl_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
                    "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
 # what a script of dgx line and dgx size must not bring: fonts and text, handwriting, JPEG, curves, the strokes of the pen,
-# and the other commands of pictures and what draws them: dgx size reaches the size of a picture through a weak symbol
+# the other commands of pictures and what draws them, for dgx size reaches the size of a picture through a weak symbol,
+# and charts
 # A line of a width or with paint is drawn by the strokes of the pen and the shapes of DGX, which dgx line keeps for its
 # options, so those are not among them.
 DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
               "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_blit", "dgx_image_file_image",
               "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image", "dgx_tcl_image_count",
-              "dgx_tcl_image_delay", "dgx_tcl_image_frame")
+              "dgx_tcl_image_delay", "dgx_tcl_image_frame", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
 
 
 def symbols(build):
@@ -156,7 +157,7 @@ def main(argv):
     else:
         # nothing else of DGX: its functions and data all begin with dgx_, and those of the commands dgx with dgx_tcl_
         others = sorted(n for n in names if (n.startswith("dgx_") and not n.startswith(("dgx_tcl_", "dgx_asset_")))
-                        or n.startswith(("dgx_tcl_draw_", "dgx_tcl_vscreen_", "dgx_tcl_image_")))
+                        or n.startswith(("dgx_tcl_draw_", "dgx_tcl_vscreen_", "dgx_tcl_image_", "dgx_tcl_charts_")))
         if others:
             failed.append("the firmware holds more of DGX than the interpreter: " + ", ".join(others[:20]))
     failed += lines_failures(build, "draw" if draw else "blink")
