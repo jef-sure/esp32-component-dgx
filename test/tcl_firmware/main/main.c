@@ -2,7 +2,8 @@
  * A firmware that runs the script blink.tcl, compiled with it, whose
  * command lamp comes from the extension of components/lamp, added by
  * dgx_tcl_init(); or, built with TCL_FIRMWARE_DRAW, the script draw.tcl,
- * whose command dgx draws on a screen in memory the program lends.
+ * whose commands dgx draw on a screen in memory the program lends and ask
+ * the size of a picture it lends.
  */
 #include "dgx_assets.h"
 #include "dgx_tcl.h"
@@ -51,6 +52,11 @@ void app_main(void)
     static uint8_t frame[32 * 24 * 2];
     dgx_screen_t  *screen = dgx_vscreen_from_array(frame, 32, 24, 16, DgxScreenRGB);
     if (!screen || dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen) != DGX_TCL_OK) return;
+    /* a picture of a file, as a program lends its icons; the script asks only its size */
+    static dgx_image_file_t icon;
+    if (dgx_image_file_open(dgx_asset_icon, dgx_asset_icon_size, &icon) != ESP_OK ||
+        dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &icon) != DGX_TCL_OK)
+        return;
 #endif
     if (dgx_tcl_load(&tcl, MODULE, MODULE_SIZE, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 64) == DGX_TCL_OK)
         for (;;) {

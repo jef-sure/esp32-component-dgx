@@ -19,8 +19,8 @@
 #include "dgx_font.h"
 #include "dgx_snapshot.h"
 #include "dgx_tcl_draw.h"
+#include "dgx_image_file.h"
 #include "dgx_vscreen.h"
-#include "image_size.h"
 
 #include "dgx_draw_tcl.h"
 
@@ -514,11 +514,12 @@ dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text,
 /* ---- The screen ----------------------------------------------------------- */
 
 /*
- * The pictures of dgx_image.c, weak: a firmware whose scripts draw no picture links none of their code, the type is
- * NULL there, and dgx size takes screens alone.
+ * The type of the pictures and the reading of their sizes, weak: a firmware whose program lends no picture links
+ * neither, both are NULL there, and dgx size takes screens alone. A program that lends a picture opens its file by
+ * dgx_image_file_open(), which brings dgx_image_file_picture() with it.
  */
 #pragma weak dgx_tcl_image_picture_type
-#pragma weak dgx_tcl_image_size_of
+#pragma weak dgx_image_file_picture
 
 dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_tcl_value_t of, int32_t index)
 {
@@ -530,13 +531,20 @@ dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_tcl_value_t of, int
         if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
         return dgx_tcl_append_int(call, screen->height);
     }
-    if (!&dgx_tcl_image_picture_type || !dgx_tcl_image_size_of) return DGX_TCL_ERROR;
+    if (!&dgx_tcl_image_picture_type || !dgx_image_file_picture) return DGX_TCL_ERROR;
     if (dgx_tcl_value_ref(call, of, &dgx_tcl_image_picture_type, &object) != DGX_TCL_OK) {
         dgx_tcl_str_t text;
         if (dgx_tcl_value_str(call, of, &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
         return dgx_tcl_errorf(call, "expected reference to screen or picture but got \"%.*s\"", (int)text.len, text.text);
     }
-    return dgx_tcl_image_size_of(call, object, index);
+    const dgx_image_file_t  *file = object;
+    dgx_image_file_picture_t one;
+    if (index == -1) index = 0;
+    if (index < 0 || index >= (int32_t)file->count)
+        return dgx_tcl_errorf(call, "no picture %d: the file holds %d, from 0", (int)index, (int)file->count);
+    if (dgx_image_file_picture(file, (unsigned)index, &one) != ESP_OK) return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
+    if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return dgx_tcl_append_int(call, one.height);
 }
 
 dgx_tcl_status_t dgx_tcl_draw_scroll(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t width, int32_t height, int32_t dx, int32_t dy,

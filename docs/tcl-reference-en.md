@@ -5802,8 +5802,10 @@ dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-
 
 Draws a picture of a file with its origin at `x y`, by
 `dgx_image_blit()`: the first picture of the file unless `-index` names
-another. A picture of 1, 4 or 8 bits takes the colors of the palette of
-its file, made colors of the screen, and its value 0 is transparent. A
+another. A picture of 1, 4 or 8 bits takes the colors and the opacities
+of the palette of its file, the colors made colors of the screen; a value
+the palette has no entry for, 0 of a palette that is not full, is
+transparent. A
 mask, a file of how much of one color covers each pixel, is drawn in the
 color `-color` gives, and so is any picture of 1, 4 or 8 bits with
 `-silhouette`. A picture of 16 bits has colors of its own and a plane of
@@ -5828,6 +5830,8 @@ a mask is drawn in one color: give -color
 a silhouette is drawn in one color: give -color
 -color is the color of a mask or of a silhouette
 -bg and -paper exclude each other
+bad scale 0: must be from 1 to 255
+the picture can not be drawn on this screen
 ```
 
 ### dgx count
@@ -5870,14 +5874,25 @@ puts $f
 0 1 2 0 2 2
 ```
 
-A GIF played while the script does other work, each frame drawn only
-when its time comes, the box written whole so that it does not blink:
+A GIF that plays without end, each frame drawn only when its time comes
+and its box written whole, so that it does not blink. The count starts
+again every round, the sum of the delays, so that the milliseconds never
+grow past the 24.8 days `uptime since` holds:
 
 ```tcl
+set round 0
+for {set i 0} {$i < [dgx count &spinner]} {incr i} {
+    incr round [dgx delay &spinner $i]
+}
 set start [uptime]
 set shown -1
 while {1} {
-    set f [dgx frame &spinner [uptime since $start]]
+    set t [uptime since $start]
+    if {$t >= $round} {
+        set start [uptime]
+        set t 0
+    }
+    set f [dgx frame &spinner $t]
     if {$f != $shown} {
         dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
         set shown $f

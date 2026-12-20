@@ -5,10 +5,10 @@
 
 The script blink.tcl calls one command of the core, puts, two commands lamp of the extension, and the command bulb with
 the subcommand configure of its class; the firmware keeps only those of the core and of the set lamp, not the
-subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls two commands dgx, a line and the size of the screen;
-the firmware keeps those of the set and no other, no command of the core, nothing of the set lamp, and of the rest of
-DGX no font, no JPEG, no curve and no picture of a file, whatever the program and the line take of it: dgx size, which
-takes a picture too, reaches the code of pictures through weak symbols. The commands of the core are those of DGXT_CORE_FUNCTIONS
+subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls two commands dgx, a line and the size of the screen and
+of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
+the set lamp, and of the rest of DGX no font, no JPEG, no curve and nothing that draws a picture, whatever the program
+and the line take of it. dgx size reaches the size of a picture through a weak symbol, which the firmware must hold. The commands of the core are those of DGXT_CORE_FUNCTIONS
 of src/tcl/dgx_tcl_build.h; the build lists those the module calls in dgx_tcl/<module>.used. Neither script uses
 the fields of an owner, classes or objects, classes below classes in C or the methods C calls, and the firmware keeps nothing of them,
 nor of the ring of their messages; neither calls eval or uplevel, and the firmware keeps
@@ -52,19 +52,20 @@ EVAL = ("run_text", "run_up", "list_run")
 TRACE = ("trace_written", "trace_go", "run_traces")
 
 # the same of draw.tcl: the command dgx it calls, and the function of DGX that draws a line
-DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size"}
+DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size", "dgx_image_file_picture"}
 DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel", "dgx_tcl_draw_rect", "dgx_tcl_draw_circle", "dgx_tcl_draw_text",
                    "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_textsize", "dgx_tcl_draw_batch",
                    "dgx_tcl_vscreen_vscreen", "dgx_tcl_vscreen_copy", "dgx_tcl_vscreen_get",
                    "dgx_tcl_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
                    "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
 # what a script of dgx line and dgx size must not bring: fonts and text, handwriting, JPEG, curves, the strokes of the pen,
-# and pictures of files, which dgx size reaches through weak symbols
+# and the other commands of pictures and what draws them: dgx size reaches the size of a picture through a weak symbol
 # A line of a width or with paint is drawn by the strokes of the pen and the shapes of DGX, which dgx line keeps for its
 # options, so those are not among them.
 DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
-              "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_file_", "dgx_image_blit",
-              "dgx_tcl_image_")
+              "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_blit", "dgx_image_file_image",
+              "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image", "dgx_tcl_image_count",
+              "dgx_tcl_image_delay", "dgx_tcl_image_frame")
 
 
 def symbols(build):

@@ -5820,8 +5820,9 @@ dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-
 
 Рисует картинку из файла так, что её начало ложится в `x y`, через
 `dgx_image_blit()`: первую картинку файла, если `-index` не называет
-другую. Картинка в 1, 4 или 8 бит берёт цвета из палитры своего файла,
-переведённые в цвета экрана, а значение 0 у неё прозрачное. Маска, то
+другую. Картинка в 1, 4 или 8 бит берёт цвета и непрозрачность из палитры
+своего файла, а цвета переводятся в цвета экрана; значение, для которого
+в палитре нет записи, то есть 0 у неполной палитры, прозрачное. Маска, то
 есть файл, где у каждого пикселя записано, насколько его покрывает один
 цвет, рисуется цветом из `-color`; так же рисуется любая картинка в 1, 4
 или 8 бит с `-silhouette`. У картинки в 16 бит свои цвета и своя
@@ -5845,6 +5846,8 @@ a mask is drawn in one color: give -color
 a silhouette is drawn in one color: give -color
 -color is the color of a mask or of a silhouette
 -bg and -paper exclude each other
+bad scale 0: must be from 1 to 255
+the picture can not be drawn on this screen
 ```
 
 ### dgx count
@@ -5887,15 +5890,26 @@ puts $f
 0 1 2 0 2 2
 ```
 
-GIF, который играет, пока скрипт занят другим: каждый кадр рисуется,
-только когда пришло его время, а прямоугольник записывается целиком,
-чтобы не мигать:
+GIF, который играет без конца: каждый кадр рисуется, только когда пришло
+его время, а его прямоугольник записывается целиком, чтобы не мигать.
+Отсчёт начинается заново каждый проход, то есть через сумму задержек,
+чтобы миллисекунды не выросли за 24,8 суток, которые вмещает
+`uptime since`:
 
 ```tcl
+set round 0
+for {set i 0} {$i < [dgx count &spinner]} {incr i} {
+    incr round [dgx delay &spinner $i]
+}
 set start [uptime]
 set shown -1
 while {1} {
-    set f [dgx frame &spinner [uptime since $start]]
+    set t [uptime since $start]
+    if {$t >= $round} {
+        set start [uptime]
+        set t 0
+    }
+    set f [dgx frame &spinner $t]
     if {$f != $shown} {
         dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
         set shown $f

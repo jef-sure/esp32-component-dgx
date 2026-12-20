@@ -14,8 +14,9 @@ Added:
   a file holds, how long a frame of an animation is shown and which frame
   a time shows, so a script plays a GIF; `dgx size` gives the size of a
   picture too. The four commands take 1.8 KB of flash on an ESP32 with
-  `-Os`, and a firmware whose program lends no picture holds none of
-  their code. examples/tcl_draw draws an icon.
+  `-Os`; a firmware keeps those its scripts call, and `dgx size` reaches
+  the size of a picture only in a firmware whose program lends one.
+  examples/tcl_draw draws an icon.
 
 Documentation:
 

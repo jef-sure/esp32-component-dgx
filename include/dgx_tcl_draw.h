@@ -24,6 +24,7 @@
  *                                                  gives how far the text goes along its line
  *     dgx textsize text ?-font font? ?-scale n?    gives {advance top height}
  *     dgx size screen                              gives {width height}
+ *     dgx size picture ?-index n?                  gives {width height} of a picture of a file
  *     dgx scroll screen x y width height dx dy ?-fill color?
  *     dgx texture screen x y width height texture ?tx ty tw th?
  *     dgx quad screen points texture ?tx ty tw th?
@@ -32,6 +33,14 @@
  *     dgx batch screen body                        the body drawn as one update
  *     dgx flush screen
  *     dgx snapshot screen name ?x y width height?  to the console, for tools/dgx_snapshot.py
+ *
+ *   Pictures of .dgxi files, which the program makes by dgx_image_need() and lends:
+ *
+ *     dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft?
+ *               ?-silhouette?
+ *     dgx count picture                            gives how many pictures the file holds
+ *     dgx delay picture index                      gives the milliseconds a frame of an animation is shown
+ *     dgx frame picture ms                         gives the frame an animation shows ms after it began
  *
  *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
@@ -45,12 +54,15 @@
  *     dgx get screen x y                           the color of a pixel of a screen that gives its pixels back
  *     dgx destroy screen                           a screen a script made, before its last reference goes
  *
- * A screen and a font are references. The program lends the scripts its display, or any screen of its own, and the
- * fonts its CMakeLists asks for, which dgx_fonts.h declares as constants; with body and title pointing to two of them:
+ * A screen, a font and a picture are references. The program lends the scripts its display, or any screen of its own,
+ * the fonts its CMakeLists asks for, which dgx_fonts.h declares as constants, and the files of pictures it asks for by
+ * dgx_image_need() and opens by dgx_image_file_open(); with body and title pointing to two fonts and file to an open
+ * file:
  *
  *     dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, display);
  *     dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)body);
  *     dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)title);
+ *     dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &file);
  *
  * dgx text takes the font named &font unless -font names another; there is no table of fonts by name, so a font the
  * program does not lend is not in the firmware. A color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color
@@ -61,8 +73,8 @@
  *
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
- * dgx_tcl_add_commands() of dgx_tcl_draw_commands and dgx_tcl_vscreen_commands, declared in the headers the build
- * makes, dgx_draw_tcl.h and dgx_vscreen_tcl.h.
+ * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands and dgx_tcl_vscreen_commands, declared in
+ * the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h and dgx_vscreen_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
