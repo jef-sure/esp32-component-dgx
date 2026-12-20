@@ -16,3 +16,5 @@ command dgx series {chart chart} {kind {enum line curve bars}} {color int} {-wid
 command dgx hide   {chart chart} {series int} {on bool}
 command dgx values {chart chart} {series int} {values list}
 command dgx plot   {screen value} {chart chart}
+command dgx push   {screen value} {chart chart} {values args}
+command dgx redraw {screen value} {chart chart} {from int} {n int}

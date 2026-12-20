@@ -335,7 +335,8 @@ static void test_colors(void)
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
           said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, chart, circle, clip, copy, count, delay, destroy, ellipse, "
-               "fill, flush, frame, get, hide, image, line, pixel, plot, polygon, polyline, quad, rect, ring, scroll, sector, series, size, snapshot, "
+               "fill, flush, frame, get, hide, image, line, pixel, plot, polygon, polyline, push, quad, rect, redraw, ring, scroll, sector, series, size, "
+               "snapshot, "
                "text, textsize, texture, triangle, unclip, values, vscreen, or wedge\n"));
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
@@ -1084,6 +1085,62 @@ static void test_chart_make(void)
     CHECK(draws.used == 0);
 }
 
+/* new values pushed in shift and sweep modes, and places drawn again, as the same calls of DGX draw them */
+static void test_chart_push(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t draws = DGX_TCL_MEMORY_HEAP(0);
+    char             text[160], want[64];
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&draws);
+    for (int mode = 0; mode < 2; ++mode) {
+        int32_t            a[8], b[8];
+        dgx_chart_series_t two[2] = {{.values = a, .kind = DGX_CHART_LINE, .paint = {.color = rgb(expect, 0xffffff)}},
+                                     {.values = b, .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .paint = {.color = rgb(expect, 0xff0000)}}};
+        dgx_chart_t        c      = {.x            = 2,
+                                     .y            = 2 + 24 * mode,
+                                     .w            = 40,
+                                     .h            = 20,
+                                     .series       = two,
+                                     .series_count = 2,
+                                     .count        = 8,
+                                     .paper        = rgb(expect, 0x102030),
+                                     .grid         = rgb(expect, 0x404040),
+                                     .grid_x       = 2,
+                                     .flags        = DGX_CHART_GRID,
+                                     .mode         = mode ? DGX_CHART_SWEEP : DGX_CHART_SHIFT};
+        for (int i = 0; i < 8; ++i) a[i] = b[i] = DGX_CHART_GAP;
+        snprintf(text, sizeof text, "set c [dgx chart 2 %d 40 20 8 -paper 0x102030 -grid 0x404040 -gridx 2%s]\n"
+                 "dgx series $c line 0xffffff\ndgx series $c bars 0xff0000 -right\n", 2 + 24 * mode, mode ? " -sweep" : "");
+        CHECK(run(&tcl, text));
+        for (int i = 0; i < 20; ++i) {
+            const int32_t v[2] = {(i * 7) % 11 + (i > 12 ? 40 : 0), i % 3 ? i * 5 : DGX_CHART_GAP};
+            bool          whole;
+            snprintf(text, sizeof text, "puts [dgx push &screen $c %d %s]\n", (int)v[0], i % 3 ? "" : "{}");
+            if (i % 3) snprintf(text, sizeof text, "puts [dgx push &screen $c %d %d]\n", (int)v[0], (int)v[1]);
+            CHECK(run(&tcl, text));
+            CHECK(dgx_chart_push(expect, &c, v, &whole) == ESP_OK);
+            snprintf(want, sizeof want, "%d\n", whole ? 1 : 0);
+            const bool ok = said(want) && same(screen, expect);
+            if (!ok) fprintf(stderr, "    mode %d, push %d\n", mode, i);
+            CHECK(ok);
+        }
+        /* places drawn again after their values have changed */
+        CHECK(run(&tcl, "dgx values $c 0 {1 2 3 4 5 6 7 8}\nputs [dgx redraw &screen $c 2 3]\n"));
+        for (int i = 0; i < 8; ++i) a[(c.first + i) % 8] = i + 1;
+        bool whole;
+        CHECK(dgx_chart_redraw(expect, &c, 2, 3, &whole) == ESP_OK);
+        snprintf(want, sizeof want, "%d\n", whole ? 1 : 0);
+        CHECK(said(want) && same(screen, expect));
+    }
+    CHECK(run(&tcl, "puts [catch {dgx push &screen $c 1} e]:$e\n") && said("1:1 values to a chart of 2 series\n"));
+    CHECK(run(&tcl, "puts [catch {dgx redraw &screen $c 6 5} e]:$e\n") && said("1:bad places 6 to 10: the chart has 8, from 0\n"));
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
+    CHECK(draws.used == 0);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -1106,6 +1163,7 @@ int main(void)
     test_picture_info();
     test_picture_draw();
     test_chart_make();
+    test_chart_push();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);
