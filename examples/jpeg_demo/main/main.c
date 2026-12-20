@@ -37,7 +37,6 @@
 #include "fonts/TerminusTTFMedium12.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 1121
 
 static const char *TAG = "dgx_jpeg_demo";
 
@@ -135,13 +134,13 @@ void app_main(void)
     dgx_jpeg_size(&small, &w, &h);
     int lw = 0, lh = 0;
     dgx_jpeg_size(&(dgx_jpeg_t){.data = large, .size = (size_t)(large_end - large)}, &lw, &lh);
-    ESP_LOGI(TAG, "build %d, display %dx%d; landscape.jpg %dx%d, %u bytes; large.jpg %dx%d, %u bytes", BUILD, lcd->width, lcd->height, w, h,
+    ESP_LOGI(TAG, "display %dx%d; landscape.jpg %dx%d, %u bytes; large.jpg %dx%d, %u bytes", lcd->width, lcd->height, w, h,
              (unsigned)small.size, lw, lh, (unsigned)(large_end - large));
 
     char what[64];
     for (;;) {
         /* the size of the screen, from flash */
-        snprintf(what, sizeof what, "b%d %dx%d from flash", BUILD, w, h);
+        snprintf(what, sizeof what, "%dx%d from flash", w, h);
         caption(lcd, what, draw(lcd, 0, 0, &small, 0));
         vTaskDelay(pdMS_TO_TICKS(SCENE_MS));
 

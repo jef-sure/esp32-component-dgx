@@ -40,7 +40,6 @@
 #include "fonts/TerminusTTFMedium12.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 936
 
 static const char *TAG = "dgx_gif_demo";
 
@@ -163,10 +162,8 @@ void app_main(void)
     ink   = dgx_screen_rgb(lcd, 220, 224, 232);
     dim   = dgx_screen_rgb(lcd, 140, 146, 158);
     dgx_fill_rectangle(lcd, 0, 0, lcd->width, lcd->height, paper);
-    ESP_LOGI(TAG, "build %d, display %dx%d", BUILD, lcd->width, lcd->height);
-    char title[48];
-    snprintf(title, sizeof title, "GIF animations  b%d", BUILD);
-    text(lcd, 16, 16, ink, title);
+    ESP_LOGI(TAG, "display %dx%d", lcd->width, lcd->height);
+    text(lcd, 16, 16, ink, "GIF animations");
 
     animations[0].bytes = dgx_asset_spinner, animations[0].size = dgx_asset_spinner_size;
     animations[1].bytes = dgx_asset_ball, animations[1].size = dgx_asset_ball_size;

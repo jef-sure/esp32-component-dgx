@@ -45,7 +45,6 @@ enum
 /* the SSD1322 takes a write cycle of 300 ns at the shortest; the I2S bus of an ESP32 runs at 40 MHz / n */
 #define P8_CLOCK_HZ (2500 * 1000)
 
-#define BUILD 671
 
 static dgx_screen_t *scr;
 /* the small text in the brightest gray; filled in app_main() when the screen is there */
@@ -57,15 +56,6 @@ static inline uint32_t gray(uint32_t level)
     return level << 4;
 }
 
-/* the build number in the top left corner, on black; y of a string is its baseline */
-static void label(void)
-{
-    char text[16];
-    snprintf(text, sizeof(text), "b%d", BUILD);
-    dgx_fill_rectangle(scr, 0, 0, 6 * (int)strlen(text) + 2, 10, 0);
-    dgx_font_draw(&small, 1, 8, text);
-}
-
 static void scene_grays(void)
 {
     /* 16 bars, one for each gray */
@@ -73,7 +63,6 @@ static void scene_grays(void)
     dgx_screen_batch_begin(scr);
     for (int i = 0; i < 16; ++i)
         dgx_fill_rectangle(scr, i * w, 0, w, scr->height, gray(i));
-    label();
     dgx_screen_batch_end(scr);
 }
 
@@ -81,7 +70,6 @@ static void scene_text(void)
 {
     dgx_screen_batch_begin(scr);
     dgx_fill_rectangle(scr, 0, 0, scr->width, scr->height, 0);
-    label();
     dgx_font_draw(&small, 40, 8, "SSD1322 256x64, 8-bit bus");
     dgx_font_context_t large = small; /* the same, every pixel of the font as 3 x 3 */
     large.scale              = 3;
@@ -99,7 +87,6 @@ static void scene_lines(void)
         dgx_draw_line(scr, i, 0, scr->width - 1 - i, scr->height - 1, gray((i / 4) % 16));
     dgx_draw_circle(scr, scr->width / 2, scr->height / 2, scr->height / 2 - 2, gray(15));
     dgx_fill_circle(scr, scr->width / 2, scr->height / 2, scr->height / 4 - 2, gray(8));
-    label();
     dgx_screen_batch_end(scr);
 }
 
@@ -112,7 +99,6 @@ static void scene_ramp(void)
         for (int x = 0; x < scr->width; ++x)
             dgx_set_pixel(scr, x, y, gray((uint32_t)x * dim / (uint32_t)(scr->width - 1)));
     }
-    label();
     dgx_screen_batch_end(scr);
 }
 
@@ -133,7 +119,7 @@ void app_main(void)
         ESP_LOGE(TAG, "the SSD1322 screen did not come up");
         return;
     }
-    ESP_LOGI(TAG, "build %d, SSD1322 up: %dx%d, %u bits a pixel", BUILD, scr->width, scr->height, scr->color_bits);
+    ESP_LOGI(TAG, "SSD1322 up: %dx%d, %u bits a pixel", scr->width, scr->height, scr->color_bits);
     small = (dgx_font_context_t){.scr = scr, .font = &GLCD5x7, .color = gray(15)};
     dgx_ssd1322_contrast(scr, 0x9f);
     dgx_ssd1322_brightness(scr, 15);

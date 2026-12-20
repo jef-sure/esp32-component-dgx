@@ -26,8 +26,8 @@ seconds:
   set by `dgx_overlay_set_alphas()`; the alpha of the layer fades all of
   them in and out together.
 
-The band at the top shows the build number, the scene and, at its end, the
-mean time of a frame. The log has the same line:
+The band at the top shows the scene and, at its end, the mean time of a
+frame. The log has the same line:
 
 ```
 I (...) dgx_alpha_demo: 1/3 crossfade: ... ms a frame, mixed in a virtual screen and sent whole

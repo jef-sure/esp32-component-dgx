@@ -18,3 +18,7 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_400=y
 # heaviest load came from the instruction cache, at 200 MHz as well; DGX
 # keeps that code in the cache. See "PSRAM speed" in docs/dsi-usage-en.md.
 CONFIG_SPIRAM_SPEED_250M=y
+
+# the bootloader of a chip of revision 3 with the flash on four lines does not fit before the partition table at
+# 0x8000 with its log at info; at warnings it does
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

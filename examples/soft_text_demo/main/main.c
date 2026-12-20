@@ -28,9 +28,6 @@
 
 static const char *TAG = "soft_text_demo";
 
-/* the build number shown in the top right corner, when not 0: a copy of the example that is flashed many times sets it */
-#define EXAMPLE_BUILD 0
-
 /* the display of the CYD: SPI2, and no reset line of its own */
 #define LCD_HOST SPI2_HOST
 
@@ -164,13 +161,6 @@ void app_main(void)
     draw_picture();
     draw_over_picture();
     dgx_vscreen_to_screen(lcd, 170, 192, picture, 0);
-    if (EXAMPLE_BUILD) {
-        char label[16];
-        snprintf(label, sizeof label, "#%d", EXAMPLE_BUILD);
-        const dgx_font_context_t mark = {.scr = lcd, .font = &dgx_font_small, .color = dgx_rgb_to_16(200, 60, 60), .bg = dgx_rgb_to_16(240, 236, 224),
-                                         .flags = DGX_FONT_BG};
-        dgx_font_draw(&mark, lcd->width - 4 - dgx_font_bounds(&mark, label, NULL, NULL), 12, label);
-    }
 
     /* the counter: its cell filled with the paper each time, the old digits gone, no flicker of an erase */
     const dgx_font_context_t count = {.scr = lcd, .font = &dgx_font_count, .color = dgx_rgb_to_16(255, 200, 0), .bg = blue, .flags = DGX_FONT_FILL};

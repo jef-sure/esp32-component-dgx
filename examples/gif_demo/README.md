@@ -18,7 +18,7 @@ clock has come to:
 The frames go on the paper with `DGX_IMAGE_OPAQUE`, so a frame drawn over
 the one before writes every pixel of its box once, in one window, and does
 not blink. Under each animation stand its frame and the time that frame
-took to draw; the top line shows the build number.
+took to draw.
 
 The three lines of `main/images.txt` are the needs:
 

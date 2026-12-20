@@ -1,7 +1,7 @@
 # The script of tcl_draw, on a CYD (ESP32-2432S028R). It draws on the display
 # the program lends it as &screen, writes with the fonts it lends as &title
-# and &font, and shows the build number the program gives it in the variable
-# build. Then a ball flies in a box at the bottom of the screen, 25 frames a
+# and &font, and shows the free heap the program gives it in the variable
+# heap_kb. Then a ball flies in a box at the bottom of the screen, 25 frames a
 # second, each frame drawn in a piece of memory and sent to the display whole,
 # and a gauge in the top right corner shows how far across the box it is.
 
@@ -15,11 +15,11 @@ set edge  0x2850a0
 dgx fill &screen $paper
 dgx rect &screen 0 0 $width $height $edge
 
-# the title, and the build number in the font the program lends as &font. The
+# the title, and the free heap in the font the program lends as &font. The
 # letters have soft edges, and -bg gives them their paper: a display behind a
 # bus cannot be read, so they would be hard without it
 dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg $paper
-dgx text &screen 10 52 "build $build" -color $ink -bg $paper
+dgx text &screen 10 52 "$heap_kb kb of heap free" -color $ink -bg $paper
 
 # a rectangle, filled, in a frame
 dgx rect &screen 14 70 56 40 0xe04848 -fill
@@ -44,7 +44,7 @@ for {set y 0} {$y < 40} {incr y} {
 foreach {x word} {28 rect 104 circle 182 line 260 pixel} {
     dgx text &screen $x 132 $word -color $ink -bg $paper
 }
-puts "tcl_draw: build $build, the picture drawn in [uptime since $start] ms"
+puts "tcl_draw: the picture drawn in [uptime since $start] ms"
 
 # a gauge of 270 degrees in a piece of memory of its own, sent to the display
 # whole: there the soft edges of the ring and of the needle are mixed with

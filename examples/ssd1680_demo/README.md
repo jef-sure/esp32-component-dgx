@@ -24,7 +24,7 @@ and the panel shows it, which takes about 20 s, the panel flashing several
 times meanwhile.
 
 The demo shows a picture in landscape, then the eight ways the screen can lie
-on the panel, each with its axes, the letter F and the build number, and the
+on the panel, each with its axes, the letter F and its name, and the
 landscape picture again, which stays: the panel keeps it with no power. Each
 picture is left for 10 s. The log has the time of each refresh.
 

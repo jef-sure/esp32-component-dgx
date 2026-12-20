@@ -28,7 +28,7 @@ idf.py flash monitor
 After the log of the start, the port shows the build and the heap, then what the script prints. With a press after one second, held for 180 ms, and another at twelve seconds:
 
 ```
-I (…) tcl_hello: build 1340, … bytes of heap free
+I (…) tcl_hello: … bytes of heap free
 hello from Tcl: the LED blinks red, and BOOT takes the next color
 press 1: green, 2 blinks a second
 held for 180 ms

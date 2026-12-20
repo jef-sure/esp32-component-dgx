@@ -6,12 +6,12 @@ What the program gives the script:
 
 - the display, as the reference `&screen`: `dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen)`;
 - two fonts made at build time by `dgx_font_need()` in `main/CMakeLists.txt`, DejaVu Sans Bold of 22 px as `&title` and DejaVu Sans of 14 px as `&font`, the font `dgx text` takes unless `-font` names another;
-- the number of the build in the variable `build`, linked to a variable of the program by `dgx_tcl_link_int()`;
+- the free heap at its start, in KB, in the variable `heap_kb`, linked to a variable of the program by `dgx_tcl_link_int()`;
 - memory for the screens the script makes, apart from its own: at most 8 KB of the common heap, by `dgx_tcl_draw_memory()`; the piece of the ball and that of the gauge take 7.7 KB of it.
 
 What the screen shows:
 
-1. A dark blue screen in a blue frame. At the top, in yellow, the title "Tcl draws on DGX", and under it, in grey, "build 1401". In the top right corner, a gauge of 270 degrees: a grey ring, its blue part and a red needle, all with soft edges, showing how far across its box the ball is.
+1. A dark blue screen in a blue frame. At the top, in yellow, the title "Tcl draws on DGX", and under it, in grey, how much heap was free at the start, "… kb of heap free". In the top right corner, a gauge of 270 degrees: a grey ring, its blue part and a red needle, all with soft edges, showing how far across its box the ball is.
 2. A row of four shapes, each with its name under it: a red rectangle in a white frame, a green circle in a white ring, a fan of nine lines from red to blue, and a square of 40x40 pixels drawn one by one, red growing to the right and green down.
 3. Below them a box in a blue frame, where an orange ball flies and bounces off the sides, 25 frames a second. Each frame is drawn in a piece of memory of 28x28 pixels that `dgx vscreen` made, the old place of the ball and the new one, and `dgx copy` sends the piece to the display whole: the ball does not blink.
 
@@ -28,11 +28,11 @@ idf.py set-target esp32
 idf.py flash monitor
 ```
 
-After the log of the start, the port shows the build and the heap, the time the script took to draw the picture, and every 250 frames how long they took, 10000 ms while the script keeps its pace:
+After the log of the start, the port shows the heap, the time the script took to draw the picture, and every 250 frames how long they took, 10000 ms while the script keeps its pace:
 
 ```
-I (…) tcl_draw: build 1401, … bytes of heap free
-tcl_draw: build 1401, the picture drawn in … ms
+I (…) tcl_draw: … bytes of heap free
+tcl_draw: the picture drawn in … ms
 tcl_draw: 250 frames in 10000 ms
 tcl_draw: 250 frames in 10000 ms
 ```

@@ -24,8 +24,8 @@ one transfer of the whole of it to the display, through a table of 256
 colors (RGB332), is added to that time. Where there is no memory for the
 virtual screen the second run is left out, and the log says so.
 
-Then the screen shows both tables for 10 seconds, with the build number, and
-the next round begins. The log has them as the sketches print them:
+Then the screen shows both tables for 10 seconds, and the next round
+begins. The log has them as the sketches print them:
 
 ```
 I (...) graphicstest: Benchmark                Time (microseconds), on the display

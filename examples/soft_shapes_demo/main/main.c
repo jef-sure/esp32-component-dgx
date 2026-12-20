@@ -29,7 +29,6 @@
 #include "fonts/font0ss.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 907
 
 static const char *TAG = "dgx_soft_shapes_demo";
 
@@ -596,7 +595,7 @@ static void play(dgx_screen_t *scr, const scene_t *scene)
     char line[32];
     dgx_screen_batch_begin(scr);
     dgx_fill_rectangle(scr, 0, 0, scr->width, scr->height, back);
-    snprintf(line, sizeof(line), "#%d %s", BUILD, scene->name);
+    snprintf(line, sizeof(line), "%s", scene->name);
     label(scr, scr->width / 2, 57, 240, line);
     if (scene->right) {
         label(scr, LEFT_X, 92, 150, scene->left);
@@ -635,16 +634,16 @@ static void play(dgx_screen_t *scr, const scene_t *scene)
 
     const float fps = frames * 1e6f / (esp_timer_get_time() - start);
     if (halves == 2)
-        ESP_LOGI(TAG, "build %d, %s: %.1f FPS; a frame drawn in %.2f ms left (%s) and %.2f ms right (%s), sent in %.2f ms", BUILD, scene->name, fps,
+        ESP_LOGI(TAG, "%s: %.1f FPS; a frame drawn in %.2f ms left (%s) and %.2f ms right (%s), sent in %.2f ms", scene->name, fps,
                  drawn[0] * 1e-3f / frames, scene->left, drawn[1] * 1e-3f / frames, scene->right, sent * 1e-3f / frames);
     else
-        ESP_LOGI(TAG, "build %d, %s: %.1f FPS; a frame drawn in %.2f ms, sent in %.2f ms", BUILD, scene->name, fps, drawn[0] * 1e-3f / frames,
+        ESP_LOGI(TAG, "%s: %.1f FPS; a frame drawn in %.2f ms, sent in %.2f ms", scene->name, fps, drawn[0] * 1e-3f / frames,
                  sent * 1e-3f / frames);
 }
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "build %d: shapes and textures between pixels on the CO5300", BUILD);
+    ESP_LOGI(TAG, "shapes and textures between pixels on the CO5300");
     dgx_bus_protocols_t *bus =
         dgx_qspi_init(EXAMPLE_LCD_HOST, SPI_DMA_CH_AUTO, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_D0, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_D1,
                       (gpio_num_t)EXAMPLE_LCD_PIN_NUM_D2, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_D3, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CLK,

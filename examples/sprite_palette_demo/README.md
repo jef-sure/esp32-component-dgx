@@ -25,7 +25,7 @@ of 256 colors. It shows `dgx_image_blit()` and the color tables of
   frame. The text has entries of its own, made once by
   `dgx_lut_gradient()`, and stays the same through it all.
 
-The top line shows the build number, the frame rate and the time the frame
+The top line shows the frame rate and the time the frame
 takes to reach the display. On a CYD: about 28 FPS, 32.2 ms a frame out.
 
 The pictures are drawn as text in `make_sprites.py`, which writes

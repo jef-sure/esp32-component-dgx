@@ -103,6 +103,3 @@ the note in it.
 until a line that begins with the third argument; it needs `pyserial`, which
 the environment of ESP-IDF has. A JC1060P470 on its USB port is not reset
 that way: open the port right after the flash.
-
-Bump `BUILD` in `main/build.h` before every flash: the number is on every
-page, and tells which firmware a picture was seen on.

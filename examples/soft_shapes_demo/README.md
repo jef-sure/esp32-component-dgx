@@ -40,7 +40,7 @@ pixel to pixel on the left and glides on the right.
 - **GAUGE**: the arc gauge of `dgx_gauge_setup()`, on the left and with
   `soft` on the right, its value going from 0 to 100 and back.
 
-The line at the top shows the build number and the scene, the line at the
+The line at the top shows the scene, the line at the
 bottom the frame rate. Each frame is drawn in one batch,
 `dgx_screen_batch_begin()` to `dgx_screen_batch_end()`, and the screen is
 made with `tear_free`: the changed rectangle goes to the panel in step with
@@ -56,7 +56,7 @@ top-left corner of pixel (0, 0); `len16()` converts a radius or a width.
 The log has a line for each scene:
 
 ```
-I (...) dgx_soft_shapes_demo: build ..., DIAL: ... FPS; a frame drawn in ... ms left (HARD) and ... ms right (SOFT), sent in ... ms
+I (...) dgx_soft_shapes_demo: DIAL: ... FPS; a frame drawn in ... ms left (HARD) and ... ms right (SOFT), sent in ... ms
 ```
 
 Table 1. The frame rate, and the mean time in ms to draw each half of a

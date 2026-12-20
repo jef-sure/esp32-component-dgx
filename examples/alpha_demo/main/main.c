@@ -49,7 +49,6 @@
 #include "fonts/TerminusTTFMedium12.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 766
 
 static const char *TAG = "dgx_alpha_demo";
 
@@ -175,11 +174,11 @@ static int64_t now_us(void)
     return esp_timer_get_time();
 }
 
-/* the label: the build, the scene and what it has measured */
+/* the label: the scene and what it has measured */
 static void label(const char *text)
 {
     char line[96];
-    snprintf(line, sizeof(line), "#%d  %s", BUILD, text);
+    snprintf(line, sizeof(line), "%s", text);
     const dgx_font_context_t ctx = {.scr = display, .font = &TerminusTTFMedium12, .color = c16(0xf0f0f0), .bg = 0, .flags = DGX_FONT_FILL};
     dgx_fill_rectangle(display, 0, 0, display->width, BAND, 0);
     dgx_font_draw(&ctx, 4, 12, line);
@@ -399,7 +398,7 @@ void app_main(void)
         ESP_LOGE(TAG, "no memory for the pictures");
         return;
     }
-    ESP_LOGI(TAG, "build %d: %s, %dx%d, pictures %dx%d at x%d, %s", BUILD, display->screen_name, display->width, display->height, pw, ph, scale,
+    ESP_LOGI(TAG, "%s, %dx%d, pictures %dx%d at x%d, %s", display->screen_name, display->width, display->height, pw, ph, scale,
              readable ? "the display is read" : "the display is not read");
     draw_landscape(pic_a);
     draw_tiles(pic_b);

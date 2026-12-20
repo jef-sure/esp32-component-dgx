@@ -41,7 +41,6 @@
 #include "sprites.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 299
 
 static const char TAG[] = "sprite_palette_demo";
 
@@ -271,7 +270,7 @@ static void draw_scene(dgx_screen_t *frame, float s, float fps, float out_ms, co
     text(frame, 4, H - 4, "4 bits: one picture, three maps");
 
     char line[64];
-    snprintf(line, sizeof line, "b%d  %.1f fps  frame out %.1f ms", BUILD, (double)fps, (double)out_ms);
+    snprintf(line, sizeof line, "%.1f fps  frame out %.1f ms", (double)fps, (double)out_ms);
     text(frame, 4, 12, line);
     text(frame, 4, 27, doing);
 }
@@ -299,7 +298,7 @@ void app_main(void)
         return;
     }
     make_palettes();
-    ESP_LOGI(TAG, "build %d, display %dx%d", BUILD, lcd->width, lcd->height);
+    ESP_LOGI(TAG, "display %dx%d", lcd->width, lcd->height);
 
     const int64_t start = esp_timer_get_time();
     int64_t       last = start, logged = start;
@@ -316,7 +315,7 @@ void app_main(void)
         fps    = fps * 0.9f + 0.1f * (1e6f / (float)(t1 - last));
         last   = t1;
         if (t1 - logged > 2000000) {
-            ESP_LOGI(TAG, "build %d: %.1f fps, the frame goes out in %.1f ms", BUILD, (double)fps, (double)out_ms);
+            ESP_LOGI(TAG, "%.1f fps, the frame goes out in %.1f ms", (double)fps, (double)out_ms);
             logged = t1;
         }
         vTaskDelay(1); /* the idle task runs, the watchdog is quiet */

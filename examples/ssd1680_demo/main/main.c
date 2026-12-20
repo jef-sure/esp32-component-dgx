@@ -47,7 +47,7 @@ static void show(dgx_screen_t *scr, const char *what)
     const int64_t t1 = esp_timer_get_time();
     while (dgx_ssd1680_busy(scr)) vTaskDelay(pdMS_TO_TICKS(10));
     const int64_t t2 = esp_timer_get_time();
-    ESP_LOGI(TAG, "build %d, %s: sent in %lld ms, on the glass after %lld ms", BUILD, what, (t1 - t0) / 1000, (t2 - t1) / 1000);
+    ESP_LOGI(TAG, "%s: sent in %lld ms, on the panel after %lld ms", what, (t1 - t0) / 1000, (t2 - t1) / 1000);
     vTaskDelay(pdMS_TO_TICKS(10 * 1000));
 }
 
@@ -60,7 +60,6 @@ static void landscape(dgx_screen_t *scr)
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "build %d", BUILD);
     dgx_bus_protocols_t *bus = dgx_spi_init(SPI3_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, GPIO_NUM_NC, PIN_SCK, PIN_CS, PIN_DC, SPI_CLOCK_HZ, 0);
     if (!bus) {
         ESP_LOGE(TAG, "SPI bus initialization failed");

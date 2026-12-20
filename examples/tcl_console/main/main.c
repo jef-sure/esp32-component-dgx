@@ -25,8 +25,6 @@
 #include "driver/usb_serial_jtag_vfs.h"
 #endif
 
-#define BUILD 1400
-
 static const char *TAG = "tcl_console";
 
 /*
@@ -94,7 +92,7 @@ void app_main(void)
     static dgx_tcl_unit_t    leds;
     static dgx_tcl_console_t console;
 
-    ESP_LOGI(TAG, "build %d, %u bytes of heap free", BUILD, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    ESP_LOGI(TAG, "%u bytes of heap free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
     /* the interrupts of the pins, which gpio wait and gpio on turn on: the service is the program's choice for the whole chip */
     ESP_ERROR_CHECK(gpio_install_isr_service(0));
     if (dgx_tcl_queue_init(&events, 16) != DGX_TCL_OK) return;

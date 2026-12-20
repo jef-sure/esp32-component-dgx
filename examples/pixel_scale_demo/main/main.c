@@ -36,7 +36,6 @@
 #include "fonts/TerminusTTFMedium12.h"
 
 /* shown on the screen and in the log; changed at every flash of a build to be looked at */
-#define BUILD 347
 
 static const char *TAG = "dgx_pixel_scale_demo";
 
@@ -275,7 +274,7 @@ void app_main(void)
         ESP_LOGE(TAG, "no memory for a picture of %dx%d", width / 2, height / 2);
         return;
     }
-    ESP_LOGI(TAG, "build %d: display %dx%d, picture %dx%d", BUILD, display->width, display->height, pic->width, pic->height);
+    ESP_LOGI(TAG, "display %dx%d, picture %dx%d", display->width, display->height, pic->width, pic->height);
     dgx_lut_from_rgb(lut, 0, COLORS, palette);
     /* the line of text in the band at the top */
     const dgx_font_context_t status = {.scr = display, .font = &TerminusTTFMedium12, .color = dgx_rgb_to_16(255, 255, 255)};
@@ -283,7 +282,7 @@ void app_main(void)
         int        transfers = 0;
         const int  wrong     = check(display, &transfers);
         char       line[64];
-        snprintf(line, sizeof line, "b%d check: %d transfers, %d pixels differ", BUILD, transfers, wrong);
+        snprintf(line, sizeof line, "check: %d transfers, %d pixels differ", transfers, wrong);
         dgx_fill_rectangle(display, 0, 0, display->width, display->height, dgx_rgb_to_16(0, 0, 0));
         dgx_font_context_t verdict = status; /* the same line in the color of the outcome */
         verdict.color              = wrong ? dgx_rgb_to_16(255, 80, 80) : dgx_rgb_to_16(120, 255, 120);
@@ -310,14 +309,14 @@ void app_main(void)
                 }
                 ms[n - 2][k] = sum / (float)TIMES / 1000.0f;
                 char line[64];
-                snprintf(line, sizeof line, "b%d x%d %s: %.1f ms, at most %.1f", BUILD, n, ways[k].name[n - 2], (double)ms[n - 2][k], most / 1000.0);
+                snprintf(line, sizeof line, "x%d %s: %.1f ms, at most %.1f", n, ways[k].name[n - 2], (double)ms[n - 2][k], most / 1000.0);
                 dgx_fill_rectangle(display, 0, 0, display->width, BAND, dgx_rgb_to_16(0, 0, 0));
                 dgx_font_draw(&status, 4, BAND - 4, line);
                 ESP_LOGI(TAG, "%s; %dx%d of the picture to %dx%d", line, part_w, part_h, n * part_w, n * part_h);
                 vTaskDelay(pdMS_TO_TICKS(HOLD_MS));
             }
         }
-        ESP_LOGI(TAG, "build %d, ms a call: squares, plain, SFX: x2 %.1f %.1f %.1f, x3 %.1f %.1f %.1f, x4 %.1f %.1f %.1f", BUILD, (double)ms[0][0],
+        ESP_LOGI(TAG, "ms a call: squares, plain, SFX: x2 %.1f %.1f %.1f, x3 %.1f %.1f %.1f, x4 %.1f %.1f %.1f", (double)ms[0][0],
                  (double)ms[0][1], (double)ms[0][2], (double)ms[1][0], (double)ms[1][1], (double)ms[1][2], (double)ms[2][0], (double)ms[2][1],
                  (double)ms[2][2]);
     }

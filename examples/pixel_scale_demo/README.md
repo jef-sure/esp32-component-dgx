@@ -15,11 +15,11 @@ fills the display; at 3 and 4 its top left part is shown.
 
 The band at the top names the way and the time one call of
 `dgx_vscreen8_region_to_screen16()` takes, the mean of eight and the
-longest, with the build number. The log has the same line for every way and
+longest. The log has the same line for every way and
 a summary of all nine after each round:
 
 ```
-I (...) dgx_pixel_scale_demo: build 347, ms a call: squares, plain, SFX: x2 ..., x3 ..., x4 ...
+I (...) dgx_pixel_scale_demo: ms a call: squares, plain, SFX: x2 ..., x3 ..., x4 ...
 ```
 
 On a display behind SPI a call takes as long as the bus takes to send the

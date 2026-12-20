@@ -125,8 +125,6 @@ static const char *const lines[LINES] = {"Привет,", "Perl!", "&", "Modern:
 #define EXAMPLE_PAUSE_MS 1200
 #define EXAMPLE_MOVE_US 1400000LL
 #define EXAMPLE_HOLD_MS 6000
-/* Not 0: shown in a corner until the writing starts, to tell one firmware from another. */
-#define EXAMPLE_BUILD 0
 
 typedef struct {
     float scale_x, scale_y; /* pixels a cell of the font along a line and up it */
@@ -340,14 +338,6 @@ void app_main(void)
                  four[3].scale_x, four[3].scale_y, four[3].pen);
         dgx_fill_rectangle(page, 0, 0, page->width, page->height, 0);
         show();
-        if (EXAMPLE_BUILD) {
-            char label[32];
-            snprintf(label, sizeof(label), "#%d", EXAMPLE_BUILD);
-            const dgx_font_context_t build = {.scr = screen, .font = &TerminusTTFMedium12, .color = dgx_rgb_to_16(150, 60, 40)};
-            dgx_font_draw(&build, 4, 12, label);
-            vTaskDelay(pdMS_TO_TICKS(1500));
-            dgx_vscreen8_to_screen16(screen, 0, 0, page, lut, false);
-        }
 
         for (int i = 0; i < 2; ++i) write_line(i, &two[i], 255, EXAMPLE_TEMPO);
         vTaskDelay(pdMS_TO_TICKS(EXAMPLE_PAUSE_MS));

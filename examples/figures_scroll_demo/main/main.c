@@ -3,7 +3,7 @@
  * of 320x240 on SPI) or a Guition JC1060P470 (ESP32-P4, a JD9165 of 1024x600 on MIPI-DSI).
  *
  * A round begins with timings, which go to the log, and shows pages A..G one after another. Every page has
- * the number of the build, main/build.h, and its letter, and says what moves its picture: nothing, the memory
+ * its letter, and says what moves its picture: nothing, the memory
  * of a virtual screen, the panel itself, or the frame buffer of the display.
  *
  * The pictures are laid out for 320x240, the screen lying, and 240x320, upright. A larger display shows them
@@ -31,7 +31,6 @@
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
 
-#include "build.h"
 
 static dgx_screen_t *lcd;
 
@@ -150,7 +149,7 @@ static void badge(int x, int y, int w, char letter)
 {
     const bool by_panel = !dgx_screen_is_readable(lcd);
     dgx_fill_rectangle(lcd, x, y, w, S(58), by_panel ? red : blue);
-    TEXT(lcd, x + S(4), y + S(12), white, "#%d %c", BUILD, letter);
+    TEXT(lcd, x + S(4), y + S(12), white, "%c", letter);
     TEXT(lcd, x + S(4), y + S(26), white, by_panel ? "АППАРАТНЫЙ СКРОЛЛ" : "СКРОЛЛ В КАДРЕ");
     TEXT(lcd, x + S(4), y + S(40), white, by_panel ? "двигает панель" : "строки в памяти");
 }
@@ -189,7 +188,7 @@ static void page_figures(void)
 {
     stage(false, false);
     dgx_screen_batch_begin(lcd);
-    TEXT(lcd, X(4), Y(12), red, "#%d A  фигуры прямо на дисплей, без скролла", BUILD);
+    TEXT(lcd, X(4), Y(12), red, "A  фигуры прямо на дисплей, без скролла");
     dgx_draw_ellipse(lcd, X(60), Y(70), S(50), S(30), ink);
     dgx_draw_ellipse(lcd, X(60), Y(70), S(30), S(50), blue);
     dgx_draw_ellipse(lcd, X(60), Y(132), S(50), S(3), ink);
@@ -232,7 +231,7 @@ static void page_soft(void)
     for (int turn = 0; turn < 10; ++turn) {
         const int arcs = turn % 5 > 3 ? 3 : turn % 5;
         dgx_fill_rectangle(page, 0, 0, page->width, page->height, 0);
-        TEXT(page, S(4), S(12), 255, "#%d B  мягкое перо, без скролла", BUILD);
+        TEXT(page, S(4), S(12), 255, "B  мягкое перо, без скролла");
         for (int pen = 1; pen <= 5; ++pen) dgx_draw_arc(page, S(30 + (pen - 1) * 54), S(50), S(20), S(20), 0, 360, DGX_PEN_SOFT | S(pen), 255);
         dgx_draw_arc(page, S(285), S(50), S(26), S(14), 0, 360, DGX_PEN_SOFT | S(3), 255);
         dgx_draw_arc(page, S(285), S(50), S(10), S(26), 20, 300, DGX_PEN_SOFT | S(2), 255);
@@ -260,7 +259,7 @@ static void page_memory(void)
     }
     dgx_screen_batch_begin(lcd);
     dgx_fill_rectangle(lcd, X(0), Y(0), S(320), S(46), blue);
-    TEXT(lcd, X(4), Y(12), white, "#%d C", BUILD);
+    TEXT(lcd, X(4), Y(12), white, "C");
     TEXT(lcd, X(4), Y(26), white, "СКРОЛЛ В ПАМЯТИ, не аппаратный");
     TEXT(lcd, X(4), Y(40), white, "виртуальный экран двигаем и отправляем целиком");
     dgx_screen_batch_end(lcd);
@@ -464,8 +463,8 @@ static int check_scroll(const char *name)
 static void timings(void)
 {
     stage(false, false);
-    TEXT(lcd, X(4), Y(12), red, "#%d  замеры, смотри лог", BUILD);
-    printf("T build %d, display %dx%d, read %d, free heap %u, largest block %u\n", BUILD, lcd->width, lcd->height, dgx_screen_is_readable(lcd),
+    TEXT(lcd, X(4), Y(12), red, "замеры, смотри лог");
+    printf("T display %dx%d, read %d, free heap %u, largest block %u\n", lcd->width, lcd->height, dgx_screen_is_readable(lcd),
            (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
     /* straight on the display; the sizes are in pixels on every board */
     TIME("display: dgx_draw_circle r 50", 50, dgx_draw_circle(lcd, 160, 130, 50, ink));
@@ -526,7 +525,7 @@ static void timings(void)
         display_orientation(false, true);
         wrong += check_scroll("lying, turned");
         stage(false, false);
-        TEXT(lcd, X(4), Y(12), red, "#%d  проверка скролла в кадре", BUILD);
+        TEXT(lcd, X(4), Y(12), red, "проверка скролла в кадре");
         if (wrong) TEXT(lcd, X(4), Y(40), red, "пикселей не сошлось: %d", wrong);
         else TEXT(lcd, X(4), Y(40), green, "все пиксели сошлись с виртуальным экраном");
         pause_ms(4000);
@@ -577,7 +576,7 @@ void app_main(void)
     dark   = dgx_rgb_to_16(40, 40, 48);
     /* the table of the page of ink: from the paper at 0 to the ink at 255 */
     dgx_lut_gradient(lut, 0, 256, dgx_rgb_to_24(250, 246, 232), dgx_rgb_to_24(24, 36, 120));
-    printf("build %d, display %dx%d, read %d\n", BUILD, lcd->width, lcd->height, dgx_screen_is_readable(lcd));
+    printf("display %dx%d, read %d\n", lcd->width, lcd->height, dgx_screen_is_readable(lcd));
     for (int round = 0;; ++round) {
         timings();
         page_figures();

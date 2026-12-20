@@ -34,7 +34,20 @@ Added:
 
 Changed:
 
-- examples/dsi_demo no longer shows a build number.
+- examples/flip_clock_demo is a clock now: two cards, hours and minutes,
+  that flip over with shaded flaps, the date below, the time from the
+  network through jef-sure/board-setup and its settings page for the time
+  zone; on the first sync both cards count up from 00:00. The package takes
+  the HTML pages of examples, which that page is made from.
+- The examples no longer show a build number on the screen or in the log.
+  examples/tcl_draw links the heap free at its start into the script in its
+  place, `heap_kb`, still by `dgx_tcl_link_int()`.
+- The examples for the ESP32-P4 boards run their flash on four lines (QIO),
+  as jef-sure/boards sets those boards up, with the driver of the Boya chip
+  of the Guition boards; ESP-IDF clocks it at 40 MHz on a chip of revision 1
+  and at 80 MHz from revision 3 on. Their settings for the 10.1-inch board
+  keep the log of the bootloader at warnings, which leaves the bootloader on
+  four lines room before the partition table.
 
 Fixed:
 

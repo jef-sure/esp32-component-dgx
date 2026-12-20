@@ -28,7 +28,6 @@
 #include "fonts/GLCD5x7.h"
 #include "fonts/TerminusTTFMedium12.h"
 
-#define BUILD   786
 #define PANEL_W 128
 #define PANEL_H 296
 
@@ -136,7 +135,7 @@ static void picture_way(dgx_screen_t *scr, dgx_screen_t *aside, int way)
     /* the letter, by the screen, its middle at (36, 42) */
     for (int b = 0; b < 3; ++b) dgx_fill_rectangle(scr, 36 + f_bars[b][0], 42 + f_bars[b][1], f_bars[b][2], f_bars[b][3], RED);
 
-    /* what is expected, by the glass: the names of the axes past their heads, and in the half the axes are not in the build, the way and the small F */
+    /* what is expected, by the glass: the names of the axes past their heads, and in the half the axes are not in, the way and the small F */
     int px, py;
     to_panel(scr, tip + 9, 7, &px, &py);
     panel_text(scr, aside, px - 5, py - 7, "x");
@@ -144,10 +143,7 @@ static void picture_way(dgx_screen_t *scr, dgx_screen_t *aside, int way)
     panel_text(scr, aside, px - 5, py - 7, "y");
     to_panel(scr, 0, 0, &px, &py);
     const int top = py < PANEL_H / 2 ? 190 : 30;
-    char      text[16];
-    snprintf(text, sizeof(text), "b%d", BUILD);
-    panel_text(scr, aside, 12, top, text);
-    panel_text(scr, aside, 12, top + 22, ways[way].name);
+    panel_text(scr, aside, 12, top, ways[way].name);
     for (int b = 0; b < 3; ++b) expected_bar(scr, way, 92, top + 30, f_bars[b][0], f_bars[b][1], f_bars[b][2], f_bars[b][3]);
 }
 
@@ -155,7 +151,6 @@ static void picture_way(dgx_screen_t *scr, dgx_screen_t *aside, int way)
 static void picture_landscape(dgx_screen_t *scr)
 {
     const int w = scr->width, h = scr->height;
-    char      text[32];
     dgx_fill_rectangle(scr, 0, 0, w, h, PAPER);
     dgx_draw_line(scr, 0, 0, w - 1, 0, INK);
     dgx_draw_line(scr, 0, h - 1, w - 1, h - 1, INK);
@@ -181,7 +176,4 @@ static void picture_landscape(dgx_screen_t *scr)
     dgx_fill_circle(scr, 160, 96, 14, RED);
     dgx_draw_line(scr, 196, 76, 280, 116, INK);
     dgx_draw_line(scr, 196, 116, 280, 76, RED);
-    snprintf(text, sizeof(text), "b%d", BUILD);
-    const dgx_font_context_t tiny = {.scr = scr, .font = &GLCD5x7, .color = INK};
-    dgx_font_draw(&tiny, 8, h - 8, text);
 }

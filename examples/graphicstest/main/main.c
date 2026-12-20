@@ -40,7 +40,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "build.h"
 #include "dgx_bits.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
@@ -435,7 +434,7 @@ static void show(const result_t *d, const result_t *m, int n, int round)
     cursor.x = 0, cursor.y = 0, cursor.size = 2, cursor.color = MAGENTA;
     println("   DGX test");
     cursor.size = 1, cursor.color = WHITE;
-    snprintf(line, sizeof(line), " build %d, round %d", BUILD, round), println(line);
+    snprintf(line, sizeof(line), " round %d", round), println(line);
     println("");
     cursor.color = GREEN;
     println(" Benchmark, us        display    memory");
@@ -506,7 +505,7 @@ void app_main(void)
         rgb[i][0] = r | r >> 3 | r >> 6, rgb[i][1] = g | g >> 3 | g >> 6, rgb[i][2] = b | b >> 2 | b >> 4 | b >> 6;
     }
     dgx_lut_from_rgb(lut, 0, 256, (const uint8_t(*)[3])rgb);
-    ESP_LOGI(TAG, "build %d, %dx%d%s", BUILD, W, H, mem ? "" : ", no memory for the run in memory");
+    ESP_LOGI(TAG, "%dx%d%s", W, H, mem ? "" : ", no memory for the run in memory");
     result_t d[16], m[16];
     for (int round = 1;; ++round) {
         ESP_LOGI(TAG, "round %d", round);

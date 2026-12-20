@@ -21,10 +21,10 @@ idf.py set-target esp32
 idf.py flash monitor
 ```
 
-After the log of the start, the port shows the build and the heap, the line the script prints, and the prompt. What is typed after it, with what it prints:
+After the log of the start, the port shows the heap, the line the script prints, and the prompt. What is typed after it, with what it prints:
 
 ```
-I (…) tcl_console: build …, … bytes of heap free
+I (…) tcl_console: … bytes of heap free
 try: led green, after 0 {blink blue 5}, gpio get 0, uptime
 % led green
 % after 0 {blink blue 5}

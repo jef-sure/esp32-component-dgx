@@ -18,6 +18,10 @@ CONFIG_CACHE_L2_CACHE_256KB=y
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
 
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# the flash on four lines, as jef-sure/boards sets these boards up; the Guition boards have a Boya chip, which takes
+# a driver of its own. ESP-IDF clocks it at 40 MHz on a chip of revision 1, at 80 MHz from revision 3 on
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_FREERTOS_HZ=1000
 
