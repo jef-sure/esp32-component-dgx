@@ -23,11 +23,14 @@
 #include "dgx_draw.h"
 #include "dgx_draw_tcl.h"
 #include "dgx_font.h"
+#include "dgx_image_file.h"
+#include "dgx_image_tcl.h"
 #include "dgx_tcl_draw.h"
 #include "dgx_tcl_priv.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
 #include "fonts/GLCD5x7.h"
+#include "../images/dgxi_make.h"
 
 /* ---- Interpreters ------------------------------------------------------- */
 
@@ -81,13 +84,15 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096];
-    size_t               nd, nv;
+    static char          draw[16384], vscreen[4096], image[4096];
+    size_t               nd, nv, ni;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
+    read_file("../../src/tcl/draw/dgx_image.tcmd", image, sizeof image, &ni);
     dgxt_tcmd_init(&cmds, &cmem);
-    CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err));
+    CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
+          dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -122,6 +127,7 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
     now_ms            = 0;
     return dgx_tcl_init(tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(tcl, &dgx_tcl_draw_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -156,6 +162,50 @@ static void done(dgx_tcl_t *tcl)
     dgx_tcl_deinit(tcl);
     free_modules();
     CHECK(memory.used == 0);
+}
+
+/* ---- Pictures of files ---------------------------------------------------- */
+
+/* a set of three pictures and an animation of three, 100, 200 and 50 ms, played twice */
+static uint32_t         set_words[1024], anim_words[1024];
+static dgx_image_file_t set_file, anim_file;
+
+static void make_pictures(void)
+{
+    static const dgxi_spec_t set  = {.bits = 4, .kind = DGX_IMAGE_FILE_INDEXED, .count = 3, .w = {4, 2, 5}, .h = {2, 3, 1}, .colors = 2};
+    static const dgxi_spec_t anim = {.bits   = 4,
+                                .kind   = DGX_IMAGE_FILE_INDEXED,
+                                .count  = 3,
+                                .w      = {3, 3, 3},
+                                .h      = {3, 3, 3},
+                                .colors = 2,
+                                .delays = {100, 200, 50},
+                                .loops  = 2};
+    uint8_t *sb = (uint8_t *)set_words, *ab = (uint8_t *)anim_words;
+    CHECK(dgx_image_file_open(sb, dgxi_make(&set, sb), &set_file) == ESP_OK);
+    CHECK(dgx_image_file_open(ab, dgxi_make(&anim, ab), &anim_file) == ESP_OK);
+}
+
+/* how many pictures a file holds, how long each is shown, which one a time shows */
+static void test_picture_info(void)
+{
+    dgx_tcl_t tcl;
+    make_pictures();
+    CHECK(setup(&tcl, 0));
+    CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&anim", &dgx_tcl_image_picture_type, &anim_file) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [dgx count &set]\n") && said("3\n"));
+    CHECK(run(&tcl, "puts [dgx delay &anim 1]\n") && said("200\n"));
+    CHECK(run(&tcl, "puts [dgx delay &set 0]\n") && said("0\n"));
+    CHECK(run(&tcl, "foreach t {0 99 100 299 300 349 350 699 5000} {lappend f [dgx frame &anim $t]}\nputs $f\n") &&
+          said("0 0 1 1 2 2 0 2 2\n"));
+    CHECK(run(&tcl, "puts [dgx frame &set 1234]\n") && said("0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx delay &anim 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx delay &anim -1} e]:$e\n") && said("1:no picture -1: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx frame &anim -5} e]:$e\n") && said("1:a time before the start: -5\n"));
+    CHECK(run(&tcl, "puts [catch {dgx count &screen} e]:$e\n") &&
+          said("1:expected reference to picture but \"&screen\" refers to screen\n"));
+    done(&tcl);
 }
 
 /* ---- Pictures ----------------------------------------------------------- */
@@ -269,8 +319,8 @@ static void test_colors(void)
     CHECK(run(&tcl, "puts [catch {dgx fill &deep 0} e]:$e\n") && said("1:can not find screen named \"&deep\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
-          said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle, clip, copy, destroy, ellipse, fill, flush, get, line, "
-               "pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
+          said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle, clip, copy, count, delay, destroy, ellipse, fill, flush, "
+               "frame, get, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
     done(&tcl);
@@ -820,6 +870,7 @@ int main(void)
     test_screen_ops();
     test_compile();
     test_example();
+    test_picture_info();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

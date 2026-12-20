@@ -199,6 +199,7 @@ files:
     - "test/host/dsi_stubs/**/*.h"
     - "test/images/Makefile"
     - "test/images/*.c"
+    - "test/images/*.h"
     - "test/images/*.py"
     # the test pictures of PngSuite, free to use and distribute, with their license
     - "test/images/pngsuite/*.png"

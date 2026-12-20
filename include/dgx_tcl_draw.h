@@ -65,6 +65,7 @@
  * makes, dgx_draw_tcl.h and dgx_vscreen_tcl.h.
  */
 #include "dgx_font.h"
+#include "dgx_image_file.h"
 #include "dgx_screen.h"
 #include "dgx_tcl.h"
 
@@ -80,6 +81,12 @@ extern const dgx_tcl_type_t dgx_tcl_draw_screen_type;
 
 /** @brief The references to fonts, &font: for dgx_tcl_ref_add(), with the font cast to void *. */
 extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
+
+/**
+ * @brief The references to pictures, &icon: for dgx_tcl_ref_add(), with a file of pictures of dgx_image_file_open(),
+ * which lives as long as the scripts may use it.
+ */
+extern const dgx_tcl_type_t dgx_tcl_image_picture_type;
 
 /**
  * @brief Give the screens the scripts make their memory: the common heap, PSRAM or a block, as the memory of the

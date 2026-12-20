@@ -252,7 +252,7 @@ include $(ROOT)/host/dgx_host.mk
 DRAW := $(TCL)/draw
 TESTS += test_tcl_draw
 SRCS_test_tcl_draw = $(SRCS_test_tcl_vm)
-GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_vscreen.c $(DGX_HOST_SRCS_SCREEN) \
+GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DGX_HOST_SRCS_SCREEN) \
                     $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_ROOT)/src/fonts/GLCD5x7.c
 $(BUILD)/test_tcl_draw: CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS)
 $(BUILD)/test_tcl_draw: CFLAGS += -Wno-sign-compare -Wno-format
@@ -262,6 +262,9 @@ $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_draw_tcl.h: $(DRAW)/dgx_draw.tcmd $(DRAW)/d
 
 $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_vscreen_tcl.h: $(DRAW)/dgx_vscreen.tcmd $(DRAW)/dgx_draw.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -c $(DRAW)/dgx_draw.tcmd -o $(BUILD)/dgx_vscreen_tcl
+
+$(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_image_tcl.h: $(DRAW)/dgx_image.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_image_tcl
 
 # the options of dgx_tclc a build of ESP-IDF gives: what a module calls, the warning of a name made at run time, the
 # tables kept, and files written only when they change
