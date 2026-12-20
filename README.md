@@ -18,6 +18,14 @@ parallel RGB and MIPI-DSI, and virtual screens in memory. dgx-ui (widgets),
 dgx-di (touch input), dgx-ge (a game engine) and dgx-lvgl (LVGL on DGX) build
 on it.
 
+Part of a program can be written in Tcl. DGX carries a dialect of Tcl 8.6:
+scripts are compiled to bytecode when the firmware is built, so a misspelt
+command stops the build, and run from flash beside the C code of the
+program. They draw with the commands `dgx`, drive GPIO, call commands the
+program writes in C, and pause without stopping the task that runs them; a
+console on the serial port runs Tcl typed on the chip. See
+[Scripts in Tcl](#scripts-in-tcl).
+
 Besides the usual drawing primitives:
 
 - text with anti-aliased edges;
@@ -45,10 +53,7 @@ Besides the usual drawing primitives:
 - MIPI-DSI panels of an ESP32-P4 without tearing, and a picture drawn small
   shown scaled and smoothed on a large display;
 - a window on a PC that stands for the display and counts the time its bus
-  would take;
-- scripts in Tcl: a subset of Tcl 8.6 compiled to bytecode when the firmware
-  is built and run from flash, with commands of the program written in C,
-  classes and objects, and a console on the serial port.
+  would take.
 
 DGX draws a moving picture in memory and sends it whole, so nothing flickers.
 Drawing straight on an SPI display is not tuned the way LovyanGFX tunes it, so
@@ -1539,7 +1544,7 @@ scripts, and the build by ESP-IDF for its linux target:
 
 ### Scripts in Tcl
 
-DGX includes an interpreter for a subset of Tcl 8.6, enabled by
+DGX includes an interpreter for a dialect of Tcl 8.6, enabled by
 `CONFIG_DGX_ENABLE_TCL=y`. A script is compiled to bytecode when the
 firmware is built: a misspelt command or a wrong number of arguments stops
 the build with the file and the line, and the module runs from flash. The
@@ -1581,6 +1586,41 @@ void app_main(void)
         dgx_tcl_step_wait(&tcl, 1000, -1);
 }
 ```
+
+A script draws on the screens the program lends it. The program names the
+display and the fonts with `dgx_tcl_ref_add()` before it starts the script:
+
+```c
+#include "dgx_fonts.h"
+#include "dgx_tcl_draw.h"
+
+    static dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(8 * 1024);
+    dgx_tcl_draw_memory(&pixels);   /* the pixels of the screens the script makes */
+    dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen);
+    dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&dgx_font_title);
+```
+
+The script draws with the commands `dgx`:
+
+```tcl
+dgx fill &screen 0x0a1430
+dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg 0x0a1430
+dgx circle &screen 122 90 20 0x48c060 -fill
+
+# a gauge drawn in memory of its own and sent whole, so that its soft edges mix with the paper
+set gauge [dgx vscreen 56 56]
+proc gauge {value} {
+    global gauge
+    set to [expr {225 - 2.7 * $value}]
+    dgx fill $gauge 0x0a1430
+    dgx ring $gauge 28 28 21 25 0x303848 -from 225 -to -45 -round -soft
+    dgx ring $gauge 28 28 21 25 0x40c0ff -from 225 -to $to -round -soft
+    dgx copy $gauge &screen 256 8
+}
+gauge 60
+```
+
+Example: [examples/tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw).
 
 Commands of the program written in C come from a file of descriptions, and
 the build checks every call of a script against it. The firmware keeps only
@@ -1670,6 +1710,12 @@ program around a display needs:
   board; the program asks for parts by kind, never by the board's name.
 - [jef-sure/dgx-lvgl](https://components.espressif.com/components/jef-sure/dgx-lvgl) ([source](https://github.com/jef-sure/esp32-component-dgx-lvgl)): LVGL on the
   displays of DGX, see [LVGL on top of DGX](#lvgl-on-top-of-dgx).
+- [jef-sure/board-setup](https://components.espressif.com/components/jef-sure/board-setup) ([source](https://github.com/jef-sure/esp32-component-board-setup)): Wi-Fi from
+  a phone, the time from the network and a page of settings. A device with no
+  network shows a QR code on its display, and the application ESP BLE
+  Provisioning gives it a network over BLE; the page of settings is made at
+  build time from an HTML form of the program. Example:
+  [examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo).
 
 ## Projects built with DGX
 

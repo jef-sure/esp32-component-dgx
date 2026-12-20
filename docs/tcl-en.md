@@ -2,10 +2,15 @@
 
 [Русская версия](tcl-ru.md)
 
-DGX includes an interpreter for a subset of Tcl 8.6, enabled by the option
-`DGX_ENABLE_TCL`. Scripts are compiled to bytecode when the firmware is
+DGX includes an interpreter for a dialect of Tcl 8.6, enabled by the option
+`DGX_ENABLE_TCL`: procedures, lists, dictionaries, strings, byte strings,
+classes and objects. Scripts are compiled to bytecode when the firmware is
 built and run from flash. The interpreter works in a task of the program,
-and a script that pauses pauses only itself.
+and a script that pauses pauses only itself. The dialect leaves out some of
+Tcl 8.6, among them namespaces, regular expressions, files and `exec`, and
+adds structures, constants and enums. The reference lists
+[what is left out](tcl-reference-en.md#what-is-left-out) and
+[every difference from Tcl 8.6](tcl-reference-en.md#differences-from-tcl-86).
 
 - [Getting started](tcl-start-en.md): Tcl on the computer, a console on
   the board, a first firmware and what its C part does, a command of your

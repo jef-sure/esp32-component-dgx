@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Documentation:
+
+- The Tcl of DGX is called a dialect of Tcl 8.6, not a subset: it leaves
+  out parts of Tcl 8.6 and adds structures, constants, enums and references.
+  The first paragraph of docs/tcl-en.md says what the language has, what it
+  leaves out and what it adds.
+- The README tells of Tcl in its introduction, and the recipe "Scripts in
+  Tcl" shows a script that draws on a display the program lends it, as
+  examples/tcl_draw does. jef-sure/board-setup is in "Components that work
+  with DGX".
+- The description of the package names the Tcl interpreter with its GPIO
+  commands, commands written in C and the serial console.
+
 Fixed:
 
 - The settings of the examples for the ESP32-P4 boards of revision 1 name

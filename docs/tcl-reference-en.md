@@ -7,7 +7,7 @@ start with [Getting started](tcl-start-en.md) and [Tcl basics](tcl-basics-en.md)
 The C side, the interpreter and commands written in C, is in the
 [C API](tcl-c-api-en.md).*
 
-DGX runs a subset of Tcl 8.6. Scripts are compiled to bytecode when the
+DGX runs a dialect of Tcl 8.6. Scripts are compiled to bytecode when the
 firmware is built, so many mistakes stop the build instead of the running
 script; the [errors found at build time](#errors-found-at-build-time) are
 listed at the end. A script that runs without an error gives the same

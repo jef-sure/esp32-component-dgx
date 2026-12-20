@@ -19,6 +19,14 @@ DGX — графический тулкит для микроконтролле�
 построены dgx-ui (элементы интерфейса), dgx-di (сенсорный ввод), dgx-ge
 (игровой движок) и dgx-lvgl (LVGL поверх DGX).
 
+Часть программы можно писать на Tcl. В DGX есть диалект Tcl 8.6: скрипты
+компилируются в байт-код при сборке прошивки, поэтому опечатка в имени
+команды останавливает сборку, и выполняются из flash рядом с кодом программы
+на C. Они рисуют командами `dgx`, управляют GPIO, вызывают команды, которые
+программа пишет на C, и встают на паузу, не останавливая задачу, в которой
+работают; консоль на последовательном порту выполняет Tcl, набранный прямо на
+чипе. Подробнее в разделе [Скрипты на Tcl](#скрипты-на-tcl).
+
 Помимо обычных примитивов рисования:
 
 - текст со сглаженными краями;
@@ -46,10 +54,7 @@ DGX — графический тулкит для микроконтролле�
 - панели MIPI-DSI на ESP32-P4 без разрывов, а картинка, нарисованная
   маленькой, показывается на большом дисплее увеличенной и сглаженной;
 - окно на компьютере, которое изображает дисплей и считает, сколько времени
-  заняла бы его шина;
-- скрипты на Tcl: подмножество Tcl 8.6, которое компилируется в байт-код при
-  сборке прошивки и выполняется прямо из flash, с командами программы на C,
-  классами и объектами и консолью на последовательном порту.
+  заняла бы его шина.
 
 Движущуюся картинку DGX рисует в памяти и отправляет целиком, поэтому ничего
 не мерцает. Рисование прямо на дисплей по SPI не ускорено отдельно, как в
@@ -1563,7 +1568,7 @@ linux: [docs/host-window-ru.md](https://github.com/jef-sure/esp32-component-dgx/
 
 ### Скрипты на Tcl
 
-В DGX есть интерпретатор подмножества Tcl 8.6, его включает
+В DGX есть интерпретатор диалекта Tcl 8.6, его включает
 `CONFIG_DGX_ENABLE_TCL=y`. Скрипт компилируется в байт-код при сборке
 прошивки: опечатка в имени команды или неверное число аргументов
 останавливает сборку с указанием файла и строки, а модуль выполняется прямо
@@ -1605,6 +1610,41 @@ void app_main(void)
         dgx_tcl_step_wait(&tcl, 1000, -1);
 }
 ```
+
+Скрипт рисует на экранах, которые ему даёт программа. Программа называет
+дисплей и шрифты вызовом `dgx_tcl_ref_add()` до запуска скрипта:
+
+```c
+#include "dgx_fonts.h"
+#include "dgx_tcl_draw.h"
+
+    static dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(8 * 1024);
+    dgx_tcl_draw_memory(&pixels);   /* пиксели экранов, которые создаёт скрипт */
+    dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen);
+    dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)&dgx_font_title);
+```
+
+Скрипт рисует командами `dgx`:
+
+```tcl
+dgx fill &screen 0x0a1430
+dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg 0x0a1430
+dgx circle &screen 122 90 20 0x48c060 -fill
+
+# шкала рисуется в своей памяти и уходит на дисплей целиком, чтобы её мягкие края смешались с фоном
+set gauge [dgx vscreen 56 56]
+proc gauge {value} {
+    global gauge
+    set to [expr {225 - 2.7 * $value}]
+    dgx fill $gauge 0x0a1430
+    dgx ring $gauge 28 28 21 25 0x303848 -from 225 -to -45 -round -soft
+    dgx ring $gauge 28 28 21 25 0x40c0ff -from 225 -to $to -round -soft
+    dgx copy $gauge &screen 256 8
+}
+gauge 60
+```
+
+Пример: [examples/tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw).
 
 Команды программы на C описываются в файле описаний, и сборка сверяет с ним
 каждый вызов в скриптах. В прошивке остаются только те команды, которые
@@ -1695,6 +1735,12 @@ SPI.
   выбранной платы; программа просит части по виду, а не по имени платы.
 - [jef-sure/dgx-lvgl](https://components.espressif.com/components/jef-sure/dgx-lvgl) ([исходники](https://github.com/jef-sure/esp32-component-dgx-lvgl)): LVGL на
   дисплеях DGX, см. [LVGL поверх DGX](#lvgl-поверх-dgx).
+- [jef-sure/board-setup](https://components.espressif.com/components/jef-sure/board-setup) ([исходники](https://github.com/jef-sure/esp32-component-board-setup)): Wi-Fi
+  с телефона, время из сети и страница настроек. Устройство без сети
+  показывает на дисплее QR-код, и приложение ESP BLE Provisioning передаёт ему
+  сеть по BLE; страница настроек собирается при сборке из HTML-формы
+  программы. Пример:
+  [examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo).
 
 ## Проекты на DGX
 

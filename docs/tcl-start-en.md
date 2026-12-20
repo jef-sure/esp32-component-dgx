@@ -7,7 +7,7 @@
 of your own, what its C part does, and a command of your own written in
 C.*
 
-DGX includes an interpreter for a subset of Tcl 8.6. It is not `tclsh`
+DGX includes an interpreter for a dialect of Tcl 8.6. It is not `tclsh`
 moved to a microcontroller, and four things work differently:
 
 - Scripts are compiled to bytecode when the firmware is built. The
