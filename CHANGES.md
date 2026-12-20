@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.12.22 - 2026-12-20
+
+A driver of the GC9B72, the controller of round 360x360 panels on SPI, and
+a JD9165 panel mounted upside down, as on the VIEWE UEP4S070, which
+examples/dsi_demo now runs on. The documents call the LCD of a module its
+panel, and the examples show no build number.
 
 Added:
 
