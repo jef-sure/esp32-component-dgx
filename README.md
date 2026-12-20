@@ -23,7 +23,9 @@ scripts are compiled to bytecode when the firmware is built, so a misspelt
 command stops the build, and run from flash beside the C code of the
 program. They draw with the commands `dgx`, drive GPIO, call commands the
 program writes in C, and pause without stopping the task that runs them; a
-console on the serial port runs Tcl typed on the chip. See
+console on the serial port runs Tcl typed on the chip. With dgx-ui a whole
+page of widgets is a Tcl script with Tk-style commands: `column`, `row`,
+`label`, `button`, `scale`, `checkbutton`. See
 [Scripts in Tcl](#scripts-in-tcl).
 
 Besides the usual drawing primitives:
@@ -1622,6 +1624,23 @@ gauge 60
 
 Example: [examples/tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw).
 
+dgx-ui builds pages of widgets on this Tcl with Tk-style commands. A row of a
+thermostat: a label, and a switch bound to the variable `heat`:
+
+```tcl
+set heat 1
+row -gap 4 -height 40 {
+    label .state -style text -text Heating -rest -stretch
+    label -text Heat -width 44 -stretch
+    checkbutton -variable heat -width 72 -height 40
+}
+```
+
+The script runs in the loop of dgx-ui, which draws the page and takes the
+touch; the C part of such a program is one call. See
+[Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/en/tk.md) and the example
+[tcl_hello](https://github.com/jef-sure/esp32-component-dgx-ui/tree/main/examples/tcl_hello) of dgx-ui.
+
 Commands of the program written in C come from a file of descriptions, and
 the build checks every call of a script against it. The firmware keeps only
 the commands its scripts call. With `CONFIG_DGX_TCL_COMPILER=y` the chip
@@ -1695,6 +1714,9 @@ program around a display needs:
   toolkit: buttons, sliders, lists, fields, pictures, popups and pages in rows
   and columns, worked by a finger, keys or a knob; values that come as
   messages from other tasks, animation only while a widget asks for time.
+  A page can be written in Tcl with Tk-style commands, compiled when the firmware
+  is built like any script of DGX:
+  [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/en/tk.md).
 - [jef-sure/dgx-di](https://components.espressif.com/components/jef-sure/dgx-di) ([source](https://github.com/jef-sure/esp32-component-dgx-di)): touch input. The
   fingers of a touch panel become fingers of the display, turned with the
   screen; a calibration measured on the board, gestures in millimetres,

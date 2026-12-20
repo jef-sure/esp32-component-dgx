@@ -21,5 +21,10 @@ Tcl 8.6 в диалекте нет: пространств имён, регул�
   лёгкие контексты, команды и классы на C, инструменты на компьютере.
 
 Примеры: [tcl_host](../examples/tcl_host) — на компьютере;
-[tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw) и
+[tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw),
+[tcl_chart](../examples/tcl_chart) и
 [tcl_console](../examples/tcl_console) — на CYD.
+
+dgx-ui пишет страницы виджетов на этом Tcl командами в стиле Tk, `column`, `row`,
+`label`, `button`, `scale`, `checkbutton` и другими:
+[Страницы на Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/ru/tk.md).
