@@ -7,7 +7,7 @@
 разбор её части на C и своя команда на C.*
 
 В DGX есть интерпретатор подмножества Tcl 8.6. Это не `tclsh`,
-перенесённый на микроконтроллер, и три вещи в нём устроены иначе:
+перенесённый на микроконтроллер, и четыре вещи в нём устроены иначе:
 
 - Скрипты компилируются в байт-код при сборке прошивки. Готовый модуль
   вкладывается в прошивку и выполняется прямо из flash, а в ОЗУ лежат
@@ -21,10 +21,16 @@
 - Что доступно скриптам, решает программа: встроенные команды, наборы
   команд DGX (`gpio` для выводов, `dgx` для рисования) и команды на C,
   которые добавляет сама программа.
+- Числа 32-битные, как их считает чип. Целое число лежит в пределах от
+  -2147483648 до 2147483647, а результат, который не помещается, — это
+  ошибка `integer overflow`. Число с плавающей точкой — это `float` из C,
+  около 7 значащих цифр: `expr {100.0 / 3}` даёт 33.333332, а `tclsh` —
+  33.333333333333336.
 
-Скрипт, который в DGX выполняется без ошибки, даёт в `tclsh` 8.6 тот же
-результат; исключения перечислены в
-[полном руководстве](tcl-reference-ru.md).
+В остальном скрипт, который в DGX выполняется без ошибки, даёт в `tclsh`
+8.6 тот же результат. Остальные отличия перечислены в
+[полном руководстве](tcl-reference-ru.md); например, ноль в начале не
+делает число восьмеричным.
 
 - [Tcl на компьютере](#tcl-на-компьютере)
 - [Консоль на плате](#консоль-на-плате)
@@ -329,8 +335,6 @@ main/hello.tcl:9: unknown or ambiguous subcommand "sett": must be get, mode, on,
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
-#define BUILD 1340
-
 void app_main(void)
 {
     static dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(16 * 1024); /* at most 16 KB of the common heap */
@@ -338,7 +342,7 @@ void app_main(void)
     static dgx_tcl_t        tcl;
     static dgx_tcl_unit_t   hello;
 
-    ESP_LOGI("tcl_hello", "build %d, %u bytes of heap free", BUILD, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    ESP_LOGI("tcl_hello", "%u bytes of heap free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
     /* the interrupts of the pins, which gpio wait and gpio on turn on: the service is the program's choice for the whole chip */
     ESP_ERROR_CHECK(gpio_install_isr_service(0));
     /* where the interrupts put the events of the pins for the scripts */

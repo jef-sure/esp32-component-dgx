@@ -13,12 +13,6 @@ the [Tcl reference](tcl-reference-en.md); a first firmware is in
 - [The interpreter](#the-interpreter)
 - [Modules](#modules)
 - [Running scripts](#running-scripts)
-- [Linked variables](#linked-variables)
-- [Light contexts](#light-contexts)
-- [Procedures called from C](#procedures-called-from-c)
-- [Classes and objects from C](#classes-and-objects-from-c)
-- [The compiler on the chip](#the-compiler-on-the-chip)
-- [Tools on the computer](#tools-on-the-computer)
 - [Commands in C](#commands-in-c)
 - [Values in C](#values-in-c)
 - [Pauses and bodies](#pauses-and-bodies)
@@ -27,7 +21,13 @@ the [Tcl reference](tcl-reference-en.md); a first firmware is in
 - [Structures in C](#structures-in-c)
 - [References to objects](#references-to-objects)
 - [Instances](#instances)
+- [Linked variables](#linked-variables)
+- [Light contexts](#light-contexts)
+- [Procedures called from C](#procedures-called-from-c)
+- [Classes and objects from C](#classes-and-objects-from-c)
 - [Classes in C](#classes-in-c)
+- [The compiler on the chip](#the-compiler-on-the-chip)
+- [Tools on the computer](#tools-on-the-computer)
 - [Library functions](#library-functions)
 - [The gpio and dgx sets](#the-gpio-and-dgx-sets)
 - [An extension](#an-extension)
@@ -1149,1359 +1149,6 @@ const dgx_tcl_config_t config = {.memory = &memory, .queue = &events, .ring = &m
 On the computer `host/tcl/dgx_tcl_host_ring.h` gives a ring with a
 pthreads lock; see [Tools on the computer](#tools-on-the-computer). A
 program may give ring functions of its own.
-
-## Linked variables
-
-A global variable of the scripts may live in a variable of the program:
-
-```c
-dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory);
-dgx_tcl_status_t dgx_tcl_link_float(dgx_tcl_t *tcl, const char *name, float *memory);
-dgx_tcl_status_t dgx_tcl_link_bool(dgx_tcl_t *tcl, const char *name, bool *memory);
-dgx_tcl_status_t dgx_tcl_link_str(dgx_tcl_t *tcl, const char *name, char *memory, size_t size);
-```
-
-```c
-static int32_t volume;
-static char    name[16];
-dgx_tcl_link_int(&tcl, "volume", &volume);
-dgx_tcl_link_str(&tcl, "name", name, sizeof name);
-```
-
-A script reads and writes the memory of the program, with no copy:
-`incr volume` changes the `int32_t`, and what the program writes there is
-what `$volume` reads next. `dgx_tcl_link_float()` links a `float` and
-`dgx_tcl_link_bool()` a `bool`. A `char` array of `size` bytes, 1 to
-65535, holds up to `size - 1` bytes of text and a NUL; the text itself may
-not contain a NUL.
-
-A value that does not fit is an error, and the memory stays as it was:
-
-```
-can't set "volume": expected integer but got "loud"
-can't set "name": a text of 16 bytes does not fit string 16, which holds at most 15
-```
-
-- A linked variable cannot be unset: `can't unset "volume": the variable
-  lives in the memory of the program`. It stays linked as long as the
-  interpreter lives, so its memory must live as long, and it is read and
-  written in the task of the interpreter.
-- The program links a name before the scripts give it a value. A name
-  that is a global variable with a value already, linked or not, is
-  refused: the call returns `DGX_TCL_ERROR`, and the error function is
-  told `can't link "later": the variable exists already`.
-- A structure of the program is linked the same way, field by field, and
-  a function may decide on each write before it happens; see
-  [Structures in C](#structures-in-c).
-- A global variable of the script itself can be watched from C; see
-  [Watching a variable](#watching-a-variable).
-
-## Light contexts
-
-A program that keeps many things each running its own steps, such as the
-actors of a game, sprites or state machines, would pay for a context of
-its own for each: its stack of 32 to 64 cells and its record, 500 to 800
-bytes on a chip. A light context costs the program only its record, in
-the program's own memory: 12 bytes, plus 5 bytes for each local variable
-of the procedure it runs, rounded up to 4. An actor whose procedures have
-up to four local variables takes 32 bytes.
-
-A light context runs a procedure without parameters until a command
-written in C pauses it, and goes on from there when the program resumes
-it. The program keeps the time, the order of the steps and everything
-else. While a light context runs, it takes a working stack of the
-interpreter, which stays for the next one: one for each level of light
-contexts run one inside another, `light_cells` cells of the
-configuration, 64 by default, 512 bytes on a chip. A working stack is made
-the first time something runs at its level and kept until
-`dgx_tcl_deinit()`. Between runs a light context holds nothing in the
-interpreter.
-
-### An actor
-
-A robot that hops. The command `frame {image int} {ms int}` of its set
-pauses it for the time of a step, and `dy {d int}` moves it down:
-
-```tcl
-proc bot_hop {} {
-    foreach d {-6 -5 -4 -3 -2 -1 1 2 3 4 5 6} {frame 7 35; dy $d}
-}
-```
-
-The owner in C:
-
-```c
-typedef struct
-{
-    uint32_t due; /* when its next step begins, ms */
-    int32_t  image, y;
-    DGX_TCL_LIGHT_OF(4) steps; /* the record and 4 cells */
-} actor_t;
-
-dgx_tcl_status_t act_frame(dgx_tcl_call_t *call, int32_t image, int32_t ms)
-{
-    actor_t *a = call->owner;
-    a->image   = image;
-    return dgx_tcl_light_pause(call, ms); /* the time of this step */
-}
-
-dgx_tcl_status_t act_dy(dgx_tcl_call_t *call, int32_t d)
-{
-    actor_t *a = call->owner;
-    a->y += d;
-    return DGX_TCL_OK;
-}
-
-void actor_start(actor_t *a, uint32_t now)
-{
-    dgx_tcl_light_init(&a->steps.light, 4);
-    dgx_tcl_light_enter_proc(&tcl, &a->steps.light, dgx_tcl_proc_find(&tcl, &unit, "bot_hop", 7));
-    a->due = now;
-}
-
-void actor_advance(actor_t *a, uint32_t now)
-{
-    int32_t ms;
-    /* an actor whose procedure has ended, or that an error ended, runs no more */
-    while (dgx_tcl_light_proc(&a->steps.light).id && (int32_t)(now - a->due) >= 0 &&
-           dgx_tcl_light_resume(&tcl, &a->steps.light, a, 256, &ms) == DGX_TCL_LIGHT_PAUSED)
-        a->due += (uint32_t)ms;
-}
-```
-
-The actor pauses twelve times, once in each turn of its loop, and ends
-with `y` back where it began.
-
-### The record
-
-```c
-#define DGX_TCL_LIGHT_OF(cells)   /* a union type: member light, the record, and its cells */
-#define DGX_TCL_LIGHT_SIZE(cells) /* its bytes, a constant expression */
-size_t dgx_tcl_light_size(uint32_t cells);
-dgx_tcl_status_t dgx_tcl_light_init(dgx_tcl_light_t *light, uint32_t cells);
-```
-
-The record is a `dgx_tcl_light_t` followed by its cells: which procedure
-runs, where it goes on, and a cell for each local variable. Its members
-are the interpreter's own. `DGX_TCL_LIGHT_OF(cells)` declares the storage
-of a record with its cells; `dgx_tcl_light_size(cells)` gives the size for
-a number known only when the program runs. A light context has at most
-`DGX_TCL_LIGHT_CELLS_MAX`, 255, cells, as many as a procedure may have
-local variables.
-
-`dgx_tcl_light_init()` makes a light context of `cells` cells in the
-storage the program gives. It starts ended, and runs once a procedure is
-entered. It takes nothing from the interpreter. It returns `DGX_TCL_ERROR`,
-writing nothing, for more than 255 cells or a record at an address not
-divisible by 4, where an ESP32 cannot read the cells.
-
-### Entering a procedure
-
-```c
-dgx_tcl_status_t dgx_tcl_light_enter_proc(dgx_tcl_t *tcl, dgx_tcl_light_t *light, dgx_tcl_proc_t proc);
-dgx_tcl_proc_t dgx_tcl_light_proc(const dgx_tcl_light_t *light);
-```
-
-`dgx_tcl_light_enter_proc()` puts the light context at the start of a
-procedure, its variables without values, to run at the next
-`dgx_tcl_light_resume()`. An ended light context runs again only from
-here, or from `dgx_tcl_light_enter()` for a method of a class; see
-[Classes and objects from C](#classes-and-objects-from-c). It returns
-`DGX_TCL_ERROR`, with the error function told why:
-
-- called from the functions that run inside the interpreter, or for the
-  light context that runs, the record at that address: the record is left
-  as it was;
-- for no procedure or a procedure of no module loaded, `no such
-  procedure`; for a method, which is entered only with its class; for a
-  procedure with more local variables than the light context has cells;
-  for one whose stack the working stack does not hold; and for one whose
-  parameters need words. The light context is then ended.
-
-```
-dgx_tcl_light_enter_proc() refused: procedure "big" has 5 local variables, more than the 4 cells of the light context
-```
-
-`dgx_tcl_light_proc()` gives the procedure the light context runs: the one
-it paused in, or the one it entered and has not started; none, an `id` of
-0, once it has ended. While it runs, it gives the procedure of its last
-pause. A game that saves its actors may keep it with each; the record
-holds it too.
-
-### Resuming: dgx_tcl_light_resume
-
-```c
-dgx_tcl_light_status_t dgx_tcl_light_resume(dgx_tcl_t *tcl, dgx_tcl_light_t *light, void *owner, uint32_t steps, int32_t *value);
-```
-
-Runs the light context from where it paused, or from the start of its
-procedure, until a command pauses it, its procedure ends, an error ends
-it, or `steps` steps have run, steps as `dgx_tcl_step()` counts them. Its
-commands find `owner` in `call->owner`. It reports how it ended:
-
-| Result | What happened | `*value` |
-| --- | --- | --- |
-| `DGX_TCL_LIGHT_PAUSED` | a command paused it | what the command gave `dgx_tcl_light_pause()` |
-| `DGX_TCL_LIGHT_ENDED` | its procedure ended | the result when it is an integer, else 0 |
-| `DGX_TCL_LIGHT_FAILED` | an error ended it, or the call was refused | 0 |
-| `DGX_TCL_LIGHT_SPENT` | the steps ran out before it paused, which ended it | 0 |
-
-An error and the steps running out are told to the error function, as an
-error of any script is: the message, the file and the line, and the chain
-of calls, which ends with the procedure the light context ran:
-
-```
-procedure "big" has 5 local variables, more than the 4 cells of the light context
-    (procedure "to_big" line 1)
-    invoked from within
-"to_big"
-```
-
-The call is refused, `DGX_TCL_LIGHT_FAILED` with the light context left
-as it was, from the functions that run inside the interpreter, for the
-light context that runs, for one that has ended, and past `light_depth`
-of the configuration. A record found spoiled, or whose procedure the
-working stack does not hold, is refused and ended.
-
-```c
-dgx_tcl_status_t dgx_tcl_light_pause(dgx_tcl_call_t *call, int32_t value);
-```
-
-Pauses the light context that runs the command and gives `value` to its
-owner, which `dgx_tcl_light_resume()` returns with:
-`return dgx_tcl_light_pause(call, ms)`. The command is not called again:
-when the light context goes on, the result of the command is the empty
-string. Where no light context may pause (see
-[Where a light context pauses](#where-a-light-context-pauses)), the
-command ends instead with the Tcl error that says why. It returns
-`DGX_TCL_OK`, for the command to return.
-
-The function of any command, of a light context or of another script, may
-resume another light context, up to `light_depth` of them one inside
-another, 4 by default: an actor whose step hits another runs the steps of
-the other at once. So may the function of a command cancelled because the
-steps ran out. A light context that runs, the record at the address it
-runs from, cannot be resumed again from inside.
-
-### Finding procedures
-
-```c
-dgx_tcl_proc_t dgx_tcl_proc_find(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, const char *name, size_t len);
-dgx_tcl_proc_t dgx_tcl_proc_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number);
-```
-
-A `dgx_tcl_proc_t` names a procedure by the number of its module and its
-number in the module; an `id` of 0 is none.
-
-- `dgx_tcl_proc_find()` gives the procedure of a name as its module
-  defines it, whether the script of the module has run or not. It gives
-  none when the module has no procedure of that name, and for a method,
-  which no name defines. In a [release build](#debug-and-release) it finds
-  only a procedure that keeps its name.
-- `dgx_tcl_proc_at()` gives procedure `number` of a module, in the order
-  of its table; none past its end.
-
-`dgx_tclc -p procs.txt` writes a line for each procedure of the module it
-compiles: a Tcl list of its name, its number and the number of its local
-variables, those of its `foreach` loops included, which is the number of
-cells a light context needs to run it. A tool that packs the modules of a
-game can give the program the numbers and size the records. For a module
-of `bot_hop` above and the two procedures of
-[Procedures called from C](#procedures-called-from-c):
-
-```
-bot_hop 0 3
-gate_pick 1 2
-bot_hop_x 2 1
-```
-
-`bot_hop` has three local variables: `d`, and the list and the count that
-its `foreach` keeps. The lines of classes follow those of procedures; see
-[Classes and objects from C](#classes-and-objects-from-c).
-
-The modules are numbered from 0 in the order they are loaded: by
-`dgx_tcl_load()`, by `dgx_tcl_compile()`, and by a text of `eval` or a
-console line that defines a `struct`. Such a text stays as long as the
-interpreter and takes the next number when it is compiled. Any other text
-of `eval` or console line may go, and its procedures have no numbers. The
-same program that loads the same modules, and runs such texts with structs
-in the same order, finds the same procedures under the same numbers.
-
-The procedure a light context enters runs whether the script of its module
-has run or not. The procedures it calls, `tailcall`s or jumps to by name
-are found as any call finds them, among the procedures defined. So the
-program runs the script of the module once, with `dgx_tcl_start()` and
-`dgx_tcl_step()`, before its light contexts call them.
-
-### Saving and copying records
-
-The record holds numbers only, and the interpreter keeps no list of light
-contexts and no pointer to one.
-
-- The program may copy a paused record as it is, with `memcpy()`, and go
-  on with the copy, or drop it with no call at all.
-- While a light context runs, the record stays where it is and the
-  program does not write it. A copy taken then, by the function of one of
-  its commands, is the light context at its last pause, which may go on
-  apart: a game saves its actors this way in the middle of a step.
-- `dgx_tcl_light_resume()` refuses a record it finds spoiled,
-  `dgx_tcl_light_resume() refused: the light context is spoiled`, and ends
-  it. Its checks are cheap ones, made at every run: a cell of a string or
-  a list that names none of the module, a place to go on at that follows
-  no call of a command, a record at the start whose place is not the
-  start, more local variables than cells.
-- A record the program reads back from a file or flash may pass those
-  checks and still break the interpreter: one of another build of the
-  modules, or one spoiled there. The program gives such a record to
-  `dgx_tcl_light_check()` once, before it runs it.
-
-```c
-dgx_tcl_status_t dgx_tcl_light_check(dgx_tcl_t *tcl, const dgx_tcl_light_t *light, uint32_t cells);
-```
-
-Checks whether a record could have been left by a light context of the
-modules loaded, so that it runs without breaking the interpreter. `cells`
-is the number of cells of the storage the program read it into. The
-record passes when its procedure is in a module loaded, it has those
-cells, there is a cell for each local variable of the procedure, each
-holding what a pause writes, and it is ended, at the start of its
-procedure, or at a place a pause leaves: right after the call of a
-command, with nothing on the stack of the procedure under its words.
-
-The place is found by the same walk of the code that the check of a
-module makes when it loads, over the code of that procedure only. It takes
-four bytes of memory for each byte of that code for a while, so the check
-is made once, not at every run. A record of another build of the modules
-may pass and then go on at some place of this build, so a game that keeps
-saves across firmware updates keeps a build number of its own with them.
-
-It returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` for a record that fails, and
-out of memory, with the error function told why:
-
-```
-dgx_tcl_light_check() refused the record: it goes on at a place no pause leaves
-```
-
-### Where a light context pauses
-
-A command pauses a light context with
-`return dgx_tcl_light_pause(call, value)` only as a command of the
-procedure the light context runs, where the stack of that procedure holds
-nothing under the words of the command:
-
-- between its commands, and between the commands of the bodies of `if`,
-  `while`, `for`, `foreach`, `switch` and `catch` and of the body of `try`,
-  which run in place;
-- in the first word of another command: `set x [frame 7 35]` or
-  `if {[frame 7 35] eq {}}`.
-
-Not:
-
-- in a procedure that procedure called, except one it called by
-  `tailcall`;
-- in a body another command runs, including the script of `uplevel`;
-- after other words of a command, as in `list a [frame 7 35]`;
-- in the handlers and the `finally` of `try`, which keep the outcome of
-  its body;
-- in the body of `lmap`, which keeps the list it builds.
-
-When the light context goes on, the result of the pausing command is the
-empty string, which the command whose word it was receives:
-`dy [frame 7 35]` is then the error `expected integer but got ""`.
-
-At a pause each local variable of the procedure goes to a cell. A cell
-holds an integer, a float, the empty string, no value, or a string or a
-list of the module of the procedure: a word or an element of a list
-written in it.
-
-- A value made while the script runs, a list of `[list $a $b]` or the text
-  of `[string repeat a 3]`, is not one of these, nor is a variable that
-  stands for another, by `global` or `upvar`. The pause is then an error
-  that names the variable. Such values belong in global variables,
-  `$::name`, or in the owner, which its commands read and write, and in
-  the variables of its class; see
-  [Classes and objects from C](#classes-and-objects-from-c).
-- A list read from a variable is made when it is read, by `foreach x $l`
-  or `lindex $l 1`, even when the variable holds a word written in the
-  script, and the variable holds that list from then on. Write the list in
-  the command instead: `foreach x {p q r}`.
-- `foreach` in a procedure keeps its lists and the count of its turns in
-  local variables of its own, which have no names and take cells too. A
-  loop over a list written in the script may pause in its body, as
-  `bot_hop` does twelve times.
-- So may `dict for` over a dictionary written in the script with no key
-  twice, which is the list of its keys and values; over a dictionary from
-  a variable it cannot.
-- The locals of a loop that an error left, which a `catch` after it took,
-  keep nothing a pause needs.
-- `for`, `while`, `if` and `switch` keep nothing while their bodies run,
-  except a `switch` that Tcl would run uncompiled: one with options that do
-  not end with `--`, with its patterns and bodies as separate words, or
-  with a pattern from a substitution. It keeps the pattern that matched,
-  for the line an error in its arm adds to the chain of calls, and cannot
-  pause in its arms.
-
-Other rules:
-
-- `tailcall` ends the procedure and runs another in its place, and the
-  record names that one from then on. An actor that goes round its
-  procedures for ever, `proc runcyc1 {} {...; frame 1 10; tailcall
-  runcyc2}`, never grows the stack.
-- A procedure with more local variables than the record has cells, or
-  with a stack the working stack does not hold, is an error at the call
-  that would run it, `tailcall` or a jump.
-- A light context does not wait, since its owner runs it: `after ms` in
-  it, and a command that asks to be called again later, are errors. A
-  command may run a body in it.
-- An exception that leaves the procedure, `return -code break` or an
-  error of a command `tailcall` ran in its place, is an error at the line
-  where the text of the procedure begins, since nothing called it.
-
-### Jumps
-
-A command written in C can make the transitions of a game. A word of the
-kind `proc` in its description, `command goto {target proc}`, takes the
-name of a procedure, which the compiler checks. A name that is no
-procedure of the module or of its libraries stops the build:
-
-```
-game.tcl:3: "stnad" isn't a procedure
-```
-
-The command receives the procedure as a `dgx_tcl_proc_t`: the one a call
-of the name finds when the command runs, as `tailcall` would find it. A
-name written in the script is found through the link of the name, with no
-search after the first time; one from a substitution is searched for. A
-procedure defined again is the one found.
-
-```c
-dgx_tcl_status_t dgx_tcl_jump(dgx_tcl_call_t *call, dgx_tcl_proc_t proc);
-```
-
-`return dgx_tcl_jump(call, proc)` ends the procedure that called the
-command and runs `proc` in its place from its start, as `tailcall proc`
-would. The procedure is called with no words, and its result becomes that
-of the one that ended; at the bottom of a light context the record names
-it from then on. So a game sees every transition of an actor, and may send
-it elsewhere; `pending` here is a `dgx_tcl_proc_t` member of the owner,
-which the game sets:
-
-```c
-dgx_tcl_status_t act_goto(dgx_tcl_call_t *call, dgx_tcl_proc_t target)
-{
-    actor_t *a = call->owner;
-    if (a->pending.id) target = a->pending; /* a transition the game sent */
-    return dgx_tcl_jump(call, target);
-}
-```
-
-- In any script a jump is what `tailcall` is. Inside a `catch`, a `try` or
-  a body another command runs, and on a later entry of the command, it
-  waits for the procedure to end.
-- At the global level, where no procedure runs, for no procedure, for a
-  procedure that needs words, and at the bottom of a light context for one
-  with more local variables than its cells or a stack the working stack
-  does not hold, the command ends instead with the Tcl error that says
-  why.
-- A jump from a command the procedure itself called, outside a `catch` or
-  a `try`, costs little more than the command and a `tailcall`. One from a
-  body, or from a later entry of its command, takes a longer way to the
-  same result.
-
-It returns `DGX_TCL_OK`, for the command to return. A word of the kind
-`method` does the same for the methods of a class; see
-[Classes and objects from C](#classes-and-objects-from-c).
-
-### Errors of light contexts
-
-| Error | Where |
-| --- | --- |
-| `cannot pause: no light context runs the command` | a pause in a script that is not a light context |
-| `cannot pause in a procedure another one called: ...` | in a procedure that the procedure of the light context called |
-| `cannot pause inside a body a command runs: ...` | in a body, or in the script of `uplevel` |
-| `cannot pause after other words of a command, which wait on the stack: ...` | in a word of another command after its other words |
-| `cannot pause in try after its body, ...` | in a handler or the `finally` of `try` |
-| `cannot pause in the body of lmap, ...` | in the body of `lmap` |
-| `cannot pause: variable "s" holds a value made while the script runs, which no cell keeps` | a local variable no cell keeps |
-| `cannot pause: variable "g" stands for another variable, which no cell keeps` | a local variable of `global` or `upvar` |
-| `cannot pause: variable "v" was made while the script runs, which no cell keeps` | a local variable made by a name built at run time, `set $n 1` |
-| `cannot pause: variable "l" holds a list made while the script runs, ...` | a list read from a variable |
-| `cannot pause: a loop foreach goes over a list made while the script runs, ...` | `foreach` over a list from a variable or a command |
-| `cannot pause: dict for goes over the keys and values of a dictionary, made while the script runs, ...` | `dict for` over a dictionary from a variable |
-| `cannot pause: a tailcall waits for the procedure to end, which no cell keeps` | a pause after a jump or `tailcall` that waits, as one inside `catch` |
-| `cannot pause: a method of an object runs at the bottom of the light context, whose cells keep no object` | a pause in a method or constructor of an object a script makes, which `tailcall` called in place of the procedure of the light context |
-| `procedure "big" has 7 local variables, more than the 6 cells of the light context` | a `tailcall` or a jump to a procedure too large |
-| `procedure "wide" needs 67 cells of the working stack, more than the 64 light contexts have` | a `tailcall` or a jump to a procedure whose stack is too large |
-| `a light context cannot wait: its owner runs it` | `after ms`, or a command that asks to be called later |
-| `the light context ran out of its 256 steps before it paused` | the steps ran out |
-| `"stnad" isn't a procedure` | a word of the kind `proc` that names no procedure, at build time |
-
-## Procedures called from C
-
-Some code a program calls must end before the call returns: the rules of
-an actor's keys, run once a turn, the mind of a guard, a movement by a
-formula, the condition of a dialog, the expression that picks the part of
-a tile to draw. Written as a procedure, it is called from C with numbers
-for its words, and gives a number back:
-
-```tcl
-proc gate_pick {mod variant} {expr {$mod / 4}}
-proc bot_hop_x {t} {expr {40*$t}}
-```
-
-```c
-dgx_tcl_proc_t   pick = dgx_tcl_proc_find(&tcl, &unit, "gate_pick", 9);
-dgx_tcl_number_t words[2] = {dgx_tcl_number_int(33), dgx_tcl_number_int(1)}, part;
-if (dgx_tcl_proc_call(&tcl, pick, NULL, words, 2, 1000, &part) == DGX_TCL_CALLED_NUMBER)
-    draw_part(part.i); /* 8 */
-```
-
-A release build keeps the name `gate_pick`, for the program to find the
-procedure by it, when `KEEP gate_pick` names it; `dgx_tcl_proc_at()` finds
-it by its number in any build.
-
-### Numbers
-
-```c
-typedef struct
-{
-    bool is_float; /* which of the two it is */
-    union
-    {
-        int32_t i;
-        float   f;
-    };
-} dgx_tcl_number_t;
-
-static inline dgx_tcl_number_t dgx_tcl_number_int(int32_t i);
-static inline dgx_tcl_number_t dgx_tcl_number_float(float f);
-```
-
-A number given to a procedure called from C or taken from it, or a field
-of an owner, is an integer or a float.
-
-### dgx_tcl_proc_call
-
-```c
-dgx_tcl_called_t dgx_tcl_proc_call(dgx_tcl_t *tcl, dgx_tcl_proc_t proc, void *owner, const dgx_tcl_number_t *words, uint32_t n, uint32_t steps,
-                                   dgx_tcl_number_t *result);
-```
-
-Calls a procedure with `n` numbers for its words and runs it to its end,
-or until `steps` steps have run.
-
-- `owner` is what its commands find in `call->owner`; `NULL` for none.
-- `words` is `NULL` when there are none.
-- `result` receives the number the procedure ended with, 0 when it ended
-  otherwise; `NULL` when the result is not wanted.
-
-| Result | What happened | `*result` |
-| --- | --- | --- |
-| `DGX_TCL_CALLED_NUMBER` | it ended with a number | the integer or the float, `is_float` telling which |
-| `DGX_TCL_CALLED_DONE` | it ended with a value that is not a number: the empty string, a text, a list of more than one element | 0 |
-| `DGX_TCL_CALLED_FAILED` | an error ended it, or the call was refused | 0 |
-| `DGX_TCL_CALLED_SPENT` | the steps ran out before it ended, which ended it | 0 |
-
-A call whose words and result are numbers takes no memory from the heap;
-the procedure itself may take some, for a list it builds. The call runs on
-the working stack of a level of light contexts, as a light context does,
-and holds nothing in the interpreter once it returns. With
-`bot_hop_x` above and the float word 0.5, the result is the float 20.
-
-### Rules
-
-- The call runs the procedure the `dgx_tcl_proc_t` names, the one of its
-  module, even when another of its name has been defined since, as
-  `dgx_tcl_light_enter_proc()` does. The procedures it calls by name are
-  found as any call finds them.
-- The words go to its parameters, an integer or a float each, as a call
-  with as many words gives them: a parameter left out takes its default
-  value, and `args` the words past the others, as a list, which is memory
-  of the heap. Too many or too few words are the error `wrong # args`.
-- The commands it runs, and those of the procedures it calls, find `owner`
-  in `call->owner`. After the call `call->owner` is again the owner of the
-  code that made the call.
-- It runs to its end: `dgx_tcl_light_pause()`, `after ms` and a command
-  that asks to be called again later are errors in it. `tailcall` and
-  `dgx_tcl_jump()` run another procedure in its place, whose result is
-  that of the call. A command may run a body in it.
-- The result is a number when the value the procedure ended with is an
-  integer or a float, a text that reads as one, as `return 1` gives, or a
-  list of one such element, `list 6`, as Tcl reads a number. The value is
-  released either way, and so are those of an error a `catch` in it took:
-  the call holds nothing once it returns.
-- A procedure that ended with its last step, a `tailcall` of a command,
-  has ended: the end of the call, which takes its result, is not a step.
-  Nor is the end of a light context.
-- An error that nothing catches, and the steps running out, are told to
-  the error function with the chain of calls, as for a light context. An
-  exception that leaves the procedure, `return -code break`, and
-  `wrong # args` of the call itself, are at the line where the text of the
-  procedure begins:
-
-  ```
-  wrong # args: should be "gate_pick mod variant"
-  ```
-
-- The function of any command, of a light context, of a procedure called
-  from C or of another script may make a call, and the function of a
-  command of the call may call or resume another: actors that sense each
-  other, a key that starts an actor's move at once. Light contexts and
-  calls share the levels, up to `light_depth` of the configuration of them
-  one inside another, 4 by default.
-- The call is refused from the functions that run inside the interpreter
-  (see [Tasks](#tasks)).
-
-`dgx_tcl_method_call()` calls a method of a class the same way; see
-[Classes and objects from C](#classes-and-objects-from-c).
-
-### Errors of procedures called from C
-
-Besides the errors of the procedure itself:
-
-| Error | Where |
-| --- | --- |
-| `cannot pause: a procedure called from C runs to its end` | a pause in it |
-| `a procedure called from C cannot wait: it runs to its end` | `after ms`, or a command that asks to be called later |
-| `the procedure called from C ran out of its 1000 steps before it ended` | the steps ran out |
-| `dgx_tcl_proc_call() refused: no such procedure` | no procedure, or a procedure of a module that is not loaded |
-| `dgx_tcl_proc_call() refused: a float word is no number` | a word that is NaN |
-| `dgx_tcl_proc_call() refused: too many light contexts and calls from C run one inside another` | past `light_depth` |
-
-A call is refused too, `DGX_TCL_CALLED_FAILED`, when there is no memory
-for the working stack of its level.
-
-## Classes and objects from C
-
-A module may define classes as TclOO 8.6 does, with `oo::class create`
-and `oo::define` at the top level of its files. What a class may contain
-and the rules the scripts follow are in
-[Classes and objects](tcl-reference-en.md#classes-and-objects). The
-objects of a class are of one of two kinds, the same for a class, its base
-class and every class below them:
-
-- A class whose objects a script makes, by `new` or `create` written as it
-  is anywhere in the module, is a class of objects. Each object keeps its
-  variables, any Tcl values, and is a command by its name.
-- Any other class is a class of owners. Its objects are structures the
-  program gives: the owners of light contexts and of calls from C. Its
-  variables are `int32_t` members of the owner, and it may read fields of
-  the owner.
-
-### Classes of owners
-
-The actors of a game share most of their steps: a guard runs, falls and
-climbs as the kid does, and only fights differently. A class gives the
-steps, its methods, and the state they read and write, its variables. A
-class below another takes its methods and defines again those it does
-differently.
-
-```tcl
-const STEP 83
-
-oo::class create kid {
-    variable mod hp x y vy
-    constructor {} {set hp 3}
-    method run {} {frame 1 $STEP; tailcall my rest}
-    method rest {} {frame 0 $STEP; tailcall my run}
-    method spike_tick {} {
-        frame 0 $STEP
-        if {$mod == 255} {tailcall my spike_tick}
-        incr mod
-        if {$mod != 9} {tailcall my spike_tick}
-        set mod 0
-        tailcall my spike_tick
-    }
-    method fall {} {expr {$y + $vy}}
-}
-
-oo::class create guard {
-    superclass kid
-    variable hp shield
-    constructor {} {set hp 5; set shield 2}
-    method rest {} {incr shield; frame 5 $STEP; tailcall my run}
-}
-```
-
-A guard that runs `run` of the kid goes on in its own `rest`: `my` calls
-the method of the class of the object.
-
-The description file of the set names the owner, the member that holds
-the variables and how many it holds, and the fields the methods read:
-
-```tcl
-prefix act_
-include actor.h
-owner actor_t params 8 set
-field x y vx vy now image
-command frame {image int} {ms int}
-```
-
-`dgx_tclc -H` makes the enum of the fields, `ACT_FIELD_X`, `ACT_FIELD_Y`
-and the others, in the order of the `field` lines; declares
-`act_field_get()` and `act_param_set()`, which the program writes; and
-puts the owner in the set, `act_commands`. The program:
-
-```c
-typedef struct
-{
-    int32_t params[8]; /* the variables of its class */
-    float   x, y;
-    int32_t vx, vy, now, image;
-    DGX_TCL_LIGHT_OF(4) steps;
-} actor_t;
-
-dgx_tcl_number_t act_field_get(void *owner, uint32_t field)
-{
-    const actor_t *a = owner;
-    switch (field) {
-    case ACT_FIELD_X: return dgx_tcl_number_float(a->x);
-    case ACT_FIELD_Y: return dgx_tcl_number_float(a->y);
-    case ACT_FIELD_VY: return dgx_tcl_number_int(a->vy);
-    /* ... */
-    }
-    return dgx_tcl_number_int(0);
-}
-
-dgx_tcl_status_t act_param_set(void *owner, uint32_t param, int32_t value)
-{
-    actor_t *a       = owner;
-    a->params[param] = value;
-    if (!rehearsing) actor_changed(a, param); /* the program's own */
-    return DGX_TCL_OK;
-}
-
-void guard_start(actor_t *a)
-{
-    dgx_tcl_ooclass_t guard = dgx_tcl_class_find(&tcl, &unit, "guard", 5);
-    dgx_tcl_light_init(&a->steps.light, 4);
-    /* run of guard is procedure 0 of the module, as dgx_tclc -p tells */
-    dgx_tcl_light_enter(&tcl, &a->steps.light, guard, dgx_tcl_proc_at(&tcl, &unit, 0));
-}
-```
-
-The variables and the fields:
-
-- A variable named by a `field` line is read only: the integer or the
-  float that `act_field_get()` returns for its number.
-- Any other variable is an `int32_t` of the `params` array, its parameter,
-  numbered from 0. A class below has the variables of its base class under
-  the same numbers, a name it declares again is the same variable, and its
-  new names come after them: `hp` of the guard is `params[1]`, as for the
-  kid, and `shield` is `params[2]`, after the `mod` and `hp` of the kid.
-- In a method, `$hp`, `set hp 0`, `incr hp`, `$hp` in an expression and
-  `info exists hp` read and write the `int32_t` where it lies in the owner,
-  with no search. A variable of the class is not a local variable and
-  takes no cell of a light context.
-- A value written to a variable is a 32-bit integer, as for a linked
-  `int32_t`, or an error that leaves the variable as it was. With `set` in
-  the `owner` line, `act_param_set()` writes it, and may refuse it by
-  returning `DGX_TCL_ERROR`. Without `set` the interpreter writes the
-  memory itself. A game that rehearses the steps of an actor, running a
-  copy of its record to see where it goes, has its function write the
-  variables as usual and tell nobody.
-- `constructor {} {body}` gives the variables their first values. No code
-  of it is left: the values are for the tool that packs the modules of a
-  game and gives a new owner its first values, which `dgx_tclc -p` writes.
-  A class below begins with the values of its base class. The interpreter
-  writes none of them: a variable holds what the program
-  put there.
-- The owner is the one given to `dgx_tcl_light_resume()` or
-  `dgx_tcl_method_call()`. A call given `NULL` reaches no variable and no
-  field: `can't read "hp": no owner runs the code`.
-
-A set written by hand gives its owner as a `dgx_tcl_owner_t` in
-`dgx_tcl_commands_t::owner`:
-
-```c
-typedef struct dgx_tcl_owner_t
-{
-    size_t             params;  /* offsetof() the int32_t array of the variables; SIZE_MAX for none */
-    uint8_t            nparams; /* the variables it holds */
-    uint8_t            nfields; /* the fields the scripts read */
-    const char *const *fields;  /* their names, by their numbers */
-    dgx_tcl_number_t (*get)(void *owner, uint32_t field);
-    dgx_tcl_status_t (*set)(void *owner, uint32_t param, int32_t value); /* NULL: the interpreter writes */
-} dgx_tcl_owner_t;
-```
-
-- An interpreter has one owner: a second set added with one is refused.
-- A module whose class declares more variables than the owner holds, or
-  that reads a field the owner does not have under the same number, is
-  refused when it is loaded. At build time a class with more variables
-  than the owner of the descriptions holds is the error
-  `variable: class "guard" has more variables than the 8 the owner holds`.
-- A build with [needs](#modules) keeps the code that runs classes only
-  when a module of it has them, and the code that runs the fields of an
-  owner only when a description file of it has an `owner` line or a module
-  of it has a class with variables or reads fields. A build that keeps
-  every built-in command, as one with the compiler on the chip does, keeps
-  both. Any other refuses such a module:
-  `module refused: it has classes this firmware leaves out, or spoiled
-  ones`, `module refused: it uses fields of an owner this firmware leaves
-  out`.
-
-### Finding classes and methods
-
-```c
-dgx_tcl_ooclass_t dgx_tcl_class_find(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, const char *name, size_t len);
-dgx_tcl_ooclass_t dgx_tcl_class_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number);
-```
-
-A `dgx_tcl_ooclass_t` names a class by the number of its module, numbered
-as for `dgx_tcl_proc_t`, and its number in the module; an `id` of 0 is
-none. `dgx_tcl_class_find()` finds a class by name; in a
-[release build](#debug-and-release) it finds only one that `KEEP` names.
-`dgx_tcl_class_at()` finds class `number`, in the order `dgx_tclc -p`
-gives, each after its base class; none past the last.
-
-A method is found by the number `dgx_tclc -p` gives its procedure among
-the methods of the class, with `dgx_tcl_proc_at()`. A method is not a
-procedure for `dgx_tcl_light_enter_proc()`, `dgx_tcl_proc_call()` and
-`dgx_tcl_proc_find()`, and a procedure is not a method for the calls that
-take a class.
-
-Only an exported method is entered from C. A method whose name begins
-with a lower case letter is exported, any other is not, and `export` and
-`unexport` change that, as in TclOO; `my` and a word of the kind `method`
-reach any method.
-
-After the lines of the procedures, `dgx_tclc -p` writes those of the
-classes, each a Tcl list, class by class in the order of their numbers, a
-base class before the classes below it:
-
-- `class`, its name, its number and its base class: `{}` for none, or the
-  class written in C it is below;
-- `method`, the class, the name of a method an object of the class has,
-  its own or its base class's, the number of its procedure, and 1 when the
-  class exports it, else 0;
-- `variable`, the class, the name, its number in the owner and its first
-  value, for each variable of the object, those of the base class first;
-- `field`, the class, the name and the number of the field, for each field
-  the class declares.
-
-Then come the [declarations](#commands-in-c) of the
-description files and the enum members the files give. A method is among
-the lines of procedures too, under its own name, which methods of several
-classes may share: `rest 1 0` and `rest 4 0` below. The number and the
-`method` lines tell them apart. For the kid and the guard:
-
-```
-run 0 0
-rest 1 0
-spike_tick 2 0
-fall 3 0
-rest 4 0
-class kid 0 {}
-method kid run 0 1
-method kid rest 1 1
-method kid spike_tick 2 1
-method kid fall 3 1
-variable kid mod 0 0
-variable kid hp 1 3
-field kid x 0
-field kid y 1
-field kid vy 3
-class guard 1 kid
-method guard run 0 1
-method guard rest 4 1
-method guard spike_tick 2 1
-method guard fall 3 1
-variable guard mod 0 0
-variable guard hp 1 5
-variable guard shield 2 2
-```
-
-### Running methods
-
-```c
-dgx_tcl_status_t dgx_tcl_light_enter(dgx_tcl_t *tcl, dgx_tcl_light_t *light, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method);
-dgx_tcl_ooclass_t dgx_tcl_light_class(const dgx_tcl_light_t *light);
-dgx_tcl_called_t dgx_tcl_method_call(dgx_tcl_t *tcl, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method, void *owner, const dgx_tcl_number_t *words,
-                                     uint32_t n, uint32_t steps, dgx_tcl_number_t *result);
-```
-
-`dgx_tcl_light_enter()` puts a light context at the start of a method for
-an object of class `cls`, the owner later given to
-`dgx_tcl_light_resume()`. The method is one the class exports, by the name
-it has there: its own, or one of a base class that the class does not
-define again. It must take no words: no parameters, or a default value
-for each. The record keeps the class, in which the methods it calls by
-`my` are found; `dgx_tcl_light_class()` gives it, none for a light context
-entered without one. It returns `DGX_TCL_ERROR` as
-`dgx_tcl_light_enter_proc()` does, and also, ending the light context, for
-no class or one of no module loaded, `no such class`; for a class of
-objects; and for a procedure that is not a method the class exports.
-
-`dgx_tcl_method_call()` calls a method with numbers for its words, for an
-object of class `cls`, `owner`, as `dgx_tcl_proc_call()` calls a
-procedure; the methods it calls by `my` are those of the class. Besides
-the refusals of `dgx_tcl_proc_call()`, it is refused,
-`DGX_TCL_CALLED_FAILED`, for no class or one of no module loaded, for a
-class of objects, and for a procedure that is not a method the class
-exports. With the guard above, whose `y` is 10 and `vy` 3, `fall` returns
-the float 13.
-
-A command written in C takes a method of the class of the object by a word
-of the kind `method`, `command go {target method}`. It is a name written
-as it is, which the compiler checks as a method of the class where the
-call is written or of its base class, and which leads, when the command
-runs, to the method of the class of the object, as `my` does. Such a word
-stands only in a method. The command receives it as a `dgx_tcl_proc_t`,
-for `dgx_tcl_jump()`; a jump to a method the class of the object does not
-have is the error `cannot jump: the procedure is a method the class of the
-object has not`.
-
-### Objects the scripts make
-
-A class of objects is the scripts' own: each object is a command by its
-name, `counter#1` from `new` or the name given to `create`, whose
-variables are Tcl values the object keeps, with a constructor of any words
-and a destructor that `destroy` runs; see
-[Classes and objects](tcl-reference-en.md#classes-and-objects). On the C
-side:
-
-- The program enters no method of such a class: `dgx_tcl_light_enter()`
-  and `dgx_tcl_method_call()` refuse it, and a word of the kind `method`
-  does not stand in one.
-- `dgx_tcl_ref_remove()` takes the name of an object back and destroys the
-  object as the end of the interpreter does, without its destructor.
-- `dgx_tcl_deinit()` releases every object left, the last made first,
-  without destructors, as no script can run then. An object of a class
-  written in C is released by its type.
-- A class written in C with a `constructor` line makes objects too; see
-  [Classes in C](#classes-in-c).
-- A build with [needs](#modules) keeps the code that runs objects only
-  when a module of it makes them, of a class of its own or of a class
-  written in C, or when `KEEP` names a class written in C that has a
-  constructor: the calls by object names, the instructions of their methods
-  and of their constructors. Another firmware refuses a module that makes
-  objects: `module refused: it makes objects this firmware leaves out`.
-
-### Errors of classes and objects
-
-| Error | Where |
-| --- | --- |
-| `variable: class "guard" has more variables than the 8 the owner holds` | at build time: more variables than the owner of the descriptions holds |
-| `module refused: class "guard" has 9 variables in the owner, and the owner holds 8` | a module that does not fit the owner of the set added |
-| `can't set "hp": expected integer but got "1.5"` | a value that is no 32-bit integer, when the script runs |
-| `can't set "y": variable is read-only` | a write of a field of the owner |
-| `can't set "hp": the owner refuses the value` | the set function of the owner returned `DGX_TCL_ERROR` |
-| `can't read "hp": no owner runs the code` | a call given no owner |
-| `dgx_tcl_method_call() refused: procedure "Peek" is no method class "kid" exports` | a method the class does not export, or not one of the class |
-| `dgx_tcl_proc_call() refused: procedure "run" is a method, which dgx_tcl_method_call() enters with the class of its object` | a method called as a procedure |
-| `dgx_tcl_method_call() refused: the scripts make the objects of class "counter", which no owner the program gives is` | a method of a class of objects entered from C |
-| `cannot jump: the procedure is a method the class of the object has not` | a word of the kind `method` that leads nowhere for the class of the object |
-
-The errors of the class definitions themselves are listed in
-[Classes and objects](tcl-reference-en.md#classes-and-objects).
-
-## The compiler on the chip
-
-The option `DGX_TCL_COMPILER`, "Compile Tcl scripts on the chip too" under
-`DGX_ENABLE_TCL` in the DGX menu, puts the compiler in the firmware: the
-same code as `dgx_tclc`. The firmware then compiles text that arrives
-while it runs:
-
-- a script the program holds as text, read from a file or the network,
-  with `dgx_tcl_compile()`;
-- commands typed on the serial port, with [the console](#the-console);
-- the text of `eval` and `uplevel`, and the scripts and expressions that
-  commands take from a substitution, as Tcl runs them; see
-  [Evaluating text](tcl-reference-en.md#evaluating-text).
-
-The firmware keeps every built-in command, since a text that arrives later
-may call any of them; see [What it costs](#what-it-costs). Of the commands
-written in C it has those of the sets the program has added; a build with
-[needs](#modules) keeps those its scripts call and those `KEEP` names.
-`dgx_tclsh` and the tests on the computer always have the compiler.
-
-### dgx_tcl_compile
-
-```c
-dgx_tcl_status_t dgx_tcl_compile(dgx_tcl_t *tcl, const char *text, size_t len, const char *name, dgx_tcl_unit_t *unit);
-```
-
-Compiles a script into a module of the interpreter and loads it, as
-`dgx_tcl_load()` loads one; `dgx_tcl_start()` then runs it.
-
-- `text` is the script, not NUL-terminated, `len` bytes long.
-- `name` is the name of its file, which errors give with the line; `NULL`
-  for `""`.
-- `unit` is where the module is kept, for `dgx_tcl_start()`.
-
-Returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` for an error in the script, a
-module refused or no memory, with the message, the file and the line
-given to the error function.
-
-```c
-static dgx_tcl_unit_t unit;
-if (dgx_tcl_compile(&tcl, text, len, "menu.tcl", &unit) != DGX_TCL_OK) return;
-dgx_tcl_start(&tcl, &unit, 256);
-```
-
-The text is compiled as `dgx_tclc` compiles a file, with three
-differences:
-
-- A name that is no command when the script is compiled, such as a
-  procedure that a module loaded later or a later script defines, is
-  looked up when the call runs, as in Tcl. A call of a name that nothing
-  defines is then the error `invalid command name "x"`. `dgx_tclc` stops
-  the build at it.
-- A script or an expression that a command takes from a substitution,
-  `expr $e`, `if $cond {...}`, `foreach x $l $body`, is compiled when it
-  runs, as in Tcl. `dgx_tclc` stops the build at it, as it must be in
-  braces there.
-- The commands written in C it may call are those of the sets added to the
-  interpreter, with their descriptions. A call of one is laid out and
-  checked as `dgx_tclc -c` lays it out.
-
-The text is compiled as it is given, as Tcl's `eval` takes a text: a CR
-before an LF stays in it. `dgx_tclc` reads a file as `tclsh` does, with the
-ends of its lines made LF, see [dgx_tclc](#dgx_tclc); a program that
-compiles a file written with CR LF at the ends of its lines takes out the
-CR before each LF itself. The console takes CR, LF and CR LF alike as the
-end of a line.
-
-The module lies in the memory of the interpreter, counted against its
-limit, together with the text of the script, which the chain of calls of
-an error quotes as in a module made by `dgx_tclc -g`. The text given may be
-freed at once. The module stays until `dgx_tcl_deinit()`, as every module
-does. In a firmware built with `DGX_TCL_RELEASE` it has no line tables;
-see [Debug and release](#debug-and-release).
-
-The program in [tcl_console](../examples/tcl_console) compiles a few
-procedures for the LED of the board from a string at its start:
-
-```c
-if (dgx_tcl_compile(&tcl, led_script, strlen(led_script), "leds.tcl", &leds) != DGX_TCL_OK ||
-    dgx_tcl_start(&tcl, &leds, 0) != DGX_TCL_OK)
-    return;
-```
-
-### The console
-
-A console runs commands that arrive as lines. Each command is compiled as
-`dgx_tcl_compile()` compiles a text and runs as a script of its own, one
-after another, while the other scripts go on.
-
-- The result of each command, unless it is empty, goes to the output
-  function of the configuration with a newline, as `tclsh` prints it. Its
-  error goes to the error function, with the file `console`.
-- A command may take several lines, as `tclsh` reads them: a line after
-  which a brace, a bracket or a quote is still open, or that ends in a
-  backslash, waits for the next. The error of a command, of a word inside
-  it too, is told once its text is whole.
-- A procedure a command defines and a variable it sets stay. The memory of
-  the command goes back when it ends, or when the procedures it defined
-  are defined anew.
-- A class is defined in a file compiled whole, a module or the text of
-  `dgx_tcl_compile()`, not in a command of the console, which goes once it
-  has run: `oo::class create` and `oo::define` there are the error
-  `oo::class is not taken in a line: a class is defined in a file, which is
-  compiled whole`.
-
-#### On a chip: dgx_tcl_console_step
-
-```c
-#include "dgx_tcl_freertos.h"
-
-void dgx_tcl_console_init(dgx_tcl_console_t *console, dgx_tcl_t *tcl, uint32_t stack_cells);
-int32_t dgx_tcl_console_step(dgx_tcl_console_t *console, uint32_t steps, int32_t max_ms);
-```
-
-`dgx_tcl_console_init()` sets up a console of an interpreter, which must
-have the compiler on the chip. `stack_cells` is the stack of the script of
-each command, as `dgx_tcl_start()` takes it; 0 takes that of the
-configuration. The program gives the storage of the
-`dgx_tcl_console_t`.
-
-`dgx_tcl_console_step()` reads the standard input, the serial port that
-`idf.py monitor` opens, and is the whole loop of the task:
-
-```c
-static dgx_tcl_console_t console;
-
-dgx_tcl_console_init(&console, &tcl, 0);
-for (;;) dgx_tcl_console_step(&console, 1000, -1);
-```
-
-- It reads what has come without waiting for it and echoes it. Backspace
-  rubs out a character, a tab is a space, and Ctrl-C drops the command
-  that runs, or the lines typed of one not yet complete.
-- What is typed while a command runs, a pasted script too, is kept, up to
-  `DGX_TCL_CONSOLE_AHEAD`, 1 KB, and taken when the command ends. What
-  comes past that is lost, and the console says so.
-- A line longer than 255 bytes (`DGX_TCL_CONSOLE_LINE` less one) is
-  refused, and so is the command it belongs to.
-- It runs the scripts with `dgx_tcl_step_wait()`, waiting at most 20 ms so
-  that what is typed is read at once: `max_ms` is at most 20, and a
-  negative one is 20. When a command has ended, its result is printed or
-  its error told, and the prompt comes again: `%`, or `>` for the next line
-  of a command. The prompt and the echo go to `stdout`, the result to the
-  output function of the configuration.
-- It returns what `dgx_tcl_step()` returned.
-
-The console sets the standard input to read without waiting, with
-`fcntl()`. The port itself keeps 128 bytes of what comes; the driver of
-the port keeps more in its buffer while the scripts run:
-`uart_driver_install()` and `uart_vfs_dev_use_driver()` for a UART,
-`usb_serial_jtag_driver_install()` and `usb_serial_jtag_vfs_use_driver()`
-for USB Serial/JTAG, as [tcl_console](../examples/tcl_console) installs
-it. Where the input cannot be set so, the console asks `select()` whether
-a byte has come, which needs that driver. Without either, it says once
-that it cannot read the input, and the scripts go on.
-
-[Getting started](tcl-start-en.md#the-console-on-the-board) shows a
-session with this console on the CYD. `dgx_tclsh` compiles the lines typed
-at its prompt in the same way.
-
-#### A program's own input
-
-```c
-dgx_tcl_status_t dgx_tcl_console_line(dgx_tcl_console_t *console, const char *line, size_t len);
-dgx_tcl_console_state_t dgx_tcl_console_poll(dgx_tcl_console_t *console);
-void dgx_tcl_console_cancel(dgx_tcl_console_t *console);
-void dgx_tcl_console_deinit(dgx_tcl_console_t *console);
-```
-
-A program with input of its own, such as a network connection or a
-display with keys, gives each line to the console and steps the
-interpreter itself:
-
-- `dgx_tcl_console_line()` takes a line without its newline. When the
-  command is complete, it is compiled and starts, to run at the next
-  `dgx_tcl_step()`; an error of compiling goes to the error function at
-  once. It returns `DGX_TCL_ERROR` and does not take the line while a
-  command still runs; the program keeps such a line until the console is
-  ready again. It also returns `DGX_TCL_ERROR` from the function of a
-  command and without memory for the line, and then the error function is
-  told why.
-- `dgx_tcl_console_poll()`, called after each `dgx_tcl_step()`, prints the
-  result of the command that has ended, or tells its error, and returns
-  what the console waits for: `DGX_TCL_CONSOLE_READY`, a new command;
-  `DGX_TCL_CONSOLE_MORE`, the next line of a command whose text leaves a
-  brace, a bracket or a quote open or ends in a backslash;
-  `DGX_TCL_CONSOLE_BUSY`, the end of the command that runs. The program
-  shows its prompt by this.
-- `dgx_tcl_console_cancel()` drops the command that runs, as Ctrl-C does,
-  or the lines of one not yet complete.
-- `dgx_tcl_console_deinit()` ends a console: its command is dropped and
-  its memory goes back. `dgx_tcl_deinit()` ends the consoles of the
-  interpreter that are left, after which this call does nothing.
-
-None of them is called from the function of a command.
-
-```c
-static dgx_tcl_console_t console;
-dgx_tcl_console_init(&console, &tcl, 0);
-
-/* a line has come from the network */
-if (dgx_tcl_console_line(&console, line, len) != DGX_TCL_OK)
-    keep_for_later(line, len); /* a command still runs */
-
-/* the loop of the task */
-for (;;) {
-    int32_t wait = dgx_tcl_step(&tcl, esp_timer_get_time() / 1000, 1000);
-    switch (dgx_tcl_console_poll(&console)) {
-    case DGX_TCL_CONSOLE_READY: show_prompt("% "); break;
-    case DGX_TCL_CONSOLE_MORE: show_prompt("> "); break;
-    case DGX_TCL_CONSOLE_BUSY: break;
-    }
-    /* ... sleep for at most wait ms, or until a line comes ... */
-}
-```
-
-### Text compiled while the scripts run
-
-How `eval`, `uplevel`, `after` and the commands that take scripts from a
-substitution compile and run their text, what a firmware without the
-compiler on the chip runs, and the errors it gives instead, are in
-[Evaluating text](tcl-reference-en.md#evaluating-text).
-
-### What it costs
-
-- Flash: built with ESP-IDF 6.1 and optimized for size (`-Os`), the
-  option adds 107 KB to a firmware for an ESP32 or an ESP32-S3 that runs
-  scripts with every built-in command, and 127 KB for an ESP32-P4;
-  optimized for speed (`-O2`), 138 KB, 139 KB and 161 KB. Each firmware
-  is compared with the same one without the option, which keeps every
-  built-in command too.
-  A firmware whose scripts are compiled at build time and call a few
-  commands keeps every built-in command with it as well; see
-  [Size](#size).
-- Stack: compiling a text takes stack of the task that runs the scripts,
-  more for each level of nesting of the text, a script in braces or in
-  brackets inside another; how much depends on the command whose script it
-  is and on the optimization. The option `DGX_TCL_COMPILER_DEPTH`,
-  "Nesting of a text the compiler on the chip takes", 8 by default, 4 to
-  32, is the deepest nesting a text may have. Past it the text is the
-  error `nesting too deep`, never a stack overflow. The figures are in
-  [Stack](#stack) below.
-- Memory: while it compiles, the compiler takes memory of the
-  interpreter, counted against its limit: from 3.5 KB for a short command
-  to about 8 KB for a procedure of a few lines, more for a longer text,
-  measured on an ESP32. It gives the memory back when it is done. The
-  module of a text that stays takes some 0.5 to 1 KB for a command or a
-  short procedure: its code, its text, and the records of the interpreter.
-
-### Stack
-
-The stack a task took, in bytes, from its start to the end of one script:
-the most it used, read with `uxTaskGetStackHighWaterMark()`. Measured on an
-ESP32-S3 (ESP32-S3-Zero) with ESP-IDF 6.1, `DGX_TCL_COMPILER_DEPTH` 8, the
-firmware optimized for size (`-Os`) and for speed (`-O2`). Each script ran
-in a task of its own; "nested 8 levels" is a text whose command holds
-the same command in its script eight times over.
-
-| What the script does | `-Os` | `-O2` |
-| --- | --- | --- |
-| runs a module compiled with the firmware, nothing compiled on the chip | 1,612 | 1,676 |
-| `dgx_tcl_compile()` of one command | 3,356 | 3,628 |
-| `dgx_tcl_compile()`, `if` nested 8 levels | 6,460 | 8,572 |
-| `dgx_tcl_compile()`, `try ... finally` nested 8 levels | 8,556 | 10,060 |
-| `eval` of one command | 4,348 | 4,732 |
-| `eval`, `if` nested 8 levels | 7,548 | 9,724 |
-| `eval`, `try ... finally` nested 8 levels | 9,516 | 11,276 |
-| `eval`, the `script` word of a command in C nested 8 levels, in a procedure | 16,492 | 19,228 |
-
-Each level of nesting takes about:
-
-| The script of | `-Os` | `-O2` |
-| --- | --- | --- |
-| `if` | 400 | 620 |
-| `try ... finally` | 650 | 820 |
-| a `script` word of a command in C | 1,520 | 1,810 |
-
-The console compiles a line as `dgx_tcl_compile()` does; `eval` in a
-running script takes about 1 KB more. To size the stack of the task that
-runs the scripts, add to what the program itself takes there the row of the
-deepest text it is to compile, or the cost of one command and a level of
-the second table for each level of nesting, up to
-`DGX_TCL_COMPILER_DEPTH`:
-
-- `if` and `try` nested 8 levels take at most 9.3 KB with `-Os` and
-  11 KB with `-O2`, `eval` included.
-- The `script` words of commands in C of the program nest at a higher
-  cost: `eval` of one command, 4.3 KB with `-Os` or 4.7 KB with `-O2`, plus
-  1.5 or 1.8 KB a level, 16.1 KB and 18.8 KB for 8 levels. A smaller
-  `DGX_TCL_COMPILER_DEPTH` lowers the most a text can take: with 4 levels,
-  about 11.7 KB with `-O2`.
-
-[tcl_console](../examples/tcl_console) gives its task 12 KB: enough for the
-lines typed and for `eval` of `if` and `try` nested 8 levels, at most
-11 KB with `-O2`. Its firmware has no command in C that takes a script. A
-program that adds such commands to the console needs more: 20 KB covers
-their `script` words nested 8 levels with `-O2`.
-
-## Tools on the computer
-
-`make -C examples/tcl_host` builds both tools into
-`examples/tcl_host/build-host/`, from the same sources as the interpreter,
-in a shell where ESP-IDF is not activated: its linker does not link
-programs for the computer. `make -C examples/tcl_host run` also builds and
-runs the example: a thermostat written in Tcl, run by a C program that
-gives it commands, a structure, an object and events of its own. See
-[Getting started](tcl-start-en.md#tcl-on-the-computer).
-
-A program of one's own on the computer includes `host/dgx_host.mk` in its
-`Makefile` and builds the interpreter from `DGX_HOST_SRCS_TCL`, with
-`DGX_HOST_CPPFLAGS_TCL`, `DGX_HOST_CPPFLAGS`, `DGX_HOST_CFLAGS` and
-`DGX_HOST_LDLIBS`. The queue of `dgx_tcl_freertos.h` and the `gpio`
-commands are built only with ESP-IDF and are left out. A program whose
-threads post methods to the scripts adds the ring of
-`host/tcl/dgx_tcl_host_ring.h`: `DGX_HOST_SRCS_TCL_RING`,
-`DGX_HOST_CPPFLAGS_TCL_RING` and `DGX_HOST_LDLIBS_TCL_RING`.
-[examples/tcl_host/Makefile](../examples/tcl_host/Makefile) builds its
-program this way.
-
-### dgx_tclc
-
-`dgx_tclc` is the compiler, the same code that the firmware build runs;
-the build makes its own copy, see [Modules](#modules).
-
-```
-dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] file.tcl ...
-dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
-dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
-dgx_tclc -w module.lines [-w module.lines]... [error.txt]
-```
-
-| Option | What it does |
-| --- | --- |
-| `-c file` | a description file of commands written in C, for the checks at build time; may be given several times. The build gives the files of DGX and of every extension |
-| `-m file` | a module compiled before, a [library](#libraries) whose procedures and structs the files call; may be given several times, in the order the modules are loaded, a procedure of a later one hiding one of the same name of an earlier one |
-| `-o file` | the module to write |
-| `-g` | keeps the text of the scripts in the module, for the chain of calls in error messages |
-| `-l file` | leaves the line tables out of the module and writes them to the file, as a [release build](#debug-and-release) does: an error in the module names places in it instead of lines. It also leaves out the names of the procedures nothing calls by name; the file keeps them |
-| `-L` | with `-l`: every procedure keeps its name, as a library of other modules and a firmware with the compiler on the chip need. The build gives it to the needs that others name among their `LIBRARIES`, and to every need when the compiler on the chip is on |
-| `-w file` | a file of line tables written by `-l`, one for each module; may be given several times. `dgx_tclc` then reads the text of an error, from the file named after the options or from the standard input, and prints it with each place of a module without lines turned into the line; then each place as `file:line:` with the text of that line |
-| `-S` | prints the listing of the instructions |
-| `-p file` | writes a line for each procedure of the module, in the order of its table: a Tcl list of its name, its number and the number of its local variables, including the procedures whose names the module leaves out. The name is quoted as a list element, `{b c}`, `{#f}`, with a newline in it written `\n`, so each procedure takes one line; see [Light contexts](#light-contexts). Then the lines of the classes and of the declarations, see [Classes and objects from C](#classes-and-objects-from-c); then a line for each member of an enum a file gives: `enum`, the file, the enum, the member and its number, `enum guard.tcl game distance 3`, see [Constants and enums](tcl-reference-en.md#constants-and-enums) |
-| `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
-| `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
-| `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
-| `-T file` | makes the C file of a build that keeps only the commands its modules call, in place of `src/tcl/build_all.c`: the built-in commands the files of `-u` list or `-k` names, and the sets of `-c` that `dgx_tcl_init()` adds, each by the function `-i` names after it or with no `ctx`, or, after `-n`, not at all |
-
-- The files given together make one module. With neither `-o` nor `-S`
-  they are only checked.
-- An error is printed as `file:line: message`, which an editor can jump
-  to, and the exit code is then 1. A warning is printed as
-  `file:line: warning: ...`:
-
-  ```
-  menu.tcl:2: warning: this command is named only when the script runs, and the firmware keeps the commands of the core and in C that the scripts of its build call by their names, and those that KEEP of dgx_tcl_need() names (dgx_tclc -k)
-  ```
-
-- A file is read as `tclsh` reads one: CR LF at the end of a line, as an
-  editor of Windows or git with `autocrlf` writes it, and a CR alone are
-  LF. A backslash at the end of such a line goes on with the line, and a
-  word that goes over lines has no CR in it. Files of descriptions,
-  `.tcmd`, are read the same way, and so are the file and the lines typed
-  of `dgx_tclsh`.
-- A file is written only when its contents change, so that a build makes
-  nothing again when nothing changed.
-- An output that is a file `dgx_tclc` reads, by the same name or another,
-  a link among them, is refused, as a C compiler refuses one, and so is a
-  folder: `dgx_tclc -o keep.tcl keep.tcl` stops with
-  `keep.tcl: is a file dgx_tclc reads, which the output would replace`.
-  The file is told by its device and number, which the C library of
-  MinGW does not give: there the check is not made.
-
-### dgx_tclsh
-
-`dgx_tclsh` is the Tcl of DGX on the computer:
-
-```
-dgx_tclsh [-stack cells] [file.tcl]
-```
-
-- Given a file, it compiles the whole file as `dgx_tclc` compiles it, and
-  runs it only when it compiles.
-- Without a file it runs the lines typed at its prompt, each command
-  compiled as [the console](#the-console) of a chip compiles it, into one
-  interpreter. A command that no line has defined yet is looked up when
-  the call runs, and a script or an expression from a substitution is
-  compiled then, as in Tcl. At a terminal it prints the result of each
-  line, as `tclsh` does.
-- It knows the built-in commands, so the language can be tried without a
-  board. Commands written in C need a program: a script that calls them is
-  compiled against their descriptions by `dgx_tclc -c` and run by the
-  program, as in [tcl_host](../examples/tcl_host).
-- Pauses take the time they say, by the clock of the computer, which
-  `uptime` reads too. A file ends when no script is ready and none waits
-  for a time.
-- The scripts of `after` that a line starts run while the prompt waits for
-  the next line, each at its time. What they print starts on a new line,
-  and the prompt is shown again below it; text typed before that stays in
-  the line being typed. When the input ends, the scripts still waiting for
-  their time run as at the end of a file, and then `dgx_tclsh` exits.
-  Built with MinGW on Windows, it has no `poll()` for the standard input:
-  there the scripts due while the prompt waits run when the next line
-  comes.
-- An error that no script catches is printed with its chain of calls, and
-  the exit code is then 1.
-- `-stack` sets the stack of a script in cells, 10000 unless given.
 
 ## Commands in C
 
@@ -3999,6 +2646,952 @@ class by its name, which keeps the command of that name too:
 `KEEP label` keeps the command `label` and every subcommand of the class
 `label`.
 
+## Linked variables
+
+A global variable of the scripts may live in a variable of the program:
+
+```c
+dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory);
+dgx_tcl_status_t dgx_tcl_link_float(dgx_tcl_t *tcl, const char *name, float *memory);
+dgx_tcl_status_t dgx_tcl_link_bool(dgx_tcl_t *tcl, const char *name, bool *memory);
+dgx_tcl_status_t dgx_tcl_link_str(dgx_tcl_t *tcl, const char *name, char *memory, size_t size);
+```
+
+```c
+static int32_t volume;
+static char    name[16];
+dgx_tcl_link_int(&tcl, "volume", &volume);
+dgx_tcl_link_str(&tcl, "name", name, sizeof name);
+```
+
+A script reads and writes the memory of the program, with no copy:
+`incr volume` changes the `int32_t`, and what the program writes there is
+what `$volume` reads next. `dgx_tcl_link_float()` links a `float` and
+`dgx_tcl_link_bool()` a `bool`. A `char` array of `size` bytes, 1 to
+65535, holds up to `size - 1` bytes of text and a NUL; the text itself may
+not contain a NUL.
+
+A value that does not fit is an error, and the memory stays as it was:
+
+```
+can't set "volume": expected integer but got "loud"
+can't set "name": a text of 16 bytes does not fit string 16, which holds at most 15
+```
+
+- A linked variable cannot be unset: `can't unset "volume": the variable
+  lives in the memory of the program`. It stays linked as long as the
+  interpreter lives, so its memory must live as long, and it is read and
+  written in the task of the interpreter.
+- The program links a name before the scripts give it a value. A name
+  that is a global variable with a value already, linked or not, is
+  refused: the call returns `DGX_TCL_ERROR`, and the error function is
+  told `can't link "later": the variable exists already`.
+- A structure of the program is linked the same way, field by field, and
+  a function may decide on each write before it happens; see
+  [Structures in C](#structures-in-c).
+- A global variable of the script itself can be watched from C; see
+  [Watching a variable](#watching-a-variable).
+
+## Light contexts
+
+A program that keeps many things each running its own steps, such as the
+actors of a game, sprites or state machines, would pay for a context of
+its own for each: its stack of 32 to 64 cells and its record, 500 to 800
+bytes on a chip. A light context costs the program only its record, in
+the program's own memory: 12 bytes, plus 5 bytes for each local variable
+of the procedure it runs, rounded up to 4. An actor whose procedures have
+up to four local variables takes 32 bytes.
+
+A light context runs a procedure without parameters until a command
+written in C pauses it, and goes on from there when the program resumes
+it. The program keeps the time, the order of the steps and everything
+else. While a light context runs, it takes a working stack of the
+interpreter, which stays for the next one: one for each level of light
+contexts run one inside another, `light_cells` cells of the
+configuration, 64 by default, 512 bytes on a chip. A working stack is made
+the first time something runs at its level and kept until
+`dgx_tcl_deinit()`. Between runs a light context holds nothing in the
+interpreter.
+
+### An actor
+
+A robot that hops. The command `frame {image int} {ms int}` of its set
+pauses it for the time of a step, and `dy {d int}` moves it down:
+
+```tcl
+proc bot_hop {} {
+    foreach d {-6 -5 -4 -3 -2 -1 1 2 3 4 5 6} {frame 7 35; dy $d}
+}
+```
+
+The owner in C:
+
+```c
+typedef struct
+{
+    uint32_t due; /* when its next step begins, ms */
+    int32_t  image, y;
+    DGX_TCL_LIGHT_OF(4) steps; /* the record and 4 cells */
+} actor_t;
+
+dgx_tcl_status_t act_frame(dgx_tcl_call_t *call, int32_t image, int32_t ms)
+{
+    actor_t *a = call->owner;
+    a->image   = image;
+    return dgx_tcl_light_pause(call, ms); /* the time of this step */
+}
+
+dgx_tcl_status_t act_dy(dgx_tcl_call_t *call, int32_t d)
+{
+    actor_t *a = call->owner;
+    a->y += d;
+    return DGX_TCL_OK;
+}
+
+void actor_start(actor_t *a, uint32_t now)
+{
+    dgx_tcl_light_init(&a->steps.light, 4);
+    dgx_tcl_light_enter_proc(&tcl, &a->steps.light, dgx_tcl_proc_find(&tcl, &unit, "bot_hop", 7));
+    a->due = now;
+}
+
+void actor_advance(actor_t *a, uint32_t now)
+{
+    int32_t ms;
+    /* an actor whose procedure has ended, or that an error ended, runs no more */
+    while (dgx_tcl_light_proc(&a->steps.light).id && (int32_t)(now - a->due) >= 0 &&
+           dgx_tcl_light_resume(&tcl, &a->steps.light, a, 256, &ms) == DGX_TCL_LIGHT_PAUSED)
+        a->due += (uint32_t)ms;
+}
+```
+
+The actor pauses twelve times, once in each turn of its loop, and ends
+with `y` back where it began.
+
+### The record
+
+```c
+#define DGX_TCL_LIGHT_OF(cells)   /* a union type: member light, the record, and its cells */
+#define DGX_TCL_LIGHT_SIZE(cells) /* its bytes, a constant expression */
+size_t dgx_tcl_light_size(uint32_t cells);
+dgx_tcl_status_t dgx_tcl_light_init(dgx_tcl_light_t *light, uint32_t cells);
+```
+
+The record is a `dgx_tcl_light_t` followed by its cells: which procedure
+runs, where it goes on, and a cell for each local variable. Its members
+are the interpreter's own. `DGX_TCL_LIGHT_OF(cells)` declares the storage
+of a record with its cells; `dgx_tcl_light_size(cells)` gives the size for
+a number known only when the program runs. A light context has at most
+`DGX_TCL_LIGHT_CELLS_MAX`, 255, cells, as many as a procedure may have
+local variables.
+
+`dgx_tcl_light_init()` makes a light context of `cells` cells in the
+storage the program gives. It starts ended, and runs once a procedure is
+entered. It takes nothing from the interpreter. It returns `DGX_TCL_ERROR`,
+writing nothing, for more than 255 cells or a record at an address not
+divisible by 4, where an ESP32 cannot read the cells.
+
+### Entering a procedure
+
+```c
+dgx_tcl_status_t dgx_tcl_light_enter_proc(dgx_tcl_t *tcl, dgx_tcl_light_t *light, dgx_tcl_proc_t proc);
+dgx_tcl_proc_t dgx_tcl_light_proc(const dgx_tcl_light_t *light);
+```
+
+`dgx_tcl_light_enter_proc()` puts the light context at the start of a
+procedure, its variables without values, to run at the next
+`dgx_tcl_light_resume()`. An ended light context runs again only from
+here, or from `dgx_tcl_light_enter()` for a method of a class; see
+[Classes and objects from C](#classes-and-objects-from-c). It returns
+`DGX_TCL_ERROR`, with the error function told why:
+
+- called from the functions that run inside the interpreter, or for the
+  light context that runs, the record at that address: the record is left
+  as it was;
+- for no procedure or a procedure of no module loaded, `no such
+  procedure`; for a method, which is entered only with its class; for a
+  procedure with more local variables than the light context has cells;
+  for one whose stack the working stack does not hold; and for one whose
+  parameters need words. The light context is then ended.
+
+```
+dgx_tcl_light_enter_proc() refused: procedure "big" has 5 local variables, more than the 4 cells of the light context
+```
+
+`dgx_tcl_light_proc()` gives the procedure the light context runs: the one
+it paused in, or the one it entered and has not started; none, an `id` of
+0, once it has ended. While it runs, it gives the procedure of its last
+pause. A game that saves its actors may keep it with each; the record
+holds it too.
+
+### Resuming: dgx_tcl_light_resume
+
+```c
+dgx_tcl_light_status_t dgx_tcl_light_resume(dgx_tcl_t *tcl, dgx_tcl_light_t *light, void *owner, uint32_t steps, int32_t *value);
+```
+
+Runs the light context from where it paused, or from the start of its
+procedure, until a command pauses it, its procedure ends, an error ends
+it, or `steps` steps have run, steps as `dgx_tcl_step()` counts them. Its
+commands find `owner` in `call->owner`. It reports how it ended:
+
+| Result | What happened | `*value` |
+| --- | --- | --- |
+| `DGX_TCL_LIGHT_PAUSED` | a command paused it | what the command gave `dgx_tcl_light_pause()` |
+| `DGX_TCL_LIGHT_ENDED` | its procedure ended | the result when it is an integer, else 0 |
+| `DGX_TCL_LIGHT_FAILED` | an error ended it, or the call was refused | 0 |
+| `DGX_TCL_LIGHT_SPENT` | the steps ran out before it paused, which ended it | 0 |
+
+An error and the steps running out are told to the error function, as an
+error of any script is: the message, the file and the line, and the chain
+of calls, which ends with the procedure the light context ran:
+
+```
+procedure "big" has 5 local variables, more than the 4 cells of the light context
+    (procedure "to_big" line 1)
+    invoked from within
+"to_big"
+```
+
+The call is refused, `DGX_TCL_LIGHT_FAILED` with the light context left
+as it was, from the functions that run inside the interpreter, for the
+light context that runs, for one that has ended, and past `light_depth`
+of the configuration. A record found spoiled, or whose procedure the
+working stack does not hold, is refused and ended.
+
+```c
+dgx_tcl_status_t dgx_tcl_light_pause(dgx_tcl_call_t *call, int32_t value);
+```
+
+Pauses the light context that runs the command and gives `value` to its
+owner, which `dgx_tcl_light_resume()` returns with:
+`return dgx_tcl_light_pause(call, ms)`. The command is not called again:
+when the light context goes on, the result of the command is the empty
+string. Where no light context may pause (see
+[Where a light context pauses](#where-a-light-context-pauses)), the
+command ends instead with the Tcl error that says why. It returns
+`DGX_TCL_OK`, for the command to return.
+
+The function of any command, of a light context or of another script, may
+resume another light context, up to `light_depth` of them one inside
+another, 4 by default: an actor whose step hits another runs the steps of
+the other at once. So may the function of a command cancelled because the
+steps ran out. A light context that runs, the record at the address it
+runs from, cannot be resumed again from inside.
+
+### Finding procedures
+
+```c
+dgx_tcl_proc_t dgx_tcl_proc_find(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, const char *name, size_t len);
+dgx_tcl_proc_t dgx_tcl_proc_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number);
+```
+
+A `dgx_tcl_proc_t` names a procedure by the number of its module and its
+number in the module; an `id` of 0 is none.
+
+- `dgx_tcl_proc_find()` gives the procedure of a name as its module
+  defines it, whether the script of the module has run or not. It gives
+  none when the module has no procedure of that name, and for a method,
+  which no name defines. In a [release build](#debug-and-release) it finds
+  only a procedure that keeps its name.
+- `dgx_tcl_proc_at()` gives procedure `number` of a module, in the order
+  of its table; none past its end.
+
+`dgx_tclc -p procs.txt` writes a line for each procedure of the module it
+compiles: a Tcl list of its name, its number and the number of its local
+variables, those of its `foreach` loops included, which is the number of
+cells a light context needs to run it. A tool that packs the modules of a
+game can give the program the numbers and size the records. For a module
+of `bot_hop` above and the two procedures of
+[Procedures called from C](#procedures-called-from-c):
+
+```
+bot_hop 0 3
+gate_pick 1 2
+bot_hop_x 2 1
+```
+
+`bot_hop` has three local variables: `d`, and the list and the count that
+its `foreach` keeps. The lines of classes follow those of procedures; see
+[Classes and objects from C](#classes-and-objects-from-c).
+
+The modules are numbered from 0 in the order they are loaded: by
+`dgx_tcl_load()`, by `dgx_tcl_compile()`, and by a text of `eval` or a
+console line that defines a `struct`. Such a text stays as long as the
+interpreter and takes the next number when it is compiled. Any other text
+of `eval` or console line may go, and its procedures have no numbers. The
+same program that loads the same modules, and runs such texts with structs
+in the same order, finds the same procedures under the same numbers.
+
+The procedure a light context enters runs whether the script of its module
+has run or not. The procedures it calls, `tailcall`s or jumps to by name
+are found as any call finds them, among the procedures defined. So the
+program runs the script of the module once, with `dgx_tcl_start()` and
+`dgx_tcl_step()`, before its light contexts call them.
+
+### Saving and copying records
+
+The record holds numbers only, and the interpreter keeps no list of light
+contexts and no pointer to one.
+
+- The program may copy a paused record as it is, with `memcpy()`, and go
+  on with the copy, or drop it with no call at all.
+- While a light context runs, the record stays where it is and the
+  program does not write it. A copy taken then, by the function of one of
+  its commands, is the light context at its last pause, which may go on
+  apart: a game saves its actors this way in the middle of a step.
+- `dgx_tcl_light_resume()` refuses a record it finds spoiled,
+  `dgx_tcl_light_resume() refused: the light context is spoiled`, and ends
+  it. Its checks are cheap ones, made at every run: a cell of a string or
+  a list that names none of the module, a place to go on at that follows
+  no call of a command, a record at the start whose place is not the
+  start, more local variables than cells.
+- A record the program reads back from a file or flash may pass those
+  checks and still break the interpreter: one of another build of the
+  modules, or one spoiled there. The program gives such a record to
+  `dgx_tcl_light_check()` once, before it runs it.
+
+```c
+dgx_tcl_status_t dgx_tcl_light_check(dgx_tcl_t *tcl, const dgx_tcl_light_t *light, uint32_t cells);
+```
+
+Checks whether a record could have been left by a light context of the
+modules loaded, so that it runs without breaking the interpreter. `cells`
+is the number of cells of the storage the program read it into. The
+record passes when its procedure is in a module loaded, it has those
+cells, there is a cell for each local variable of the procedure, each
+holding what a pause writes, and it is ended, at the start of its
+procedure, or at a place a pause leaves: right after the call of a
+command, with nothing on the stack of the procedure under its words.
+
+The place is found by the same walk of the code that the check of a
+module makes when it loads, over the code of that procedure only. It takes
+four bytes of memory for each byte of that code for a while, so the check
+is made once, not at every run. A record of another build of the modules
+may pass and then go on at some place of this build, so a game that keeps
+saves across firmware updates keeps a build number of its own with them.
+
+It returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` for a record that fails, and
+out of memory, with the error function told why:
+
+```
+dgx_tcl_light_check() refused the record: it goes on at a place no pause leaves
+```
+
+### Where a light context pauses
+
+A command pauses a light context with
+`return dgx_tcl_light_pause(call, value)` only as a command of the
+procedure the light context runs, where the stack of that procedure holds
+nothing under the words of the command:
+
+- between its commands, and between the commands of the bodies of `if`,
+  `while`, `for`, `foreach`, `switch` and `catch` and of the body of `try`,
+  which run in place;
+- in the first word of another command: `set x [frame 7 35]` or
+  `if {[frame 7 35] eq {}}`.
+
+Not:
+
+- in a procedure that procedure called, except one it called by
+  `tailcall`;
+- in a body another command runs, including the script of `uplevel`;
+- after other words of a command, as in `list a [frame 7 35]`;
+- in the handlers and the `finally` of `try`, which keep the outcome of
+  its body;
+- in the body of `lmap`, which keeps the list it builds.
+
+When the light context goes on, the result of the pausing command is the
+empty string, which the command whose word it was receives:
+`dy [frame 7 35]` is then the error `expected integer but got ""`.
+
+At a pause each local variable of the procedure goes to a cell. A cell
+holds an integer, a float, the empty string, no value, or a string or a
+list of the module of the procedure: a word or an element of a list
+written in it.
+
+- A value made while the script runs, a list of `[list $a $b]` or the text
+  of `[string repeat a 3]`, is not one of these, nor is a variable that
+  stands for another, by `global` or `upvar`. The pause is then an error
+  that names the variable. Such values belong in global variables,
+  `$::name`, or in the owner, which its commands read and write, and in
+  the variables of its class; see
+  [Classes and objects from C](#classes-and-objects-from-c).
+- A list read from a variable is made when it is read, by `foreach x $l`
+  or `lindex $l 1`, even when the variable holds a word written in the
+  script, and the variable holds that list from then on. Write the list in
+  the command instead: `foreach x {p q r}`.
+- `foreach` in a procedure keeps its lists and the count of its turns in
+  local variables of its own, which have no names and take cells too. A
+  loop over a list written in the script may pause in its body, as
+  `bot_hop` does twelve times.
+- So may `dict for` over a dictionary written in the script with no key
+  twice, which is the list of its keys and values; over a dictionary from
+  a variable it cannot.
+- The locals of a loop that an error left, which a `catch` after it took,
+  keep nothing a pause needs.
+- `for`, `while`, `if` and `switch` keep nothing while their bodies run,
+  except a `switch` that Tcl would run uncompiled: one with options that do
+  not end with `--`, with its patterns and bodies as separate words, or
+  with a pattern from a substitution. It keeps the pattern that matched,
+  for the line an error in its arm adds to the chain of calls, and cannot
+  pause in its arms.
+
+Other rules:
+
+- `tailcall` ends the procedure and runs another in its place, and the
+  record names that one from then on. An actor that goes round its
+  procedures for ever, `proc runcyc1 {} {...; frame 1 10; tailcall
+  runcyc2}`, never grows the stack.
+- A procedure with more local variables than the record has cells, or
+  with a stack the working stack does not hold, is an error at the call
+  that would run it, `tailcall` or a jump.
+- A light context does not wait, since its owner runs it: `after ms` in
+  it, and a command that asks to be called again later, are errors. A
+  command may run a body in it.
+- An exception that leaves the procedure, `return -code break` or an
+  error of a command `tailcall` ran in its place, is an error at the line
+  where the text of the procedure begins, since nothing called it.
+
+### Jumps
+
+A command written in C can make the transitions of a game. A word of the
+kind `proc` in its description, `command goto {target proc}`, takes the
+name of a procedure, which the compiler checks. A name that is no
+procedure of the module or of its libraries stops the build:
+
+```
+game.tcl:3: "stnad" isn't a procedure
+```
+
+The command receives the procedure as a `dgx_tcl_proc_t`: the one a call
+of the name finds when the command runs, as `tailcall` would find it. A
+name written in the script is found through the link of the name, with no
+search after the first time; one from a substitution is searched for. A
+procedure defined again is the one found.
+
+```c
+dgx_tcl_status_t dgx_tcl_jump(dgx_tcl_call_t *call, dgx_tcl_proc_t proc);
+```
+
+`return dgx_tcl_jump(call, proc)` ends the procedure that called the
+command and runs `proc` in its place from its start, as `tailcall proc`
+would. The procedure is called with no words, and its result becomes that
+of the one that ended; at the bottom of a light context the record names
+it from then on. So a game sees every transition of an actor, and may send
+it elsewhere; `pending` here is a `dgx_tcl_proc_t` member of the owner,
+which the game sets:
+
+```c
+dgx_tcl_status_t act_goto(dgx_tcl_call_t *call, dgx_tcl_proc_t target)
+{
+    actor_t *a = call->owner;
+    if (a->pending.id) target = a->pending; /* a transition the game sent */
+    return dgx_tcl_jump(call, target);
+}
+```
+
+- In any script a jump is what `tailcall` is. Inside a `catch`, a `try` or
+  a body another command runs, and on a later entry of the command, it
+  waits for the procedure to end.
+- At the global level, where no procedure runs, for no procedure, for a
+  procedure that needs words, and at the bottom of a light context for one
+  with more local variables than its cells or a stack the working stack
+  does not hold, the command ends instead with the Tcl error that says
+  why.
+- A jump from a command the procedure itself called, outside a `catch` or
+  a `try`, costs little more than the command and a `tailcall`. One from a
+  body, or from a later entry of its command, takes a longer way to the
+  same result.
+
+It returns `DGX_TCL_OK`, for the command to return. A word of the kind
+`method` does the same for the methods of a class; see
+[Classes and objects from C](#classes-and-objects-from-c).
+
+### Errors of light contexts
+
+| Error | Where |
+| --- | --- |
+| `cannot pause: no light context runs the command` | a pause in a script that is not a light context |
+| `cannot pause in a procedure another one called: ...` | in a procedure that the procedure of the light context called |
+| `cannot pause inside a body a command runs: ...` | in a body, or in the script of `uplevel` |
+| `cannot pause after other words of a command, which wait on the stack: ...` | in a word of another command after its other words |
+| `cannot pause in try after its body, ...` | in a handler or the `finally` of `try` |
+| `cannot pause in the body of lmap, ...` | in the body of `lmap` |
+| `cannot pause: variable "s" holds a value made while the script runs, which no cell keeps` | a local variable no cell keeps |
+| `cannot pause: variable "g" stands for another variable, which no cell keeps` | a local variable of `global` or `upvar` |
+| `cannot pause: variable "v" was made while the script runs, which no cell keeps` | a local variable made by a name built at run time, `set $n 1` |
+| `cannot pause: variable "l" holds a list made while the script runs, ...` | a list read from a variable |
+| `cannot pause: a loop foreach goes over a list made while the script runs, ...` | `foreach` over a list from a variable or a command |
+| `cannot pause: dict for goes over the keys and values of a dictionary, made while the script runs, ...` | `dict for` over a dictionary from a variable |
+| `cannot pause: a tailcall waits for the procedure to end, which no cell keeps` | a pause after a jump or `tailcall` that waits, as one inside `catch` |
+| `cannot pause: a method of an object runs at the bottom of the light context, whose cells keep no object` | a pause in a method or constructor of an object a script makes, which `tailcall` called in place of the procedure of the light context |
+| `procedure "big" has 7 local variables, more than the 6 cells of the light context` | a `tailcall` or a jump to a procedure too large |
+| `procedure "wide" needs 67 cells of the working stack, more than the 64 light contexts have` | a `tailcall` or a jump to a procedure whose stack is too large |
+| `a light context cannot wait: its owner runs it` | `after ms`, or a command that asks to be called later |
+| `the light context ran out of its 256 steps before it paused` | the steps ran out |
+| `"stnad" isn't a procedure` | a word of the kind `proc` that names no procedure, at build time |
+
+## Procedures called from C
+
+Some code a program calls must end before the call returns: the rules of
+an actor's keys, run once a turn, the mind of a guard, a movement by a
+formula, the condition of a dialog, the expression that picks the part of
+a tile to draw. Written as a procedure, it is called from C with numbers
+for its words, and gives a number back:
+
+```tcl
+proc gate_pick {mod variant} {expr {$mod / 4}}
+proc bot_hop_x {t} {expr {40*$t}}
+```
+
+```c
+dgx_tcl_proc_t   pick = dgx_tcl_proc_find(&tcl, &unit, "gate_pick", 9);
+dgx_tcl_number_t words[2] = {dgx_tcl_number_int(33), dgx_tcl_number_int(1)}, part;
+if (dgx_tcl_proc_call(&tcl, pick, NULL, words, 2, 1000, &part) == DGX_TCL_CALLED_NUMBER)
+    draw_part(part.i); /* 8 */
+```
+
+A release build keeps the name `gate_pick`, for the program to find the
+procedure by it, when `KEEP gate_pick` names it; `dgx_tcl_proc_at()` finds
+it by its number in any build.
+
+### Numbers
+
+```c
+typedef struct
+{
+    bool is_float; /* which of the two it is */
+    union
+    {
+        int32_t i;
+        float   f;
+    };
+} dgx_tcl_number_t;
+
+static inline dgx_tcl_number_t dgx_tcl_number_int(int32_t i);
+static inline dgx_tcl_number_t dgx_tcl_number_float(float f);
+```
+
+A number given to a procedure called from C or taken from it, or a field
+of an owner, is an integer or a float.
+
+### dgx_tcl_proc_call
+
+```c
+dgx_tcl_called_t dgx_tcl_proc_call(dgx_tcl_t *tcl, dgx_tcl_proc_t proc, void *owner, const dgx_tcl_number_t *words, uint32_t n, uint32_t steps,
+                                   dgx_tcl_number_t *result);
+```
+
+Calls a procedure with `n` numbers for its words and runs it to its end,
+or until `steps` steps have run.
+
+- `owner` is what its commands find in `call->owner`; `NULL` for none.
+- `words` is `NULL` when there are none.
+- `result` receives the number the procedure ended with, 0 when it ended
+  otherwise; `NULL` when the result is not wanted.
+
+| Result | What happened | `*result` |
+| --- | --- | --- |
+| `DGX_TCL_CALLED_NUMBER` | it ended with a number | the integer or the float, `is_float` telling which |
+| `DGX_TCL_CALLED_DONE` | it ended with a value that is not a number: the empty string, a text, a list of more than one element | 0 |
+| `DGX_TCL_CALLED_FAILED` | an error ended it, or the call was refused | 0 |
+| `DGX_TCL_CALLED_SPENT` | the steps ran out before it ended, which ended it | 0 |
+
+A call whose words and result are numbers takes no memory from the heap;
+the procedure itself may take some, for a list it builds. The call runs on
+the working stack of a level of light contexts, as a light context does,
+and holds nothing in the interpreter once it returns. With
+`bot_hop_x` above and the float word 0.5, the result is the float 20.
+
+### Rules
+
+- The call runs the procedure the `dgx_tcl_proc_t` names, the one of its
+  module, even when another of its name has been defined since, as
+  `dgx_tcl_light_enter_proc()` does. The procedures it calls by name are
+  found as any call finds them.
+- The words go to its parameters, an integer or a float each, as a call
+  with as many words gives them: a parameter left out takes its default
+  value, and `args` the words past the others, as a list, which is memory
+  of the heap. Too many or too few words are the error `wrong # args`.
+- The commands it runs, and those of the procedures it calls, find `owner`
+  in `call->owner`. After the call `call->owner` is again the owner of the
+  code that made the call.
+- It runs to its end: `dgx_tcl_light_pause()`, `after ms` and a command
+  that asks to be called again later are errors in it. `tailcall` and
+  `dgx_tcl_jump()` run another procedure in its place, whose result is
+  that of the call. A command may run a body in it.
+- The result is a number when the value the procedure ended with is an
+  integer or a float, a text that reads as one, as `return 1` gives, or a
+  list of one such element, `list 6`, as Tcl reads a number. The value is
+  released either way, and so are those of an error a `catch` in it took:
+  the call holds nothing once it returns.
+- A procedure that ended with its last step, a `tailcall` of a command,
+  has ended: the end of the call, which takes its result, is not a step.
+  Nor is the end of a light context.
+- An error that nothing catches, and the steps running out, are told to
+  the error function with the chain of calls, as for a light context. An
+  exception that leaves the procedure, `return -code break`, and
+  `wrong # args` of the call itself, are at the line where the text of the
+  procedure begins:
+
+  ```
+  wrong # args: should be "gate_pick mod variant"
+  ```
+
+- The function of any command, of a light context, of a procedure called
+  from C or of another script may make a call, and the function of a
+  command of the call may call or resume another: actors that sense each
+  other, a key that starts an actor's move at once. Light contexts and
+  calls share the levels, up to `light_depth` of the configuration of them
+  one inside another, 4 by default.
+- The call is refused from the functions that run inside the interpreter
+  (see [Tasks](#tasks)).
+
+`dgx_tcl_method_call()` calls a method of a class the same way; see
+[Classes and objects from C](#classes-and-objects-from-c).
+
+### Errors of procedures called from C
+
+Besides the errors of the procedure itself:
+
+| Error | Where |
+| --- | --- |
+| `cannot pause: a procedure called from C runs to its end` | a pause in it |
+| `a procedure called from C cannot wait: it runs to its end` | `after ms`, or a command that asks to be called later |
+| `the procedure called from C ran out of its 1000 steps before it ended` | the steps ran out |
+| `dgx_tcl_proc_call() refused: no such procedure` | no procedure, or a procedure of a module that is not loaded |
+| `dgx_tcl_proc_call() refused: a float word is no number` | a word that is NaN |
+| `dgx_tcl_proc_call() refused: too many light contexts and calls from C run one inside another` | past `light_depth` |
+
+A call is refused too, `DGX_TCL_CALLED_FAILED`, when there is no memory
+for the working stack of its level.
+
+## Classes and objects from C
+
+A module may define classes as TclOO 8.6 does, with `oo::class create`
+and `oo::define` at the top level of its files. What a class may contain
+and the rules the scripts follow are in
+[Classes and objects](tcl-reference-en.md#classes-and-objects). The
+objects of a class are of one of two kinds, the same for a class, its base
+class and every class below them:
+
+- A class whose objects a script makes, by `new` or `create` written as it
+  is anywhere in the module, is a class of objects. Each object keeps its
+  variables, any Tcl values, and is a command by its name.
+- Any other class is a class of owners. Its objects are structures the
+  program gives: the owners of light contexts and of calls from C. Its
+  variables are `int32_t` members of the owner, and it may read fields of
+  the owner.
+
+### Classes of owners
+
+The actors of a game share most of their steps: a guard runs, falls and
+climbs as the kid does, and only fights differently. A class gives the
+steps, its methods, and the state they read and write, its variables. A
+class below another takes its methods and defines again those it does
+differently.
+
+```tcl
+const STEP 83
+
+oo::class create kid {
+    variable mod hp x y vy
+    constructor {} {set hp 3}
+    method run {} {frame 1 $STEP; tailcall my rest}
+    method rest {} {frame 0 $STEP; tailcall my run}
+    method spike_tick {} {
+        frame 0 $STEP
+        if {$mod == 255} {tailcall my spike_tick}
+        incr mod
+        if {$mod != 9} {tailcall my spike_tick}
+        set mod 0
+        tailcall my spike_tick
+    }
+    method fall {} {expr {$y + $vy}}
+}
+
+oo::class create guard {
+    superclass kid
+    variable hp shield
+    constructor {} {set hp 5; set shield 2}
+    method rest {} {incr shield; frame 5 $STEP; tailcall my run}
+}
+```
+
+A guard that runs `run` of the kid goes on in its own `rest`: `my` calls
+the method of the class of the object.
+
+The description file of the set names the owner, the member that holds
+the variables and how many it holds, and the fields the methods read:
+
+```tcl
+prefix act_
+include actor.h
+owner actor_t params 8 set
+field x y vx vy now image
+command frame {image int} {ms int}
+```
+
+`dgx_tclc -H` makes the enum of the fields, `ACT_FIELD_X`, `ACT_FIELD_Y`
+and the others, in the order of the `field` lines; declares
+`act_field_get()` and `act_param_set()`, which the program writes; and
+puts the owner in the set, `act_commands`. The program:
+
+```c
+typedef struct
+{
+    int32_t params[8]; /* the variables of its class */
+    float   x, y;
+    int32_t vx, vy, now, image;
+    DGX_TCL_LIGHT_OF(4) steps;
+} actor_t;
+
+dgx_tcl_number_t act_field_get(void *owner, uint32_t field)
+{
+    const actor_t *a = owner;
+    switch (field) {
+    case ACT_FIELD_X: return dgx_tcl_number_float(a->x);
+    case ACT_FIELD_Y: return dgx_tcl_number_float(a->y);
+    case ACT_FIELD_VY: return dgx_tcl_number_int(a->vy);
+    /* ... */
+    }
+    return dgx_tcl_number_int(0);
+}
+
+dgx_tcl_status_t act_param_set(void *owner, uint32_t param, int32_t value)
+{
+    actor_t *a       = owner;
+    a->params[param] = value;
+    if (!rehearsing) actor_changed(a, param); /* the program's own */
+    return DGX_TCL_OK;
+}
+
+void guard_start(actor_t *a)
+{
+    dgx_tcl_ooclass_t guard = dgx_tcl_class_find(&tcl, &unit, "guard", 5);
+    dgx_tcl_light_init(&a->steps.light, 4);
+    /* run of guard is procedure 0 of the module, as dgx_tclc -p tells */
+    dgx_tcl_light_enter(&tcl, &a->steps.light, guard, dgx_tcl_proc_at(&tcl, &unit, 0));
+}
+```
+
+The variables and the fields:
+
+- A variable named by a `field` line is read only: the integer or the
+  float that `act_field_get()` returns for its number.
+- Any other variable is an `int32_t` of the `params` array, its parameter,
+  numbered from 0. A class below has the variables of its base class under
+  the same numbers, a name it declares again is the same variable, and its
+  new names come after them: `hp` of the guard is `params[1]`, as for the
+  kid, and `shield` is `params[2]`, after the `mod` and `hp` of the kid.
+- In a method, `$hp`, `set hp 0`, `incr hp`, `$hp` in an expression and
+  `info exists hp` read and write the `int32_t` where it lies in the owner,
+  with no search. A variable of the class is not a local variable and
+  takes no cell of a light context.
+- A value written to a variable is a 32-bit integer, as for a linked
+  `int32_t`, or an error that leaves the variable as it was. With `set` in
+  the `owner` line, `act_param_set()` writes it, and may refuse it by
+  returning `DGX_TCL_ERROR`. Without `set` the interpreter writes the
+  memory itself. A game that rehearses the steps of an actor, running a
+  copy of its record to see where it goes, has its function write the
+  variables as usual and tell nobody.
+- `constructor {} {body}` gives the variables their first values. No code
+  of it is left: the values are for the tool that packs the modules of a
+  game and gives a new owner its first values, which `dgx_tclc -p` writes.
+  A class below begins with the values of its base class. The interpreter
+  writes none of them: a variable holds what the program
+  put there.
+- The owner is the one given to `dgx_tcl_light_resume()` or
+  `dgx_tcl_method_call()`. A call given `NULL` reaches no variable and no
+  field: `can't read "hp": no owner runs the code`.
+
+A set written by hand gives its owner as a `dgx_tcl_owner_t` in
+`dgx_tcl_commands_t::owner`:
+
+```c
+typedef struct dgx_tcl_owner_t
+{
+    size_t             params;  /* offsetof() the int32_t array of the variables; SIZE_MAX for none */
+    uint8_t            nparams; /* the variables it holds */
+    uint8_t            nfields; /* the fields the scripts read */
+    const char *const *fields;  /* their names, by their numbers */
+    dgx_tcl_number_t (*get)(void *owner, uint32_t field);
+    dgx_tcl_status_t (*set)(void *owner, uint32_t param, int32_t value); /* NULL: the interpreter writes */
+} dgx_tcl_owner_t;
+```
+
+- An interpreter has one owner: a second set added with one is refused.
+- A module whose class declares more variables than the owner holds, or
+  that reads a field the owner does not have under the same number, is
+  refused when it is loaded. At build time a class with more variables
+  than the owner of the descriptions holds is the error
+  `variable: class "guard" has more variables than the 8 the owner holds`.
+- A build with [needs](#modules) keeps the code that runs classes only
+  when a module of it has them, and the code that runs the fields of an
+  owner only when a description file of it has an `owner` line or a module
+  of it has a class with variables or reads fields. A build that keeps
+  every built-in command, as one with the compiler on the chip does, keeps
+  both. Any other refuses such a module:
+  `module refused: it has classes this firmware leaves out, or spoiled
+  ones`, `module refused: it uses fields of an owner this firmware leaves
+  out`.
+
+### Finding classes and methods
+
+```c
+dgx_tcl_ooclass_t dgx_tcl_class_find(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, const char *name, size_t len);
+dgx_tcl_ooclass_t dgx_tcl_class_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number);
+```
+
+A `dgx_tcl_ooclass_t` names a class by the number of its module, numbered
+as for `dgx_tcl_proc_t`, and its number in the module; an `id` of 0 is
+none. `dgx_tcl_class_find()` finds a class by name; in a
+[release build](#debug-and-release) it finds only one that `KEEP` names.
+`dgx_tcl_class_at()` finds class `number`, in the order `dgx_tclc -p`
+gives, each after its base class; none past the last.
+
+A method is found by the number `dgx_tclc -p` gives its procedure among
+the methods of the class, with `dgx_tcl_proc_at()`. A method is not a
+procedure for `dgx_tcl_light_enter_proc()`, `dgx_tcl_proc_call()` and
+`dgx_tcl_proc_find()`, and a procedure is not a method for the calls that
+take a class.
+
+Only an exported method is entered from C. A method whose name begins
+with a lower case letter is exported, any other is not, and `export` and
+`unexport` change that, as in TclOO; `my` and a word of the kind `method`
+reach any method.
+
+After the lines of the procedures, `dgx_tclc -p` writes those of the
+classes, each a Tcl list, class by class in the order of their numbers, a
+base class before the classes below it:
+
+- `class`, its name, its number and its base class: `{}` for none, or the
+  class written in C it is below;
+- `method`, the class, the name of a method an object of the class has,
+  its own or its base class's, the number of its procedure, and 1 when the
+  class exports it, else 0;
+- `variable`, the class, the name, its number in the owner and its first
+  value, for each variable of the object, those of the base class first;
+- `field`, the class, the name and the number of the field, for each field
+  the class declares.
+
+Then come the [declarations](#commands-in-c) of the
+description files and the enum members the files give. A method is among
+the lines of procedures too, under its own name, which methods of several
+classes may share: `rest 1 0` and `rest 4 0` below. The number and the
+`method` lines tell them apart. For the kid and the guard:
+
+```
+run 0 0
+rest 1 0
+spike_tick 2 0
+fall 3 0
+rest 4 0
+class kid 0 {}
+method kid run 0 1
+method kid rest 1 1
+method kid spike_tick 2 1
+method kid fall 3 1
+variable kid mod 0 0
+variable kid hp 1 3
+field kid x 0
+field kid y 1
+field kid vy 3
+class guard 1 kid
+method guard run 0 1
+method guard rest 4 1
+method guard spike_tick 2 1
+method guard fall 3 1
+variable guard mod 0 0
+variable guard hp 1 5
+variable guard shield 2 2
+```
+
+### Running methods
+
+```c
+dgx_tcl_status_t dgx_tcl_light_enter(dgx_tcl_t *tcl, dgx_tcl_light_t *light, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method);
+dgx_tcl_ooclass_t dgx_tcl_light_class(const dgx_tcl_light_t *light);
+dgx_tcl_called_t dgx_tcl_method_call(dgx_tcl_t *tcl, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method, void *owner, const dgx_tcl_number_t *words,
+                                     uint32_t n, uint32_t steps, dgx_tcl_number_t *result);
+```
+
+`dgx_tcl_light_enter()` puts a light context at the start of a method for
+an object of class `cls`, the owner later given to
+`dgx_tcl_light_resume()`. The method is one the class exports, by the name
+it has there: its own, or one of a base class that the class does not
+define again. It must take no words: no parameters, or a default value
+for each. The record keeps the class, in which the methods it calls by
+`my` are found; `dgx_tcl_light_class()` gives it, none for a light context
+entered without one. It returns `DGX_TCL_ERROR` as
+`dgx_tcl_light_enter_proc()` does, and also, ending the light context, for
+no class or one of no module loaded, `no such class`; for a class of
+objects; and for a procedure that is not a method the class exports.
+
+`dgx_tcl_method_call()` calls a method with numbers for its words, for an
+object of class `cls`, `owner`, as `dgx_tcl_proc_call()` calls a
+procedure; the methods it calls by `my` are those of the class. Besides
+the refusals of `dgx_tcl_proc_call()`, it is refused,
+`DGX_TCL_CALLED_FAILED`, for no class or one of no module loaded, for a
+class of objects, and for a procedure that is not a method the class
+exports. With the guard above, whose `y` is 10 and `vy` 3, `fall` returns
+the float 13.
+
+A command written in C takes a method of the class of the object by a word
+of the kind `method`, `command go {target method}`. It is a name written
+as it is, which the compiler checks as a method of the class where the
+call is written or of its base class, and which leads, when the command
+runs, to the method of the class of the object, as `my` does. Such a word
+stands only in a method. The command receives it as a `dgx_tcl_proc_t`,
+for `dgx_tcl_jump()`; a jump to a method the class of the object does not
+have is the error `cannot jump: the procedure is a method the class of the
+object has not`.
+
+### Objects the scripts make
+
+A class of objects is the scripts' own: each object is a command by its
+name, `counter#1` from `new` or the name given to `create`, whose
+variables are Tcl values the object keeps, with a constructor of any words
+and a destructor that `destroy` runs; see
+[Classes and objects](tcl-reference-en.md#classes-and-objects). On the C
+side:
+
+- The program enters no method of such a class: `dgx_tcl_light_enter()`
+  and `dgx_tcl_method_call()` refuse it, and a word of the kind `method`
+  does not stand in one.
+- `dgx_tcl_ref_remove()` takes the name of an object back and destroys the
+  object as the end of the interpreter does, without its destructor.
+- `dgx_tcl_deinit()` releases every object left, the last made first,
+  without destructors, as no script can run then. An object of a class
+  written in C is released by its type.
+- A class written in C with a `constructor` line makes objects too; see
+  [Classes in C](#classes-in-c).
+- A build with [needs](#modules) keeps the code that runs objects only
+  when a module of it makes them, of a class of its own or of a class
+  written in C, or when `KEEP` names a class written in C that has a
+  constructor: the calls by object names, the instructions of their methods
+  and of their constructors. Another firmware refuses a module that makes
+  objects: `module refused: it makes objects this firmware leaves out`.
+
+### Errors of classes and objects
+
+| Error | Where |
+| --- | --- |
+| `variable: class "guard" has more variables than the 8 the owner holds` | at build time: more variables than the owner of the descriptions holds |
+| `module refused: class "guard" has 9 variables in the owner, and the owner holds 8` | a module that does not fit the owner of the set added |
+| `can't set "hp": expected integer but got "1.5"` | a value that is no 32-bit integer, when the script runs |
+| `can't set "y": variable is read-only` | a write of a field of the owner |
+| `can't set "hp": the owner refuses the value` | the set function of the owner returned `DGX_TCL_ERROR` |
+| `can't read "hp": no owner runs the code` | a call given no owner |
+| `dgx_tcl_method_call() refused: procedure "Peek" is no method class "kid" exports` | a method the class does not export, or not one of the class |
+| `dgx_tcl_proc_call() refused: procedure "run" is a method, which dgx_tcl_method_call() enters with the class of its object` | a method called as a procedure |
+| `dgx_tcl_method_call() refused: the scripts make the objects of class "counter", which no owner the program gives is` | a method of a class of objects entered from C |
+| `cannot jump: the procedure is a method the class of the object has not` | a word of the kind `method` that leads nowhere for the class of the object |
+
+The errors of the class definitions themselves are listed in
+[Classes and objects](tcl-reference-en.md#classes-and-objects).
+
 ## Classes in C
 
 A library can give the scripts objects whose methods are its C
@@ -4401,6 +3994,413 @@ messages and runs the methods only when one of its modules has a class
 derived from a class in C with `callback` lines, when `KEEP` names such a class,
 or when it keeps every built-in command; another build refuses both
 calls.
+
+## The compiler on the chip
+
+The option `DGX_TCL_COMPILER`, "Compile Tcl scripts on the chip too" under
+`DGX_ENABLE_TCL` in the DGX menu, puts the compiler in the firmware: the
+same code as `dgx_tclc`. The firmware then compiles text that arrives
+while it runs:
+
+- a script the program holds as text, read from a file or the network,
+  with `dgx_tcl_compile()`;
+- commands typed on the serial port, with [the console](#the-console);
+- the text of `eval` and `uplevel`, and the scripts and expressions that
+  commands take from a substitution, as Tcl runs them; see
+  [Evaluating text](tcl-reference-en.md#evaluating-text).
+
+The firmware keeps every built-in command, since a text that arrives later
+may call any of them; see [What it costs](#what-it-costs). Of the commands
+written in C it has those of the sets the program has added; a build with
+[needs](#modules) keeps those its scripts call and those `KEEP` names.
+`dgx_tclsh` and the tests on the computer always have the compiler.
+
+### dgx_tcl_compile
+
+```c
+dgx_tcl_status_t dgx_tcl_compile(dgx_tcl_t *tcl, const char *text, size_t len, const char *name, dgx_tcl_unit_t *unit);
+```
+
+Compiles a script into a module of the interpreter and loads it, as
+`dgx_tcl_load()` loads one; `dgx_tcl_start()` then runs it.
+
+- `text` is the script, not NUL-terminated, `len` bytes long.
+- `name` is the name of its file, which errors give with the line; `NULL`
+  for `""`.
+- `unit` is where the module is kept, for `dgx_tcl_start()`.
+
+Returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` for an error in the script, a
+module refused or no memory, with the message, the file and the line
+given to the error function.
+
+```c
+static dgx_tcl_unit_t unit;
+if (dgx_tcl_compile(&tcl, text, len, "menu.tcl", &unit) != DGX_TCL_OK) return;
+dgx_tcl_start(&tcl, &unit, 256);
+```
+
+The text is compiled as `dgx_tclc` compiles a file, with three
+differences:
+
+- A name that is no command when the script is compiled, such as a
+  procedure that a module loaded later or a later script defines, is
+  looked up when the call runs, as in Tcl. A call of a name that nothing
+  defines is then the error `invalid command name "x"`. `dgx_tclc` stops
+  the build at it.
+- A script or an expression that a command takes from a substitution,
+  `expr $e`, `if $cond {...}`, `foreach x $l $body`, is compiled when it
+  runs, as in Tcl. `dgx_tclc` stops the build at it, as it must be in
+  braces there.
+- The commands written in C it may call are those of the sets added to the
+  interpreter, with their descriptions. A call of one is laid out and
+  checked as `dgx_tclc -c` lays it out.
+
+The text is compiled as it is given, as Tcl's `eval` takes a text: a CR
+before an LF stays in it. `dgx_tclc` reads a file as `tclsh` does, with the
+ends of its lines made LF, see [dgx_tclc](#dgx_tclc); a program that
+compiles a file written with CR LF at the ends of its lines takes out the
+CR before each LF itself. The console takes CR, LF and CR LF alike as the
+end of a line.
+
+The module lies in the memory of the interpreter, counted against its
+limit, together with the text of the script, which the chain of calls of
+an error quotes as in a module made by `dgx_tclc -g`. The text given may be
+freed at once. The module stays until `dgx_tcl_deinit()`, as every module
+does. In a firmware built with `DGX_TCL_RELEASE` it has no line tables;
+see [Debug and release](#debug-and-release).
+
+The program in [tcl_console](../examples/tcl_console) compiles a few
+procedures for the LED of the board from a string at its start:
+
+```c
+if (dgx_tcl_compile(&tcl, led_script, strlen(led_script), "leds.tcl", &leds) != DGX_TCL_OK ||
+    dgx_tcl_start(&tcl, &leds, 0) != DGX_TCL_OK)
+    return;
+```
+
+### The console
+
+A console runs commands that arrive as lines. Each command is compiled as
+`dgx_tcl_compile()` compiles a text and runs as a script of its own, one
+after another, while the other scripts go on.
+
+- The result of each command, unless it is empty, goes to the output
+  function of the configuration with a newline, as `tclsh` prints it. Its
+  error goes to the error function, with the file `console`.
+- A command may take several lines, as `tclsh` reads them: a line after
+  which a brace, a bracket or a quote is still open, or that ends in a
+  backslash, waits for the next. The error of a command, of a word inside
+  it too, is told once its text is whole.
+- A procedure a command defines and a variable it sets stay. The memory of
+  the command goes back when it ends, or when the procedures it defined
+  are defined anew.
+- A class is defined in a file compiled whole, a module or the text of
+  `dgx_tcl_compile()`, not in a command of the console, which goes once it
+  has run: `oo::class create` and `oo::define` there are the error
+  `oo::class is not taken in a line: a class is defined in a file, which is
+  compiled whole`.
+
+#### On a chip: dgx_tcl_console_step
+
+```c
+#include "dgx_tcl_freertos.h"
+
+void dgx_tcl_console_init(dgx_tcl_console_t *console, dgx_tcl_t *tcl, uint32_t stack_cells);
+int32_t dgx_tcl_console_step(dgx_tcl_console_t *console, uint32_t steps, int32_t max_ms);
+```
+
+`dgx_tcl_console_init()` sets up a console of an interpreter, which must
+have the compiler on the chip. `stack_cells` is the stack of the script of
+each command, as `dgx_tcl_start()` takes it; 0 takes that of the
+configuration. The program gives the storage of the
+`dgx_tcl_console_t`.
+
+`dgx_tcl_console_step()` reads the standard input, the serial port that
+`idf.py monitor` opens, and is the whole loop of the task:
+
+```c
+static dgx_tcl_console_t console;
+
+dgx_tcl_console_init(&console, &tcl, 0);
+for (;;) dgx_tcl_console_step(&console, 1000, -1);
+```
+
+- It reads what has come without waiting for it and echoes it. Backspace
+  rubs out a character, a tab is a space, and Ctrl-C drops the command
+  that runs, or the lines typed of one not yet complete.
+- What is typed while a command runs, a pasted script too, is kept, up to
+  `DGX_TCL_CONSOLE_AHEAD`, 1 KB, and taken when the command ends. What
+  comes past that is lost, and the console says so.
+- A line longer than 255 bytes (`DGX_TCL_CONSOLE_LINE` less one) is
+  refused, and so is the command it belongs to.
+- It runs the scripts with `dgx_tcl_step_wait()`, waiting at most 20 ms so
+  that what is typed is read at once: `max_ms` is at most 20, and a
+  negative one is 20. When a command has ended, its result is printed or
+  its error told, and the prompt comes again: `%`, or `>` for the next line
+  of a command. The prompt and the echo go to `stdout`, the result to the
+  output function of the configuration.
+- It returns what `dgx_tcl_step()` returned.
+
+The console sets the standard input to read without waiting, with
+`fcntl()`. The port itself keeps 128 bytes of what comes; the driver of
+the port keeps more in its buffer while the scripts run:
+`uart_driver_install()` and `uart_vfs_dev_use_driver()` for a UART,
+`usb_serial_jtag_driver_install()` and `usb_serial_jtag_vfs_use_driver()`
+for USB Serial/JTAG, as [tcl_console](../examples/tcl_console) installs
+it. Where the input cannot be set so, the console asks `select()` whether
+a byte has come, which needs that driver. Without either, it says once
+that it cannot read the input, and the scripts go on.
+
+[Getting started](tcl-start-en.md#the-console-on-the-board) shows a
+session with this console on the CYD. `dgx_tclsh` compiles the lines typed
+at its prompt in the same way.
+
+#### A program's own input
+
+```c
+dgx_tcl_status_t dgx_tcl_console_line(dgx_tcl_console_t *console, const char *line, size_t len);
+dgx_tcl_console_state_t dgx_tcl_console_poll(dgx_tcl_console_t *console);
+void dgx_tcl_console_cancel(dgx_tcl_console_t *console);
+void dgx_tcl_console_deinit(dgx_tcl_console_t *console);
+```
+
+A program with input of its own, such as a network connection or a
+display with keys, gives each line to the console and steps the
+interpreter itself:
+
+- `dgx_tcl_console_line()` takes a line without its newline. When the
+  command is complete, it is compiled and starts, to run at the next
+  `dgx_tcl_step()`; an error of compiling goes to the error function at
+  once. It returns `DGX_TCL_ERROR` and does not take the line while a
+  command still runs; the program keeps such a line until the console is
+  ready again. It also returns `DGX_TCL_ERROR` from the function of a
+  command and without memory for the line, and then the error function is
+  told why.
+- `dgx_tcl_console_poll()`, called after each `dgx_tcl_step()`, prints the
+  result of the command that has ended, or tells its error, and returns
+  what the console waits for: `DGX_TCL_CONSOLE_READY`, a new command;
+  `DGX_TCL_CONSOLE_MORE`, the next line of a command whose text leaves a
+  brace, a bracket or a quote open or ends in a backslash;
+  `DGX_TCL_CONSOLE_BUSY`, the end of the command that runs. The program
+  shows its prompt by this.
+- `dgx_tcl_console_cancel()` drops the command that runs, as Ctrl-C does,
+  or the lines of one not yet complete.
+- `dgx_tcl_console_deinit()` ends a console: its command is dropped and
+  its memory goes back. `dgx_tcl_deinit()` ends the consoles of the
+  interpreter that are left, after which this call does nothing.
+
+None of them is called from the function of a command.
+
+```c
+static dgx_tcl_console_t console;
+dgx_tcl_console_init(&console, &tcl, 0);
+
+/* a line has come from the network */
+if (dgx_tcl_console_line(&console, line, len) != DGX_TCL_OK)
+    keep_for_later(line, len); /* a command still runs */
+
+/* the loop of the task */
+for (;;) {
+    int32_t wait = dgx_tcl_step(&tcl, esp_timer_get_time() / 1000, 1000);
+    switch (dgx_tcl_console_poll(&console)) {
+    case DGX_TCL_CONSOLE_READY: show_prompt("% "); break;
+    case DGX_TCL_CONSOLE_MORE: show_prompt("> "); break;
+    case DGX_TCL_CONSOLE_BUSY: break;
+    }
+    /* ... sleep for at most wait ms, or until a line comes ... */
+}
+```
+
+### Text compiled while the scripts run
+
+How `eval`, `uplevel`, `after` and the commands that take scripts from a
+substitution compile and run their text, what a firmware without the
+compiler on the chip runs, and the errors it gives instead, are in
+[Evaluating text](tcl-reference-en.md#evaluating-text).
+
+### What it costs
+
+- Flash: built with ESP-IDF 6.1 and optimized for size (`-Os`), the
+  option adds 107 KB to a firmware for an ESP32 or an ESP32-S3 that runs
+  scripts with every built-in command, and 127 KB for an ESP32-P4;
+  optimized for speed (`-O2`), 138 KB, 139 KB and 161 KB. Each firmware
+  is compared with the same one without the option, which keeps every
+  built-in command too.
+  A firmware whose scripts are compiled at build time and call a few
+  commands keeps every built-in command with it as well; see
+  [Size](#size).
+- Stack: compiling a text takes stack of the task that runs the scripts,
+  more for each level of nesting of the text, a script in braces or in
+  brackets inside another; how much depends on the command whose script it
+  is and on the optimization. The option `DGX_TCL_COMPILER_DEPTH`,
+  "Nesting of a text the compiler on the chip takes", 8 by default, 4 to
+  32, is the deepest nesting a text may have. Past it the text is the
+  error `nesting too deep`, never a stack overflow. The figures are in
+  [Stack](#stack) below.
+- Memory: while it compiles, the compiler takes memory of the
+  interpreter, counted against its limit: from 3.5 KB for a short command
+  to about 8 KB for a procedure of a few lines, more for a longer text,
+  measured on an ESP32. It gives the memory back when it is done. The
+  module of a text that stays takes some 0.5 to 1 KB for a command or a
+  short procedure: its code, its text, and the records of the interpreter.
+
+### Stack
+
+The stack a task took, in bytes, from its start to the end of one script:
+the most it used, read with `uxTaskGetStackHighWaterMark()`. Measured on an
+ESP32-S3 (ESP32-S3-Zero) with ESP-IDF 6.1, `DGX_TCL_COMPILER_DEPTH` 8, the
+firmware optimized for size (`-Os`) and for speed (`-O2`). Each script ran
+in a task of its own; "nested 8 levels" is a text whose command holds
+the same command in its script eight times over.
+
+| What the script does | `-Os` | `-O2` |
+| --- | --- | --- |
+| runs a module compiled with the firmware, nothing compiled on the chip | 1,612 | 1,676 |
+| `dgx_tcl_compile()` of one command | 3,356 | 3,628 |
+| `dgx_tcl_compile()`, `if` nested 8 levels | 6,460 | 8,572 |
+| `dgx_tcl_compile()`, `try ... finally` nested 8 levels | 8,556 | 10,060 |
+| `eval` of one command | 4,348 | 4,732 |
+| `eval`, `if` nested 8 levels | 7,548 | 9,724 |
+| `eval`, `try ... finally` nested 8 levels | 9,516 | 11,276 |
+| `eval`, the `script` word of a command in C nested 8 levels, in a procedure | 16,492 | 19,228 |
+
+Each level of nesting takes about:
+
+| The script of | `-Os` | `-O2` |
+| --- | --- | --- |
+| `if` | 400 | 620 |
+| `try ... finally` | 650 | 820 |
+| a `script` word of a command in C | 1,520 | 1,810 |
+
+The console compiles a line as `dgx_tcl_compile()` does; `eval` in a
+running script takes about 1 KB more. To size the stack of the task that
+runs the scripts, add to what the program itself takes there the row of the
+deepest text it is to compile, or the cost of one command and a level of
+the second table for each level of nesting, up to
+`DGX_TCL_COMPILER_DEPTH`:
+
+- `if` and `try` nested 8 levels take at most 9.3 KB with `-Os` and
+  11 KB with `-O2`, `eval` included.
+- The `script` words of commands in C of the program nest at a higher
+  cost: `eval` of one command, 4.3 KB with `-Os` or 4.7 KB with `-O2`, plus
+  1.5 or 1.8 KB a level, 16.1 KB and 18.8 KB for 8 levels. A smaller
+  `DGX_TCL_COMPILER_DEPTH` lowers the most a text can take: with 4 levels,
+  about 11.7 KB with `-O2`.
+
+[tcl_console](../examples/tcl_console) gives its task 12 KB: enough for the
+lines typed and for `eval` of `if` and `try` nested 8 levels, at most
+11 KB with `-O2`. Its firmware has no command in C that takes a script. A
+program that adds such commands to the console needs more: 20 KB covers
+their `script` words nested 8 levels with `-O2`.
+
+## Tools on the computer
+
+`make -C examples/tcl_host` builds both tools into
+`examples/tcl_host/build-host/`, from the same sources as the interpreter,
+in a shell where ESP-IDF is not activated: its linker does not link
+programs for the computer. `make -C examples/tcl_host run` also builds and
+runs the example: a thermostat written in Tcl, run by a C program that
+gives it commands, a structure, an object and events of its own. See
+[Getting started](tcl-start-en.md#tcl-on-the-computer).
+
+A program of one's own on the computer includes `host/dgx_host.mk` in its
+`Makefile` and builds the interpreter from `DGX_HOST_SRCS_TCL`, with
+`DGX_HOST_CPPFLAGS_TCL`, `DGX_HOST_CPPFLAGS`, `DGX_HOST_CFLAGS` and
+`DGX_HOST_LDLIBS`. The queue of `dgx_tcl_freertos.h` and the `gpio`
+commands are built only with ESP-IDF and are left out. A program whose
+threads post methods to the scripts adds the ring of
+`host/tcl/dgx_tcl_host_ring.h`: `DGX_HOST_SRCS_TCL_RING`,
+`DGX_HOST_CPPFLAGS_TCL_RING` and `DGX_HOST_LDLIBS_TCL_RING`.
+[examples/tcl_host/Makefile](../examples/tcl_host/Makefile) builds its
+program this way.
+
+### dgx_tclc
+
+`dgx_tclc` is the compiler, the same code that the firmware build runs;
+the build makes its own copy, see [Modules](#modules).
+
+```
+dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] file.tcl ...
+dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
+dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
+dgx_tclc -w module.lines [-w module.lines]... [error.txt]
+```
+
+| Option | What it does |
+| --- | --- |
+| `-c file` | a description file of commands written in C, for the checks at build time; may be given several times. The build gives the files of DGX and of every extension |
+| `-m file` | a module compiled before, a [library](#libraries) whose procedures and structs the files call; may be given several times, in the order the modules are loaded, a procedure of a later one hiding one of the same name of an earlier one |
+| `-o file` | the module to write |
+| `-g` | keeps the text of the scripts in the module, for the chain of calls in error messages |
+| `-l file` | leaves the line tables out of the module and writes them to the file, as a [release build](#debug-and-release) does: an error in the module names places in it instead of lines. It also leaves out the names of the procedures nothing calls by name; the file keeps them |
+| `-L` | with `-l`: every procedure keeps its name, as a library of other modules and a firmware with the compiler on the chip need. The build gives it to the needs that others name among their `LIBRARIES`, and to every need when the compiler on the chip is on |
+| `-w file` | a file of line tables written by `-l`, one for each module; may be given several times. `dgx_tclc` then reads the text of an error, from the file named after the options or from the standard input, and prints it with each place of a module without lines turned into the line; then each place as `file:line:` with the text of that line |
+| `-S` | prints the listing of the instructions |
+| `-p file` | writes a line for each procedure of the module, in the order of its table: a Tcl list of its name, its number and the number of its local variables, including the procedures whose names the module leaves out. The name is quoted as a list element, `{b c}`, `{#f}`, with a newline in it written `\n`, so each procedure takes one line; see [Light contexts](#light-contexts). Then the lines of the classes and of the declarations, see [Classes and objects from C](#classes-and-objects-from-c); then a line for each member of an enum a file gives: `enum`, the file, the enum, the member and its number, `enum guard.tcl game distance 3`, see [Constants and enums](tcl-reference-en.md#constants-and-enums) |
+| `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
+| `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
+| `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
+| `-T file` | makes the C file of a build that keeps only the commands its modules call, in place of `src/tcl/build_all.c`: the built-in commands the files of `-u` list or `-k` names, and the sets of `-c` that `dgx_tcl_init()` adds, each by the function `-i` names after it or with no `ctx`, or, after `-n`, not at all |
+
+- The files given together make one module. With neither `-o` nor `-S`
+  they are only checked.
+- An error is printed as `file:line: message`, which an editor can jump
+  to, and the exit code is then 1. A warning is printed as
+  `file:line: warning: ...`:
+
+  ```
+  menu.tcl:2: warning: this command is named only when the script runs, and the firmware keeps the commands of the core and in C that the scripts of its build call by their names, and those that KEEP of dgx_tcl_need() names (dgx_tclc -k)
+  ```
+
+- A file is read as `tclsh` reads one: CR LF at the end of a line, as an
+  editor of Windows or git with `autocrlf` writes it, and a CR alone are
+  LF. A backslash at the end of such a line goes on with the line, and a
+  word that goes over lines has no CR in it. Files of descriptions,
+  `.tcmd`, are read the same way, and so are the file and the lines typed
+  of `dgx_tclsh`.
+- A file is written only when its contents change, so that a build makes
+  nothing again when nothing changed.
+- An output that is a file `dgx_tclc` reads, by the same name or another,
+  a link among them, is refused, as a C compiler refuses one, and so is a
+  folder: `dgx_tclc -o keep.tcl keep.tcl` stops with
+  `keep.tcl: is a file dgx_tclc reads, which the output would replace`.
+  The file is told by its device and number, which the C library of
+  MinGW does not give: there the check is not made.
+
+### dgx_tclsh
+
+`dgx_tclsh` is the Tcl of DGX on the computer:
+
+```
+dgx_tclsh [-stack cells] [file.tcl]
+```
+
+- Given a file, it compiles the whole file as `dgx_tclc` compiles it, and
+  runs it only when it compiles.
+- Without a file it runs the lines typed at its prompt, each command
+  compiled as [the console](#the-console) of a chip compiles it, into one
+  interpreter. A command that no line has defined yet is looked up when
+  the call runs, and a script or an expression from a substitution is
+  compiled then, as in Tcl. At a terminal it prints the result of each
+  line, as `tclsh` does.
+- It knows the built-in commands, so the language can be tried without a
+  board. Commands written in C need a program: a script that calls them is
+  compiled against their descriptions by `dgx_tclc -c` and run by the
+  program, as in [tcl_host](../examples/tcl_host).
+- Pauses take the time they say, by the clock of the computer, which
+  `uptime` reads too. A file ends when no script is ready and none waits
+  for a time.
+- The scripts of `after` that a line starts run while the prompt waits for
+  the next line, each at its time. What they print starts on a new line,
+  and the prompt is shown again below it; text typed before that stays in
+  the line being typed. When the input ends, the scripts still waiting for
+  their time run as at the end of a file, and then `dgx_tclsh` exits.
+  Built with MinGW on Windows, it has no `poll()` for the standard input:
+  there the scripts due while the prompt waits run when the next line
+  comes.
+- An error that no script catches is printed with its chain of calls, and
+  the exit code is then 1.
+- `-stack` sets the stack of a script in cells, 10000 unless given.
 
 ## Library functions
 

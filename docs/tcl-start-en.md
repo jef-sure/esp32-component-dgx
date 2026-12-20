@@ -8,7 +8,7 @@ of your own, what its C part does, and a command of your own written in
 C.*
 
 DGX includes an interpreter for a subset of Tcl 8.6. It is not `tclsh`
-moved to a microcontroller, and three things work differently:
+moved to a microcontroller, and four things work differently:
 
 - Scripts are compiled to bytecode when the firmware is built. The
   compiled module is embedded in the firmware and runs from flash; RAM
@@ -21,10 +21,16 @@ moved to a microcontroller, and three things work differently:
 - The program decides what the scripts can reach: the built-in commands,
   the command sets of DGX, `gpio` for the pins and `dgx` for drawing, and
   the commands written in C that the program adds.
+- Numbers have 32 bits, as the chip counts. An integer runs from
+  -2147483648 to 2147483647, and a result that does not fit is the error
+  `integer overflow`. A floating-point number is a `float` of C, about 7
+  significant digits: `expr {100.0 / 3}` gives 33.333332, where `tclsh`
+  gives 33.333333333333336.
 
-A script that runs in DGX without an error gives the same result in
-`tclsh` 8.6, apart from the differences listed in the
-[reference](tcl-reference-en.md).
+Apart from these, a script that runs in DGX without an error gives the
+same result in `tclsh` 8.6. The other differences are listed in the
+[reference](tcl-reference-en.md); for one, a leading zero does not make a
+number octal.
 
 - [Tcl on the computer](#tcl-on-the-computer)
 - [The console on the board](#the-console-on-the-board)
@@ -329,8 +335,6 @@ The firmware keeps only the commands its scripts call, and
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
-#define BUILD 1340
-
 void app_main(void)
 {
     static dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(16 * 1024); /* at most 16 KB of the common heap */
@@ -338,7 +342,7 @@ void app_main(void)
     static dgx_tcl_t        tcl;
     static dgx_tcl_unit_t   hello;
 
-    ESP_LOGI("tcl_hello", "build %d, %u bytes of heap free", BUILD, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    ESP_LOGI("tcl_hello", "%u bytes of heap free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
     /* the interrupts of the pins, which gpio wait and gpio on turn on: the service is the program's choice for the whole chip */
     ESP_ERROR_CHECK(gpio_install_isr_service(0));
     /* where the interrupts put the events of the pins for the scripts */

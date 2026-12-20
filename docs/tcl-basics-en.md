@@ -791,7 +791,9 @@ Two differences from `tclsh` 8.6 follow from the 32-bit numbers:
 `float`, `0.1000000015`, where `tclsh` gives `0.1000000000`.
 
 `string is` knows the classes `integer`, `double`, `boolean`, `digit`,
-`alpha`, `alnum`, `space`, `upper` and `lower`. There are no regular
+`alpha`, `alnum`, `space`, `upper` and `lower`. The empty string passes
+every class, as in Tcl; `-strict` makes it fail: `string is integer ""`
+is 1, `string is integer -strict ""` is 0. There are no regular
 expressions, `regexp` and `regsub`: `string match`, `string map`, `split`
 and `scan` do the usual work.
 
@@ -996,6 +998,13 @@ enum scene file
 command lamp level {l level}
 command lamp scene {s scene}
 ```
+
+Each line of a description file is a Tcl command. `prefix` begins the
+names of the C functions of the commands: `lamp level` calls
+`lamp_level()`. `command lamp level {l level}` describes the command
+`lamp level` with one word, `l`, of the kind `level`, the enum declared
+above it. The whole format is in
+[C API: The description file](tcl-c-api-en.md#the-description-file).
 
 The members of `level` are in the description. Those of `scene` are given
 by each script file, numbered from 0, or from a number written with a

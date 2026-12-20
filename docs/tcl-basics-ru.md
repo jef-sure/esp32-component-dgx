@@ -797,7 +797,9 @@ Anna is 30 years old
 `tclsh` даёт `0.1000000000`.
 
 `string is` знает классы `integer`, `double`, `boolean`, `digit`, `alpha`,
-`alnum`, `space`, `upper` и `lower`. Регулярных выражений, `regexp` и
+`alnum`, `space`, `upper` и `lower`. Пустая строка подходит к любому
+классу, как в Tcl, а с `-strict` не подходит: `string is integer ""` равно
+1, `string is integer -strict ""` равно 0. Регулярных выражений, `regexp` и
 `regsub`, нет: обычную работу делают `string match`, `string map`, `split`
 и `scan`.
 
@@ -1002,6 +1004,12 @@ enum scene file
 command lamp level {l level}
 command lamp scene {s scene}
 ```
+
+Каждая строка файла описаний — команда Tcl. `prefix` — начало имён
+функций C для команд: `lamp level` вызывает `lamp_level()`.
+`command lamp level {l level}` описывает команду `lamp level` с одним
+словом `l` вида `level` — перечисления, объявленного строкой выше. Весь
+формат — в [C API: Файл описаний](tcl-c-api-ru.md#файл-описаний).
 
 Элементы `level` перечислены в описании. Элементы `scene` задаёт каждый
 файл скриптов, нумеруя их с 0 или с числа, записанного при элементе:
