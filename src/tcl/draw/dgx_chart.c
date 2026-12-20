@@ -40,7 +40,8 @@ typedef struct
 
 struct dgx_tcl_chart_t
 {
-    dgx_chart_t        chart;
+    dgx_chart_t       *chart; /* the chart drawn: made, or one the program lends */
+    dgx_chart_t        made;  /* the chart of a script */
     dgx_chart_series_t series[SERIES_MAX];
     /* of a chart a script made: the colors 0xRRGGBB of the paper, the grid and each series, -1 for none */
     int32_t           paper, grid;
@@ -70,11 +71,30 @@ static dgx_screen_t *screen_of(dgx_tcl_call_t *call, dgx_tcl_value_t value)
     return dgx_tcl_value_ref(call, value, &dgx_tcl_draw_screen_type, &screen) == DGX_TCL_OK ? (dgx_screen_t *)screen : NULL;
 }
 
+/*
+ * The charts a program lends: its own dgx_chart_t, which it set up and whose values are its own. A command takes one for
+ * the call in a record of the stack, which remembers nothing: its axes are drawn when a script asks, as a program in C
+ * draws them.
+ */
+const dgx_tcl_type_t dgx_tcl_chart_type = {"chart", NULL};
+
+/* the chart a word refers to: one the program lends, in *lent, or one a script made; NULL with the error set */
+static dgx_tcl_chart_t *chart_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, dgx_tcl_chart_t *lent)
+{
+    void *object;
+    /* a value tried one way may be tried another: a word that is neither keeps the error of a chart of a script */
+    if (dgx_tcl_value_ref(call, word, &dgx_tcl_chart_type, &object) == DGX_TCL_OK) {
+        *lent = (dgx_tcl_chart_t){.chart = object};
+        return lent;
+    }
+    return dgx_tcl_value_ref(call, word, &dgx_tcl_charts_chart_type, &object) == DGX_TCL_OK ? object : NULL;
+}
+
 /* whether n names a series of the chart; false with the error set */
 static bool series_ok(dgx_tcl_call_t *call, const dgx_tcl_chart_t *c, int32_t n)
 {
-    if (n >= 0 && n < c->chart.series_count) return true;
-    dgx_tcl_errorf(call, "no series %d: the chart has %d, from 0", (int)n, c->chart.series_count);
+    if (n >= 0 && n < c->chart->series_count) return true;
+    dgx_tcl_errorf(call, "no series %d: the chart has %d, from 0", (int)n, c->chart->series_count);
     return false;
 }
 
@@ -82,9 +102,9 @@ static bool series_ok(dgx_tcl_call_t *call, const dgx_tcl_chart_t *c, int32_t n)
 static void colors_for(dgx_tcl_chart_t *c, const dgx_screen_t *scr)
 {
     if (!c->own) return;
-    c->chart.paper = on(scr, c->paper);
-    c->chart.grid  = c->grid >= 0 ? on(scr, c->grid) : 0;
-    for (int i = 0; i < c->chart.series_count; ++i) {
+    c->chart->paper = on(scr, c->paper);
+    c->chart->grid  = c->grid >= 0 ? on(scr, c->grid) : 0;
+    for (int i = 0; i < c->chart->series_count; ++i) {
         dgx_chart_series_t *s = &c->series[i];
         s->paint.color        = on(scr, c->color[i]);
         if (c->mix[i] >= 0) s->paint.paper = on(scr, c->mix[i]);
@@ -124,7 +144,7 @@ static esp_err_t axis_draw(dgx_screen_t *scr, dgx_tcl_chart_t *c, chart_axis_t *
     axis.unit      = a->text && a->text[0] ? a->text : NULL;
     axis.label     = a->labels ? axis_label : NULL;
     axis.user_data = a;
-    return dgx_chart_axis_draw(scr, &c->chart, &axis);
+    return dgx_chart_axis_draw(scr, c->chart, &axis);
 }
 
 /* the axes the chart remembers drawn again: all of them after a drawing of the whole chart, else the bottom one */
@@ -143,8 +163,8 @@ void dgx_tcl_charts_release(dgx_tcl_chart_t *c)
     for (int i = 0; i < 3; ++i)
         dgx_tcl_draw_free(c->memory, c->axes[i].text, c->axes[i].text_size);
     if (!c->own) return;
-    const size_t bytes = (size_t)c->chart.count * sizeof(int32_t);
-    for (int i = 0; i < c->chart.series_count; ++i)
+    const size_t bytes = (size_t)c->chart->count * sizeof(int32_t);
+    for (int i = 0; i < c->chart->series_count; ++i)
         dgx_tcl_draw_free(c->memory, c->series[i].values, bytes);
     dgx_tcl_draw_free(c->memory, c, sizeof *c);
 }
@@ -166,38 +186,41 @@ dgx_tcl_status_t dgx_tcl_charts_chart(dgx_tcl_call_t *call, int32_t x, int32_t y
     c->own    = true;
     c->paper  = paper;
     c->grid   = grid;
-    c->chart  = (dgx_chart_t){
-         .x       = (int)x,
-         .y       = (int)y,
-         .w       = (int)width,
-         .h       = (int)height,
-         .series  = c->series,
-         .count   = (int)count,
-         .min     = {(int32_t)min, (int32_t)rmin},
-         .max     = {(int32_t)max, (int32_t)rmax},
-         .step_px = (int)step,
-         .grid_x  = (int)gridx,
-         .flags   = grid != -1 ? DGX_CHART_GRID : 0u,
-         .mode    = sweep ? DGX_CHART_SWEEP : DGX_CHART_SHIFT
+    c->chart  = &c->made;
+    c->made   = (dgx_chart_t){
+          .x       = (int)x,
+          .y       = (int)y,
+          .w       = (int)width,
+          .h       = (int)height,
+          .series  = c->series,
+          .count   = (int)count,
+          .min     = {(int32_t)min, (int32_t)rmin},
+          .max     = {(int32_t)max, (int32_t)rmax},
+          .step_px = (int)step,
+          .grid_x  = (int)gridx,
+          .flags   = grid != -1 ? DGX_CHART_GRID : 0u,
+          .mode    = sweep ? DGX_CHART_SWEEP : DGX_CHART_SHIFT
     };
     return dgx_tcl_return_ref(call, &dgx_tcl_charts_chart_type, c);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_chart_t *c, dgx_tcl_charts_kind_t kind, int32_t color, float width, int32_t area,
-                                       bool right, bool hidden, bool soft, int32_t opacity, int32_t paper)
+dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_kind_t kind, int32_t color, float width,
+                                       int32_t area, bool right, bool hidden, bool soft, int32_t opacity, int32_t paper)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     static const int kinds[] = {
         [DGX_TCL_CHARTS_KIND_LINE] = DGX_CHART_LINE, [DGX_TCL_CHARTS_KIND_CURVE] = DGX_CHART_CURVE, [DGX_TCL_CHARTS_KIND_BARS] = DGX_CHART_BARS};
     if (!c->own) return dgx_tcl_error(call, DGX_TCL_LIT("the program set up this chart: its series are its own"));
-    const int n = c->chart.series_count;
+    const int n = c->chart->series_count;
     if (n == SERIES_MAX) return dgx_tcl_errorf(call, "a chart has at most %d series", SERIES_MAX);
     if (!color_ok(call, color) || (area != -1 && !color_ok(call, area)) || (paper != -1 && !color_ok(call, paper))) return DGX_TCL_ERROR;
     if (opacity < 0 || opacity > 255) return dgx_tcl_errorf(call, "bad opacity %d: must be from 0 to 255", (int)opacity);
     if (!(width >= 0.0f && width <= 255.0f)) return dgx_tcl_errorf(call, "bad width %g: must be from 0 to 255 pixels", (double)width);
     dgx_tcl_memory_t *memory;
-    int32_t          *values = dgx_tcl_draw_alloc(call, (size_t)c->chart.count * sizeof(int32_t), "the values of a series", "charts", &memory);
+    int32_t          *values = dgx_tcl_draw_alloc(call, (size_t)c->chart->count * sizeof(int32_t), "the values of a series", "charts", &memory);
     if (!values) return DGX_TCL_ERROR;
-    for (int i = 0; i < c->chart.count; ++i)
+    for (int i = 0; i < c->chart->count; ++i)
         values[i] = DGX_CHART_GAP;
     dgx_chart_series_t *s = &c->series[n];
     *s                    = (dgx_chart_series_t){.values = values, .kind = kinds[kind], .width = (int)lroundf(width * 16.0f)};
@@ -208,23 +231,27 @@ dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_chart_t *c,
     if (opacity != 255) s->paint.flags |= DGX_PAINT_OPACITY, s->paint.opacity = (uint8_t)opacity;
     if (paper != -1) s->paint.flags |= DGX_PAINT_PAPER;
     c->color[n] = color, c->area[n] = area, c->mix[n] = paper;
-    c->chart.series_count = n + 1;
+    c->chart->series_count = n + 1;
     return dgx_tcl_return_int(call, n);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_hide(dgx_tcl_call_t *call, dgx_tcl_chart_t *c, int32_t series, bool hide)
+dgx_tcl_status_t dgx_tcl_charts_hide(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, bool hide)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     if (!series_ok(call, c, series)) return DGX_TCL_ERROR;
     if (hide) c->series[series].flags |= DGX_CHART_HIDDEN;
     else c->series[series].flags &= ~DGX_CHART_HIDDEN;
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_values(dgx_tcl_call_t *call, dgx_tcl_chart_t *c, int32_t series, dgx_tcl_list_t values)
+dgx_tcl_status_t dgx_tcl_charts_values(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, dgx_tcl_list_t values)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     if (!series_ok(call, c, series)) return DGX_TCL_ERROR;
     const size_t n = dgx_tcl_list_count(values);
-    if (n != (size_t)c->chart.count) return dgx_tcl_errorf(call, "%u values to a chart of %d places", (unsigned)n, c->chart.count);
+    if (n != (size_t)c->chart->count) return dgx_tcl_errorf(call, "%u values to a chart of %d places", (unsigned)n, c->chart->count);
     int32_t *a = c->series[series].values;
     /* first the words, then the array: a word that is no number leaves the values as they were */
     for (size_t i = 0; i < n; ++i) {
@@ -238,26 +265,30 @@ dgx_tcl_status_t dgx_tcl_charts_values(dgx_tcl_call_t *call, dgx_tcl_chart_t *c,
         int32_t       v = DGX_CHART_GAP;
         dgx_tcl_value_str(call, dgx_tcl_list_item(values, i), &t);
         if (t.len) dgx_tcl_value_int(call, dgx_tcl_list_item(values, i), &v);
-        a[(c->chart.first + (int)i) % c->chart.count] = v;
+        a[(c->chart->first + (int)i) % c->chart->count] = v;
     }
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_plot(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_chart_t *c)
+dgx_tcl_status_t dgx_tcl_charts_plot(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     dgx_screen_t *scr = screen_of(call, screen);
     if (!scr) return DGX_TCL_ERROR;
     colors_for(c, scr);
-    if (drawn(call, dgx_chart_draw(scr, &c->chart)) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (drawn(call, dgx_chart_draw(scr, c->chart)) != DGX_TCL_OK) return DGX_TCL_ERROR;
     return drawn(call, axes_again(scr, c, true));
 }
 
-dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_chart_t *c, dgx_tcl_list_t values)
+dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_list_t values)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     dgx_screen_t *scr = screen_of(call, screen);
     if (!scr) return DGX_TCL_ERROR;
     const size_t n = dgx_tcl_list_count(values);
-    if (n != (size_t)c->chart.series_count) return dgx_tcl_errorf(call, "%u values to a chart of %d series", (unsigned)n, c->chart.series_count);
+    if (n != (size_t)c->chart->series_count) return dgx_tcl_errorf(call, "%u values to a chart of %d series", (unsigned)n, c->chart->series_count);
     int32_t v[SERIES_MAX];
     for (size_t i = 0; i < n; ++i) {
         dgx_tcl_str_t t;
@@ -267,21 +298,23 @@ dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     }
     bool whole = false;
     colors_for(c, scr);
-    if (drawn(call, dgx_chart_push(scr, &c->chart, v, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (drawn(call, dgx_chart_push(scr, c->chart, v, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
     /* the marks of a bottom axis move with the values; a chart drawn whole has every axis drawn again */
-    if ((whole || c->chart.mode == DGX_CHART_SHIFT) && drawn(call, axes_again(scr, c, whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if ((whole || c->chart->mode == DGX_CHART_SHIFT) && drawn(call, axes_again(scr, c, whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
     return dgx_tcl_return_int(call, whole);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_redraw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_chart_t *c, int32_t from, int32_t n)
+dgx_tcl_status_t dgx_tcl_charts_redraw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, int32_t from, int32_t n)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     dgx_screen_t *scr = screen_of(call, screen);
     if (!scr) return DGX_TCL_ERROR;
-    if (from < 0 || n < 1 || from > c->chart.count - n)
-        return dgx_tcl_errorf(call, "bad places %d to %d: the chart has %d, from 0", (int)from, (int)(from + n - 1), c->chart.count);
+    if (from < 0 || n < 1 || from > c->chart->count - n)
+        return dgx_tcl_errorf(call, "bad places %d to %d: the chart has %d, from 0", (int)from, (int)(from + n - 1), c->chart->count);
     bool whole = false;
     colors_for(c, scr);
-    if (drawn(call, dgx_chart_redraw(scr, &c->chart, (int)from, (int)n, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (drawn(call, dgx_chart_redraw(scr, c->chart, (int)from, (int)n, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (whole && drawn(call, axes_again(scr, c, true)) != DGX_TCL_OK) return DGX_TCL_ERROR;
     return dgx_tcl_return_int(call, whole);
 }
@@ -316,10 +349,12 @@ static bool axis_of(dgx_tcl_call_t *call, dgx_tcl_charts_side_t side, bool line,
     return true;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_chart_t *c, dgx_tcl_charts_side_t side,
+dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side,
                                      dgx_tcl_value_t font, int32_t color, bool line, int32_t paper, int32_t tick, int32_t gap, int32_t decimals,
                                      dgx_tcl_str_t unit, int32_t every, dgx_tcl_list_t labels)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     dgx_screen_t *scr = screen_of(call, screen);
     chart_axis_t  a   = {.on = true, .color = color, .paper = paper};
     if (!scr || !font_of(call, font, &a.font) || !axis_of(call, side, line, tick, gap, decimals, &a.axis)) return DGX_TCL_ERROR;
@@ -347,17 +382,25 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
         memcpy(at, t.text, t.len);
         at += t.len + 1;
     }
-    a.labels           = (int)n;
+    a.labels = (int)n;
+    colors_for(c, scr);
+    if (!c->own) {
+        /* a chart the program lends remembers no axis: this one is drawn, and its labels go back */
+        const esp_err_t err = axis_draw(scr, c, &a);
+        dgx_tcl_draw_free(memory, a.text, a.text_size);
+        return drawn(call, err);
+    }
     chart_axis_t *kept = &c->axes[a.axis.side];
     dgx_tcl_draw_free(c->memory, kept->text, kept->text_size);
     *kept = a;
-    colors_for(c, scr);
     return drawn(call, axis_draw(scr, c, kept));
 }
 
-dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_chart_t *c, dgx_tcl_charts_side_t side, dgx_tcl_value_t font, bool line,
+dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side, dgx_tcl_value_t font, bool line,
                                          int32_t tick, int32_t gap, int32_t decimals, dgx_tcl_str_t unit)
 {
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
     const dgx_font_t *f;
     dgx_chart_axis_t  axis;
     char              u[32];
@@ -368,5 +411,96 @@ dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_chart_t *
     const dgx_font_context_t text = {.font = f};
     axis.text                     = f ? &text : NULL;
     axis.unit                     = unit.len ? u : NULL;
-    return dgx_tcl_return_int(call, dgx_chart_axis_size(&c->chart, &axis));
+    return dgx_tcl_return_int(call, dgx_chart_axis_size(c->chart, &axis));
+}
+
+dgx_tcl_status_t dgx_tcl_charts_scale(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_which_t which)
+{
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
+    dgx_chart_scale_t sc;
+    dgx_chart_scale(c->chart, which == DGX_TCL_CHARTS_WHICH_RIGHT ? DGX_CHART_RIGHT_SCALE : DGX_CHART_LEFT_SCALE, &sc);
+    if (dgx_tcl_append_int(call, sc.min) != DGX_TCL_OK || dgx_tcl_append_int(call, sc.max) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return dgx_tcl_append_int(call, sc.step);
+}
+
+dgx_tcl_status_t dgx_tcl_charts_place(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t x)
+{
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
+    return dgx_tcl_return_int(call, dgx_chart_place_at(c->chart, (int)x));
+}
+
+/* sixteenths of a pixel as pixels of the words of dgx: a whole x is the middle of pixel x */
+static float pixels_of(int v16)
+{
+    return (float)(v16 - 8) / 16.0f;
+}
+
+dgx_tcl_status_t dgx_tcl_charts_at(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t place, dgx_tcl_list_t args)
+{
+    dgx_tcl_chart_t lent, *c = chart_of(call, chart, &lent);
+    if (!c) return DGX_TCL_ERROR;
+    const size_t n = dgx_tcl_list_count(args);
+    if (n != 0 && n != 2) return dgx_tcl_error(call, DGX_TCL_LIT("wrong # args: should be \"dgx at chart place ?left|right value?\""));
+    if (place < 0 || place >= c->chart->count) return dgx_tcl_errorf(call, "no place %d: the chart has %d, from 0", (int)place, c->chart->count);
+    if (dgx_tcl_append_float(call, pixels_of(dgx_chart_x_of(c->chart, (int)place))) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (!n) return DGX_TCL_OK;
+    dgx_tcl_str_t side;
+    int32_t       value;
+    if (dgx_tcl_value_str(call, dgx_tcl_list_item(args, 0), &side) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    const bool left = side.len == 4 && !memcmp(side.text, "left", 4), right = side.len == 5 && !memcmp(side.text, "right", 5);
+    if (!left && !right) return dgx_tcl_errorf(call, "bad side \"%.*s\": must be left or right", (int)side.len, side.text);
+    if (dgx_tcl_value_int(call, dgx_tcl_list_item(args, 1), &value) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    dgx_chart_scale_t sc;
+    dgx_chart_scale(c->chart, right ? DGX_CHART_RIGHT_SCALE : DGX_CHART_LEFT_SCALE, &sc);
+    return dgx_tcl_append_float(call, pixels_of(dgx_chart_y_of(&sc, c->chart, value)));
+}
+
+/* the slices a pie may have, whose paints are on the stack */
+#define SLICES_MAX 16
+
+dgx_tcl_status_t dgx_tcl_charts_pie(dgx_tcl_call_t *call, dgx_tcl_value_t screen, float x, float y, float inner, float outer, dgx_tcl_list_t values,
+                                    dgx_tcl_list_t colors, float turn, float gap, bool soft, int32_t opacity, int32_t paper)
+{
+    dgx_screen_t *scr = screen_of(call, screen);
+    if (!scr) return DGX_TCL_ERROR;
+    const size_t n = dgx_tcl_list_count(values);
+    if (n != dgx_tcl_list_count(colors))
+        return dgx_tcl_errorf(call, "%u values and %u colors: a color for every value", (unsigned)n, (unsigned)dgx_tcl_list_count(colors));
+    if (!n || n > SLICES_MAX) return dgx_tcl_errorf(call, "a pie has from 1 to %d slices", SLICES_MAX);
+    if (!isfinite(x) || !isfinite(y) || fabsf(x) > SIDE_MAX || fabsf(y) > SIDE_MAX)
+        return dgx_tcl_errorf(call, "bad centre %g %g: from -32767 to 32767", (double)x, (double)y);
+    if (!isfinite(inner) || !isfinite(outer) || inner < 0 || outer <= inner || outer > SIDE_MAX)
+        return dgx_tcl_errorf(call, "bad radii %g %g: from 0 to 32767, the inner one below the outer one", (double)inner, (double)outer);
+    if (!isfinite(turn) || !isfinite(gap) || gap < 0 || gap > 255) return dgx_tcl_error(call, DGX_TCL_LIT("-gap is pixels, from 0 to 255"));
+    if (opacity < 0 || opacity > 255) return dgx_tcl_errorf(call, "bad opacity %d: must be from 0 to 255", (int)opacity);
+    if (paper != -1 && !color_ok(call, paper)) return DGX_TCL_ERROR;
+    int32_t     v[SLICES_MAX];
+    dgx_paint_t paints[SLICES_MAX];
+    for (size_t i = 0; i < n; ++i) {
+        int32_t rgb;
+        if (dgx_tcl_value_int(call, dgx_tcl_list_item(values, i), &v[i]) != DGX_TCL_OK ||
+            dgx_tcl_value_int(call, dgx_tcl_list_item(colors, i), &rgb) != DGX_TCL_OK || !color_ok(call, rgb))
+            return DGX_TCL_ERROR;
+        paints[i] = (dgx_paint_t){.color = on(scr, rgb)};
+        if (soft) paints[i].flags |= DGX_PAINT_SOFT;
+        if (opacity != 255) paints[i].flags |= DGX_PAINT_OPACITY, paints[i].opacity = (uint8_t)opacity;
+        if (paper != -1) paints[i].flags |= DGX_PAINT_PAPER, paints[i].paper = on(scr, paper);
+    }
+    /* the pixels from inner to outer away from the middle of pixel x y, as dgx ring takes them */
+    const int             in16 = (int)lroundf(inner * 16.0f) - 8;
+    const dgx_chart_pie_t pie  = {.x       = (int)lroundf(x * 16.0f) + 8,
+                                  .y       = (int)lroundf(y * 16.0f) + 8,
+                                  .r_inner = in16 > 0 ? in16 : 0,
+                                  .r_outer = (int)lroundf(outer * 16.0f) + 8,
+                                  .values  = v,
+                                  .count   = (int)n,
+                                  .paints  = paints,
+                                  .turn    = turn,
+                                  .gap     = (int)lroundf(gap * 16.0f)};
+    const esp_err_t       err  = dgx_chart_pie_draw(scr, &pie);
+    if (err == ESP_OK) return DGX_TCL_OK;
+    if (err == ESP_ERR_NO_MEM) return dgx_tcl_error_code(call, "no memory for a slice of the pie", "ESP_ERR", "ESP_ERR_NO_MEM", err);
+    return dgx_tcl_error_code(call, "the pie can not be drawn", "ESP_ERR", esp_err_to_name(err), err);
 }

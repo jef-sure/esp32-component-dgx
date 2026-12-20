@@ -1210,6 +1210,65 @@ static void test_chart_axes(void)
     CHECK(draws.used == 0);
 }
 
+/* scales, places and points of a chart, pies, and a chart the program lends, against the calls of DGX */
+static void test_chart_more(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t draws = DGX_TCL_MEMORY_HEAP(0);
+    char             want[256];
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&draws);
+    int32_t            v[8] = {3, 9, 4, 12, 7, 1, 8, 5};
+    dgx_chart_series_t one  = {.values = v, .kind = DGX_CHART_LINE};
+    dgx_chart_t        c    = {.x = 10, .y = 10, .w = 40, .h = 20, .series = &one, .series_count = 1, .count = 8};
+    dgx_chart_scale_t  sc;
+    dgx_chart_scale(&c, DGX_CHART_LEFT_SCALE, &sc);
+    snprintf(want, sizeof want, "%d %d %d\n%d\n%.4f\n%.4f %.4f\n", (int)sc.min, (int)sc.max, (int)sc.step, dgx_chart_place_at(&c, 30),
+             (dgx_chart_x_of(&c, 3) - 8) / 16.0, (dgx_chart_x_of(&c, 3) - 8) / 16.0, (dgx_chart_y_of(&sc, &c, 12) - 8) / 16.0);
+    CHECK(run(&tcl, "set c [dgx chart 10 10 40 20 8]\ndgx series $c line 0xffffff\ndgx values $c 0 {3 9 4 12 7 1 8 5}\n"
+                    "puts [dgx scale $c left]\nputs [dgx place $c 30]\nputs [format %.4f [dgx at $c 3]]\n"
+                    "puts [format {%.4f %.4f} {*}[dgx at $c 3 left 12]]\n") &&
+          said(want));
+    CHECK(run(&tcl, "puts [catch {dgx at $c 8} e]:$e\n") && said("1:no place 8: the chart has 8, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx at $c 1 left} e]:$e\n") &&
+          said("1:wrong # args: should be \"dgx at chart place ?left|right value?\"\n"));
+    /* a pie: a slice for every value, by its share of their sum */
+    CHECK(run(&tcl, "dgx pie &screen 30 24 5 15 {3 1 2} {0xff0000 0x00ff00 0x0000ff} -turn 30 -gap 1 -soft\n"));
+    const dgx_paint_t     paints[3] = {{.color = rgb(expect, 0xff0000), .flags = DGX_PAINT_SOFT},
+                                       {.color = rgb(expect, 0x00ff00), .flags = DGX_PAINT_SOFT},
+                                       {.color = rgb(expect, 0x0000ff), .flags = DGX_PAINT_SOFT}};
+    const int32_t         slices[3] = {3, 1, 2};
+    const dgx_chart_pie_t pie       = {
+              .x = 30 * 16 + 8, .y = 24 * 16 + 8, .r_inner = 5 * 16 - 8, .r_outer = 15 * 16 + 8, .values = slices, .count = 3, .paints = paints, .turn = 30, .gap = 16};
+    CHECK(dgx_chart_pie_draw(expect, &pie) == ESP_OK);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "puts [catch {dgx pie &screen 30 24 0 15 {1 2} {0xff0000}} e]:$e\n") && said("1:2 values and 1 colors: a color for every value\n"));
+    /* a chart the program lends: its own series and values, pushed and drawn as the same calls of C */
+    clear();
+    int32_t            lv[6], tv[6];
+    dgx_chart_series_t ls = {.values = lv, .kind = DGX_CHART_BARS, .paint = {.color = rgb(expect, 0x40c040)}};
+    dgx_chart_series_t ts = {.values = tv, .kind = DGX_CHART_BARS, .paint = {.color = rgb(expect, 0x40c040)}};
+    dgx_chart_t        lc = {.x = 4, .y = 4, .w = 30, .h = 20, .series = &ls, .series_count = 1, .count = 6, .paper = rgb(expect, 0x101010)};
+    dgx_chart_t        tc = lc;
+    tc.series             = &ts;
+    for (int i = 0; i < 6; ++i) lv[i] = tv[i] = DGX_CHART_GAP;
+    CHECK(dgx_tcl_ref_add(&tcl, "&lent", &dgx_tcl_chart_type, &lc) == DGX_TCL_OK);
+    for (int i = 0; i < 9; ++i) {
+        const int32_t x = i * 4 + 1;
+        char          text[64];
+        snprintf(text, sizeof text, "dgx push &screen &lent %d\n", (int)x);
+        CHECK(run(&tcl, text));
+        CHECK(dgx_chart_push(expect, &tc, &x, NULL) == ESP_OK);
+        CHECK(same(screen, expect));
+    }
+    CHECK(run(&tcl, "puts [catch {dgx series &lent line 0} e]:$e\n") && said("1:the program set up this chart: its series are its own\n"));
+    CHECK(run(&tcl, "puts [catch {dgx plot &screen &font} e]:$e\n") && said("1:expected reference to chart but \"&font\" refers to font\n"));
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
+    CHECK(draws.used == 0);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -1234,6 +1293,7 @@ int main(void)
     test_chart_make();
     test_chart_push();
     test_chart_axes();
+    test_chart_more();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

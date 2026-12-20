@@ -133,6 +133,16 @@ void dgx_tcl_draw_screen_release(dgx_screen_t *screen);
 typedef struct dgx_tcl_chart_t dgx_tcl_chart_t;
 
 /**
+ * @brief The references to charts a program lends, its own dgx_chart_t, set up by it with its series and values:
+ *
+ *     dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart);
+ *
+ * The commands push values into it and draw it as a chart of a script; dgx series refuses it, and its axes are drawn
+ * when a script asks, not again by the chart. The chart lives as long as the scripts may use it.
+ */
+extern const dgx_tcl_type_t dgx_tcl_chart_type;
+
+/**
  * @brief Let a chart a script made go, its record and values back to the drawing memory: what the type chart calls
  * when the last reference to it goes. The program does not call it.
  */
