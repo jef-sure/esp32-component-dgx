@@ -11,3 +11,6 @@ type picture {const dgx_image_file_t *}
 command dgx count {picture picture}
 command dgx delay {picture picture} {index int}
 command dgx frame {picture picture} {ms int}
+command dgx image {screen value} {x int} {y int} {picture picture} {-index int 0} {-scale int 1} \
+                  {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} {-color int -1} {-bg int -1} \
+                  {-paper int -1} {-soft} {-silhouette}

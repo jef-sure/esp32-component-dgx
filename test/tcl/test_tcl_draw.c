@@ -320,7 +320,7 @@ static void test_colors(void)
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
           said("1:unknown or ambiguous subcommand \"arcs\": must be arc, batch, bezier, circle, clip, copy, count, delay, destroy, ellipse, fill, flush, "
-               "frame, get, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
+               "frame, get, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, vscreen, or wedge\n"));
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
     done(&tcl);
@@ -851,6 +851,122 @@ static void test_example(void)
     dgx_tcl_draw_memory(NULL);
 }
 
+/* ---- Drawing pictures of files ----------------------------------------------- */
+
+/* the screens under the picture: one gray, so that soft edges mix with something */
+static void gray(dgx_screen_t *a, dgx_screen_t *b)
+{
+    dgx_fill_rectangle(a, 0, 0, a->width, a->height, rgb(a, 0x404040));
+    dgx_fill_rectangle(b, 0, 0, b->width, b->height, rgb(b, 0x404040));
+}
+
+/* what dgx image draws, made by the calls of DGX: the colors of an indexed file from its palette unless the picture
+   is drawn in one color */
+static void blit(dgx_screen_t *s, int x, int y, const dgx_image_file_t *f, unsigned index, dgx_image_blit_t how)
+{
+    static uint32_t colors[256];
+    static uint8_t  alpha[256];
+    dgx_image_t     image;
+    CHECK(dgx_image_file_image(f, index, &image) == ESP_OK);
+    if (f->kind == DGX_IMAGE_FILE_INDEXED && !(how.flags & DGX_IMAGE_SILHOUETTE)) {
+        CHECK(dgx_image_file_colors(f, s, colors, alpha) == ESP_OK);
+        how.colors = colors, how.alpha = alpha;
+    }
+    CHECK(dgx_image_blit(s, x, y, &image, &how) == ESP_OK);
+}
+
+static uint32_t         soft_words[1024], mask_words[1024], one_words[1024], deep_words[1024];
+static dgx_image_file_t soft_file, mask_file, one_file, deep_file;
+
+/* an indexed file whose value 1 is half opaque, a mask of 8 bits, a picture of 1 bit, a picture of 16 bits with a
+   plane of opacity */
+static void make_more_pictures(void)
+{
+    static const dgxi_spec_t soft = {.bits = 4, .kind = DGX_IMAGE_FILE_INDEXED, .count = 1, .w = {6}, .h = {4}, .colors = 2};
+    static const dgxi_spec_t mask = {.bits = 8, .kind = DGX_IMAGE_FILE_MASK, .count = 1, .w = {5}, .h = {3}, .colors = 1};
+    static const dgxi_spec_t one  = {.bits = 1, .kind = DGX_IMAGE_FILE_INDEXED, .count = 1, .w = {9}, .h = {3}, .colors = 2};
+    static const dgxi_spec_t deep = {.bits = 16, .kind = DGX_IMAGE_FILE_PIXELS, .count = 1, .w = {4}, .h = {3}, .plane = true};
+    uint8_t *b = (uint8_t *)soft_words;
+    const uint32_t n = dgxi_make(&soft, b);
+    b[dgxi_up4(64 + 16) + 4 + 3] = 128; /* the opacity of the second entry of the palette */
+    CHECK(dgx_image_file_open(b, n, &soft_file) == ESP_OK);
+    b = (uint8_t *)mask_words;
+    CHECK(dgx_image_file_open(b, dgxi_make(&mask, b), &mask_file) == ESP_OK);
+    b = (uint8_t *)one_words;
+    CHECK(dgx_image_file_open(b, dgxi_make(&one, b), &one_file) == ESP_OK);
+    b = (uint8_t *)deep_words;
+    CHECK(dgx_image_file_open(b, dgxi_make(&deep, b), &deep_file) == ESP_OK);
+}
+
+/* each way dgx image draws, against dgx_image_blit() with the same options */
+static void test_picture_draw(void)
+{
+    dgx_tcl_t tcl;
+    make_more_pictures();
+    CHECK(setup(&tcl, 0));
+    CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&soft", &dgx_tcl_image_picture_type, &soft_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&mask", &dgx_tcl_image_picture_type, &mask_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&one", &dgx_tcl_image_picture_type, &one_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&deep", &dgx_tcl_image_picture_type, &deep_file) == DGX_TCL_OK);
+    const uint32_t paper = rgb(expect, 0x102030), orange = rgb(expect, 0xff8000);
+    static const struct {
+        const char             *script;
+        const dgx_image_file_t *file;
+        unsigned                index;
+        dgx_image_blit_t        how;
+    } cases[] = {
+        {"dgx image &screen 5 5 &set", &set_file, 0, {0}},
+        {"dgx image &screen 5 5 &set -bg 0x102030", &set_file, 0, {.flags = DGX_IMAGE_OPAQUE, .bg = 1}},
+        {"dgx image &screen 5 5 &soft -soft", &soft_file, 0, {.flags = DGX_IMAGE_SOFT}},
+        {"dgx image &screen 5 5 &soft -paper 0x102030", &soft_file, 0, {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_BG, .bg = 1}},
+        {"dgx image &screen 5 5 &set -scale 3", &set_file, 0, {.scale = 3}},
+        {"dgx image &screen 20 20 &set -turn 90", &set_file, 0, {.orientation = DgxOutputRotate90CW}},
+        {"dgx image &screen 20 20 &set -turn 270", &set_file, 0, {.orientation = DgxOutputRotate90CCW}},
+        {"dgx image &screen 20 20 &set -turn mirrorx", &set_file, 0, {.orientation = DgxOutputMirrorX}},
+        {"dgx image &screen 5 5 &set -index 2", &set_file, 2, {0}},
+        {"dgx image &screen 5 5 &mask -color 0xff8000", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
+        {"dgx image &screen 5 5 &mask -color 0xff8000 -soft", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = 2}},
+        {"dgx image &screen 5 5 &one -silhouette -color 0xff8000", &one_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
+        {"dgx image &screen 5 5 &deep -soft", &deep_file, 0, {.flags = DGX_IMAGE_SOFT}},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        char             text[128];
+        dgx_image_blit_t how = cases[i].how;
+        int              x = 5, y = 5;
+        if (strstr(cases[i].script, " 20 20 ")) x = y = 20;
+        if (how.bg == 1) how.bg = paper;
+        if (how.color == 2) how.color = orange;
+        gray(screen, expect);
+        snprintf(text, sizeof text, "%s\n", cases[i].script);
+        CHECK(run(&tcl, text));
+        blit(expect, x, y, cases[i].file, cases[i].index, how);
+        const bool ok = same(screen, expect);
+        if (!ok) fprintf(stderr, "    %s\n", cases[i].script);
+        CHECK(ok);
+    }
+    /* on a screen of 8 bits the colors of the palette are made colors of that screen */
+    dgx_screen_t *a = dgx_vscreen_init(16, 16, 8, DgxScreenRGB), *b = dgx_vscreen_init(16, 16, 8, DgxScreenRGB);
+    CHECK(a && b && dgx_tcl_ref_add(&tcl, "&eight", &dgx_tcl_draw_screen_type, a) == DGX_TCL_OK);
+    gray(a, b);
+    CHECK(run(&tcl, "dgx image &eight 2 2 &set\n"));
+    blit(b, 2, 2, &set_file, 0, (dgx_image_blit_t){0});
+    CHECK(same(a, b));
+    /* the errors */
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -index 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &mask} e]:$e\n") && said("1:a mask is drawn in one color: give -color\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &one -silhouette} e]:$e\n") && said("1:a silhouette is drawn in one color: give -color\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &deep -color 0xff0000} e]:$e\n") &&
+          said("1:-color is the color of a mask or of a silhouette\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0 -paper 0} e]:$e\n") && said("1:-bg and -paper exclude each other\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0x1000000} e]:$e\n") &&
+          said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
+    done(&tcl);
+    dgx_screen_destroy(&a);
+    dgx_screen_destroy(&b);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -871,6 +987,7 @@ int main(void)
     test_compile();
     test_example();
     test_picture_info();
+    test_picture_draw();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);
