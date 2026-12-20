@@ -11,9 +11,9 @@ extern "C" {
 #include "driver/gpio.h"
 
 /**
- * The panels of an ST7735. A glass of 128x160 fills the memory of the
- * controller. The controller of the 0.96" IPS glass of 80x160 is set for
- * 128x160 on its module, and the glass lies at column 24, in the middle
+ * The panels of an ST7735. A panel of 128x160 fills the memory of the
+ * controller. The controller of the 0.96" IPS panel of 80x160 is set for
+ * 128x160 on its module, and the panel lies at column 24, in the middle
  * either way; its colors need no inversion and usually go in BGR order,
  * DgxScreenBGR. This is the module Adafruit starts as INITR_MINI160x80. A
  * module that shows cyan for red and noise along two edges is of the other
@@ -23,8 +23,8 @@ extern "C" {
 typedef enum dgx_st7735_resolution_t {
     DGX_ST7735_128X160 = 1,
     DGX_ST7735_160X128 = 2, /**< 128x160 turned by dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
-    DGX_ST7735_80X160  = 3, /**< the 0.96" glass, upright */
-    DGX_ST7735_160X80  = 4, /**< the 0.96" glass turned as 160x128 is */
+    DGX_ST7735_80X160  = 3, /**< the 0.96" panel, upright */
+    DGX_ST7735_160X80  = 4, /**< the 0.96" panel turned as 160x128 is */
     /* deprecated: the names of before, the same values */
     ST7735_RESOLUTION_128x160 DGX_DEPRECATED("use DGX_ST7735_128X160") = DGX_ST7735_128X160,
     ST7735_RESOLUTION_160x128 DGX_DEPRECATED("use DGX_ST7735_160X128") = DGX_ST7735_160X128,
@@ -74,8 +74,8 @@ DGX_DEPRECATED("use dgx_screen_backlight()")
 esp_err_t dgx_st7735_backlight(dgx_screen_t *scr, bool on);
 
 /**
- * @brief The panels dgx_st7735_init() makes its screen of: the glass of 128x160 and of 80x160. A copy of one with what a module
- * has otherwise, such as a glass of another size at another offset in the memory of the controller, goes to dgx_panel_init().
+ * @brief The panels dgx_st7735_init() makes its screen of: the panel of 128x160 and of 80x160. A copy of one with what a module
+ * has otherwise, such as a panel of another size at another offset in the memory of the controller, goes to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_st7735;
 extern const dgx_panel_t dgx_panel_st7735_80x160;

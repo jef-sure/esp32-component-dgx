@@ -60,7 +60,7 @@ enum
     EXAMPLE_LCD_PANEL_WIDTH   = 1024, /* of the panel, before any orientation */
     EXAMPLE_LCD_PANEL_HEIGHT  = 600,
 };
-/* the glass of this board lies turned half round against the Guition's: the panel scans it from the other corner */
+/* the panel of this board is mounted upside down against the Guition's: the controller scans it from the opposite corner */
 static dgx_screen_t *example_lcd_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
                                       dgx_dsi_frames_t frames)
 {

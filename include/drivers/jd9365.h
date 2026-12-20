@@ -13,7 +13,7 @@ extern "C" {
 /**
  * @brief Create a JD9365 panel screen on top of a MIPI-DSI bus: 800x1280, as in 10.1-inch displays.
  *
- * The commands a JD9365 is set up with belong to the glass it drives. The
+ * The commands a JD9365 is set up with belong to the panel it drives. The
  * driver has those of the 10.1-inch panel of the Guition JC8012P4A1C board,
  * as its factory firmware sends them. The board has shipped with two panels;
  * these are the commands of the newer one (a "V2" label), at 80 MHz and

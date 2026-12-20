@@ -20,12 +20,12 @@ On an ESP32-WROVER, GPIO 16 and 17 belong to its PSRAM: take two other pins
 for RES and D/C there.
 
 Drawing changes the picture in memory only; `dgx_ssd1680_refresh()` sends it
-and the panel shows it, which takes about 20 s, the glass flashing several
+and the panel shows it, which takes about 20 s, the panel flashing several
 times meanwhile.
 
 The demo shows a picture in landscape, then the eight ways the screen can lie
-on the glass, each with its axes, the letter F and the build number, and the
-landscape picture again, which stays: the glass keeps it with no power. Each
+on the panel, each with its axes, the letter F and the build number, and the
+landscape picture again, which stays: the panel keeps it with no power. Each
 picture is left for 10 s. The log has the time of each refresh.
 
 Build and flash it from this example directory:

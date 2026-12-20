@@ -175,7 +175,7 @@ What the board gives:
 - `RST`: GPIO 22
 - `Backlight`: GPIO 23, on at high level
 
-The glass lies turned half round against the Guition's. The demo makes the
-screen with `dgx_jd9165_init_with()` and `upside_down`, so the panel scans
-the glass from the other corner and the frame buffer is written as on the
-Guition: the picture stands as with the firmware the board comes with.
+The panel is mounted upside down against the Guition's. The demo makes the
+screen with `dgx_jd9165_init_with()` and `upside_down`, so the controller
+scans the panel from the opposite corner and the frame buffer is written as
+on the Guition: the picture stands as with the firmware the board comes with.

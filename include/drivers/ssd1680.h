@@ -11,15 +11,15 @@ extern "C" {
 #endif
 
 /**
- * @brief The module: the size of its glass, which shows white, black and red.
+ * @brief The module: the size of its panel, which shows white, black and red.
  *
- * The sizes are those of the glass as the controller scans it, sources by
+ * The sizes are those of the panel as the controller scans it, sources by
  * gates: the 2.9" module is 128 pixels across and 296 down, and lies in
  * landscape as 296x128 once turned by dgx_ssd1680_orientation().
  *
- * The glass of the 2.9" module is Yingruida YRD0290RWS800F6 by the papers of
+ * The panel of the 2.9" module is Yingruida YRD0290RWS800F6 by the papers of
  * WeAct, ZJY128296-029EAAMFGN by older ones; GxEPD2 drives it as
- * GxEPD2_290_C90c. The glass of the 2.13" module is Yingruida E0213A179;
+ * GxEPD2_290_C90c. The panel of the 2.13" module is Yingruida E0213A179;
  * GxEPD2 drives it as GxEPD2_213_Z98c.
  */
 /*
@@ -41,14 +41,14 @@ typedef dgx_ssd1680_resolution_t ssd1680_resolution_t DGX_DEPRECATED("use dgx_ss
  * @brief Send the picture to the panel and start showing it.
  *
  * The whole picture is sent, about 9.5 KB for the 2.9" module, and the
- * panel changes all of it: the glass flashes several times, which takes
+ * panel changes all of it: the panel flashes several times, which takes
  * about 20 s at 23 °C on the 2.9" module, longer in the cold. The call
  * returns once the picture is sent. Drawing may go on at
  * once; the next call of the driver waits until the panel has finished,
  * and the controller then goes into deep sleep until the next refresh,
  * when the reset line is wired.
  *
- * The glass keeps the picture with no power at all. The maker of the glass
+ * The panel keeps the picture with no power at all. The maker of the panel
  * tests it with a refresh every 150 s; more often than every few minutes
  * wears it.
  *
@@ -73,7 +73,7 @@ bool dgx_ssd1680_busy(dgx_screen_t *scr);
  *
  * The picture is kept in the layout of the memory of the controller, and a
  * pixel goes to its place there as it is drawn. What is drawn before the
- * call stays where it is on the glass; what is drawn after goes the new
+ * call stays where it is on the panel; what is drawn after goes the new
  * way. With @p swap_xy the screen has its sides exchanged: 296x128 for the
  * 128x296 of the 2.9" module. (DgxScreenLeftRight, DgxScreenTopBottom,
  * false) is the screen the driver starts with, the memory as the

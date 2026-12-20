@@ -8,8 +8,8 @@ going: the [README](../README.md#getting-started).
 
 Each driver returns a `dgx_screen_t *` you can draw on. Color panels take a
 pixel depth and a channel order; monochrome panels keep a RAM buffer that DGX
-flushes for you; the e-paper panel keeps one that goes to the glass when the
-program asks. Use `GPIO_NUM_NC` for any reset, backlight or CS line your
+flushes for you; the e-paper panel keeps one that it shows when the program
+asks. Use `GPIO_NUM_NC` for any reset, backlight or CS line your
 board does not wire.
 
 | Controller | Type | Buses | Constructor | Kconfig option |
@@ -36,7 +36,7 @@ board does not wire.
 | JD9165 | color TFT, 1024x600 | DSI | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | color TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | color TFT, 480x800 | DSI | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| an RGB glass (EK9716, ST7262, ...) | color TFT, 800x480 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| an RGB panel (EK9716, ST7262, ...) | color TFT, 800x480 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Common parameters:
 
@@ -67,32 +67,32 @@ Common parameters:
   panel in landscape; `DGX_ST7789_76X284` or
   `DGX_ST7789_284X76` for the 2.25" bar (an ST7789P3, colors in BGR
   order, not yet tried on a module); `DGX_ST7789_135X240` or
-  `DGX_ST7789_240X135` for the 1.14" glass, which lies 52 columns and
+  `DGX_ST7789_240X135` for the 1.14" panel, which lies 52 columns and
   40 rows into the memory of the controller. Swapping the axes in
   `dgx_screen_orientation()` turns the screen between the two shapes.
 - `resolution` (ST7796S) — the panel: `DGX_ST7796S_320X480`, or
-  `DGX_ST7796S_480X320` for it in landscape. The glass fills the memory of
+  `DGX_ST7796S_480X320` for it in landscape. The panel fills the memory of
   the controller. With `DgxScreenRGB` the driver sets the BGR bit of MADCTL,
   as TFT_eSPI does; a module that shows red and blue swapped takes
   `DgxScreenBGR`.
 - `resolution` (ST7735) — the panel: `DGX_ST7735_128X160`, or
   `DGX_ST7735_160X128` for it in landscape;
   `DGX_ST7735_80X160` or `DGX_ST7735_160X80` for the 0.96" IPS
-  glass. Its controller is set for 128x160 on the module, the glass lies 24
+  panel. Its controller is set for 128x160 on the module, the panel lies 24
   columns into it, and its colors need no inversion and go in BGR order on
   the usual modules: Adafruit starts it as `INITR_MINI160x80`. A module
   that shows cyan for red and noise along two edges is of the other kind,
   see [A panel of your own module](#a-panel-of-your-own-module). Before 0.11
   the constructor had no such argument and made the 128x160.
-- `resolution` (CO5300) — the glass: `DGX_CO5300_466X466`, the round glass
+- `resolution` (CO5300) — the panel: `DGX_CO5300_466X466`, the round panel
   of the Waveshare ESP32-S3-Touch-AMOLED-1.32 and 1.75; `DGX_CO5300_480X480`
   (Waveshare 2.16"), `DGX_CO5300_368X448` (Waveshare 1.8" of the second
   revision) and `DGX_CO5300_280X456` (Waveshare and LilyGO 1.64"), described
   from the code of their vendors and not yet tried on a module.
-- `resolution` (AXS15231B) — the glass: `DGX_AXS15231B_320X480`, the 3.5"
-  glass of the Guition JC3248W535.
+- `resolution` (AXS15231B) — the panel: `DGX_AXS15231B_320X480`, the 3.5"
+  panel of the Guition JC3248W535.
 - `resolution` (NV3007) — the panel: `DGX_NV3007_142X428`, the 2.79" bar,
-  or `DGX_NV3007_428X142` for it in landscape. The glass lies 12 columns
+  or `DGX_NV3007_428X142` for it in landscape. The panel lies 12 columns
   into the 168x428 memory of the controller.
 
 Every display is turned, lit and dimmed by the same calls, whatever its
@@ -106,7 +106,7 @@ Color panels, ST7920, SSD1306, SSD1309, SH1106, SSD1322 and SSD1680
 expose an orientation setter (`dgx_<driver>_orientation(scr, dir_x, dir_y,
 swap_xy)`). A color controller is told its scan direction. An ST7920 has no
 command for that, and the OLED controllers mirror by their segments and rows
-only as a module wires its glass: these drivers turn the picture where they
+only as a module wires its panel: these drivers turn the picture where they
 send it to the panel, and with `swap_xy` the screen of a 128x64 panel is
 64x128. SSD1680 puts each pixel into the picture turned as it is drawn. A few
 drivers add extras beside `dgx_screen_backlight()` and `dgx_screen_display()`:
@@ -115,7 +115,7 @@ has `dgx_ssd1306_contrast()`, SSD1309 has `dgx_ssd1309_contrast()` and
 `dgx_ssd1309_column_offset()`, and SH1106 the same two under its own name,
 `dgx_sh1106_contrast()` and `dgx_sh1106_column_offset()`.
 ST7565R has `dgx_st7565r_contrast(scr, resistor_ratio, volume)` for the
-voltage of its glass, which modules differ in: with too low a voltage the
+voltage of its panel, which modules differ in: with too low a voltage the
 pixels that are on hardly differ from the rest, with too high a voltage the
 pixels that are off show as well. The two values are those the sample code
 of a module sends as `0x20 + ratio` and after `0x81`; the driver starts with
@@ -125,9 +125,9 @@ JD9165 is a MIPI-DSI display for an ESP32-P4 with PSRAM. The chip keeps a
 frame buffer for it, 1.2 MB at 16 bits per pixel for 1024x600, and drawing
 changes that buffer, so a pixel can be read back and all eight orientations
 work. The driver has the init commands of the 7-inch panel of the Guition
-JC1060P470 board. On the VIEWE UEP4S070 the same panel lies turned half
-round: `dgx_jd9165_init_with()` with `upside_down` makes the panel scan it
-from the other corner. JD9365 works the same way: an 800x1280 portrait panel with
+JC1060P470 board. On the VIEWE UEP4S070 the same panel is mounted upside
+down: `dgx_jd9165_init_with()` with `upside_down` makes the controller scan
+it from the opposite corner. JD9365 works the same way: an 800x1280 portrait panel with
 the init commands of the newer panel of the 10.1-inch Guition JC8012P4A1C
 board, 2 MB a frame at 16 bits. So does ST7701S, a 480x800 portrait panel
 with the init commands of the 4.3-inch Guition JC4880P443C board, 750 KB a
@@ -150,11 +150,11 @@ tasks. How the bus is built and what was measured on it is in
 ([Russian](dsi-display-ru.md)), and
 [examples/dsi_demo](../examples/dsi_demo) is a working program.
 
-A glass on the parallel RGB interface of an ESP32-S3 has no memory and
-takes no commands: its controller is set up by pins on the glass, so it is
+A panel on the parallel RGB interface of an ESP32-S3 has no memory and
+takes no commands: its controller is set up by pins on the panel, so it is
 described, not driven. `dgx_rgb_panel_t` holds its size, porches and the
 pixel clock its sheet allows, and `dgx_rgb_panel_jc8048b070n` is the 7-inch
-800x480 glass of the Sunton ESP32-8048S070. The bus keeps the frame buffer
+800x480 panel of the Sunton ESP32-8048S070. The bus keeps the frame buffer
 in PSRAM, 750 KB for 800x480, and sends it through two bounce buffers in
 internal memory; the pixel clock is an argument of `dgx_rgb_init()`, 33 MHz
 on that board. The screen turns in all eight orientations and a pixel can
@@ -197,11 +197,11 @@ how it takes pixels to its TE line, with what was measured and tried:
 
 ST77916 is the controller of round 360x360 panels, on QSPI as a rule, with
 the same commands and pixels on that bus as NV3041A. The driver has the init
-table of Arduino_GFX for a 1.5-inch glass, seen right at 40 MHz on a module
-marked "TFT 1.53 1.0" with the glass T150XV-C16-04. It takes 16 or 18 bits,
+table of Arduino_GFX for a 1.5-inch panel, seen right at 40 MHz on a module
+marked "TFT 1.53 1.0" with the panel T150XV-C16-04. It takes 16 or 18 bits,
 keeps the backlight off until the panel memory is black, as NV3041A does, and
-scrolls by its own hardware. An init table belongs to its glass: with the table of
-another one the picture comes out as stripes, so a module of another glass
+scrolls by its own hardware. An init table belongs to its panel: with the table of
+another one the picture comes out as stripes, so a module of another panel
 takes its own, see [A panel of your own module](#a-panel-of-your-own-module).
 
 GC9B72 is the controller of round 360x360 panels on SPI, 2.1-inch modules
@@ -238,7 +238,7 @@ module, takes 16 or 18 bits, and keeps the backlight off until the panel
 memory is black. Such a module on an ESP32-C3 drew right at 20 MHz on SPI,
 at 16 bits and in all eight orientations; a fill of the whole screen took
 49 ms there, the time of its bits on the wire. Arduino_GFX has another table
-for the controller, of another glass: a module that shows washed-out colors
+for the controller, of another panel: a module that shows washed-out colors
 or stripes with the driver's table takes that one, see
 [A panel of your own module](#a-panel-of-your-own-module). The table is in
 [examples/nv3007_demo](../examples/nv3007_demo), behind `DEMO_TABLE_MAIN`.
@@ -259,7 +259,7 @@ ESP32-S3-Touch-AMOLED-1.32 at 40 MHz a fill of the whole 466x466 takes
 22.3 ms, as long as the pixels take on the wire, and the whole picture sent
 from PSRAM takes 22.9 ms. The panel turns the picture by MADCTL in all eight
 orientations. A turn sends nothing: the picture in memory is turned with the
-screen, so the glass keeps what it shows, as on a panel without memory of
+screen, so the panel keeps what it shows, as on a panel without memory of
 its own. There is no backlight; `dgx_screen_brightness()` sets the
 brightness of the panel, 0 to 255. On that board:
 
@@ -321,7 +321,7 @@ second, scanning its rows, and a frame written while the scan crosses it
 shows partly old and partly new. `dgx_co5300_init_with()` with `tear_free`
 set listens to the TE line of the panel, which marks the start of each scan,
 and sends every rectangle in the order of the scan, after the scan has
-passed it and before the next one comes to it. The 466x466 glass of that
+passed it and before the next one comes to it. The 466x466 panel of that
 board scans from its bottom edge up, against the rows of the upright screen,
 so they are sent from the last. A drawing call waits for that time, up to
 one scan: on that board a 340x340 rectangle sent frame after frame keeps its
@@ -335,10 +335,10 @@ const dgx_co5300_options_t options = {.tear_free = true, .te = GPIO_NUM_9};
 dgx_screen_t *scr = dgx_co5300_init_with(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466, &options);
 ```
 
-The memory of the controller has 480 columns whatever the glass, and the
-rows of the glass. The 466x466 glass of that board lies at column 6 the way
+The memory of the controller has 480 columns whatever the panel, and the
+rows of the panel. The 466x466 panel of that board lies at column 6 the way
 its vendor's examples turn it upright, and at column 8 with the columns
-counted the other way; both were measured. The other glasses take the
+counted the other way; both were measured. The other panels take the
 offsets and the upright MADCTL from the code Waveshare and Arduino_GFX have
 for their boards.
 
@@ -351,7 +351,7 @@ while such windows are written. A window of whole blocks is drawn right at
 any place, and so is a whole frame. The screen of `dgx_axs15231b_init()`
 keeps its picture in a 16-bit virtual screen, 300 KB, from PSRAM on a board
 that has it, and sends what a drawing call has changed widened to whole
-blocks of the glass, in pieces of whole rows: a piece that ends inside a row,
+blocks of the panel, in pieces of whole rows: a piece that ends inside a row,
 the next one going on from there, lands in the wrong place. A pixel can be
 read back, and soft text mixes with what lies under it. What is drawn in a
 batch goes out once, at its end. Outside a batch every call sends the
@@ -364,7 +364,7 @@ garbles the picture on that board, also with the commands left at 40 or
 
 On QSPI the controller mirrors its axes but does not swap them: with the
 axes swapped by MADCTL the panel shows a strip at its top and nothing else.
-MADCTL stays upright, and the driver lays the picture onto the glass itself
+MADCTL stays upright, and the driver lays the picture onto the panel itself
 as it sends it, in all eight orientations. A turn sends nothing, as on the
 CO5300. The backlight is a line of the board; `dgx_screen_brightness()` is
 not supported. On that board:
@@ -406,7 +406,7 @@ controller takes over that bus but DGX does not set up, where they are known:
 | ST7565R, ST7920 | SPI | 1 | |
 | SSD1680 | SPI | 8: an ink a pixel, black, white or red | |
 | JD9165, JD9365, ST7701S | DSI | 16, 24 | |
-| an RGB glass | RGB | 16 | |
+| an RGB panel | RGB | 16 | |
 | the window on the computer | none | 16, 18; 24 with `no_bus` | |
 | a virtual screen | none | 1, 4, 8, 12, 16, 18, 24, 32 | |
 
@@ -423,10 +423,10 @@ their panels, `dgx_panel_t` of [include/drivers/dgx_panel.h](../include/drivers/
 and their constructors make a screen of one with `dgx_panel_init()`. Their
 headers have them under the names `dgx_panel_st7735`, `dgx_panel_st7735_80x160`, `dgx_panel_st7789_240x240`,
 `dgx_panel_st7789_240x320`, `dgx_panel_st7789_76x284`, `dgx_panel_st7789_135x240`, `dgx_panel_st7796s`, `dgx_panel_ili9341`, `dgx_panel_gc9a01`,
-`dgx_panel_gc9b72`, `dgx_panel_nv3041a`, `dgx_panel_nv3007_142x428` and `dgx_panel_st77916`. A module of another glass is a
-copy of one with what the module has otherwise: the size of its glass and
-where the glass lies in the memory of the controller, the table of commands
-of its maker. For a glass of 240x280 that lies 20 rows down in the 240x320 of
+`dgx_panel_gc9b72`, `dgx_panel_nv3041a`, `dgx_panel_nv3007_142x428` and `dgx_panel_st77916`. A module of another panel is a
+copy of one with what the module has otherwise: the size of its panel and
+where the panel lies in the memory of the controller, the table of commands
+of its maker. For a panel of 240x280 that lies 20 rows down in the 240x320 of
 an ST7789:
 
 ```c
@@ -438,11 +438,11 @@ panel.y_offset      = 20;
 dgx_screen_t *scr = dgx_panel_init(bus, &panel, rst, GPIO_NUM_NC, 16, DgxScreenRGB);
 ```
 
-Turned or mirrored, the window follows the glass: with the rows going up it
+Turned or mirrored, the window follows the panel: with the rows going up it
 lies 20 rows up from the end of the memory.
 
 The other kind of the 0.96" ST7735 module, which Adafruit starts as
-`INITR_MINI160x80_PLUGIN`, has its controller set for 132x162, the glass
+`INITR_MINI160x80_PLUGIN`, has its controller set for 132x162, the panel
 26 columns and 1 row into it, and needs its colors inverted. The table
 `on` goes after the screen is filled with black, with
 `DGX_PANEL_CLEAR_FIRST`, and takes the INVON:
@@ -471,7 +471,7 @@ RGB666, names the depths set up in `depths` instead:
 
 For SSD1306, pick a geometry from `dgx_ssd1306_resolution_t`: `DGX_SSD1306_128X32`,
 `DGX_SSD1306_128X64`, `DGX_SSD1306_96X16`, `DGX_SSD1306_64X48` or `DGX_SSD1306_72X40`.
-The 0.42" glass of 72x40 has nothing at the IREF pin of its controller, so
+The 0.42" panel of 72x40 has nothing at the IREF pin of its controller, so
 its driver turns on the current reference inside the controller, command
 `0xAD 0x30`, as u8g2 does for it: without that the picture is dim and the
 contrast changes nothing.
@@ -480,13 +480,13 @@ SSD1309 is the controller of the larger modules, 2.42 inches as a rule. It
 takes the commands of the SSD1306 but has no charge pump, so its constructor
 has no supply argument: `dgx_ssd1309_init(bus, rst, DGX_SSD1309_128X64)`, or
 `DGX_SSD1309_128X32`. The init commands are those of the u8g2 driver. Some
-modules wire the first column of the glass to segment 2 of the controller
+modules wire the first column of the panel to segment 2 of the controller
 and show the picture shifted right by two pixels: tell the driver with
 `dgx_ssd1309_column_offset(scr, 2)`.
 
 SSD1322 is the 16-gray OLED controller of the 256x64 modules (Newhaven
 NHD-3.12-25664 and the 3.12" clones): `dgx_ssd1322_init(bus, rst,
-DGX_SSD1322_256X64)`. Other modules wire their glass to other parts of its memory:
+DGX_SSD1322_256X64)`. Other modules wire their panel to other parts of its memory:
 `DGX_SSD1322_256X64_ZJY`, `DGX_SSD1322_240X128`, `DGX_SSD1322_240X128_TOPWIN` and
 `DGX_SSD1322_128X64` (Newhaven NHD-2.7-12864WDW3); their settings come from u8g2
 and have not been tried on a module. The controller writes its memory in
@@ -499,7 +499,7 @@ by `dgx_screen_orientation()` in software, as on the ST7920; brightness is
 set by `dgx_ssd1322_contrast()` (0..255) and `dgx_ssd1322_brightness()`
 (0..15), the gray levels by `dgx_ssd1322_grayscale(scr, levels)` (16 values,
 each above the one before and none above 180), and
-`dgx_ssd1322_display_mode()` turns the whole glass off, fully on, or inverts
+`dgx_ssd1322_display_mode()` turns the whole panel off, fully on, or inverts
 it: `DGX_SSD1322_MODE_ALL_OFF`, `DGX_SSD1322_MODE_ALL_ON`,
 `DGX_SSD1322_MODE_INVERSE`, and `DGX_SSD1322_MODE_NORMAL` back.
 
@@ -510,7 +510,7 @@ below, because it does not know the addressing commands of the SSD1306 and
 takes the whole picture into one page. It has 132 segments and the page
 addressing mode only, so the driver sends a changed rectangle page by page,
 each with its own address. `dgx_sh1106_init(bus, rst, DGX_SH1106_128X64)` or
-`DGX_SH1106_64X32`, the 0.42-inch glass. The glass takes a run of the segments:
+`DGX_SH1106_64X32`, the 0.42-inch panel. The panel takes a run of the segments:
 from segment 2 for 128 columns and from 32 for 64, as u8g2 has it; if a
 module of yours shows a blank stripe at an edge, pass the segment of its
 first column to `dgx_sh1106_column_offset()`. The init commands are those
@@ -521,16 +521,16 @@ SSD1680 is the controller of the e-paper modules of black, white and red:
 of WeAct Studio, seen right on a module, or `DGX_SSD1680_122X250_BWR` for its
 2.13" one, not tried. The driver keeps the picture as the controller takes
 it, two planes of a bit a pixel, 9.5 KB for the 2.9", and drawing changes
-only that. `dgx_ssd1680_refresh()` sends it and has the glass change: all of
+only that. `dgx_ssd1680_refresh()` sends it and has the panel change: all of
 it, flashing several times, in about 20 s on the 2.9" at room temperature;
-the glass has no fast refresh of a part. `dgx_ssd1680_busy()` is true until
-the glass has changed, and the next call of the driver waits for that. A
+the panel has no fast refresh of a part. `dgx_ssd1680_busy()` is true until
+the panel has changed, and the next call of the driver waits for that. A
 color is an ink, a byte a pixel: `DGX_BWR_BLACK`, `DGX_BWR_WHITE` or
 `DGX_BWR_RED` of `dgx_bits.h`, and `dgx_rgb_to_bwr()` gives the nearest of
 them, so `DGX_RED(dgx_rgb_to_bwr)` and the other colors of `dgx_colors.h`
 work. Inks do not mix: a font of soft edges is drawn with `DGX_FONT_MONO`.
 BUSY has to be wired. With the reset line the controller sleeps between
 refreshes; without it, it never sleeps, for only a reset wakes it. The
-glass keeps the picture with no power; its maker tests it with a refresh
+panel keeps the picture with no power; its maker tests it with a refresh
 every 150 s, and more often than every few minutes wears it.
 [examples/ssd1680_demo](../examples/ssd1680_demo) is a working program.

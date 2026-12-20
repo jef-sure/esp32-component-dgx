@@ -2,7 +2,7 @@
 /*
  * gc9b72.h
  *
- *  The GC9B72: round 360x360 panels on SPI. The glass fills the controller
+ *  The GC9B72: round 360x360 panels on SPI. The panel fills the controller
  *  memory.
  */
 
@@ -35,7 +35,7 @@ extern "C" {
 dgx_screen_t *dgx_gc9b72_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo);
 
 /**
- * @brief The panel dgx_gc9b72_init() builds its screen from. A module with other glass passes a copy of it, with its
+ * @brief The panel dgx_gc9b72_init() builds its screen from. A module with another panel passes a copy of it, with its
  * own init table, to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_gc9b72;

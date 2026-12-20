@@ -100,7 +100,7 @@ well, for boards that have one. Two lines of the chip switch the supplies of
 the panel: GPIO 4 for 1.8 V, and 30 ms later GPIO 5 for 3.3 V. The reset is
 on GPIO 22, the backlight on GPIO 23. VIEWE's code runs the lanes at
 600 Mbit/s; the JD9165 takes 400 to 750 for 1024x600 on two lanes, and at
-1000 the panel stayed dark. The glass lies turned half round against the
+1000 the panel stayed dark. The panel is mounted upside down against the
 Guition's: `dgx_jd9165_init_with()` with `upside_down`. With one frame
 buffer the moving bars of [examples/dsi_demo](../examples/dsi_demo) tear
 there as on the Guition, a little less at 750 Mbit/s than at 600; with two

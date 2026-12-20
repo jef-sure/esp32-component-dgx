@@ -19,13 +19,13 @@ Added:
   before it, and letters, drawn in such windows row under row, came out
   ragged; its driver sets the flag.
 - `dgx_jd9165_init_with()` with a `dgx_jd9165_options_t`: `upside_down` for a
-  JD9165 glass that lies turned half round on its board, which the panel
-  then scans from the other corner (SS and GS of 36h). The whole picture is
+  JD9165 panel mounted upside down on its board, which the controller then
+  scans from the opposite corner (SS and GS of 36h). The whole picture is
   turned, once, when the screen is made, at no cost: the frame buffer is
-  written as on an upright glass. `dgx_jd9165_init()` is the same with the
-  defaults.
+  written as for a panel mounted upright. `dgx_jd9165_init()` is the same
+  with the defaults.
 - examples/dsi_demo runs on the VIEWE UEP4S070 too, a 7-inch board with the
-  same JD9165 panel as the Guition JC1060P470, lying turned half round:
+  same JD9165 panel as the Guition JC1060P470, mounted upside down:
   `sdkconfig.defaults.uep4s070` chooses it. The demo switches on the two
   supplies of the panel and runs the lanes at 750 Mbit/s, the most the
   JD9165 takes for 1024x600 on two lanes.

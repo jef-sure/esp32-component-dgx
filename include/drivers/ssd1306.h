@@ -43,7 +43,7 @@ void dgx_ssd1306_contrast(dgx_screen_t *scr, uint8_t contrast);
  *
  * The driver turns the picture in software as it sends it, as on the
  * ST7920: the controller mirrors by its segments and rows only as a module
- * wires its glass. With @p swap_xy the screen has its sides exchanged, 64x128
+ * wires its panel. With @p swap_xy the screen has its sides exchanged, 64x128
  * for 128x64, and what was drawn before the call is cleared, for its rows are of
  * another length; without a change of size the picture stays and is sent
  * again as it lies now. A turned screen is gathered bit by bit as it is

@@ -119,10 +119,10 @@ either way.
    defaults into the registers (7.2.9), so whatever the panel is to keep
    has to come after it. Before 0.9.0, MADCTL and the inversion were sent
    only before SLPOUT.
-4. MADCTL again. Upright is MX and MY both set (0xC0): the glass is mounted
+4. MADCTL again. Upright is MX and MY both set (0xC0): the panel is mounted
    turned round against the memory of the controller. DgxScreenBGR adds the
    BGR bit (0x08).
-5. INVON (0x21), then 20 ms. The glass is IPS, and without inversion its
+5. INVON (0x21), then 20 ms. The panel is IPS, and without inversion its
    colors come out negative. Display commands take effect from the next
    frame (7.2.10).
 6. The memory is filled black, then DISPON (0x29), then 100 ms, as the
@@ -250,7 +250,7 @@ Once the panel has started, it takes a new COLMOD only between 0xFF = 0xA5
 and 0xFF = 0x00. Sent alone, COLMOD is ignored, and the panel goes on
 reading pixels in the old format: two bytes of a 16-bit frame read as part
 of a pixel of three show the picture squeezed to two thirds of the width,
-three times over, on the top two thirds of the glass.
+three times over, on the top two thirds of the panel.
 
 ## Stray pixels outside a window
 

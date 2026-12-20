@@ -2,7 +2,7 @@
 /*
  * st7796s.h
  *
- *  The ST7796S: 320x480 panels on SPI or the 8-bit parallel bus. The glass
+ *  The ST7796S: 320x480 panels on SPI or the 8-bit parallel bus. The panel
  *  fills the controller memory.
  */
 
@@ -22,7 +22,7 @@ extern "C" {
 #endif
 
 /**
- * ST7796S panels. The glass is 320x480 and fills the controller memory, so
+ * ST7796S panels. The panel is 320x480 and fills the controller memory, so
  * both values are the same panel, portrait or landscape. With the cbo
  * DgxScreenRGB the driver sets the BGR bit of MADCTL, as TFT_eSPI does; a
  * module that shows red and blue swapped takes DgxScreenBGR.
@@ -52,7 +52,7 @@ dgx_screen_t* dgx_st7796s_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
         dgx_st7796s_resolution_t resolution);
 
 /**
- * @brief The panel dgx_st7796s_init() builds its screen from. A module with other glass passes a copy of it, with its
+ * @brief The panel dgx_st7796s_init() builds its screen from. A module with another panel passes a copy of it, with its
  * own init table, to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_st7796s;

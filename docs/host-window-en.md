@@ -15,7 +15,7 @@ Every call of `dgx_host_screen_init()` makes a window with a bus of its
 own, so a board with two displays is two windows; those made before the
 first wait are put side by side. The mouse stands for a finger on the
 touch panel: `dgx_host_screen_fingers()` gives it while its left button,
-pressed on the window, is held, in pixels of the glass upright, before
+pressed on the window, is held, in pixels of the panel upright, before
 `turn` and before the orientation of the screen, as a touch controller
 reports them. The keyboard stands for the buttons of the board:
 `dgx_host_keys()` gives the keys held down by their numbers in USB HID,
@@ -58,7 +58,7 @@ board has:
 | `bus_lines` | 1 for SPI, 4 for QSPI |
 | `buffer_max` | as in `dgx_spi_options_t`: the buffer of the bus, and so its pieces, no longer than this |
 | `transfer_us`, `piece_us` | what starting a transfer by the registers and a piece by DMA cost; 0 for 0.75 and 25 us, below 0 for nothing |
-| `turn` | how the board is held: the glass turned clockwise by 0, 90, 180 or 270 degrees in the window |
+| `turn` | how the board is held: the panel turned clockwise by 0, 90, 180 or 270 degrees in the window |
 | `no_bus` | the display is on no bus the window stands for, as one on MIPI-DSI: no time on a wire is counted, and the title and the report say nothing of a bus. Such a window stands for a DSI display in the rest too: it takes 24 bits, and its screen is read, as a frame buffer is |
 | `title` | the title of the window |
 
@@ -71,7 +71,7 @@ Variables of the environment:
 | `DGX_HOST_HEAP_MAX` | bytes the program and DGX may hold at once; an allocation over it gets NULL, as on the board |
 | `DGX_HOST_BLOCK_MAX` | the largest block they may get, what `heap_caps_get_largest_free_block()` says on the board |
 | `DGX_HOST_QUIT_MS` | the program ends so many milliseconds after the first window was made |
-| `DGX_HOST_SHOT` | the glass is written to that file, as a PPM, when the program ends; a second window's to the same name with `-2` before the extension |
+| `DGX_HOST_SHOT` | the panel is written to that file, as a PPM, when the program ends; a second window's to the same name with `-2` before the extension |
 | `DGX_HOST_SCRIPT` | a file of keys and mouse presses and the times they come, for runs with nobody at the computer |
 
 A script has a step a line: the time in milliseconds after the first window
@@ -95,7 +95,7 @@ are nothing:
 Keys take the names SDL gives them: `Left`, `Space`, `A`, `Left Shift`,
 `Return`. They are held with those of the keyboard. The mouse of a script
 is a finger on the first window, or on the one named, at a pixel of the
-glass upright, as `dgx_host_screen_fingers()` tells it; it moves and goes
+panel upright, as `dgx_host_screen_fingers()` tells it; it moves and goes
 up on the window it went down on. The steps are read in the waits of the
 program, as the keyboard and the mouse are, and a window that loses the
 keyboard or the mouse lets go of none of them. A script that is wrong ends

@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 /**
- * CO5300 panels: the glass, where it lies in the memory of the controller,
+ * CO5300 panels: the panel, where it lies in the memory of the controller,
  * and its upright MADCTL, as the vendors' code has them. Only the 466x466 has
  * been tried on a module.
  */
@@ -35,13 +35,13 @@ typedef enum dgx_co5300_resolution_t {
 /**
  * @brief Create a CO5300 screen on a bus of dgx_qspi_init().
  *
- * The screen is a 16-bit virtual screen of the size of the glass, 434 KB for
- * 466x466, taken from the heap: PSRAM on a board that has it. A glass that is
+ * The screen is a 16-bit virtual screen of the size of the panel, 434 KB for
+ * 466x466, taken from the heap: PSRAM on a board that has it. A panel that is
  * not square takes as much again for a moment when its axes are swapped. Every drawing
  * call goes into it, and what changed is sent to the panel at the end of the
  * call, or of a batch (dgx_screen_batch_begin()), widened to whole pairs of
  * columns and rows. dgx_screen_orientation() turns the picture by the panel
- * and sends nothing: the glass keeps what it shows, as on other displays. The
+ * and sends nothing: the panel keeps what it shows, as on other displays. The
  * panel has no backlight line:
  * dgx_screen_brightness() sets its brightness, 0 to 255.
  *

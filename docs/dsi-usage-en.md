@@ -33,7 +33,7 @@ dgx_screen_t *lcd = dgx_jd9165_init(bus, GPIO_NUM_0, GPIO_NUM_23, 16, DgxScreenR
 ```
 
 - The JD9165 driver takes 16 or 24 bits per pixel. Its init commands belong
-  to the glass it drives; they are those of the 7-inch panel of the
+  to the panel it drives; they are those of the 7-inch panel of the
   JC1060P470 board, taken from the firmware the board ships with.
 - Orientation is done by the bus when it stores pixels, so all eight
   orientations work; with `swap_xy` the screen is 600x1024.

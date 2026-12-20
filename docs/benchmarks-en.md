@@ -93,7 +93,7 @@ The boards, the first four as they were measured on 2026-10-30, the JC3248W535 o
 | CYD, ESP32-2432S028R | ESP32-D0WD-V3, revision 3.1, 240 MHz | ILI9341, 240x320 | SPI2 (HSPI) on pins 14, 13, 12 and 15 of the IO MUX, D/C on 2, 40 MHz | 240x320 |
 | Guition JC4827W543 | ESP32-S3 (QFN56), revision 0.2, 240 MHz | NV3041A, 480x272 | QSPI on SPI2, 40 MHz | 272x480 |
 | Guition JC1060P470 | ESP32-P4, revision 1.3, 360 MHz | JD9165, 1024x600 | MIPI-DSI, 2 lanes of 750 Mbit/s, one frame buffer in PSRAM | 600x1024 |
-| ESP32-S3 dev board with the round module "TFT 1.53 1.0" | ESP32-S3 (QFN56), revision 0.2, 240 MHz | ST77916, 360x360, glass T150XV-C16-04 | QSPI on SPI2, 40 MHz, jumper leads | 360x360 |
+| ESP32-S3 dev board with the round module "TFT 1.53 1.0" | ESP32-S3 (QFN56), revision 0.2, 240 MHz | ST77916, 360x360, panel T150XV-C16-04 | QSPI on SPI2, 40 MHz, jumper leads | 360x360 |
 | Guition JC3248W535 | ESP32-S3 (QFN56), revision 0.2, 240 MHz, 8 MB of octal PSRAM | AXS15231B, 320x480 | QSPI on SPI2, 40 MHz | 320x480 |
 
 DGX was built with ESP-IDF 5.5.4, GCC 14.2 and `-O2`, the processor at the
@@ -860,7 +860,7 @@ this board at 40 MHz without these faults, see
 ### A CO5300 AMOLED
 
 On the Waveshare ESP32-S3-Touch-AMOLED-1.32, a CO5300 of 466x466 on QSPI at
-40 MHz, LovyanGFX 1.3.1 drew nothing. `Panel_CO5300` was set to the glass as
+40 MHz, LovyanGFX 1.3.1 drew nothing. `Panel_CO5300` was set to the panel as
 DGX knows it: memory 480 wide, 6 columns in, rotation 2 for MADCTL C0, the
 frame buffer of `Panel_AMOLED` on, without which a window at an odd column
 is dropped. The panel lit up in one color all over and stayed so whatever

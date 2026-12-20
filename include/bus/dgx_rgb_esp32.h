@@ -10,11 +10,11 @@
  *  VSYNC and DE. The panel has no memory and no commands; the bus keeps its
  *  frame buffer in PSRAM and sends it all the time, through two bounce
  *  buffers in internal memory that the bus fills from it. Drawing goes into
- *  the frame buffer and is on the glass at the next pass of the scan.
+ *  the frame buffer and is on the panel at the next pass of the scan.
  *
  *  The bus is made with the pins of the board and the pixel clock, which is
  *  the board's: what its PSRAM and its wires carry. The panel driver gives
- *  the size and the timing of the glass, see drivers/rgb_panel.h.
+ *  the size and the timing of the panel, see drivers/rgb_panel.h.
  *
  *  The copy into the bounce buffers runs in an interrupt on the core that
  *  made the display: on an ESP32-S3 at 33 MHz and 800x480 it takes an
@@ -71,7 +71,7 @@ typedef struct _dgx_rgb_pins_t {
  * dgx_rgb_panel_init() does.
  *
  * @param pins    The pins of the board.
- * @param pclk_hz The pixel clock: 33 MHz for the 800x480 glass of a Sunton
+ * @param pclk_hz The pixel clock: 33 MHz for the 800x480 panel of a Sunton
  *                ESP32-8048S070, 60 frames a second, which the board holds
  *                while the processor draws as fast as it can.
  * @return The bus, or NULL on failure. Give it up with dgx_bus_dispose() once its screen is destroyed.
@@ -137,7 +137,7 @@ typedef struct _dgx_rgb_bench_t {
     uint16_t             width;        /*!< the panel: pixels in a row */
     uint16_t             height;       /*!< and rows */
     uint32_t             pclk_hz;      /*!< the clock the bus ran at, and runs at again after the bench */
-    uint32_t             sheet_min_hz; /*!< the clocks the sheet of the glass allows; 0 when not known */
+    uint32_t             sheet_min_hz; /*!< the clocks the sheet of the panel allows; 0 when not known */
     uint32_t             sheet_max_hz;
     uint8_t              steps;        /*!< of `step`, filled from the highest clock down: the last is the one that held, unless none did */
     uint8_t              display_core; /*!< the core the display was made on */
@@ -149,7 +149,7 @@ typedef struct _dgx_rgb_bench_t {
 /**
  * @brief Find the highest pixel clock at which the bus keeps up on the board at hand.
  *
- * From the top of what the glass allows, or from the clock of the bus when
+ * From the top of what the panel allows, or from the clock of the bus when
  * that is not known, down by an eighth at a time, at most
  * DGX_RGB_BENCH_STEPS clocks, until one holds. At each: half a second with
  * nothing drawn, then a second of filling and copying as fast as it can in
@@ -240,7 +240,7 @@ uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus);
  */
 void dgx_rgb_orientation(dgx_bus_protocols_t *bus, bool mirror_x, bool mirror_y, bool swap_xy);
 
-/** @brief The pixel clocks the sheet of the glass allows, for dgx_rgb_bench() to start from. */
+/** @brief The pixel clocks the sheet of the panel allows, for dgx_rgb_bench() to start from. */
 void dgx_rgb_clock_range(dgx_bus_protocols_t *bus, uint32_t min_hz, uint32_t max_hz);
 
 /** @brief Give a screen on this bus the drawing functions of a screen whose pixels are memory. */

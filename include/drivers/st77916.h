@@ -55,7 +55,7 @@ esp_err_t dgx_st77916_backlight(dgx_screen_t *scr, bool on);
 
 /**
  * @brief The panel dgx_st77916_init() makes its screen of: a copy of it with what a module has otherwise, the table of its own
- * glass above all, goes to dgx_panel_init().
+ * panel above all, goes to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_st77916;
 

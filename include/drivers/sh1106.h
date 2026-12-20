@@ -35,7 +35,7 @@ void dgx_sh1106_contrast(dgx_screen_t *scr, uint8_t contrast);
 /**
  * @brief Tell the driver which segment of the controller the first column of the panel is wired to.
  *
- * The controller has 132 segments and the glass takes a run of them: the
+ * The controller has 132 segments and the panel takes a run of them: the
  * 128x64 modules start at segment 2, the 64x32 ones at 32, which the
  * constructor sets. Pass another value when the picture comes out shifted,
  * with a blank stripe on one side. The columns the offset pushes past the
@@ -51,7 +51,7 @@ void dgx_sh1106_column_offset(dgx_screen_t *scr, uint8_t offset);
  *
  * The driver turns the picture in software as it sends it, as on the
  * ST7920: the controller mirrors by its segments and rows only as a module
- * wires its glass. With @p swap_xy the screen has its sides exchanged, 64x128
+ * wires its panel. With @p swap_xy the screen has its sides exchanged, 64x128
  * for 128x64, and what was drawn before the call is cleared, for its rows are of
  * another length; without a change of size the picture stays and is sent
  * again as it lies now. A turned screen is gathered bit by bit as it is

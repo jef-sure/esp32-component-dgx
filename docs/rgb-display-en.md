@@ -4,13 +4,13 @@
 
 How DGX drives a display on the parallel RGB interface of an ESP32-S3, what a
 program has to set for it, and what was measured on the board it was made
-for. The bus is `src/bus/rgb_esp32.c`, the glass `src/drivers/rgb_panel.c`,
+for. The bus is `src/bus/rgb_esp32.c`, the panel `src/drivers/rgb_panel.c`,
 the frame buffer core `src/bus/fb_area.c`, shared with the MIPI-DSI bus.
 
 ## The calls
 
 A program makes the bus with the pins of the board and the pixel clock, and
-the screen with a description of the glass:
+the screen with a description of the panel:
 
 ```c
 static const dgx_rgb_pins_t pins = {
@@ -24,14 +24,14 @@ dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jc8048b070n, GPIO_NUM
 ```
 
 These are the pins of a Sunton ESP32-8048S070. The pixel clock belongs to
-the bus because it is the board's: the glass allows a range, and the board
+the bus because it is the board's: the panel allows a range, and the board
 holds what its PSRAM can feed while the program draws.
 
 An RGB panel takes no commands. Its controller (EK9716, ST7262, ILI6122 and
-the like) is set up by pins on the glass, and a program sees only the size
-and the timing. So there is no driver per controller: a glass is a
+the like) is set up by pins on the panel, and a program sees only the size
+and the timing. So there is no driver per controller: a panel is a
 `dgx_rgb_panel_t`, with its size, porches, sync levels and the pixel clock
-its sheet allows. Another glass is another description. When the clock of
+its sheet allows. Another panel is another description. When the clock of
 the bus lies outside that range, the log says so once and the display
 starts anyway.
 
@@ -166,10 +166,10 @@ Table 3. The Sunton ESP32-8048S070.
 | | |
 | --- | --- |
 | Module | ESP32-S3-WROOM-1, 16 MB of flash, 8 MB of octal PSRAM at 80 MHz, 240 MHz |
-| Glass | JC8048B070N, 7 inches, 800x480, TN, an EK9716 in DE mode |
+| Panel | JC8048B070N, 7 inches, 800x480, TN, an EK9716 in DE mode |
 | Timing | rows: sync 30, back porch 16, front porch 210; frames: sync 13, back porch 10, front porch 22; 1056 x 525 clocks a frame; data on the falling edge |
-| Pixel clock | the sheet of the glass asks for 29 to 38 MHz; the maker's demos run 12 and 16 |
-| Data lines | blue 15, 7, 6, 5, 4; green 9, 46, 3, 8, 16, 1; red 14, 21, 47, 48, 45, each from its lowest bit; the lowest bits of each color on the glass are grounded |
+| Pixel clock | the sheet of the panel asks for 29 to 38 MHz; the maker's demos run 12 and 16 |
+| Data lines | blue 15, 7, 6, 5, 4; green 9, 46, 3, 8, 16, 1; red 14, 21, 47, 48, 45, each from its lowest bit; the lowest bits of each color on the panel are grounded |
 | Sync | PCLK 42, HSYNC 39, VSYNC 40, DE 41; no reset line, no DISP line |
 | Backlight | GPIO 2, the enable of a boost converter, on when high |
 | USB | through a CH340 to UART0; the S3's own USB pins carry the I2C of the touch controller |
@@ -179,7 +179,7 @@ of 64 bytes.
 
 What can be counted was also measured on a Guition JC4827W543, an
 ESP32-S3R8 with 8 MB of octal PSRAM in the chip: there the bus runs with all
-its pins unset, so the LCD peripheral sends the frames of the same glass
+its pins unset, so the LCD peripheral sends the frames of the same panel
 into nothing, and the copies and their counters run as on the Sunton
 board. The numbers of the two boards agree to the unit; the picture is the
 Sunton's alone.
@@ -206,7 +206,7 @@ written and not yet written back is dropped with them, and the picture
 loses it. The bus does not use the flag. The board holds 33 MHz,
 59.5 frames a second, where the maker runs 16.
 
-The glass takes more: at 35 MHz the board showed 63 frames a second, at
+The panel takes more: at 35 MHz the board showed 63 frames a second, at
 38 MHz, the top of the sheet, 68.5, with a steady picture both still and
 while drawing.
 
@@ -266,7 +266,7 @@ against 440 at 24 MHz, where only the lowest line of text moved; 655 against
 
 `dgx_rgb_bench(bus, &bench)` finds the highest pixel clock at which the bus
 keeps up on the board at hand, with whatever else the program runs. It
-starts from the top of what the glass allows and goes down by an eighth at
+starts from the top of what the panel allows and goes down by an eighth at
 a time, eight clocks at most, until one holds by the counters: at each,
 half a second with nothing drawn, then a second of filling and copying as
 fast as it can in PSRAM of its own, two buffers of a third of the panel,
@@ -293,7 +293,7 @@ make the display at the clock it advises.
 #include "nvs.h"
 #include "nvs_flash.h"
 
-/* what the bench found at an earlier start, when it was for this glass */
+/* what the bench found at an earlier start, when it was for this panel */
 static bool rgb_bench_kept(dgx_rgb_bench_t *bench)
 {
     nvs_handle_t nvs;
@@ -335,7 +335,7 @@ void app_main(void)
 ```
 
 The pins are those of the first example. 16 MHz is what the maker's demo
-runs the Sunton glass at; it held in every setup measured, and it is below
+runs the Sunton panel at; it held in every setup measured, and it is below
 what the sheet asks, so the log says so once. A bench that found no clock
 holding is kept as well, and the display stays at 16 MHz: the text in the
 log says what to mend. A new build that runs other work beside the display
@@ -344,7 +344,7 @@ keeps the version of the build beside it. Writing NVS writes the flash, and
 with `CONFIG_SPIRAM_XIP_FROM_PSRAM` off the picture jumps for that moment.
 
 Table 6. What the bench found on the Guition JC4827W543 at the timing of
-the Sunton glass, two frame buffers, by setup.
+the Sunton panel, two frame buffers, by setup.
 
 | Setup | The clock advised | The copies, still and drawing | The bench took |
 | --- | --- | --- | --- |
@@ -394,8 +394,8 @@ pulses that short.
 
 ## What is not done
 
-- **Other boards.** Only this glass and this board were run; a glass with a
+- **Other boards.** Only this panel and this board were run; a panel with a
   reset or DISP line was not, nor an ESP32-P4 on RGB. The LCD peripheral of
-  the P4 has 24 data lines, the whole RGB888 of a glass, where that of the
+  the P4 has 24 data lines, the whole RGB888 of a panel, where that of the
   S3 has 16; the bus builds for the P4 under IDF 5.5.4 and 6.1, and takes
   16 of them.

@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /**
- * @brief The module: the size of its glass and how it is wired to the controller.
+ * @brief The module: the size of its panel and how it is wired to the controller.
  *
  * The values of all but SSD1322_256X64 come from u8g2 and have not been
  * checked on a module here.
@@ -22,7 +22,7 @@ extern "C" {
  */
 typedef enum dgx_ssd1322_resolution_t {
     DGX_SSD1322_256X64 = 256,   ///< 256x64: Newhaven NHD-3.12-25664 and the 3.12" clones
-    DGX_SSD1322_256X64_ZJY,     ///< 256x64 by ZJY, its glass from column 24
+    DGX_SSD1322_256X64_ZJY,     ///< 256x64 by ZJY, its panel from column 24
     DGX_SSD1322_240X128,        ///< 240x128, dual COM
     DGX_SSD1322_240X128_TOPWIN, ///< 240x128 by Topwin, single COM
     DGX_SSD1322_128X64,         ///< 128x64: Newhaven NHD-2.7-12864WDW3, two segments a pixel

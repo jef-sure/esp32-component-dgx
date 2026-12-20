@@ -592,7 +592,7 @@ Table 1. What a wrong picture usually means, and what to change.
 | --- | --- |
 | Red and blue are swapped | The color order: `DgxScreenBGR` in place of `DgxScreenRGB` in the constructor, or back. |
 | A negative: black is white, every color inverted | The module needs its colors inverted, or not. See [A panel of your own module](panels-en.md#a-panel-of-your-own-module), where a module that needs them inverted gets INVON. |
-| The picture is shifted, with noise along two edges | The glass lies elsewhere in the memory of the controller: take the resolution of the driver for this glass, such as `DGX_ST7789_135X240` or `DGX_ST7735_80X160`, or describe the module in a panel of your own with its `x_offset` and `y_offset`. |
+| The picture is shifted, with noise along two edges | The panel lies elsewhere in the memory of the controller: take the resolution of the driver for this panel, such as `DGX_ST7789_135X240` or `DGX_ST7735_80X160`, or describe the module in a panel of your own with its `x_offset` and `y_offset`. |
 | A 1.3" OLED sold as an SSD1306 shows garbage in the top eight rows and nothing below | It is an SH1106: `dgx_sh1106_init()`. |
 | Mirrored, upside down or turned | `dgx_screen_orientation()`, see [Rotate the screen](../README.md#rotate-the-screen). |
 | Stripes, shifted lines or stray pixels, more of them at a high clock | A lower SPI clock, 20 MHz in place of 40, and shorter wires. |

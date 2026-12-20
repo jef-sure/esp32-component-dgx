@@ -15,7 +15,7 @@ extern "C" {
  * The panels of an ST7789. Its memory is 240x320 in every one of them: a
  * 240x240 panel shows the first 240 rows of it, a 320x240 one is a 240x320
  * turned to landscape, the 2.25" bar of 76x284 (an ST7789P3) and the 1.14"
- * glass of 135x240 show the middle of it. The colors of the bar are in BGR order on the modules seen
+ * panel of 135x240 show the middle of it. The colors of the bar are in BGR order on the modules seen
  * so far: give it DgxScreenBGR.
  */
 typedef enum dgx_st7789_resolution_t {
@@ -24,8 +24,8 @@ typedef enum dgx_st7789_resolution_t {
     DGX_ST7789_320X240 = 3, /**< 240x320 turned by dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
     DGX_ST7789_76X284  = 4, /**< the 2.25" bar, upright */
     DGX_ST7789_284X76  = 5, /**< the 2.25" bar turned as 320x240 is */
-    DGX_ST7789_135X240 = 6, /**< the 1.14" glass, upright */
-    DGX_ST7789_240X135 = 7, /**< the 1.14" glass turned as 320x240 is */
+    DGX_ST7789_135X240 = 6, /**< the 1.14" panel, upright */
+    DGX_ST7789_240X135 = 7, /**< the 1.14" panel turned as 320x240 is */
     /* deprecated: the names of before, the same values */
     ST7789_RESOLUTION_240x240 DGX_DEPRECATED("use DGX_ST7789_240X240") = DGX_ST7789_240X240,
     ST7789_RESOLUTION_240x320 DGX_DEPRECATED("use DGX_ST7789_240X320") = DGX_ST7789_240X320,
@@ -79,8 +79,8 @@ DGX_DEPRECATED("use dgx_screen_backlight()")
 esp_err_t dgx_st7789_backlight(dgx_screen_t *scr, bool on);
 
 /**
- * @brief The panels dgx_st7789_init() makes its screen of: the glass of 240x240, of 240x320, of 76x284 and of 135x240. A copy of one with what
- * a module has otherwise, such as a glass of another size at an offset in the 240x320 of the memory, goes to dgx_panel_init().
+ * @brief The panels dgx_st7789_init() makes its screen of: the panel of 240x240, of 240x320, of 76x284 and of 135x240. A copy of one with what
+ * a module has otherwise, such as a panel of another size at an offset in the 240x320 of the memory, goes to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_st7789_240x240;
 extern const dgx_panel_t dgx_panel_st7789_240x320;

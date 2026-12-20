@@ -36,9 +36,9 @@ DGX_DEPRECATED("use dgx_screen_backlight()")
 esp_err_t dgx_st7565r_backlight(dgx_screen_t *scr, bool on);
 
 /**
- * @brief Set the voltage that drives the glass, which the contrast of the picture depends on.
+ * @brief Set the voltage that drives the panel, which the contrast of the picture depends on.
  *
- * Modules differ in their glass and supply, and one module wants another
+ * Modules differ in their panel and supply, and one module wants another
  * voltage in the cold. With too low a voltage the pixels that are on hardly
  * differ from the rest; with too high a voltage the pixels that are off show
  * as well, until the picture is lost. The driver starts with a ratio of 7

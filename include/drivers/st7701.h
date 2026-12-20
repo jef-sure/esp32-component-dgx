@@ -13,7 +13,7 @@ extern "C" {
 /**
  * @brief Create an ST7701S panel screen on top of a MIPI-DSI bus: 480x800, as in 4.3-inch displays.
  *
- * The commands an ST7701S is set up with belong to the glass it drives. The
+ * The commands an ST7701S is set up with belong to the panel it drives. The
  * driver has those of the 4.3-inch panel of the Guition JC4880P443C board,
  * as its factory firmware sends them, at 61 frames a second.
  * The panel is portrait: dgx_screen_orientation() with swap_xy turns it.

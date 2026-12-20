@@ -267,7 +267,7 @@ dgx_screen_batch_end(oled); // the changed rectangle goes to the panel once
 
 Рисование меняет только картинку в ОЗУ, которая хранится так, как её
 принимает контроллер: две плоскости по биту на пиксель, 9,5 КБ для модуля
-2,9". Панель показывает её по вызову `dgx_ssd1680_refresh()`: всё стекло
+2,9". Панель показывает её по вызову `dgx_ssd1680_refresh()`: вся панель
 меняется примерно за 20 с, несколько раз мигая, и держит картинку без
 питания. Цвет — одна из трёх красок, `DGX_BWR_BLACK`, `DGX_BWR_WHITE` и
 `DGX_BWR_RED`; `dgx_rgb_to_bwr` превращает любой другой цвет в ближайшую из
@@ -292,7 +292,7 @@ dgx_ssd1680_refresh(paper); // returns once the picture is sent
 while (dgx_ssd1680_busy(paper)) vTaskDelay(pdMS_TO_TICKS(100));
 ```
 
-Пока стекло меняется, программа может рисовать следующую картинку;
+Пока панель меняется, программа может рисовать следующую картинку;
 следующий вызов драйвера дождётся конца. Цвета здесь — не уровни, которые
 смешиваются, поэтому шрифт с мягкими краями рисуется с `DGX_FONT_MONO`.
 
@@ -1661,10 +1661,10 @@ idf.py flash monitor
 | [tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello) | CYD | скрипт на Tcl мигает светодиодом платы и отвечает на её кнопку |
 | [tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw) | CYD | скрипт на Tcl рисует на дисплее командами `dgx` |
 | [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl, набранный в последовательном порту, компилируется на плате, пока идут запущенные им скрипты |
-| [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 с модулем ST7796S 320x480 на SPI | проверка модуля: именованные цвета и градиенты в 16 и 18 бит на пиксель, восемь положений экрана на стекле, время заливки |
-| [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 с полоской NV3007 2,79" 142x428 на SPI | проверка модуля: именованные цвета и градиенты, восемь положений экрана на стекле, время заливки, линии толщиной в один пиксель |
+| [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 с модулем ST7796S 320x480 на SPI | проверка модуля: именованные цвета и градиенты в 16 и 18 бит на пиксель, восемь положений экрана на панели, время заливки |
+| [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 с полоской NV3007 2,79" 142x428 на SPI | проверка модуля: именованные цвета и градиенты, восемь положений экрана на панели, время заливки, линии толщиной в один пиксель |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 с OLED SSD1322 3,12" на 8-битной параллельной шине | 16 оттенков серого, текст двумя шрифтами, линии и круги, серый градиент |
-| [ssd1680_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1680_demo) | ESP32 с модулем электронной бумаги WeAct Studio 2,9" в чёрном, белом и красном | текст, три цвета и фигуры в альбомной ориентации, восемь положений экрана на стекле; время обновления в журнале |
+| [ssd1680_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1680_demo) | ESP32 с модулем электронной бумаги WeAct Studio 2,9" в чёрном, белом и красном | текст, три цвета и фигуры в альбомной ориентации, восемь положений экрана на панели; время обновления в журнале |
 
 CYD (Cheap Yellow Display) — это ESP32-2432S028R: ESP32 с ILI9341 320x240 на
 SPI.

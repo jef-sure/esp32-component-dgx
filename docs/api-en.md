@@ -1166,9 +1166,9 @@ the MIPI display command set. The bus answers those itself from
 controller that has registers of its own under those numbers gets them.
 [src/drivers/jd9165.c](../src/drivers/jd9165.c) is such a driver in full.
 `dgx_jd9165_init_with()` is `dgx_jd9165_init()` with a
-`dgx_jd9165_options_t`: its `upside_down` is for a glass that lies turned
-half round on its board, as on the VIEWE UEP4S070, which the panel then
-scans from the other corner. That turns the whole picture, once, when the
+`dgx_jd9165_options_t`: its `upside_down` is for a panel mounted upside
+down on its board, as on the VIEWE UEP4S070, which the controller then
+scans from the opposite corner. That turns the whole picture, once, when the
 screen is made, and costs nothing; `dgx_screen_orientation()` turns what is
 drawn next, in the frame buffer.
 
@@ -1204,7 +1204,7 @@ Table 5. What each display does for the four calls; a dash is `ESP_ERR_NOT_SUPPO
 | --- | --- | --- | --- | --- |
 | ILI9341, ST7789, ST7796S, ST7735, GC9A01, GC9B72, NV3041A, NV3007, ST77916, a panel of `dgx_panel_init()` | by the controller | the line | DISPON / DISPOFF | - |
 | CO5300 | by the controller; the picture in memory is turned with it, nothing is sent | - | DISPON / DISPOFF | the brightness of the panel, 256 steps |
-| AXS15231B | in the memory of the screen, laid onto the glass as it is sent; nothing is sent at a turn | the line | DISPON / DISPOFF | - |
+| AXS15231B | in the memory of the screen, laid onto the panel as it is sent; nothing is sent at a turn | the line | DISPON / DISPOFF | - |
 | a window on the computer | as the panel | - | the window goes dark | - |
 | SSD1351 | by the controller | - | yes | the master current, 16 steps |
 | SSD1306, SSD1309, SH1106 | in the memory of the screen | - | yes | the contrast, doubled every 32 levels: 1 at level 0, 16 at 128, 255 at 255 |
@@ -1213,7 +1213,7 @@ Table 5. What each display does for the four calls; a dash is `ESP_ERR_NOT_SUPPO
 | ST7565R | in the memory of the screen | the line | yes | - |
 | ST7920 | in the memory of the screen | the line | yes | - |
 | JD9165, JD9365, ST7701S (MIPI-DSI) | by the bus, in the frame buffer | the line | DISPON / DISPOFF beside the video | - |
-| an RGB glass | by the bus, in the frame buffer | the line | - | - |
+| an RGB panel | by the bus, in the frame buffer | the line | - | - |
 | a virtual screen | - | - | - | - |
 
 ```c
@@ -1290,9 +1290,9 @@ the batch cannot buffer those transfers; use a virtual screen when the whole
 frame must be composed before it is sent.
 
 An e-paper panel (SSD1680) is the exception: its `update_screen()` does
-nothing, for a change of the glass takes about 20 s. Drawing changes the
+nothing, for a change of the panel takes about 20 s. Drawing changes the
 picture in RAM, and `dgx_ssd1680_refresh()` sends the whole of it and starts
-the change; `dgx_ssd1680_busy()` is true until the glass is done.
+the change; `dgx_ssd1680_busy()` is true until the panel is done.
 
 Declared in [include/dgx_screen.h](../include/dgx_screen.h):
 

@@ -73,7 +73,7 @@ The pictures run in a loop of about a minute:
 
 Every picture should look as described above, with no artifacts: no stray
 pixels, noise, stripes or shifted lines, and no band of noise along a long
-edge of the glass.
+edge of the panel.
 
 There are three switches at the top of `main/main.c` for a module that
 differs from the one the driver was checked on. Try them one at a time,

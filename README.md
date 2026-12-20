@@ -263,7 +263,7 @@ dgx_screen_batch_end(oled); // the changed rectangle goes to the panel once
 
 Drawing changes the picture in RAM only, kept as the controller takes it:
 two planes of a bit a pixel, 9.5 KB for the 2.9" module. The panel shows it
-when you call `dgx_ssd1680_refresh()`: the whole glass changes in about 20 s,
+when you call `dgx_ssd1680_refresh()`: the whole panel changes in about 20 s,
 flashing several times meanwhile, and keeps the picture with no power. A
 color is one of the three inks, `DGX_BWR_BLACK`, `DGX_BWR_WHITE` and
 `DGX_BWR_RED`; `dgx_rgb_to_bwr` turns any other into the nearest of them, as
@@ -288,7 +288,7 @@ dgx_ssd1680_refresh(paper); // returns once the picture is sent
 while (dgx_ssd1680_busy(paper)) vTaskDelay(pdMS_TO_TICKS(100));
 ```
 
-A program may draw the next picture while the glass changes; the next call
+A program may draw the next picture while the panel changes; the next call
 of the driver waits for the end. The colors are not levels that mix: a font
 of soft edges is drawn with `DGX_FONT_MONO`.
 
@@ -1492,7 +1492,7 @@ ILI9341 does. Only the lines that make the screen differ:
 void app_main(void)
 {
 #ifdef DGX_HOST_WINDOW
-    // the glass of the CYD upright, SPI at 40 MHz; the board held turned, as the screen lies on it below
+    // the panel of the CYD upright, SPI at 40 MHz; the board held turned, as the screen lies on it below
     const dgx_host_screen_options_t cyd = {.turn = 270};
     dgx_screen_t *scr = dgx_host_screen_init(240, 320, 16, &cyd);
     dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
@@ -1637,10 +1637,10 @@ idf.py flash monitor
 | [tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello) | CYD | a Tcl script blinks the LED of the board and answers its button |
 | [tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw) | CYD | a Tcl script draws on the display with the commands `dgx` |
 | [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl typed on the serial port, compiled on the chip, while scripts it started go on |
-| [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 with a 320x480 ST7796S module on SPI | a check of a module: named colors and ramps at 16 and 18 bits a pixel, the eight ways the screen can lie on the glass, the time of a fill |
-| [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a module: named colors and ramps, the eight ways the screen can lie on the glass, the time of a fill, lines one pixel wide |
+| [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 with a 320x480 ST7796S module on SPI | a check of a module: named colors and ramps at 16 and 18 bits a pixel, the eight ways the screen can lie on the panel, the time of a fill |
+| [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a module: named colors and ramps, the eight ways the screen can lie on the panel, the time of a fill, lines one pixel wide |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 with a 3.12" SSD1322 OLED on the 8-bit parallel bus | 16 grays, text in two fonts, lines and circles, a gray ramp |
-| [ssd1680_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1680_demo) | ESP32 with the WeAct Studio 2.9" e-paper module of black, white and red | text, the three colors and figures in landscape, the eight ways the screen can lie on the glass; the time of a refresh in the log |
+| [ssd1680_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1680_demo) | ESP32 with the WeAct Studio 2.9" e-paper module of black, white and red | text, the three colors and figures in landscape, the eight ways the screen can lie on the panel; the time of a refresh in the log |
 
 A CYD (Cheap Yellow Display) is an ESP32-2432S028R: an ESP32 with a
 320x240 ILI9341 on SPI.
@@ -1744,7 +1744,7 @@ the other libraries and what LovyanGFX draws wrong:
 
 - Panel drivers for ST7735, ST7789, ST7796S, ILI9341, NV3041A, NV3007, ST77916, GC9A01, GC9B72, SSD1351, SSD1306,
   SSD1309, SH1106, ST7565R, ST7920, SSD1322, JD9165, JD9365, ST7701S and AXS15231B,
-  CO5300 for AMOLED, and SSD1680 for e-paper of black, white and red; glasses on parallel RGB
+  CO5300 for AMOLED, and SSD1680 for e-paper of black, white and red; panels on parallel RGB
   described by their timing.
 - SPI, QSPI, I2C, 8-bit parallel (I80), parallel RGB and MIPI-DSI
   transports, each on the chips that have it: see [Chips](#chips).

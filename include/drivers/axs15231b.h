@@ -29,17 +29,17 @@ typedef enum dgx_axs15231b_resolution_t {
 /**
  * @brief Create an AXS15231B screen on a bus of dgx_qspi_init().
  *
- * The screen is a 16-bit virtual screen of the size of the glass, 300 KB for
+ * The screen is a 16-bit virtual screen of the size of the panel, 300 KB for
  * 320x480, taken from the heap: PSRAM on a board that has it. Every drawing
  * call goes into it, and what changed is sent to the panel at the end of the
  * call, or of a batch (dgx_screen_batch_begin()), widened to whole blocks of
- * 4x4 pixels of the glass: the controller stores its picture by such blocks,
+ * 4x4 pixels of the panel: the controller stores its picture by such blocks,
  * and a window that cuts one spoils the rest of it.
  *
  * The controller does not swap its axes on QSPI, so the driver lays the
- * picture onto the glass itself as it sends it, in all eight orientations.
+ * picture onto the panel itself as it sends it, in all eight orientations.
  * dgx_screen_orientation() turns the picture in memory and sends nothing: the
- * glass keeps what it shows, as on other displays. A turn that swaps the axes
+ * panel keeps what it shows, as on other displays. A turn that swaps the axes
  * takes as much memory again as the picture for a moment.
  *
  * @param bus        Bus returned by dgx_qspi_init().

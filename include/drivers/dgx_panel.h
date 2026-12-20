@@ -6,13 +6,13 @@
  *      Author: Anton Petrusevich
  *
  *  A panel of the MIPI display command set behind a bus with a window (SPI,
- *  QSPI, 8-bit parallel), made from a description of it: its glass, the
- *  memory of its controller around the glass, the depths and their pixel
+ *  QSPI, 8-bit parallel), made from a description of it: its panel, the
+ *  memory of its controller around the panel, the depths and their pixel
  *  formats, the access control of the upright picture, the reset and the
  *  commands that start it. The drivers of DGX for such panels are
  *  descriptions of this kind with their functions of old; a program makes a
  *  screen of a module of its own from a copy of one with what its module has
- *  otherwise: another size of glass and where it lies, another table of
+ *  otherwise: another size of panel and where it lies, another table of
  *  commands from the maker of the module.
  */
 
@@ -58,18 +58,18 @@ extern "C" {
 /**
  * @brief What a panel is, for dgx_panel_init(). It is kept by its pointer: a description that lives as long as the screen.
  *
- * The glass is width by height pixels upright and lies at x_offset, y_offset
+ * The panel is width by height pixels upright and lies at x_offset, y_offset
  * of the memory of the controller, which is memory_width by memory_height
- * pixels, or the size of the glass where these are 0. Turned or mirrored,
- * the window lies where the glass is in the memory then: a glass of 240 rows
+ * pixels, or the size of the panel where these are 0. Turned or mirrored,
+ * the window lies where the panel is in the memory then: a panel of 240 rows
  * at the top of 320 is at the bottom of them when the rows go up.
  */
 typedef struct dgx_panel_t {
     const char *name;                     /**< The name of the screen. */
-    uint16_t    width, height;            /**< The glass upright, in pixels. */
-    uint16_t    memory_width;             /**< Columns of the memory of the controller, 0 for as many as the glass has. */
-    uint16_t    memory_height;            /**< Rows of it, 0 for as many as the glass has. */
-    uint16_t    x_offset, y_offset;       /**< Where the glass begins in that memory, upright. */
+    uint16_t    width, height;            /**< The panel upright, in pixels. */
+    uint16_t    memory_width;             /**< Columns of the memory of the controller, 0 for as many as the panel has. */
+    uint16_t    memory_height;            /**< Rows of it, 0 for as many as the panel has. */
+    uint16_t    x_offset, y_offset;       /**< Where the panel begins in that memory, upright. */
     uint8_t     colmod[4];                /**< COLMOD for 12, 16, 18 and 24 bits a pixel; 0 for a depth that is not set up, where `depths` is 0. */
     uint8_t     depths;                   /**< The depths set up, DGX_PANEL_DEPTH_*; 0 for those with a COLMOD that is not 0. */
     uint8_t     madctl;                   /**< MADCTL of the upright picture with the colors in RGB order; MX, MY, MV and BGR are turned on it. */
@@ -99,7 +99,7 @@ dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel,
                              dgx_color_order_t cbo);
 
 /**
- * @brief How the screen lies on the panel, by MADCTL; the window follows the glass in the memory of the controller.
+ * @brief How the screen lies on the panel, by MADCTL; the window follows the panel in the memory of the controller.
  * @deprecated Use dgx_screen_orientation().
  */
 DGX_DEPRECATED("use dgx_screen_orientation()")

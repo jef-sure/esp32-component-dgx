@@ -13,7 +13,7 @@ extern "C" {
 /**
  * @brief Create a JD9165 panel screen on top of a MIPI-DSI bus: 1024x600, as in 7-inch displays.
  *
- * The commands a JD9165 is set up with belong to the glass it drives. The
+ * The commands a JD9165 is set up with belong to the panel it drives. The
  * driver has those of the 7-inch panel of the Guition JC1060P470 board, as
  * the firmware the board comes with sends them.
  *
@@ -32,23 +32,23 @@ dgx_screen_t *dgx_jd9165_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
                             dgx_dsi_frames_t frames);
 
 /**
- * @brief How the glass of a JD9165 lies on its board, for dgx_jd9165_init_with(); the constructor without _with takes
+ * @brief How a JD9165 panel is mounted on its board, for dgx_jd9165_init_with(); the constructor without _with takes
  * the defaults. Zero is the default of every member.
  */
 typedef struct {
     /*!
-     * The glass lies turned half round, as on the VIEWE UEP4S070 against the
-     * Guition JC1060P470: the panel scans it from the other corner (the SS
-     * and GS bits of 36h), set up once with the panel. Unlike
+     * The panel is mounted upside down, as on the VIEWE UEP4S070 against the
+     * Guition JC1060P470: the controller scans it from the opposite corner
+     * (the SS and GS bits of 36h), set up once with the panel. Unlike
      * dgx_screen_orientation(), this turns the whole picture, not what is
-     * drawn next, and costs nothing: the frame buffer is written as on an
-     * upright glass.
+     * drawn next, and costs nothing: the frame buffer is written as for a
+     * panel mounted upright.
      */
     bool upside_down;
 } dgx_jd9165_options_t;
 
 /**
- * @brief dgx_jd9165_init() for a glass that lies otherwise on its board.
+ * @brief dgx_jd9165_init() for a panel mounted otherwise on its board.
  * @param options NULL for the defaults, as dgx_jd9165_init().
  */
 dgx_screen_t *dgx_jd9165_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,

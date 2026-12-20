@@ -19,7 +19,7 @@
 #define JD9165_COLMOD 0x3A
 
 #define JD9165_MADCTL_BGR 0x08
-#define JD9165_MADCTL_SS  0x02 // the columns of the glass scanned from its other side
+#define JD9165_MADCTL_SS  0x02 // the columns of the panel scanned from its other side
 #define JD9165_MADCTL_GS  0x01 // its rows scanned from the bottom up
 
 #define JD9165_WIDTH  1024
@@ -29,7 +29,7 @@ typedef struct _dgx_jd9165_t {
     dgx_screen_with_bus_t base;
     gpio_num_t            rst;
     gpio_num_t            backlight;
-    bool                  upside_down; /* the glass lies turned half round: the panel scans it from the other corner */
+    bool                  upside_down; /* the panel is mounted upside down: the controller scans it from the opposite corner */
 } dgx_jd9165_t;
 
 static const char TAG[] = "DGX JD9165";

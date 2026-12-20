@@ -52,7 +52,7 @@ void dgx_ssd1309_column_offset(dgx_screen_t *scr, uint8_t offset);
  *
  * The driver turns the picture in software as it sends it, as on the
  * ST7920: the controller mirrors by its segments and rows only as a module
- * wires its glass. With @p swap_xy the screen has its sides exchanged, 64x128
+ * wires its panel. With @p swap_xy the screen has its sides exchanged, 64x128
  * for 128x64, and what was drawn before the call is cleared, for its rows are of
  * another length; without a change of size the picture stays and is sent
  * again as it lies now. A turned screen is gathered bit by bit as it is
@@ -71,7 +71,7 @@ void dgx_ssd1309_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_ori
 /**
  * @brief Create an SSD1309 monochrome OLED screen on top of a bus (SPI or I2C).
  *
- * The controller is the SSD1306 with a larger charge-pump-free glass driver
+ * The controller is the SSD1306 with a larger charge-pump-free panel driver
  * behind it: the 2.42" 128x64 modules are the usual ones. The driver keeps a
  * 1-bit RAM page buffer; drawing updates RAM and is flushed to the controller
  * via the screen's update_screen function. The init commands are those of the

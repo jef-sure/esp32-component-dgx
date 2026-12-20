@@ -21,7 +21,7 @@ extern "C" {
 
 /**
  * NV3007 panels. The memory of the controller is 168 columns by 428 rows; the
- * 142x428 glass lies 12 columns into it, as the vendor's window has it, so the
+ * 142x428 panel lies 12 columns into it, as the vendor's window has it, so the
  * two values below are the same panel, portrait or landscape.
  */
 typedef enum dgx_nv3007_resolution_t {
@@ -47,7 +47,7 @@ dgx_screen_t *dgx_nv3007_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
                               dgx_nv3007_resolution_t resolution);
 
 /**
- * @brief The panel dgx_nv3007_init() builds its screen from. A module with other glass passes a copy of it, with its own
+ * @brief The panel dgx_nv3007_init() builds its screen from. A module with another panel passes a copy of it, with its own
  * init table, to dgx_panel_init().
  */
 extern const dgx_panel_t dgx_panel_nv3007_142x428;
