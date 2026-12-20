@@ -1,6 +1,13 @@
 # Changes
 
-## Unreleased
+## 0.12.23 - 2026-12-21
+
+Pictures and charts in Tcl scripts: a script draws the pictures of a
+`.dgxi` file and plays its animation, and makes, fills and draws charts with
+axes, or works a chart its program lends. The README tells of Tcl in its
+introduction, and of the pages dgx-ui writes in Tcl with Tk-style commands.
+The examples of the ESP32-P4 boards of revision 1 clock their flash at
+80 MHz.
 
 Added:
 
@@ -54,6 +61,10 @@ Documentation:
   with DGX".
 - The description of the package names the Tcl interpreter with its GPIO
   commands, commands written in C and the serial console.
+- The README, docs/tcl-en.md and docs/tcl-ru.md tell of the pages of
+  jef-sure/dgx-ui written in Tcl with Tk-style commands, `column`, `row`,
+  `label`, `button`, `scale`, `checkbutton`, and link its page "Pages in
+  Tcl". docs/tcl-en.md lists examples/tcl_chart.
 
 Fixed:
 
