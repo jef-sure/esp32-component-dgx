@@ -202,7 +202,9 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   `dgx line`, и 13,6 КБ со всеми двадцатью девятью; экраны в памяти
   добавляют 4 байта ОЗУ. Четыре команды картинок, `dgx image`,
   `dgx count`, `dgx delay` и `dgx frame`, добавляют ещё 1,8 КБ, не считая
-  функций DGX, которые читают файлы и рисуют картинки. Функции DGX, которые они вызывают, стоят столько
+  функций DGX, которые читают файлы и рисуют картинки. Команды графиков
+  занимают 7,7 КБ, не считая 8,4 КБ графиков DGX, которые они вызывают;
+  кадр стека команды — не больше 192 байт, у `dgx pie` 768. Функции DGX, которые они вызывают, стоят столько
   же, сколько при вызове из C. Команда держит все функции, к которым ведут
   её опции: `dgx line` тянет штрихи пера и фигуры DGX ради `-width` и
   краски — ещё 19 КБ, — даже если скрипт не задаёт ни того ни другого.
@@ -4585,9 +4587,10 @@ puts [format "%.1f C" [tsens celsius &chip]]
 скрипты, его добавляет `dgx_tcl_init()`, если скрипты вызывают хоть одну
 его команду, а в прошивке, чьи скрипты его не вызывают, от него ничего
 нет. Программа без запросов добавляет его сама: `dgx_tcl_add_commands()`
-с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок и, при
-`DGX_ENABLE_VSCREEN`, с `dgx_tcl_vscreen_commands` — они объявлены в
-заголовках, которые делает сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h` и
+с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок, с
+`dgx_tcl_charts_commands` для графиков и, при `DGX_ENABLE_VSCREEN`, с
+`dgx_tcl_vscreen_commands` — они объявлены в заголовках, которые делает
+сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h` и
 `dgx_vscreen_tcl.h`. Вызовы для программы — в
 `dgx_tcl_draw.h`.
 
@@ -4627,6 +4630,13 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   через `dgx_image_need()` и открыла через `dgx_image_file_open()`. Файл
   должен жить, пока скрипты могут к нему обратиться; статический, как
   выше, живёт.
+- График — ссылка: либо созданный скриптом через `dgx chart`, либо
+  собственный `dgx_chart_t` программы, настроенный ею вместе с сериями и
+  значениями и данный как
+  `dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart)`.
+  Команды кладут в такой график значения и рисуют его как график скрипта;
+  `dgx series` его не принимает, а его оси рисуются, когда скрипт просит,
+  и сам график их не перерисовывает, как и у программы на C.
 - Цвет — целое `0xRRGGBB`; цветом экрана, на котором рисуют, его делает
   `dgx_screen_rgb()`: RGB565 на дисплее в 16 бит, яркость на экране в 1,
   4 или 8 бит.
@@ -4665,6 +4675,16 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx count` | нет |
 | `dgx delay` | `dgx_image_file_delay()` |
 | `dgx frame` | `dgx_image_file_frame()` |
+| `dgx chart`, `dgx series`, `dgx hide`, `dgx values` | нет: запись графика и его массивы |
+| `dgx plot` | `dgx_chart_draw()` |
+| `dgx push` | `dgx_chart_push()` |
+| `dgx redraw` | `dgx_chart_redraw()` |
+| `dgx axis` | `dgx_chart_axis_draw()` |
+| `dgx axissize` | `dgx_chart_axis_size()` |
+| `dgx scale` | `dgx_chart_scale()` |
+| `dgx place` | `dgx_chart_place_at()` |
+| `dgx at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
+| `dgx pie` | `dgx_chart_pie_draw()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
@@ -4677,25 +4697,28 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 Последние четыре, команды экранов в памяти, есть только при
 `DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, circle, clip, count, delay, ellipse, fill, flush, frame, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
 
-Точки экранов, которые создают скрипты, берутся из памяти, которую им
-даёт программа через `dgx_tcl_draw_memory()`, а не из памяти
-интерпретатора.
+Точки экранов, которые создают скрипты, а также записи и значения их
+графиков берутся из памяти рисования, которую даёт программа через
+`dgx_tcl_draw_memory()`, а не из памяти интерпретатора: большая картинка
+не занимает места переменных, а они — её места.
 
 - Это отдельный `dgx_tcl_memory_t` — общая куча, PSRAM или блок, — и
   даётся он так же, как память интерпретатора, см.
-  [Интерпретатор](#интерпретатор). Его граница
-  ограничивает точки всех экранов вместе, а счётчики `used` и `peak` их
-  считают.
+  [Интерпретатор](#интерпретатор). Его граница ограничивает точки всех
+  экранов и значения всех графиков вместе, серия занимает 4 байта на
+  место, а счётчики `used` и `peak` их считают.
 - Экран сверх границы — ошибка
-  `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the screens hold 1568 of the 8192 bytes they may`,
+  `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may`,
   и так же — экран, которому отказал распределитель памяти.
 - Без этого вызова скрипт не может создать ни одного экрана:
   `no memory for screens: the program gives it by dgx_tcl_draw_memory()`.
-  `dgx_tcl_draw_memory(NULL)` забирает память с этого момента.
+  `dgx_tcl_draw_memory(NULL)` забирает память с этого момента. Без него
+  нет и графиков:
+  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`.
 - Одна запись служит всем интерпретаторам программы и должна жить, пока
-  живы экраны, которым она дала память.
+  живы экраны и графики, которым она дала память.
 - Точки возвращаются, когда экран уходит: с последней ссылкой на него, по
   `dgx destroy` или когда интерпретатор заканчивает работу. Остальное,
   что DGX хранит об экране, около 150 байт, он берёт из общей кучи.

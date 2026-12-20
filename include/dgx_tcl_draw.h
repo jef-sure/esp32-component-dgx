@@ -42,6 +42,26 @@
  *     dgx delay picture index                      gives the milliseconds a frame of an animation is shown
  *     dgx frame picture ms                         gives the frame an animation shows ms after it began
  *
+ *   Charts of values, dgx_chart.h: a chart a script makes, its values in the drawing memory, or one the program lends:
+ *
+ *     dgx chart x y width height count ?-paper c? ?-grid c? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px?
+ *               ?-sweep?                           gives a chart of count places
+ *     dgx series chart line|curve|bars color ?-width w? ?-area c? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper c?
+ *                                                  gives the number of the series
+ *     dgx hide chart series on
+ *     dgx values chart series list                 a value a place, {} for a gap
+ *     dgx plot screen chart                        the chart whole, and its axes
+ *     dgx push screen chart value ?value ...?      gives 1 when the chart was drawn whole
+ *     dgx redraw screen chart from n               gives 1 when the chart was drawn whole
+ *     dgx axis screen chart left|right|bottom ?-font f? ?-color c? ?-line? ?-paper c? ?-tick n? ?-gap n? ?-decimals n?
+ *              ?-unit text? ?-every n? ?-labels list?
+ *                                                  remembered and drawn again by the chart
+ *     dgx axissize chart side ?…?                  gives how far the axis reaches out of the field
+ *     dgx scale chart left|right                   gives {min max step}
+ *     dgx place chart x                            gives the place under column x
+ *     dgx at chart place ?left|right value?        gives x, or {x y}
+ *     dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper c?
+ *
  *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
  *   a whole x being the middle of pixel x.
@@ -68,13 +88,14 @@
  * program does not lend is not in the firmware. A color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color
  * of the screen it is drawn on.
  *
- * The pixels of the screens the scripts make come from the memory the program gives them by dgx_tcl_draw_memory(),
- * apart from the memory of the interpreter, with a limit of their own.
+ * The pixels of the screens the scripts make and the records and values of their charts come from the drawing memory
+ * the program gives by dgx_tcl_draw_memory(), apart from the memory of the interpreter, with a limit of their own.
  *
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
- * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands and dgx_tcl_vscreen_commands, declared in
- * the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h and dgx_vscreen_tcl.h.
+ * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands and
+ * dgx_tcl_vscreen_commands, declared in the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h and
+ * dgx_vscreen_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
@@ -101,21 +122,20 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 extern const dgx_tcl_type_t dgx_tcl_image_picture_type;
 
 /**
- * @brief Give the screens the scripts make their memory: the common heap, PSRAM or a block, as the memory of the
+ * @brief Give the commands dgx their drawing memory: the common heap, PSRAM or a block, as the memory of the
  * interpreter is given, in a record of its own.
  *
- * dgx vscreen takes the pixels of a screen from it, and the counters of the record count them: a screen that would take
- * the pixels past the limit is the error of Tcl "no memory for a screen …", and so is one the allocator refuses. The
- * pixels go back when the screen is let go; what DGX keeps of a screen besides them, about 150 bytes, comes from the
- * common heap. Without this call a script makes no screen. The record serves every interpreter of the program, and
- * must live as long as the screens it gave memory to.
+ * dgx vscreen takes the pixels of a screen from it, and dgx chart the record of a chart and the values of its series,
+ * 4 bytes a place; the counters of the record count them. What would pass the limit is the error of Tcl "no memory for
+ * a screen …" or "no memory for a chart …", and so is what the allocator refuses. The pixels and values go back when
+ * their screen or chart is let go; what DGX keeps of a screen besides its pixels, about 150 bytes, comes from the common
+ * heap. Without this call a script makes no screen and no chart. The record serves every interpreter of the program,
+ * and must live as long as the screens and charts it gave memory to.
  *
- *     static dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(64 * 1024);
- *     dgx_tcl_draw_memory(&pixels);
+ *     static dgx_tcl_memory_t drawing = DGX_TCL_MEMORY_HEAP(64 * 1024);
+ *     dgx_tcl_draw_memory(&drawing);
  *
- * Built with DGX_ENABLE_VSCREEN.
- *
- * @param memory The memory of the pixels, or NULL for none from then on.
+ * @param memory The drawing memory, or NULL for none from then on.
  */
 void dgx_tcl_draw_memory(dgx_tcl_memory_t *memory);
 

@@ -17,6 +17,23 @@ Added:
   `-Os`; a firmware keeps those its scripts call, and `dgx size` reaches
   the size of a picture only in a firmware whose program lends one.
   examples/tcl_draw draws an icon.
+- **Charts in Tcl scripts.** `dgx chart` makes a chart of a field and a
+  count of places; `dgx series` adds a line, a curve or bars, up to eight,
+  with a width, an area, the right scale and soft or translucent paint;
+  `dgx values` sets a series, `dgx push` puts in a value of each and draws
+  what it changes, in the shift or the sweep mode, `dgx plot` and
+  `dgx redraw` draw it whole or in part. `dgx axis` draws an axis with a
+  font, decimals, a unit and, at the bottom, labels from a list; the chart
+  remembers its axes and draws them again itself when its scales change or
+  its values move. `dgx scale`, `dgx place` and `dgx at` tell the scale, the
+  place under a column and the point of a value; `dgx pie` draws a pie or a
+  ring. A program lends a chart of its own as a reference of
+  `dgx_tcl_chart_type`. The record and values of a chart of a script come
+  from the drawing memory of `dgx_tcl_draw_memory()`, which screens in
+  memory take their pixels from too, and which now builds without
+  `DGX_ENABLE_VSCREEN`. The commands take 7.7 KB of flash on an ESP32 with
+  `-Os`, besides the charts of DGX. examples/tcl_chart draws a chart on the
+  CYD.
 
 Documentation:
 

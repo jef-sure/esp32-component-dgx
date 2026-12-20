@@ -49,7 +49,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pixel`](#dgx-pixel), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5363,6 +5363,11 @@ The words the commands take:
   `dgx_image_file_open()` and lends under a name, such as `&icon`. A file
   holds one picture, a set of them, such as the icons of the weather, or
   the frames of an animation with their delays.
+- **A chart** is a reference too: one a script makes by `dgx chart`, its
+  record and values in the drawing memory the program gives by
+  `dgx_tcl_draw_memory()`, or the program's own `dgx_chart_t`, lent under a
+  name such as `&weather`. A chart is drawn on the screen a command names,
+  and its colors become colors of that screen.
 - **A color** is an integer `0xRRGGBB`, which becomes a color of the
   screen it is drawn on: RGB565 on a display of 16 bits, a brightness on
   a screen of 1, 4 or 8 bits. Any other integer is the error
@@ -5906,6 +5911,229 @@ while {1} {
 }
 ```
 
+### dgx chart
+
+```
+dgx chart x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px? ?-sweep?
+```
+
+Makes a chart of `count` places across a field of `width` by `height`
+pixels at `x y`, and returns a reference to it, as `dgx vscreen` does. The
+chart has no series yet; `dgx series` adds them. `-paper` is the color of
+the field, black unless given. `-grid` draws lines across the field at the
+steps of the scale, and `-gridx` a line down it at every `n`-th place.
+`-min` and `-max` give the left scale, `-rmin` and `-rmax` the right one;
+equal, as they are by default, the scale is found from the values, with a
+step of about `-step` pixels, 40 unless given.
+
+New values come in at the right and move the others to the left. With
+`-sweep` they take the place of the oldest instead, from left to right and
+round again, and the place after the newest stays empty.
+
+The record of the chart and the values of its series come from the drawing
+memory the program gives by `dgx_tcl_draw_memory()`, see
+[C API: The dgx set](tcl-c-api-en.md#the-dgx-set): a series takes 4 bytes
+a place. They go back with the last reference to the chart.
+
+```
+bad field 0x4: each side must be from 1 to 32767
+bad count 0: a chart has at least one place
+40 values do not fit 2 pixels: at most 16 a pixel
+no memory for charts: the program gives it by dgx_tcl_draw_memory()
+```
+
+### dgx series
+
+```
+dgx series chart line|curve|bars color ?-width w? ?-area color? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper color?
+```
+
+Adds a series to a chart a script made and returns its number, from 0; a
+chart has at most 8. A `line` goes straight from value to value, a `curve`
+goes smoothly through them and shows no peak they do not have, and `bars`
+stand from zero. `-width` is the width of a line or of a bar, in pixels
+with a fraction; 0, the default, is one pixel for a line and three
+quarters of a place for a bar. `-area` paints the area between a line or a
+curve and zero. `-right` puts the series on the right scale. `-soft`,
+`-opacity` and `-paper` are those of the paint of the shapes. A new series
+has no values: every place is a gap.
+
+```
+a chart has at most 8 series
+the program set up this chart: its series are its own
+```
+
+### dgx hide
+
+```
+dgx hide chart series on
+```
+
+Hides a series, `on` true, or shows it again, false. A hidden series is
+not drawn, nor counted in a scale found from the values. The chart shows
+the change when it is drawn next.
+
+### dgx values
+
+```
+dgx values chart series list
+```
+
+Sets the values of a series place by place from the left: a value for
+every place, `{}` for a gap. The values are integers: a temperature kept
+in tenths of a degree reads in degrees on an axis with `-decimals 1`.
+Nothing is drawn; `dgx plot` or `dgx redraw` draws the chart.
+
+```
+3 values to a chart of 8 places
+no series 2: the chart has 2, from 0
+```
+
+### dgx plot
+
+```
+dgx plot screen chart
+```
+
+Draws the chart whole by `dgx_chart_draw()`: the paper, the grid and every
+series that is not hidden, and then the axes the chart remembers.
+
+### dgx push
+
+```
+dgx push screen chart value ?value ...?
+```
+
+Puts a value into every series, in their order, `{}` for a gap, and draws
+what it changes by `dgx_chart_push()`. Returns 1 when the chart was drawn
+whole, at its first drawing or when a scale found from the values has
+changed, and 0 when only some strips of it were. The chart draws its axes
+again itself: all of them when it was drawn whole, and the bottom one
+after every push that moves the values, as its marks move with them.
+
+```
+1 values to a chart of 2 series
+```
+
+### dgx redraw
+
+```
+dgx redraw screen chart from n
+```
+
+Draws again `n` places from `from`, counted from 0 at the left, after
+`dgx values` has changed them, by `dgx_chart_redraw()`. Returns as
+`dgx push` does.
+
+```
+bad places 6 to 10: the chart has 8, from 0
+```
+
+### dgx axis
+
+```
+dgx axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-paper color? ?-tick n? ?-gap n? ?-decimals n? ?-unit text? ?-every n? ?-labels list?
+```
+
+Draws an axis outside an edge of the field by `dgx_chart_axis_draw()`, and
+the chart remembers it, one for each side, to draw it again itself. The
+labels are in the font named `&font` unless `-font` names another, `{}`
+for none. `-color` is the color of the line, the ticks and the labels,
+white unless given. `-line` draws a line along the edge, `-tick` sets how
+long a tick is, 4 pixels unless given, and `-gap` the pixels between a
+tick and its label, 2.
+
+The labels of a left or a right axis are the steps of its scale, written
+with `-decimals` digits after the point and `-unit` after every number. A
+bottom axis has a mark at every `-every`-th place, numbered by the place
+counted with the values, or labelled from `-labels`, by that place, round
+the list: `-labels {Mon Tue Wed Thu Fri Sat Sun}` with a value a day.
+
+`-paper` fills the band of the axis first, so that labels drawn again
+leave nothing of the old ones: give it when the scale may change. An axis
+of a chart the program lends is drawn, but not remembered.
+
+```
+bad decimals 10: must be from 0 to 9
+-labels are of a bottom axis
+```
+
+### dgx axissize
+
+```
+dgx axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-decimals n? ?-unit text?
+```
+
+Returns how far the axis reaches out of the field, in pixels, by
+`dgx_chart_axis_size()`: the width of a left or a right axis, the height
+of a bottom one. The labels of a side axis also stand half their height
+above and below the field: leave room for that.
+
+### dgx scale
+
+```
+dgx scale chart left|right
+```
+
+Returns the scale of a side as a list: the value at the bottom of the
+field, the one at its top, and the step of the grid and the marks, by
+`dgx_chart_scale()`.
+
+### dgx place
+
+```
+dgx place chart x
+```
+
+Returns the place nearest column `x` of the screen, from 0 at the left, by
+`dgx_chart_place_at()`: the value under a finger or a cursor.
+
+### dgx at
+
+```
+dgx at chart place ?left|right value?
+```
+
+Returns where a place is across the screen, the middle of its value; with
+a side and a value, the list of that x and the y of the value on that
+scale. They are pixels with a fraction, by `dgx_chart_x_of()` and
+`dgx_chart_y_of()`, and a whole number is the middle of a pixel, as in the
+words of the shapes: a dot on the newest value is
+`dgx circle &screen {*}[dgx at $c 59 left $t] 3 0xffffff -fill`.
+
+### dgx pie
+
+```
+dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper color?
+```
+
+Draws a pie, or a ring of one with an inner radius above 0, by
+`dgx_chart_pie_draw()`: a slice for every value above 0, by its share of
+their sum, in the color of the same place of `colors`; at most 16. The
+slices go clockwise from `-turn` degrees clockwise from the top, with
+`-gap` pixels between them at the outer edge. The centre and the radii are
+those of `dgx ring`. A pie needs no chart and keeps nothing.
+
+```
+2 values and 1 colors: a color for every value
+```
+
+A chart that takes a value every minute, with its axes; `temperature`,
+in tenths of a degree, and `humidity` are commands of the program:
+
+```tcl
+set c [dgx chart 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
+dgx series $c curve 0xff8040 -width 2 -soft
+dgx series $c bars 0x4080ff -right
+dgx axis &screen $c left -decimals 1 -unit ° -paper 0
+dgx axis &screen $c right -unit " %" -paper 0
+dgx axis &screen $c bottom -every 10 -paper 0
+while {1} {
+    dgx push &screen $c [temperature] [humidity]
+    after 60000
+}
+```
+
 ### dgx snapshot
 
 ```
@@ -5940,10 +6168,10 @@ its pixels are 0. The screens in memory need `DGX_ENABLE_VSCREEN`; see
   read when the command runs, and a wrong number of them is an error then,
   not at build time.
 
-The pixels come from the memory the program gives the screens by
+The pixels come from the drawing memory the program gives by
 `dgx_tcl_draw_memory()`, not from the memory of the interpreter. Its
-limit bounds the pixels of all the screens the scripts make, and its
-counters `used` and `peak` count them. The pixels go back when the screen
+limit bounds the pixels of all the screens the scripts make and the
+values of their charts, and its counters `used` and `peak` count them. The pixels go back when the screen
 goes: with its last reference, by `dgx destroy`, or when the interpreter
 ends. What DGX keeps of a screen besides its pixels, about 150 bytes,
 comes from the common heap.
@@ -5954,7 +6182,7 @@ Errors when the command runs:
 bad size 0x5: each side must be from 1 to 32767
 bad depth 7: must be 1, 4, 8, 12, 16, 18, 24, or 32 bits
 bad name "back": a reference is named & and parts of letters, digits and _ joined by dots
-no memory for a screen of 320x240 at 16 bits, 153600 bytes: the screens hold 1568 of the 8192 bytes they may
+no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may
 no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ```
 
@@ -5999,10 +6227,12 @@ Destroys a screen a script made, and its pixels go back.
 
 Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx get` and
 `dgx destroy` are not in the set, and a script that calls one does not
-build: `unknown or ambiguous subcommand "vscreen": must be arc, batch,
-bezier, circle, clip, count, delay, ellipse, fill, flush, frame, image,
-line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size,
-snapshot, text, textsize, texture, triangle, unclip, or wedge`.
+build: `unknown or ambiguous subcommand "vscreen": must be arc, at,
+axis, axissize, batch, bezier, chart, circle, clip, count, delay,
+ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot,
+polygon, polyline, push, quad, rect, redraw, ring, scale, scroll,
+sector, series, size, snapshot, text, textsize, texture, triangle,
+unclip, values, or wedge`.
 
 ## What is left out
 

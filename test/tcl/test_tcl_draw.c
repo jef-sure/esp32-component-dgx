@@ -660,7 +660,7 @@ static void test_vscreen(void)
     CHECK(run(&tcl, "puts [catch {dgx vscreen &back 1 1} e]:$e\n") && said("1:reference \"&back\" already exists\n"));
     CHECK(pixels.used == 1400);
     CHECK(run(&tcl, "puts [catch {dgx vscreen 50 30} e]:$e\n") &&
-          said("1:no memory for a screen of 50x30 at 16 bits, 3000 bytes: the screens hold 1400 of the 4000 bytes they may\n"));
+          said("1:no memory for a screen of 50x30 at 16 bits, 3000 bytes: the drawing memory holds 1400 of the 4000 bytes it may\n"));
     CHECK(run(&tcl, "puts [catch {dgx vscreen 0 5} e]:$e\n") && said("1:bad size 0x5: each side must be from 1 to 32767\n"));
     CHECK(run(&tcl, "puts [catch {dgx vscreen 5 5 -bits 7} e]:$e\n") && said("1:bad depth 7: must be 1, 4, 8, 12, 16, 18, 24, or 32 bits\n"));
     CHECK(run(&tcl, "puts [catch {dgx vscreen 5} e]:$e\n") && said("1:wrong # args: should be \"dgx vscreen ?name? width height ?-bits bits?\"\n"));
@@ -1273,6 +1273,44 @@ static void test_chart_more(void)
     CHECK(draws.used == 0);
 }
 
+/* the script of examples/tcl_chart on a screen of the size of the CYD: a chart pushed a value a second, its axes and a ring */
+static void test_chart_example(void)
+{
+    static char            text[8192];
+    size_t                 n;
+    dgx_tcl_memory_t       little  = DGX_TCL_MEMORY_HEAP(16 * 1024);
+    dgx_tcl_memory_t       drawing = DGX_TCL_MEMORY_HEAP(4 * 1024);
+    const dgx_tcl_config_t config  = {.memory = &little, .stack_cells = 128, .uptime_us = uptime, .output = put_out, .error = put_error};
+    dgxt_compile_error_t   err;
+    dgx_tcl_t              tcl;
+    dgx_screen_t          *cyd = dgx_vscreen_init(320, 240, 16, DgxScreenRGB);
+    read_file("../../examples/tcl_chart/main/chart.tcl", text, sizeof text, &n);
+    out[0] = error[0] = 0;
+    now_ms            = 0;
+    dgx_tcl_draw_memory(&drawing);
+    CHECK(cyd && dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(&tcl, &dgx_tcl_draw_commands, NULL) == DGX_TCL_OK &&
+          dgx_tcl_add_commands(&tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, cyd) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(&tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK);
+    CHECK(start_with(&tcl, &cmds, "chart.tcl", text, &err));
+    CHECK(dgx_tcl_step(&tcl, 0, 1000000) == 1000);
+    const uint32_t paper = on16(0x0a1430), ink = on16(0xa0a8c0);
+    /* the title, the empty field, and the labels of the axes on both sides and below */
+    CHECK(has(cyd, 8, 6, 200, 14, on16(0xffc828)) && pixel(cyd, 100, 100) == paper);
+    CHECK(has(cyd, 0, 20, 40, 200, ink) && has(cyd, 280, 20, 40, 200, ink) && has(cyd, 30, 208, 260, 24, ink));
+    for (now_ms = 1000; now_ms <= 61000; now_ms += 1000) CHECK(dgx_tcl_step(&tcl, now_ms, 1000000) == 1000);
+    /* the curve, the bars and the ring */
+    CHECK(has(cyd, 40, 28, 240, 180, on16(0xff8040)) && !has(cyd, 0, 28, 38, 180, on16(0xff8040)));
+    CHECK(has(cyd, 290, 2, 21, 21, on16(0x4080ff)) && has(cyd, 290, 2, 21, 21, on16(0x303848)));
+    CHECK(said("tcl_chart: 60 values in 60000 ms\n") && !error[0]);
+    CHECK(drawing.used > 0 && drawing.used < drawing.limit && little.peak < little.limit);
+    dgx_tcl_deinit(&tcl);
+    free_modules();
+    CHECK(little.used == 0 && drawing.used == 0);
+    dgx_screen_destroy(&cyd);
+    dgx_tcl_draw_memory(NULL);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -1298,6 +1336,7 @@ int main(void)
     test_chart_push();
     test_chart_axes();
     test_chart_more();
+    test_chart_example();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

@@ -52,7 +52,7 @@ dgx_tcl_status_t dgx_tcl_vscreen_vscreen(dgx_tcl_call_t *call, dgx_tcl_list_t ar
 
     const size_t size = dgx_color_points_to_bytes((uint8_t)bits, (uint32_t)width * (uint32_t)height);
     if (pixels->limit && (pixels->used > pixels->limit || size > pixels->limit - pixels->used))
-        return dgx_tcl_errorf(call, "no memory for a screen of %dx%d at %d bits, %u bytes: the screens hold %u of the %u bytes they may", (int)width,
+        return dgx_tcl_errorf(call, "no memory for a screen of %dx%d at %d bits, %u bytes: the drawing memory holds %u of the %u bytes it may", (int)width,
                               (int)height, (int)bits, (unsigned)size, (unsigned)pixels->used, (unsigned)pixels->limit);
     uint8_t *p = pixels->alloc(pixels->arg, size);
     if (!p) return dgx_tcl_errorf(call, "no memory for a screen of %dx%d at %d bits, %u bytes", (int)width, (int)height, (int)bits, (unsigned)size);
