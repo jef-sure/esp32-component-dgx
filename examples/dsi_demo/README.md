@@ -82,7 +82,10 @@ idf.py flash monitor
 - PSRAM at 200 MHz: the frame buffer the display is sent from lives there,
   1.2 MB for 16-bit color;
 - `CONFIG_ESP32P4_SELECTS_REV_LESS_V3`, because the board this was made on
-  has a chip of revision 1.3. Remove it for a chip of revision 3.0 or later;
+  has a chip of revision 1.3, and `CONFIG_ESP32P4_REV_MIN_100`, revision 1.0
+  at least, with which ESP-IDF clocks the flash at 80 MHz; a build that
+  takes revision 0 as well clocks it at 40. Remove both for a chip of
+  revision 3.0 or later;
 - a 256 KB cache for the PSRAM. Drawing goes through that cache, and its size
   is a trade against internal RAM. Measured on this board in 16-bit color,
   ESP32-P4 at 360 MHz:

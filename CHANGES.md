@@ -1,5 +1,17 @@
 # Changes
 
+## Unreleased
+
+Fixed:
+
+- The settings of the examples for the ESP32-P4 boards of revision 1 name
+  revision 1.0 as the least the firmware takes,
+  `CONFIG_ESP32P4_REV_MIN_100`, as jef-sure/boards does, and ESP-IDF clocks
+  their flash at 80 MHz. 0.12.22 said that it clocks such flash at 40 MHz
+  below revision 3: it does so only for a build that takes revision 0 as
+  well. A firmware with the new settings does not start on a chip of
+  revision 0.
+
 ## 0.12.22 - 2026-12-20
 
 A driver of the GC9B72, the controller of round 360x360 panels on SPI, and

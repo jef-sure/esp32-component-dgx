@@ -71,5 +71,6 @@ idf.py build flash monitor
 
 The ESP32 and the ESP32-S3 run at 240 MHz, as the sketches of the other
 libraries do; the ESP32-P4 at its 360 MHz. The JC1060P470 this was made on
-has a chip of revision 1.3: remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3` from
-`sdkconfig.defaults.esp32p4` for one of revision 3.
+has a chip of revision 1.3: remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3` and
+`CONFIG_ESP32P4_REV_MIN_100` from `sdkconfig.defaults.esp32p4` for one of
+revision 3.
