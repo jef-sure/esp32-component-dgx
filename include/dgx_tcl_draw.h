@@ -158,7 +158,8 @@ typedef struct dgx_tcl_chart_t dgx_tcl_chart_t;
  *     dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart);
  *
  * The commands push values into it and draw it as a chart of a script; dgx series refuses it, and its axes are drawn
- * when a script asks, not again by the chart. The chart lives as long as the scripts may use it.
+ * when a script asks, not again by the chart, and take no drawing memory. dgx push takes at most 8 values, so a chart
+ * of more series is pushed from C. The chart lives as long as the scripts may use it.
  */
 extern const dgx_tcl_type_t dgx_tcl_chart_type;
 

@@ -1134,7 +1134,7 @@ static void test_chart_push(void)
         CHECK(said(want) && same(screen, expect));
     }
     CHECK(run(&tcl, "puts [catch {dgx push &screen $c 1} e]:$e\n") && said("1:1 values to a chart of 2 series\n"));
-    CHECK(run(&tcl, "puts [catch {dgx redraw &screen $c 6 5} e]:$e\n") && said("1:bad places 6 to 10: the chart has 8, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx redraw &screen $c 6 5} e]:$e\n") && said("1:bad places from 6, 5 of them: the chart has 8, from 0\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
     CHECK(draws.used == 0);
@@ -1311,6 +1311,93 @@ static void test_chart_example(void)
     dgx_tcl_draw_memory(NULL);
 }
 
+/* the labels of a bottom axis of a sweep chart, a list of 3 for 8 places */
+static void xyz_label(const dgx_chart_t *chart, int place, char *buf, int size, void *user_data)
+{
+    static const char *const names[] = {"x", "yy", "z"};
+    (void)user_data;
+    snprintf(buf, (size_t)size, "%s", names[(chart->shifted + (uint32_t)place) % 3]);
+}
+
+/* the edges of charts: limits, a lent chart of many series or with no drawing memory, memory changed under a chart */
+static void test_chart_edges(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t m1 = DGX_TCL_MEMORY_HEAP(0), m2 = DGX_TCL_MEMORY_HEAP(0), tight = DGX_TCL_MEMORY_HEAP(0);
+    clear();
+    CHECK(setup(&tcl, 0));
+    /* a lent chart of ten series takes at most eight values a push */
+    int32_t            ten[10][4];
+    dgx_chart_series_t many[10];
+    for (int i = 0; i < 10; ++i) {
+        for (int k = 0; k < 4; ++k) ten[i][k] = DGX_CHART_GAP;
+        many[i] = (dgx_chart_series_t){.values = ten[i], .kind = DGX_CHART_LINE};
+    }
+    dgx_chart_t lc = {.x = 2, .y = 2, .w = 20, .h = 10, .series = many, .series_count = 10, .count = 4};
+    CHECK(dgx_tcl_ref_add(&tcl, "&many", &dgx_tcl_chart_type, &lc) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [catch {dgx push &screen &many 1 2 3 4 5 6 7 8 9 10} e]:$e\n") &&
+          said("1:dgx push takes at most 8 values: the chart has 10 series\n"));
+    /* an axis of a lent chart needs no drawing memory, and remembers nothing */
+    CHECK(run(&tcl, "dgx axis &screen &many bottom -labels {a b c} -unit s\n") && !error[0]);
+    /* memory changed under a chart: its series and labels go back to the memory they came from */
+    dgx_tcl_draw_memory(&m1);
+    CHECK(run(&tcl, "set c [dgx chart 2 2 40 20 8]\n"));
+    dgx_tcl_draw_memory(&m2);
+    CHECK(run(&tcl, "dgx series $c line 0xffffff\ndgx axis &screen $c bottom -labels {a b c}\nunset c\n"));
+    CHECK(m1.used == 0 && m2.used == 0);
+    dgx_tcl_draw_memory(NULL);
+    CHECK(run(&tcl, "puts [catch {dgx series [dgx chart 2 2 40 20 8] line 0} e]:$e\n") &&
+          said("1:no memory for charts: the program gives it by dgx_tcl_draw_memory()\n"));
+    dgx_tcl_draw_memory(&m1);
+    /* the field and the words */
+    CHECK(run(&tcl, "puts [catch {dgx chart 200000000 0 10 10 4} e]:$e\n") &&
+          said("1:bad field at 200000000 0 of 10x10: a chart must lie within 2047 pixels\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart 2040 0 10 10 4} e]:$e\n") &&
+          said("1:bad field at 2040 0 of 10x10: a chart must lie within 2047 pixels\n"));
+    CHECK(run(&tcl, "set d [dgx chart 2 2 40 20 8]\nputs [catch {dgx values $d 0 {}} e]:$e\n") && said("1:the chart has no series\n"));
+    CHECK(run(&tcl, "dgx series $d line 0\nputs [catch {dgx redraw &screen $d 5 2147483647} e]:$e\n") &&
+          said("1:bad places from 5, 2147483647 of them: the chart has 8, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d left -every 2} e]:$e\n") && said("1:-every is of a bottom axis\n"));
+    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d left -unit 0123456789abcdef} e]:$e\n") &&
+          said("1:a unit of 16 bytes: at most 15\n"));
+    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d bottom -labels {abcdefghijabcdefghijabcdefghijabcdefghijabcdefghij}} e]:$e\n") &&
+          said("1:a label of 50 bytes: at most 47\n"));
+    /* an axis replaced near the limit: the old labels go back before the new ones are taken */
+    dgx_tcl_draw_memory(&tight);
+    CHECK(run(&tcl, "set e [dgx chart 2 2 40 20 8]\ndgx series $e line 0\n"));
+    tight.limit = tight.used + 40;
+    CHECK(run(&tcl, "dgx axis &screen $e bottom -labels {aaaaaaaaaa bbbbbbbbbb}\ndgx axis &screen $e bottom -labels {cccccccccc dddddddddd}\n"));
+    CHECK(!error[0]);
+    tight.limit = 0;
+    CHECK(run(&tcl, "unset e\n") && tight.used == 0);
+    dgx_tcl_draw_memory(&m1);
+    /* the labels of a sweep chart, 3 for 8 places, by the place counted with the values */
+    clear();
+    int32_t            a[8];
+    dgx_chart_series_t one = {.values = a, .kind = DGX_CHART_LINE, .paint = {.color = rgb(expect, 0xffffff)}};
+    dgx_chart_t        c   = {.x = 10, .y = 4, .w = 40, .h = 26, .series = &one, .series_count = 1, .count = 8, .mode = DGX_CHART_SWEEP};
+    for (int i = 0; i < 8; ++i) a[i] = DGX_CHART_GAP;
+    const dgx_font_context_t text = {.scr = expect, .font = &GLCD5x7, .color = rgb(expect, 0xffffff)};
+    const dgx_chart_axis_t   low  = {.side = DGX_CHART_AXIS_BOTTOM, .color = rgb(expect, 0xffffff), .tick = 4, .gap = 2, .text = &text,
+                                     .every = 3, .label = xyz_label};
+    CHECK(run(&tcl, "set w [dgx chart 10 4 40 26 8 -sweep]\ndgx series $w line 0xffffff\ndgx axis &screen $w bottom -every 3 -labels {x yy z}\n"));
+    CHECK(dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
+    for (int i = 0; i < 11; ++i) {
+        const int32_t v = i * 5 % 13;
+        bool          whole;
+        char          text2[64];
+        snprintf(text2, sizeof text2, "dgx push &screen $w %d\n", (int)v);
+        CHECK(run(&tcl, text2));
+        CHECK(dgx_chart_push(expect, &c, &v, &whole) == ESP_OK);
+        if (whole) CHECK(dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
+        CHECK(same(screen, expect));
+    }
+    CHECK(run(&tcl, "unset w d\n"));
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
+    CHECK(m1.used == 0 && m2.used == 0);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -1337,6 +1424,7 @@ int main(void)
     test_chart_axes();
     test_chart_more();
     test_chart_example();
+    test_chart_edges();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

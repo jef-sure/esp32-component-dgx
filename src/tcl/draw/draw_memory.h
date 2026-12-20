@@ -23,5 +23,12 @@ dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void);
  */
 void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, const char *kind, dgx_tcl_memory_t **from);
 
-/** Give back bytes of dgx_tcl_draw_alloc(). */
+/**
+ * Bytes of a given drawing memory, zeroed: the record a chart took its own record from, so that what it takes later
+ * goes back where it came from. NULL with the error of Tcl set when the bytes would pass its limit or its allocator
+ * refuses them.
+ */
+void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *memory, size_t size, const char *what);
+
+/** Give back bytes of dgx_tcl_draw_alloc() or dgx_tcl_draw_alloc_in(). */
 void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size);

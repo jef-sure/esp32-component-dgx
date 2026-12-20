@@ -5937,6 +5937,7 @@ a place. They go back with the last reference to the chart.
 
 ```
 bad field 0x4: each side must be from 1 to 32767
+bad field at 2040 0 of 10x10: a chart must lie within 2047 pixels
 bad count 0: a chart has at least one place
 40 values do not fit 2 pixels: at most 16 a pixel
 no memory for charts: the program gives it by dgx_tcl_draw_memory()
@@ -5987,6 +5988,7 @@ Nothing is drawn; `dgx plot` or `dgx redraw` draws the chart.
 ```
 3 values to a chart of 8 places
 no series 2: the chart has 2, from 0
+the chart has no series
 ```
 
 ### dgx plot
@@ -6006,14 +6008,17 @@ dgx push screen chart value ?value ...?
 
 Puts a value into every series, in their order, `{}` for a gap, and draws
 what it changes by `dgx_chart_push()`. Returns 1 when the chart was drawn
-whole, at its first drawing or when a scale found from the values has
-changed, and 0 when only some strips of it were. The chart draws its axes
+whole for its first drawing or for a scale found from the values that has
+changed, and the axes have to be drawn again; 0 otherwise. The chart draws its axes
 again itself: all of them when it was drawn whole, and the bottom one
 after every push that moves the values, as its marks move with them.
 
 ```
 1 values to a chart of 2 series
+dgx push takes at most 8 values: the chart has 10 series
 ```
+
+The last one is of a chart the program lends with more than 8 series.
 
 ### dgx redraw
 
@@ -6026,7 +6031,7 @@ Draws again `n` places from `from`, counted from 0 at the left, after
 `dgx push` does.
 
 ```
-bad places 6 to 10: the chart has 8, from 0
+bad places from 6, 5 of them: the chart has 8, from 0
 ```
 
 ### dgx axis
@@ -6044,18 +6049,24 @@ long a tick is, 4 pixels unless given, and `-gap` the pixels between a
 tick and its label, 2.
 
 The labels of a left or a right axis are the steps of its scale, written
-with `-decimals` digits after the point and `-unit` after every number. A
-bottom axis has a mark at every `-every`-th place, numbered by the place
-counted with the values, or labelled from `-labels`, by that place, round
-the list: `-labels {Mon Tue Wed Thu Fri Sat Sun}` with a value a day.
+with `-decimals` digits after the point and `-unit`, of at most 15 bytes,
+after every number. A bottom axis has a mark at every `-every`-th place,
+numbered by the place counted with the values, or labelled from
+`-labels`, by that place, round the list, each label of at most 47 bytes:
+`-labels {Mon Tue Wed Thu Fri Sat Sun}` with a value a day.
 
 `-paper` fills the band of the axis first, so that labels drawn again
-leave nothing of the old ones: give it when the scale may change. An axis
-of a chart the program lends is drawn, but not remembered.
+leave nothing of the old ones. Give it when the scale may change, and to
+the bottom axis of a chart whose values move, which is drawn again after
+every push. An axis of a chart the program lends is drawn, but not
+remembered, and takes no drawing memory.
 
 ```
 bad decimals 10: must be from 0 to 9
 -labels are of a bottom axis
+-every is of a bottom axis
+a unit of 16 bytes: at most 15
+a label of 50 bytes: at most 47
 ```
 
 ### dgx axissize
@@ -6118,18 +6129,20 @@ those of `dgx ring`. A pie needs no chart and keeps nothing.
 2 values and 1 colors: a color for every value
 ```
 
-A chart that takes a value every minute, with its axes; `temperature`,
-in tenths of a degree, and `humidity` are commands of the program:
+A chart that takes a value every minute, with its axes; `humidity` and
+`temperature`, in tenths of a degree, are commands of the program. The
+series are drawn in their order, each over the ones before, so the bars
+come first:
 
 ```tcl
 set c [dgx chart 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
-dgx series $c curve 0xff8040 -width 2 -soft
 dgx series $c bars 0x4080ff -right
+dgx series $c curve 0xff8040 -width 2 -soft
 dgx axis &screen $c left -decimals 1 -unit ° -paper 0
 dgx axis &screen $c right -unit " %" -paper 0
 dgx axis &screen $c bottom -every 10 -paper 0
 while {1} {
-    dgx push &screen $c [temperature] [humidity]
+    dgx push &screen $c [humidity] [temperature]
     after 60000
 }
 ```

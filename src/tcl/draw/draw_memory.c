@@ -26,13 +26,8 @@ dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void)
     return drawing;
 }
 
-void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, const char *kind, dgx_tcl_memory_t **from)
+void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *m, size_t size, const char *what)
 {
-    dgx_tcl_memory_t *m = drawing;
-    if (!m) {
-        dgx_tcl_errorf(call, "no memory for %s: the program gives it by dgx_tcl_draw_memory()", kind);
-        return NULL;
-    }
     if (m->limit && (m->used > m->limit || size > m->limit - m->used)) {
         dgx_tcl_errorf(call, "no memory for %s of %u bytes: the drawing memory holds %u of the %u bytes it may", what, (unsigned)size,
                        (unsigned)m->used, (unsigned)m->limit);
@@ -46,7 +41,17 @@ void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, co
     memset(p, 0, size);
     m->used += size;
     if (m->used > m->peak) m->peak = m->used;
-    *from = m;
+    return p;
+}
+
+void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, const char *kind, dgx_tcl_memory_t **from)
+{
+    if (!drawing) {
+        dgx_tcl_errorf(call, "no memory for %s: the program gives it by dgx_tcl_draw_memory()", kind);
+        return NULL;
+    }
+    void *p = dgx_tcl_draw_alloc_in(call, drawing, size, what);
+    if (p) *from = drawing;
     return p;
 }
 

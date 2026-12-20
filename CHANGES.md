@@ -31,9 +31,16 @@ Added:
   `dgx_tcl_chart_type`. The record and values of a chart of a script come
   from the drawing memory of `dgx_tcl_draw_memory()`, which screens in
   memory take their pixels from too, and which now builds without
-  `DGX_ENABLE_VSCREEN`. The commands take 7.7 KB of flash on an ESP32 with
+  `DGX_ENABLE_VSCREEN`. The commands take 8.3 KB of flash on an ESP32 with
   `-Os`, besides the charts of DGX. examples/tcl_chart draws a chart on the
   CYD.
+
+Changed:
+
+- A screen of `dgx vscreen` past the limit of the drawing memory is the
+  error `no memory for a screen of … bytes: the drawing memory holds … of
+  the … bytes it may`, where it said "the screens hold": the limit is
+  shared with charts now.
 
 Documentation:
 

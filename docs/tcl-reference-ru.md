@@ -5954,6 +5954,7 @@ dgx chart x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v
 
 ```
 bad field 0x4: each side must be from 1 to 32767
+bad field at 2040 0 of 10x10: a chart must lie within 2047 pixels
 bad count 0: a chart has at least one place
 40 values do not fit 2 pixels: at most 16 a pixel
 no memory for charts: the program gives it by dgx_tcl_draw_memory()
@@ -6004,6 +6005,7 @@ dgx values chart series list
 ```
 3 values to a chart of 8 places
 no series 2: the chart has 2, from 0
+the chart has no series
 ```
 
 ### dgx plot
@@ -6023,15 +6025,18 @@ dgx push screen chart value ?value ...?
 
 Кладёт по значению в каждую серию, в их порядке, `{}` — пропуск, и
 рисует то, что изменилось, через `dgx_chart_push()`. Возвращает 1, если
-график нарисован целиком — при первой отрисовке или когда шкала,
-найденная по значениям, изменилась, — и 0, если перерисованы только
-некоторые полосы. Оси график перерисовывает сам: все, если он нарисован
+график нарисован целиком из-за первой отрисовки или из-за того, что
+шкала, найденная по значениям, изменилась, и оси надо рисовать заново;
+иначе 0. Оси график перерисовывает сам: все, если он нарисован
 целиком, и нижнюю после каждого сдвига значений, потому что её отметки
 едут вместе с ними.
 
 ```
 1 values to a chart of 2 series
+dgx push takes at most 8 values: the chart has 10 series
 ```
+
+Последняя — у графика от программы, в котором больше 8 серий.
 
 ### dgx redraw
 
@@ -6044,7 +6049,7 @@ dgx redraw screen chart from n
 же, что `dgx push`.
 
 ```
-bad places 6 to 10: the chart has 8, from 0
+bad places from 6, 5 of them: the chart has 8, from 0
 ```
 
 ### dgx axis
@@ -6062,18 +6067,24 @@ dgx axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-pa
 2.
 
 Подписи левой и правой оси — шаги её шкалы, с `-decimals` цифрами после
-точки и `-unit` после каждого числа. На нижней оси отметка стоит на каждом
-`-every`-м месте и подписана номером места, считая вместе с значениями,
-или подписью из `-labels` по этому номеру, по кругу:
-`-labels {Пн Вт Ср Чт Пт Сб Вс}` при одном значении в день.
+точки и `-unit`, не длиннее 15 байт, после каждого числа. На нижней оси
+отметка стоит на каждом `-every`-м месте и подписана номером места, считая
+вместе с значениями, или подписью из `-labels` по этому номеру, по кругу,
+каждая не длиннее 47 байт: `-labels {Пн Вт Ср Чт Пт Сб Вс}` при одном
+значении в день.
 
 `-paper` сначала закрашивает полосу оси, чтобы перерисованные подписи не
-оставляли следов старых: задавайте его, если шкала может меняться. Ось
-графика, который дала программа, рисуется, но не запоминается.
+оставляли следов старых. Задавайте его, если шкала может меняться, и
+нижней оси графика, значения которого сдвигаются: она перерисовывается
+после каждого `push`. Ось графика, который дала программа, рисуется, но
+не запоминается и не занимает памяти рисования.
 
 ```
 bad decimals 10: must be from 0 to 9
 -labels are of a bottom axis
+-every is of a bottom axis
+a unit of 16 bytes: at most 15
+a label of 50 bytes: at most 47
 ```
 
 ### dgx axissize
@@ -6135,18 +6146,20 @@ dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?
 2 values and 1 colors: a color for every value
 ```
 
-График, который принимает значение раз в минуту, с осями; `temperature`
-в десятых долях градуса и `humidity` — команды программы:
+График, который принимает значение раз в минуту, с осями; `humidity` и
+`temperature` в десятых долях градуса — команды программы. Серии
+рисуются по порядку, каждая поверх прежних, поэтому столбики идут
+первыми:
 
 ```tcl
 set c [dgx chart 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
-dgx series $c curve 0xff8040 -width 2 -soft
 dgx series $c bars 0x4080ff -right
+dgx series $c curve 0xff8040 -width 2 -soft
 dgx axis &screen $c left -decimals 1 -unit ° -paper 0
 dgx axis &screen $c right -unit " %" -paper 0
 dgx axis &screen $c bottom -every 10 -paper 0
 while {1} {
-    dgx push &screen $c [temperature] [humidity]
+    dgx push &screen $c [humidity] [temperature]
     after 60000
 }
 ```

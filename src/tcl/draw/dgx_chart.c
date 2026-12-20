@@ -25,6 +25,11 @@
 #define SERIES_MAX 8
 /* the largest side of a field in pixels */
 #define SIDE_MAX 32767
+/* how far a field may reach from 0 on a screen, in pixels: the charts of DGX keep their places in sixteenths in 16 bits */
+#define FIELD_MAX 2047
+/* the longest unit of an axis and label of a bottom axis, in bytes: a label of DGX, a number and its unit, has 47 */
+#define UNIT_MAX  15
+#define LABEL_MAX 47
 
 /* an axis the chart remembers and draws again itself: its colors 0xRRGGBB, its unit and labels in the drawing memory */
 typedef struct
@@ -34,8 +39,11 @@ typedef struct
     int32_t           color, paper; /* paper -1 for none */
     const dgx_font_t *font;         /* NULL for no labels */
     char             *text;         /* the unit and the labels of a bottom axis, each ended by a 0 */
-    size_t            text_size;
-    int               labels; /* how many labels follow the unit */
+    size_t            text_size;    /* 0 for a text the axis does not own */
+    int               labels;       /* how many labels follow the unit, or are in the list */
+    /* of an axis of a chart the program lends, drawn within its command: the labels read from the words of the call */
+    dgx_tcl_call_t *call;
+    dgx_tcl_list_t  list;
 } chart_axis_t;
 
 struct dgx_tcl_chart_t
@@ -104,7 +112,8 @@ static bool chart_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, chart_view_t *v
 static bool series_ok(dgx_tcl_call_t *call, const dgx_chart_t *chart, int32_t n)
 {
     if (n >= 0 && n < chart->series_count) return true;
-    dgx_tcl_errorf(call, "no series %d: the chart has %d, from 0", (int)n, chart->series_count);
+    if (!chart->series_count) dgx_tcl_error(call, DGX_TCL_LIT("the chart has no series"));
+    else dgx_tcl_errorf(call, "no series %d: the chart has %d, from 0", (int)n, chart->series_count);
     return false;
 }
 
@@ -126,16 +135,26 @@ static void colors_for(dgx_tcl_chart_t *c, const dgx_screen_t *scr)
 static dgx_tcl_status_t drawn(dgx_tcl_call_t *call, esp_err_t err)
 {
     if (err == ESP_OK) return DGX_TCL_OK;
+    /* an error of DGX with its code, as ESP_ERR ESP_ERR_NO_MEM 257 */
     if (err == ESP_ERR_NO_MEM) return dgx_tcl_error_code(call, "no memory for a shape of the chart", "ESP_ERR", "ESP_ERR_NO_MEM", err);
-    return dgx_tcl_error_code(call, "the chart can not be drawn: a series has no values", "ESP_ERR", "ESP_ERR_INVALID_ARG", err);
+    if (err == ESP_ERR_INVALID_ARG)
+        return dgx_tcl_error_code(call, "the chart can not be drawn: its field, count, first place or a series without values is wrong", "ESP_ERR",
+                                  "ESP_ERR_INVALID_ARG", err);
+    return dgx_tcl_error_code(call, "the chart can not be drawn", "ESP_ERR", esp_err_to_name(err), err);
 }
 
 /* the label of a place of a bottom axis: the label of the list at the place counted with the values, round the list */
 static void axis_label(const dgx_chart_t *chart, int place, char *buf, int size, void *user_data)
 {
     const chart_axis_t *a = user_data;
-    const char         *t = a->text + strlen(a->text) + 1;
-    for (uint32_t k = (chart->shifted + (uint32_t)place) % (uint32_t)a->labels; k; --k)
+    const uint32_t      k = (chart->shifted + (uint32_t)place) % (uint32_t)a->labels;
+    if (a->call) {
+        dgx_tcl_str_t t;
+        if (dgx_tcl_value_str(a->call, dgx_tcl_list_item(a->list, k), &t) == DGX_TCL_OK) snprintf(buf, (size_t)size, "%.*s", (int)t.len, t.text);
+        return;
+    }
+    const char *t = a->text + strlen(a->text) + 1;
+    for (uint32_t i = k; i; --i)
         t += strlen(t) + 1;
     snprintf(buf, (size_t)size, "%s", t);
 }
@@ -185,6 +204,9 @@ dgx_tcl_status_t dgx_tcl_charts_chart(dgx_tcl_call_t *call, int32_t x, int32_t y
 {
     if (width < 1 || height < 1 || width > SIDE_MAX || height > SIDE_MAX)
         return dgx_tcl_errorf(call, "bad field %dx%d: each side must be from 1 to %d", (int)width, (int)height, SIDE_MAX);
+    if ((int64_t)x < -FIELD_MAX || (int64_t)y < -FIELD_MAX || (int64_t)x + width > FIELD_MAX || (int64_t)y + height > FIELD_MAX)
+        return dgx_tcl_errorf(call, "bad field at %d %d of %dx%d: a chart must lie within %d pixels", (int)x, (int)y, (int)width, (int)height,
+                              FIELD_MAX);
     if (count < 1) return dgx_tcl_errorf(call, "bad count %d: a chart has at least one place", (int)count);
     if (count > 1 && count - 1 > (width - 1) * DGX_SUBPIXEL)
         return dgx_tcl_errorf(call, "%d values do not fit %d pixels: at most %d a pixel", (int)count, (int)width, DGX_SUBPIXEL);
@@ -229,8 +251,7 @@ dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_value_t cha
     if (!color_ok(call, color) || (area != -1 && !color_ok(call, area)) || (paper != -1 && !color_ok(call, paper))) return DGX_TCL_ERROR;
     if (opacity < 0 || opacity > 255) return dgx_tcl_errorf(call, "bad opacity %d: must be from 0 to 255", (int)opacity);
     if (!(width >= 0.0f && width <= 255.0f)) return dgx_tcl_errorf(call, "bad width %g: must be from 0 to 255 pixels", (double)width);
-    dgx_tcl_memory_t *memory;
-    int32_t          *values = dgx_tcl_draw_alloc(call, (size_t)v.chart->count * sizeof(int32_t), "the values of a series", "charts", &memory);
+    int32_t *values = dgx_tcl_draw_alloc_in(call, c->memory, (size_t)v.chart->count * sizeof(int32_t), "the values of a series");
     if (!values) return DGX_TCL_ERROR;
     for (int i = 0; i < v.chart->count; ++i)
         values[i] = DGX_CHART_GAP;
@@ -301,6 +322,9 @@ dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     dgx_tcl_chart_t *c   = v.rec;
     dgx_screen_t    *scr = screen_of(call, screen);
     if (!scr) return DGX_TCL_ERROR;
+    /* a chart the program lends may have more series than the values a push holds */
+    if (v.chart->series_count > SERIES_MAX)
+        return dgx_tcl_errorf(call, "dgx push takes at most %d values: the chart has %d series", SERIES_MAX, v.chart->series_count);
     const size_t n = dgx_tcl_list_count(values);
     if (n != (size_t)v.chart->series_count) return dgx_tcl_errorf(call, "%u values to a chart of %d series", (unsigned)n, v.chart->series_count);
     int32_t x[SERIES_MAX];
@@ -326,7 +350,7 @@ dgx_tcl_status_t dgx_tcl_charts_redraw(dgx_tcl_call_t *call, dgx_tcl_value_t scr
     dgx_screen_t    *scr = screen_of(call, screen);
     if (!scr) return DGX_TCL_ERROR;
     if (from < 0 || n < 1 || from > v.chart->count - n)
-        return dgx_tcl_errorf(call, "bad places %d to %d: the chart has %d, from 0", (int)from, (int)(from + n - 1), v.chart->count);
+        return dgx_tcl_errorf(call, "bad places from %d, %d of them: the chart has %d, from 0", (int)from, (int)n, v.chart->count);
     bool whole = false;
     colors_for(c, scr);
     if (drawn(call, dgx_chart_redraw(scr, v.chart, (int)from, (int)n, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -376,19 +400,36 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (!scr || !font_of(call, font, &a.font) || !axis_of(call, side, line, tick, gap, decimals, &a.axis)) return DGX_TCL_ERROR;
     if (!color_ok(call, color) || (paper != -1 && !color_ok(call, paper))) return DGX_TCL_ERROR;
     if (every < 0) return dgx_tcl_errorf(call, "bad -every %d: a count, from 0", (int)every);
-    const size_t n = dgx_tcl_list_count(labels);
-    if (n && a.axis.side != DGX_CHART_AXIS_BOTTOM) return dgx_tcl_error(call, DGX_TCL_LIT("-labels are of a bottom axis"));
-    if (paper != -1) a.axis.flags |= DGX_CHART_AXIS_PAPER;
-    a.axis.every = (int)every;
-    /* the unit and the labels, each ended by a 0, in one piece of the drawing memory */
+    if (unit.len > UNIT_MAX) return dgx_tcl_errorf(call, "a unit of %u bytes: at most %d", (unsigned)unit.len, UNIT_MAX);
+    const size_t n      = dgx_tcl_list_count(labels);
+    const bool   bottom = a.axis.side == DGX_CHART_AXIS_BOTTOM;
+    if (n && !bottom) return dgx_tcl_error(call, DGX_TCL_LIT("-labels are of a bottom axis"));
+    if (every && !bottom) return dgx_tcl_error(call, DGX_TCL_LIT("-every is of a bottom axis"));
     size_t size = unit.len + 1;
     for (size_t i = 0; i < n; ++i) {
         dgx_tcl_str_t t;
         if (dgx_tcl_value_str(call, dgx_tcl_list_item(labels, i), &t) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        if (t.len > LABEL_MAX) return dgx_tcl_errorf(call, "a label of %u bytes: at most %d", (unsigned)t.len, LABEL_MAX);
         size += t.len + 1;
     }
-    dgx_tcl_memory_t *memory;
-    if (!(a.text = dgx_tcl_draw_alloc(call, size, "the labels of an axis", "charts", &memory))) return DGX_TCL_ERROR;
+    if (paper != -1) a.axis.flags |= DGX_CHART_AXIS_PAPER;
+    a.axis.every = (int)every;
+    a.labels     = (int)n;
+    colors_for(c, scr);
+    if (!c) {
+        /* a chart the program lends remembers no axis and takes no memory: the unit on the stack, the labels read from the words */
+        char u[UNIT_MAX + 2] = {0};
+        memcpy(u, unit.text, unit.len);
+        a.text = u;
+        a.call = call;
+        a.list = labels;
+        return drawn(call, axis_draw(scr, v.chart, &a));
+    }
+    /* the unit and the labels, each ended by a 0, in one piece of the memory of the chart; the old axis goes first */
+    chart_axis_t *kept = &c->axes[a.axis.side];
+    dgx_tcl_draw_free(c->memory, kept->text, kept->text_size);
+    *kept = (chart_axis_t){0};
+    if (!(a.text = dgx_tcl_draw_alloc_in(call, c->memory, size, "the labels of an axis"))) return DGX_TCL_ERROR;
     a.text_size = size;
     memcpy(a.text, unit.text, unit.len);
     char *at = a.text + unit.len + 1;
@@ -398,16 +439,6 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
         memcpy(at, t.text, t.len);
         at += t.len + 1;
     }
-    a.labels = (int)n;
-    colors_for(c, scr);
-    if (!c) {
-        /* a chart the program lends remembers no axis: this one is drawn, and its labels go back */
-        const esp_err_t err = axis_draw(scr, v.chart, &a);
-        dgx_tcl_draw_free(memory, a.text, a.text_size);
-        return drawn(call, err);
-    }
-    chart_axis_t *kept = &c->axes[a.axis.side];
-    dgx_tcl_draw_free(c->memory, kept->text, kept->text_size);
     *kept = a;
     return drawn(call, axis_draw(scr, v.chart, kept));
 }
@@ -421,7 +452,7 @@ dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_value_t c
     dgx_chart_axis_t  axis;
     char              u[32];
     if (!font_of(call, font, &f) || !axis_of(call, side, line, tick, gap, decimals, &axis)) return DGX_TCL_ERROR;
-    if (unit.len >= sizeof u) return dgx_tcl_errorf(call, "a unit of %u bytes: at most %u", (unsigned)unit.len, (unsigned)sizeof u - 1);
+    if (unit.len > UNIT_MAX) return dgx_tcl_errorf(call, "a unit of %u bytes: at most %d", (unsigned)unit.len, UNIT_MAX);
     memcpy(u, unit.text, unit.len);
     u[unit.len]                   = 0;
     const dgx_font_context_t text = {.font = f};

@@ -1,8 +1,8 @@
 # The commands dgx of DGX for charts of values, dgx_chart.h: their functions are in dgx_chart.c. A chart is a reference:
 # one a script makes by dgx chart, its record and its values in the drawing memory the program gives by
-# dgx_tcl_draw_memory(), or one the program lends by dgx_tcl_chart_add(). The commands that draw take the screen first,
-# as a value checked by the type screen of dgx_draw.tcmd, so a chart is drawn on any screen. dgx_tcl_init() adds the
-# set when the scripts of the build call one of its commands.
+# dgx_tcl_draw_memory(), or the program's own dgx_chart_t lent as a reference of dgx_tcl_chart_type. The commands that
+# draw take the screen first, as a value checked by the type screen of dgx_draw.tcmd, so a chart is drawn on any
+# screen. dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
 prefix dgx_tcl_charts_
 include dgx_tcl_draw.h
 

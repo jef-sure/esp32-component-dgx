@@ -202,8 +202,8 @@ What makes up the figures:
   memory add 4 bytes of RAM. The four commands of pictures, `dgx image`,
   `dgx count`, `dgx delay` and `dgx frame`, take 1.8 KB more, besides the
   functions of DGX that read the files and draw the pictures. The commands
-  of charts take 7.7 KB, besides the 8.4 KB of the charts of DGX they
-  call; a command's frame of the stack is at most 192 bytes, 768 for
+  of charts take 8.3 KB, besides the 8.4 KB of the charts of DGX they
+  call; a command's frame of the stack is at most 224 bytes, 768 for
   `dgx pie`. The DGX functions they call cost the same as
   when called from C. A command keeps every function its options may
   call: `dgx line` brings the strokes of a pen and the shapes of DGX for
@@ -4639,7 +4639,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   as `dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart)`.
   The commands push values into a lent chart and draw it as one of a
   script; `dgx series` refuses it, and its axes are drawn when a script
-  asks, not again by the chart, as a program in C draws them.
+  asks, not again by the chart, as a program in C draws them, and take no
+  drawing memory. `dgx push` takes at most 8 values, so a lent chart of
+  more series is pushed from C.
 - A color is an integer `0xRRGGBB`, which `dgx_screen_rgb()` turns into a
   color of the screen drawn on: RGB565 on a 16-bit display, a brightness
   on a screen of 1, 4 or 8 bits.
