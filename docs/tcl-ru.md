@@ -1,4 +1,4 @@
-# Скрипты Tcl
+# Скрипты Tcl на ESP32
 
 [English version](tcl-en.md)
 
