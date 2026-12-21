@@ -28,9 +28,9 @@ BUILD := build
 # a test that runs away with memory is stopped by ASan at 2 GB, before it can starve the machine
 export ASAN_OPTIONS ?= hard_rss_limit_mb=2048
 
-# Small pieces cut from pages, src/tcl/mem.c, a choice of the build that is off by default, as here. PAGES=1 builds
-# with them; all runs the tests that way too, in $(BUILD)/pages, with the free bytes of the pages poisoned for the
-# sanitizer.
+# Small pieces cut from pages, src/tcl/mem.c, a choice of the build that is on by default; here the tests are built
+# without them, each piece its own allocation that the sanitizer watches. PAGES=1 builds with them; all runs the tests
+# that way too, in $(BUILD)/pages, with the free bytes of the pages poisoned for the sanitizer.
 PAGES ?= 0
 CPPFLAGS += -DDGXT_PAGES=$(PAGES)
 

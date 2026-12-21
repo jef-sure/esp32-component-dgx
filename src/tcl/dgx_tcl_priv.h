@@ -220,9 +220,9 @@ void *dgxt_alloc(dgxt_mem_t *m, size_t size);
 void  dgxt_free(dgxt_mem_t *m, void *ptr, size_t size);
 
 /*
- * Small pieces, when built with DGXT_PAGES 1: under ESP-IDF the option
- * DGX_TCL_PAGES sets it, elsewhere the flags of the build do; by default
- * every piece comes from the functions of the program. A piece of at most
+ * Small pieces, when built with DGXT_PAGES 1, the default: under ESP-IDF
+ * the option DGX_TCL_PAGES sets it, elsewhere the flags of the build may
+ * set it to 0, every piece then from the functions of the program. A piece of at most
  * DGXT_PIECE_MAX bytes is cut from a page that holds pieces of one class,
  * 16, 24, ... 64 bytes. The first page of a class is a small one,
  * DGXT_FIRST_SIZE bytes, taken on its own; the others are DGXT_PAGE_SIZE
@@ -236,11 +236,13 @@ void  dgxt_free(dgxt_mem_t *m, void *ptr, size_t size);
 #ifndef DGXT_PAGES
 #ifdef ESP_PLATFORM
 #include "sdkconfig.h"
-#endif
 #ifdef CONFIG_DGX_TCL_PAGES
 #define DGXT_PAGES 1
 #else
 #define DGXT_PAGES 0
+#endif
+#else
+#define DGXT_PAGES 1
 #endif
 #endif
 #define DGXT_PIECE_MAX  64u

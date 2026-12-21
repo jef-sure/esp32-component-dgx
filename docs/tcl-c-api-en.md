@@ -453,21 +453,21 @@ dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
 
 #### Pages of small pieces
 
-Most of what the interpreter allocates are pieces of up to 64 bytes. With
-the option `DGX_TCL_PAGES`, "Cut the small pieces of memory of Tcl scripts
-from pages" under `DGX_ENABLE_TCL` in the DGX menu, it cuts them from
-pages of 192 and 256 bytes on a chip, taken through the same functions. By
-default it takes each piece on its own. On the computer `-DDGXT_PAGES=1`
-in the build flags does the same. With pages, `used` counts a page whole
-while it holds a piece.
+Most of what the interpreter allocates are pieces of up to 64 bytes. It
+cuts them from pages of 192 and 256 bytes on a chip, taken through the
+same functions. The option `DGX_TCL_PAGES`, "Cut the small pieces of
+memory of Tcl scripts from pages" under `DGX_ENABLE_TCL` in the DGX menu,
+is on by default; turned off, the interpreter takes each piece on its own.
+On the computer `-DDGXT_PAGES=0` in the build flags turns them off. With
+pages, `used` counts a page whole while it holds a piece.
 
-Measured on an ESP32 (CYD), an ESP32-S3 and an ESP32-P4: without pages a
-small script peaks at 1.4 KB and holds 0.65 KB at rest. Pages add about
-1.1 KB and cut up the common heap slightly more. In return a piece is
-taken and freed in about 0.5 µs instead of 6 µs on the common heap, and
-scripts that allocate and free a lot run 1.4 to 1.5 times faster. Where
-the heap has room to spare, as on the ESP32-P4 or an ESP32-S3 with PSRAM,
-pages are worth turning on.
+Measured on an ESP32 (CYD), an ESP32-S3 and an ESP32-P4: a piece is taken
+and freed in about 0.5 µs instead of 6 µs on the common heap, and scripts
+that allocate and free a lot run 1.4 to 1.5 times faster. The price is
+memory: without pages a small script peaks at 1.4 KB and holds 0.65 KB at
+rest; pages add about 1.1 KB and cut up the common heap slightly more.
+Turn the option off when the program is short of that kilobyte, as one on
+an ESP32 without PSRAM may be.
 
 ### Output and errors
 

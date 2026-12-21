@@ -103,13 +103,13 @@ extern "C"
  *     dgx_tcl_block_t *block = dgx_tcl_block_init(scripts, sizeof scripts);
  *     dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
  *
- * Small pieces, up to 64 bytes, are most of what the interpreter takes. With the option DGX_TCL_PAGES of Kconfig, or
- * DGXT_PAGES defined to 1 in a build on the computer, it cuts them from pages of 192 and 256 bytes on a chip, taken
- * through the same functions; by default it takes each piece on its own. Measured on ESP32 (CYD), ESP32-S3 and
- * ESP32-P4: a small script that peaks at 1.4 KB and holds 0.65 KB at rest without pages holds about 1.1 KB more with
- * them, and the common heap is cut up slightly more; in return a piece is taken and freed in about 0.5 microseconds
- * instead of 6 on the common heap, and scripts that take and free much run 1.4 to 1.5 times faster. Where the heap has
- * room to spare, as on the ESP32-P4 or an ESP32-S3 with PSRAM, pages are worth turning on.
+ * Small pieces, up to 64 bytes, are most of what the interpreter takes. It cuts them from pages of 192 and 256 bytes
+ * on a chip, taken through the same functions; with the option DGX_TCL_PAGES of Kconfig turned off, or DGXT_PAGES
+ * defined to 0 in a build on the computer, it takes each piece on its own. Measured on ESP32 (CYD), ESP32-S3 and
+ * ESP32-P4: a piece is taken and freed in about 0.5 microseconds instead of 6 on the common heap, and scripts that
+ * take and free much run 1.4 to 1.5 times faster; the price is that a small script that peaks at 1.4 KB and holds
+ * 0.65 KB at rest without pages holds about 1.1 KB more with them, and the common heap is cut up slightly more. A
+ * program short of that kilobyte, as one on an ESP32 without PSRAM may be, turns the option off.
  *
  * When memory runs out or the limit is reached, the script gets the Tcl error "out of memory", which catch can
  * intercept; the interpreter stays usable. The counters `used` and `peak` show how much the scripts take: the peak is
