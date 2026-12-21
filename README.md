@@ -29,7 +29,9 @@ program writes in C, and pause without stopping the task that runs them; a
 console on the serial port runs Tcl typed on the chip. A display is not
 needed:
 [tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello)
-only blinks the LED of the board and answers its button. With DGX-UI a whole
+only blinks the LED of the board and answers its button. Peripherals and
+the network, from I²C and sound to Wi-Fi, HTTP, MQTT and BLE, come to scripts
+from [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra). With DGX-UI a whole
 page of widgets is a Tcl script with Tk-style commands: `column`, `row`,
 `label`, `button`, `scale`, `checkbutton`. See
 [Scripts in Tcl](#scripts-in-tcl).
@@ -1661,6 +1663,38 @@ Everything the dialect leaves out of Tcl 8.6 is listed with the reasons in
 and every other difference in
 [Differences from Tcl 8.6](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-en.md#differences-from-tcl-86).
 
+Peripherals and network protocols come to scripts from the component
+[DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) ([source](https://github.com/jef-sure/esp32-component-dgx-tcl-extra)),
+as commands and TclOO classes. A command that waits for a bus or for the
+network pauses only the script that called it: the waiting runs in tasks of
+the component, and the task of the interpreter goes on with the screen and
+the other scripts.
+
+```tcl
+i2c_bus create bus0 -sda 21 -scl 22
+i2c_device create sensor -bus bus0 -address 0x44
+sensor write [binary format H* 2400]
+set bytes [sensor read 6]
+```
+
+What it gives scripts:
+
+- the chip and memory: `esp info`, settings in NVS, buffers in internal RAM
+  or PSRAM;
+- peripherals: ADC, PWM and a servo, I²C, SPI, UART, RS-485 and Modbus RTU,
+  addressable LEDs, touch pins, a pulse counter, RMT, MCPWM, TWAI (CAN),
+  sound out through I²S or PWM and in through I²S, a USB HID keyboard;
+- the network: a Wi-Fi station, an HTTP server with WebSocket, mDNS, the
+  `clock` command with SNTP, an HTTP and HTTPS client, MQTT, TCP and UDP
+  sockets, a WebSocket client, Modbus TCP;
+- Bluetooth LE: a GATT server and a GATT client.
+
+Chip information, NVS, buffers, ADC, PWM, I²C, SPI and UART are always
+built; every other set is turned on in `menuconfig`, and of the sets built
+`dgx_tcl_init()` adds only those the scripts call. Lessons for the ESP32-S3
+go from the RGB LED to a web page, an NTP clock and BLE:
+[examples/s3_tutorial](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/examples/s3_tutorial/README.md).
+
 ## Examples
 
 Each example is an ESP-IDF project with its own README. Each names
@@ -1752,6 +1786,11 @@ program around a display needs:
   Provisioning gives it a network over BLE; the page of settings is made at
   build time from an HTML form of the program. Example:
   [examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo).
+- [jef-sure/dgx-tcl-extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) ([source](https://github.com/jef-sure/esp32-component-dgx-tcl-extra)): peripherals and the
+  network for Tcl scripts of DGX, as commands and TclOO classes: ADC, PWM,
+  I²C, SPI, UART, Modbus, addressable LEDs, sound, Wi-Fi, HTTP, MQTT,
+  sockets, the time from SNTP and BLE. A command that waits pauses only its
+  script. See [Scripts in Tcl](#scripts-in-tcl).
 
 ## Projects built with DGX
 

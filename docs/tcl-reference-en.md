@@ -2515,7 +2515,9 @@ the wrong kind. A word other than `since` is the error
 `TCL LOOKUP INDEX option bogus`, as in Tcl.
 
 The interpreter has no calendar and no `clock`. The time of day, from SNTP
-or a real-time clock, comes from a command the program adds.
+or a real-time clock, comes from a command the program adds, or from the
+[`clock`](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README.md#system-clock) of DGX Tcl Extra, with `seconds`,
+`format` and `timezone`, and its `sntp` class, which sets the system clock.
 
 ### Events of command sets
 
@@ -6268,7 +6270,7 @@ one gets an error, at build time or when it runs, never another result.
 | namespaces, `namespace`, `variable` | their rules for finding a name are a common trap: a name can resolve in another namespace than the author of the script meant. Commands of a library differ by their first word instead: `gpio set`, `adc read` |
 | of TclOO: `oo::objdefine`, `mixin`, `filter`, `forward`, a second base, a class made or changed while the scripts run, `self` with `call`, `caller`, `filter`, `namespace` and `target` | the classes of a module are known when it is built, which lets the build check every call of a method and the firmware keep only what runs them; see [Classes and objects](#classes-and-objects) |
 | `regexp`, `regsub`, `lsearch -regexp`, `switch -regexp` | a regular expression engine is large; `string match`, `string map`, `split` and `scan` do the usual work |
-| files, sockets and channels: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | storage and the network belong to the program, which offers them as commands of its own; a microcontroller has no processes to `exec` and no process id. `puts` writes to the output function the program gives, see [puts](#puts) |
+| files, sockets and channels: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | storage and the network belong to the program, which offers them as commands of its own; [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) has TCP and UDP sockets and clients of HTTP, MQTT and WebSocket as classes, not as channels; a microcontroller has no processes to `exec` and no process id. `puts` writes to the output function the program gives, see [puts](#puts) |
 | `trace` of commands and of their execution, of reads, of local variables and of fields; `trace variable`, `trace vdelete`, `trace vinfo` | not in this version; traces of writes and of `unset` of global variables are there, see [Variables](#variables), and a C program that watches a global variable with `dgx_tcl_watch()` hears of every write at once |
 | arrays with any keys, `array` | a dictionary does their work and is a value that can be passed and returned, which an array is not; a structure takes the place of an array with fixed elements. `set b(x) 2` is the error `can't set "b(x)": no such variable`, where Tcl makes an array |
 | `subst`, `apply` | not in this version |
@@ -6286,7 +6288,7 @@ one gets an error, at build time or when it runs, never another result.
 | `time`, `history`, `zlib` | not in this version |
 | `package`, `source` | the scripts of a module are compiled together; a procedure of another file of the module, or of a library, is known at build time |
 | `encoding` | strings are UTF-8 only; data in bytes are byte strings, see [Byte strings](#byte-strings) and [binary](#binary) |
-| `clock` | the interpreter knows only the time since the start, and a `clock seconds` that gave it instead of the time since 1970 would mislead code written for Tcl. The time of day comes from an extension that knows it |
+| `clock` | the interpreter knows only the time since the start, and a `clock seconds` that gave it instead of the time since 1970 would mislead code written for Tcl. The time of day comes from an extension that knows it, such as the [`clock`](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README.md#system-clock) of DGX Tcl Extra, set by SNTP |
 | integers wider than 32 bits, `double` | the ESP32 chips compute in 32 bits, and a `double` is done in software on most of them; `double()` gives a `float` |
 
 ## Differences from Tcl 8.6

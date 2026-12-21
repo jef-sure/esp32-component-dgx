@@ -28,3 +28,9 @@
 DGX-UI пишет страницы виджетов на этом Tcl командами в стиле Tk, `column`, `row`,
 `label`, `button`, `scale`, `checkbutton` и другими:
 [Страницы на Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/ru/tk.md).
+
+Периферию и сеть скриптам даёт компонент [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra),
+командами и классами TclOO: АЦП, ШИМ, I²C, SPI, UART, Modbus, адресные
+светодиоды, звук, Wi-Fi, HTTP, MQTT, сокеты, время по SNTP и BLE. Команда,
+которая ждёт шину или сеть, ставит на паузу только свой скрипт. Что даёт
+каждый набор, написано в его [README](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README-ru.md).

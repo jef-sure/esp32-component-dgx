@@ -30,3 +30,10 @@ The examples: [tcl_host](../examples/tcl_host) on the computer;
 DGX-UI writes pages of widgets in this Tcl with Tk-style commands, `column`,
 `row`, `label`, `button`, `scale`, `checkbutton` and the rest:
 [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/en/tk.md).
+
+Peripherals and the network come to scripts from the component
+[DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra), as commands and TclOO classes: ADC, PWM, I²C, SPI,
+UART, Modbus, addressable LEDs, sound, Wi-Fi, HTTP, MQTT, sockets, the time
+from SNTP and BLE. A command that waits for a bus or for the network pauses
+only its script. What each set gives is in its
+[README](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README.md).

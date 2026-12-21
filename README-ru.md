@@ -31,7 +31,9 @@ SPI, QSPI, I2C, 8-битной параллельной, параллельно�
 работают; консоль на последовательном порту выполняет Tcl, набранный прямо на
 чипе. Дисплей для этого не нужен:
 [tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello)
-только мигает светодиодом платы и отвечает на её кнопку. С DGX-UI целая страница виджетов — скрипт на Tcl с командами в стиле Tk:
+только мигает светодиодом платы и отвечает на её кнопку. Периферию и сеть,
+от I²C и звука до Wi-Fi, HTTP, MQTT и BLE, скриптам даёт компонент
+[DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra). С DGX-UI целая страница виджетов — скрипт на Tcl с командами в стиле Tk:
 `column`, `row`, `label`, `button`, `scale`, `checkbutton`. Подробнее в
 разделе [Скрипты на Tcl](#скрипты-на-tcl).
 
@@ -1686,6 +1688,37 @@ row -gap 4 -height 40 {
 а все прочие различия — в разделе
 [Отличия от Tcl 8.6](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-ru.md#отличия-от-tcl-86).
 
+Периферию и сетевые протоколы скриптам даёт компонент
+[DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) ([исходники](https://github.com/jef-sure/esp32-component-dgx-tcl-extra)) —
+командами и классами TclOO. Команда, которая ждёт шину или сеть, ставит на
+паузу только вызвавший её скрипт: ожидание идёт в задачах компонента, а
+задача интерпретатора тем временем занимается экраном и другими скриптами.
+
+```tcl
+i2c_bus create bus0 -sda 21 -scl 22
+i2c_device create sensor -bus bus0 -address 0x44
+sensor write [binary format H* 2400]
+set bytes [sensor read 6]
+```
+
+Что он даёт скриптам:
+
+- чип и память: `esp info`, настройки в NVS, буферы во внутренней памяти или
+  в PSRAM;
+- периферию: АЦП, ШИМ и сервопривод, I²C, SPI, UART, RS-485 и Modbus RTU,
+  адресные светодиоды, сенсорные входы, счётчик импульсов, RMT, MCPWM, TWAI
+  (CAN), вывод звука через I²S или ШИМ и приём через I²S, клавиатуру USB HID;
+- сеть: Wi-Fi в режиме станции, HTTP-сервер с WebSocket, mDNS, команду
+  `clock` с SNTP, клиент HTTP и HTTPS, MQTT, сокеты TCP и UDP, клиент
+  WebSocket, Modbus TCP;
+- Bluetooth LE: сервер и клиент GATT.
+
+Сведения о чипе, NVS, буферы, АЦП, ШИМ, I²C, SPI и UART собираются всегда,
+остальные наборы включаются в `menuconfig`, а из собранных `dgx_tcl_init()`
+добавляет только те, что вызывают скрипты. Уроки для ESP32-S3 идут от
+RGB-светодиода до веб-страницы, часов по NTP и BLE:
+[examples/s3_tutorial](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/examples/s3_tutorial/README-ru.md).
+
 ## Примеры
 
 Каждый пример — проект ESP-IDF со своим README. Каждый называет
@@ -1777,6 +1810,11 @@ SPI.
   сеть по BLE; страница настроек собирается при сборке из HTML-формы
   программы. Пример:
   [examples/flip_clock_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/flip_clock_demo).
+- [jef-sure/dgx-tcl-extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) ([исходники](https://github.com/jef-sure/esp32-component-dgx-tcl-extra)): периферия и
+  сеть для скриптов Tcl в DGX, командами и классами TclOO: АЦП, ШИМ, I²C,
+  SPI, UART, Modbus, адресные светодиоды, звук, Wi-Fi, HTTP, MQTT, сокеты,
+  время по SNTP и BLE. Команда, которая ждёт, ставит на паузу только свой
+  скрипт. См. [Скрипты на Tcl](#скрипты-на-tcl).
 
 ## Проекты на DGX
 
