@@ -160,7 +160,7 @@ Paths are resolved from the directory of the file; a path with a space goes
 in quotes, and `#` starts a comment. `needs <file>` takes the needs of
 another file. A file of needs that changes configures the project again, and
 a PNG named in it that changes makes its file again. A tool that writes the
-needs, such as the builder of dgx-ui, writes this file and never the
+needs, such as the builder of DGX-UI, writes this file and never the
 `CMakeLists.txt`.
 
 A mistake stops the configure step with the file and the line, or with the
@@ -428,7 +428,7 @@ for the sizes of SVG pictures, as `dgx_fonts_board()` and `dgx_fonts_scale()`
 do in a build of ESP-IDF, which passes them itself.
 
 A program that has the pictures itself, such as the server of the builder
-of dgx-ui, takes the same writer as a module:
+of DGX-UI, takes the same writer as a module:
 
 ```python
 from dgx_images import make, board, DgxiError

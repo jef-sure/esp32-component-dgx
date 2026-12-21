@@ -543,7 +543,7 @@ function(dgx_image_need name)
 endfunction()
 
 # The needs of pictures in a file, a need a line, for a program whose CMakeLists is written once and its needs by a tool
-# (the builder of dgx-ui) or by hand; dgx_images.py build reads the same file on the host.
+# (the builder of DGX-UI) or by hand; dgx_images.py build reads the same file on the host.
 function(dgx_image_needs_file path)
     if(DGX_FONTS_TOO_OLD)
         message(FATAL_ERROR "dgx_image_needs_file(${path}): the pictures made at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")

@@ -27,6 +27,6 @@ The examples: [tcl_host](../examples/tcl_host) on the computer;
 [tcl_chart](../examples/tcl_chart) and
 [tcl_console](../examples/tcl_console) on the CYD.
 
-dgx-ui writes pages of widgets in this Tcl with Tk-style commands, `column`,
+DGX-UI writes pages of widgets in this Tcl with Tk-style commands, `column`,
 `row`, `label`, `button`, `scale`, `checkbutton` and the rest:
 [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/en/tk.md).

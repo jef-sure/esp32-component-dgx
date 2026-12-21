@@ -53,7 +53,7 @@ dgx_font_need(text SIZE 12pt MONO TEXTS assets/ru.po assets/pop.pot)
 dgx_font_need(hand DGX font0ss TEXTS assets/ru.po EXCEPT "{}")
 # шрифт программы как есть, в нём нужны только цифры и двоеточие
 dgx_font_need(time FILE fonts/PxCgaThin8.c LETTERS "0123456789:")
-# шрифт подписей клавиатуры: dgx-di сам читает свою раскладку и делает запрос за программу
+# шрифт подписей клавиатуры: DGX-DI сам читает свою раскладку и делает запрос за программу
 dgx_di_keyboard_font(keys keys.json)
 ```
 

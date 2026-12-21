@@ -47,7 +47,7 @@ void app_main(void)
     printf("on %s\n", board_info()->title);
 
 #if CONFIG_BOARD_TOUCH
-    /* the fingers on the display, in its pixels: dgx-di reads them, boards sets the panel up */
+    /* the fingers on the display, in its pixels: DGX-DI reads them, boards sets the panel up */
     board_touch_t     touch;
     dgx_di_pointer_t *fingers  = board_touch_start(&display, &touch) ? board_dgx_di_pointer(&touch) : NULL;
     bool              was_down = false;

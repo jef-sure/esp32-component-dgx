@@ -12,18 +12,21 @@ ago, back when most people reached for Adafruit GFX or TFT_eSPI, and I wanted
 something shaped to my own taste: a clean split between bus, screen and
 drawing code, no hidden global state, and several equal screens at once.
 
-Today it lives as an ESP-IDF component, from I2C OLEDs to MIPI-DSI: drivers
-for most common panel controllers on SPI, QSPI, I2C, the 8-bit parallel bus,
-parallel RGB and MIPI-DSI, and virtual screens in memory. dgx-ui (widgets),
-dgx-di (touch input), dgx-ge (a game engine) and dgx-lvgl (LVGL on DGX) build
-on it.
+Today it is an ESP-IDF component with drivers for most common panel
+controllers, from small OLEDs on I2C to MIPI-DSI panels on the ESP32-P4.
+Every panel is driven the same way, whatever its bus: SPI, QSPI, I2C, an
+8-bit parallel bus, parallel RGB or MIPI-DSI; a virtual screen in memory is
+one more display like the others. [DGX-UI](https://components.espressif.com/components/jef-sure/dgx-ui) (widgets),
+[DGX-DI](https://components.espressif.com/components/jef-sure/dgx-di) (touch input),
+[DGX-GE](https://components.espressif.com/components/jef-sure/dgx-ge) (a game engine) and
+[DGX-LVGL](https://components.espressif.com/components/jef-sure/dgx-lvgl) (LVGL on DGX) build on it.
 
 Part of a program can be written in Tcl. DGX carries a dialect of Tcl 8.6:
 scripts are compiled to bytecode when the firmware is built, so a misspelt
 command stops the build, and run from flash beside the C code of the
 program. They draw with the commands `dgx`, drive GPIO, call commands the
 program writes in C, and pause without stopping the task that runs them; a
-console on the serial port runs Tcl typed on the chip. With dgx-ui a whole
+console on the serial port runs Tcl typed on the chip. With DGX-UI a whole
 page of widgets is a Tcl script with Tk-style commands: `column`, `row`,
 `label`, `button`, `scale`, `checkbutton`. See
 [Scripts in Tcl](#scripts-in-tcl).
@@ -1624,7 +1627,7 @@ gauge 60
 
 Example: [examples/tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw).
 
-dgx-ui builds pages of widgets on this Tcl with Tk-style commands. A row of a
+DGX-UI builds pages of widgets on this Tcl with Tk-style commands. A row of a
 thermostat: a label, and a switch bound to the variable `heat`:
 
 ```tcl
@@ -1636,10 +1639,10 @@ row -gap 4 -height 40 {
 }
 ```
 
-The script runs in the loop of dgx-ui, which draws the page and takes the
+The script runs in the loop of DGX-UI, which draws the page and takes the
 touch; the C part of such a program is one call. See
 [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/docs/en/tk.md) and the example
-[tcl_hello](https://github.com/jef-sure/esp32-component-dgx-ui/tree/main/examples/tcl_hello) of dgx-ui.
+[tcl_hello](https://github.com/jef-sure/esp32-component-dgx-ui/tree/main/examples/tcl_hello) of DGX-UI.
 
 Commands of the program written in C come from a file of descriptions, and
 the build checks every call of a script against it. The firmware keeps only

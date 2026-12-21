@@ -1,6 +1,6 @@
 #pragma once
 /*
- * Scale2x as the engine of games on DGX (dgx-ge, dgx_ge_frame.c) makes it,
+ * Scale2x as the engine of games on DGX (DGX-GE, dgx_ge_frame.c) makes it,
  * for the tests to hold the smoothing of DGX against: a picture made 2 or 4
  * times as large whole, row by row, as that code does it. Past the edges of
  * the picture its last pixel goes on; at 4 the first pass is made a point
