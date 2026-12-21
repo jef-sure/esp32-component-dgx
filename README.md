@@ -1650,6 +1650,10 @@ the commands its scripts call. With `CONFIG_DGX_TCL_COMPILER=y` the chip
 compiles text too, so that a console on the serial port runs what is typed.
 Getting started, the basics lesson by lesson, the reference and the C API are
 in [Tcl scripts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-en.md).
+Everything the dialect leaves out of Tcl 8.6 is listed with the reasons in
+[What is left out](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-en.md#what-is-left-out),
+and every other difference in
+[Differences from Tcl 8.6](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-en.md#differences-from-tcl-86).
 
 ## Examples
 

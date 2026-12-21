@@ -1675,6 +1675,10 @@ row -gap 4 -height 40 {
 что консоль на последовательном порту выполняет то, что в ней набрано. Как
 начать, основы по урокам, полное руководство и C API — в
 [Скриптах Tcl](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-ru.md).
+Всё, чего из Tcl 8.6 в диалекте нет, перечислено с причинами в разделе
+[Чего нет](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-ru.md#чего-нет),
+а все прочие различия — в разделе
+[Отличия от Tcl 8.6](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-reference-ru.md#отличия-от-tcl-86).
 
 ## Примеры
 
