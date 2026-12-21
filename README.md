@@ -26,7 +26,10 @@ scripts are compiled to bytecode when the firmware is built, so a misspelt
 command stops the build, and run from flash beside the C code of the
 program. They draw with the commands `dgx`, drive GPIO, call commands the
 program writes in C, and pause without stopping the task that runs them; a
-console on the serial port runs Tcl typed on the chip. With DGX-UI a whole
+console on the serial port runs Tcl typed on the chip. A display is not
+needed:
+[tcl_hello](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_hello)
+only blinks the LED of the board and answers its button. With DGX-UI a whole
 page of widgets is a Tcl script with Tk-style commands: `column`, `row`,
 `label`, `button`, `scale`, `checkbutton`. See
 [Scripts in Tcl](#scripts-in-tcl).
@@ -1646,7 +1649,10 @@ touch; the C part of such a program is one call. See
 
 Commands of the program written in C come from a file of descriptions, and
 the build checks every call of a script against it. The firmware keeps only
-the commands its scripts call. With `CONFIG_DGX_TCL_COMPILER=y` the chip
+the commands its scripts call: on an ESP32 Tcl adds 117 KB of flash to a
+firmware that runs a script (ESP-IDF 6.1, `-Os`), and the sizes on other
+chips and with every command are in
+[Size](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-c-api-en.md#size). With `CONFIG_DGX_TCL_COMPILER=y` the chip
 compiles text too, so that a console on the serial port runs what is typed.
 Getting started, the basics lesson by lesson, the reference and the C API are
 in [Tcl scripts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-en.md).
