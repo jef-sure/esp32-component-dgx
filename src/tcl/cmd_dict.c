@@ -445,8 +445,7 @@ static int32_t grow_value(dgxt_ctx_t *x, dgxt_value_t *d, size_t pos, dgxt_value
                 v.list->items[v.list->count++] = dgxt_ref(w[i]);
     } else if (!lappend && n) {
         dgxt_text_t t;
-        dgxt_text_of(m, add, &t);
-        if (dgxt_str_append(m, &v, t.bytes, t.len) != DGXT_OK) c = dgxt_fail_nomem(out);
+        if (dgxt_text_of(m, add, &t) != DGXT_OK || dgxt_str_append(m, &v, t.bytes, t.len) != DGXT_OK) c = dgxt_fail_nomem(out);
     }
     dgxt_drop(m, add);
     if (slot) {

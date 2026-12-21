@@ -863,3 +863,13 @@ set s update
 set d {a 1}
 dict $s d a x {}
 !!! dict update is not supported
+### dict-append-list: a list appended alone is appended as its text
+set d {k a}
+dict append d k [list b c]
+set d
+>>> k {ab c}
+### dict-append-list-new: and so to a key that was not there
+set d {}
+dict append d k [list b c]
+set d
+>>> k {b c}
