@@ -206,7 +206,11 @@ static bool lay_out(dgxt_comp_t *c, call_layout_t *l, uint32_t pos, bool written
             l->lists = true;
             continue;
         }
-        if (l->lists) continue;
+        if (l->lists) {
+            /* with every place filled before {*}, a word after it can only be one of the words left over */
+            if (args >= 0 && known == nplaces) item->slot = (int16_t)args;
+            continue;
+        }
         if (path) {
             /* a word from a substitution, or one written as a path is, is the path: options are written as they are */
             path = false;
@@ -391,6 +395,9 @@ static bool check_literal(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *t
     }
     case DGX_TCL_BYTES:
         return literal_bytes(c, text, len, pos);
+    case DGX_TCL_ARGS:
+        /* each of the words left over an integer, a member of an enum already its number */
+        return !(w->flags & DGX_TCL_WORD_INTS) || literal_int(c, text, len, false, &i, pos);
     default:
         return true;
     }
@@ -757,8 +764,14 @@ static bool compile_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_c
             }
             if (w->kind == DGX_TCL_ARGS) {
                 uint32_t m = 0;
-                for (; at < l->nitems && l->items[at].slot == (int)s; at++, m++)
-                    if (!push_word(c, cmd, first + l->items[at].word, &words[l->items[at].word], NULL, false)) return false;
+                for (; at < l->nitems && l->items[at].slot == (int)s; at++, m++) {
+                    const cword_t *cw = &words[l->items[at].word];
+                    int32_t        v;
+                    /* an integer written as it is goes as one, which the executor need not read */
+                    if ((w->flags & DGX_TCL_WORD_INTS) && cw->text) {
+                        if (!literal_int(c, cw->text, cw->len, false, &v, pos) || !push_int(c, v)) return false;
+                    } else if (!push_word(c, cmd, first + l->items[at].word, cw, NULL, false)) return false;
+                }
                 if (!(m ? dgxt_comp_emit8(c, DGXT_I_LIST, (uint8_t)m) : dgxt_comp_emit(c, DGXT_I_PUSH_EMPTY))) return false;
                 continue;
             }

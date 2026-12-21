@@ -616,6 +616,13 @@ dgx_tcl_bytes_t dgx_tcl_word_bytes(const dgx_tcl_value_t *w)
     return (dgx_tcl_bytes_t){(const uint8_t *)t.bytes, t.len};
 }
 
+dgx_tcl_ints_t dgx_tcl_word_ints(const dgx_tcl_value_t *w)
+{
+    /* the executor made bytes of the integers, aligned as the data of bytes is; none are the empty value */
+    if (w->kind != DGXT_BYTES || !w->bytes->len) return (dgx_tcl_ints_t){NULL, 0};
+    return (dgx_tcl_ints_t){(const int32_t *)(const void *)w->bytes->data, w->bytes->len / (uint32_t)sizeof(int32_t)};
+}
+
 dgx_tcl_str_t dgx_tcl_word_path(const dgx_tcl_value_t *w)
 {
     dgxt_text_t t;

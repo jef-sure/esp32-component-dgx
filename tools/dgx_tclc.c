@@ -854,7 +854,13 @@ static void word_ctype(const dgxt_tcmd_t *set, const dgxt_tcmd_cmd_t *d, const d
     if (w->kind == DGX_TCL_ENUM) enum_type(set, d, w, c);
     else if (w->kind == DGX_TCL_REF) snprintf(c->s, sizeof c->s, "%s", type_of(w->type)->ctype);
     else if (w->kind == DGX_TCL_SELF) snprintf(c->s, sizeof c->s, "%s", class_of(w->cls)->type->ctype);
-    else snprintf(c->s, sizeof c->s, "%s", c_types[w->kind]);
+    else snprintf(c->s, sizeof c->s, "%s", w->flags & DGX_TCL_WORD_INTS ? "dgx_tcl_ints_t" : c_types[w->kind]);
+}
+
+/* the call that reads a word of the kinds of c_reads */
+static const char *word_reads(const dgx_tcl_word_t *w)
+{
+    return w->flags & DGX_TCL_WORD_INTS ? "dgx_tcl_word_ints" : c_reads[w->kind];
 }
 
 /* every name the C files of a set make, that of each parameter in the function it is of: true when none is made twice */
@@ -1266,7 +1272,7 @@ static void write_bind(FILE *f, const dgxt_tcmd_t *set, const dgxt_tcmd_cmd_t *d
         if (w->kind == DGX_TCL_ANY) fprintf(f, "dgx_tcl_word_str(&w[%u]).text", in);
         else if (w->kind == DGX_TCL_PROC || w->kind == DGX_TCL_METHOD) fprintf(f, "proc_%u", in);
         else if (w->kind == DGX_TCL_REF) fprintf(f, "(%s)dgx_tcl_word_ref(&w[%u])", type_of(w->type)->ctype, in);
-        else fprintf(f, "%s(&w[%u])", c_reads[w->kind], in);
+        else fprintf(f, "%s(&w[%u])", word_reads(w), in);
         in++;
     }
     fputs(");\n", f);
@@ -1419,7 +1425,7 @@ static bool write_source(const dgxt_tcmd_t *set, const char *source, const char 
             else if (w->kind == DGX_TCL_PROC || w->kind == DGX_TCL_METHOD) fprintf(f, "proc_%u", j);
             else if (w->kind == DGX_TCL_REF) fprintf(f, "(%s)dgx_tcl_word_ref(&w[%u])", type_of(w->type)->ctype, j);
             else if (w->kind == DGX_TCL_SELF) fprintf(f, "(%s)dgx_tcl_word_ref(&w[%u])", class_of(w->cls)->type->ctype, j);
-            else fprintf(f, "%s(&w[%u])", c_reads[w->kind], j);
+            else fprintf(f, "%s(&w[%u])", word_reads(w), j);
         }
         fputs(");\n}\n", f);
     }

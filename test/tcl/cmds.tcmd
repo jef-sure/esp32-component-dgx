@@ -77,6 +77,9 @@ enum color {RED 1} {GREEN 2} {BLUE 4}
 # the number of a color with an integer added, and a level times 100 with a mood added
 command shade {c color} {by int 0}
 command lamp {l level} {-mood mood 0}
+# the words left over as integers: the numbers of colors as they come, and integers summed and scaled
+command hues {cs args color}
+command sumints {scale int} {xs args int}
 
 # a structure of the program with a field of each kind, the global variable dev of the scripts, which cmds_set.c links
 include cmds_set.h

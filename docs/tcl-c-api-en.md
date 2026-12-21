@@ -1227,7 +1227,14 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
   [Options of a command](#options-of-a-command) tells what counts as an
   option.
 - `{args}` or `{name args}`, after the positional words, takes the rest
-  of the words as a list.
+  of the words as a list. `{name args int}` takes them as integers, and
+  `{name args color}`, with an enum of numbers described before, as
+  members of the enum, each written by its name or as a number; C gets
+  them as an array of `int32_t`. After `enum color {RED 1} {GREEN 2} {BLUE 4}`
+  and `command paint {cs args color}`, the call `paint RED BLUE` gives
+  the function the integers 1 and 4. A name written in the script
+  becomes its number at build time, and a word that is no integer or no
+  member stops the build: `bad color "PINK": must be RED, GREEN, or BLUE`.
 - A body, a script and an expression are compiled where the command is
   written, so none of them can have a value of its own. The one exception
   is a body that may be left out, `{body body {}}`, which then runs
@@ -1272,6 +1279,7 @@ What each kind of word gives the C function:
 | `expr` | `dgx_tcl_expr_t` | an expression the command asks to evaluate in the variables of its caller, see [Pauses and bodies](#pauses-and-bodies); in braces or with no substitution, as a body |
 | `value` | `dgx_tcl_value_t` | the value as it is. `dgx_tcl_value_keep()` keeps it past the call, `dgx_tcl_value_release()` releases it |
 | `args` | `dgx_tcl_list_t` | the rest of the words, as a list |
+| `args` of integers, `{xs args int}`, or of an enum of numbers, `{cs args color}` | `dgx_tcl_ints_t` | the rest of the words as integers: `items`, an array of `count` values of `int32_t`, `NULL` when there are none. A member name written as a literal becomes its number at build time; a word that comes from a substitution or from `{*}` is checked as an integer before the call. Valid until the command finishes, over all its entries |
 | a type of the file, `lamp` | its C type, `lamp_t *` | the object of a reference, see [References to objects](#references-to-objects). A word that leads to no object of the type is an error before the call; a literal one stops the build: `expected reference to lamp but got "nothing"`. A word that may be left out gives `NULL` when it is left out or given as the empty string; its value of its own is a name, `{l lamp &porch}`. The path of an instance whose class has this type is accepted too |
 | `new` and a class, `{path new label}` | `dgx_tcl_str_t` | the path of the instance the command makes, see [Instances](#instances); `{path {new label} {}}` may be left out |
 | `given`, `{given given}` | `uint32_t` | which options and flags the call gave, one bit each. The call has no such word, see [Instances](#instances) |
@@ -1709,7 +1717,7 @@ write one by hand with the types of `dgx_tcl.h`; the tables lie in flash.
 | `dgx_tcl_commands_t` | the set: `commands` and `count`, the classes of its instances, `classes` and `nclasses`, and its `owner`; a set with no classes and no owner leaves them zero |
 | `dgx_tcl_command_t` | a command: `name`, `sub`, the subcommand or `NULL` for none, its words, `words` and `nwords`, at most `DGX_TCL_WORDS_MAX` (64), `fn`, its adapter, and `sig`, the signature of the description, which a module compiled against the description keeps |
 | `dgx_tcl_word_t` | a word: `name`, without the `-` of an option; `def`, the value of a word that may be left out, as text, `NULL` for the zero of its kind; `kind`; `flags`; and by the kind `values` and `nvalues`, the words of an enum, each followed by a NUL, `type`, the type of a reference, or `cls`, the class of the kinds `DGX_TCL_NEW` and `DGX_TCL_SELF` |
-| `DGX_TCL_WORD_OPTIONAL`, `DGX_TCL_WORD_OPTION`, `DGX_TCL_WORD_FLAG` | the bits of `flags`: the word may be left out; it is `-name value`, anywhere among the words; it is `-name` alone, a bool |
+| `DGX_TCL_WORD_OPTIONAL`, `DGX_TCL_WORD_OPTION`, `DGX_TCL_WORD_FLAG`, `DGX_TCL_WORD_INTS` | the bits of `flags`: the word may be left out; it is `-name value`, anywhere among the words; it is `-name` alone, a bool; a word of the kind `args` whose words are integers, given to the function as `dgx_tcl_ints_t` |
 | `dgx_tcl_adapter_t` | `dgx_tcl_status_t fn(dgx_tcl_call_t *call, const dgx_tcl_value_t *words)`: reads the words the executor laid out, one for each word of the description in its order, and calls the function of the command |
 | `dgx_tcl_class_t`, `dgx_tcl_callback_line_t` | a class of instances or of objects, see [Instances](#instances) and [Classes in C](#classes-in-c) |
 | `dgx_tcl_struct_t`, `dgx_tcl_field_t`, `dgx_tcl_field_kind_t` | a structure in C and its fields, `DGX_TCL_FIELD_INT8` to `DGX_TCL_FIELD_STRING`, see [Structures in C](#structures-in-c) |
@@ -1736,6 +1744,7 @@ written by hand, not for a program:
 | `dgx_tcl_word_str(w)`, `dgx_tcl_word_path(w)` | the text of a word of the kind `any`; the path of the instance a word of the kind `new` makes, both `dgx_tcl_str_t` |
 | `dgx_tcl_word_bytes(w)` | a word of the kind `bytes`, `dgx_tcl_bytes_t` |
 | `dgx_tcl_word_list(w)` | a word of the kind `list` or `args`, `dgx_tcl_list_t` |
+| `dgx_tcl_word_ints(w)` | a word of the kind `args` of integers, `dgx_tcl_ints_t` |
 | `dgx_tcl_word_value(w)`, `_body(w)`, `_script(w)`, `_expr(w)`, `_callback(w)` | a word of the kind `value`, `body`, `script`, `expr`, `callback`, as its C type |
 | `dgx_tcl_word_var(call, w)` | a word of the kind `var`, `dgx_tcl_var_t`, which the call finds in the variables of its caller |
 | `dgx_tcl_word_proc(call, w, &proc)` | a word of the kind `proc` in `proc`, found as a call of the name would find it when the command runs; none when it may be left out and is, or is the empty string. A name no procedure has is the error `"x" isn't a procedure`, set in the call, and the adapter returns `DGX_TCL_ERROR` before it calls the function |

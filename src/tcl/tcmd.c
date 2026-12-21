@@ -462,6 +462,16 @@ static bool group_word(reader_t *r, dgx_tcl_word_t *w, const char *group, const 
     return true;
 }
 
+/* word w of a command reads the names of the members of enum en as their numbers, which the compiler finds by the word */
+static bool enum_word(reader_t *r, const dgx_tcl_word_t *w, const dgxt_tcmd_enum_t *en)
+{
+    dgxt_tcmd_t *set = r->set;
+    if (r->probe) return true;
+    if (!room(set->m, (void **)&set->ewords, set->newords, &set->ewords_cap, sizeof *set->ewords)) return nomem(r);
+    set->ewords[set->newords++] = (dgxt_tcmd_eword_t){w, (uint32_t)(en - set->enums)};
+    return true;
+}
+
 /* reads a word of a command, {name kind value} and the others */
 static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t *w)
 {
@@ -499,12 +509,8 @@ static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t 
         kind    = DGX_TCL_REF;
         w->type = &type->desc;
     }
-    if (en && !r->probe) {
-        /* a number of C, which a script may write as the name of a member: the kind is int, the enum the compiler's own */
-        dgxt_tcmd_t *set = r->set;
-        if (!room(set->m, (void **)&set->ewords, set->newords, &set->ewords_cap, sizeof *set->ewords)) return nomem(r);
-        set->ewords[set->newords++] = (dgxt_tcmd_eword_t){w, (uint32_t)(en - set->enums)};
-    }
+    /* a number of C, which a script may write as the name of a member: the kind is int, the enum the compiler's own */
+    if (en && !enum_word(r, w, en)) return false;
     if (en) kind = DGX_TCL_INT;
     if (kind < 0) return fail(r, "bad kind \"", e[1], KINDS_TEXT, NULL, NULL, NULL);
     w->kind = (uint8_t)kind;
@@ -543,6 +549,17 @@ static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t 
     if (kind == DGX_TCL_ARGS) {
         if (option) return fail(r, "an option cannot be of the kind args", NULL);
         w->flags = DGX_TCL_WORD_OPTIONAL;
+    }
+    if (kind == DGX_TCL_ARGS && n == 3) {
+        /* {xs args int}, {xs args color}: each word an integer, a member of an enum written by its name, which C gets as an array */
+        bool                    ints = !strcmp(e[2], "int");
+        const dgxt_tcmd_enum_t *of   = ints ? NULL : dgxt_tcmd_enum(r->set, e[2], strlen(e[2]));
+        if (!ints && !of)
+            return fail(r, "the words left over, ", w->name, ", are each an integer, {", w->name,
+                        " args int}, or a member of an enum of numbers described before, not \"", e[2], "\"", NULL);
+        if (of && !enum_word(r, w, of)) return false;
+        w->flags |= DGX_TCL_WORD_INTS;
+        return true;
     }
     /* a method is one of the class of the object, which a call names: it is never left out */
     if (kind == DGX_TCL_METHOD && (option || n == 3))

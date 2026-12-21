@@ -893,6 +893,16 @@ typedef struct
     dgx_tcl_value_t value;
 } dgx_tcl_list_t;
 
+/**
+ * @brief The words left over of the kind int, or of an enum of numbers, {xs args int}: @c count integers, which stay
+ * while the command runs. @c items is NULL when there are none.
+ */
+typedef struct
+{
+    const int32_t *items;
+    uint32_t       count;
+} dgx_tcl_ints_t;
+
 /** @brief Code a command asks to run in the variables of its caller, with dgx_tcl_run(): a word of the kind body. */
 typedef struct
 {
@@ -953,7 +963,7 @@ typedef enum
     DGX_TCL_SCRIPT,   /**< dgx_tcl_script_t */
     DGX_TCL_EXPR,     /**< dgx_tcl_expr_t */
     DGX_TCL_VALUE,    /**< dgx_tcl_value_t: the value as it is */
-    DGX_TCL_ARGS,     /**< dgx_tcl_list_t: the words left over */
+    DGX_TCL_ARGS,     /**< dgx_tcl_list_t: the words left over; dgx_tcl_ints_t with DGX_TCL_WORD_INTS */
     DGX_TCL_CALLBACK, /**< dgx_tcl_callback_t */
     DGX_TCL_REF,      /**< the object of a reference, as a pointer of the type a line type gives: a kind the file of descriptions names */
     DGX_TCL_NEW,      /**< dgx_tcl_str_t: the path of a new instance, {path new label}, dgx_tcl_return_instance(); empty when left out */
@@ -968,6 +978,11 @@ typedef enum
 #define DGX_TCL_WORD_OPTIONAL 1u /**< It may be left out: a word with a value of its own, an option, a flag, args. */
 #define DGX_TCL_WORD_OPTION   2u /**< -name value, anywhere among the words. */
 #define DGX_TCL_WORD_FLAG     4u /**< -name alone, a bool. */
+/**
+ * Args whose words are each an integer, {xs args int}, or a member of an enum of numbers, {xs args color}, written by its
+ * name: the function of the command gets them as an array, dgx_tcl_ints_t.
+ */
+#define DGX_TCL_WORD_INTS 8u
 
 /** @brief The most words a command may describe. */
 #define DGX_TCL_WORDS_MAX 64
@@ -2216,6 +2231,9 @@ static inline dgx_tcl_list_t dgx_tcl_word_list(const dgx_tcl_value_t *w)
     dgx_tcl_list_t l = {*w};
     return l;
 }
+
+/** @brief The words left over as integers, a word of the kind args with DGX_TCL_WORD_INTS. */
+dgx_tcl_ints_t dgx_tcl_word_ints(const dgx_tcl_value_t *w);
 
 /** @brief A word of the kind body. */
 static inline dgx_tcl_body_t dgx_tcl_word_body(const dgx_tcl_value_t *w)

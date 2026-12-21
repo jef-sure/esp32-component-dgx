@@ -4396,6 +4396,37 @@ static int32_t convert_instance(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_val
     return w->kind == DGX_TCL_GIVEN && v->kind == DGXT_INT ? DGX_TCL_OK : fail_text(x, out, "invoke.c: a word given is spoiled");
 }
 
+/* the data of bytes holds an array of int32_t, the words left over as integers */
+_Static_assert(offsetof(dgxt_bytes_t, data) % sizeof(int32_t) == 0, "the data of bytes is aligned for int32_t");
+
+/*
+ * The words left over as integers, {xs args int}: the list in *v becomes
+ * bytes that hold them as int32_t, which the adapter reads with
+ * dgx_tcl_word_ints(), the empty value for none.
+ */
+static NOINLINE int32_t convert_ints(dgxt_ctx_t *x, dgxt_value_t *v, dgxt_value_t *out)
+{
+    dgxt_mem_t  *m = mem_of(x);
+    size_t       n = dgxt_is_list(*v) ? dgxt_list_count(*v) : 0;
+    dgxt_value_t r = dgxt_value_empty();
+    if (n) {
+        dgxt_bytes_t *b = dgxt_bytes_alloc(m, n * sizeof(int32_t));
+        if (!b) return dgxt_fail_nomem(out);
+        int32_t *a = (int32_t *)(void *)b->data;
+        for (size_t i = 0; i < n; i++) {
+            int32_t c = dgxt_get_int(x, dgxt_list_item(*v, i), &a[i], out);
+            if (c) {
+                dgxt_drop(m, dgxt_bytes_done(b));
+                return c;
+            }
+        }
+        r = dgxt_bytes_done(b);
+    }
+    dgxt_drop(m, *v);
+    *v = r;
+    return DGX_TCL_OK;
+}
+
 /*
  * Converts the value of word w of a description, in *v, to what the
  * adapter of its command reads (dgx_tcl.h): a number checked, a text that
@@ -4490,7 +4521,7 @@ NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value
     case DGX_TCL_ARGS:
     case DGX_TCL_CALLBACK:
         if (dgxt_list_get(m, v, &err) != DGXT_OK) return dgxt_fail_status(x, out, &err);
-        return DGX_TCL_OK;
+        return w->flags & DGX_TCL_WORD_INTS ? convert_ints(x, v, out) : DGX_TCL_OK;
     case DGX_TCL_BODY:
     case DGX_TCL_EXPR:
         /* the command may keep the code, so its module stays */

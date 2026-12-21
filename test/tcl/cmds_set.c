@@ -386,6 +386,22 @@ dgx_tcl_status_t tcmd_lamp(dgx_tcl_call_t *call, int32_t l, int32_t mood)
     return dgx_tcl_return_int(call, l * 100 + mood);
 }
 
+dgx_tcl_status_t tcmd_hues(dgx_tcl_call_t *call, dgx_tcl_ints_t cs)
+{
+    dgx_tcl_status_t st = DGX_TCL_OK;
+    for (uint32_t i = 0; !st && i < cs.count; i++)
+        st = dgx_tcl_append_int(call, cs.items[i]);
+    return st;
+}
+
+dgx_tcl_status_t tcmd_sumints(dgx_tcl_call_t *call, int32_t scale, dgx_tcl_ints_t xs)
+{
+    int64_t sum = 0;
+    for (uint32_t i = 0; i < xs.count; i++)
+        sum += xs.items[i];
+    return dgx_tcl_return_int(call, (int32_t)(sum * scale));
+}
+
 dgx_tcl_status_t tcmd_lone(dgx_tcl_call_t *call, tcmd_w_t w)
 {
     return dgx_tcl_return_int(call, w);

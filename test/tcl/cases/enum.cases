@@ -29,6 +29,36 @@ shade PINK
 ### enum-float [dgx]: a number that is no integer is the error of an integer
 shade 1.5
 !!c expected integer but got "1.5"
+### enum-args [dgx]: the words left over of an enum of numbers, the name of a member its number, which C gets as an array
+hues RED BLUE 2
+>>> 1 4 2
+### enum-args-none [dgx]: none at all
+llength [hues]
+>>> 0
+### enum-args-subst [dgx]: a word with a substitution and the words of {*} are integers when the command runs
+set a 4
+set l {1 2}
+hues $a {*}$l GREEN
+>>> 4 1 2 2
+### enum-args-subst-text [dgx]: which a text is not
+set l {1 RED}
+hues {*}$l
+!!! expected integer but got "RED"
+### enum-args-unknown [dgx]: a name of no member is an error of compiling
+hues RED PINK
+!!c bad color "PINK": must be RED, GREEN, or BLUE
+### enum-args-float [dgx]: a number that is no integer is the error of an integer
+hues 1 1.5
+!!c expected integer but got "1.5"
+### args-int [dgx]: the words left over of the kind int
+sumints 2 1 2 3
+>>> 12
+### args-int-many [dgx]: more of them than an instruction counts
+sumints 1 {*}[lrepeat 300 2]
+>>> 600
+### args-int-overflow [dgx]: an integer of more than 32 bits
+sumints 1 1 3000000000
+!!c integer overflow
 ### enum-file [dgx]: the members of an enum each file gives, numbered on from 0, or from a number given
 enum mood calm happy {angry 7} furious
 list [lamp LOW -mood calm] [lamp LOW -mood happy] [lamp HIGH -mood angry] [lamp HIGH -mood furious]

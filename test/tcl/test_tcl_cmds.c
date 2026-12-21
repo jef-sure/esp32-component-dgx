@@ -141,7 +141,8 @@ static void test_descriptions(void)
     CHECK(a->words[0].kind == DGX_TCL_INT && !a->words[0].flags);
     CHECK(a->words[1].kind == DGX_TCL_BOOL && a->words[1].flags == (DGX_TCL_WORD_OPTION | DGX_TCL_WORD_FLAG | DGX_TCL_WORD_OPTIONAL));
     CHECK(a->words[2].kind == DGX_TCL_ENUM && a->words[2].nvalues == 2 && !strcmp(a->words[2].def, "q") && (a->words[2].flags & DGX_TCL_WORD_OPTION));
-    CHECK(a->words[3].kind == DGX_TCL_FLOAT && !strcmp(a->words[3].def, "1.5") && a->words[4].kind == DGX_TCL_ARGS);
+    CHECK(a->words[3].kind == DGX_TCL_FLOAT && !strcmp(a->words[3].def, "1.5") && a->words[4].kind == DGX_TCL_ARGS &&
+          a->words[4].flags == DGX_TCL_WORD_OPTIONAL);
     CHECK(!b->sub && b->nwords == 3 && b->words[0].nvalues == 3 && !memcmp(b->words[0].values, "x\0y\0z\0", 6) && b->words[1].kind == DGX_TCL_ANY);
     CHECK(b->words[2].kind == DGX_TCL_CALLBACK && set.cmds[1].line == 4 && !strcmp(set.cmds[1].fname, "tcl_x_b"));
     CHECK(a->sig && b->sig && a->sig != b->sig);
@@ -231,6 +232,14 @@ static void test_descriptions(void)
     CHECK(reads_as("command a {n} {n}\n", "1: two words are named \"n\""));
     CHECK(reads_as("command a {n int 1} {m}\n", "1: word \"m\" must be given but follows one that may be left out"));
     CHECK(reads_as("command a {args} {m}\n", "1: word \"m\" comes after the words left over, args"));
+    /* the words left over as integers, int or an enum of numbers, which C gets as an array */
+    CHECK(reads_as("command a {xs args int}\n", ""));
+    CHECK(reads_as("enum e {A 1}\ncommand a {xs args e}\n", ""));
+    CHECK(reads_as("command a {xs args int} {m}\n", "1: word \"m\" comes after the words left over, args"));
+    CHECK(reads_as("command a {xs args float}\n",
+                   "1: the words left over, xs, are each an integer, {xs args int}, or a member of an enum of numbers described before, not \"float\""));
+    CHECK(reads_as("command a {xs args int 1}\n", "1: too many fields in word \"xs args int 1\""));
+    CHECK(reads_as("command a {-xs args int}\n", "1: an option cannot be of the kind args"));
     CHECK(reads_as("command a {1n}\n", "1: the name of word \"1n\" is no name in C"));
     CHECK(reads_as("command a {-options int 1}\n", "1: an option cannot be named -options: the word begins the pairs of options"));
     CHECK(reads_as("command a {v float nan}\n", "1: floating point value is Not a Number"));
