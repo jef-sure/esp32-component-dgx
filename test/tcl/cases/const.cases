@@ -301,3 +301,7 @@ p
 proc p {} { list $TICK_MS $HZ $LABEL [llength $PINS] }
 p
 >>> 12 83.333336 {a b} 3
+### const-fold-long-number [dgx]: a number written longer than 64 characters folds too
+const a [expr {"0000000000000000000000000000000000000000000000000000000000000000000000123" + 1}]
+set a
+>>> 124

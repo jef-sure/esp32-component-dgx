@@ -35,6 +35,7 @@ typedef enum
     V_NO_OPERATOR,   /* an operator on texts, at node */
     V_DOMAIN,        /* a float operation that gives NaN */
     V_CALL,          /* a math function op */
+    V_NOMEM,         /* no memory for the text of a long word */
 } vkind_t;
 
 typedef struct
@@ -175,7 +176,7 @@ static bool truth(const val_t *vals, uint32_t i, uint8_t op, bool *t, val_t *v)
 }
 
 /* a word: a constant by its name, or a number written as it is */
-static val_t fold_word(const dgxt_parse_t *p, uint32_t i, dgxt_fold_name_t names, void *arg)
+static val_t fold_word(dgxt_mem_t *m, const dgxt_parse_t *p, uint32_t i, dgxt_fold_name_t names, void *arg)
 {
     const dgxt_expr_t *e = &p->nodes[i];
     const dgxt_word_t *w = &p->words[e->word];
@@ -185,18 +186,28 @@ static val_t fold_word(const dgxt_parse_t *p, uint32_t i, dgxt_fold_name_t names
         if (names && names(arg, p->src + part->start, part->len, &n)) return (val_t){.num = n, .kind = V_NUM};
         return v_error(V_NO_CONSTANT, 0, i);
     }
-    char   buf[64];
-    size_t len = w->expand ? DGXT_PARSE_SUBST : dgxt_parse_text(p, w->part, w->nparts, buf, sizeof buf);
-    if (len < sizeof buf) switch (dgxt_num_parse(buf, len, &n)) {
-        case DGXT_NUM_INT:
-        case DGXT_NUM_FLOAT:
-            return (val_t){.num = n, .kind = V_NUM};
-        case DGXT_NUM_OVERFLOW:
-            return v_status(DGXT_NUM_ERR_OVERFLOW);
-        default:
-            break;
-        }
-    return v_error(V_NO_NUMBER, 0, i);
+    char   small[64], *buf = small;
+    size_t len = w->expand ? DGXT_PARSE_SUBST : dgxt_parse_text(p, w->part, w->nparts, buf, sizeof small);
+    if (len == DGXT_PARSE_SUBST) return v_error(V_NO_NUMBER, 0, i);
+    /* a number may be written long, with zeros or spaces around it: its text in the heap then */
+    if (len >= sizeof small) {
+        if (!(buf = dgxt_alloc(m, len))) return v_error(V_NOMEM, 0, i);
+        dgxt_parse_text(p, w->part, w->nparts, buf, len);
+    }
+    val_t v = v_error(V_NO_NUMBER, 0, i);
+    switch (dgxt_num_parse(buf, len, &n)) {
+    case DGXT_NUM_INT:
+    case DGXT_NUM_FLOAT:
+        v = (val_t){.num = n, .kind = V_NUM};
+        break;
+    case DGXT_NUM_OVERFLOW:
+        v = v_status(DGXT_NUM_ERR_OVERFLOW);
+        break;
+    default:
+        break;
+    }
+    if (buf != small) dgxt_free(m, buf, len);
+    return v;
 }
 
 static val_t fold_unary(const dgxt_parse_t *p, const val_t *vals, const dgxt_expr_t *e)
@@ -360,6 +371,9 @@ static void error_text(const dgxt_parse_t *p, const val_t *v, char *text, size_t
     case V_DOMAIN:
         join(text, cap, "domain error: argument not in valid range", NULL);
         break;
+    case V_NOMEM:
+        /* the text stays empty, as without memory for the values */
+        break;
     case V_CALL:
         join(text, cap, "math function \"", dgxt_fns[v->op].name,
              "\" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:", NULL);
@@ -393,7 +407,7 @@ bool dgxt_fold(dgxt_mem_t *m, const dgxt_parse_t *p, uint32_t first, uint32_t ro
             };
             break;
         case DGXT_EXPR_WORD:
-            at[i] = fold_word(p, i, names, arg);
+            at[i] = fold_word(m, p, i, names, arg);
             break;
         case DGXT_EXPR_UNARY:
             at[i] = fold_unary(p, at, e);
