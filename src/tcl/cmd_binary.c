@@ -403,7 +403,8 @@ static int32_t b_format(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
     for (const char *p = fmt.bytes; !c && next_field(&p, end, &f);) {
         uint64_t count = (uint64_t)f.count;
         if (f.count == 0 && f.cmd != '@') {
-            if (f.cmd != 'x') arg++;
+            /* x and X take no argument in the first walk either */
+            if (f.cmd != 'x' && f.cmd != 'X') arg++;
             continue;
         }
         switch (f.cmd) {
@@ -551,7 +552,11 @@ static int32_t b_scan(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *
     field_t      f;
     int32_t      c;
     if (n < 2) return dgxt_wrong_args(x, out, "binary scan value formatString ?varName ...?");
-    if ((c = dgxt_get_bytes(x, w[0], &data, &made, out)) || (c = text_of(x, w[1], &fmt, out))) return c;
+    if ((c = dgxt_get_bytes(x, w[0], &data, &made, out))) return c;
+    if ((c = text_of(x, w[1], &fmt, out))) {
+        dgxt_drop(m, made);
+        return c;
+    }
     const char   *end  = fmt.bytes + fmt.len;
     dgxt_value_t *vars = w + 2, v = dgxt_value_empty();
     uint32_t      nvars = n - 2, arg = 0;

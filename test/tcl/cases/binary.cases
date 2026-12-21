@@ -944,3 +944,17 @@ bytes pad ab
 ### binary-291 [dgx]: an option of bytes given
 binary encode hex [bytes pad ab -fill [binary format H* ff00]]
 >>> 6162ff00
+### binary-292 [dgx]: X0 takes no argument, as in the first walk (tclsh 8.6 reads past its arguments here)
+binary encode hex [binary format {c X0 c} 66 65]
+>>> 4241
+### binary-293 [dgx]: X0 first, the next field takes the first argument
+binary encode hex [binary format {X0 c1} 65]
+>>> 41
+### binary-294 [dgx]: X0 does not read the cell past the arguments, where a value just freed may lie
+lsearch -exact -all -inline [list a b c a] [string repeat a 1]
+binary encode hex [binary format {X0 c1} 65]
+>>> 41
+### binary-295: the bytes of a value made for binary scan are given back when its format, a list, gets no text
+binary scan [string cat a é] [list c a1] v w
+list $v $w
+>>> 97 é
