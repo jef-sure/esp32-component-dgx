@@ -417,6 +417,8 @@ typedef struct
     uint32_t   file; /* NONE for one of the descriptions */
     uint32_t   pos;  /* where the command const begins */
     dgxt_num_t num;
+    /* of the descriptions, a name of two values, a constant and members of enums or members of two: no value for $name */
+    bool ambiguous;
 } cconst_t;
 
 /* an enum a file gives by its line enum at the top level: of the descriptions' enum e, its members fmembers[first] on */
@@ -1116,7 +1118,8 @@ static size_t word_text(const dgxt_comp_t *c, const dgxt_word_t *wd, char *out, 
         size_t             k;
         if (p->kind == DGXT_PART_VAR) {
             const cconst_t *cc = const_named(c, c->p.src + p->start, p->len);
-            if (!cc) return DGXT_PARSE_SUBST;
+            /* a name of two values is read as a variable, whose compiling tells the error */
+            if (!cc || cc->ambiguous) return DGXT_PARSE_SUBST;
             const str_t *t = &AT(c->strs, str_t, cc->text);
             for (k = 0; k < t->len; k++, n++)
                 if (n < cap) out[n] = t->bytes[k];
@@ -1936,6 +1939,31 @@ static bool member_var(dgxt_comp_t *c, const char *name, size_t len, uint32_t po
     return intern(c, name, len, &s) && str_const(c, s, &v->name);
 }
 
+/*
+ * $name of a name of two values among the descriptions: what it is, a
+ * constant or a member of an enum with each value, as the descriptions
+ * give them
+ */
+static bool ambiguous_name(dgxt_comp_t *c, uint32_t pos, const char *name)
+{
+    const dgxt_tcmd_t *t = c->opts.cmds;
+    char               what[DGXT_COMPILE_ERROR_MAX];
+    size_t             n = 0;
+    for (uint32_t i = 0; i < t->nconsts; i++) {
+        const dgxt_tcmd_const_t *k = &t->consts[i];
+        const char              *e = NULL;
+        if (k->named || strcmp(k->name, name)) continue;
+        for (uint32_t j = 0; k->member && j < t->nenums && !e; j++)
+            if (t->enums[j].given && i >= t->enums[j].first && i - t->enums[j].first < t->enums[j].count) e = t->enums[j].name;
+        const char *piece[] = {n ? " and " : "", e ? "a member of " : "a constant", e ? e : "", " (", k->text, ")"};
+        for (size_t p = 0; p < sizeof piece / sizeof piece[0]; p++)
+            for (const char *q = piece[p]; *q && n + 1 < sizeof what; q++)
+                what[n++] = *q;
+    }
+    what[n] = 0;
+    return dgxt_comp_fail(c, pos, "\"", name, "\" is ", what, ": write the number, or the name as a word of its kind", NULL);
+}
+
 /* an operation on a constant: its value read, as a literal, and nothing else */
 static bool const_op(dgxt_comp_t *c, const dgxt_cvar_t *v, dgxt_var_op_t op)
 {
@@ -1944,8 +1972,10 @@ static bool const_op(dgxt_comp_t *c, const dgxt_cvar_t *v, dgxt_var_op_t op)
     switch (op) {
     case DGXT_VAR_LOAD:
     case DGXT_VAR_LOAD_LIST:
+        if (k->ambiguous) return ambiguous_name(c, v->pos, n->bytes);
         return dgxt_comp_push_text(c, t->bytes, t->len);
     case DGXT_VAR_EXISTS:
+        if (k->ambiguous) return ambiguous_name(c, v->pos, n->bytes);
         return dgxt_comp_emit8(c, DGXT_I_PUSH_INT, 1);
     default:
         return fail_quoting(c, v->pos, op == DGXT_VAR_UNSET ? "can't unset \"" : "can't set \"", n->bytes, n->len, "\": variable is a constant");
@@ -2031,7 +2061,7 @@ static bool names_core(const char *text, size_t len, const char *kw)
 static bool fold_name(void *arg, const char *name, size_t len, dgxt_num_t *num)
 {
     const cconst_t *k = const_named(arg, name, len);
-    if (!k || k->num.kind == DGXT_NUM_NONE) return false;
+    if (!k || k->ambiguous || k->num.kind == DGXT_NUM_NONE) return false;
     *num = k->num;
     return true;
 }
@@ -2045,7 +2075,7 @@ static bool add_const(dgxt_comp_t *c, uint32_t name, uint32_t text, uint32_t fil
     /* the number the executor reads of its text, 0x10 too, for the values folded after it */
     dgxt_num_kind_t k = dgxt_num_parse(t->bytes, t->len, &num);
     if (k != DGXT_NUM_INT && k != DGXT_NUM_FLOAT) num.kind = DGXT_NUM_NONE;
-    if (!PUSH(c, c->cconsts, cconst_t, ((cconst_t){name, text, AT(c->strs, str_t, name).cnst, file, pos, num}))) return false;
+    if (!PUSH(c, c->cconsts, cconst_t, ((cconst_t){name, text, AT(c->strs, str_t, name).cnst, file, pos, num, false}))) return false;
     AT(c->strs, str_t, name).cnst = c->cconsts.len - 1;
     return true;
 }
@@ -2368,9 +2398,16 @@ static bool desc_consts(dgxt_comp_t *c)
     for (uint32_t i = 0; t && i < t->nconsts; i++) {
         uint32_t name, text;
         if (t->consts[i].named) continue;
-        if (!intern(c, t->consts[i].name, strlen(t->consts[i].name), &name) || !intern(c, t->consts[i].text, strlen(t->consts[i].text), &text) ||
-            !add_const(c, name, text, NONE, 0))
+        if (!intern(c, t->consts[i].name, strlen(t->consts[i].name), &name) || !intern(c, t->consts[i].text, strlen(t->consts[i].text), &text))
             return false;
+        /* a constant and members of enums, or members of two, of one name: one constant of one value, else a name of none */
+        uint32_t had = AT(c->strs, str_t, name).cnst;
+        if (had != NONE) {
+            cconst_t *k = &AT(c->cconsts, cconst_t, had);
+            if (k->text != text && !dgxt_tcmd_same_value(&k->num, &t->consts[i].num)) k->ambiguous = true;
+            continue;
+        }
+        if (!add_const(c, name, text, NONE, 0)) return false;
     }
     return true;
 }
@@ -2742,7 +2779,7 @@ static const str_t *const_word(const dgxt_comp_t *c, const dgxt_expr_t *e)
     const dgxt_word_t *w = word_at(c, e->word);
     if (w->expand || w->nparts != 1 || part_at(c, w->part)->kind != DGXT_PART_VAR) return NULL;
     const cconst_t *k = const_named(c, c->p.src + part_at(c, w->part)->start, part_at(c, w->part)->len);
-    return k ? &AT(c->strs, str_t, k->text) : NULL;
+    return k && !k->ambiguous ? &AT(c->strs, str_t, k->text) : NULL;
 }
 
 /* an integer literal written as the text of its value, or a constant whose text is one */
@@ -3850,7 +3887,7 @@ static bool compile_path(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const char *path, siz
 }
 
 /* a callback whose command is the path of an instance: its subcommand and its words checked as when it runs */
-static bool path_callback(dgxt_comp_t *c, const char *path, size_t len, uint32_t list, uint32_t pos)
+static bool path_callback(dgxt_comp_t *c, const char *path, size_t len, uint32_t list, uint32_t pos, const char **text, size_t *tlen)
 {
     size_t slen;
     if (dgxt_path_form(path, len) != DGXT_PATH) return fail_quoting(c, pos, "invalid command name \"", path, len, "\"");
@@ -3861,7 +3898,7 @@ static bool path_callback(dgxt_comp_t *c, const char *path, size_t len, uint32_t
     const dgx_tcl_command_t *d   = class_sub(c, cls, sub, slen, pos);
     if (!d) return false;
     by_instance(c, cls, d->sub, strlen(d->sub), pos);
-    return dgxt_comp_callback_words(c, d, list, 2, pos);
+    return dgxt_comp_callback_words(c, d, list, 2, pos, text, tlen);
 }
 
 /*
@@ -4265,7 +4302,8 @@ static uint32_t      class_of_text(const dgxt_comp_t *c, const char *name, size_
 static bool          compile_new(dgxt_comp_t *c, dgxt_ccmd_t *cmd, uint32_t k, const dgx_tcl_class_t *cls, const char *written, size_t wlen);
 static const decl_t *object_decl(const dgxt_comp_t *c, const char *name, size_t len);
 static bool          compile_object(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const decl_t *d, const char *name, size_t len);
-static bool          object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, size_t len, uint32_t list, uint32_t pos);
+static bool          object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, size_t len, uint32_t list, uint32_t pos,
+                                     const char **text, size_t *tlen);
 static uint32_t      class_special(const dgxt_comp_t *c, uint32_t k, uint8_t kind);
 static bool          compile_next(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 static bool          compile_self(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
@@ -5060,20 +5098,40 @@ void dgxt_comp_all_names(dgxt_comp_t *c)
  * the event comes; a procedure or a command the program knows is looked at
  * when all the files are compiled.
  */
-bool dgxt_comp_callback(dgxt_comp_t *c, const char *text, size_t len, uint32_t pos)
+bool dgxt_comp_list_join(dgxt_comp_t *c, const char *const *items, const size_t *lens, uint32_t n, const char **text, size_t *len)
+{
+    size_t size = 0;
+    for (uint32_t i = 0; i < n; i++)
+        size += dgxt_quote_write(items[i], lens[i], dgxt_quote_scan(items[i], lens[i], !i), !i, NULL) + (i != 0);
+    char *buf = dgxt_alloc(c->m, size + 1), *at = buf;
+    if (!buf) return oom(c);
+    for (uint32_t i = 0; i < n; i++) {
+        if (i) *at++ = ' ';
+        at += dgxt_quote_write(items[i], lens[i], dgxt_quote_scan(items[i], lens[i], !i), !i, at);
+    }
+    uint32_t s;
+    bool     ok = intern(c, buf, size, &s);
+    dgxt_free(c->m, buf, size + 1);
+    if (!ok) return false;
+    *text = AT(c->strs, str_t, s).bytes;
+    *len  = size;
+    return true;
+}
+
+bool dgxt_comp_callback(dgxt_comp_t *c, const char **text, size_t *len, uint32_t pos)
 {
     uint32_t list, s;
     size_t   nlen;
-    if (!dgxt_comp_split(c, text, len, pos, &list)) return false;
+    if (!dgxt_comp_split(c, *text, *len, pos, &list)) return false;
     uint32_t count = dgxt_comp_split_count(c, list);
     if (!count) return true;
     const char *name = dgxt_comp_split_item(c, list, 0, &nlen);
     if (nlen >= 2 && name[0] == ':' && name[1] == ':')
         while (nlen && *name == ':')
             name++, nlen--;
-    if (nlen && name[0] == '.') return path_callback(c, name, nlen, list, pos);
+    if (nlen && name[0] == '.') return path_callback(c, name, nlen, list, pos, text, len);
     const decl_t *od = object_decl(c, name, nlen);
-    if (od) return object_callback(c, od, name, nlen, list, pos);
+    if (od) return object_callback(c, od, name, nlen, list, pos, text, len);
     /* the words the command gets: those of the list after the name, and the value added */
     uint32_t n    = count;
     int      core = dgxt_core_find(name, nlen);
@@ -5100,7 +5158,7 @@ bool dgxt_comp_callback(dgxt_comp_t *c, const char *text, size_t len, uint32_t p
             first = 2;
         } else return fail_quoting(c, pos, "wrong # args: should be \"", name, nlen, " subcommand ?arg ...?\"");
         if (d) dgxt_comp_by_name(c, d->name, strlen(d->name), d->sub, d->sub ? strlen(d->sub) : 0, pos);
-        return dgxt_comp_callback_words(c, d, list, first, pos);
+        return dgxt_comp_callback_words(c, d, list, first, pos, text, len);
     }
     /* a procedure, perhaps of a file compiled later, or a command the program knows: looked at when all are compiled */
     return intern(c, name, nlen, &s) && PUSH(c, c->calls, call_t, ((call_t){s, c->file, line_of(c, pos), n}));
@@ -5725,7 +5783,8 @@ static bool compile_object(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const decl_t *d, co
 }
 
 /* a callback whose command is an object the files make: its method checked, and its words of a class in C */
-static bool object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, size_t len, uint32_t list, uint32_t pos)
+static bool object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, size_t len, uint32_t list, uint32_t pos, const char **text,
+                            size_t *tlen)
 {
     size_t   slen;
     uint32_t s;
@@ -5738,7 +5797,7 @@ static bool object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, s
         const dgx_tcl_command_t *m = c_method(c, d->k, s);
         if (!m) return true;
         by_instance(c, family_c(c, d->k), m->sub, strlen(m->sub), pos);
-        return dgxt_comp_callback_words(c, m, list, 2, pos);
+        return dgxt_comp_callback_words(c, m, list, 2, pos, text, tlen);
     }
     const dgx_tcl_command_t *m = dgxt_cdesc_class_method(d->cls, sub, slen);
     if (!m) {
@@ -5746,7 +5805,7 @@ static bool object_callback(dgxt_comp_t *c, const decl_t *d, const char *name, s
         return false;
     }
     by_instance(c, d->cls, m->sub, strlen(m->sub), pos);
-    return dgxt_comp_callback_words(c, m, list, 2, pos);
+    return dgxt_comp_callback_words(c, m, list, 2, pos, text, tlen);
 }
 
 /* whether a name is that of a command the module has or knows, which an object cannot take: a procedure, a struct, a class */

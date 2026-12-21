@@ -5,3 +5,8 @@ const HZ [expr {1000.0 / $TICK_MS}]
 const LABEL "a b"
 const PINS {1 2 3}
 enum level {LOW 0} {HIGH 1} {OFF -1}
+# members of other enums and constants with the names of members: one value, a constant; two, none
+enum pitch {LOW 0} {MID 5} {SHARP 2}
+enum voice {SHARP 7} {SOFT 1}
+const MID 5
+const SOFT 3

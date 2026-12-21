@@ -1236,16 +1236,26 @@ static bool line_bind(reader_t *r, const dgxt_word_t *words, const char *const *
 static dgxt_parse_status_t parse_in(reader_t *r, uint32_t pos, uint32_t end, uint32_t depth, dgxt_cmd_t *cmd);
 static dgxt_parse_status_t parse_expr_in(reader_t *r, uint32_t pos, uint32_t end, uint32_t *root);
 
-/* the number of a constant read before, for dgxt_fold() */
+bool dgxt_tcmd_same_value(const dgxt_num_t *a, const dgxt_num_t *b)
+{
+    if (a->kind != b->kind) return false;
+    if (a->kind == DGXT_NUM_INT) return a->i == b->i;
+    return a->kind == DGXT_NUM_FLOAT && a->f == b->f;
+}
+
+/* the number of a constant read before, for dgxt_fold(): none for a name of two values, a constant and members */
 static bool const_num(void *arg, const char *name, size_t len, dgxt_num_t *num)
 {
-    const dgxt_tcmd_t *set = arg;
-    for (uint32_t i = 0; i < set->nconsts; i++)
-        if (!set->consts[i].named && same(set->consts[i].name, name, len)) {
-            *num = set->consts[i].num;
-            return num->kind != DGXT_NUM_NONE;
-        }
-    return false;
+    const dgxt_tcmd_t *set   = arg;
+    bool               found = false;
+    for (uint32_t i = 0; i < set->nconsts; i++) {
+        const dgxt_tcmd_const_t *k = &set->consts[i];
+        if (k->named || !same(k->name, name, len)) continue;
+        if (k->num.kind == DGXT_NUM_NONE || (found && !dgxt_tcmd_same_value(num, &k->num))) return false;
+        *num  = k->num;
+        found = true;
+    }
+    return found;
 }
 
 /*
@@ -1253,17 +1263,18 @@ static bool const_num(void *arg, const char *name, size_t len, dgxt_num_t *num)
  * declared before; with named, a member of an enum the line declares, a
  * name for its words only. Its name is a name in C, which -H may give it.
  */
-static bool add_const(reader_t *r, const char *name, const char *text, bool named)
+static bool add_const(reader_t *r, const char *name, const char *text, bool named, bool member)
 {
     dgxt_tcmd_t *set = r->set;
     if (!identifier(name)) return fail(r, "the constant \"", name, "\" is no name in C", NULL);
-    for (uint32_t i = 0; !named && i < set->nconsts; i++)
-        if (!set->consts[i].named && !strcmp(set->consts[i].name, name)) return fail(r, "the constant \"", name, "\" is described twice", NULL);
+    /* a line const once; a member may have the name of one, the enum checks its own members */
+    for (uint32_t i = 0; !member && i < set->nconsts; i++)
+        if (!set->consts[i].member && !strcmp(set->consts[i].name, name)) return fail(r, "the constant \"", name, "\" is described twice", NULL);
     for (uint32_t i = 0; !named && i < set->nfields; i++)
         if (!strcmp(set->fields[i], name)) return fail(r, "the constant \"", name, "\" has the name of a field of the owner", NULL);
     if (!room(set->m, (void **)&set->consts, set->nconsts, &set->consts_cap, sizeof *set->consts)) return nomem(r);
     dgxt_tcmd_const_t *k = &set->consts[set->nconsts++];
-    *k                   = (dgxt_tcmd_const_t){.name = name, .text = text, .named = named, .file = r->file, .line = r->line};
+    *k = (dgxt_tcmd_const_t){.name = name, .text = text, .named = named, .member = member, .file = r->file, .line = r->line};
     switch (dgxt_num_parse(text, strlen(text), &k->num)) {
     case DGXT_NUM_INT:
     case DGXT_NUM_FLOAT:
@@ -1320,11 +1331,10 @@ static bool line_enum(reader_t *r, const dgxt_word_t *words, const char *const *
         if (nm != 2) return fail(r, "a member of enum \"", name, "\" is a name and its number: {", texts[i], " 0}", NULL);
         if (dgxt_num_parse(m[1], strlen(m[1]), &num) != DGXT_NUM_INT)
             return fail(r, "the number \"", m[1], "\" of member \"", m[0], "\" of enum \"", name, "\" is no integer of 32 bits", NULL);
-        for (uint32_t j = named ? first : 0; j < set->nconsts; j++)
-            if ((named || !set->consts[j].named) && !strcmp(set->consts[j].name, m[0]))
-                return fail(r, "member \"", m[0], "\" of enum \"", name,
-                            named ? "\" is described twice" : "\": a constant or a member of this name is described before", NULL);
-        if (!add_const(r, m[0], m[1], named)) return false;
+        /* a name of its own among the members; a constant or a member of another enum may have it */
+        for (uint32_t j = first; j < set->nconsts; j++)
+            if (!strcmp(set->consts[j].name, m[0])) return fail(r, "member \"", m[0], "\" of enum \"", name, "\" is described twice", NULL);
+        if (!add_const(r, m[0], m[1], named, true)) return false;
     }
     e->first = first;
     e->count = set->nconsts - first;
@@ -1341,7 +1351,7 @@ static bool line_const(reader_t *r, const dgxt_word_t *words, const char *const 
 {
     static const char form[] = "\": the value of a constant is written as it is, or as [expr {...}] of numbers and constants";
     if (n != 3) return fail(r, "wrong # args: should be \"const name value\"", NULL);
-    if (texts[2]) return add_const(r, texts[1], texts[2], false);
+    if (texts[2]) return add_const(r, texts[1], texts[2], false, false);
     /* [expr {...}]: one command, expr and a word whose value is its text as written */
     const dgxt_word_t *w = &words[2];
     const dgxt_part_t *p = &r->p.parts[w->part];
@@ -1385,7 +1395,7 @@ static bool line_const(reader_t *r, const dgxt_word_t *words, const char *const 
         return why[0] ? fail(r, "const \"", texts[1], "\": ", why, NULL) : nomem(r);
     size_t len  = num.kind == DGXT_NUM_INT ? dgxt_num_int_text(num.i, buf) : dgxt_num_float_text(num.f, buf);
     char  *text = keep_text(r->set, buf, len);
-    return text ? add_const(r, texts[1], text, false) : nomem(r);
+    return text ? add_const(r, texts[1], text, false, false) : nomem(r);
 }
 
 /* whether a set of names of the declarations is given by a word of the kind new described before */

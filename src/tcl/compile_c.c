@@ -382,7 +382,8 @@ static bool check_literal(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *t
     case DGX_TCL_LIST:
         return dgxt_comp_split(c, text, len, pos, &list);
     case DGX_TCL_CALLBACK:
-        return dgxt_comp_callback(c, text, len, pos);
+        /* checked as the call was laid out, which wrote the names of members in it as numbers (compile_call) */
+        return true;
     case DGX_TCL_REF:
         return literal_ref(c, w, text, len, pos);
     case DGX_TCL_NEW:
@@ -731,12 +732,14 @@ static bool compile_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_c
     uint32_t       pos   = dgxt_comp_pos(c, cmd, 0), nargs;
     const cword_t *words = l->words;
     if (!lay_out(c, l, pos, true)) return false;
-    /* the name of a member of an enum of numbers written for a word of its kind: its number */
+    /* the name of a member of an enum of numbers written for a word of its kind: its number; in a callback as well */
     for (uint32_t i = 0; i < l->nitems; i++) {
         const item_t *item = &l->items[i];
-        if (item->slot >= 0 && !item->flag && words[item->word].text &&
-            !dgxt_comp_enum_word(c, &d->words[item->slot], &l->words[item->word].text, &l->words[item->word].len,
-                                 dgxt_comp_pos(c, cmd, first + item->word)))
+        cword_t      *cw   = &l->words[item->word];
+        uint32_t      at   = dgxt_comp_pos(c, cmd, first + item->word);
+        if (item->slot < 0 || item->flag || !cw->text) continue;
+        if (d->words[item->slot].kind == DGX_TCL_CALLBACK ? !dgxt_comp_callback(c, &cw->text, &cw->len, at)
+                                                          : !dgxt_comp_enum_word(c, &d->words[item->slot], &cw->text, &cw->len, at))
             return false;
     }
     /* the literal words of known places checked, wherever they lie */
@@ -884,7 +887,8 @@ bool dgxt_compile_cself(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_co
     return ccall(c, cmd, d, first, l);
 }
 
-bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32_t list, uint32_t first, uint32_t pos)
+bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32_t list, uint32_t first, uint32_t pos, const char **text,
+                              size_t *len)
 {
     uint32_t      count = dgxt_comp_split_count(c, list), n = count - first + 1;
     size_t        size;
@@ -904,7 +908,15 @@ bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32
     }
     /* the value of the event, added when it runs; a path called by its name has its options told when it runs, as they are written */
     words[n - 1] = (cword_t){NULL, 0, false};
-    bool ok      = lay_out(c, &l, pos, l.path != NULL);
+    bool ok      = lay_out(c, &l, pos, l.path != NULL), numbers = false;
+    /* the names of members of enums of numbers: their numbers, which the callback then holds in place of them */
+    for (uint32_t i = 0; ok && i < l.nitems; i++) {
+        const item_t *item = &l.items[i];
+        const char   *was  = words[item->word].text;
+        if (item->slot < 0 || item->flag || !was || d->words[item->slot].kind == DGX_TCL_CALLBACK) continue;
+        ok      = dgxt_comp_enum_word(c, &d->words[item->slot], &words[item->word].text, &words[item->word].len, pos);
+        numbers = numbers || words[item->word].text != was;
+    }
     for (uint32_t i = 0; ok && i < l.nitems; i++) {
         const item_t *item = &l.items[i];
         if (item->slot < 0 || item->flag) continue;
@@ -918,6 +930,20 @@ bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32
                                 ": it is compiled where the command is written", NULL);
         /* a callback of a callback is checked when it is given */
         else if (words[item->word].text && w->kind != DGX_TCL_CALLBACK) ok = check_literal(c, w, words[item->word].text, words[item->word].len, pos);
+    }
+    if (ok && numbers) {
+        /* the list again: its first elements as they are, then the words, the value of the event not among them */
+        size_t       asize = (size_t)count * (sizeof(const char *) + sizeof(size_t));
+        const char **items = dgxt_alloc(dgxt_comp_mem(c), asize);
+        if (!items) ok = dgxt_comp_fail(c, pos, "out of memory", NULL);
+        else {
+            size_t *lens = (size_t *)(void *)(items + count);
+            for (uint32_t i = 0; i < count; i++)
+                if (i < first) items[i] = dgxt_comp_split_item(c, list, i, &lens[i]);
+                else items[i] = words[i - first].text, lens[i] = words[i - first].len;
+            ok = dgxt_comp_list_join(c, items, lens, count, text, len);
+            dgxt_free(dgxt_comp_mem(c), items, asize);
+        }
     }
     dgxt_free(dgxt_comp_mem(c), p, size);
     return ok;

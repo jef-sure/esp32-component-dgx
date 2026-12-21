@@ -77,9 +77,17 @@ enum color {RED 1} {GREEN 2} {BLUE 4}
 # the number of a color with an integer added, and a level times 100 with a mood added
 command shade {c color} {by int 0}
 command lamp {l level} {-mood mood 0}
+# two enums whose members consts.tcmd gives, some of one name: each word its own, $name only one of a single value
+enum pitch
+enum voice
+command pitch {p pitch}
+command voice {v voice}
 # the words left over as integers: the numbers of colors as they come, and integers summed and scaled
 command hues {cs args color}
 command sumints {scale int} {xs args int}
+# a color and the colors after it kept, for a callback to give and a script to read later
+command huekeep {c color} {xs args color}
+command huekept
 
 # a structure of the program with a field of each kind, the global variable dev of the scripts, which cmds_set.c links
 include cmds_set.h

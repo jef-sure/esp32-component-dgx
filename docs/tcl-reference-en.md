@@ -4459,13 +4459,23 @@ the description files before it:
   named after the enum, `TCL_LEVEL1_IMAGE_KID_415`. The members a set
   gives itself and those a file gives are names for the words of the enum
   only, not variables.
+- Members of two enums may have one name, and so may a member and a line
+  `const`: a picture and a mask of a hero, `enum image {HERO 4}` and
+  `enum mask {HERO 9}`. A word of an enum looks only among its own
+  members, so `frame HERO 80` takes the picture. `$HERO` is a constant
+  only while the name has one value; with two it stops the build where it
+  is read:
+  `"HERO" is a member of image (4) and a member of mask (9): write the number, or the name as a word of its kind`.
+  The macros of the header differ by the name of the enum,
+  `TCL_LEVEL1_IMAGE_HERO` and `TCL_LEVEL1_MASK_HERO`.
 - `dgx_tclc -p` writes the members each file gives, a line each, see
   [C API: Tools on the computer](tcl-c-api-en.md#tools-on-the-computer).
-- A callback gets its words when it runs, and there an enum has no names:
-  a member's name written in a callback is the build error
-  `expected integer but got "KID_415"`. Text compiled on the chip knows no
-  names of members either, and there it is the same error, when the call
-  runs.
+- A member's name written in a callback becomes its number at build
+  time, as in a call: the callback `{frame KID_415}`, whose `ms` is the
+  value of the event, is kept as `frame 415`.
+  Text compiled on the chip knows no names of members: there a name in a
+  call or in a callback is the error `expected integer but got "KID_415"`
+  when the call runs.
 
 The errors of `enum` itself, all at build time:
 

@@ -59,6 +59,36 @@ sumints 1 {*}[lrepeat 300 2]
 ### args-int-overflow [dgx]: an integer of more than 32 bits
 sumints 1 1 3000000000
 !!c integer overflow
+### enum-callback [dgx]: the names of members in a callback are their numbers too, the value of the event added
+pins on 1 rising {huekeep BLUE GREEN}
+pins set 1 1
+after 1
+huekept
+>>> 4 2 1
+### enum-callback-unknown [dgx]: and a name of no member in a callback is an error of compiling
+pins on 1 rising {huekeep PINK}
+!!c 1: bad color "PINK": must be RED, GREEN, or BLUE
+### enum-callback-option [dgx]: a callback given as an option
+button hi -on {huekeep RED 7}
+>>> hi
+### enum-same-names [dgx]: members of two enums may have one name, each a word of its own kind
+list [pitch SHARP] [voice SHARP] [pitch LOW] [lamp LOW]
+>>> 2 7 0 0
+### enum-same-names-one-value [dgx]: a name of one value, a constant and a member or members of two enums, is a constant
+list $MID $LOW [expr {$MID + 1}]
+>>> 5 0 6
+### enum-same-names-two-values [dgx]: a name of two values is no constant: $name is an error of compiling
+set x $SHARP
+!!c "SHARP" is a member of pitch (2) and a member of voice (7): write the number, or the name as a word of its kind
+### enum-same-names-const [dgx]: and so is that of a constant and a member of another value
+expr {$SOFT + 1}
+!!c "SOFT" is a member of voice (1) and a constant (3): write the number, or the name as a word of its kind
+### enum-same-names-in-text [dgx]: in a word of other text as well
+puts "a $SHARP b"
+!!c "SHARP" is a member of pitch (2) and a member of voice (7): write the number, or the name as a word of its kind
+### enum-same-names-set [dgx]: a name of two values is still no variable to set
+set SHARP 1
+!!c can't set "SHARP": variable is a constant
 ### enum-file [dgx]: the members of an enum each file gives, numbered on from 0, or from a number given
 enum mood calm happy {angry 7} furious
 list [lamp LOW -mood calm] [lamp LOW -mood happy] [lamp HIGH -mood angry] [lamp HIGH -mood furious]
@@ -125,6 +155,3 @@ proc p {} { enum mood a }
 set m a
 enum mood $m
 !!c enum: its name and its members are written as they are, with no substitution
-### enum-callback [dgx]: a callback gives its words when it runs, where an enum has no names
-pins on 1 rising {shade RED}
-!!c expected integer but got "RED"

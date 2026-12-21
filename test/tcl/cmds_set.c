@@ -402,6 +402,36 @@ dgx_tcl_status_t tcmd_sumints(dgx_tcl_call_t *call, int32_t scale, dgx_tcl_ints_
     return dgx_tcl_return_int(call, (int32_t)(sum * scale));
 }
 
+static int32_t kept_ints[8];
+static uint32_t kept_count;
+
+dgx_tcl_status_t tcmd_huekeep(dgx_tcl_call_t *call, int32_t c, dgx_tcl_ints_t xs)
+{
+    kept_count    = 0;
+    kept_ints[kept_count++] = c;
+    for (uint32_t i = 0; i < xs.count && kept_count < 8; i++)
+        kept_ints[kept_count++] = xs.items[i];
+    return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t tcmd_huekept(dgx_tcl_call_t *call)
+{
+    dgx_tcl_status_t st = DGX_TCL_OK;
+    for (uint32_t i = 0; !st && i < kept_count; i++)
+        st = dgx_tcl_append_int(call, kept_ints[i]);
+    return st;
+}
+
+dgx_tcl_status_t tcmd_pitch(dgx_tcl_call_t *call, int32_t p)
+{
+    return dgx_tcl_return_int(call, p);
+}
+
+dgx_tcl_status_t tcmd_voice(dgx_tcl_call_t *call, int32_t v)
+{
+    return dgx_tcl_return_int(call, v);
+}
+
 dgx_tcl_status_t tcmd_lone(dgx_tcl_call_t *call, tcmd_w_t w)
 {
     return dgx_tcl_return_int(call, w);

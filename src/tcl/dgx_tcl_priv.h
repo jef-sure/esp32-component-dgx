@@ -2090,9 +2090,13 @@ typedef struct
 {
     const char *name, *text;
     dgxt_num_t  num;   /* DGXT_NUM_NONE for a text that is no number */
-    bool        named; /* a member of an enum a set gives itself: a name for the words of the enum only, no constant */
+    bool        named;  /* a member of an enum a set gives itself: a name for the words of the enum only, no constant */
+    bool        member; /* a member of an enum, which may have the name of a constant or of a member of another enum */
     uint32_t    file, line;
 } dgxt_tcmd_const_t;
+
+/* whether two numbers of constants are one value: an integer and an integer, or a float and a float, equal */
+bool dgxt_tcmd_same_value(const dgxt_num_t *a, const dgxt_num_t *b);
 
 /*
  * An enum of numbers described, a kind of words of commands that C reads
@@ -2402,9 +2406,13 @@ bool dgxt_comp_c_named(const dgxt_comp_t *c, const char *name, size_t len, bool 
 /*
  * Checks a callback written as it is, at place pos: a list whose first
  * element names a command that takes one more word; procedures, which may
- * be defined later in the files, are checked when all are compiled.
+ * be defined later in the files, are checked when all are compiled. The
+ * names of members of enums of numbers among the words of a command in C
+ * become their numbers: *text and *len are then a text of the compiler.
  */
-bool dgxt_comp_callback(dgxt_comp_t *c, const char *text, size_t len, uint32_t pos);
+bool dgxt_comp_callback(dgxt_comp_t *c, const char **text, size_t *len, uint32_t pos);
+/* the text of a list of n elements, kept by the compiler, in *text and *len */
+bool dgxt_comp_list_join(dgxt_comp_t *c, const char *const *items, const size_t *lens, uint32_t n, const char **text, size_t *len);
 /* tells opts.by_name, when there is one, of a command looked for by its name when the module runs, at place pos */
 void dgxt_comp_by_name(dgxt_comp_t *c, const char *name, size_t len, const char *sub, size_t slen, uint32_t pos);
 
@@ -2421,8 +2429,13 @@ dgxt_mem_t *dgxt_comp_mem(const dgxt_comp_t *c);
 uint32_t    dgxt_comp_here_pos(const dgxt_comp_t *c);
 /* the subcommand a text names, the whole name or any unambiguous prefix; NULL with the error of Tcl at place pos */
 const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t len, const char *sub, size_t slen, uint32_t pos);
-/* checks the words of a callback, elements first .. of list, which the command d is to take with one more */
-bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32_t list, uint32_t first, uint32_t pos);
+/*
+ * Checks the words of a callback, elements first .. of list, which the
+ * command d is to take with one more; when names of members of enums of
+ * numbers among them become numbers, *text and *len are the list with them.
+ */
+bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32_t list, uint32_t first, uint32_t pos, const char **text,
+                              size_t *len);
 /* pushes a text as a string constant, as it is, a number too */
 bool dgxt_comp_push_string(dgxt_comp_t *c, const char *text, size_t len);
 /* emits INVOKE_C or INVOKE_C_X of the command d */

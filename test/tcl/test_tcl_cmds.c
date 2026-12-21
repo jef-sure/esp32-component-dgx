@@ -214,8 +214,11 @@ static void test_descriptions(void)
     CHECK(reads_as("enum e {A 1}\nenum e {B 2}\n", "2: the members of enum \"e\" are described twice"));
     CHECK(reads_as("enum e {A}\n", "1: a member of enum \"e\" is a name and its number: {A 0}"));
     CHECK(reads_as("enum e {A x}\n", "1: the number \"x\" of member \"A\" of enum \"e\" is no integer of 32 bits"));
-    CHECK(reads_as("enum e\nconst A 1\nenum e {A 1}\n", "3: member \"A\" of enum \"e\": a constant or a member of this name is described before"));
-    CHECK(reads_as("enum e\nenum f\nenum e {A 1}\nenum f {A 2}\n", "4: member \"A\" of enum \"f\": a constant or a member of this name is described before"));
+    /* a member may have the name of a constant or of a member of another enum: the compiler tells $A apart, or refuses it */
+    CHECK(reads_as("enum e\nconst A 1\nenum e {A 2}\n", ""));
+    CHECK(reads_as("enum e\nenum f\nenum e {A 1}\nenum f {A 2}\n", ""));
+    CHECK(reads_as("enum e\nenum e {A 1} {A 2}\n", "2: member \"A\" of enum \"e\" is described twice"));
+    CHECK(reads_as("enum e\nenum e {A 1}\nconst A 2\n", ""));
     /* the members of an enum a set gives itself are names for its words only: two sets may each have OFF */
     CHECK(reads_as("enum e {OFF 0} {ON 1}\nenum f {OFF 0} {HIGH 2}\nconst ON 5\n", ""));
     CHECK(reads_as("enum e {OFF 0} {OFF 1}\n", "1: member \"OFF\" of enum \"e\" is described twice"));
@@ -475,9 +478,9 @@ static void test_refused(void)
     dgx_tcl_deinit(&tcl);
 
     /* the same set, but with a different description of pins get */
-    static dgx_tcl_command_t other[64];
-    const uint32_t           count = tcmd_commands.count < 64 ? tcmd_commands.count : 64;
-    CHECK(tcmd_commands.count <= 64);
+    static dgx_tcl_command_t other[128];
+    const uint32_t           count = tcmd_commands.count < 128 ? tcmd_commands.count : 128;
+    CHECK(tcmd_commands.count <= 128);
     memcpy(other, tcmd_commands.commands, count * sizeof other[0]);
     uint32_t sig = 0;
     for (uint32_t i = 0; i < count; i++)
