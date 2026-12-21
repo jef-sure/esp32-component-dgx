@@ -24,6 +24,7 @@ static bool grow(dgxt_mem_t *m, void **data, uint32_t *cap, uint32_t need, size_
     uint32_t more = *cap ? *cap : 16;
     while (more < need)
         more *= 2;
+    if (more > SIZE_MAX / size) return false;
     void *p = dgxt_alloc(m, (size_t)more * size);
     if (!p) return false;
     if (*cap) {

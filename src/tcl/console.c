@@ -75,8 +75,9 @@ dgx_tcl_status_t dgx_tcl_console_line(dgx_tcl_console_t *con, const char *line, 
     if (dgxt_refused_running(tcl, "dgx_tcl_console_line()") || con->running) return DGX_TCL_ERROR;
     /* the line and its newline after the lines before it */
     if (con->len + len + 1 > con->cap) {
-        size_t cap  = (con->len + len + 1) * 2;
-        char  *text = dgxt_alloc(m, cap);
+        /* a length past half of the address space gets no room, as no memory has it */
+        size_t cap  = len < SIZE_MAX / 4 - con->len ? (con->len + len + 1) * 2 : 0;
+        char  *text = cap ? dgxt_alloc(m, cap) : NULL;
         if (!text) {
             drop_text(con);
             dgxt_tell_error(tcl, "out of memory", console_name, 0, "out of memory");

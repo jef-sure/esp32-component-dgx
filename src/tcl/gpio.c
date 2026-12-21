@@ -172,7 +172,7 @@ dgx_tcl_status_t dgx_tcl_gpio_mode(dgx_tcl_call_t *call, int32_t pin, dgx_tcl_gp
     if (gpio_config(&config) != ESP_OK) return dgx_tcl_errorf(call, "pin %d cannot be set up", (int)pin);
     /* gpio_config() turned the interrupt of the pin off: on again for the edges wanted */
     const uint32_t edges = edges_of(pins.want[pin]);
-    if (edges) interrupt_on((uint32_t)pin, edges);
+    if (edges && interrupt_on((uint32_t)pin, edges) != ESP_OK) return no_service(call, pin);
     return DGX_TCL_OK;
 }
 
@@ -225,7 +225,12 @@ dgx_tcl_status_t dgx_tcl_gpio_init(dgx_tcl_t *tcl)
     /* the pins are this interpreter's now: the interrupts of the one before are turned off */
     for (uint32_t pin = 0; pin < GPIO_NUM_MAX; pin++)
         if (edges_of(pins.want[pin])) pin_want(pin, 0);
-    memset(&pins, 0, sizeof pins);
+    /*
+     * the edges cleared before tcl changes, never to NULL: an interrupt of the one before, still running on the
+     * other core, finds no edges or an interpreter to post to
+     */
+    memset(pins.want, 0, sizeof pins.want);
+    memset(pins.waits, 0, sizeof pins.waits);
     pins.first = first;
     pins.tcl   = tcl;
     return DGX_TCL_OK;

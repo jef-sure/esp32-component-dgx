@@ -8728,8 +8728,10 @@ static NOINLINE int32_t insn_jump_cmp(dgxt_ctx_t *x, const uint8_t *pc, uint8_t 
     if (pc[0] >= DGXT_I_JUMP_CMP_LL) {
         /* integers of locals that upvar or global made links, read through the link as LOAD_L reads it */
         const dgxt_value_t *locals = x->cells + f_locals(frame_at(x, x->frame)), *pa = &locals[pc[1]], *pb = pa;
-        int32_t             ia, ib = I32(pc + 2);
+        int32_t             ia, ib = 0;
+        /* the second operand: a local, or the integer written in the instruction */
         if (pc[0] == DGXT_I_JUMP_CMP_LL) pb = &locals[pc[2]];
+        else ib = I32(pc + 2);
         if (pa->kind == DGXT_ALIAS) pa = pa->link;
         if (pb->kind == DGXT_ALIAS) pb = pb->link;
         if (quick_int(*pa, &ia) && (pc[0] == DGXT_I_JUMP_CMP_LK || quick_int(*pb, &ib))) {
@@ -10725,7 +10727,8 @@ static COLD void trace_later(dgx_tcl_t *tcl, fire_t *f)
     if (x->state != DGXT_CTX_READY) run_free(tcl, run);
     else if (!run_room(x, run, x->sp)) {
         run_free(tcl, run);
-        ctx_end(x, fail_deep(x, &e), e);
+        int32_t c = fail_deep(x, &e);
+        ctx_end(x, c, e);
     } else {
         tcl->trace_later = run;
         run_lay(x, run, dgxt_value_empty());
