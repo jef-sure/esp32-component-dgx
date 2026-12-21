@@ -6317,7 +6317,9 @@ gives the same result in `tclsh` 8.6.
    program. See [Time and events](#time-and-events).
 8. A character above U+FFFF is one character, as in Tcl 9; in Tcl 8.6 it
    is two. `\U0001F600` gives the character itself, where Tcl 8.6 gives
-   U+FFFD. `string bytelength` counts the bytes of UTF-8, where Tcl 8.6
+   U+FFFD, and so does a pair of surrogates written as two `\u`
+   sequences, `\uD83D\uDE00`, which stays two characters in Tcl 8.6.
+   `string bytelength` counts the bytes of UTF-8, where Tcl 8.6
    counts those of its own form, two for U+0000.
 9. The bit shifts `<<<` and `>>>`, whose operands are 32 bits without a
    sign. Tcl has no such operators. See
