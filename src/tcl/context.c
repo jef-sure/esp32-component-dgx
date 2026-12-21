@@ -27,10 +27,11 @@ static bool has_come(uint32_t due, uint32_t now)
     return (int32_t)(now - due) >= 0;
 }
 
-/* whether time a comes before time b, or with it */
-static bool not_after(uint32_t a, uint32_t b)
+/* whether time a comes before time b, or with it: both are measured from now, since a timer waits up to
+ * 2^31 - 1 ms and one already due lies behind now, so two times may be more than 2^31 apart */
+static bool not_after(uint32_t a, uint32_t b, uint32_t now)
 {
-    return (int32_t)(b - a) >= 0;
+    return (int32_t)(a - now) <= (int32_t)(b - now);
 }
 
 /* ---- Waits -------------------------------------------------------------- */
@@ -780,7 +781,7 @@ static size_t uint_text(uint32_t v, char *out)
  * after ms script: the script waits for its time; the id after#N, or out of
  * memory. A script compiled with the module comes as its block and its text.
  */
-static int32_t schedule(dgxt_ctx_t *x, uint32_t due, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+static int32_t schedule(dgxt_ctx_t *x, uint32_t now, uint32_t due, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgx_tcl_t         *tcl = x->tcl;
     dgxt_mem_t        *m   = mem_of(tcl);
@@ -807,7 +808,7 @@ static int32_t schedule(dgxt_ctx_t *x, uint32_t due, dgxt_value_t *w, uint32_t n
     if (script.kind == DGXT_CODE) dgxt_hold(script.mod);
     /* after those of the same time, which keep the order they were made in */
     dgxt_timer_t **at = &tcl->timers;
-    while (*at && not_after((*at)->due, due))
+    while (*at && not_after((*at)->due, due, now))
         at = &(*at)->next;
     t->next = *at;
     *at     = t;
@@ -931,7 +932,10 @@ int32_t dgxt_cmd_after(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
     case DGXT_NUM_INT:
         /* a time below 0 is now, as in Tcl */
         ms = num.i > 0 ? num.i : 0;
-        if (n > 1) return schedule(x, dgxt_now(x->tcl) + (uint32_t)ms, w + 1, n - 1, out);
+        if (n > 1) {
+            uint32_t now = dgxt_now(x->tcl);
+            return schedule(x, now, now + (uint32_t)ms, w + 1, n - 1, out);
+        }
         if (x->light) return no_wait(x, out);
         dgxt_ctx_pause(x, false, ms);
         *out = dgxt_value_empty();

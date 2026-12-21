@@ -340,6 +340,22 @@ static void test_wrap(void)
     dgxt_free(&cmem, module, size);
 }
 
+/* a script of after that is due runs before one made later for 2^31 - 1 ms, though their times lie more than 2^31 apart: the first
+ * script of after holds the second back with a loop until 10 ms, then makes the long one */
+static void test_after_far(void)
+{
+    dgx_tcl_t tcl;
+    uint8_t  *module;
+    size_t    size;
+    CHECK(setup(&tcl, &memory, NULL) &&
+          run(&tcl, "set t [uptime]\nafter 0 {while {[uptime since $::t] < 10} {}; set ::id [after 2147483647 {puts long}]}\nafter 0 {puts short}\n", &module, &size));
+    CHECK(step(&tcl, 0) == 0 && said(""));
+    CHECK(step(&tcl, 10) == INT32_MAX && said("short\n"));
+    dgx_tcl_deinit(&tcl);
+    CHECK(memory.used == 0 && nerrors == 0);
+    dgxt_free(&cmem, module, size);
+}
+
 /* ---- Scripts of after --------------------------------------------------- */
 
 /* scripts of after, compiled and made at run time, run by their times; cancelled ones do not, and their memory comes back */
@@ -1044,6 +1060,7 @@ int main(void)
     test_after_next();
     test_after_next_restart();
     test_wrap();
+    test_after_far();
     test_after_scripts();
     test_cancel_text();
     test_after_many();
