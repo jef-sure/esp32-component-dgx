@@ -1038,6 +1038,8 @@ typedef enum
     DGXT_FN_BOOL,
     DGXT_FN_RAND,
     DGXT_FN_SRAND,
+    DGXT_FN_BITS,
+    DGXT_FN_SMOOTHSTEP,
     DGXT_FN_COUNT
 } dgxt_fn_t;
 

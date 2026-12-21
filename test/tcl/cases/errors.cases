@@ -321,6 +321,16 @@ proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
 catch {expr {srand("x")}} m o
 list $m [opt $o -errorcode]
 >>> {expected integer but got "x"} {TCL VALUE NUMBER}
+### errorcode-bits-float [dgx]: the -errorcode of bits of a float
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {bits(1.5)}} m o
+list $m [opt $o -errorcode]
+>>> {expected integer but got "1.5"} {TCL VALUE INTEGER}
+### errorcode-bits-string [dgx]: the -errorcode of bits of a string
+proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
+catch {expr {bits("x")}} m o
+list $m [opt $o -errorcode]
+>>> {expected integer but got "x"} {TCL VALUE NUMBER}
 ### errorcode-index: the -errorcode of a bad index
 proc opt {o k} { foreach {a b} $o { if {$a eq $k} { return $b } } }
 catch {lindex {a b} x} m o

@@ -217,7 +217,8 @@ seven
   `7 / 2.0` равно 3.5.
 - Функции: `abs`, `int`, `round`, `double`, `floor`, `ceil`, `sqrt`,
   `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
-  `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand` и `srand`.
+  `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`, `srand` и
+  две функции самой DGX: `bits` и `smoothstep`.
 
 **Фигурные скобки.** Выражение пишется в фигурных скобках:
 `expr {$x + 1}`. Без них Tcl делает подстановку в тексте дважды и

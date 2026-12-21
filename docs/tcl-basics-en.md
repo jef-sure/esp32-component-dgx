@@ -212,8 +212,8 @@ seven
 - An integer and a float give a float: `7 / 2.0` is 3.5.
 - The functions are `abs`, `int`, `round`, `double`, `floor`, `ceil`,
   `sqrt`, `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`,
-  `atan`, `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand` and
-  `srand`.
+  `atan`, `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`,
+  `srand`, and two of DGX's own, `bits` and `smoothstep`.
 
 **Braces.** The expression goes in braces: `expr {$x + 1}`. Without them
 Tcl substitutes the text twice and evaluates it more slowly. In a file for

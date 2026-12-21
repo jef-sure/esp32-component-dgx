@@ -1090,6 +1090,8 @@ it is a truth value as [Booleans](#booleans) says, of the logical ones:
 | `bool(x)` | 1 or 0 |
 | `rand()` | a pseudo-random float, 0 or more and less than 1 |
 | `srand(n)` | seeds `rand()` with an integer and returns its first number |
+| `bits(n)` | the number of ones in the 32 bits of an integer, a negative one in two's complement |
+| `smoothstep(s)` | a float: 0 for `s` below 0, 1 above 1, and `3s² - 2s³` between them, a curve flat at both ends |
 
 ```tcl
 puts [expr {abs(-3)}]
@@ -1101,6 +1103,8 @@ puts [expr {atan2(1, 1)}]
 puts [expr {hypot(3, 4)}]
 puts [expr {min(3, 1.5, 2)}]
 puts [expr {srand(1) == srand(1)}]
+puts [expr {bits(-1)}]
+puts [expr {smoothstep(0.25)}]
 ```
 
 ```
@@ -1113,10 +1117,17 @@ puts [expr {srand(1) == srand(1)}]
 5.0
 1.5
 1
+32
+0.15625
 ```
 
 `tclsh` prints 0.7853981633974483 for `atan2(1, 1)`, as it computes in
 `double`.
+
+`bits` and `smoothstep` are functions of DGX; Tcl 8.6 has neither.
+`bits` of a float is an error, `expected integer but got "1.5"`, as for
+`srand`. `smoothstep(t / 0.5) * 80` moves a point 80 pixels in half a
+second without a jerk at the start or at the end.
 
 The other functions of Tcl 8.6, `cosh`, `entier`, `isqrt`, `sinh`, `tanh`
 and `wide`, are build errors with the message Tcl gives for an unknown

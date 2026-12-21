@@ -392,3 +392,28 @@ expr {srand(1.5)}
 set s 99999999999
 expr {srand($s)}
 !!! integer overflow
+### expr-bits [dgx]: bits counts the ones of 32 bits, a negative number in two's complement
+set m -2147483648
+list [expr {bits(0)}] [expr {bits(0x7F)}] [expr {bits(-1)}] [expr {bits($m)}] [expr {bits("0x10") + 1}]
+>>> 0 7 32 1 2
+### expr-bits-float [dgx]: a float for bits
+expr {bits(1.5)}
+!!! expected integer but got "1.5"
+### expr-bits-wide [dgx]: an integer beyond 32 bits for bits
+set s 99999999999
+expr {bits($s)}
+!!! integer overflow
+### expr-smoothstep [dgx]: smoothstep is 0 below 0, 1 above 1, and 3s² - 2s³ between, a float
+list [expr {smoothstep(-1)}] [expr {smoothstep(0)}] [expr {smoothstep(0.25)}] [expr {smoothstep(0.5)}] [expr {smoothstep(1)}] [expr {smoothstep(2)}]
+>>> 0.0 0.0 0.15625 0.5 1.0 1.0
+### expr-smoothstep-path [dgx]: a move of 80 points in half a second, in its middle and at its ends
+set t 0.25
+list [expr {smoothstep($t / 0.5) * 80}] [expr {smoothstep(0 / 0.5) * 80}] [expr {smoothstep(0.6 / 0.5) * 80}]
+>>> 40.0 0.0 80.0
+### expr-smoothstep-nan [dgx]: NaN for smoothstep
+set n nan
+expr {smoothstep($n)}
+!!! floating point value is Not a Number
+### expr-smoothstep-string [dgx]: a text that is no number for smoothstep
+expr {smoothstep("x")}
+!!! expected floating-point number but got "x"

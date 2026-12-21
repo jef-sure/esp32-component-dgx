@@ -349,6 +349,7 @@ static void test_trees(void)
         {"sqrt(1)*cos(1)*tan(1)*asin(1)*acos(1)*atan(1)",         "(* (* (* (* (* (sqrt 1) (cos 1)) (tan 1)) (asin 1)) (acos 1)) (atan 1))"          },
         {"pow(1,2)*exp(1)*log(1)*log10(1)*fmod(1,2)*bool(1)",     "(* (* (* (* (* (pow 1 2) (exp 1)) (log 1)) (log10 1)) (fmod 1 2)) (bool 1))"      },
         {"srand(1)",                                              "(srand 1)"                                                                        },
+        {"bits(-1) + smoothstep(0.5)",                            "(+ (bits (- 1)) (smoothstep 0.5))"                                                },
         {"max(1 ? 2 : 3, (4, 5) ? 6 : 7)",
          "ERR: unexpected \",\" outside function argument list\nin expression \"max(1 ? 2 : 3, (4, 5) ? 6 : 7)\" @17"                                },
         {"max(1 ? 2 : 3, -(4) ? 6 : 7)",                          "(max (? 1 2 3) (? (- 4) 6 7))"                                                    },
@@ -613,6 +614,8 @@ static void test_dgx(void)
         {"max()",              "ERR: not enough arguments to math function \"max\" @0"                  },
         {"rand(1)",              "ERR: too many arguments for math function \"rand\" @0"             },
         {"1 + srand()",              "ERR: not enough arguments for math function \"srand\" @4"              },
+        {"bits(1, 2)",              "ERR: too many arguments for math function \"bits\" @0"              },
+        {"smoothstep()",              "ERR: not enough arguments for math function \"smoothstep\" @0"              },
         /* [dgx] a character beyond U+FFFF is one character */
         {"\xf0\x9f\x98\x80", "ERR: invalid character \"\xf0\x9f\x98\x80\"\nin expression \"\xf0\x9f\x98\x80\" @0"        },
     };
@@ -644,7 +647,7 @@ static void test_dgx(void)
             if (dgxt_parse_expr(&p, 0, p.len, 0, &root) == DGXT_PARSE_OK) CHECK(nodes[root].op == fn && nodes[root].nargs == n);
         }
     }
-    CHECK(DGXT_FN_COUNT == 25 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
+    CHECK(DGXT_FN_COUNT == 27 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
 }
 
 /* an expression inside a script keeps its offsets and lines; the quote of an error is the expression's own */

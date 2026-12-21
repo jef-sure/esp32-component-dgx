@@ -2660,6 +2660,7 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
         *r = dgxt_value_float(rand_next(x->tcl));
         return DGX_TCL_OK;
     case DGXT_FN_SRAND:
+    case DGXT_FN_BITS:
         switch (dgxt_num_of(args[0], &a)) {
         case DGXT_NUM_INT:
             break;
@@ -2669,6 +2670,11 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
             /* a float is a number but no integer; anything else is no number */
             return coded(x, fail_value(x, out, "expected integer but got \"", args[0], true, "\""), out,
                          a.kind == DGXT_NUM_FLOAT ? DGXT_EC_INTEGER : DGXT_EC_NUMBER);
+        }
+        if (fn == DGXT_FN_BITS) {
+            /* the ones of the 32 bits, a negative number in two's complement */
+            *r = dgxt_value_int(__builtin_popcount((uint32_t)a.i));
+            return DGX_TCL_OK;
         }
         rand_seed(x->tcl, (uint32_t)a.i);
         *r = dgxt_value_float(rand_next(x->tcl));
@@ -2728,6 +2734,11 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
         break;
     case DGXT_FN_FMOD:
         v = fmodf(f, g);
+        break;
+    case DGXT_FN_SMOOTHSTEP:
+        /* 0 below 0, 1 above 1, and between them 3s² - 2s³, flat at both ends */
+        f = f < 0 ? 0 : f > 1 ? 1 : f;
+        v = f * f * (3 - 2 * f);
         break;
     default:
         v = hypotf(f, g);
