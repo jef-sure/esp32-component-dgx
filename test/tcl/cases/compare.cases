@@ -7,6 +7,14 @@ set b 9
 set c " 5 "
 list [expr {$a < $b}] [expr {$a > $b}] [expr {$c <= 5}] [expr {$c >= 5.5}]
 >>> 0 1 1 0
+### cmp-int-float-exact: an integer above 2^24 against the float next to it
+list [expr {16777217 == 16777216.0}] [expr {16777217 > 16777216.0}] [expr {16777216.0 < 16777217}] [expr {2147483647 < 2147483648.0}] [expr {-16777217 < -16777216.0}]
+>>> 0 1 1 1 1
+### cmp-int-float-exact-vars: and the same from variables
+set a 16777217
+set b 16777216.0
+list [expr {$a == $b}] [expr {$a != $b}] [expr {$a > $b}] [expr {$b < $a}]
+>>> 0 1 1 1
 ### cmp-equal-strings: == and != still compare strings when either operand is no number
 set a abc
 list [expr {$a == "abc"}] [expr {$a != 1}] [expr {"" == ""}] [expr {"" == 0}] [expr {NaN == NaN}] [expr {NaN != NaN}]

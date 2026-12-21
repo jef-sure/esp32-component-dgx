@@ -665,8 +665,8 @@ typedef struct
     dgxt_value_t v; /* a reference of ours */
     union
     {
-        int32_t i;
-        float   f;
+        int32_t    i; /* -integer */
+        dgxt_num_t n; /* -real: an integer stays one, since a float holds no integer above 2^24 exactly */
     };
 } skey_t;
 
@@ -690,8 +690,8 @@ static int32_t key_make(dgxt_ctx_t *x, const order_t *o, dgxt_value_t v, skey_t 
                              DGXT_EC_NUMBER);
         if (o->mode == SORT_INT) k->i = num.i;
         else {
-            k->f = kind == DGXT_NUM_INT ? (float)num.i : num.f;
-            if (k->f != k->f) {
+            k->n = num;
+            if (kind == DGXT_NUM_FLOAT && num.f != num.f) {
                 int32_t c = fail_text(x, out, "floating point value is Not a Number");
                 dgxt_error_code(x, out, DGXT_EC_NAN, NULL, 0, true);
                 return c;
@@ -760,7 +760,7 @@ static int key_cmp(const order_t *o, const skey_t *a, const skey_t *b)
     case SORT_INT:
         return a->i < b->i ? -1 : a->i > b->i;
     case SORT_REAL:
-        return a->f < b->f ? -1 : a->f > b->f;
+        return dgxt_num_cmp(&a->n, &b->n); /* never 2: a NaN makes no key */
     default:
         break;
     }

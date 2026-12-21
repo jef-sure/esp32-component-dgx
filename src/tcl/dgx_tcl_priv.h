@@ -152,6 +152,12 @@ dgxt_num_status_t dgxt_bits_shr(int32_t a, int32_t b, int32_t *r);
 /* int() of a float: toward zero; outside int32_t, infinities included, it overflows. */
 dgxt_num_status_t dgxt_float_to_int(float f, int32_t *r);
 
+/* Two numbers in the order of their values, an integer against a float
+ * included, which converting either would not give: -1, 0, 1, or 2 when a
+ * NaN leaves them unordered. The executor and the folding keep their own
+ * copies inline. */
+int dgxt_num_cmp(const dgxt_num_t *a, const dgxt_num_t *b);
+
 /* ---- Text: UTF-8 and backslash sequences, text.c ----------------------- */
 
 /*

@@ -768,3 +768,27 @@ dgxt_num_status_t dgxt_float_to_int(float f, int32_t *r)
     *r = (int32_t)f;
     return DGXT_NUM_OK;
 }
+
+/* an integer against a float, as dgxt_num_cmp tells */
+static int cmp_int_float(int32_t a, float f)
+{
+    if (f != f) return 2;
+    if (f >= 2147483648.0f) return -1;
+    if (f < -2147483648.0f) return 1;
+    int32_t t = (int32_t)f; /* toward zero; f - t is exact */
+    if (a != t) return a < t ? -1 : 1;
+    float frac = f - (float)t;
+    return frac > 0 ? -1 : frac < 0 ? 1 : 0;
+}
+
+int dgxt_num_cmp(const dgxt_num_t *a, const dgxt_num_t *b)
+{
+    if (a->kind == DGXT_NUM_INT && b->kind == DGXT_NUM_INT) return (a->i > b->i) - (a->i < b->i);
+    if (a->kind == DGXT_NUM_FLOAT && b->kind == DGXT_NUM_FLOAT) {
+        if (a->f != a->f || b->f != b->f) return 2;
+        return (a->f > b->f) - (a->f < b->f);
+    }
+    if (a->kind == DGXT_NUM_INT) return cmp_int_float(a->i, b->f);
+    int c = cmp_int_float(b->i, a->f);
+    return c == 2 ? 2 : -c;
+}

@@ -88,6 +88,9 @@ list [lsearch -sorted -integer {1 3 5 7} 5] [lsearch -sorted -integer {1 3 5 7} 
 ### lsearch-sorted-real: real numbers
 lsearch -sorted -real {1 2.0 3} 2
 >>> 1
+### lsearch-real-wide-int: integers above 2^24 are found exactly
+list [lsearch -real -exact {16777216.0 16777217} 16777217] [lsearch -sorted -real {1 16777216 16777217} 16777217] [lsearch -sorted -real {1 16777216} 16777217]
+>>> 1 2 -1
 ### lsearch-sorted-dictionary: in the order of a dictionary
 list [lsearch -sorted -dictionary {a1 a2 a10 a20} a10] [lsearch -sorted -dictionary {a B c} b]
 >>> 2 -1
