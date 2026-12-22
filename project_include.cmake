@@ -1152,9 +1152,10 @@ endfunction()
 #
 # Every build packs the directory and those files by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which
 # is written again only when it differs, and stops if the pack is larger than the partition or the table has no data
-# partition of that label. idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The
-# linux target of ESP-IDF has no partition table and no flash: the pack is made in the same place, and the program finds
-# it with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
+# partition of that label. idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash
+# writes it too. The linux target of ESP-IDF has no partition table and no flash: the pack is made in the same place,
+# and the program finds it with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with
+# dgx_romfs_open_partition().
 
 function(dgx_romfs_create_partition_image partition)
     set(call "dgx_romfs_create_partition_image(${partition})")

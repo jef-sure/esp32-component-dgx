@@ -287,7 +287,7 @@ mistake "a module of no pack" "main/CMakeLists.txt: dgx_tcl_need(script): ROMFS 
 echo '# a picture' >"$proj/main/images.txt"
 echo 'icon PNG ../icon.png ROMFS nope' >>"$proj/main/images.txt"
 mistake "a file of needs of no pack" "main/images.txt:2: icon: ROMFS nope: $none" 'dgx_image_needs_file(images.txt)' "$p"
-mistake "a picture with ROMFS without a label" "ROMFS without a label" "$icon ROMFS)" "$p"
+mistake "a picture with ROMFS without a label" "main/CMakeLists.txt: dgx_image_need(icon): ROMFS without a label" "$icon ROMFS)" "$p"
 mistake "a module with ROMFS without a label" "dgx_tcl_need(../script.tcl): ROMFS without a label" \
     'dgx_tcl_need(../script.tcl ROMFS)' "$p"
 mistake "a module of two packs" "dgx_tcl_need(../script.tcl): ROMFS takes one label" \

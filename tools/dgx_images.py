@@ -76,6 +76,9 @@ import subprocess
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for dgx_romfs, under python -I too
+from dgx_romfs import list_entries, list_line, path_in_pack  # noqa: E402
+
 FORMAT = 1
 FORMAT_MASK = 2  # a mask is of format 2: a DGX that reads only format 1 refuses it as of a later DGX
 INDEXED = 1
@@ -1564,20 +1567,15 @@ def write_assets(outdir, assets, packed=()):
 
 
 def read_list(path):
-    """the files of a list of dgx_images-files.txt, dgx_fonts-files.txt or dgx_tcl-files.txt, a line "<name> <file>
-    [<partition>]": [(stem, path, partition or None)], a file of a partition once"""
-    base = os.path.dirname(os.path.abspath(path))
+    """the files of a list of the needs (dgx_romfs.py tells its form): [(stem, path, partition or None)], a file of a
+    partition once"""
     out, seen = [], set()
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            words = line.split()
-            if len(words) not in (2, 3):
-                continue
-            file = os.path.join(base, words[1])
-            partition = words[2] if len(words) == 3 else None
-            if (file, partition) not in seen:
-                seen.add((file, partition))
-                out.append((os.path.splitext(os.path.basename(file))[0], file, partition))
+        text = f.read()
+    for _, file, partition in list_entries(text, os.path.dirname(os.path.abspath(path))):
+        if (file, partition) not in seen:
+            seen.add((file, partition))
+            out.append((os.path.splitext(os.path.basename(file))[0], file, partition))
     return out
 
 
@@ -1589,7 +1587,7 @@ def _write_listed(outdir, lists):
             if partition is None:
                 embedded.append((name, path))
             else:
-                packed.append((name, "%s/%s" % (directory, os.path.basename(path)), partition))
+                packed.append((name, path_in_pack(directory, path), partition))
     write_assets(outdir, embedded, packed)
 
 
@@ -1608,9 +1606,9 @@ def build(needs_path, outdir, assets=True, board=None):
             raise DgxiError("%s: %s: %s" % (where, name, e))
         path = os.path.join(outdir, name + ".dgxi")
         _write_if_changed(path, data)
-        listed.append("%s %s.dgxi%s" % (name, name, " " + partition if partition else ""))
+        listed.append(list_line(name, name + ".dgxi", partition))
         files.append((name, path, partition))
-    _write_if_changed(os.path.join(outdir, "dgx_images-files.txt"), "".join(line + "\n" for line in listed))
+    _write_if_changed(os.path.join(outdir, "dgx_images-files.txt"), "".join(listed))
     if assets:
         _write_listed(outdir, [("pictures", files)])
     # a file made by a need taken away is taken away with it

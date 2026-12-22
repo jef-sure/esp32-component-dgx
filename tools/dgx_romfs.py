@@ -465,6 +465,31 @@ def _plural(n):
     return "%d byte%s" % (n, "" if n == 1 else "s")
 
 
+# The list of the files of the needs of a build, dgx_images-files.txt, dgx_fonts-files.txt or dgx_tcl-files.txt: a line
+# "<name> <file> [<partition>]", the file relative to the directory of the list; a line with a partition is a file of the
+# pack of that partition, put there as <kind>/<the name of the file>. tools/dgx_images.py and font2c/dgx_fonts.py write
+# and read the lists by the functions below; project_include.cmake writes dgx_tcl-files.txt in the same form.
+
+def list_line(name, file, partition=None):
+    """the line of a list for the file of a need, with its end"""
+    return "%s %s%s\n" % (name, file, " " + partition if partition else "")
+
+
+def list_entries(text, directory):
+    """[(name, file, partition or None)] of the lines of the text of a list that lies in directory"""
+    out = []
+    for line in text.splitlines():
+        words = line.split()
+        if len(words) in (2, 3):
+            out.append((words[0], os.path.join(directory, words[1]), words[2] if len(words) == 3 else None))
+    return out
+
+
+def path_in_pack(kind, file):
+    """where a pack has the file of a need: kind is one of KINDS"""
+    return "%s/%s" % (kind, os.path.basename(file))
+
+
 def _from_list(spec):
     """[(path in the pack, name of the need, file)] of the lines of the partition in the list of --list"""
     words = spec.split(":", 2)  # the file may have ":" of its own, as C:/ has
@@ -476,13 +501,7 @@ def _from_list(spec):
     except UnicodeDecodeError:
         raise RomfsError("--list %s: %s is not UTF-8" % (spec, listfile))
     base = os.path.dirname(os.path.abspath(listfile))
-    out = []
-    for line in text.splitlines():
-        fields = line.split()
-        if len(fields) == 3 and fields[2] == partition:
-            file = os.path.join(base, fields[1])
-            out.append(("%s/%s" % (kind, os.path.basename(file)), fields[0], file))
-    return out
+    return [(path_in_pack(kind, file), name, file) for name, file, of in list_entries(text, base) if of == partition]
 
 
 def _listed_entries(src, entries, specs):
