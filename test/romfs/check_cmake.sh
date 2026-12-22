@@ -1,7 +1,6 @@
 #!/bin/sh
-# dgx_romfs_create_partition_image() and the ROMFS of the needs of project_include.cmake, checked by builds of
-# test/romfs/project. Run by hand in
-# a shell where an ESP-IDF environment is active:
+# dgx_romfs_create_partition_image(), its KIT and the ROMFS of the needs of project_include.cmake, checked by builds of
+# test/romfs/project. Run by hand in a shell where an ESP-IDF environment is active:
 #
 #     ./check_cmake.sh [work-directory]
 #
@@ -29,7 +28,7 @@ assets=$build/dgx_assets/dgx_assets.h
 packer=$dgx/tools/dgx_romfs.py
 failed=0
 
-rm -rf "$proj" "$build" "$work/build-linux" "$work/build-encrypted" "$work/build-make"
+rm -rf "$proj" "$build" "$work/unpacked" "$work/build-linux" "$work/build-encrypted" "$work/build-make"
 cp -r "$here/project" "$proj" || exit 2
 # the font of DGX the project needs is written as a file by a program compiled on the computer
 if command -v cc >/dev/null 2>&1; then
@@ -421,6 +420,60 @@ if [ -n "$freetype" ]; then
     fi
 fi
 
+# ---- NAME of a module, and KIT: idf.py res-kit makes the kit, and the pack of the kit is that of the build ----
+mkdir -p "$proj/pack/files" "$proj/other"
+echo 'puts [greet [double $gap]]' >"$proj/pack/main.tcl"
+echo 'proc double {x} {expr {$x * 2}}' >"$proj/pack/words.tcl"
+echo 'proc greet {x} {return "hello $x"}' >"$proj/lib.tcl"
+echo 'const gap 7' >"$proj/sizes.tcmd"
+echo 'hello from the pack' >"$proj/pack/files/hello.txt"
+cp "$proj/icon.png" "$proj/pack/icon.png"
+cp "$proj/pack/main.tcl" "$proj/other/main.tcl"
+echo 'icon PNG icon.png BITS 4 MASK ROMFS res' >"$proj/pack/images.needs"
+printf 'need hand\ndgx font0ss\nletters 0123456789\nromfs res\n' >"$proj/pack/fonts.needs"
+kit_images='dgx_image_needs_file(../pack/images.needs)'
+kit_fonts='dgx_font_needs_file(../pack/fonts.needs)'
+kit_lib='dgx_tcl_need(../lib.tcl)'
+kit_main='dgx_tcl_need(../pack/words.tcl ../pack/main.tcl NAME main LIBRARIES lib CONSTANTS ../sizes.tcmd KEEP ALL ROMFS res)'
+kit_pack='dgx_romfs_create_partition_image(res ../pack/files PROGRAM panel43 2 KIT ../pack)'
+if [ -n "$font" ]; then
+    zip=$build/dgx_romfs/panel43-2-kit.zip
+    rm -f "$zip"
+    declare_pack 'dgx_fonts_board(PIXELS 480 272 MM 95 54)' 'dgx_fonts_scale(FIT 240 136)' \
+        "$kit_images" "$kit_fonts" "$kit_lib" "$kit_main" "$kit_pack"
+    idf build || fail "expected a pack with KIT to build"
+    [ "$(listed)" = "fonts/ fonts/hand.dgxf hello.txt pictures/ pictures/icon.dgxi tcl/ tcl/main.dgxt " ] ||
+        fail "expected the module main of two scripts in the pack, not: $(listed)"
+    grep -qxF '#define DGX_ROMFS_main "tcl/main.dgxt"' "$assets" || fail "expected DGX_ROMFS_main in dgx_assets.h"
+    [ ! -e "$zip" ] || fail "expected no kit of a plain build"
+    if idf res-kit && [ -f "$zip" ]; then
+        rm -rf "$work/unpacked"
+        python -m zipfile -e "$zip" "$work/unpacked"
+        kit=$work/unpacked/panel43-2-kit
+        (cd "$kit" && env -i PATH=/usr/bin:/bin "$(command -v python)" dgx_pack.py pack) >"$log" 2>&1 ||
+            fail "expected the kit to make a pack"
+        cmp "$kit/res.rom" "$image" >>"$log" 2>&1 || fail "expected the pack of the kit to be that of the build"
+        python -c 'import json, sys
+k = json.load(open(sys.argv[1]))
+print(hex(k["offset"]), k["size"], k["chip"], k["encrypted"], k["scale"], *k["pixels"], *k["mm"])' "$kit/kit.json" >"$work/said" 2>>"$log"
+        [ "$(cat "$work/said")" = "$offset 65536 esp32 False fit 240 136 480 272 95 54" ] ||
+            fail "expected the place of res, the chip and the display in kit.json, not: $(cat "$work/said")"
+    else
+        fail "expected idf.py res-kit to make $zip"
+    fi
+    # a pack the kit cannot make: a file of it is from elsewhere
+    declare_pack "$kit_images" "$kit_fonts" "$kit_lib" "$kit_main" \
+        'dgx_romfs_create_partition_image(res ../res PROGRAM panel43 3 KIT ../pack)'
+    echo more >"$proj/res/more.txt"
+    if idf res-kit; then
+        fail "expected no kit of a pack with a file the kit does not have"
+    else
+        { logged "only the pack of the program has more.txt" && [ ! -e "$build/dgx_romfs/panel43-3-kit.zip" ]; } ||
+            fail "expected more.txt in the message, and no zip"
+    fi
+    rm "$proj/res/more.txt"
+fi
+
 # ---- mistakes in the arguments, which stop the configure ----
 mistake() {
     what=$1
@@ -451,6 +504,34 @@ mistake "a program of a number that is none" "$p: PROGRAM panel43 two: a number 
 mistake "a program of a number too large" "$p: PROGRAM panel43 4294967296: a number from 0 to 4294967295" \
     'dgx_romfs_create_partition_image(res PROGRAM panel43 4294967296)'
 mistake "a program given twice" "$p: PROGRAM given twice" 'dgx_romfs_create_partition_image(res PROGRAM a 1 PROGRAM a 1)'
+mistake "a kit without a directory" "$p: KIT without a value" 'dgx_romfs_create_partition_image(res PROGRAM a 1 KIT)'
+mistake "a kit of no such directory" "$p: KIT: no directory" \
+    'dgx_romfs_create_partition_image(res PROGRAM a 1 KIT ../nothing)'
+mistake "a kit of an empty directory name" "$p: KIT: no directory" \
+    'dgx_romfs_create_partition_image(res PROGRAM a 1 KIT "${unset}")'
+mistake "a kit for no program" "$p: KIT without PROGRAM" "$kit_main" 'dgx_romfs_create_partition_image(res KIT ../pack)'
+kitted='dgx_romfs_create_partition_image(res PROGRAM a 1 KIT ../pack)'
+mistake "a kit of a program without KEEP ALL" "$p: KIT: no dgx_tcl_need() has KEEP ALL" \
+    'dgx_tcl_need(../pack/words.tcl ../pack/main.tcl NAME main ROMFS res)' "$kitted"
+mistake "a kit of no module" "$p: KIT: the pack has no Tcl module" 'dgx_tcl_need(../script.tcl KEEP ALL)' "$kitted"
+mistake "a kit of two modules" "$p: KIT: the pack has the Tcl modules main script" \
+    'dgx_tcl_need(../pack/words.tcl ../pack/main.tcl NAME main KEEP ALL ROMFS res)' \
+    'dgx_tcl_need(../script.tcl ROMFS res)' "$kitted"
+mistake "a kit of a module of another name" "$p: KIT: the Tcl module of the pack is words" \
+    'dgx_tcl_need(../pack/words.tcl ../pack/main.tcl KEEP ALL ROMFS res)' "$kitted"
+mistake "a kit with the scripts in another order" "$p: KIT: a kit makes the module main of words.tcl main.tcl" \
+    'dgx_tcl_need(../pack/main.tcl ../pack/words.tcl KEEP ALL ROMFS res)' "$kitted"
+mistake "a kit with a script left out" "$p: KIT: a kit makes the module main of words.tcl main.tcl" \
+    'dgx_tcl_need(../pack/main.tcl KEEP ALL ROMFS res)' "$kitted"
+mistake "a kit of a script from elsewhere" "$p: KIT: a kit makes the module main of words.tcl main.tcl" \
+    'dgx_tcl_need(../pack/words.tcl ../other/main.tcl NAME main KEEP ALL ROMFS res)' "$kitted"
+mistake "a kit of a folder without main.tcl" "$p: KIT: no main.tcl in" \
+    'dgx_tcl_need(../script.tcl NAME main KEEP ALL ROMFS res)' \
+    'dgx_romfs_create_partition_image(res PROGRAM a 1 KIT ../res)'
+mistake "a module without its name" "dgx_tcl_need(../script.tcl): NAME takes one name" 'dgx_tcl_need(../script.tcl NAME)'
+mistake "a module of two names" "dgx_tcl_need(../script.tcl): NAME takes one name" 'dgx_tcl_need(../script.tcl NAME a b)'
+mistake "a module of a name that is none in C" "dgx_tcl_need(../script.tcl): NAME 7up: dgx_asset_7up is no name in C" \
+    'dgx_tcl_need(../script.tcl NAME 7up)'
 mistake "no such directory" "$p: no directory" 'dgx_romfs_create_partition_image(res ../nothing)'
 mistake "an empty directory name" "$p: no directory" 'dgx_romfs_create_partition_image(res "")'
 for align in 8 24 8192 sixteen; do
@@ -542,6 +623,10 @@ grep -qF factory.romfs "$build/flash_project_args" && fail "expected no pack in 
 ninja -C "$build" -t commands factory-flash 2>>"$log" | grep -qF run_serial_tool &&
     fail "expected no rule that writes the partition factory"
 ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "expected flash to fail for factory"
+declare_pack 'dgx_tcl_need(../pack/words.tcl ../pack/main.tcl NAME main KEEP ALL ROMFS factory)' \
+    'dgx_romfs_create_partition_image(factory PROGRAM a 1 KIT ../pack)'
+idf reconfigure || fail "expected the configure with KIT to pass for the partition factory"
+ninja -C "$build" -t commands factory-kit 2>>"$log" | grep -qF fail.cmake || fail "expected factory-kit to fail"
 
 # ---- Unix Makefiles and make -j8, from nothing: no rule runs twice at once, a rule of the program finds the list of the
 # methods made, and a second build changes nothing ----

@@ -171,6 +171,7 @@ class Kit(unittest.TestCase):
 
     def test_only_a_script(self):
         write(os.path.join(self.dir, "small", "main.tcl"), "puts 1\n")
+        write(os.path.join(self.dir, "small", "._main.tcl"), b"\0\5\x16\7 a file of macOS beside main.tcl")
         code, _, err = self.make(os.path.join(self.dir, "small"))
         self.assertEqual(code, 0, err)
         self.assertEqual(list(self.pack_of(os.path.join(self.kit, "res.rom")).files), ["tcl/main.dgxt"])

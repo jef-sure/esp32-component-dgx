@@ -100,7 +100,8 @@ def script_compiler(work):
 def compile_scripts(kit, folder, work):
     """The .tcl of the folder as one module, work/tcl/main.dgxt. The module and its errors name a script by the folder
     and its name, wherever the command is run."""
-    scripts = sorted(f for f in os.listdir(folder) if f.endswith(".tcl") and f != "main.tcl" and os.path.isfile(os.path.join(folder, f)))
+    # without the files of editors and systems, whose names begin with a dot
+    scripts = sorted(f for f in os.listdir(folder) if f.endswith(".tcl") and f != "main.tcl" and f[0] != "." and os.path.isfile(os.path.join(folder, f)))
     parent, name = os.path.split(folder)
     # every command is in the program, one whose name a script makes when it runs too: -k ALL
     command = [script_compiler(work), "-k", "ALL"]
