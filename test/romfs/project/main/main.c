@@ -9,7 +9,7 @@
 #include "dgx_assets.h" /* there if the build has needs */
 #endif
 
-#if defined(DGX_ROMFS_icon) || defined(DGX_ROMFS_script)
+#if defined(DGX_ROMFS_hand) || defined(DGX_ROMFS_icon) || defined(DGX_ROMFS_script)
 static esp_err_t size_of(const dgx_romfs_t *fs, const char *path)
 {
     dgx_romfs_file_t file;
@@ -33,6 +33,9 @@ void app_main(void)
     }
     text[n] = 0;
     if (err == ESP_OK) printf("res/hello.txt: %s", text);
+#ifdef DGX_ROMFS_hand
+    if (err == ESP_OK) err = size_of(&res, DGX_ROMFS_hand);
+#endif
 #ifdef DGX_ROMFS_icon
     if (err == ESP_OK) err = size_of(&res, DGX_ROMFS_icon);
 #endif

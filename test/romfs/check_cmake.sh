@@ -7,7 +7,7 @@
 #
 # A copy of the project is built in the work directory, build/check_cmake beside this script if none is given. The
 # build for the linux target of ESP-IDF, whose program is run, needs SDL2 on the computer and is skipped without it.
-# Nothing is flashed.
+# The font need of the project needs a C compiler of the computer, cc, and is skipped without it. Nothing is flashed.
 set -u
 
 if [ -z "${IDF_PATH:-}" ]; then
@@ -29,6 +29,22 @@ failed=0
 
 rm -rf "$proj" "$build" "$work/build-linux" "$work/build-encrypted"
 cp -r "$here/project" "$proj" || exit 2
+# the font of DGX the project needs is written as a file by a program compiled on the computer
+if command -v cc >/dev/null 2>&1; then
+    font=1
+else
+    font=
+    echo "check_cmake.sh: no C compiler of the computer: the font need is skipped"
+fi
+# main/CMakeLists.txt as the project has it, without the font when it is skipped
+restore_project() {
+    if [ -n "$font" ]; then
+        cp "$here/project/main/CMakeLists.txt" "$proj/main/CMakeLists.txt"
+    else
+        grep -v '^dgx_font_need' "$here/project/main/CMakeLists.txt" >"$proj/main/CMakeLists.txt"
+    fi
+}
+restore_project
 
 idf() {
     python "$IDF_PATH/tools/idf.py" -C "$proj" -B "$build" -D DGX_DIR="$dgx" -D IDF_TARGET=esp32 "$@" >"$log" 2>&1
@@ -62,7 +78,9 @@ i = dgx_romfs.read(open(sys.argv[2], "rb").read(), strict=True); print(i.volume,
         "$dgx/tools" "$image" 2>>"$log"
 }
 
-# the files of the needs of the project in the pack, as listed() tells them
+# the files of the needs of the project in the pack, as listed() tells them: the font before hello.txt and more.txt,
+# the rest after them
+fonts=${font:+'fonts/ fonts/hand.dgxf '}
 needed='pictures/ pictures/icon.dgxi tcl/ tcl/script.dgxt '
 
 # the file of the pack named $1 is byte for byte the file $2
@@ -83,7 +101,7 @@ if ! idf build; then
 fi
 [ -f "$image" ] || fail "expected $image"
 python "$packer" check "$image" >>"$log" 2>&1 || fail "expected dgx_romfs.py check to pass on $image"
-[ "$(listed)" = "hello.txt $needed" ] || fail "expected hello.txt and the files of the needs, not: $(listed)"
+[ "$(listed)" = "${fonts}hello.txt $needed" ] || fail "expected hello.txt and the files of the needs, not: $(listed)"
 [ "$(fields)" = "res None 16" ] || fail "expected volume res, no version, alignment 16, not: $(fields)"
 offset=$(python "$IDF_PATH/components/partition_table/parttool.py" -q --partition-table-file "$proj/partitions.csv" \
     get_partition_info --partition-name res --info offset)
@@ -103,7 +121,7 @@ idf build || fail "expected a second build to succeed"
 cache=$(stat -c %y "$build/CMakeCache.txt")
 echo more >"$proj/res/more.txt"
 idf build || fail "expected the build with a new file to succeed"
-[ "$(listed)" = "hello.txt more.txt $needed" ] || fail "expected more.txt in the pack too, not: $(listed)"
+[ "$(listed)" = "${fonts}hello.txt more.txt $needed" ] || fail "expected more.txt in the pack too, not: $(listed)"
 [ "$(stat -c %y "$build/CMakeCache.txt")" = "$cache" ] || fail "expected no configure for a new file"
 logged "Configuring done" && fail "expected no configure for a new file"
 
@@ -153,9 +171,9 @@ else
 fi
 
 # ---- needs with ROMFS: their files go into the pack, not into the firmware ----
-cp "$here/project/main/CMakeLists.txt" "$proj/main/CMakeLists.txt"
+restore_project
 idf build || fail "expected the build with the needs of the project to pass"
-[ "$(listed)" = "hello.txt $needed" ] || fail "expected the files of the needs back in the pack, not: $(listed)"
+[ "$(listed)" = "${fonts}hello.txt $needed" ] || fail "expected the files of the needs back in the pack, not: $(listed)"
 same_in_pack pictures/icon.dgxi "$build/dgx_images/icon.dgxi" || fail "expected pictures/icon.dgxi as it was made"
 same_in_pack tcl/script.dgxt "$build/dgx_tcl/script.dgxt" || fail "expected tcl/script.dgxt as it was made"
 nm=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' "$build/CMakeCache.txt")
@@ -164,6 +182,12 @@ printf '%s\n' "$symbols" | grep -qE 'dgx_asset_(icon|script)' && fail "expected 
 grep -q 'dgx_asset_' "$assets" && fail "expected no dgx_asset_ of a packed need in dgx_assets.h"
 grep -qxF '#define DGX_ROMFS_icon "pictures/icon.dgxi"' "$assets" || fail "expected DGX_ROMFS_icon in dgx_assets.h"
 grep -qxF '#define DGX_ROMFS_script "tcl/script.dgxt"' "$assets" || fail "expected DGX_ROMFS_script in dgx_assets.h"
+if [ -n "$font" ]; then
+    same_in_pack fonts/hand.dgxf "$build/dgx_fonts/pack/hand.dgxf" || fail "expected fonts/hand.dgxf as it was made"
+    grep -qxF '#define DGX_ROMFS_hand "fonts/hand.dgxf"' "$assets" || fail "expected DGX_ROMFS_hand in dgx_assets.h"
+    printf '%s\n' "$symbols" | grep -qwE 'font0ss|dgx_asset_hand' && fail "expected the packed font not in the program"
+    grep -qE 'dgx_font_hand|font0ss\.h' "$build/dgx_fonts/dgx_fonts.h" && fail "expected no dgx_font_hand in dgx_fonts.h"
+fi
 stamp=$(stat -c %y "$image")
 idf build || fail "expected a second build with needs to succeed"
 [ "$(stat -c %y "$image")" = "$stamp" ] || fail "expected a build with nothing changed to leave the image alone"
@@ -251,6 +275,53 @@ else
 fi
 rm -r "$proj/res/pictures"
 
+# ---- a font need with ROMFS, taken back into the firmware and removed ----
+pack_line='dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
+if [ -n "$font" ]; then
+    hand='dgx_font_need(hand DGX font0ss LETTERS "0123456789"'
+    fonts_h=$build/dgx_fonts/dgx_fonts.h
+    packed=$build/dgx_fonts/pack/hand.dgxf
+    declare_pack "$hand ROMFS res)" "$pack_line"
+    idf build || fail "expected the build with a packed font alone to pass"
+    [ "$(listed)" = "fonts/ fonts/hand.dgxf hello.txt " ] || fail "expected the font in the pack, not: $(listed)"
+    declare_pack "$hand)" "$pack_line"
+    idf build || fail "expected the build with the font back in the firmware to pass"
+    [ "$(listed)" = "hello.txt " ] || fail "expected the font out of the pack, not: $(listed)"
+    [ ! -e "$packed" ] || fail "expected no file of the pack left of the font taken back"
+    grep -qxF '#define dgx_font_hand font0ss' "$fonts_h" || fail "expected dgx_font_hand in dgx_fonts.h again"
+    declare_pack 'dgx_fonts_files()' "$hand ROMFS res)" "$pack_line"
+    idf build || fail "expected the build with a packed font and dgx_fonts_files() to pass"
+    [ "$(listed)" = "fonts/ fonts/hand.dgxf hello.txt " ] || fail "expected the font in the pack with files, not: $(listed)"
+    { grep -qF DGX_ROMFS_hand "$assets" && ! grep -q 'dgx_asset_dgx_font_hand\|dgx_asset_hand' "$assets"; } ||
+        fail "expected DGX_ROMFS_hand and no second copy of it embedded"
+    declare_pack "$pack_line"
+    idf build || fail "expected the build without the font need to pass"
+    [ "$(listed)" = "hello.txt " ] || fail "expected the font of a removed need out of the pack, not: $(listed)"
+    [ ! -e "$packed" ] || fail "expected no file of the pack left of the need removed"
+    # the need back as it was last built into the pack: the same file of needs, and the file of the pack made again
+    declare_pack "$hand ROMFS res)" "$pack_line"
+    idf build || fail "expected the build with the packed font again to pass"
+    declare_pack "$pack_line"
+    idf build || fail "expected the build without it to pass"
+    declare_pack "$hand ROMFS res)" "$pack_line"
+    idf build || fail "expected the build with the need returned as it was to pass"
+    [ "$(listed)" = "fonts/ fonts/hand.dgxf hello.txt " ] || fail "expected the font of the returned need, not: $(listed)"
+
+    # a file of needs
+    printf 'need digits\ndgx font0ss\nletters 0123456789\nromfs res\n' >"$proj/main/fonts.needs"
+    declare_pack 'dgx_font_needs_file(fonts.needs)' "$pack_line"
+    idf build || fail "expected a file of font needs with romfs to build"
+    [ "$(listed)" = "fonts/ fonts/digits.dgxf hello.txt " ] || fail "expected the font of the file of needs, not: $(listed)"
+
+    declare_pack "$hand)" "$hand ROMFS res)" "$pack_line"
+    if idf build; then
+        fail "expected a font need of two places to stop the build"
+    else
+        { logged "the need hand is declared twice with different places" && logged "in the firmware in" &&
+            logged "in the pack of the partition res in"; } || fail "expected both places of the need hand"
+    fi
+fi
+
 # ---- mistakes in the arguments, which stop the configure ----
 mistake() {
     what=$1
@@ -287,6 +358,11 @@ mistake "a module of no pack" "main/CMakeLists.txt: dgx_tcl_need(script): ROMFS 
 echo '# a picture' >"$proj/main/images.txt"
 echo 'icon PNG ../icon.png ROMFS nope' >>"$proj/main/images.txt"
 mistake "a file of needs of no pack" "main/images.txt:2: icon: ROMFS nope: $none" 'dgx_image_needs_file(images.txt)' "$p"
+mistake "a font of no pack" "main/CMakeLists.txt: dgx_font_need(hand): ROMFS nope: $none" \
+    'dgx_font_need(hand DGX font0ss ROMFS nope)' "$p"
+printf 'need digits\ndgx font0ss\nromfs nope\n' >"$proj/main/fonts.needs"
+mistake "a file of font needs of no pack" "main/fonts.needs:3: digits: ROMFS nope: $none" 'dgx_font_needs_file(fonts.needs)' "$p"
+mistake "a font with ROMFS without a label" "dgx_font_need(hand): ROMFS without a label" 'dgx_font_need(hand DGX font0ss ROMFS)' "$p"
 mistake "a picture with ROMFS without a label" "main/CMakeLists.txt: dgx_image_need(icon): ROMFS without a label" "$icon ROMFS)" "$p"
 mistake "a module with ROMFS without a label" "dgx_tcl_need(../script.tcl): ROMFS without a label" \
     'dgx_tcl_need(../script.tcl ROMFS)' "$p"
@@ -359,7 +435,7 @@ ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "exp
 
 # ---- the linux target: the same pack, found by the program in DGX_ROMFS_DIR ----
 if pkg-config --exists sdl2 2>/dev/null; then
-    cp "$here/project/main/CMakeLists.txt" "$proj/main/CMakeLists.txt"
+    restore_project
     cp "$here/project/script.tcl" "$proj/script.tcl"
     rm -f "$proj/sdkconfig"
     build=$work/build-linux
@@ -371,7 +447,7 @@ if pkg-config --exists sdl2 2>/dev/null; then
         printf '%s\n' "$said" >>"$log"
         printf '%s\n' "$said" | grep -qF "res/hello.txt: hello from the pack" ||
             fail "expected the program on the computer to print hello.txt"
-        for path in pictures/icon.dgxi tcl/script.dgxt; do
+        for path in ${font:+fonts/hand.dgxf} pictures/icon.dgxi tcl/script.dgxt; do
             printf '%s\n' "$said" | grep -q "res/$path: [1-9][0-9]* bytes" ||
                 fail "expected the program on the computer to find $path"
         done
