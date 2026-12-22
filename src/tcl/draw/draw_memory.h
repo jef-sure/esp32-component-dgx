@@ -2,7 +2,8 @@
  * draw_memory.h
  *
  *  The drawing memory the program gives the commands dgx by dgx_tcl_draw_memory(): the pixels of the screens of
- *  dgx vscreen and the records and values of the charts of dgx chart, counted against one limit.
+ *  dgx vscreen, the records and values of the charts of dgx chart and the pictures and fonts of romfs, counted against
+ *  one limit.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
@@ -32,3 +33,22 @@ void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *memory, size
 
 /** Give back bytes of dgx_tcl_draw_alloc() or dgx_tcl_draw_alloc_in(). */
 void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size);
+
+/*
+ * Records of what a command makes in the drawing memory and gives the scripts as a reference of a type the program
+ * lends objects of too, a picture or a font: the release of the type finds the record by its object, and leaves alone
+ * an object no record has, one of the program.
+ */
+
+/**
+ * An object of @p size zeroed bytes, aligned as malloc() aligns, with a record holding it once. The record takes
+ * @p bytes, a copy of @p length bytes of dgx_tcl_draw_alloc() the object reads, or NULL, which go with it; they are
+ * given back at once when no record can be made, NULL with the error of Tcl set.
+ */
+void *dgx_tcl_draw_record(dgx_tcl_call_t *call, size_t size, void *bytes, size_t length, const char *what);
+
+/** One holder more for the object of a record: a chart that draws with a font keeps it. Another object is left alone. */
+void dgx_tcl_draw_record_hold(const void *object);
+
+/** One holder less: the last gives the record and its bytes back. Another object is left alone. */
+void dgx_tcl_draw_record_release(const void *object);

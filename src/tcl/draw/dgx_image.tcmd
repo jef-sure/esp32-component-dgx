@@ -5,8 +5,9 @@
 prefix dgx_tcl_image_
 include dgx_tcl_draw.h
 
-# a file of pictures the program opened and lends
-type picture {const dgx_image_file_t *}
+# a file of pictures the program opened and lends, or one a command took from a pack, romfs picture, which
+# dgx_tcl_image_picture_release() gives back
+type picture {const dgx_image_file_t *} dgx_tcl_image_picture_release
 
 command dgx count {picture picture}
 command dgx delay {picture picture} {index int}

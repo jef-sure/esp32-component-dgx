@@ -88,8 +88,9 @@
  * program does not lend is not in the firmware. A color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color
  * of the screen it is drawn on.
  *
- * The pixels of the screens the scripts make and the records and values of their charts come from the drawing memory
- * the program gives by dgx_tcl_draw_memory(), apart from the memory of the interpreter, with a limit of their own.
+ * The pixels of the screens the scripts make, the records and values of their charts and what they take from a pack,
+ * the pictures and fonts of dgx_tcl_romfs.h, come from the drawing memory the program gives by dgx_tcl_draw_memory(),
+ * apart from the memory of the interpreter, with a limit of their own.
  *
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
@@ -112,7 +113,10 @@ extern "C"
 /** @brief The references to screens, &screen: for dgx_tcl_ref_add(). */
 extern const dgx_tcl_type_t dgx_tcl_draw_screen_type;
 
-/** @brief The references to fonts, &font: for dgx_tcl_ref_add(), with the font cast to void *. */
+/**
+ * @brief The references to fonts, &font: for dgx_tcl_ref_add(), with the font cast to void *. A reference holds no
+ * memory of the font, unless a command made it, romfs font: a font of the program stays the program's.
+ */
 extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 
 /**
@@ -122,15 +126,29 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 extern const dgx_tcl_type_t dgx_tcl_image_picture_type;
 
 /**
+ * @brief Let go of a font of the references &font when its last reference goes: the function of their type, which the
+ * program does not call. A font romfs font made goes back to the drawing memory, unless a chart draws an axis with it
+ * still; any other font is left alone.
+ */
+void dgx_tcl_draw_font_release(const dgx_font_t *font);
+
+/**
+ * @brief The same of the references to pictures, romfs picture being what makes one of its own; a file of the program
+ * is left alone. The program does not call it.
+ */
+void dgx_tcl_image_picture_release(const dgx_image_file_t *file);
+
+/**
  * @brief Give the commands dgx their drawing memory: the common heap, PSRAM or a block, as the memory of the
  * interpreter is given, in a record of its own.
  *
- * dgx vscreen takes the pixels of a screen from it, and dgx chart the record of a chart and the values of its series,
- * 4 bytes a place; the counters of the record count them. What would pass the limit is the error of Tcl "no memory for
- * a screen …" or "no memory for a chart …", and so is what the allocator refuses. The pixels and values go back when
+ * dgx vscreen takes the pixels of a screen from it, dgx chart the record of a chart and the values of its series,
+ * 4 bytes a place, and romfs picture and romfs font their records, with the file from a source that is not mapped;
+ * the counters of the record count them. What would pass the limit is the error of Tcl "no memory for a screen …",
+ * "… a chart …", "… the picture …" or "… the font …", and so is what the allocator refuses. The pixels and values go back when
  * their screen or chart is let go; what DGX keeps of a screen besides its pixels, about 150 bytes, comes from the common
- * heap. Without this call a script makes no screen and no chart. The record serves every interpreter of the program,
- * and must live as long as the screens and charts it gave memory to.
+ * heap. Without this call a script makes no screen and no chart, and takes no picture or font from a pack. The record
+ * serves every interpreter of the program, and must live as long as whatever it gave memory to.
  *
  *     static dgx_tcl_memory_t drawing = DGX_TCL_MEMORY_HEAP(64 * 1024);
  *     dgx_tcl_draw_memory(&drawing);

@@ -7,8 +7,9 @@ include dgx_tcl_draw.h
 
 # a screen; one a script made is let go by dgx_tcl_draw_screen_release(), with its pixels
 type screen {dgx_screen_t *} dgx_tcl_draw_screen_release
-# a font the program asks for in its CMakeLists and lends: dgx text takes the one named &font unless -font names another
-type font {const dgx_font_t *}
+# a font the program asks for in its CMakeLists and lends: dgx text takes the one named &font unless -font names another;
+# one a command took from a pack, romfs font, is given back by dgx_tcl_draw_font_release()
+type font {const dgx_font_t *} dgx_tcl_draw_font_release
 
 # The paint of a shape, the last words of the commands that take it: soft edges, translucent, mixed with a paper
 # instead of with what lies on the screen, a gradient {x0 y0 x1 y1 color} from the color of the shape to that color.

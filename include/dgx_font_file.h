@@ -62,7 +62,7 @@ esp_err_t dgx_font_file_memory(const void *bytes, size_t length, size_t *memory)
  * @param length Bytes of the buffer, the file and anything after it.
  * @param memory size bytes, aligned as malloc() gives it, which live as long as the font.
  * @param size   At least what dgx_font_file_memory() said for these bytes.
- * @param font   Out: the font.
+ * @param font   Out: the font, its dgx_font_t at the start of memory.
  * @return ESP_OK; ESP_ERR_INVALID_SIZE when the memory is too small or not aligned; the rest as
  *         dgx_font_file_memory() returns them, the file being checked again.
  */

@@ -190,8 +190,10 @@ static esp_err_t axes_again(dgx_screen_t *scr, dgx_tcl_chart_t *c, bool whole)
 
 void dgx_tcl_charts_release(dgx_tcl_chart_t *c)
 {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 3; ++i) {
         dgx_tcl_draw_free(c->memory, c->axes[i].text, c->axes[i].text_size);
+        dgx_tcl_draw_record_release(c->axes[i].font);
+    }
     if (!c->own) return;
     const size_t bytes = (size_t)c->chart->count * sizeof(int32_t);
     for (int i = 0; i < c->chart->series_count; ++i)
@@ -428,6 +430,7 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     /* the unit and the labels, each ended by a 0, in one piece of the memory of the chart; the old axis goes first */
     chart_axis_t *kept = &c->axes[a.axis.side];
     dgx_tcl_draw_free(c->memory, kept->text, kept->text_size);
+    dgx_tcl_draw_record_release(kept->font);
     *kept = (chart_axis_t){0};
     if (!(a.text = dgx_tcl_draw_alloc_in(call, c->memory, size, "the labels of an axis"))) return DGX_TCL_ERROR;
     a.text_size = size;
@@ -440,6 +443,8 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
         at += t.len + 1;
     }
     *kept = a;
+    /* a font of a pack stays while the axis draws with it, though the script lets its last reference go */
+    dgx_tcl_draw_record_hold(a.font);
     return drawn(call, axis_draw(scr, v.chart, kept));
 }
 

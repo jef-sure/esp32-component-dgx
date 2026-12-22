@@ -23,6 +23,7 @@
 #include "dgx_vscreen.h"
 
 #include "dgx_draw_tcl.h"
+#include "draw_memory.h"
 
 /* the largest radius of a circle: the bits above it would ask dgx_fill_circle() for a soft edge */
 #define RADIUS_MAX 32767
@@ -645,6 +646,11 @@ dgx_tcl_status_t dgx_tcl_draw_snapshot(dgx_tcl_call_t *call, dgx_screen_t *scree
     if (err == ESP_ERR_INVALID_ARG)
         return dgx_tcl_error(call, DGX_TCL_LIT("bad snapshot: a name of letters, digits, -, _ and . and a rectangle on the screen"));
     return dgx_tcl_error(call, DGX_TCL_LIT("the snapshot could not be written"));
+}
+
+void dgx_tcl_draw_font_release(const dgx_font_t *font)
+{
+    dgx_tcl_draw_record_release(font);
 }
 
 void dgx_tcl_draw_screen_release(dgx_screen_t *screen)

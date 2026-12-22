@@ -12,8 +12,14 @@
 #include "dgx_image.h"
 #include "dgx_image_file.h"
 #include "dgx_tcl_draw.h"
+#include "draw_memory.h"
 
 #include "dgx_image_tcl.h"
+
+void dgx_tcl_image_picture_release(const dgx_image_file_t *file)
+{
+    dgx_tcl_draw_record_release(file);
+}
 
 /* whether index names a picture of the file; false with the error set */
 static bool index_ok(dgx_tcl_call_t *call, const dgx_image_file_t *file, int32_t index)
