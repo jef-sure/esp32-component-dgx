@@ -570,10 +570,13 @@ described in [romfs.txt](https://github.com/chexum/genromfs/blob/master/romfs.tx
 of genromfs. DGX reads the images of `genromfs` too. They have no version, no
 CRC32 and an alignment of 16; links and devices in them are passed over.
 
-Right after the image `tools/dgx_romfs.py` puts a block of its own, which
-romfs readers do not look at. The image starts with `-rom1fs-`, and its size is
-in the 4 bytes at offset 8, a multiple of 1024; the block starts at that
-offset. All numbers are big-endian.
+The image starts with `-rom1fs-`, and its size is in the 4 bytes at offset 8.
+All numbers are big-endian. The size of a pack made by DGX is a multiple of
+1024. `genromfs` writes the size up to the end of the last file, and the zeros
+that pad its image to 1024 bytes follow it.
+
+Right after the image, at the offset its size gives, `tools/dgx_romfs.py` puts
+a block of its own, which romfs readers do not look at.
 
 Table 5. The block after the image
 

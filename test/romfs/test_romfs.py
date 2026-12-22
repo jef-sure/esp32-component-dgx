@@ -52,6 +52,40 @@ def tree(root):
     return files, dirs
 
 
+def genromfs_image(root, order=sorted):
+    """the image genromfs makes of the directory root, laid out without the packer: the "." of the root is its own
+    header and every other "." and ".." a hard link, a directory has the execute bit, 8, the names come in the order given, and
+    the size field ends with the last entry, the zeros that pad the image to 1024 after it not counted"""
+    out = bytearray(b"-rom1fs-" + bytes(8) + b"rom 6949a1b2" + bytes(4))
+    top = len(out)
+
+    def lay(path, own, parent):
+        names = [".", ".."] + order(os.listdir(path), key=os.fsencode)
+        for name in names:
+            off, raw, data = len(out), os.fsencode(name), b""
+            head = 16 + len(raw) + 16 - len(raw) % 16  # a zero at least ends the name
+            full = os.path.join(path, name)
+            if off == top:
+                kind, spec = 1 | 8, off
+            elif name in (".", ".."):
+                kind, spec = 0, own if name == "." else parent
+            elif os.path.isdir(full):
+                kind, spec = 1 | 8, off + head
+            else:
+                with open(full, "rb") as f:
+                    kind, spec, data = 2, 0, f.read()
+            out.extend(bytes(16) + raw + bytes(head - 16 - len(raw)) + data + bytes(-len(data) % 16))
+            if kind & 1 and off != top:
+                lay(full, off, own)
+            struct.pack_into(">III", out, off, (0 if name == names[-1] else len(out)) | kind, spec, len(data))
+            struct.pack_into(">I", out, off + 12, -word_sum(bytes(out[off:off + head])) & 0xFFFFFFFF)
+
+    lay(root, top, top)
+    struct.pack_into(">I", out, 8, len(out))
+    struct.pack_into(">I", out, 12, -word_sum(bytes(out[:512])) & 0xFFFFFFFF)
+    return bytes(out) + bytes(-len(out) % 1024)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="romfs-test-")
@@ -650,6 +684,60 @@ class Mount(unittest.TestCase):
             self.assertEqual(tree(mnt), tree(src))
         finally:
             subprocess.run(["umount", mnt], check=True)
+
+
+class SizeNotRounded(Base):
+    """images laid out as genromfs does it: genromfs itself is not needed"""
+    def written(self, image):
+        path = self.path("g.romfs")
+        with open(path, "wb") as f:
+            f.write(image)
+        return path
+
+    def test_list_and_extract(self):
+        for order in (sorted, lambda names, key: sorted(names, key=key, reverse=True)):
+            data = genromfs_image(self.src, order)
+            self.assertNotEqual(be(data, 8) % 1024, 0)
+            self.assertEqual(len(data) % 1024, 0)
+            path, out = self.written(data), self.path("out")
+            code, listed = run_out("list", path)
+            self.assertEqual(code, 0)
+            paths = [line.split(" ", 2)[-1] for line in listed.splitlines()]
+            self.assertEqual(set(paths), {"a.txt", "empty", "d/", "d/b.bin", "d/e/", "пример.txt"})
+            self.assertEqual(paths.index("a.txt") < paths.index("empty"), order is sorted)
+            code, err = run("extract", path, out)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(tree(out), tree(self.src))
+            shutil.rmtree(out)
+
+    def test_check(self):
+        data = genromfs_image(self.src)
+        size = be(data, 8)
+        for image in (data, data[:size], data[:size + 1]):
+            self.assertEqual(run("check", self.written(image)), (0, ""))
+        for image in (data + b"\0", data + b"\xff" * 100, data[:-1] + b"\1", data[:size] + b"dgx" + data[size + 3:]):
+            code, err = run("check", self.written(image))
+            self.assertEqual(code, 1)
+            self.assertIn("not a block", err)
+        self.assertEqual(run("check", self.written(data[:size - 1]))[0], 1)
+
+    def test_nothing_in_it(self):
+        empty = self.path("nothing")
+        os.makedirs(empty)
+        data = genromfs_image(empty)
+        self.assertEqual(be(data, 8), 96)  # the sum of the first bytes ends with the image
+        self.assertEqual(run("check", self.written(data)), (0, ""))
+        self.assertEqual(run_out("list", self.path("g.romfs")), (0, ""))
+
+    def test_block_after_it(self):
+        """an image with a block is the packer's, whose size is a multiple of 1024"""
+        data = genromfs_image(self.src)
+        head = data[:be(data, 8)] + b"dgxromfs" + struct.pack(">IHHI", 24, 2, 4, 16)
+        data = head + struct.pack(">I", zlib.crc32(head))
+        self.assertEqual(dgx_romfs.read(data).align, 16)
+        code, err = run("check", self.written(data))
+        self.assertEqual(code, 1)
+        self.assertIn("multiple of 1024", err)
 
 
 class Genromfs(unittest.TestCase):

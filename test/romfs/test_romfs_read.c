@@ -123,11 +123,11 @@ static void files_and_dirs(const dgx_romfs_t *fs, bool mapped)
         CHECK(!file.is_dir && file.size == FILES[i].length);
         const uint8_t *data = dgx_romfs_data(fs, &file);
         if (mapped) {
-            CHECK(data && (uintptr_t)data % 64 == 0 && content_ok(data, file.size));
+            CHECK(data && (uintptr_t)data % fs->align == 0 && content_ok(data, file.size));
         } else {
             CHECK(!data);
         }
-        CHECK(file.offset % 64 == 0);
+        CHECK(file.offset % fs->align == 0);
         CHECK(dgx_romfs_read(fs, &file, 0, buf, file.size) == ESP_OK && content_ok(buf, file.size));
         if (file.size > 2) {
             uint8_t part[2];
@@ -416,6 +416,20 @@ static void without_block(const bytes_t *image)
     files_and_dirs(&fs, true);
     CHECK(open_read(image, &fs) == ESP_OK && dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
     files_and_dirs(&fs, false);
+}
+
+/* an image as genromfs lays it out: its size is not a multiple of 1024, and zeros follow it */
+static void as_genromfs(const bytes_t *image)
+{
+    const uint32_t size = be32(image->data + 8);
+    CHECK(size % 1024 && image->size % 1024 == 0);
+    for (int mapped = 0; mapped < 2; ++mapped) {
+        dgx_romfs_t fs;
+        CHECK((mapped ? dgx_romfs_open_memory(image->data, image->size, &fs) : open_read(image, &fs)) == ESP_OK);
+        CHECK(!strcmp(dgx_romfs_volume(&fs), "rom 6949a1b2") && fs.align == 16 && dgx_romfs_size(&fs) == size);
+        CHECK(!dgx_romfs_version(&fs) && dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
+        files_and_dirs(&fs, mapped);
+    }
 }
 
 /* a name of 127 bytes, the longest the packer takes, and a volume name of 31 */
@@ -747,7 +761,8 @@ static void every_byte(const bytes_t *image)
 
 int main(void)
 {
-    bytes_t image = load("build/pack.romfs"), plain = load("build/noblock.romfs"), names = load("build/names.romfs");
+    bytes_t image = load("build/pack.romfs"), plain = load("build/noblock.romfs"), names = load("build/names.romfs"),
+            genromfs = load("build/genromfs.romfs");
     whole(&image);
     damaged(&image);
     stale(&image);
@@ -755,6 +770,7 @@ int main(void)
     new_field(&image);
     foreign(&image);
     without_block(&plain);
+    as_genromfs(&genromfs);
     long_names(&names);
     block_fields(&image);
     failing_source(&image);
@@ -765,5 +781,6 @@ int main(void)
     free(image.data);
     free(plain.data);
     free(names.data);
+    free(genromfs.data);
     CHECK_DONE();
 }

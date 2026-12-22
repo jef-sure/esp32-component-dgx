@@ -5,7 +5,8 @@
     dgx_romfs.py list IMAGE                    the offset of its data, size and path of every file; every directory as path/
     dgx_romfs.py extract IMAGE DIR             the files of IMAGE written under DIR
     dgx_romfs.py check IMAGE                   both sums of romfs, the block and its CRC32, the order, the hard links
-                                               and the alignment; after the image nothing, or a whole block and any bytes
+                                               and the alignment; after the image nothing but zeros up to a multiple of
+                                               1024, or a whole block and any bytes
 
 Options of pack:
 
@@ -37,7 +38,8 @@ Right after the image comes the block, the fields Linux does not look at:
     CRC32             4, of the image and the block before it, as zlib.crc32 makes it
 
 Tag 1 is the version, UTF-8; tag 2 the alignment, 4 bytes. A reader skips a tag it does not know. An image without the
-block, as genromfs makes it, is read, with no version and no CRC32 to check.
+block, as genromfs makes it, is read, with no version and no CRC32 to check. The size field of genromfs ends with the
+last file, and the zeros that pad the image to 1024 bytes follow it.
 
 As a module:
 
@@ -291,17 +293,18 @@ def _read_block(image, size, img):
 
 def read(image, strict=False):
     """an Image of the bytes. The sums of romfs and the CRC32 of the block, if there is one, are checked, and bytes
-    that are not a block are passed over; strict refuses them right after the image, and adds the order of the names,
-    . and .. first and naming the right directories, and the alignment the block tells"""
+    that are not a block are passed over; strict refuses them right after the image, but for the zeros that pad it, and
+    adds the order of the names, . and .. first and naming the right directories, the alignment the block tells and the
+    size of an image with a block"""
     image = bytes(image)
     if len(image) < 32 or image[:8] != MAGIC:
         raise RomfsError("not a romfs image: no %s at the start" % MAGIC.decode())
     size = struct.unpack_from(">I", image, 8)[0]
     if size > len(image):
         raise RomfsError("the image is %d bytes, its header says %d: cut short" % (len(image), size))
-    if size < 32 or size % PAD:
-        raise RomfsError("size %d in the header is not a multiple of %d" % (size, PAD))
-    if _sum(image[:min(512, size)]) != 0:
+    if size < 32:
+        raise RomfsError("size %d in the header is too small for a volume" % size)
+    if _sum(image[:min(512, size) & ~3]) != 0:
         raise RomfsError("sum of the volume header is wrong")
     img = Image()
     img.size = size
@@ -314,7 +317,9 @@ def read(image, strict=False):
     if root + 16 > size:
         raise RomfsError("no entries after the volume name")
     length = _read_block(image, size, img)
-    if strict and not length and size != len(image):
+    if strict and length and size % PAD:
+        raise RomfsError("size %d in the header of an image with a block is not a multiple of %d" % (size, PAD))
+    if strict and not length and (len(image) > _up(size, PAD) or any(image[size:])):
         raise RomfsError("%s after the image that are not a block: the block is damaged or cut short"
                          % _plural(len(image) - size))
     seen = set()
