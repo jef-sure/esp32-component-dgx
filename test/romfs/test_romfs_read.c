@@ -2,6 +2,7 @@
  * The reader of dgx_romfs.h against images tools/dgx_romfs.py makes (test/romfs/Makefile): a mapped source and one that
  * is only read, paths, directories, the CRC32, and images damaged on purpose.
  */
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -436,14 +437,257 @@ static void walk(const dgx_romfs_t *fs, const char *path, int depth)
     }
 }
 
+/* the logs of the many failures made on purpose are not wanted; the reports of the sanitizers still are */
+static int hushed_err;
+
+static void hush(void)
+{
+    fflush(stderr);
+    hushed_err     = dup(2);
+    const int null = open("/dev/null", O_WRONLY);
+    __sanitizer_set_report_fd((void *)(intptr_t)hushed_err);
+    dup2(null, 2);
+    close(null);
+}
+
+static void unhush(void)
+{
+    fflush(stderr);
+    dup2(hushed_err, 2);
+    __sanitizer_set_report_fd((void *)(intptr_t)2);
+    close(hushed_err);
+}
+
+/* a source whose read fails at one call, counted from 1 */
+typedef struct {
+    const bytes_t *b;
+    long           calls, fail_at;
+    esp_err_t      with;
+} failing_t;
+
+static esp_err_t read_failing(void *ctx, uint32_t offset, void *buf, size_t n)
+{
+    failing_t *f = ctx;
+    if (++f->calls == f->fail_at) return f->with;
+    return read_bytes((void *)f->b, offset, buf, n);
+}
+
+static bool all_zeros(const dgx_romfs_t *fs)
+{
+    static const dgx_romfs_t zeros;
+    return !fs->source.read && !fs->source.mapped && !fs->source.ctx && !fs->source.size && !fs->size && !fs->root && !fs->align &&
+           !fs->block && !fs->end && !fs->release && !memcmp(fs->volume, zeros.volume, sizeof fs->volume) &&
+           !memcmp(fs->version, zeros.version, sizeof fs->version) && !fs->own;
+}
+
+/* every call of the pack in turn, up to the first error */
+static esp_err_t use_all(failing_t *f)
+{
+    const dgx_romfs_source_t source = {.size = (uint32_t)f->b->size, .read = read_failing, .ctx = f};
+    dgx_romfs_t              fs;
+    esp_err_t                err = dgx_romfs_open_source(&source, &fs);
+    if (err != ESP_OK) {
+        CHECK(all_zeros(&fs));
+        return err;
+    }
+    dgx_romfs_file_t  file;
+    dgx_romfs_dir_t   dir;
+    dgx_romfs_entry_t entry;
+    uint8_t           buf[600];
+    if ((err = dgx_romfs_find(&fs, "d/b.bin", &file)) != ESP_OK) return err;
+    if ((err = dgx_romfs_dir(&fs, "d", &dir)) != ESP_OK) return err;
+    while ((err = dgx_romfs_next(&dir, &entry)) == ESP_OK) {}
+    if (err != ESP_ERR_NOT_FOUND || (f->fail_at && f->calls >= f->fail_at)) return err;
+    if ((err = dgx_romfs_read(&fs, &file, 0, buf, file.size)) != ESP_OK) return err;
+    return dgx_romfs_verify(&fs);
+}
+
+/* the read of the source fails at every call: the error comes back, and no "not found" of the source looks like an answer */
+static void failing_source(const bytes_t *image)
+{
+    failing_t f = {.b = image};
+    CHECK(use_all(&f) == ESP_OK);
+    const long calls = f.calls;
+    CHECK(calls > 20);
+    static const struct {
+        esp_err_t given, expected;
+    } ERRORS[] = {{ESP_ERR_NO_MEM, ESP_ERR_NO_MEM}, {ESP_ERR_NOT_FOUND, ESP_FAIL}};
+    long wrong = 0;
+    hush();
+    for (size_t i = 0; i < 2; ++i)
+        for (long at = 1; at <= calls; ++at) {
+            f = (failing_t){.b = image, .fail_at = at, .with = ERRORS[i].given};
+            if (use_all(&f) != ERRORS[i].expected) wrong = at;
+        }
+    unhush();
+    if (wrong) fprintf(stderr, "the error of the read number %ld did not come back\n", wrong);
+    CHECK(!wrong);
+}
+
+/* the image of a pack followed by a block of the given fields; length 0 in the argument: the true one */
+static void block_case(const bytes_t *image, const uint8_t *fields, uint32_t n, const uint32_t *length, esp_err_t expected)
+{
+    static uint8_t buffer[1 << 16];
+    const uint32_t size = be32(image->data + 8), whole_block = 12 + n + 4;
+    memcpy(buffer, image->data, size);
+    memcpy(buffer + size, "dgxromfs", 8);
+    put32(buffer + size + 8, length ? *length : whole_block);
+    memcpy(buffer + size + 12, fields, n);
+    put32(buffer + size + 12 + n, crc_of(buffer, size + 12 + n));
+    bytes_t     b = copy_of(buffer, size + whole_block);
+    dgx_romfs_t fs;
+    CHECK(open_read(&b, &fs) == expected);
+    CHECK(expected == ESP_OK || all_zeros(&fs));
+    if (expected != ESP_OK) CHECK(dgx_romfs_open_memory(b.data, b.size, &fs) == expected);
+    free(b.data);
+}
+
+static void block_fields(const bytes_t *image)
+{
+    static const uint32_t lengths[] = {0, 18, 0xFFFFFFFCu};
+    for (size_t i = 0; i < 3; ++i) block_case(image, (const uint8_t *)"", 0, &lengths[i], ESP_ERR_INVALID_SIZE);
+    block_case(image, (const uint8_t *)"", 0, NULL, ESP_OK);
+
+    static const uint8_t past[8] = {0, 99, 0, 5, 'l', 'a', 't', 'e'};
+    block_case(image, past, sizeof past, NULL, ESP_ERR_INVALID_SIZE);
+
+    uint8_t version[4 + 64] = {0, 1, 0, 64};
+    memset(version + 4, 'v', 64);
+    block_case(image, version, sizeof version, NULL, ESP_ERR_INVALID_SIZE);
+    version[3]     = 63;
+    version[4 + 63] = 0;
+    block_case(image, version, sizeof version, NULL, ESP_OK);
+
+    static const uint32_t bad[] = {0, 1, 8, 48, 8192, 0x80000000u}, good[] = {16, 4096};
+    uint8_t               align[8] = {0, 2, 0, 4};
+    for (size_t i = 0; i < 6; ++i) {
+        put32(align + 4, bad[i]);
+        block_case(image, align, sizeof align, NULL, ESP_ERR_INVALID_SIZE);
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        put32(align + 4, good[i]);
+        block_case(image, align, sizeof align, NULL, ESP_OK);
+    }
+}
+
+static int open_files(void)
+{
+    DIR *d = opendir("/proc/self/fd");
+    CHECK(d != NULL);
+    int n = 0;
+    while (d && readdir(d)) ++n;
+    if (d) closedir(d);
+    return n;
+}
+
+static void write_file(const char *path, const void *data, size_t n)
+{
+    FILE *f = fopen(path, "wb");
+    CHECK(f && fwrite(data, 1, n, f) == n);
+    if (f) fclose(f);
+}
+
+/* a pack of a file through stdio: never mapped */
+static void from_file(const bytes_t *image)
+{
+    const int   files = open_files();
+    dgx_romfs_t fs;
+    CHECK(dgx_romfs_open_file("build/pack.romfs", &fs) == ESP_OK);
+    CHECK(!strcmp(dgx_romfs_volume(&fs), "res") && !strcmp(dgx_romfs_version(&fs), "1.4"));
+    CHECK(dgx_romfs_verify(&fs) == ESP_OK);
+    files_and_dirs(&fs, false);
+    paths(&fs);
+    dgx_romfs_close(&fs);
+    CHECK(all_zeros(&fs));
+    dgx_romfs_close(&fs);
+    CHECK(all_zeros(&fs));
+
+    CHECK(dgx_romfs_open_file("build/nope.romfs", &fs) == ESP_ERR_NOT_FOUND && all_zeros(&fs));
+    CHECK(dgx_romfs_open_file("build/pack.romfs/x", &fs) == ESP_ERR_NOT_FOUND && all_zeros(&fs));
+    CHECK(dgx_romfs_open_file("build", &fs) == ESP_ERR_INVALID_ARG && all_zeros(&fs));
+    CHECK(dgx_romfs_open_file(NULL, &fs) == ESP_ERR_INVALID_ARG && all_zeros(&fs));
+    CHECK(dgx_romfs_open_file("build/pack.romfs", NULL) == ESP_ERR_INVALID_ARG);
+
+    write_file("build/bad.romfs", image->data, image->size / 2);
+    CHECK(dgx_romfs_open_file("build/bad.romfs", &fs) == ESP_ERR_INVALID_SIZE && all_zeros(&fs));
+    write_file("build/bad.romfs", "", 0);
+    CHECK(dgx_romfs_open_file("build/bad.romfs", &fs) == ESP_ERR_INVALID_SIZE && all_zeros(&fs));
+    /* sparse: 4 GB and a little more, of which nothing is written */
+    CHECK(truncate("build/bad.romfs", (off_t)UINT32_MAX + 1) == 0);
+    CHECK(dgx_romfs_open_file("build/bad.romfs", &fs) == ESP_ERR_INVALID_SIZE && all_zeros(&fs));
+    CHECK(unlink("build/bad.romfs") == 0);
+    CHECK(open_files() == files);
+
+    /* a file that shrinks while it is open; larger than the buffer of stdio */
+    static uint8_t buffer[1 << 18];
+    FILE          *f = fopen("build/big.romfs", "rb");
+    CHECK(f != NULL);
+    if (!f) return;
+    const size_t n = fread(buffer, 1, sizeof buffer, f);
+    fclose(f);
+    write_file("build/shrink.romfs", buffer, n);
+    CHECK(dgx_romfs_open_file("build/shrink.romfs", &fs) == ESP_OK);
+    dgx_romfs_file_t file;
+    uint8_t          part[16];
+    CHECK(dgx_romfs_find(&fs, "big", &file) == ESP_OK && file.size == 100000);
+    CHECK(truncate("build/shrink.romfs", 512) == 0);
+    CHECK(dgx_romfs_read(&fs, &file, file.size - sizeof part, part, sizeof part) == ESP_ERR_INVALID_SIZE);
+    CHECK(dgx_romfs_verify(&fs) == ESP_ERR_INVALID_SIZE);
+    dgx_romfs_close(&fs);
+    CHECK(unlink("build/shrink.romfs") == 0);
+    CHECK(open_files() == files);
+}
+
+/* on the computer a partition is the file <label>.romfs of DGX_ROMFS_DIR, read whole, so that its data has addresses */
+static void from_partition(const bytes_t *image)
+{
+    const int   files = open_files();
+    dgx_romfs_t fs;
+    CHECK(setenv("DGX_ROMFS_DIR", "build", 1) == 0);
+    CHECK(dgx_romfs_open_partition("pack", &fs) == ESP_OK);
+    CHECK(open_files() == files);
+    CHECK(!strcmp(dgx_romfs_volume(&fs), "res") && !strcmp(dgx_romfs_version(&fs), "1.4"));
+    CHECK(dgx_romfs_verify(&fs) == ESP_OK);
+    files_and_dirs(&fs, true);
+    paths(&fs);
+    dgx_romfs_close(&fs);
+    CHECK(all_zeros(&fs));
+    dgx_romfs_close(&fs);
+    CHECK(all_zeros(&fs));
+
+    CHECK(dgx_romfs_open_partition("nope", &fs) == ESP_ERR_NOT_FOUND && all_zeros(&fs));
+    CHECK(dgx_romfs_open_partition(NULL, &fs) == ESP_ERR_INVALID_ARG && all_zeros(&fs));
+    CHECK(dgx_romfs_open_partition("pack", NULL) == ESP_ERR_INVALID_ARG);
+    static char label[5000];
+    memset(label, 'x', sizeof label - 1);
+    CHECK(dgx_romfs_open_partition(label, &fs) == ESP_ERR_INVALID_ARG && all_zeros(&fs));
+
+    /* an erased partition; one with old bytes after the pack */
+    static uint8_t buffer[1 << 16];
+    memset(buffer, 0xFF, sizeof buffer);
+    write_file("build/erased.romfs", buffer, sizeof buffer);
+    CHECK(dgx_romfs_open_partition("erased", &fs) == ESP_ERR_INVALID_ARG && all_zeros(&fs));
+    memcpy(buffer, image->data, image->size);
+    write_file("build/erased.romfs", buffer, sizeof buffer);
+    CHECK(dgx_romfs_open_partition("erased", &fs) == ESP_OK);
+    CHECK(fs.source.size == image->size && dgx_romfs_verify(&fs) == ESP_OK);
+    dgx_romfs_close(&fs);
+    CHECK(unlink("build/erased.romfs") == 0);
+
+    /* without DGX_ROMFS_DIR, the current directory */
+    CHECK(unsetenv("DGX_ROMFS_DIR") == 0);
+    CHECK(dgx_romfs_open_partition("pack", &fs) == ESP_ERR_NOT_FOUND);
+    CHECK(chdir("build") == 0);
+    CHECK(dgx_romfs_open_partition("pack", &fs) == ESP_OK);
+    dgx_romfs_close(&fs);
+    CHECK(chdir("..") == 0);
+    CHECK(open_files() == files);
+}
+
 /* each byte of the image changed in turn: nothing is read outside the source, and verify() never takes it */
 static void every_byte(const bytes_t *image)
 {
-    /* the logs of thousands of damaged images are not wanted; the reports of the sanitizers still are */
-    fflush(stderr);
-    const int err = dup(2), null = open("/dev/null", O_WRONLY);
-    __sanitizer_set_report_fd((void *)(intptr_t)err);
-    dup2(null, 2);
+    hush();
     const uint32_t size       = be32(image->data + 8);
     long           taken = -1, not_magic = -1;
     const int      before = check_failures;
@@ -470,11 +714,7 @@ static void every_byte(const bytes_t *image)
         b.data[at] = image->data[at];
     }
     free(b.data);
-    fflush(stderr);
-    dup2(err, 2);
-    __sanitizer_set_report_fd((void *)(intptr_t)2);
-    close(err);
-    close(null);
+    unhush();
     if (check_failures != before) fprintf(stderr, "the checks above failed on an image with a byte changed\n");
     if (taken >= 0) fprintf(stderr, "verify() took the image with byte %ld changed\n", taken);
     if (not_magic >= 0) fprintf(stderr, "the magic of the block and verify() disagree at byte %ld\n", not_magic);
@@ -492,6 +732,10 @@ int main(void)
     foreign(&image);
     without_block(&plain);
     long_names(&names);
+    block_fields(&image);
+    failing_source(&image);
+    from_file(&image);
+    from_partition(&image);
     every_byte(&image);
     CHECK(!outside);
     free(image.data);

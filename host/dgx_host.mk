@@ -29,7 +29,7 @@ DGX_HOST_SRCS_MORPH   := $(addprefix $(DGX_ROOT)/src/morph/, matrix.c morph.c mo
 # the frame buffer of a DSI display: dirty areas, tiles, the flip of two buffers
 DGX_HOST_SRCS_FB      := $(addprefix $(DGX_ROOT)/src/bus/, fb_area.c fb_tiles.c fb_flip.c)
 # packs of files in romfs format, include/dgx_romfs.h
-DGX_HOST_SRCS_ROMFS   := $(DGX_ROOT)/src/romfs/romfs.c
+DGX_HOST_SRCS_ROMFS   := $(addprefix $(DGX_ROOT)/src/romfs/, romfs.c romfs_file.c romfs_partition.c)
 # the fonts DGX ships
 DGX_HOST_SRCS_FONTS   := $(wildcard $(DGX_ROOT)/src/fonts/*.c)
 

@@ -14,8 +14,13 @@
  *     if (dgx_romfs_open_memory(data, size, &res) == ESP_OK && dgx_romfs_find(&res, "icons/wifi.dgxi", &file) == ESP_OK)
  *         draw(dgx_romfs_data(&res, &file), file.size);
  *
- * Nothing is allocated: the structures live where the caller keeps them. The bytes come from a source. A mapped one,
- * memory, gives pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
+ * Nothing is allocated: the structures live where the caller keeps them. The bytes come from a source: memory, a file,
+ * a partition of the flash or a read function of the program. A mapped one, memory or a mapped partition, gives
+ * pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
+ *
+ * Several tasks may read a mapped pack, or one of a partition, at once, each with a dgx_romfs_dir_t of its own. A pack
+ * of a file shares one position in it, so one task at a time uses it; a source of the program allows what its read
+ * function allows. No task uses a pack while another closes it.
  *
  * A path is names divided by "/", as "d/b.bin", UTF-8, at most 255 bytes. One "/" at the start is allowed, "" and "/"
  * are the directory of the pack itself, and a "/" at the end is allowed for a directory only. "." and "..", an empty
@@ -29,7 +34,7 @@
  * An image made by genromfs, without the block and with its names in no order, is read too. It holds files and
  * directories; an entry of another kind, a link or a device, is passed over.
  *
- * The code of this file is in a source of its own: a program that does not call it does not carry it.
+ * The code of this file is in sources of its own: a program that does not call it does not carry it.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -43,7 +48,7 @@ extern "C" {
 // @formatter:on
 #endif
 
-/** Bytes of a source of the program. */
+/** Bytes of a source of the program. An ESP_ERR_NOT_FOUND of its read is given on as ESP_FAIL. */
 typedef struct {
     uint32_t    size;   /**< bytes the source holds, the image and whatever follows it */
     const void *mapped; /**< all of it in the address space, or NULL */
@@ -57,8 +62,9 @@ typedef struct dgx_romfs {
     uint32_t           size, root, align; /* image size, first header of the root, alignment (16 without a block) */
     uint32_t           block;             /* offset of the block, 0 for none */
     char               volume[32], version[64]; /* version "" without one */
-    uint8_t            kind;
-    uintptr_t          own[2]; /* what close() releases: partition map, FILE * */
+    uint32_t           end;               /* bytes of the image and its block */
+    void (*release)(struct dgx_romfs *fs); /* what close() calls, set by what took something at open; NULL for nothing */
+    uintptr_t own;                         /* what it releases: a FILE *, a mapping or a copy of a partition */
 } dgx_romfs_t;
 
 /** A file or a directory of a pack, as dgx_romfs_find() gives it. */
@@ -102,7 +108,36 @@ esp_err_t dgx_romfs_open_memory(const void *data, size_t size, dgx_romfs_t *fs);
  */
 esp_err_t dgx_romfs_open_source(const dgx_romfs_source_t *source, dgx_romfs_t *fs);
 
-/** @brief Release what opening the pack took; the pack is not used after it. */
+/**
+ * @brief Open a pack that is a file, by stdio: of an SD card, or of the computer.
+ *
+ * The file is never mapped: dgx_romfs_data() gives NULL, and its bytes are read by dgx_romfs_read(). It stays open
+ * until dgx_romfs_close().
+ *
+ * @return As dgx_romfs_open_memory(); ESP_ERR_NOT_FOUND if there is no such file, ESP_ERR_INVALID_ARG for a directory,
+ *         ESP_ERR_INVALID_SIZE for a file of more than 4 GB or one that is shorter than it was, ESP_FAIL if the file
+ *         cannot be opened or read.
+ */
+esp_err_t dgx_romfs_open_file(const char *path, dgx_romfs_t *fs);
+
+/**
+ * @brief Open the pack of a data partition of the flash, by its label.
+ *
+ * The image and its block are mapped, not the rest of the partition, so dgx_romfs_data() gives the data of a file in
+ * the flash. If the mapping fails, as when the pack is larger than the window of the chip for data, a warning goes to
+ * the log and the pack is read in pieces: dgx_romfs_data() gives NULL, dgx_romfs_read() works.
+ *
+ * On the computer and on the linux target of ESP-IDF the partition is the file <label>.romfs of the directory named by
+ * the environment variable DGX_ROMFS_DIR, or of the current one without it. The image and its block are read whole
+ * into allocated memory, which dgx_romfs_close() frees, and dgx_romfs_data() works as on a mapped partition.
+ *
+ * @return As dgx_romfs_open_memory(), also for a partition that is erased or holds something else; ESP_ERR_NOT_FOUND if
+ *         there is no such partition, or the error of reading it. On the computer: the errors of dgx_romfs_open_file(),
+ *         ESP_ERR_NO_MEM, and ESP_ERR_INVALID_ARG for a name too long for a path.
+ */
+esp_err_t dgx_romfs_open_partition(const char *label, dgx_romfs_t *fs);
+
+/** @brief Release what opening the pack took and clear *fs; the pack is not used after it. A second call does nothing. */
 void dgx_romfs_close(dgx_romfs_t *fs);
 
 /** @brief The name of the volume, of at most 31 bytes: a longer one of another packer is cut. */
@@ -128,14 +163,14 @@ esp_err_t dgx_romfs_find(const dgx_romfs_t *fs, const char *path, dgx_romfs_file
 
 /**
  * @brief The data of a file where it lies, file->size bytes, at a multiple of the alignment of the pack.
- * @return The data; NULL if the source is not mapped, or file is a directory or not one of this pack.
+ * @return The data; NULL if the source is not mapped, file is a directory, or its range does not lie inside the image.
  */
 const void *dgx_romfs_data(const dgx_romfs_t *fs, const dgx_romfs_file_t *file);
 
 /**
  * @brief Read n bytes of a file from offset.
  * @return ESP_OK; ESP_ERR_INVALID_SIZE, nothing read, if offset + n is past the end of the file; ESP_ERR_INVALID_ARG
- *         for a directory or a file that is not one of this pack; or the error of the source.
+ *         for a directory or a file whose range does not lie inside the image; or the error of the source.
  */
 esp_err_t dgx_romfs_read(const dgx_romfs_t *fs, const dgx_romfs_file_t *file, uint32_t offset, void *buf, size_t n);
 

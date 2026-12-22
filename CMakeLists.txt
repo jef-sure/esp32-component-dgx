@@ -22,7 +22,7 @@ set(srcs
 	"src/text/font.c" "src/text/hw_font.c" "src/draw/bezier.c" "src/text/hw_morph.c" "src/text/font_morph.c" "src/text/font_file.c"
 	"src/draw/gauge.c" "src/draw/texture.c" "src/draw/ellipse.c" "src/draw/scroll.c" "src/draw/rectangles.c" "src/draw/segment.c" "src/draw/shape.c" "src/draw/chart.c"
 	"src/vscreen/lut.c" "src/vscreen/scale.c" "src/vscreen/overlay.c" "src/vscreen/image.c" "src/vscreen/image_file.c"
-	"src/romfs/romfs.c")
+	"src/romfs/romfs.c" "src/romfs/romfs_file.c" "src/romfs/romfs_partition.c")
 
 list(APPEND srcs ${dgx_font_sources})
 
@@ -261,7 +261,8 @@ if(NOT dgx_linux)
 	list(APPEND dgx_requires esp_lcd)
 
 	# the 2D DMA that copies between the frame buffers of a DSI display has its own component since IDF 6
-	set(dgx_priv_requires esp_mm esp_timer)
+	# esp_partition: a pack of files in a partition of the flash, src/romfs/romfs_partition.c
+	set(dgx_priv_requires esp_mm esp_timer esp_partition)
 	if(IDF_VERSION_MAJOR GREATER 5)
 		list(APPEND dgx_priv_requires esp_driver_dma)
 	endif()

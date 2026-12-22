@@ -9,7 +9,7 @@ CFLAGS ?= -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -f
 CFLAGS += $(DGX_HOST_CFLAGS) -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format
 BUILD  := build
 PACKER := $(ROOT)/tools/dgx_romfs.py
-IMAGES := $(addprefix $(BUILD)/, pack.romfs noblock.romfs names.romfs)
+IMAGES := $(addprefix $(BUILD)/, pack.romfs noblock.romfs names.romfs big.romfs)
 
 all: packer reader
 
@@ -37,6 +37,11 @@ $(BUILD)/noblock.romfs: $(BUILD)/tree.stamp $(PACKER)
 
 $(BUILD)/names.romfs: $(BUILD)/tree.stamp $(PACKER)
 	python3 $(PACKER) pack - $@ --volume abcdefghijklmnopqrstuvwxyz01234 --add n/$$(printf 'q%.0s' $$(seq 127))=$(BUILD)/tree/d/b.bin
+
+# a file larger than the buffer of stdio
+$(BUILD)/big.romfs: $(PACKER) Makefile | $(BUILD)
+	python3 -c 'open("$(BUILD)/big.bin", "wb").write(bytes(100000))'
+	python3 $(PACKER) pack - $@ --volume big --add big=$(BUILD)/big.bin
 
 $(BUILD):
 	mkdir -p $@

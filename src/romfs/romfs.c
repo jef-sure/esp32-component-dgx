@@ -61,6 +61,18 @@ static esp_err_t broken(esp_err_t err, const char *what, uint32_t at)
     return err;
 }
 
+/*
+ * n bytes of a source that is not mapped, from offset, which are within its size. ESP_ERR_NOT_FOUND is what this reader
+ * says of a missing file and of the end of a directory, so that of a source becomes ESP_FAIL.
+ */
+static esp_err_t source_read(const dgx_romfs_t *fs, uint32_t offset, void *buf, size_t n)
+{
+    esp_err_t err = fs->source.read(fs->source.ctx, offset, buf, n);
+    if (err == ESP_OK) return ESP_OK;
+    ESP_LOGE(TAG, "the source does not give %u bytes at %u: %s", (unsigned)n, (unsigned)offset, esp_err_to_name(err));
+    return err == ESP_ERR_NOT_FOUND ? ESP_FAIL : err;
+}
+
 /* n bytes of the source from offset, which are within its size: where they lie, or read into buf */
 static esp_err_t fetch(const dgx_romfs_t *fs, uint32_t offset, uint8_t *buf, uint32_t n, const uint8_t **bytes)
 {
@@ -68,10 +80,8 @@ static esp_err_t fetch(const dgx_romfs_t *fs, uint32_t offset, uint8_t *buf, uin
         *bytes = (const uint8_t *)fs->source.mapped + offset;
         return ESP_OK;
     }
-    *bytes        = buf;
-    esp_err_t err = fs->source.read(fs->source.ctx, offset, buf, n);
-    if (err != ESP_OK) ESP_LOGE(TAG, "the source does not give %u bytes at %u: %s", (unsigned)n, (unsigned)offset, esp_err_to_name(err));
-    return err;
+    *bytes = buf;
+    return source_read(fs, offset, buf, n);
 }
 
 static uint32_t sum_words(const uint8_t *p, uint32_t n)
@@ -208,7 +218,7 @@ esp_err_t dgx_romfs_read(const dgx_romfs_t *fs, const dgx_romfs_file_t *file, ui
         memcpy(buf, (const uint8_t *)fs->source.mapped + file->offset + offset, n);
         return ESP_OK;
     }
-    return fs->source.read(fs->source.ctx, file->offset + offset, buf, n);
+    return source_read(fs, file->offset + offset, buf, n);
 }
 
 esp_err_t dgx_romfs_dir(const dgx_romfs_t *fs, const char *path, dgx_romfs_dir_t *dir)
@@ -291,6 +301,7 @@ static esp_err_t read_block(dgx_romfs_t *fs)
     fs->block = fs->size;
     uint32_t length;
     if ((err = block_length(fs, &length)) != ESP_OK) return err;
+    fs->end            = fs->block + length;
     const uint32_t end = fs->block + length - 4; /* where the CRC32 is */
     for (uint32_t at = fs->block + 12; at < end;) {
         if (end - at < 4) return broken(ESP_ERR_INVALID_SIZE, "a field of the block is cut short", at);
@@ -355,6 +366,7 @@ static esp_err_t read_volume(dgx_romfs_t *fs)
     }
     if (pos > fs->size - CHUNK) return broken(ESP_ERR_INVALID_SIZE, "no entries after the name of the volume", pos);
     fs->root = pos;
+    fs->end  = fs->size;
     return read_block(fs);
 }
 
@@ -384,7 +396,9 @@ esp_err_t dgx_romfs_open_memory(const void *data, size_t size, dgx_romfs_t *fs)
 
 void dgx_romfs_close(dgx_romfs_t *fs)
 {
-    if (fs) *fs = (dgx_romfs_t){0};
+    if (!fs) return;
+    if (fs->release) fs->release(fs);
+    *fs = (dgx_romfs_t){0};
 }
 
 const char *dgx_romfs_volume(const dgx_romfs_t *fs) { return fs ? fs->volume : ""; }
