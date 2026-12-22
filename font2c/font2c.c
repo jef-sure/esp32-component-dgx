@@ -35,6 +35,18 @@ static int dgx_rename(const char *from, const char *to)
 #define rename dgx_rename
 #endif
 
+#ifdef FONT2C_STATIC
+/* Linked with no library of the system, font2c loads none when it runs either: FreeType 2.14 asks for
+   libharfbuzz.so.0, for the hints it makes of fonts that have none, and the one of a system whose C library is
+   another than that linked here stops the program. Without it FreeType makes the hints by itself. */
+void *dlopen(const char *file, int mode)
+{
+    (void)file;
+    (void)mode;
+    return NULL;
+}
+#endif
+
 typedef struct
 {
     size_t   bitmapOffset; ///< Pointer into GFXfont->bitmap

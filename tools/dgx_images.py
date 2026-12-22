@@ -4,7 +4,9 @@ built.
 
     dgx_images.py make OUT.dgxi PNG <file>... [words]   one file of a set of pictures
     dgx_images.py check NEEDS [--depends FILE]          the needs of a file checked; FILE gets what they name
-    dgx_images.py build NEEDS OUTDIR [--no-assets]      the files of the needs, their list, dgx_assets.S and .h
+    dgx_images.py build NEEDS OUTDIR [--no-assets] [--romfs PARTITION]
+                                                        the files of the needs, their list, dgx_assets.S and .h; with
+                                                        --romfs a need without ROMFS goes into the pack of PARTITION
     dgx_images.py png IN.dgxi OUT.png [INDEX]           a picture of a file as a PNG, as DGX draws it
     dgx_images.py measure SVG [SIZE <w> <h> | SCALE <k>] the size in pixels an SVG is drawn at, WxH, without drawing
     dgx_images.py assets OUTDIR [--images LIST] [--fonts LIST] [--modules LIST]
@@ -1385,10 +1387,7 @@ def parse_words(words, base):
             except ValueError:
                 raise DgxiError("ORIGIN %s %s: an origin is two whole numbers" % tuple(xs))
         elif w == "ROMFS":
-            v = value("a label")
-            if not re.fullmatch(r"[A-Za-z0-9_.+-]+", v):
-                raise DgxiError("ROMFS '%s': a label of letters, digits and _ . + - only" % v)
-            args["romfs"] = v
+            args["romfs"] = _check_label("ROMFS", value("a label"))
         elif w == "FROM":
             args["where"] = value("a place")
     if not args["pngs"] and "gif" not in args:
@@ -1591,15 +1590,16 @@ def _write_listed(outdir, lists):
     write_assets(outdir, embedded, packed)
 
 
-def build(needs_path, outdir, assets=True, board=None):
+def build(needs_path, outdir, assets=True, board=None, romfs=None):
     """every need of a file of needs made into outdir: <name>.dgxi, dgx_images-files.txt, dgx_assets.S and .h; board
-    is the display sizes are worked out for, of board()"""
+    is the display sizes are worked out for, of board(), and romfs the partition of the needs that name none, which
+    go into the firmware without it"""
     needs, _ = read_needs(needs_path, board=board)
     os.makedirs(outdir, exist_ok=True)
     listed, files = [], []
     for name, where, args in needs:
         args = dict(args)
-        partition = args.pop("romfs", None)
+        partition = args.pop("romfs", romfs)
         try:
             data = make(name=name, board=board, **args)
         except DgxiError as e:
@@ -1616,6 +1616,31 @@ def build(needs_path, outdir, assets=True, board=None):
     for f in os.listdir(outdir):
         if f.endswith(".dgxi") and f not in made:
             os.remove(os.path.join(outdir, f))
+
+
+def _check_label(what, label):
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", label):
+        raise DgxiError("%s '%s': a label of letters, digits and _ . + - only" % (what, label))
+    return label
+
+
+def _build_options(argv):
+    """the options of build after its two arguments: whether dgx_assets is made, and the partition of --romfs or None"""
+    assets, romfs, i = True, None, 0
+    while i < len(argv):
+        if argv[i] == "--no-assets":
+            assets = False
+        elif argv[i] == "--romfs":
+            if romfs is not None:
+                raise DgxiError("--romfs given twice")
+            if i + 1 == len(argv):
+                raise DgxiError("--romfs without a label")
+            i += 1
+            romfs = _check_label("--romfs", argv[i])
+        else:
+            raise DgxiError("build NEEDS OUTDIR [--no-assets] [--romfs PARTITION], not %s" % argv[i])
+        i += 1
+    return assets, romfs
 
 
 def _board_options(argv):
@@ -1658,6 +1683,8 @@ def _board_options(argv):
 def main(argv):
     try:
         argv, display = _board_options(argv)
+        if "--romfs" in argv and argv[1] != "build":
+            raise DgxiError("--romfs is an option of build")
         if len(argv) >= 3 and argv[1] == "make":
             args = parse_words(argv[3:], os.getcwd())
             args.pop("where", None)
@@ -1694,8 +1721,9 @@ def main(argv):
             with open(argv[3], "wb") as f:
                 f.write(png)
             return 0
-        if len(argv) in (4, 5) and argv[1] == "build" and (len(argv) == 4 or argv[4] == "--no-assets"):
-            build(argv[2], argv[3], assets=len(argv) == 4, board=display)
+        if len(argv) >= 4 and argv[1] == "build":
+            assets, romfs = _build_options(argv[4:])
+            build(argv[2], argv[3], assets=assets, board=display, romfs=romfs)
             return 0
         if len(argv) >= 3 and argv[1] == "assets" and len(argv) % 2 == 1:
             lists = {"--images": None, "--fonts": None, "--modules": None}

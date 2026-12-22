@@ -953,6 +953,29 @@ def test_needs_romfs():
         shutil.rmtree(work)
 
 
+def test_romfs_option():
+    """build --romfs <partition>: the pack of the needs that name none"""
+    work = tempfile.mkdtemp(prefix="dgxi-")
+    try:
+        open(os.path.join(work, "on.png"), "wb").write(png(2, 2, [(255, 255, 255, 255)] * 4))
+        needs, out = os.path.join(work, "images.needs"), os.path.join(work, "out")
+        open(needs, "w").write("icon PNG on.png BITS 4 MASK\nbig PNG on.png ROMFS other\n")
+        code, _, err = tool("build", needs, out, "--no-assets", "--romfs", "res")
+        check(code == 0, "build with --romfs: %s" % err)
+        lines = open(os.path.join(out, "dgx_images-files.txt")).read().splitlines() if code == 0 else []
+        check(lines == ["icon icon.dgxi res", "big big.dgxi other"], "the partition of --romfs in the list: %s" % lines)
+        code, _, err = tool("build", needs, out, "--romfs", "res", "--no-assets", "--pixels", "320", "240")
+        check(code == 0, "the options in any order: %s" % err)
+        for option, what in ((("--romfs", "a b"), "--romfs 'a b': a label"), (("--romfs",), "--romfs without a label"),
+                             (("--romfs", "a", "--romfs", "b"), "--romfs given twice")):
+            code, _, err = tool("build", needs, out, "--no-assets", *option)
+            check(code == 1 and what in err, "%s: %s" % (what, err))
+        code, _, err = tool("check", needs, "--romfs", "res")
+        check(code == 1 and "--romfs is an option of build" in err, "--romfs of another command: %s" % err)
+    finally:
+        shutil.rmtree(work)
+
+
 def main():
     if not os.path.isfile(DUMP):
         print("FAIL: no %s: build it with make -C test/images" % DUMP)
@@ -969,6 +992,7 @@ def main():
     test_svg()
     test_needs()
     test_needs_romfs()
+    test_romfs_option()
     if failures:
         print("%d check(s) failed" % failures)
         return 1

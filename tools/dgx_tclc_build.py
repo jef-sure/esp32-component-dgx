@@ -2,13 +2,17 @@
 """dgx_tclc, the compiler of the Tcl scripts of DGX, built for the computer from the sources of DGX: what a build of
 ESP-IDF runs to compile the scripts of dgx_tcl_need() (project_include.cmake), into its build directory.
 
-    dgx_tclc_build.py DGX OUT
+    dgx_tclc_build.py DGX OUT [--static]
 
 DGX is the directory of DGX, OUT the program to write. The compiler of C is that of the computer: the one CC names
 when it builds a program that runs here, else cc (gcc on Windows, which MinGW and MSYS2 give; ESP-IDF has none). A
 build of ESP-IDF runs it with a PATH that leads first to the tools of the chips, whose unprefixed linker and assembler
 build nothing for the computer: when the compiler builds no program that runs, the folders of PATH whose ld or as it
 cannot build one with are left out of the PATH it runs with, wherever the tools are installed.
+
+--static links the program with no library of the computer left outside it, so that it runs on another computer of the
+same system, one with an older C library too. Where that does not link, the program is built as without the option, and
+a line says so.
 """
 import os
 import subprocess
@@ -66,7 +70,9 @@ def host_compiler():
 
 
 def main(argv):
-    if len(argv) != 3:
+    static = "--static" in argv[1:]
+    argv = argv[:1] + [a for a in argv[1:] if a != "--static"]
+    if len(argv) != 3 or any(a.startswith("--") for a in argv[1:]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     dgx, out = argv[1], argv[2]
@@ -85,6 +91,10 @@ def main(argv):
               "set CC to it", file=sys.stderr)
         return 1
     command = [compiler, "-std=gnu11", "-O1", "-w", "-I" + os.path.join(dgx, "include"), "-I" + tcl, tool] + sources + ["-o", out, "-lm"]
+    if static:
+        if fails(compiler, env, ["-static"]) == "" and subprocess.run(command + ["-static", "-s"], capture_output=True, env=env).returncode == 0:
+            return 0
+        print("dgx_tclc_build: linked with the C library of this computer: the program runs only where that library is as new")
     run = subprocess.run(command, capture_output=True, text=True, env=env)
     if run.returncode:
         print("dgx_tclc_build: dgx_tclc failed to build:\n" + (run.stderr.strip() or run.stdout.strip()), file=sys.stderr)

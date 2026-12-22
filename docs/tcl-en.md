@@ -28,7 +28,8 @@ The examples: [tcl_host](../examples/tcl_host) on the computer;
 [tcl_console](../examples/tcl_console),
 [romfs_demo](../examples/romfs_demo), whose script lies in a partition of its
 own, and [tcl_panel](../examples/tcl_panel), which takes new scripts from an SD
-card, on the CYD.
+card and whose build gives a [kit](romfs-en.md#a-kit-for-making-packs) for
+writing them without ESP-IDF, on the CYD.
 
 DGX-UI writes pages of widgets in this Tcl with Tk-style commands, `column`,
 `row`, `label`, `button`, `scale`, `checkbutton` and the rest:

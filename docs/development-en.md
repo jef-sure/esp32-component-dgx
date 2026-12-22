@@ -158,6 +158,11 @@ sanitizers, reads such images from memory, from a file and from a source that
 reads in pieces, damaged and cut ones among them, and from a partition of a
 chip, a model of its flash with encryption and without. It needs Python 3 and
 a C compiler. Where `genromfs` is installed, an image of its making is read too.
+The [kit for making packs](romfs-en.md#a-kit-for-making-packs) is tested there as
+well, by `make -C test/romfs kit` alone: a kit is put together without ESP-IDF,
+the packs it makes are compared with those the tools of the build make, and its
+refusals and messages are checked. It needs a C compiler and FreeType too, and
+checks fonts of font files where fontconfig finds DejaVu Sans.
 `test/romfs/check_cmake.sh`, run in a shell where ESP-IDF is active, builds
 the project beside it many times and checks what
 `dgx_romfs_create_partition_image()` and the word `ROMFS` make, and that
@@ -235,6 +240,8 @@ test/chips/              DGX with every option, built for every chip
 .github/workflows/       CI: check.yml runs the tests and the builds of test/chips
 tools/                   dgx_images.py, which makes pictures of PNG and GIF files into .dgxi files and
                          embeds them; dgx_romfs.py, which makes a directory into a pack of files;
+                         dgx_kit.py, which puts together the kit that makes packs without ESP-IDF, of
+                         dgx_pack.py, its command, and kit/, its instructions and licenses;
                          dgx_snapshot.py, which reads snapshots off a device; readme_version.py, which puts the version of idf_component.yml into
                          the install lines of the README, not in the component
 docs/                    morphing articles, handwritten text guides, fonts made at build time (English and Russian),
