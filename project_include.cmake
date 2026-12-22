@@ -1083,16 +1083,17 @@ endfunction()
 #     dgx_romfs_create_partition_image(<partition> [<dir>] [FLASH_IN_PROJECT] [VOLUME <name>] [VERSION <v>] [ALIGN <n>])
 #
 # As spiffs_create_partition_image() of ESP-IDF, declared in the CMakeLists of the program or of a component, once for
-# a partition. The partition is one of type data in the partition table, any subtype: "res, data, undefined, , 1M". The
-# directory is resolved from the CMakeLists that gives it. VOLUME is the name of the volume, the label of the partition
-# if not given; VERSION the version of the pack, none if not given; ALIGN the alignment of the data of every file, a
-# power of two from 16 to 4096, 16 if not given.
+# a partition; in a component the call comes after idf_component_register(). The partition is one of type data in the
+# partition table, any subtype: "res, data, undefined, , 1M". The directory is resolved from the CMakeLists that gives
+# it. VOLUME is the name of the volume, the label of the partition if not given; VERSION the version of the pack, none
+# if not given; neither may be empty. ALIGN is the alignment of the data of every file, a power of two from 16 to 4096,
+# 16 if not given.
 #
 # Every build packs the directory by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which is written again
-# only when it differs, and stops if the pack is larger than the partition or the table has no partition of that label.
-# idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The linux
-# target of ESP-IDF has no partition table and no flash: the pack is made in the same place, and the program finds it
-# with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
+# only when it differs, and stops if the pack is larger than the partition or the table has no data partition of that
+# label. idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The
+# linux target of ESP-IDF has no partition table and no flash: the pack is made in the same place, and the program finds
+# it with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
 
 function(dgx_romfs_create_partition_image partition)
     set(call "dgx_romfs_create_partition_image(${partition})")
@@ -1147,6 +1148,13 @@ function(dgx_romfs_create_partition_image partition)
     if(unknown)
         message(FATAL_ERROR "${call}: unknown words ${unknown}; expected a directory after the partition, FLASH_IN_PROJECT, VOLUME <name>, VERSION <v> or ALIGN <n>")
     endif()
+    # an empty value is most likely a variable that is not set
+    foreach(key VERSION VOLUME)
+        string(TOLOWER "${key}" value)
+        if(key IN_LIST seen AND "${${value}}" STREQUAL "")
+            message(FATAL_ERROR "${call}: ${key} is empty")
+        endif()
+    endforeach()
     set(power 1)
     if(align MATCHES "^[1-9][0-9]*$")
         math(EXPR power "${align} & (${align} - 1)")
@@ -1183,38 +1191,65 @@ function(_dgx_romfs_finish)
             get_property(${key} GLOBAL PROPERTY DGX_ROMFS_${partition}_${key})
         endforeach()
         set(image "${out}/${partition}.romfs")
-        set(options --volume "${volume}" --align "${align}")
-        get_property(versioned GLOBAL PROPERTY DGX_ROMFS_${partition}_version SET)
-        if(versioned)
-            get_property(version GLOBAL PROPERTY DGX_ROMFS_${partition}_version)
-            list(APPEND options --version "${version}")
-        endif()
+        set(options --align "${align}")
         if(NOT target STREQUAL "linux")
             if(TARGET ${partition}-flash)
                 message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): the target ${partition}-flash is there already")
             endif()
+            set(wrong "")
             partition_table_get_partition_info(size "--partition-name ${partition}" "size")
             if(NOT size)
+                set(wrong "has no partition ${partition}")
+            else()
+                # data is type 1; a pack in a partition of another type would be written over what is there, and
+                # dgx_romfs_open_partition() would not find it
+                partition_table_get_partition_info(type "--partition-name ${partition}" "type")
+                if(NOT type EQUAL 1)
+                    set(wrong "has a partition ${partition} that is not of type data")
+                endif()
+            endif()
+            if(wrong)
+                set(line "${partition}, data, undefined, , 1M")
+                if(size)
+                    set(line "res, data, undefined, , 1M, and give the pack that label")
+                endif()
                 # the build fails, not the configure, so that idf.py menuconfig opens to choose the table
                 fail_at_build_time(dgx_romfs_${partition}
-                    "dgx_romfs_create_partition_image(${partition}): the partition table ${PARTITION_CSV_PATH} has no partition ${partition}."
-                    "Add to a custom table a line such as: ${partition}, data, undefined, , 1M"
+                    "dgx_romfs_create_partition_image(${partition}): the partition table ${PARTITION_CSV_PATH} ${wrong}."
+                    "Add to a custom table a line such as: ${line}"
                     "The table is chosen in idf.py menuconfig, under Partition Table.")
                 add_custom_target(${partition}-flash)
-                add_dependencies(${partition}-flash dgx_romfs_${partition})
+                set(targets ${partition}-flash)
                 if(flash)
-                    add_dependencies(flash dgx_romfs_${partition})
+                    list(APPEND targets flash)
                 endif()
+                foreach(t IN LISTS targets)
+                    add_dependencies(${t} dgx_romfs_${partition})
+                    if(TARGET encrypted-${t})
+                        add_dependencies(encrypted-${t} dgx_romfs_${partition})
+                    endif()
+                endforeach()
                 continue()
             endif()
             list(APPEND options --max "${size}")
         endif()
-        # run at every build: the files of a directory are no dependency CMake can watch
-        add_custom_target(dgx_romfs_${partition} ALL
-            COMMAND ${python} "${tool}" pack "${dir}" "${image}" ${options}
-            BYPRODUCTS "${image}"
-            COMMENT "DGX: the pack of the partition ${partition}"
-            VERBATIM)
+        # Run at every build: the files of a directory are no dependency CMake can watch. The volume and the version are
+        # given quoted, never through a list, which a ";" or a bracket in them would cut or join.
+        get_property(versioned GLOBAL PROPERTY DGX_ROMFS_${partition}_version SET)
+        if(versioned)
+            get_property(version GLOBAL PROPERTY DGX_ROMFS_${partition}_version)
+            add_custom_target(dgx_romfs_${partition} ALL
+                COMMAND ${python} "${tool}" pack "${dir}" "${image}" --volume "${volume}" --version "${version}" ${options}
+                BYPRODUCTS "${image}"
+                COMMENT "DGX: the pack of the partition ${partition}"
+                VERBATIM)
+        else()
+            add_custom_target(dgx_romfs_${partition} ALL
+                COMMAND ${python} "${tool}" pack "${dir}" "${image}" --volume "${volume}" ${options}
+                BYPRODUCTS "${image}"
+                COMMENT "DGX: the pack of the partition ${partition}"
+                VERBATIM)
+        endif()
         if(target STREQUAL "linux")
             continue()
         endif()

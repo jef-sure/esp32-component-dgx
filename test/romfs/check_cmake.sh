@@ -25,7 +25,7 @@ image=$build/dgx_romfs/res.romfs
 packer=$dgx/tools/dgx_romfs.py
 failed=0
 
-rm -rf "$proj" "$build" "$work/build-linux"
+rm -rf "$proj" "$build" "$work/build-linux" "$work/build-encrypted"
 cp -r "$here/project" "$proj" || exit 2
 
 idf() {
@@ -133,6 +133,14 @@ else
     fail "expected a pack without a directory to build"
 fi
 
+# ";" and "[" are characters of a name as any other
+declare_pack 'dgx_romfs_create_partition_image(res ../res VOLUME "a;b" VERSION "1;[2")'
+if idf build; then
+    [ "$(fields)" = "a;b 1;[2 16" ] || fail "expected volume a;b and version 1;[2, not: $(fields)"
+else
+    fail "expected a volume and a version with ; and [ to build"
+fi
+
 # ---- mistakes in the arguments, which stop the configure ----
 mistake() {
     what=$1
@@ -150,6 +158,8 @@ mistake "an unknown word" "$p: unknown words FLASH" 'dgx_romfs_create_partition_
 mistake "a second directory" "$p: unknown words ../res" 'dgx_romfs_create_partition_image(res ../res ../res)'
 mistake "a keyword without a value" "$p: VERSION without a value" 'dgx_romfs_create_partition_image(res ../res VERSION)'
 mistake "a keyword given twice" "$p: ALIGN given twice" 'dgx_romfs_create_partition_image(res ALIGN 16 ALIGN 32)'
+mistake "an empty version" "$p: VERSION is empty" 'dgx_romfs_create_partition_image(res ../res VERSION "${unset}")'
+mistake "an empty volume" "$p: VOLUME is empty" 'dgx_romfs_create_partition_image(res ../res VOLUME "")'
 mistake "no such directory" "$p: no directory" 'dgx_romfs_create_partition_image(res ../nothing)'
 mistake "an empty directory name" "$p: no directory" 'dgx_romfs_create_partition_image(res "")'
 for align in 8 24 8192 sixteen; do
@@ -187,6 +197,37 @@ table partitions.csv
 idf build || fail "expected the build to pass with the partition back in the table"
 [ "$(listed)" = "hello.txt " ] || fail "expected hello.txt in the pack of the mended table, not: $(listed)"
 packs res-flash || fail "expected res-flash to make the pack with the mended table"
+
+# with flash encryption in development mode idf.py encrypted-flash writes the program too: not without the pack either
+cat >"$proj/encrypted.defaults" <<'END'
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="nores.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_DEVELOPMENT=y
+END
+declare_pack 'dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
+build=$work/build-encrypted
+if idf -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$proj/sdkconfig.defaults;$proj/encrypted.defaults" \
+    reconfigure; then
+    ninja -C "$build" -t commands encrypted-flash 2>>"$log" | grep -qF fail.cmake ||
+        fail "expected encrypted-flash to fail without the partition"
+else
+    fail "expected the configure with flash encryption to pass without the partition"
+fi
+build=$work/build
+
+# ---- a partition that is not of type data is not written over: the build stops ----
+declare_pack 'dgx_romfs_create_partition_image(factory ../res FLASH_IN_PROJECT)'
+if idf build; then
+    fail "expected the build to fail for a pack in the partition of the program"
+else
+    { logged "partitions.csv has a partition factory that is not of type data" &&
+        logged "res, data, undefined, , 1M"; } || fail "expected the label, its type and the line to add"
+fi
+grep -qF factory.romfs "$build/flash_project_args" && fail "expected no pack in flash for the partition factory"
+ninja -C "$build" -t commands factory-flash 2>>"$log" | grep -qF run_serial_tool &&
+    fail "expected no rule that writes the partition factory"
+ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "expected flash to fail for factory"
 
 # ---- the linux target: the same pack, found by the program in DGX_ROMFS_DIR ----
 if pkg-config --exists sdl2 2>/dev/null; then
