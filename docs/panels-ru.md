@@ -34,10 +34,10 @@
 | ST7565R | монохромный LCD | SPI | `dgx_st7565r_init(bus, rst, backlight)` | `CONFIG_DGX_ENABLE_ST7565R` |
 | ST7920 | монохромный LCD | SPI | `dgx_st7920_init(bus, rst, backlight, cs)` | `CONFIG_DGX_ENABLE_ST7920` |
 | SSD1680 | e-paper, чёрный, белый и красный, 128x296 и 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
-| JD9165 | цветной TFT, 1024x600 | DSI | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
+| JD9165 | цветной TFT, 1024x600 | DSI; на RGB это RGB-панель, последняя строка | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | цветной TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | цветной TFT, 480x800 | DSI | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| RGB-панель (EK9716, ST7262, ...) | цветной TFT, описаны 800x480 и 1024x600 | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| RGB-панель (EK9716, ST7262, JD9165, ...) | цветной TFT, описаны 800x480 и 1024x600 | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Общие параметры:
 
@@ -132,7 +132,9 @@ JD9165 — дисплей MIPI-DSI для ESP32-P4 с PSRAM. Чип держит
 ориентаций. В драйвере команды инициализации 7-дюймовой панели платы Guition
 JC1060P470. На VIEWE UEP4S070 та же панель установлена вверх ногами:
 `dgx_jd9165_init_with()` с `upside_down` заставляет контроллер развёртывать
-её с противоположного угла. JD9365 устроен так же: портретная панель 800x1280 с командами
+её с противоположного угла. JD9165 на шине RGB, как на Guition JC1060F570C, ни
+этого драйвера, ни его команд не требует: это RGB-панель
+`dgx_rgb_panel_jc1060f570`, о ней ниже. JD9365 устроен так же: портретная панель 800x1280 с командами
 инициализации более новой панели 10,1-дюймовой платы Guition JC8012P4A1C,
 2 МБ на кадр при 16 битах. Так же и ST7701S: портретная панель 480x800 с
 командами инициализации 4,3-дюймовой платы Guition JC4880P443C, 750 КБ на

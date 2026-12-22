@@ -33,10 +33,10 @@ board does not wire.
 | ST7565R | mono LCD | SPI | `dgx_st7565r_init(bus, rst, backlight)` | `CONFIG_DGX_ENABLE_ST7565R` |
 | ST7920 | mono LCD | SPI | `dgx_st7920_init(bus, rst, backlight, cs)` | `CONFIG_DGX_ENABLE_ST7920` |
 | SSD1680 | e-paper of black, white and red, 128x296 and 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
-| JD9165 | color TFT, 1024x600 | DSI | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
+| JD9165 | color TFT, 1024x600 | DSI; on RGB it is an RGB panel, the last row | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | color TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | color TFT, 480x800 | DSI | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| an RGB panel (EK9716, ST7262, ...) | color TFT, 800x480 and 1024x600 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| an RGB panel (EK9716, ST7262, JD9165, ...) | color TFT, 800x480 and 1024x600 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Common parameters:
 
@@ -127,7 +127,9 @@ changes that buffer, so a pixel can be read back and all eight orientations
 work. The driver has the init commands of the 7-inch panel of the Guition
 JC1060P470 board. On the VIEWE UEP4S070 the same panel is mounted upside
 down: `dgx_jd9165_init_with()` with `upside_down` makes the controller scan
-it from the opposite corner. JD9365 works the same way: an 800x1280 portrait panel with
+it from the opposite corner. A JD9165 on an RGB bus, as on the Guition
+JC1060F570C, needs neither this driver nor its commands: it is an RGB panel,
+`dgx_rgb_panel_jc1060f570`, told of below. JD9365 works the same way: an 800x1280 portrait panel with
 the init commands of the newer panel of the 10.1-inch Guition JC8012P4A1C
 board, 2 MB a frame at 16 bits. So does ST7701S, a 480x800 portrait panel
 with the init commands of the 4.3-inch Guition JC4880P443C board, 750 KB a
