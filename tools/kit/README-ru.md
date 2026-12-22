@@ -46,7 +46,7 @@ text main.tcl
 text files/texts/hello.txt
 ```
 
-В шрифт попадут символы из файлов, названных в `text`, и те, что перечислены после `letters`. `postscript` — имя шрифта, установленного на компьютере; для него нужен fontconfig, в Linux он есть. `source my.ttf` берёт шрифт из файла. `dgx GLCD5x7` вместо `size` и `postscript` — готовый шрифт самого DGX; они лежат в `dgx/src/fonts/`. Все слова описаны в разделе [Шрифты](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md).
+В шрифт попадут символы из файлов, названных в `text`, и те, что перечислены после `letters`. `postscript` — имя шрифта, установленного на компьютере; `source my.ttf` вместо него берёт шрифт из файла. В обоих случаях нужен fontconfig, его программы `fc-list` и `fc-scan`: в обычном Linux они есть, в macOS их ставит `brew install fontconfig`. `dgx GLCD5x7` вместо `size`, `bits` и `postscript` — готовый шрифт самого DGX, для него ничего не нужно; эти шрифты лежат в `dgx/src/fonts/`. Все слова описаны в разделе [Шрифты](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md).
 
 Слова `ROMFS @PARTITION@` в `images.needs` и `romfs @PARTITION@` в `fonts.needs` нужны сборке программы, набор обходится без них.
 

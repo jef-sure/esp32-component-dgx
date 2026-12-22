@@ -26,7 +26,8 @@
 [tcl_console](../examples/tcl_console),
 [romfs_demo](../examples/romfs_demo), скрипт которого лежит в отдельном
 разделе flash, и [tcl_panel](../examples/tcl_panel), который берёт новые скрипты
-с карты SD, — на CYD.
+с карты SD, а его сборка делает [набор](romfs-ru.md#набор-для-сборки-пакетов),
+чтобы писать их без ESP-IDF, — на CYD.
 
 DGX-UI пишет страницы виджетов на этом Tcl командами в стиле Tk, `column`, `row`,
 `label`, `button`, `scale`, `checkbutton` и другими:

@@ -57,6 +57,20 @@ Added:
 - **examples/tcl_panel**, for the CYD: a firmware of two parts. The program has
   the Tcl interpreter with every command and is flashed once; the script and all
   it shows are a pack, which the program takes from an SD card.
+- **A kit for making packs without ESP-IDF.** With `KIT <directory>` in
+  `dgx_romfs_create_partition_image()`, `idf.py <partition>-kit` makes a zip
+  for whoever changes what a display shows. With it, Python and a text editor
+  they make a pack for this program by one command, `python3 dgx_pack.py pack`:
+  the compiler of scripts, `font2c`, the commands and the constants of the
+  program and the fonts of DGX are inside. The scripts, pictures and fonts of
+  the pack lie in one directory, which the build of the program reads too.
+- **`NAME <name>` in `dgx_tcl_need()`** names the module, which otherwise has
+  the name of its first file: a module of several scripts may keep its name
+  whichever of them runs first.
+- For packs made away from the build of a firmware: `--static` of
+  `tools/dgx_tclc_build.py`, `--font2c <program>` of
+  `font2c/dgx_fonts.py build`, and `--romfs <partition>` of that and of
+  `tools/dgx_images.py build`, the place of the needs that name none.
 - **`tools/dgx_romfs.py`** packs, lists, extracts and checks a pack by hand;
   `check` takes a dump of a partition too. The build uses the same tool. It
   needs only Python.

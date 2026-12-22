@@ -46,7 +46,7 @@ text main.tcl
 text files/texts/hello.txt
 ```
 
-The font gets the characters of the files `text` names, and those after `letters`. `postscript` names a font installed on the computer, and needs fontconfig, which Linux has; `source my.ttf` names a file. `dgx GLCD5x7` in place of `size` and `postscript` is a font of DGX itself, ready to use; they are in `dgx/src/fonts/`. All the words are in [Fonts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md).
+The font gets the characters of the files `text` names, and those after `letters`. `postscript` names a font installed on the computer; `source my.ttf` in its place names a file. Both need fontconfig, its programs `fc-list` and `fc-scan`: a desktop Linux has them, macOS gets them by `brew install fontconfig`. `dgx GLCD5x7` in place of `size`, `bits` and `postscript` is a font of DGX itself, which needs nothing; they are in `dgx/src/fonts/`. All the words are in [Fonts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md).
 
 The words `ROMFS @PARTITION@` in `images.needs` and `romfs @PARTITION@` in `fonts.needs` are for the build of the program; the kit does without them.
 

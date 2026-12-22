@@ -30,6 +30,16 @@ By cable: `idf.py res-flash`. Take the card out first: a card with another pack 
 
 The script may call any command of Tcl and of DGX, whether the old one called it or not: `KEEP ALL` in `main/CMakeLists.txt` keeps them all in the program.
 
+## Packs without ESP-IDF
+
+`idf.py res-kit` makes `build/dgx_romfs/cyd_panel-1-kit.zip`, for a person who has the board, Python and a text editor, and no ESP-IDF. The zip has `pack/` as a sample and a command that makes a pack of such a folder:
+
+```sh
+python3 dgx_pack.py pack --version 1.1
+```
+
+It writes `res.rom`, ready for the card. `README.md` of the kit tells the rest. The font of the sample is DejaVu Sans, which has to be installed on that computer too; a line `dgx GLCD5x7` in `fonts.needs` in place of `size`, `bits` and `postscript` takes a font of DGX, which the kit has with it. See [A kit for making packs](../../docs/romfs-en.md#a-kit-for-making-packs).
+
 ## Which pack runs
 
 At its start the program compares the pack of the card with the installed one, that of the partition.
@@ -54,7 +64,7 @@ An error of the script that nothing catches is shown on the display too, with it
 
 ## The number of the program
 
-`main/CMakeLists.txt` gives the program a name and a number, `PANEL_NAME` and `PANEL_NUMBER`. The program compares them with those of a pack, and the build writes them into the pack: `dgx_romfs_create_partition_image(... PROGRAM cyd_panel 1)`. A pack runs when its name is that of the program and its number is not above it. So:
+`main/CMakeLists.txt` gives the program a name and a number, `PANEL_NAME` and `PANEL_NUMBER`. The program compares them with those of a pack, and the build writes them into the pack: `dgx_romfs_create_partition_image(... PROGRAM cyd_panel 1 ...)`. A pack runs when its name is that of the program and its number is not above it. So:
 
 - when the program gets something new that scripts may use, a command of its own for example, give it the next number. The packs made before still run; a pack made with it is refused by the older programs, on the display, instead of failing in the middle of a script;
 - when the old packs can no longer run, give the program another name. That is so too when the program is built with a version of DGX whose modules have another format: the script of an old pack is then refused, with `module refused: unknown version` on the display. Build the packs with the version of DGX the program was built with.

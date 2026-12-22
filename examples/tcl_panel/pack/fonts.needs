@@ -1,0 +1,10 @@
+# the fonts of the pack: docs/fonts-en.md
+# DejaVu Sans with the letters of the script and of the text it shows, and all of printable ASCII
+need body
+romfs res
+size 18px
+bits 4
+postscript DejaVuSans
+letters  !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
+text main.tcl
+text files/texts/hello.txt

@@ -589,6 +589,7 @@ A program asks for a module with a need in its `CMakeLists.txt`, after
 
 ```cmake
 dgx_tcl_need(lamp.tcl menu.tcl)                # one module of both files: dgx_asset_lamp
+dgx_tcl_need(menu.tcl lamp.tcl NAME lamp)      # menu.tcl runs first, and the module is dgx_asset_lamp all the same
 dgx_tcl_need(blink.tcl)                        # a library of procedures: dgx_asset_blink
 dgx_tcl_need(lamp.tcl LIBRARIES blink)         # calls the procedures of the library blink
 dgx_tcl_need(guard.tcl CONSTANTS level1.tcmd)  # sees the constants and enum members of level1.tcmd
@@ -598,14 +599,16 @@ dgx_tcl_need(pages.tcl ROMFS res)              # into the pack of the partition 
 ```
 
 - The files of one need are compiled together into one module, and a
-  procedure of one file may call a procedure of another.
+  procedure of one file may call a procedure of another. The files run in the
+  order they are given, so a script that calls a procedure of another file, or
+  reads a variable it sets, while it starts comes after that file.
 - They are compiled with the description files of DGX and of every
   extension in the build, see
   [Commands in C](#commands-in-c), and with the files that
   `CONSTANTS` names; see
   [Constants and enums](tcl-reference-en.md#constants-and-enums).
 - An error in a script stops the build with its file and line.
-- The module is named after its first file and embedded as
+- The module is named after its first file, or by `NAME`, and embedded as
   `dgx_asset_lamp`, its length in `dgx_asset_lamp_size`, both declared in
   `dgx_assets.h`, as [pictures](pictures-en.md#drawing-the-pictures) and
   [fonts](fonts-en.md) are. Two modules of one name, or a module and a
@@ -827,6 +830,9 @@ reasons why `dgx_tcl_load()` refused a module.
 (ESP32-2432S028R). It takes a new pack from an SD card at its start; how a pack
 is written safely is in
 [Updating the pack from the program](romfs-en.md#updating-the-pack-from-the-program).
+For those who write the scripts of such a device and have no ESP-IDF the build
+makes a zip with the compiler and all the rest a pack takes:
+[A kit for making packs](romfs-en.md#a-kit-for-making-packs).
 
 ### Starting a module: dgx_tcl_start
 

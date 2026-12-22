@@ -193,7 +193,7 @@ pictures, fonts and texts of the pack by the commands `romfs`: see
 ```cmake
 dgx_romfs_create_partition_image(<partition> [<directory>] [FLASH_IN_PROJECT]
                                  [VOLUME <name>] [VERSION <version>] [PROGRAM <name> <number>]
-                                 [ALIGN <n>])
+                                 [ALIGN <n>] [KIT <directory>])
 ```
 
 It is used as `spiffs_create_partition_image()` of ESP-IDF, in the
@@ -212,6 +212,7 @@ Table 2. The arguments of `dgx_romfs_create_partition_image()`
 | `VERSION <version>` | the version of the pack, `dgx_romfs_version()`, any text; none if not given |
 | `PROGRAM <name> <number>` | the program the pack is made for, `dgx_romfs_program()`: a name of letters, digits and `_ . + -`, and a number from 0 to 4294967295; none if not given. See [The program a pack is made for](#the-program-a-pack-is-made-for) |
 | `ALIGN <n>` | the data of every file starts at a multiple of n, a power of two from 16 to 4096; 16 if not given. See [Alignment](#alignment) |
+| `KIT <directory>` | the sources of the pack, for `idf.py <partition>-kit`, which makes a kit for making packs without ESP-IDF; only with `PROGRAM`. See [A kit for making packs](#a-kit-for-making-packs) |
 
 Every build packs the directory anew into `build/dgx_romfs/<partition>.romfs`,
 so a file added to the directory is in the pack without another configure
@@ -230,7 +231,8 @@ without its value, an empty `VERSION` or `VOLUME`, a `PROGRAM` with other
 characters in its name or with a number that is not one, an `ALIGN` that is not
 such a number, a partition declared twice, a partition whose target
 `<partition>-flash` exists already, as `app-flash` of ESP-IDF does, and `ROMFS`
-with a partition that no `dgx_romfs_create_partition_image()` declares. The
+with a partition that no `dgx_romfs_create_partition_image()` declares. What
+`KIT` asks for is in [A kit for making packs](#a-kit-for-making-packs). The
 message names the call and, for a need, the file it is in.
 
 **What stops the build:**
@@ -501,6 +503,95 @@ card or into a file system, then opens it there and installs it.
 [tcl_panel](../examples/tcl_panel) does all of this on a CYD
 (ESP32-2432S028R): it compares the pack of the card with the installed one,
 refuses a pack of another program, and shows a bar while it writes.
+
+## A kit for making packs
+
+A person who changes what a display shows does not have to build its program.
+`idf.py <partition>-kit` makes a zip for them: with it, Python 3.8 or later and
+a text editor they make packs for this one program, and need neither ESP-IDF
+nor the sources of the program.
+
+The sources of the pack lie in a directory of their own, and the build of the
+program makes its pack of the same files:
+
+```
+pack/
+  main.tcl        the script
+  images.needs    the pictures, a line each
+  icon.png
+  fonts.needs     the fonts
+  files/          goes into the pack as it is
+```
+
+```cmake
+dgx_tcl_need(../pack/main.tcl KEEP ALL ROMFS res)
+dgx_image_needs_file(../pack/images.needs)
+dgx_font_needs_file(../pack/fonts.needs)
+dgx_romfs_create_partition_image(res ../pack/files FLASH_IN_PROJECT PROGRAM panel43 2 KIT ../pack)
+```
+
+```sh
+idf.py res-kit          # build/dgx_romfs/panel43-2-kit.zip
+```
+
+In the unpacked zip a pack is made of such a directory by one command, and an
+error in a script is told with its file and line:
+
+```sh
+python3 dgx_pack.py pack --version 1.1     # res.rom
+```
+
+`README.md` and `README-ru.md` of the kit tell the rest to that person: what
+the files of the directory are, how the pack gets to the display from a card
+and by cable.
+
+**What `KIT` asks for.** The configure step stops with the reason when one of
+these is missing:
+
+- `PROGRAM`: every pack of the kit names this program and its number.
+- One need of the project with `KEEP ALL`. The script of a new pack may call
+  any command, and the program must have it.
+- One Tcl module in the pack, `main`, made of all the scripts of the directory:
+  the others in the order of their names, then `main.tcl`, which may call their
+  procedures. With several scripts the need gives them in that order and the
+  module its name:
+  `dgx_tcl_need(../pack/clock.tcl ../pack/main.tcl NAME main KEEP ALL ROMFS res)`.
+
+The commands in C of the program, its files of `CONSTANTS`, the modules that
+`LIBRARIES` names and the display given to `dgx_fonts_board()` and
+`dgx_fonts_scale()` go into the kit too, so a script is checked against what
+this program has. Make the kit anew when any of that changes, and hand it out
+with the program.
+
+Before the zip is written, the kit makes a pack of its own sample. No zip is
+made if it cannot, or if that pack has other files than the pack of the
+program: a picture needed in `CMakeLists.txt` instead of `images.needs` is
+found this way. A file named by an absolute path stops it too, as another
+computer does not have it.
+
+**Other systems.** The compiler of scripts, `dgx_tclc`, and `font2c` lie in the
+kit ready to run on the system that made it. On Linux they are linked
+statically where the computer has the static libraries, and then run on other
+distributions and older ones. Elsewhere the kit builds them from the sources it
+has with it; that takes a C compiler, and FreeType for `font2c`. A font made of
+a font file, installed or named by `source`, needs fontconfig on every system.
+
+**Before the kit is handed out:**
+
+- The whole directory of `KIT` goes into it, except files whose names begin
+  with a dot. A file of a font in it is handed out as well, which its license
+  has to allow.
+- The descriptions of the commands in C of the program, its files of constants
+  and the compiled modules of `LIBRARIES` are in the kit; the C sources of the
+  program are not.
+- Besides DGX, under the MIT License, the ready programs may hold parts of the
+  libraries they are linked with, the GNU C Library and FreeType among them.
+  The README of the kit names them.
+
+The kit of [tcl_panel](../examples/tcl_panel) is a zip of 2.9 MB, 8.4 MB
+unpacked: half of it is the two ready programs, the rest the fonts and the
+sources of DGX. Its pack, a script, a picture and a font of 18 px, is made in
+0.2 s on a desktop computer.
 
 ## What must stay in place
 

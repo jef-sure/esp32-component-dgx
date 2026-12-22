@@ -1,0 +1,3 @@
+# the pictures of the pack, a line each: docs/pictures-en.md
+# an icon of an SD card: how much of each pixel it covers, in 4 bits, drawn in the color the script gives
+icon PNG icon.png BITS 4 MASK ROMFS res
