@@ -992,6 +992,9 @@ function(_dgx_tcl_finish)
         DEPENDS "${builder}" "${dgx}/tools/dgx_tclc.c" "${dgx}/include/dgx_tcl.h" ${sources}
         COMMENT "DGX: the compiler of Tcl scripts, dgx_tclc, built for the computer"
         VERBATIM)
+    # A Makefile generator copies into a target the rule of every file it takes that no target before it has, and
+    # make -j runs the copies at once: every target whose rules take a file made here comes after the one that makes it
+    add_custom_target(dgx_tclc_made DEPENDS "${tclc}")
 
     # every file of descriptions, given to each module and to each made file
     set(cargs "")
@@ -1126,6 +1129,7 @@ function(_dgx_tcl_finish)
                     COMMENT "DGX: the constants in C of ${stem}.tcmd"
                     VERBATIM)
                 add_custom_target(dgx_tcl_constants_${stem}_made DEPENDS "${cdir}/${stem}_tcl.h")
+                add_dependencies(dgx_tcl_constants_${stem}_made dgx_tclc_made)
             elseif(NOT made_from STREQUAL file)
                 message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): CONSTANTS ${file} and ${made_from} would both make ${stem}_tcl.h")
             endif()
@@ -1135,6 +1139,11 @@ function(_dgx_tcl_finish)
             list(APPEND before_files "${file}")
         endforeach()
     endforeach()
+
+    if(needs)
+        add_custom_target(dgx_tcl_modules_made DEPENDS ${modules})
+        add_dependencies(dgx_tcl_modules_made dgx_tclc_made)
+    endif()
 
     # the C files of each file of descriptions, compiled with its component
     set(made ${modules})
@@ -1159,6 +1168,10 @@ function(_dgx_tcl_finish)
             COMMENT "DGX: the commands in C of ${stem}.tcmd"
             VERBATIM)
         add_custom_target(dgx_tcl_${component}_${stem}_made DEPENDS "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h")
+        add_dependencies(dgx_tcl_${component}_${stem}_made dgx_tclc_made)
+        if(needs)
+            add_dependencies(dgx_tcl_${component}_${stem}_made dgx_tcl_modules_made)
+        endif()
         set_source_files_properties("${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)
         target_sources(${lib} PRIVATE "${dir}/${stem}_tcl.c")
         target_include_directories(${lib} PUBLIC "${dir}")
@@ -1207,6 +1220,7 @@ function(_dgx_tcl_finish)
     endif()
     if(needs)
         add_custom_target(dgx_tcl_made DEPENDS ${made})
+        add_dependencies(dgx_tcl_made dgx_tcl_modules_made)
         add_dependencies(${holder} dgx_tcl_made)
     endif()
     list(LENGTH needs count)

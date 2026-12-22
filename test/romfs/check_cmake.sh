@@ -5,7 +5,8 @@
 #
 #     ./check_cmake.sh [work-directory]
 #
-# A copy of the project is built in the work directory, build/check_cmake beside this script if none is given. The
+# A copy of the project is built in the work directory, build/check_cmake beside this script if none is given, by
+# Ninja, and at the end once by Unix Makefiles with make -j8, which run at once what nothing orders. The
 # build for the linux target of ESP-IDF, whose program is run, needs SDL2 on the computer and is skipped without it.
 # The font need of the project needs a C compiler of the computer, cc, and is skipped without it; a font made from a
 # file also needs FreeType and fontconfig. Nothing is flashed.
@@ -28,7 +29,7 @@ assets=$build/dgx_assets/dgx_assets.h
 packer=$dgx/tools/dgx_romfs.py
 failed=0
 
-rm -rf "$proj" "$build" "$work/build-linux" "$work/build-encrypted"
+rm -rf "$proj" "$build" "$work/build-linux" "$work/build-encrypted" "$work/build-make"
 cp -r "$here/project" "$proj" || exit 2
 # the font of DGX the project needs is written as a file by a program compiled on the computer
 if command -v cc >/dev/null 2>&1; then
@@ -473,6 +474,27 @@ grep -qF factory.romfs "$build/flash_project_args" && fail "expected no pack in 
 ninja -C "$build" -t commands factory-flash 2>>"$log" | grep -qF run_serial_tool &&
     fail "expected no rule that writes the partition factory"
 ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "expected flash to fail for factory"
+
+# ---- Unix Makefiles and make -j8, from nothing: no rule runs twice at once, and a second build changes nothing ----
+restore_project
+cp "$here/project/script.tcl" "$proj/script.tcl"
+rm -f "$proj/sdkconfig"
+build=$work/build-make
+image=$build/dgx_romfs/res.romfs
+if idf -G "Unix Makefiles" -D SDKCONFIG="$build/sdkconfig" reconfigure; then
+    if make -C "$build" -j8 >"$log" 2>&1; then
+        [ "$(listed)" = "${fonts}hello.txt $needed" ] || fail "expected the files of the needs in the pack of make, not: $(listed)"
+        stamp=$(stat -c %y "$image")
+        make -C "$build" -j8 >"$log" 2>&1 || fail "expected a second build by make to succeed"
+        [ "$(stat -c %y "$image")" = "$stamp" ] || fail "expected a second build by make to leave the image alone"
+    else
+        fail "expected make -j8 to build the project"
+    fi
+else
+    fail "expected the configure for Unix Makefiles to pass"
+fi
+build=$work/build
+image=$build/dgx_romfs/res.romfs
 
 # ---- the linux target: the same pack, found by the program in DGX_ROMFS_DIR ----
 if pkg-config --exists sdl2 2>/dev/null; then
