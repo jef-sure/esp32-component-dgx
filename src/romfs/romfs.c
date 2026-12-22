@@ -406,6 +406,8 @@ const char *dgx_romfs_volume(const dgx_romfs_t *fs) { return fs ? fs->volume : "
 
 const char *dgx_romfs_version(const dgx_romfs_t *fs) { return fs && fs->version[0] ? fs->version : NULL; }
 
+uint32_t dgx_romfs_size(const dgx_romfs_t *fs) { return opened(fs) ? fs->end : 0; }
+
 esp_err_t dgx_romfs_verify(const dgx_romfs_t *fs)
 {
     if (!opened(fs)) return ESP_ERR_INVALID_ARG;

@@ -203,6 +203,7 @@ static void whole(const bytes_t *image)
     CHECK(!strcmp(dgx_romfs_volume(&fs), "res"));
     CHECK(dgx_romfs_version(&fs) && !strcmp(dgx_romfs_version(&fs), "1.4"));
     CHECK(fs.align == 64);
+    CHECK(dgx_romfs_size(&fs) == image->size);
     CHECK(dgx_romfs_verify(&fs) == ESP_OK);
     files_and_dirs(&fs, true);
     paths(&fs);
@@ -210,6 +211,7 @@ static void whole(const bytes_t *image)
     dgx_romfs_file_t file;
     CHECK(dgx_romfs_find(&fs, "a.txt", &file) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_romfs_verify(&fs) == ESP_ERR_INVALID_ARG);
+    CHECK(dgx_romfs_size(&fs) == 0 && dgx_romfs_size(NULL) == 0);
 
     CHECK(open_read(image, &fs) == ESP_OK);
     CHECK(!strcmp(dgx_romfs_volume(&fs), "res") && !strcmp(dgx_romfs_version(&fs), "1.4"));
@@ -337,6 +339,7 @@ static void stale(const bytes_t *image)
     dgx_romfs_t fs;
     CHECK(dgx_romfs_open_memory(b.data, b.size, &fs) == ESP_OK);
     CHECK(!strcmp(dgx_romfs_version(&fs), "1.4") && dgx_romfs_verify(&fs) == ESP_OK);
+    CHECK(dgx_romfs_size(&fs) == image->size);
     CHECK(open_read(&b, &fs) == ESP_OK && dgx_romfs_verify(&fs) == ESP_OK);
     free(b.data);
 }

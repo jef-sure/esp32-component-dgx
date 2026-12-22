@@ -147,6 +147,9 @@ const char *dgx_romfs_volume(const dgx_romfs_t *fs);
 /** @brief The version of the pack from its block, or NULL if it has none. */
 const char *dgx_romfs_version(const dgx_romfs_t *fs);
 
+/** @brief The bytes of the pack, its image and its block, which dgx_romfs_verify() reads; 0 for a pack not open. */
+uint32_t dgx_romfs_size(const dgx_romfs_t *fs);
+
 /**
  * @brief Check the CRC32 of the image and its block: all of it is read.
  * @return ESP_OK; ESP_ERR_INVALID_CRC if the bytes are not those packed; ESP_ERR_NOT_SUPPORTED for an image without a
