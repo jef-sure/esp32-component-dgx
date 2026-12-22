@@ -24,7 +24,8 @@
 #                                                    # embedded as dgx_asset_<name> of dgx_assets.h
 #
 # The pictures of PNG files a project needs are declared the same way, by dgx_image_need() and
-# dgx_image_needs_file(): see their part at the end of this file.
+# dgx_image_needs_file(): see their part of this file. The last part, dgx_romfs_create_partition_image(), packs a
+# directory of the project into a partition of the flash.
 #
 # At the end of the configure step one build rule is created for all the needs: font2c/dgx_fonts.py of DGX generates
 # dgx_fonts.c and dgx_fonts.h in the build directory, one font per face and size with the characters of every need
@@ -1073,8 +1074,167 @@ function(_dgx_tcl_finish)
     message(STATUS "DGX Tcl: ${count} module(s) and ${ndescribed} file(s) of descriptions, made into ${out}")
 endfunction()
 
+# ---- DGX: a pack of files in a partition of the flash, include/dgx_romfs.h ----
+#
+#     dgx_romfs_create_partition_image(res res/ FLASH_IN_PROJECT)          # res/ as the pack of the partition res
+#     dgx_romfs_create_partition_image(res res/ VERSION "1.4" ALIGN 64)    # with a version, the data of files at 64 bytes
+#     dgx_romfs_create_partition_image(res FLASH_IN_PROJECT VOLUME empty)  # no directory: a pack of no files
+#
+#     dgx_romfs_create_partition_image(<partition> [<dir>] [FLASH_IN_PROJECT] [VOLUME <name>] [VERSION <v>] [ALIGN <n>])
+#
+# As spiffs_create_partition_image() of ESP-IDF, declared in the CMakeLists of the program or of a component, once for
+# a partition. The partition is one of type data in the partition table, any subtype: "res, data, undefined, , 1M". The
+# directory is resolved from the CMakeLists that gives it. VOLUME is the name of the volume, the label of the partition
+# if not given; VERSION the version of the pack, none if not given; ALIGN the alignment of the data of every file, a
+# power of two from 16 to 4096, 16 if not given.
+#
+# Every build packs the directory by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which is written again
+# only when it differs, and stops if the pack is larger than the partition. idf.py <partition>-flash writes that
+# partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The linux target of ESP-IDF has no partition table
+# and no flash: the pack is made in the same place, and the program finds it with DGX_ROMFS_DIR naming
+# build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
+
+function(dgx_romfs_create_partition_image partition)
+    set(call "dgx_romfs_create_partition_image(${partition})")
+    if(DGX_FONTS_TOO_OLD)
+        message(FATAL_ERROR "${call}: the packs made at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")
+    endif()
+    # the label names a target and a file
+    if(NOT partition MATCHES "^[A-Za-z0-9_.+-]+$")
+        message(FATAL_ERROR "${call}: a label of letters, digits and _ . + - only")
+    endif()
+    # read here, as dgx_font_need() reads its own: a keyword with one value takes the next argument as it is
+    set(one VOLUME VERSION ALIGN)
+    set(flash FALSE)
+    set(volume "${partition}")
+    set(align 16)
+    set(seen "")
+    set(unknown "")
+    set(i 1)
+    # the directory, if any, is the argument after the partition
+    if(ARGC GREATER 1 AND NOT "${ARGV1}" STREQUAL "FLASH_IN_PROJECT" AND NOT "${ARGV1}" IN_LIST one)
+        set(i 2)
+        _dgx_font_absolute(dir "${ARGV1}")
+        # an empty name would resolve to the directory of the CMakeLists
+        if("${ARGV1}" STREQUAL "" OR NOT IS_DIRECTORY "${dir}")
+            message(FATAL_ERROR "${call}: no directory '${ARGV1}' in ${CMAKE_CURRENT_LIST_DIR}")
+        endif()
+    else()
+        set(dir "-")
+    endif()
+    while(i LESS ARGC)
+        set(arg "${ARGV${i}}")
+        if(arg STREQUAL "FLASH_IN_PROJECT" OR arg IN_LIST one)
+            if(arg IN_LIST seen)
+                message(FATAL_ERROR "${call}: ${arg} given twice")
+            endif()
+            list(APPEND seen "${arg}")
+            if(arg STREQUAL "FLASH_IN_PROJECT")
+                set(flash TRUE)
+            else()
+                math(EXPR i "${i} + 1")
+                if(NOT i LESS ARGC)
+                    message(FATAL_ERROR "${call}: ${arg} without a value")
+                endif()
+                string(TOLOWER "${arg}" key)
+                set(${key} "${ARGV${i}}")
+            endif()
+        else()
+            list(APPEND unknown "${arg}")
+        endif()
+        math(EXPR i "${i} + 1")
+    endwhile()
+    if(unknown)
+        message(FATAL_ERROR "${call}: unknown words ${unknown}; expected a directory after the partition, FLASH_IN_PROJECT, VOLUME <name>, VERSION <v> or ALIGN <n>")
+    endif()
+    set(power 1)
+    if(align MATCHES "^[1-9][0-9]*$")
+        math(EXPR power "${align} & (${align} - 1)")
+    endif()
+    if(NOT align MATCHES "^[1-9][0-9]*$" OR align LESS 16 OR align GREATER 4096 OR NOT power EQUAL 0)
+        message(FATAL_ERROR "${call}: ALIGN ${align}: a power of two from 16 to 4096")
+    endif()
+    get_property(partitions GLOBAL PROPERTY DGX_ROMFS_PARTITIONS)
+    if(partition IN_LIST partitions)
+        message(FATAL_ERROR "${call}: declared twice")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DGX_ROMFS_PARTITIONS "${partition}")
+    foreach(key dir flash volume align)
+        set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_${key} "${${key}}")
+    endforeach()
+    if("VERSION" IN_LIST seen)
+        set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_version "${version}")
+    endif()
+endfunction()
+
+# The rules of the packs, created at the end of the configure step, after those of the needs.
+function(_dgx_romfs_finish)
+    get_property(partitions GLOBAL PROPERTY DGX_ROMFS_PARTITIONS)
+    if(NOT partitions)
+        return()
+    endif()
+    idf_build_get_property(target IDF_TARGET)
+    idf_build_get_property(python PYTHON)
+    set(tool "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py")
+    set(out "${CMAKE_BINARY_DIR}/dgx_romfs")
+    file(MAKE_DIRECTORY "${out}")
+    foreach(partition IN LISTS partitions)
+        foreach(key dir flash volume align)
+            get_property(${key} GLOBAL PROPERTY DGX_ROMFS_${partition}_${key})
+        endforeach()
+        set(image "${out}/${partition}.romfs")
+        set(options --volume "${volume}" --align "${align}")
+        get_property(versioned GLOBAL PROPERTY DGX_ROMFS_${partition}_version SET)
+        if(versioned)
+            get_property(version GLOBAL PROPERTY DGX_ROMFS_${partition}_version)
+            list(APPEND options --version "${version}")
+        endif()
+        if(NOT target STREQUAL "linux")
+            partition_table_get_partition_info(size "--partition-name ${partition}" "size")
+            if(NOT size)
+                message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): no partition ${partition} in the partition table ${PARTITION_CSV_PATH}")
+            endif()
+            list(APPEND options --max "${size}")
+        endif()
+        # run at every build: the files of a directory are no dependency CMake can watch
+        add_custom_target(dgx_romfs_${partition} ALL
+            COMMAND ${python} "${tool}" pack "${dir}" "${image}" ${options}
+            BYPRODUCTS "${image}"
+            COMMENT "DGX: the pack of the partition ${partition}"
+            VERBATIM)
+        if(target STREQUAL "linux")
+            continue()
+        endif()
+        if(TARGET ${partition}-flash)
+            message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): the target ${partition}-flash is there already")
+        endif()
+        idf_component_get_property(main_args esptool_py FLASH_ARGS)
+        idf_component_get_property(sub_args esptool_py FLASH_SUB_ARGS)
+        # written as plain bytes unless the table marks the partition as encrypted
+        esptool_py_partition_needs_encryption(encrypted ${partition})
+        set(plaintext "")
+        if(NOT encrypted)
+            set(plaintext ALWAYS_PLAINTEXT)
+        endif()
+        esptool_py_flash_target(${partition}-flash "${main_args}" "${sub_args}" ${plaintext})
+        esptool_py_flash_to_partition(${partition}-flash ${partition} "${image}")
+        set(targets ${partition}-flash)
+        if(flash)
+            esptool_py_flash_to_partition(flash ${partition} "${image}")
+            list(APPEND targets flash)
+        endif()
+        foreach(t IN LISTS targets)
+            add_dependencies(${t} dgx_romfs_${partition})
+            if(TARGET encrypted-${t})
+                add_dependencies(encrypted-${t} dgx_romfs_${partition})
+            endif()
+        endforeach()
+    endforeach()
+endfunction()
+
 if(NOT DGX_FONTS_TOO_OLD)
     cmake_language(DEFER CALL _dgx_tcl_finish)
     cmake_language(DEFER CALL _dgx_images_finish)
     cmake_language(DEFER CALL _dgx_assets_finish)
+    cmake_language(DEFER CALL _dgx_romfs_finish)
 endif()

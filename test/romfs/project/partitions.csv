@@ -1,0 +1,5 @@
+# Name,   Type, SubType,   Offset, Size
+nvs,      data, nvs,       ,       24K
+phy_init, data, phy,       ,       4K
+factory,  app,  factory,   ,       1M
+res,      data, undefined, ,       64K
