@@ -6306,8 +6306,9 @@ can't read "texts/help.txt": ESP_ERR_INVALID_CRC
 ```
 
 `bad path` is a path with `.`, `..` or an empty name in it, one longer than
-255 bytes or one with a zero byte. `can't read` is a damaged pack, or one whose
-bytes cannot be read, and names the cause. The others depend on the command:
+255 bytes or one with a zero byte. `can't read` is a damaged pack, one whose
+bytes cannot be read, or one the program has not opened, and names the cause:
+for the last it is `the pack is not open`. The others depend on the command:
 
 ```
 "texts/helo.txt" is not in the pack

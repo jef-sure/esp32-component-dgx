@@ -155,8 +155,9 @@ A [pack of files](romfs-en.md) is tested by `make -C test/romfs`: the layout,
 the sums and the block of the images `tools/dgx_romfs.py` makes are checked,
 and what it refuses; then `dgx_romfs.h`, built for the host under the
 sanitizers, reads such images from memory, from a file and from a source that
-reads in pieces, damaged and cut ones among them. It needs Python 3 and a C
-compiler. Where `genromfs` is installed, an image of its making is read too.
+reads in pieces, damaged and cut ones among them, and from a partition of a
+chip, a model of its flash with encryption and without. It needs Python 3 and
+a C compiler. Where `genromfs` is installed, an image of its making is read too.
 `test/romfs/check_cmake.sh`, run in a shell where ESP-IDF is active, builds
 the project beside it many times and checks what
 `dgx_romfs_create_partition_image()` and the word `ROMFS` make, and that

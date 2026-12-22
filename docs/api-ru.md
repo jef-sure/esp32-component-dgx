@@ -1432,7 +1432,7 @@ python tools/dgx_snapshot.py --log saved.log --out shots/   # or the snapshots o
 | `dgx_romfs_data(&fs, &file)` | Байты файла там, где они лежат, или `NULL`, если пакет не отображён. |
 | `dgx_romfs_read(&fs, &file, offset, buf, n)` | Прочитать `n` байт файла из любого источника. За концом файла не читает ничего и возвращает `ESP_ERR_INVALID_SIZE`. |
 | `dgx_romfs_dir(&fs, path, &dir)`, `dgx_romfs_next(&dir, &entry)` | Перечислить каталог: `entry.name`, `entry.size`, `entry.is_dir` и `entry.file` — для двух вызовов выше. После последней записи — `ESP_ERR_NOT_FOUND`. |
-| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | Версия, данная в CMake словом `VERSION`, или `NULL`, если её нет или пакет записан не до конца, и имя тома. |
+| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | Версия, данная в CMake словом `VERSION`, или `NULL`, если её нет или пакет записан лишь частично, без блока за образом, и имя тома. |
 | `dgx_romfs_verify(&fs)` | Прочитать весь пакет и сверить его CRC32. Пакет, сделанный сборкой, цел, только если вызов вернул `ESP_OK`. `ESP_ERR_INVALID_CRC` — пакет испорчен. `ESP_ERR_NOT_SUPPORTED` — CRC32 нет: пакет записан не до конца или это образ от `genromfs`. |
 | `dgx_romfs_size(&fs)` | Размер пакета в байтах, столько читает `dgx_romfs_verify()`; 0, если пакет не открыт. |
 | `&dgx_tcl_romfs_pack_type` | Из `dgx_tcl_romfs.h`: тип, с которым программа даёт пакет своим скриптам Tcl, `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. Скрипты читают его [командами romfs](tcl-reference-ru.md#команды-romfs). |

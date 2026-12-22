@@ -20,6 +20,7 @@ RAM. The calls are in `dgx_romfs.h`.
 - [Several tasks](#several-tasks)
 - [Alignment](#alignment)
 - [How much can be mapped](#how-much-can-be-mapped)
+- [Flash encryption](#flash-encryption)
 - [On the computer](#on-the-computer)
 - [An SD card](#an-sd-card)
 - [The tool by hand](#the-tool-by-hand)
@@ -214,7 +215,9 @@ when it differs.
 
 `idf.py <partition>-flash` writes that partition and nothing else, with or
 without `FLASH_IN_PROJECT`. The pack is written as plain bytes unless the
-partition table marks the partition `encrypted`.
+partition table marks the partition `encrypted`. A chip with flash encryption
+on needs that mark to map the pack; see
+[Flash encryption](#flash-encryption).
 
 **What stops the configure step:** a label with other characters, a directory
 that does not exist, a word that is not in Table 2, a word given twice or
@@ -230,8 +233,9 @@ message names the call and, for a need, the file it is in.
   `data`. The message has the line to add. The configure step goes through, so
   that `idf.py menuconfig` opens and the table can be chosen there, under
   Partition Table.
-- The pack is larger than the partition:
-  `the image and its block are 1172504 bytes, the partition 1048576: 123928 bytes missing`.
+- The pack is larger than the partition. The message names the file of the
+  pack, which has the label of the partition for its name:
+  `.../build/dgx_romfs/res.romfs: the image and its block are 1172504 bytes, the partition 1048576: 123928 bytes missing`.
 - A file of the directory has the path of a file of a need.
 - The directory holds a symbolic link or a device, a name that is not UTF-8,
   or a name or a path that is too long; see [Limits](#limits).
@@ -251,7 +255,7 @@ Table 3. The sources of a pack
 
 | Call | The pack is | `dgx_romfs_data()` gives |
 | --- | --- | --- |
-| `dgx_romfs_open_partition(label, &fs)` | in a partition of the flash, mapped into the address space | a pointer into the flash; `NULL` if the mapping failed, see [How much can be mapped](#how-much-can-be-mapped) |
+| `dgx_romfs_open_partition(label, &fs)` | in a partition of the flash, mapped into the address space | a pointer into the flash; `NULL` if the pack is not mapped, see [How much can be mapped](#how-much-can-be-mapped) and [Flash encryption](#flash-encryption) |
 | `dgx_romfs_open_memory(data, size, &fs)` | in memory: in RAM, in PSRAM, in the firmware | a pointer into that memory |
 | `dgx_romfs_open_file(path, &fs)` | a file, read by stdio | `NULL` |
 | `dgx_romfs_open_source(&source, &fs)` | wherever the program reads it from | a pointer if `source.mapped` is set, else `NULL` |
@@ -349,7 +353,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE RES_VERSION="${RES_VERSION}"
 ```
 
 ```c
-const char *version = dgx_romfs_version(&res);   /* NULL if the pack has none or was not written to its end */
+const char *version = dgx_romfs_version(&res);   /* NULL if the pack has none, or lacks the block after the image */
 if (!version || strcmp(version, RES_VERSION) != 0) ESP_LOGE(TAG, "the pack is of another version");
 ```
 
@@ -452,6 +456,26 @@ The pack then works as one of a file: `dgx_romfs_read()` reads, and
 the pointer, and copies a picture or a font into memory of its own; the Tcl
 commands `romfs` do so themselves. Two packs in two partitions, opened one at a
 time, are another way.
+
+## Flash encryption
+
+With flash encryption on, mark the partition of the pack `encrypted` in the
+partition table:
+
+```
+res,      data, undefined, ,       1M,     encrypted
+```
+
+The chip decrypts everything it maps, whatever the table says, so plain bytes
+come out of the mapping as garbage. `dgx_romfs_open_partition()` compares the
+start of the mapping with what it reads from the partition. If they differ, it
+takes the mapping away and returns `ESP_OK`, with a warning in the log that
+says what to do. The pack of a partition without the mark is then read in
+pieces, as one that does not fit into the window.
+
+After the mark is added, write both the partition table and the pack again: a
+marked partition is decrypted when it is read as well, so a pack left there as
+plain bytes does not open.
 
 ## On the computer
 
