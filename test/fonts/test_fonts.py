@@ -515,6 +515,31 @@ def test_away_from_a_build(work):
     check(used == said and os.path.exists(ran), f"--font2c is the font2c that runs: {used[1].strip()}")
     check(not os.path.exists(os.path.join(d, "ready_font2c", "font2c")), "with --font2c none is built")
 
+    # a static font2c takes nothing of the system it runs on: FreeType 2.14 loads libharfbuzz.so.0 when there is one,
+    # and a library made for another C library stops the program. This one stops any program that loads it
+    alone, trap = os.path.join(d, "static"), os.path.join(d, "trap")
+    os.makedirs(alone, exist_ok=True)
+    os.makedirs(trap, exist_ok=True)
+    subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import dgx_fonts; dgx_fonts.font2c_binary(sys.argv[2], sys.argv[3], static=True)",
+                    os.path.dirname(TOOL), DGX, alone], check=True)
+    sys.path.insert(0, os.path.join(DGX, "tools"))
+    from dgx_kit import needs_libraries
+    if needs_libraries(os.path.join(alone, "font2c")):
+        print("test_fonts.py: no static libraries of FreeType and C: the static font2c is not tried")
+    else:
+        with open(os.path.join(trap, "trap.c"), "w", encoding="utf-8") as f:
+            f.write("#include <unistd.h>\n__attribute__((constructor)) static void loaded(void) { _exit(99); }\n")
+        subprocess.run(["cc", "-shared", "-fPIC", os.path.join(trap, "trap.c"), "-o", os.path.join(trap, "libharfbuzz.so.0")], check=True)
+        used = made("static_font2c", f"need a\n{face}letters ABC\nromfs res\nneed b\n{face}letters xyz\nromfs other\n", "--font2c",
+                    os.path.join(alone, "font2c"), env={"LD_LIBRARY_PATH": trap})
+        check(used == said, f"a static font2c loads no library of the system: {used[1].strip()}")
+
+    # a font2c that stops without a word: its exit code is told
+    with open(ready, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nexit 7\n")
+    code, err, _, _ = made("silent", f"need a\n{face}letters ABC\nromfs res\n", "--font2c", ready)
+    check(code == 1 and "font2c failed: exit code 7" in err, f"a font2c that says nothing: {err.strip()}")
+
     # a font of DGX as a file beside its .c is taken as it is, and nothing is compiled
     kit = os.path.join(d, "dgx")
     os.makedirs(os.path.join(kit, "src", "fonts"))

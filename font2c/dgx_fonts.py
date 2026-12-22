@@ -896,7 +896,7 @@ def font2c_binary(dgx, outdir, static=False):
     if static:
         try:
             flags = subprocess.run(["pkg-config", "--static", "--cflags", "--libs", "freetype2"], capture_output=True, text=True, env=env)
-            command = [compiler, "-O2", source, "-o", built] + flags.stdout.split() + ["-static", "-s"]
+            command = [compiler, "-O2", "-DFONT2C_STATIC", source, "-o", built] + flags.stdout.split() + ["-static", "-s"]
             if flags.returncode == 0 and subprocess.run(command, capture_output=True, env=env).returncode == 0:
                 return built
         except OSError:
@@ -1779,7 +1779,7 @@ def run_font2c(dgx, outdir, work, made, lists, files, font2c=None):
     except OSError as e:
         raise FontsError(f"font2c {command[0]} does not run: {e.strerror}")
     if run.returncode:
-        raise FontsError(f"font2c failed: {run.stderr.strip() or run.stdout.strip()}")
+        raise FontsError(f"font2c failed: {run.stderr.strip() or run.stdout.strip() or f'exit code {run.returncode}'}")
     for m in re.finditer(r"^(\w+): .* (\d+) (?:glyphs|symbols)$", run.stdout, re.M):
         counts[m.group(1)] = int(m.group(2))
     patched = dict(re.findall(r"^(\w+): patched by (.*) \(\d+ of its glyphs\)$", run.stdout, re.M))
