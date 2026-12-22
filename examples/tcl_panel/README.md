@@ -55,6 +55,6 @@ An error of the script that nothing catches is shown on the display too, with it
 `main/CMakeLists.txt` gives the program a name and a number, `PANEL_NAME` and `PANEL_NUMBER`. The program compares them with those of a pack, and the build writes them into the pack: `dgx_romfs_create_partition_image(... PROGRAM cyd_panel 1)`. A pack runs when its name is that of the program and its number is not above it. So:
 
 - when the program gets something new that scripts may use, a command of its own for example, give it the next number. The packs made before still run; a pack made with it is refused by the older programs, on the display, instead of failing in the middle of a script;
-- when the old packs can no longer run, give the program another name.
+- when the old packs can no longer run, give the program another name. That is so too when the program is built with a version of DGX whose modules have another format: the script of an old pack is then refused, with `module refused: unknown version` on the display. Build the packs with the version of DGX the program was built with.
 
 The partition table is part of the program, so `partitions.csv` gives `res` 2 MB, room for later packs. The card is read by the functions of `main/card.c`, the pack is written by `dgx_romfs_install()`; see [docs/romfs-en.md](../../docs/romfs-en.md).

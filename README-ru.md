@@ -1051,10 +1051,13 @@ idf.py res-flash    # только пакет
 цел, только если `dgx_romfs_verify()` вернула `ESP_OK`, а по версии,
 `dgx_romfs_version()`, программа узнаёт пакет, сделанный для другой её версии.
 Те же вызовы открывают пакет на карте SD, а в программе, собранной для
-компьютера, — из файла:
+компьютера, — из файла. `dgx_romfs_install()` записывает пакет с карты в раздел,
+так что программа обновляет его сама:
 [Пакет файлов в отдельном разделе flash](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md).
-Пример: [examples/romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo) —
-скрипт на Tcl, его шрифт, значок и текст в пакете, на CYD.
+Примеры, оба для CYD: [examples/romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo) —
+скрипт на Tcl, его шрифт, значок и текст в пакете, и
+[examples/tcl_panel](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_panel),
+который берёт такие пакеты с карты SD.
 
 ### Палитра, затухание и вспышка
 
@@ -1818,6 +1821,7 @@ idf.py flash monitor
 | [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl, набранный в последовательном порту, компилируется на плате, пока идут запущенные им скрипты |
 | [tcl_chart](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_chart) | CYD | скрипт на Tcl строит график температуры и влажности, добавляет по значению в секунду, рисует оси и кольцо |
 | [romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo) | CYD | значок, шрифт, текст и скрипт на Tcl в пакете отдельного раздела flash; `idf.py res-flash` обновляет их без программы |
+| [tcl_panel](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_panel) | CYD | прошивка из двух частей: программа со всеми командами Tcl, которую записывают один раз, и пакет со скриптом и всем, что он показывает; пакет заменяют с карты SD или по кабелю |
 | [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 с модулем ST7796S 320x480 на SPI | проверка модуля: именованные цвета и градиенты в 16 и 18 бит на пиксель, восемь положений экрана на панели, время заливки |
 | [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 с полоской NV3007 2,79" 142x428 на SPI | проверка модуля: именованные цвета и градиенты, восемь положений экрана на панели, время заливки, линии толщиной в один пиксель |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 с OLED SSD1322 3,12" на 8-битной параллельной шине | 16 оттенков серого, текст двумя шрифтами, линии и круги, серый градиент |

@@ -1246,8 +1246,9 @@ endfunction()
 # partition table, any subtype: "res, data, undefined, , 1M". The directory is resolved from the CMakeLists that gives
 # it. VOLUME is the name of the volume, the label of the partition if not given; VERSION the version of the pack, none
 # if not given; neither may be empty. PROGRAM is the program the pack is made for, dgx_romfs_program(): a name of
-# letters, digits and _ . + -, up to 31, and a number from 0 to 4294967295; none if not given. ALIGN is the alignment of the data of every file, a power of two from 16 to 4096,
-# 16 if not given. The files of the needs with ROMFS <partition> go into the pack beside those of the directory.
+# letters, digits and _ . + -, up to 31, and a number from 0 to 4294967295; none if not given. ALIGN is the alignment of
+# the data of every file, a power of two from 16 to 4096, 16 if not given. The files of the needs with ROMFS <partition>
+# go into the pack beside those of the directory.
 #
 # Every build packs the directory and those files by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which
 # is written again only when it differs, and stops if the pack is larger than the partition or the table has no data

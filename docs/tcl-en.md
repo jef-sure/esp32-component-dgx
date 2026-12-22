@@ -25,9 +25,10 @@ and every other difference in
 The examples: [tcl_host](../examples/tcl_host) on the computer;
 [tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw),
 [tcl_chart](../examples/tcl_chart),
-[tcl_console](../examples/tcl_console) and
+[tcl_console](../examples/tcl_console),
 [romfs_demo](../examples/romfs_demo), whose script lies in a partition of its
-own, on the CYD.
+own, and [tcl_panel](../examples/tcl_panel), which takes new scripts from an SD
+card, on the CYD.
 
 DGX-UI writes pages of widgets in this Tcl with Tk-style commands, `column`,
 `row`, `label`, `button`, `scale`, `checkbutton` and the rest:
