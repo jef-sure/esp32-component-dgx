@@ -50,7 +50,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx lut`](#dgx-lut), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx relut`](#dgx-relut), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -4348,8 +4348,9 @@ puts [info exists $n]
   переменная: имя, составленное тогда, её не находит,
   `set n tick; info exists $n` даёт 0.
 - В файле имя объявляется один раз,
-  `const: "tick" is declared twice in the file`, и не может совпадать с
-  константой из файлов описаний. Класс, методы которого видят константу,
+  `const: "tick" is declared twice in the file`, и не может совпадать со
+  строкой `const` из файлов описаний. Имя элемента перечисления оттуда
+  занять можно, см. [enum](#enum). Класс, методы которого видят константу,
   не объявляет переменную с её именем: `variable: "STEP" is a constant`. В
   другом файле модуля может быть своя константа с тем же именем и другим
   значением: и файл принца, и файл стражника могут сказать
@@ -4484,6 +4485,16 @@ proc think {} {
   `"HERO" is a member of image (4) and a member of mask (9): write the number, or the name as a word of its kind`.
   Макросы заголовка различаются именем перечисления:
   `TCL_LEVEL1_IMAGE_HERO` и `TCL_LEVEL1_MASK_HERO`.
+- Имя элемента из описаний модуля файл может дать и своей константе,
+  переменной класса, `variable`, или параметру процедуры или метода. Тогда
+  `$имя` — то, что объявил файл, а слово перечисления — по-прежнему
+  элемент: при элементе `HERO` и `const HERO 33` `$HERO` равно 33, а
+  `frame HERO 80` берёт картинку. Константа действует в своём файле и в
+  методах классов, производных от класса этого файла, переменная — в
+  методах своего класса, параметр — в своей процедуре. Там, где имя заняли
+  переменная или параметр, `$::HERO` читает элемент. Переменной, которую
+  ничто не объявляет, имя элемента не дать: `set HERO 5` — ошибка
+  `can't set "HERO": variable is a constant`.
 - `dgx_tclc -p` выписывает элементы, которые даёт каждый файл, по строке
   на элемент, см.
   [C API: Инструменты на компьютере](tcl-c-api-ru.md#инструменты-на-компьютере).
@@ -5460,7 +5471,8 @@ gpio on 0 falling pressed
 Значения опций читаются, когда команда работает, поэтому прошивка держит
 код всех способов, которыми может рисовать вызванная команда. `dgx line`
 держит штрихи пера и фигуры DGX ради `-width` и краски — около 19 КБ
-флеша на ESP32, — даже если ни один скрипт их не задаёт.
+флеша на ESP32, — даже если ни один скрипт их не задаёт, а `dgx quad`
+ради своих опций — около 12 КБ.
 
 Мяч, который летит через экран: каждый кадр рисуется в куске памяти,
 который накрывает его старое и новое место, и кладётся на дисплей
@@ -5833,15 +5845,49 @@ dgx texture screen x y width height texture ?tx ty tw th?
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
 ```
 
 Кладёт часть текстуры на выпуклый четырёхугольник из четырёх точек, через
-`dgx_draw_texture_quad()`, без поправки на перспективу.
+`dgx_draw_texture_quad()`, без поправки на перспективу. Точки — это места,
+куда попадают углы части: левый верхний, правый верхний, правый нижний и
+левый нижний.
+
+С любой из опций четырёхугольник рисует `dgx_draw_texture_quad_with()`:
+его углы могут лежать между точками, с точностью до шестнадцатой доли, а
+текстура ложится на него как плоскость в перспективе. Целое `x` — левый
+край точки `x`, как в `dgx rect`. Без опций углы округляются до целых
+точек, поэтому для движения медленнее точки за кадр нужна `-soft`.
+
+| Опция | Что делает |
+| --- | --- |
+| `-lut lut` | кладёт текстуру в 8 бит на экран в 16, каждое значение — цветом из таблицы [`dgx lut`](#dgx-lut) |
+| `-transparent` | пропускает точки со значением 0 |
+| `-soft` | мягкие края: точка на краю смешивается с тем, что под ней, по тому, какую её долю закрывает четырёхугольник |
+| `-bilinear` | берёт четыре ближайшие точки текстуры и смешивает их по расстоянию, а не берёт одну ближайшую |
+| `-paper color` | мягкие края смешиваются с этим цветом, а не с тем, что лежит на экране: для дисплея за шиной |
+
+С опциями текстура в 16 бит ложится на экран в 16, в 8 — на экран в 8, а
+с `-lut` в 8 — на экран в 16. На экране в 8 бит `-soft` и `-bilinear`
+смешивают значения как яркость.
+
+Падающая створка перекидных часов: карточка — экран в 8 бит, а таблица с
+более тёмным последним цветом кладёт на неё тень.
+
+```tcl
+set card [dgx vscreen 60 50 -bits 8]
+dgx rect $card 0 0 60 50 0xc0c0c0 -fill -radius 6 -soft
+set frame [dgx vscreen 80 60]
+set shade [dgx lut {0 0x000005 255 0x909090}]
+dgx quad $frame {6.5 12.25 73.5 12.25 70 30 10 30} $card 0 0 60 25 -lut $shade -transparent -soft -bilinear
+dgx copy $frame &screen 100 100
+```
 
 ```
 bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
 the texture cannot be read, or the screen takes no windows
+a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
+-lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
 ```
 
 ### dgx image
@@ -6244,7 +6290,7 @@ no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ### dgx copy
 
 ```
-dgx copy from to ?x y? ?-transparent? ?-scale n?
+dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 ```
 
 Кладёт экран в памяти `from` на экран `to` — дисплей или другой экран в
@@ -6254,9 +6300,68 @@ dgx copy from to ?x y? ?-transparent? ?-scale n?
 пропускает точки со значением 0, а `-scale n` делает каждую точку
 квадратом `n` на `n`, от 1 до 255.
 
+`-lut` кладёт экран в 8 бит на экран в 16, каждое значение — цветом из
+таблицы [`dgx lut`](#dgx-lut), через `dgx_vscreen8_to_screen16()`. Такая
+картинка занимает байт на точку, а с другой таблицей видна в других
+цветах, и рисовать её заново не надо.
+
 `from` должен быть экраном в памяти. Экраны разной глубины — ошибка
 `the screens differ in depth: 16 bits and 24 bits`, масштаб вне пределов —
-`bad scale 256: must be from 1 to 255`.
+`bad scale 256: must be from 1 to 255`, `-lut` при другой глубине —
+`-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8`.
+
+### dgx lut
+
+```
+dgx lut ?name? {place color ?place color ...?}
+```
+
+Создаёт таблицу из 256 цветов для экранов в 8 бит и возвращает ссылку на
+неё — для опции `-lut` команд [`dgx copy`](#dgx-copy) и
+[`dgx quad`](#dgx-quad). Список даёт цвета `0xRRGGBB` некоторых значений
+от 0 до 255, по возрастанию; между двумя соседними цвет плавно переходит
+от одного к другому, через `dgx_lut_gradient()`. У значений до первого
+места его цвет, у значений после последнего — последний.
+
+```tcl
+set gray [dgx lut {0 0x000000 255 0xffffff}]
+dgx lut &heat {0 0x000000 128 0xff0000 255 0xffff00}
+set map [dgx vscreen 32 24 -bits 8]
+dgx rect $map 8 6 16 12 0x808080 -fill
+dgx copy $map &screen 0 0 -lut &heat -scale 4
+```
+
+- Серый цвет скрипта `0x808080` — это значение 128 экрана в 8 бит,
+  поэтому нарисованное там серым получает цвета таблицы.
+- Без имени таблица живёт, пока на неё ссылается хоть одно значение, с
+  именем — до `dgx destroy &heat`, как экран из
+  [`dgx vscreen`](#dgx-vscreen).
+- Таблица хранит цвета как RGB565 и занимает около 520 байт памяти
+  рисования, которую программа даёт через `dgx_tcl_draw_memory()`.
+- Программа может дать под именем свою таблицу, как даёт шрифты. Скрипт
+  берёт её в `-lut`, а изменить не может.
+
+```
+bad colors: must be {place color ?place color ...?}
+bad place 256: must be from 0 to 255
+bad place 9 after 9: the places must grow
+no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
+```
+
+### dgx relut
+
+```
+dgx relut lut {place color ?place color ...?}
+```
+
+Даёт таблице, которую создал скрипт, другие цвета по такому же списку, как
+у [`dgx lut`](#dgx-lut), и не берёт памяти: для тени или затухания,
+которые меняются с каждым кадром. То, что уже на экране, остаётся как
+есть; новые цвета возьмёт следующая команда `dgx copy` или `dgx quad`.
+Список с ошибкой оставляет таблицу прежней.
+
+Таблица, которую дала программа, — ошибка
+`the table is the program's: dgx relut changes one of dgx lut`.
 
 ### dgx get
 
@@ -6276,18 +6381,20 @@ them in the panel`, а точка за пределами экрана —
 
 ```
 dgx destroy screen
+dgx destroy lut
 ```
 
-Уничтожает экран, который создал скрипт, и его точки возвращаются.
+Уничтожает экран или таблицу цветов, которые создал скрипт, и их память
+возвращается.
 
-Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen`, `dgx copy`, `dgx get` и
-`dgx destroy` в наборе нет, и скрипт, который вызывает одну из них, не
+Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen`, `dgx copy`, `dgx lut`,
+`dgx relut`, `dgx get` и `dgx destroy` в наборе нет, и скрипт, который вызывает одну из них, не
 собирается: `unknown or ambiguous subcommand "vscreen": must be arc, at,
 axis, axissize, batch, bezier, chart, circle, clip, count, delay,
-ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot,
-polygon, polyline, push, quad, rect, redraw, ring, scale, scroll,
-sector, series, size, snapshot, text, textsize, texture, triangle,
-unclip, values, or wedge`.
+ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel,
+place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring,
+scale, scroll, sector, series, size, snapshot, text, textsize,
+texture, triangle, unclip, values,or wedge`.
 
 ## Команды romfs
 

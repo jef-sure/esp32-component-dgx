@@ -455,8 +455,8 @@ dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
 
 Most of what the interpreter allocates are pieces of up to 64 bytes. It
 cuts them from pages of 192 and 256 bytes on a chip, taken through the
-same functions. The option `DGX_TCL_PAGES`, "Cut the small pieces of
-memory of Tcl scripts from pages" under `DGX_ENABLE_TCL` in the DGX menu,
+same functions. The option `DGX_TCL_PAGES`, "Faster memory for Tcl
+scripts, for about 1 KB more RAM" under `DGX_ENABLE_TCL` in the DGX menu,
 is on by default; turned off, the interpreter takes each piece on its own.
 On the computer `-DDGXT_PAGES=0` in the build flags turns them off. With
 pages, `used` counts a page whole while it holds a piece.
@@ -857,8 +857,8 @@ Each module keeps a table of the lines of its scripts, by which an error
 names the lines it passed through: 4 bytes for each line that has code,
 and 20 bytes for each procedure and each body of code. A firmware built
 for release leaves these tables out of the modules of its needs: the
-option `DGX_TCL_RELEASE`, "Leave the lines of the scripts out of the Tcl
-modules (release)" under `DGX_ENABLE_TCL` in the DGX menu. It is off by
+option `DGX_TCL_RELEASE`, "Leave line numbers out of Tcl modules
+(release build)" under `DGX_ENABLE_TCL` in the DGX menu. It is off by
 default, and the build is then a debug build. The code of a module is the
 same either way, and the build writes the tables beside each module, in
 `build/dgx_tcl/<name>.lines`, for use on the computer.
@@ -4079,10 +4079,10 @@ calls.
 
 ## The compiler on the chip
 
-The option `DGX_TCL_COMPILER`, "Compile Tcl scripts on the chip too" under
-`DGX_ENABLE_TCL` in the DGX menu, puts the compiler in the firmware: the
-same code as `dgx_tclc`. The firmware then compiles text that arrives
-while it runs:
+The option `DGX_TCL_COMPILER`, "Compile Tcl on the chip: console, scripts
+loaded at run time" under `DGX_ENABLE_TCL` in the DGX menu, puts the
+compiler in the firmware: the same code as `dgx_tclc`. The firmware then
+compiles text that arrives while it runs:
 
 - a script the program holds as text, read from a file or the network,
   with `dgx_tcl_compile()`;
@@ -4315,7 +4315,7 @@ compiler on the chip runs, and the errors it gives instead, are in
   more for each level of nesting of the text, a script in braces or in
   brackets inside another; how much depends on the command whose script it
   is and on the optimization. The option `DGX_TCL_COMPILER_DEPTH`,
-  "Nesting of a text the compiler on the chip takes", 8 by default, 4 to
+  "Deepest nesting of Tcl compiled on the chip", 8 by default, 4 to
   32, is the deepest nesting a text may have. Past it the text is the
   error `nesting too deep`, never a stack overflow. The figures are in
   [Stack](#stack) below.
@@ -4720,6 +4720,12 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   asks, not again by the chart, as a program in C draws them, and take no
   drawing memory. `dgx push` takes at most 8 values, so a lent chart of
   more series is pushed from C.
+- A table of colors for screens of 8 bits is a reference: one a script
+  makes by `dgx lut`, or the program's own `uint16_t [256]` of RGB565, as
+  [dgx_lut.h](../include/dgx_lut.h) fills it, lent as
+  `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. The scripts
+  only read a lent table, so it may be a constant, cast to `void *`. It
+  needs `DGX_ENABLE_VSCREEN`.
 - A color is an integer `0xRRGGBB`, which `dgx_screen_rgb()` turns into a
   color of the screen drawn on: RGB565 on a 16-bit display, a brightness
   on a screen of 1, 4 or 8 bits.
@@ -4752,7 +4758,7 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx size` | none; of a picture, `dgx_image_file_picture()` |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
-| `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx quad` | `dgx_draw_texture_quad()`; with an option, `dgx_draw_texture_quad_with()` |
 | `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
 | `dgx count` | none |
 | `dgx delay` | `dgx_image_file_delay()` |
@@ -4772,17 +4778,18 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
 | `dgx vscreen` | `dgx_vscreen_from_array()` |
-| `dgx copy` | `dgx_vscreen_to_screen()` |
+| `dgx copy` | `dgx_vscreen_to_screen()`; with `-lut`, `dgx_vscreen8_to_screen16()` |
+| `dgx lut`, `dgx relut` | `dgx_lut_gradient()` |
 | `dgx get` | `dgx_vscreen_to_argb8888()` |
 | `dgx destroy` | none |
 
-The last four, the screens in memory, exist only with
+The last six, the screens in memory and their tables of colors, exist only with
 `DGX_ENABLE_VSCREEN`. Without it they are not described, and a script
 that calls one does not build:
-`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
 
-The pixels of the screens the scripts make, the records and values of their
-charts, and the pictures and fonts they take from
+The pixels of the screens the scripts make, their tables of colors, the
+records and values of their charts, and the pictures and fonts they take from
 [a pack](#the-romfs-set), come from the drawing memory the program gives with
 `dgx_tcl_draw_memory()`, not from the memory of the interpreter, so that
 a large picture does not take the room of the variables, nor they its.
@@ -4790,8 +4797,8 @@ a large picture does not take the room of the variables, nor they its.
 - It is a `dgx_tcl_memory_t` of its own, the common heap, PSRAM or a
   block, given as the memory of the interpreter is given, see
   [The interpreter](#the-interpreter). Its limit bounds all that comes from
-  it together, a series of a chart taking 4 bytes a place, and its counters
-  `used` and `peak` count it.
+  it together, a series of a chart taking 4 bytes a place and a table of
+  colors about 520 bytes, and its counters `used` and `peak` count it.
 - A screen past the limit is the error
   `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may`,
   and so is one the allocator refuses.
@@ -4799,7 +4806,9 @@ a large picture does not take the room of the variables, nor they its.
   `no memory for screens: the program gives it by dgx_tcl_draw_memory()`.
   `dgx_tcl_draw_memory(NULL)` takes the memory away from then on.
 - Without the call a script makes no chart either:
-  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`.
+  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`,
+  and no table of colors:
+  `no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()`.
 - The record serves every interpreter of the program and must live as
   long as the screens, charts, pictures and fonts it gave memory to.
   Interpreters of different tasks may take from it at once, if its

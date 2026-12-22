@@ -46,7 +46,8 @@ command dgx size     {of value} {-index int -1}
 command dgx scroll   {screen screen} {x int} {y int} {width int} {height int} {dx int} {dy int} {-fill int -1}
 command dgx texture  {screen screen} {x int} {y int} {width int} {height int} {texture screen} \
                      {tx int 0} {ty int 0} {tw int 0} {th int 0}
-command dgx quad     {screen screen} {points list} {texture screen} {tx int 0} {ty int 0} {tw int 0} {th int 0}
+command dgx quad     {screen screen} {points list} {texture screen} {tx int 0} {ty int 0} {tw int 0} {th int 0} \
+                     {-lut value {}} {-transparent} {-soft} {-bilinear} {-paper int -1}
 # dgx clip screen ?x y width height?: without the rectangle it gives the one of the screen, so the words come as args
 command dgx clip     {screen screen} {args}
 command dgx unclip   {screen screen}

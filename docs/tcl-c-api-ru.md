@@ -455,8 +455,8 @@ dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
 
 Куски до 64 байт — почти всё, что берёт интерпретатор. Он нарезает их из
 страниц по 192 и 256 байт на плате, которые берёт через те же функции.
-Опция `DGX_TCL_PAGES` — пункт «Cut the small pieces of memory of Tcl
-scripts from pages» под `DGX_ENABLE_TCL` в меню DGX — по умолчанию
+Опция `DGX_TCL_PAGES` — пункт «Faster memory for Tcl scripts, for
+about 1 KB more RAM» под `DGX_ENABLE_TCL` в меню DGX — по умолчанию
 включена; если её выключить, каждый кусок берётся отдельно. На компьютере
 страницы выключает `-DDGXT_PAGES=0` во флагах сборки. Со страницами `used`
 считает страницу целиком, пока в ней есть хоть один кусок.
@@ -857,8 +857,8 @@ module refused: it was compiled against the procedure "blink" of 2 parameters, 1
 называет строки, через которые прошла: 4 байта на каждую строку с кодом и
 20 байт на каждую процедуру и каждое тело. Прошивка, собранная для
 выпуска, не кладёт эти таблицы в модули своих запросов: это опция
-`DGX_TCL_RELEASE`, пункт «Leave the lines of the scripts out of the Tcl
-modules (release)» под `DGX_ENABLE_TCL` в меню DGX. По умолчанию она
+`DGX_TCL_RELEASE`, пункт «Leave line numbers out of Tcl modules
+(release build)» под `DGX_ENABLE_TCL` в меню DGX. По умолчанию она
 выключена, и сборка тогда отладочная. Код модуля в обоих случаях один и
 тот же, а таблицы сборка пишет рядом с каждым модулем, в
 `build/dgx_tcl/<имя>.lines`, для работы на компьютере.
@@ -4070,10 +4070,10 @@ for (;;) dgx_tcl_step_wait(&tcl, 1000, -1);
 
 ## Компилятор на плате
 
-Опция `DGX_TCL_COMPILER` — пункт «Compile Tcl scripts on the chip too»
-под `DGX_ENABLE_TCL` в меню DGX — кладёт компилятор в прошивку: это тот же
-код, что в `dgx_tclc`. Тогда прошивка компилирует и текст, пришедший во
-время работы:
+Опция `DGX_TCL_COMPILER` — пункт «Compile Tcl on the chip: console, scripts
+loaded at run time» под `DGX_ENABLE_TCL` в меню DGX — кладёт компилятор в
+прошивку: это тот же код, что в `dgx_tclc`. Тогда прошивка компилирует и
+текст, пришедший во время работы:
 
 - скрипт, который есть у программы текстом, прочитанный из файла или из
   сети, — через `dgx_tcl_compile()`;
@@ -4309,7 +4309,7 @@ for (;;) {
   и тем больше, чем глубже вложен текст — скрипт в фигурных или квадратных
   скобках внутри другого; сколько на уровень, зависит от команды, чей это
   скрипт, и от оптимизации. Опция `DGX_TCL_COMPILER_DEPTH` — пункт
-  «Nesting of a text the compiler on the chip takes», по умолчанию 8, от 4
+  «Deepest nesting of Tcl compiled on the chip», по умолчанию 8, от 4
   до 32 — задаёт наибольшую вложенность текста. Глубже — ошибка
   `nesting too deep`, но не переполнение стека. Числа — ниже, в разделе
   [Стек](#стек).
@@ -4714,6 +4714,12 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   и сам график их не перерисовывает, как и у программы на C, и памяти
   рисования они не занимают. `dgx push` берёт не больше 8 значений, так
   что в график от программы с большим числом серий значения кладёт C.
+- Таблица цветов для экранов в 8 бит — ссылка: либо созданная скриптом
+  через `dgx lut`, либо собственный массив программы `uint16_t [256]` в
+  RGB565, как его заполняет [dgx_lut.h](../include/dgx_lut.h), данный как
+  `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
+  скрипты только читают, поэтому она может быть константой, приведённой к
+  `void *`. Для неё нужен `DGX_ENABLE_VSCREEN`.
 - Цвет — целое `0xRRGGBB`; цветом экрана, на котором рисуют, его делает
   `dgx_screen_rgb()`: RGB565 на дисплее в 16 бит, яркость на экране в 1,
   4 или 8 бит.
@@ -4747,7 +4753,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx size` | нет; у картинки — `dgx_image_file_picture()` |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
-| `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx quad` | `dgx_draw_texture_quad()`; с опцией — `dgx_draw_texture_quad_with()` |
 | `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
 | `dgx count` | нет |
 | `dgx delay` | `dgx_image_file_delay()` |
@@ -4767,26 +4773,27 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
 | `dgx vscreen` | `dgx_vscreen_from_array()` |
-| `dgx copy` | `dgx_vscreen_to_screen()` |
+| `dgx copy` | `dgx_vscreen_to_screen()`; с `-lut` — `dgx_vscreen8_to_screen16()` |
+| `dgx lut`, `dgx relut` | `dgx_lut_gradient()` |
 | `dgx get` | `dgx_vscreen_to_argb8888()` |
 | `dgx destroy` | нет |
 
-Последние четыре, команды экранов в памяти, есть только при
+Последние шесть, команды экранов в памяти и их таблиц цветов, есть только при
 `DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
 
-Точки экранов, которые создают скрипты, записи и значения их графиков, а
-также картинки и шрифты из [пакета](#набор-romfs) берутся из памяти
-рисования, которую даёт программа через `dgx_tcl_draw_memory()`, а не из
-памяти интерпретатора: большая картинка не занимает места переменных, а
-они — её места.
+Точки экранов, которые создают скрипты, их таблицы цветов, записи и
+значения графиков, а также картинки и шрифты из [пакета](#набор-romfs)
+берутся из памяти рисования, которую даёт программа через
+`dgx_tcl_draw_memory()`, а не из памяти интерпретатора: большая картинка не
+занимает места переменных, а они — её места.
 
 - Это отдельный `dgx_tcl_memory_t` — общая куча, PSRAM или блок, — и
   даётся он так же, как память интерпретатора, см.
   [Интерпретатор](#интерпретатор). Его граница — общая на всё, что из
-  него берётся; серия графика занимает 4 байта на место. Занятое считают
-  счётчики `used` и `peak`.
+  него берётся; серия графика занимает 4 байта на место, таблица
+  цветов — около 520 байт. Занятое считают счётчики `used` и `peak`.
 - Экран сверх границы — ошибка
   `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may`,
   и так же — экран, которому отказал распределитель памяти.
@@ -4794,7 +4801,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   `no memory for screens: the program gives it by dgx_tcl_draw_memory()`.
   `dgx_tcl_draw_memory(NULL)` забирает память с этого момента. Без него
   нет и графиков:
-  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`.
+  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`,
+  и таблиц цветов:
+  `no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()`.
 - Одна запись служит всем интерпретаторам программы и должна жить, пока
   живы экраны, графики, картинки и шрифты, которым она дала память.
   Интерпретаторы разных задач могут брать из неё одновременно, если это

@@ -2,8 +2,8 @@
  * draw_memory.h
  *
  *  The drawing memory the program gives the commands dgx by dgx_tcl_draw_memory(): the pixels of the screens of
- *  dgx vscreen, the records and values of the charts of dgx chart and the pictures and fonts of romfs, counted against
- *  one limit.
+ *  dgx vscreen, the tables of colors of dgx lut, the records and values of the charts of dgx chart and the pictures and
+ *  fonts of romfs, counted against one limit.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
@@ -13,6 +13,13 @@
 #include <stddef.h>
 
 #include "dgx_tcl.h"
+
+/**
+ * The 256 colors of RGB565 of a table a word refers to, one a script made by dgx lut or one the program lends; NULL
+ * for {}. False with the error of Tcl set for a word that is neither. In dgx_vscreen.c, which a firmware without
+ * DGX_ENABLE_VSCREEN does not have.
+ */
+bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
 
 /** The drawing memory given now, NULL for none. */
 dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void);

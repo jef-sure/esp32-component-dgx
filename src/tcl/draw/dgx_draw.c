@@ -22,8 +22,9 @@
 #include "dgx_image_file.h"
 #include "dgx_vscreen.h"
 
-#include "dgx_draw_tcl.h"
 #include "draw_memory.h"
+
+#include "dgx_draw_tcl.h"
 
 /* the largest radius of a circle: the bits above it would ask dgx_fill_circle() for a soft edge */
 #define RADIUS_MAX 32767
@@ -583,14 +584,64 @@ dgx_tcl_status_t dgx_tcl_draw_texture(dgx_tcl_call_t *call, dgx_screen_t *screen
     return texture_done(call, dgx_draw_texture_rect(screen, (int)x, (int)y, (int)width, (int)height, texture, (int)tx, (int)ty, (int)tw, (int)th));
 }
 
-dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_screen_t *texture, int32_t tx, int32_t ty,
-                                   int32_t tw, int32_t th)
+/*
+ * The reader of the tables of colors, weak: it lies in dgx_vscreen.c, which a firmware without DGX_ENABLE_VSCREEN does
+ * not have. A script that makes a table and a program that lends one bring it with them.
+ */
+#pragma weak dgx_tcl_draw_lut_of
+
+/* the opacities of the values of a texture of 8 bits whose value 0 is not drawn */
+static const uint8_t all_but_0[256] = {[1 ... 255] = 255};
+
+/* a quad by the words that ask for more than whole pixels: its corners in sixteenths of a pixel, a whole x its left edge */
+static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_texture_quad_t *q, bool transparent,
+                                  bool soft, bool bilinear, int32_t paper)
 {
+    const int from = q->texture->color_bits, to = screen->color_bits;
+    if (q->lut ? from != 8 || to != 16 : from != to || (to != 8 && to != 16)) {
+        if (q->lut) return dgx_tcl_errorf(call, "-lut puts a texture of 8 bits on a screen of 16, not one of %d bits on one of %d", from, to);
+        return dgx_tcl_errorf(call, "a texture of %d bits on a screen of %d: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut", from, to);
+    }
+    for (size_t i = 0; i < 4; i++) {
+        float x = 0, y = 0;
+        dgx_tcl_list_float(call, points, 2 * i, &x);
+        dgx_tcl_list_float(call, points, 2 * i + 1, &y);
+        q->x[i] = len16(x), q->y[i] = len16(y);
+    }
+    if (soft) q->flags |= DGX_TEXTURE_SOFT;
+    if (bilinear) q->flags |= DGX_TEXTURE_BILINEAR;
+    if (paper != -1) {
+        if (color_of(call, screen, paper, &q->paper) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        q->flags |= DGX_TEXTURE_PAPER;
+    }
+    /* a screen of 8 bits holds brightness here, as the colors drawn on it become */
+    if (to == 8 && (soft || bilinear)) q->flags |= DGX_TEXTURE_INK;
+    if (transparent && from == 8) q->alpha = all_but_0;
+    else if (transparent) q->flags |= DGX_TEXTURE_KEY; /* the key 0 */
+    return texture_done(call, dgx_draw_texture_quad_with(screen, q));
+}
+
+dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_screen_t *texture, int32_t tx, int32_t ty,
+                                   int32_t tw, int32_t th, dgx_tcl_value_t lut, bool transparent, bool soft, bool bilinear, int32_t paper)
+{
+    const uint16_t *colors = NULL;
     bool     all_whole;
     size_t   n;
     points_t pts;
-    if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK || points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK) return DGX_TCL_ERROR;
     texture_part(texture, tx, ty, &tw, &th);
+    if (dgx_tcl_draw_lut_of) {
+        if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
+    } else {
+        dgx_tcl_str_t t;
+        if (dgx_tcl_value_str(call, lut, &t) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        if (t.len) return dgx_tcl_error(call, DGX_TCL_LIT("-lut names a table of dgx lut, or one the program lends"));
+    }
+    if (colors || transparent || soft || bilinear || paper != -1) {
+        dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors};
+        return quad_with(call, screen, points, &q, transparent, soft, bilinear, paper);
+    }
+    if (points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const esp_err_t err = dgx_draw_texture_quad(screen, pts.p, texture, (int)tx, (int)ty, (int)tw, (int)th);
     points_free(&pts);
     return texture_done(call, err);
