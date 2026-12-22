@@ -525,6 +525,82 @@ class Add(Base):
         self.assertEqual(run("pack", "-", "x", "--bogus")[0], 2)
 
 
+class Lists(Base):
+    """--list KIND:PARTITION:LISTFILE, the files of the needs, a line "<name> <file> [<partition>]" each"""
+
+    def write(self, name, data):
+        path = self.path(name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def lists(self):
+        self.write("needs/icon.dgxi", b"picture")
+        self.write("needs/logo.dgxi", b"embedded")
+        self.write("needs/far.dgxi", b"other")
+        self.write("needs/menu.dgxt", b"module")
+        self.write("needs/Small9.dgxf", b"font")
+        return (self.write("needs/images.txt", b"icon icon.dgxi res\nlogo logo.dgxi\nfar far.dgxi other\n"),
+                self.write("needs/tcl.txt", b"menu menu.dgxt res\n"),
+                self.write("needs/fonts.txt", b"Small9 Small9.dgxf res\ndigits Small9.dgxf res\nbig Big.dgxf\n"))
+
+    def packed(self, src, *args):
+        out = self.path("p.romfs")
+        code, err = run("pack", src, out, *args)
+        self.assertEqual(code, 0, err)
+        with open(out, "rb") as f:
+            return dgx_romfs.read(f.read(), strict=True)
+
+    def test_files_of_a_partition(self):
+        images, tcl, fonts = self.lists()
+        image = self.packed("-", "--list", "pictures:res:" + images, "--list", "tcl:res:" + tcl,
+                            "--list", "fonts:res:" + fonts)
+        self.assertEqual({p: d for p, (_, d) in image.files.items()},
+                         {"pictures/icon.dgxi": b"picture", "tcl/menu.dgxt": b"module", "fonts/Small9.dgxf": b"font"})
+        image = self.packed("-", "--list", "pictures:other:" + images, "--list", "tcl:other:" + tcl)
+        self.assertEqual(list(image.files), ["pictures/far.dgxi"])
+        # no line of the partition: a pack of no files, and no empty directory
+        image = self.packed("-", "--list", "pictures:none:" + images)
+        self.assertEqual((image.files, image.dirs), ({}, []))
+
+    def test_beside_the_directory(self):
+        images, _, _ = self.lists()
+        self.write("res/pictures/mine.dgxi", b"mine")
+        self.write("res/hello.txt", b"hello")
+        image = self.packed(self.path("res"), "--list", "pictures:res:" + images)
+        self.assertEqual(sorted(image.files), ["hello.txt", "pictures/icon.dgxi", "pictures/mine.dgxi"])
+
+    def refused(self, src, *args):
+        code, err = run("pack", src, self.path("c.romfs"), *args)
+        self.assertEqual(code, 1, err)
+        self.assertFalse(os.path.exists(self.path("c.romfs")))
+        return err
+
+    def test_collision_with_the_directory(self):
+        images, _, _ = self.lists()
+        for name, make in (("file", lambda: self.write("file/pictures/icon.dgxi", b"mine")),
+                           ("dir", lambda: os.makedirs(self.path("dir/pictures/icon.dgxi"))),
+                           ("parent", lambda: self.write("parent/pictures", b"mine"))):
+            make()
+            err = self.refused(self.path(name), "--list", "pictures:res:" + images)
+            taken = self.path(name, "pictures") if name == "parent" else self.path(name, "pictures", "icon.dgxi")
+            for words in ("pictures/icon.dgxi", "need icon", taken):
+                self.assertIn(words, err, name)
+        # names are compared by their bytes, as the image keeps them
+        self.write("case/pictures/Icon.dgxi", b"mine")
+        image = self.packed(self.path("case"), "--list", "pictures:res:" + images)
+        self.assertEqual(sorted(image.files), ["pictures/Icon.dgxi", "pictures/icon.dgxi"])
+
+    def test_refused_lists(self):
+        images, _, _ = self.lists()
+        for spec in ("pictures:" + images, "movies:res:" + images, "pictures::" + images, images):
+            self.assertIn("--list", self.refused("-", "--list", spec), spec)
+        self.assertIn("none.txt", self.refused("-", "--list", "pictures:res:" + self.path("none.txt")))
+        gone = self.write("needs/gone.txt", b"gone gone.dgxi res\n")
+        self.assertIn("gone.dgxi", self.refused("-", "--list", "pictures:res:" + gone))
+
+
 def can_mount():
     """root, and romfs in the kernel or as a module that can be loaded"""
     if os.geteuid() != 0 or not shutil.which("mount"):

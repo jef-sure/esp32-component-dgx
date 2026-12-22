@@ -12,6 +12,10 @@ built.
                                                         fonts and Tcl modules, dgx_images-files.txt,
                                                         dgx_fonts-files.txt and dgx_tcl-files.txt
 
+A list has a line "<name> <file>" for a file to embed, as dgx_asset_<its name>, and "<name> <file> <partition>" for
+one that goes into the pack of that partition (dgx_romfs.py pack --list): it is not embedded, and dgx_assets.h has
+its path in the pack as DGX_ROMFS_<its name>, "pictures/<file>", "fonts/<file>" or "tcl/<file>".
+
 The words of a picture are those dgx_image_need() takes in CMake and a line of a file of needs takes:
 
     PNG <file>...        the pictures of the set, in this order
@@ -35,6 +39,9 @@ The words of a picture are those dgx_image_need() takes in CMake and a line of a
     ALPHA                an indexed set keeps the opacity of the PNG in the entries of its palette
     BACKGROUND <rrggbb>  the transparent places painted in this color, mixed by their opacity
     ORIGIN <x> <y>       the origin of every picture of the set; 0 0 if not given
+    ROMFS <partition>    for build and a need of CMake: the file goes into the pack of this partition, not into the
+                         firmware; a label of letters, digits and _ . + - only, which in a build of CMake must be
+                         that of a pack
 
 make, check and build take the display the fonts are made for, for SIZE and for the size of an SVG of its own:
 --pixels W H and --mm W H, as dgx_fonts_board() declares them, and --scale N | fit W H | fit W H fraction | mm X, as
@@ -1296,7 +1303,7 @@ def to_png(data, index=0):
 # ---- needs ----
 
 KEYWORDS = ("PNG", "JPEG", "SVG", "GIF", "SIZE", "SCALE", "BITS", "INDEXED", "PIXELS", "MASK", "REDUCE", "DITHER", "INK", "ALPHA", "BACKGROUND", "ORIGIN", "DELAY",
-            "LOOPS", "FROM")
+            "LOOPS", "ROMFS", "FROM")
 
 
 def _is_c_name(name):
@@ -1374,6 +1381,11 @@ def parse_words(words, base):
                 args["origin"] = (int(xs[0]), int(xs[1]))
             except ValueError:
                 raise DgxiError("ORIGIN %s %s: an origin is two whole numbers" % tuple(xs))
+        elif w == "ROMFS":
+            v = value("a label")
+            if not re.fullmatch(r"[A-Za-z0-9_.+-]+", v):
+                raise DgxiError("ROMFS '%s': a label of letters, digits and _ . + - only" % v)
+            args["romfs"] = v
         elif w == "FROM":
             args["where"] = value("a place")
     if not args["pngs"] and "gif" not in args:
@@ -1386,7 +1398,8 @@ def parse_words(words, base):
 
 def read_needs(path, needs=None, files=None, seen=None, board=None):
     """the needs of a file of needs and of the files it takes: [(name, where, args)], and every file they name; board
-    is the display sizes are worked out for, of board()"""
+    is the display sizes are worked out for, of board(). The args of a need are those of make(), and "romfs", the
+    partition of ROMFS, if the need has one"""
     needs = [] if needs is None else needs
     files = [] if files is None else files
     seen = set() if seen is None else seen
@@ -1428,13 +1441,13 @@ def read_needs(path, needs=None, files=None, seen=None, board=None):
             if not _is_c_name(name):
                 raise DgxiError("'%s': the name of a need is a C identifier" % name)
             args = parse_words(words[1:], base)
-            where = args.pop("where", where)
+            args.pop("where", None)  # the FROM above, already in where
             if name in names:
                 raise DgxiError("%s: the name is taken by the need at %s" % (name, names[name]))
             for png in args["pngs"] + ([args["gif"]] if "gif" in args else []):
                 if not os.path.isfile(png):
                     raise DgxiError("%s does not exist" % png)
-            make_check(board=board, **args)
+            make_check(board=board, **{k: v for k, v in args.items() if k != "romfs"})
         except DgxiError as e:
             raise DgxiError("%s: %s" % (where, e))
         needs.append((name, where, args))
@@ -1492,8 +1505,17 @@ def _asm_string(path):
     return '"%s"' % os.path.abspath(path).replace("\\", "/").replace('"', '\\"')
 
 
-def write_assets(outdir, assets):
-    """dgx_assets.S and dgx_assets.h of outdir: every file of assets, [(name, path)], embedded as dgx_asset_<name>"""
+def write_assets(outdir, assets, packed=()):
+    """dgx_assets.S and dgx_assets.h of outdir: every file of assets, [(name, path)], embedded as dgx_asset_<name>;
+    for every file of packed, [(name, path in the pack, partition)], the path as the macro DGX_ROMFS_<name>"""
+    macros = {}
+    for name, path, partition in packed:
+        if not _is_c_name(name):
+            raise DgxiError("%s: DGX_ROMFS_%s is no C name" % (path, name))
+        other = macros.setdefault(name, (path, partition))
+        if other[0] != path:  # one font in two packs has one path
+            raise DgxiError("DGX_ROMFS_%s is the name of two files, %s of the partition %s and %s of the partition %s"
+                            % (name, other[0], other[1], path, partition))
     names = {}
     for name, path in assets:
         if not _is_c_name(name):
@@ -1532,6 +1554,9 @@ def write_assets(outdir, assets):
         head += ["/** %s, %d bytes */" % (os.path.basename(path), size),
                  "extern const uint8_t  %s[];" % symbol,
                  "extern const uint32_t %s_size;" % symbol, ""]
+    for name, (path, partition) in macros.items():
+        head += ["/** %s, in the pack of the partition %s */" % (os.path.basename(path), partition),
+                 '#define DGX_ROMFS_%s "%s"' % (name, path), ""]
     asm += ["#if defined(__linux__) && defined(__ELF__)", '    .section .note.GNU-stack,"",%progbits', "#endif", ""]
     head += ["#ifdef __cplusplus", "}", "#endif", ""]
     _write_if_changed(os.path.join(outdir, "dgx_assets.S"), "\n".join(asm))
@@ -1539,19 +1564,33 @@ def write_assets(outdir, assets):
 
 
 def read_list(path):
-    """the files of a list of dgx_images-files.txt, dgx_fonts-files.txt or dgx_tcl-files.txt, a line "<name> <file>": [(stem, path)], a file once"""
+    """the files of a list of dgx_images-files.txt, dgx_fonts-files.txt or dgx_tcl-files.txt, a line "<name> <file>
+    [<partition>]": [(stem, path, partition or None)], a file of a partition once"""
     base = os.path.dirname(os.path.abspath(path))
     out, seen = [], set()
     with open(path, encoding="utf-8") as f:
         for line in f:
             words = line.split()
-            if len(words) != 2:
+            if len(words) not in (2, 3):
                 continue
             file = os.path.join(base, words[1])
-            if file not in seen:
-                seen.add(file)
-                out.append((os.path.splitext(os.path.basename(file))[0], file))
+            partition = words[2] if len(words) == 3 else None
+            if (file, partition) not in seen:
+                seen.add((file, partition))
+                out.append((os.path.splitext(os.path.basename(file))[0], file, partition))
     return out
+
+
+def _write_listed(outdir, lists):
+    """write_assets() of the files of lists, [(the directory of a pack for the kind, [(name, path, partition)])]"""
+    embedded, packed = [], []
+    for directory, files in lists:
+        for name, path, partition in files:
+            if partition is None:
+                embedded.append((name, path))
+            else:
+                packed.append((name, "%s/%s" % (directory, os.path.basename(path)), partition))
+    write_assets(outdir, embedded, packed)
 
 
 def build(needs_path, outdir, assets=True, board=None):
@@ -1559,19 +1598,21 @@ def build(needs_path, outdir, assets=True, board=None):
     is the display sizes are worked out for, of board()"""
     needs, _ = read_needs(needs_path, board=board)
     os.makedirs(outdir, exist_ok=True)
-    listed, embedded = [], []
+    listed, files = [], []
     for name, where, args in needs:
+        args = dict(args)
+        partition = args.pop("romfs", None)
         try:
             data = make(name=name, board=board, **args)
         except DgxiError as e:
             raise DgxiError("%s: %s: %s" % (where, name, e))
         path = os.path.join(outdir, name + ".dgxi")
         _write_if_changed(path, data)
-        listed.append("%s %s.dgxi" % (name, name))
-        embedded.append((name, path))
+        listed.append("%s %s.dgxi%s" % (name, name, " " + partition if partition else ""))
+        files.append((name, path, partition))
     _write_if_changed(os.path.join(outdir, "dgx_images-files.txt"), "".join(line + "\n" for line in listed))
     if assets:
-        write_assets(outdir, embedded)
+        _write_listed(outdir, [("pictures", files)])
     # a file made by a need taken away is taken away with it
     made = {name + ".dgxi" for name, _, _ in needs}
     for f in os.listdir(outdir):
@@ -1622,6 +1663,8 @@ def main(argv):
         if len(argv) >= 3 and argv[1] == "make":
             args = parse_words(argv[3:], os.getcwd())
             args.pop("where", None)
+            if "romfs" in args:
+                raise DgxiError("ROMFS is a word of a need of a build, not of make, which writes the file it is given")
             data = make(board=display, **args)
             with open(argv[2], "wb") as f:
                 f.write(data)
@@ -1631,9 +1674,11 @@ def main(argv):
             if len(argv) == 5:
                 if argv[3] != "--depends":
                     raise DgxiError("check NEEDS [--depends FILE]")
-                # for CMake: the name of every need, every file of needs, every PNG; a line each
+                # for CMake: the name of every need, every file of needs, every PNG, and every need of a pack; a line each
                 pngs = {p for _, _, a in needs for p in a["pngs"] + ([a["gif"]] if "gif" in a else [])}
                 lines = ["need %s" % name for name, _, _ in needs]
+                # the needs that go into a pack, for CMake to find the partitions
+                lines += ["romfs %s %s %s" % (a["romfs"], name, where) for name, where, a in needs if "romfs" in a]
                 lines += ["%s %s" % ("png" if f in pngs else "needs", os.path.abspath(f).replace("\\", "/")) for f in files]
                 _write_if_changed(argv[4], "".join(line + "\n" for line in lines))
             return 0
@@ -1661,7 +1706,8 @@ def main(argv):
                     raise DgxiError("assets OUTDIR [--images LIST] [--fonts LIST] [--modules LIST]")
                 lists[argv[k]] = argv[k + 1]
             os.makedirs(argv[2], exist_ok=True)
-            write_assets(argv[2], [a for key in ("--images", "--fonts", "--modules") if lists[key] for a in read_list(lists[key])])
+            kinds = (("--images", "pictures"), ("--fonts", "fonts"), ("--modules", "tcl"))
+            _write_listed(argv[2], [(directory, read_list(lists[key])) for key, directory in kinds if lists[key]])
             return 0
     except DgxiError as e:
         print("dgx_images: %s" % e, file=sys.stderr)

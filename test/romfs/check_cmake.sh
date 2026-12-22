@@ -1,5 +1,6 @@
 #!/bin/sh
-# dgx_romfs_create_partition_image() of project_include.cmake, checked by builds of test/romfs/project. Run by hand in
+# dgx_romfs_create_partition_image() and the ROMFS of the needs of project_include.cmake, checked by builds of
+# test/romfs/project. Run by hand in
 # a shell where an ESP-IDF environment is active:
 #
 #     ./check_cmake.sh [work-directory]
@@ -22,6 +23,7 @@ proj=$work/project
 build=$work/build
 log=$work/log
 image=$build/dgx_romfs/res.romfs
+assets=$build/dgx_assets/dgx_assets.h
 packer=$dgx/tools/dgx_romfs.py
 failed=0
 
@@ -60,6 +62,15 @@ i = dgx_romfs.read(open(sys.argv[2], "rb").read(), strict=True); print(i.volume,
         "$dgx/tools" "$image" 2>>"$log"
 }
 
+# the files of the needs of the project in the pack, as listed() tells them
+needed='pictures/ pictures/icon.dgxi tcl/ tcl/script.dgxt '
+
+# the file of the pack named $1 is byte for byte the file $2
+same_in_pack() {
+    rm -rf "$work/extracted"
+    python "$packer" extract "$image" "$work/extracted" >>"$log" 2>&1 && cmp -s "$work/extracted/$1" "$2"
+}
+
 # whether making the target runs the packer
 packs() {
     ninja -C "$build" -t commands "$1" 2>>"$log" | grep -qF dgx_romfs.py
@@ -72,7 +83,7 @@ if ! idf build; then
 fi
 [ -f "$image" ] || fail "expected $image"
 python "$packer" check "$image" >>"$log" 2>&1 || fail "expected dgx_romfs.py check to pass on $image"
-[ "$(listed)" = "hello.txt " ] || fail "expected hello.txt alone in the pack, not: $(listed)"
+[ "$(listed)" = "hello.txt $needed" ] || fail "expected hello.txt and the files of the needs, not: $(listed)"
 [ "$(fields)" = "res None 16" ] || fail "expected volume res, no version, alignment 16, not: $(fields)"
 offset=$(python "$IDF_PATH/components/partition_table/parttool.py" -q --partition-table-file "$proj/partitions.csv" \
     get_partition_info --partition-name res --info offset)
@@ -92,7 +103,7 @@ idf build || fail "expected a second build to succeed"
 cache=$(stat -c %y "$build/CMakeCache.txt")
 echo more >"$proj/res/more.txt"
 idf build || fail "expected the build with a new file to succeed"
-[ "$(listed)" = "hello.txt more.txt " ] || fail "expected hello.txt and more.txt in the pack, not: $(listed)"
+[ "$(listed)" = "hello.txt more.txt $needed" ] || fail "expected more.txt in the pack too, not: $(listed)"
 [ "$(stat -c %y "$build/CMakeCache.txt")" = "$cache" ] || fail "expected no configure for a new file"
 logged "Configuring done" && fail "expected no configure for a new file"
 
@@ -141,6 +152,105 @@ else
     fail "expected a volume and a version with ; and [ to build"
 fi
 
+# ---- needs with ROMFS: their files go into the pack, not into the firmware ----
+cp "$here/project/main/CMakeLists.txt" "$proj/main/CMakeLists.txt"
+idf build || fail "expected the build with the needs of the project to pass"
+[ "$(listed)" = "hello.txt $needed" ] || fail "expected the files of the needs back in the pack, not: $(listed)"
+same_in_pack pictures/icon.dgxi "$build/dgx_images/icon.dgxi" || fail "expected pictures/icon.dgxi as it was made"
+same_in_pack tcl/script.dgxt "$build/dgx_tcl/script.dgxt" || fail "expected tcl/script.dgxt as it was made"
+nm=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' "$build/CMakeCache.txt")
+symbols=$("$nm" "$build/dgx_romfs_check.elf" 2>>"$log") || fail "expected the symbols of the program"
+printf '%s\n' "$symbols" | grep -qE 'dgx_asset_(icon|script)' && fail "expected no asset of a packed need in the program"
+grep -q 'dgx_asset_' "$assets" && fail "expected no dgx_asset_ of a packed need in dgx_assets.h"
+grep -qxF '#define DGX_ROMFS_icon "pictures/icon.dgxi"' "$assets" || fail "expected DGX_ROMFS_icon in dgx_assets.h"
+grep -qxF '#define DGX_ROMFS_script "tcl/script.dgxt"' "$assets" || fail "expected DGX_ROMFS_script in dgx_assets.h"
+stamp=$(stat -c %y "$image")
+idf build || fail "expected a second build with needs to succeed"
+[ "$(stat -c %y "$image")" = "$stamp" ] || fail "expected a build with nothing changed to leave the image alone"
+
+# a changed picture and a changed script are in the pack after one build
+cp "$proj/icon.png" "$work/icon.png"
+python -c 'import sys, struct, zlib
+def chunk(k, b): return struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 3, 1, 8, 0, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(b"\0\xff\x80\xff")) + chunk(b"IEND", b""))' "$proj/icon.png"
+echo 'puts "changed"' >>"$proj/script.tcl"
+cp "$build/dgx_images/icon.dgxi" "$work/icon.old"
+cp "$build/dgx_tcl/script.dgxt" "$work/script.old"
+idf build || fail "expected the build with a new picture and script to pass"
+cmp -s "$work/icon.old" "$build/dgx_images/icon.dgxi" && fail "expected the picture made again"
+cmp -s "$work/script.old" "$build/dgx_tcl/script.dgxt" && fail "expected the module made again"
+same_in_pack pictures/icon.dgxi "$build/dgx_images/icon.dgxi" || fail "expected the new picture in the pack"
+same_in_pack tcl/script.dgxt "$build/dgx_tcl/script.dgxt" || fail "expected the new module in the pack"
+cp "$work/icon.png" "$proj/icon.png"
+
+# a need taken back into the firmware, and a need removed, leave the pack at the next build
+pack_line='dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
+icon='dgx_image_need(icon PNG ../icon.png BITS 4 MASK'
+declare_pack "$icon)" 'dgx_tcl_need(../script.tcl ROMFS res)' "$pack_line"
+idf build || fail "expected the build with the picture embedded to pass"
+[ "$(listed)" = "hello.txt tcl/ tcl/script.dgxt " ] || fail "expected the picture out of the pack, not: $(listed)"
+{ grep -q 'dgx_asset_icon\[\]' "$assets" && ! grep -q DGX_ROMFS_icon "$assets"; } ||
+    fail "expected dgx_asset_icon in place of DGX_ROMFS_icon"
+declare_pack "$icon)" 'dgx_tcl_need(../script.tcl)' "$pack_line"
+idf build || fail "expected the build with the module embedded to pass"
+[ "$(listed)" = "hello.txt " ] || fail "expected the module out of the pack, not: $(listed)"
+{ grep -q 'dgx_asset_script\[\]' "$assets" && ! grep -q DGX_ROMFS_script "$assets"; } ||
+    fail "expected dgx_asset_script in place of DGX_ROMFS_script"
+declare_pack 'dgx_tcl_need(../script.tcl ROMFS res)' "$pack_line"
+idf build || fail "expected the build with the module in the pack again to pass"
+[ "$(listed)" = "hello.txt tcl/ tcl/script.dgxt " ] || fail "expected the module in the pack again, not: $(listed)"
+{ grep -q DGX_ROMFS_script "$assets" && ! grep -q 'dgx_asset_script' "$assets"; } ||
+    fail "expected DGX_ROMFS_script in place of dgx_asset_script"
+declare_pack "$pack_line"
+idf build || fail "expected the build without needs to pass"
+[ "$(listed)" = "hello.txt " ] || fail "expected the files of removed needs out of the pack, not: $(listed)"
+
+# needs and no directory
+declare_pack "$icon ROMFS res)" 'dgx_romfs_create_partition_image(res)'
+idf build || fail "expected a pack of needs only to build"
+[ "$(listed)" = "pictures/ pictures/icon.dgxi " ] || fail "expected the picture alone, not: $(listed)"
+
+# a file of needs, and a picture embedded beside a module of its name in the pack
+echo 'script PNG ../icon.png ROMFS res' >"$proj/main/images.txt"
+echo 'menu PNG ../icon.png' >>"$proj/main/images.txt"
+echo 'puts menu' >"$proj/menu.tcl"
+declare_pack 'dgx_image_needs_file(images.txt)' 'dgx_tcl_need(../menu.tcl ROMFS res)' "$pack_line"
+idf build || fail "expected a file of needs with ROMFS to build"
+[ "$(listed)" = "hello.txt pictures/ pictures/script.dgxi tcl/ tcl/menu.dgxt " ] ||
+    fail "expected the picture of the file of needs and the module, not: $(listed)"
+{ grep -q 'dgx_asset_menu\[\]' "$assets" && grep -q DGX_ROMFS_menu "$assets"; } ||
+    fail "expected a picture menu embedded and a module menu in the pack"
+
+# a library in the pack and its user in the firmware, and the other way round
+echo 'proc twice {x} {expr {$x * 2}}' >"$proj/lib.tcl"
+echo 'puts [twice 21]' >"$proj/user.tcl"
+declare_pack 'dgx_tcl_need(../lib.tcl ROMFS res)' 'dgx_tcl_need(../user.tcl LIBRARIES lib)' "$pack_line"
+idf build || fail "expected a packed library of an embedded module to build"
+[ "$(listed)" = "hello.txt tcl/ tcl/lib.dgxt " ] || fail "expected the library alone in the pack, not: $(listed)"
+declare_pack 'dgx_tcl_need(../lib.tcl)' 'dgx_tcl_need(../user.tcl LIBRARIES lib ROMFS res)' "$pack_line"
+idf build || fail "expected an embedded library of a packed module to build"
+[ "$(listed)" = "hello.txt tcl/ tcl/user.dgxt " ] || fail "expected the user alone in the pack, not: $(listed)"
+
+# two packed needs of one name, and a need whose path the directory has
+declare_pack "dgx_image_need(menu PNG ../icon.png ROMFS res)" 'dgx_tcl_need(../menu.tcl ROMFS res)' "$pack_line"
+if idf build; then
+    fail "expected two packed needs named menu to stop the build"
+else
+    { logged "DGX_ROMFS_menu is the name of two files" && logged "pictures/menu.dgxi" && logged "tcl/menu.dgxt"; } ||
+        fail "expected both needs named menu"
+fi
+mkdir "$proj/res/pictures"
+echo mine >"$proj/res/pictures/icon.dgxi"
+declare_pack "$icon ROMFS res)" "$pack_line"
+if idf build; then
+    fail "expected a need whose path the directory has to stop the build"
+else
+    { logged "pictures/icon.dgxi of the need icon is in the directory too" && logged "res/pictures/icon.dgxi"; } ||
+        fail "expected the path, the need and the file of the directory"
+fi
+rm -r "$proj/res/pictures"
+
 # ---- mistakes in the arguments, which stop the configure ----
 mistake() {
     what=$1
@@ -168,6 +278,24 @@ for align in 8 24 8192 sixteen; do
 done
 mistake "a partition declared twice" "$p: declared twice" \
     'dgx_romfs_create_partition_image(res ../res)' 'dgx_romfs_create_partition_image(res)'
+
+# a partition that has no pack, told with where the need was given; the need may come before the pack
+none='no dgx_romfs_create_partition_image(nope) declares'
+mistake "a picture of no pack" "main/CMakeLists.txt: dgx_image_need(icon): ROMFS nope: $none" "$icon ROMFS nope)" "$p"
+mistake "a module of no pack" "main/CMakeLists.txt: dgx_tcl_need(script): ROMFS nope: $none" \
+    'dgx_tcl_need(../script.tcl ROMFS nope)' "$p"
+echo '# a picture' >"$proj/main/images.txt"
+echo 'icon PNG ../icon.png ROMFS nope' >>"$proj/main/images.txt"
+mistake "a file of needs of no pack" "main/images.txt:2: icon: ROMFS nope: $none" 'dgx_image_needs_file(images.txt)' "$p"
+mistake "a picture with ROMFS without a label" "ROMFS without a label" "$icon ROMFS)" "$p"
+mistake "a module with ROMFS without a label" "dgx_tcl_need(../script.tcl): ROMFS without a label" \
+    'dgx_tcl_need(../script.tcl ROMFS)' "$p"
+mistake "a module of two packs" "dgx_tcl_need(../script.tcl): ROMFS takes one label" \
+    'dgx_tcl_need(../script.tcl ROMFS res other)' "$p"
+mistake "a module with ROMFS twice" "dgx_tcl_need(../script.tcl): ROMFS given twice" \
+    'dgx_tcl_need(../script.tcl ROMFS res ROMFS res)' "$p"
+mistake "a label that is none" "dgx_tcl_need(../script.tcl): ROMFS 'a:b': a label" \
+    'dgx_tcl_need(../script.tcl ROMFS a:b)' "$p"
 
 # ---- a partition the table lacks: the configure goes on, for menuconfig to open, and the build stops ----
 declare_pack 'dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
@@ -222,7 +350,7 @@ if idf build; then
     fail "expected the build to fail for a pack in the partition of the program"
 else
     { logged "partitions.csv has a partition factory that is not of type data" &&
-        logged "res, data, undefined, , 1M"; } || fail "expected the label, its type and the line to add"
+        logged "<label>, data, undefined, , 1M"; } || fail "expected the label, its type and the line to add"
 fi
 grep -qF factory.romfs "$build/flash_project_args" && fail "expected no pack in flash for the partition factory"
 ninja -C "$build" -t commands factory-flash 2>>"$log" | grep -qF run_serial_tool &&
@@ -231,7 +359,8 @@ ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "exp
 
 # ---- the linux target: the same pack, found by the program in DGX_ROMFS_DIR ----
 if pkg-config --exists sdl2 2>/dev/null; then
-    declare_pack 'dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
+    cp "$here/project/main/CMakeLists.txt" "$proj/main/CMakeLists.txt"
+    cp "$here/project/script.tcl" "$proj/script.tcl"
     rm -f "$proj/sdkconfig"
     build=$work/build-linux
     # the toolchains of the chips in PATH hold an ld of their own, which the compiler of the computer would take
@@ -242,6 +371,10 @@ if pkg-config --exists sdl2 2>/dev/null; then
         printf '%s\n' "$said" >>"$log"
         printf '%s\n' "$said" | grep -qF "res/hello.txt: hello from the pack" ||
             fail "expected the program on the computer to print hello.txt"
+        for path in pictures/icon.dgxi tcl/script.dgxt; do
+            printf '%s\n' "$said" | grep -q "res/$path: [1-9][0-9]* bytes" ||
+                fail "expected the program on the computer to find $path"
+        done
     else
         fail "expected the build for linux to succeed"
     fi

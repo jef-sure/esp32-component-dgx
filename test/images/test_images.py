@@ -871,7 +871,9 @@ def test_needs():
             ("wifi PNG art/on.png BITS 1 MASK\n", ":1:", "MASK of 1 bits"),
             ("wifi PNG art/on.png INK DARK\n", ":1:", "INK at 16 bits"),
             ("wifi PNG art/on.png ORIGIN 1\n", ":1:", "ORIGIN without x and y"),
-            ("wifi FROM CMakeLists.txt PNG art/on.png BITS 2\n", "CMakeLists.txt: ", "BITS 2"),
+            ("wifi FROM CMakeLists.txt PNG art/on.png BITS 2\n", "CMakeLists.txt: dgx_image_need(wifi): ", "BITS 2"),
+            # found after the words are read: the call is named all the same
+            ("wifi FROM CMakeLists.txt PNG art/on.png BITS 1 MASK\n", "CMakeLists.txt: dgx_image_need(wifi): ", "MASK of 1 bits"),
             ("photo PNG art/on.png\nneeds more.txt\n", "more.txt:1:", "taken by the need at"),
         ]
         for text, where, what in mistakes:
@@ -881,6 +883,72 @@ def test_needs():
         # make on the command line, paths from where it runs
         code, _, err = tool("make", os.path.join(work, "one.dgxi"), "PNG", "art/on.png", "BITS", "4", cwd=work)
         check(code == 0 and dumped(open(os.path.join(work, "one.dgxi"), "rb").read())["bits"] == 4, "make on the command line: %s" % err)
+    finally:
+        shutil.rmtree(work)
+
+
+def test_needs_romfs():
+    """needs with ROMFS <partition>: the list names the partition, dgx_assets.S leaves the file out, dgx_assets.h names
+    its path in the pack"""
+    work = tempfile.mkdtemp(prefix="dgxi-")
+    try:
+        open(os.path.join(work, "on.png"), "wb").write(png(2, 2, [(255, 255, 255, 255)] * 4))
+        needs = os.path.join(work, "images.txt")
+        open(needs, "w").write("icon PNG on.png BITS 4 MASK ROMFS res\nlogo PNG on.png\n"
+                               "big ROMFS store.2 PNG on.png\n")
+        out = os.path.join(work, "out")
+        code, _, err = tool("check", needs, "--depends", os.path.join(work, "deps.txt"))
+        check(code == 0, "check with ROMFS: %s" % err)
+        deps = open(os.path.join(work, "deps.txt")).read().split("\n")
+        check([x for x in deps if x.startswith("romfs ")] == ["romfs res icon %s:1" % needs, "romfs store.2 big %s:3" % needs],
+              "check --depends names the partitions and where the needs are: %s" % deps)
+        code, _, err = tool("build", needs, out)
+        check(code == 0, "build with ROMFS: %s" % err)
+        check(open(os.path.join(out, "dgx_images-files.txt")).read() == "icon icon.dgxi res\nlogo logo.dgxi\nbig big.dgxi store.2\n",
+              "the list names the partition of a need")
+        check(open(os.path.join(out, "icon.dgxi"), "rb").read() == d.make([os.path.join(work, "on.png")], bits=4, kind="mask", name="icon"),
+              "the file of a need with ROMFS is made as any")
+        head = open(os.path.join(out, "dgx_assets.h")).read()
+        asm = open(os.path.join(out, "dgx_assets.S")).read()
+        check("dgx_asset_icon" not in head + asm and "dgx_asset_big" not in head + asm and "dgx_asset_logo[]" in head,
+              "a need with ROMFS is not embedded, one without is")
+        check('/** icon.dgxi, in the pack of the partition res */\n#define DGX_ROMFS_icon "pictures/icon.dgxi"\n' in head
+              and '#define DGX_ROMFS_big "pictures/big.dgxi"' in head and "DGX_ROMFS_logo" not in head,
+              "dgx_assets.h names the path of a need with ROMFS: %s" % head)
+        # the lists of the three kinds: a path by the kind; one name embedded and one packed; one font in two packs
+        for name in ("Small9.dgxf", "logo.dgxt", "icon.dgxt"):
+            open(os.path.join(work, name), "wb").write(b"DGX")
+        fonts, modules = os.path.join(work, "fonts.txt"), os.path.join(work, "tcl.txt")
+        open(fonts, "w").write("Small9 Small9.dgxf res\ndigits Small9.dgxf res\nSmall9 Small9.dgxf other\n")
+        open(modules, "w").write("logo logo.dgxt res\n")
+        images = os.path.join(out, "dgx_images-files.txt")
+        both = os.path.join(work, "both")
+        code, _, err = tool("assets", both, "--images", images, "--fonts", fonts, "--modules", modules)
+        check(code == 0, "assets with packed files: %s" % err)
+        head = open(os.path.join(both, "dgx_assets.h")).read()
+        check(head.count('#define DGX_ROMFS_Small9 "fonts/Small9.dgxf"') == 1 and '#define DGX_ROMFS_logo "tcl/logo.dgxt"' in head
+              and "dgx_asset_logo[]" in head and "dgx_asset_Small9" not in head, "paths of fonts and modules: %s" % head)
+        # two packed needs of one name would have one macro
+        open(modules, "w").write("icon icon.dgxt res\n")
+        code, _, err = tool("assets", both, "--images", images, "--modules", modules)
+        check(code == 1 and "DGX_ROMFS_icon is the name of two files" in err and "pictures/icon.dgxi" in err and "tcl/icon.dgxt" in err,
+              "a picture and a module of one name, both packed, refused: %s" % err)
+        # every need in a pack: assets of no file still build
+        open(needs, "w").write("icon PNG on.png ROMFS res\n")
+        code, _, err = tool("build", needs, out)
+        head = open(os.path.join(out, "dgx_assets.h")).read()
+        check(code == 0 and "#define DGX_ROMFS_icon" in head and "extern const" not in head, "a build of packed needs only: %s" % err)
+        for text, what in [("icon PNG on.png ROMFS\n", "ROMFS without a label"),
+                           ("icon ROMFS PNG on.png\n", "ROMFS without a label"),
+                           ('icon PNG on.png ROMFS ""\n', "ROMFS '': a label"),
+                           ('icon PNG on.png ROMFS "a b"\n', "ROMFS 'a b': a label"),
+                           ("icon PNG on.png ROMFS a:b\n", "ROMFS 'a:b': a label"),
+                           ("icon PNG on.png ROMFS res ROMFS res\n", "ROMFS given twice")]:
+            open(needs, "w").write(text)
+            code, _, err = tool("check", needs)
+            check(code == 1 and ":1:" in err and what in err, "a file of needs %r: '%s' in %r" % (text, what, err))
+        code, _, err = tool("make", os.path.join(work, "one.dgxi"), "PNG", "on.png", "ROMFS", "res", cwd=work)
+        check(code == 1 and "ROMFS" in err and "Traceback" not in err, "make takes no ROMFS: %s" % err)
     finally:
         shutil.rmtree(work)
 
@@ -900,6 +968,7 @@ def main():
     test_jpeg()
     test_svg()
     test_needs()
+    test_needs_romfs()
     if failures:
         print("%d check(s) failed" % failures)
         return 1

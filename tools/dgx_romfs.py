@@ -15,6 +15,12 @@ Options of pack:
                        16 to 4096; 16 if not given
     --max BYTES        the size of the partition: the image and its block must fit in it
     --add PATH=FILE    FILE put in the pack as PATH, whatever DIR has; more than once
+    --list KIND:PARTITION:LISTFILE
+                       the files of the needs of a build for the pack of PARTITION: of a list of lines
+                       "<name> <file> [<partition>]", the file relative to the directory of the list, every file of a
+                       line of that partition is put in the pack as KIND/<the name of the file>; KIND is pictures, tcl
+                       or fonts, and a list is dgx_images-files.txt, dgx_tcl-files.txt or dgx_fonts-files.txt. A path
+                       that DIR has too is refused; more than once
     --no-block         for tests of readers: no block after the image, as genromfs makes it, and so no version
 
 The image is romfs as Linux mounts it (romfs.txt of genromfs, Documentation/filesystems/romfs.rst of the kernel), all
@@ -60,6 +66,7 @@ ALIGN_MIN, ALIGN_MAX = 16, 4096
 DEFAULT_VOLUME = "romfs"
 PAD = 1024
 MAX_SIZE = 0xFFFFFFFF
+KINDS = ("pictures", "tcl", "fonts")  # of --list, and the directories of the pack their files go to
 
 
 class RomfsError(Exception):
@@ -458,6 +465,45 @@ def _plural(n):
     return "%d byte%s" % (n, "" if n == 1 else "s")
 
 
+def _from_list(spec):
+    """[(path in the pack, name of the need, file)] of the lines of the partition in the list of --list"""
+    words = spec.split(":", 2)  # the file may have ":" of its own, as C:/ has
+    if len(words) != 3 or words[0] not in KINDS or not words[1] or not words[2]:
+        raise RomfsError("--list %s: KIND:PARTITION:LISTFILE, KIND one of %s" % (spec, ", ".join(KINDS)))
+    kind, partition, listfile = words
+    try:
+        text = _read_file(listfile).decode("utf-8")
+    except UnicodeDecodeError:
+        raise RomfsError("--list %s: %s is not UTF-8" % (spec, listfile))
+    base = os.path.dirname(os.path.abspath(listfile))
+    out = []
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) == 3 and fields[2] == partition:
+            file = os.path.join(base, fields[1])
+            out.append(("%s/%s" % (kind, os.path.basename(file)), fields[0], file))
+    return out
+
+
+def _listed_entries(src, entries, specs):
+    """the entries of the lists of specs, none of them a path the directory src has, whose entries are entries"""
+    disk = dict(entries)  # path: bytes of a file, None for a directory
+    taken, out = {}, []
+    for spec in specs:
+        for path, need, file in _from_list(spec):
+            directory = path.split("/")[0]
+            if disk.get(directory) is not None:
+                raise RomfsError("%s is a file, and the need %s goes into the pack as %s"
+                                 % (os.path.join(src, directory), need, path))
+            if path in disk:
+                raise RomfsError("%s of the need %s is in the directory too: %s"
+                                 % (path, need, os.path.join(src, *path.split("/"))))
+            if taken.get(path) != file:  # one file needed twice is put in once; two files of a path are refused
+                out.append((path, _read_file(file)))
+                taken[path] = file
+    return out
+
+
 class _Usage(Exception):
     pass
 
@@ -467,16 +513,18 @@ def _pack_command(args):
         raise _Usage()
     src, dest = args[0], args[1]
     opts = {"volume": DEFAULT_VOLUME, "version": None, "align": ALIGN_MIN, "max": None}
-    adds, block = [], True
+    adds, lists, block = [], [], True
     rest = iter(args[2:])
     for arg in rest:
-        if arg in ("--volume", "--version", "--align", "--max", "--add"):
+        if arg in ("--volume", "--version", "--align", "--max", "--add", "--list"):
             try:
                 value = next(rest)
             except StopIteration:
                 raise _Usage()
             if arg == "--add":
                 adds.append(value)
+            elif arg == "--list":
+                lists.append(value)
             elif arg in ("--align", "--max"):
                 opts[arg[2:]] = _number(arg[2:], value)
             else:
@@ -486,6 +534,7 @@ def _pack_command(args):
         else:
             raise _Usage()
     entries = [] if src == "-" else _from_disk(src)
+    entries += _listed_entries(src, entries, lists)
     for add in adds:
         path, eq, file = add.partition("=")
         if not eq or not file:
@@ -530,7 +579,8 @@ def main(argv):
             raise _Usage()
     except _Usage:
         sys.stderr.write("usage: dgx_romfs.py pack DIR|- IMAGE [--volume NAME] [--version V] [--align N] [--max BYTES]"
-                         " [--add PATH=FILE]... [--no-block]\n"
+                         " [--add PATH=FILE]..."
+                         " [--list KIND:PARTITION:LISTFILE]... [--no-block]\n"
                          "       dgx_romfs.py list IMAGE | extract IMAGE DIR | check IMAGE\n")
         return 2
     except RomfsError as e:
