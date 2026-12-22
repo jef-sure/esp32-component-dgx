@@ -37,7 +37,7 @@
 | JD9165 | цветной TFT, 1024x600 | DSI | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | цветной TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | цветной TFT, 480x800 | DSI | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| RGB-панель (EK9716, ST7262, ...) | цветной TFT, описано 800x480 | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| RGB-панель (EK9716, ST7262, ...) | цветной TFT, описаны 800x480 и 1024x600 | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Общие параметры:
 
@@ -153,7 +153,7 @@ JC1060P470. На VIEWE UEP4S070 та же панель установлена в
 [docs/dsi-display-ru.md](dsi-display-ru.md), а
 [examples/dsi_demo](../examples/dsi_demo) — рабочая программа.
 
-У панели на параллельном RGB-интерфейсе ESP32-S3 нет своей памяти, и
+У панели на параллельном RGB-интерфейсе ESP32-S3 или ESP32-S31 нет своей памяти, и
 команд она не принимает: её контроллер настроен ногами на самой панели,
 поэтому панель описывается, а не управляется драйвером. `dgx_rgb_panel_t`
 хранит его размер, пороги и частоту пикселей, которую разрешает его лист, а
@@ -169,6 +169,11 @@ ESP32-8048S070. Шина держит кадровый буфер в PSRAM, 750 
 `CONFIG_LCD_RGB_RESTART_IN_VSYNC` лучше оставить выключенной. Как это
 работает и сколько стоит процессору:
 [docs/rgb-display-ru.md](rgb-display-ru.md).
+
+`dgx_rgb_panel_jc1060f570` — 7-дюймовая панель 1024x600 платы Guition
+JC1060F570C с ESP32-S31, контроллер JD9165, на 44 МГц. Этот чип отправляет
+кадровый буфер прямо из PSRAM: промежуточных буферов нет, и дисплей можно
+создать на любом ядре.
 
 NV3041A — контроллер 4,3-дюймовых панелей 480x272 на шине QSPI, как на
 Guition JC4827W543 (ESP32-S3). В драйвере команды инициализации панели этой

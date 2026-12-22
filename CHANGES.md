@@ -62,6 +62,18 @@ Added:
   needs only Python.
 - `font2c/dgx_fonts.py build` has `--stamp`, a file it touches when it is
   done, for a build that compares the times of files.
+- **Parallel RGB displays on the ESP32-S31.** `dgx_rgb_init()` and
+  `dgx_rgb_panel_init()` work there as on an ESP32-S3, but the GDMA of the
+  chip reads the frame buffer straight from PSRAM: no bounce buffers in
+  internal memory, no copies by a core, and the display may be made on either
+  core. A frame that ran short of data spoils itself only: the scan starts
+  anew at the next one, where esp_lcd of ESP-IDF 6.1 leaves the picture
+  shifted. `dgx_rgb_counters()` counts such frames in the new field
+  `underruns`, and `dgx_rgb_bench()` finds the pixel clock by them.
+- **`dgx_rgb_panel_jc1060f570`**, the 7-inch 1024x600 panel of the Guition
+  JC1060F570C, a JD9165; the board holds it at 44 MHz, 51 frames a second.
+  Its pins and what was measured are in docs/rgb-display-en.md, "The
+  ESP32-S31".
 
 Changed:
 
@@ -90,6 +102,10 @@ Fixed:
   several targets, which `make` runs side by side. The errors were
   "Text file busy" for `dgx_tclc` and "No such file or directory" for a
   `.used` file. Ninja, which `idf.py` uses, was not affected.
+- The RGB bus on an ESP32-P4 set the exchange of the two bytes of a pixel
+  after the display had started and asked esp_lcd to restart it. ESP-IDF 6.1
+  refuses that on this chip, with an error in the log, so the colors could
+  come out wrong. The exchange is set before the start now.
 
 ## 0.12.23 - 2026-12-21
 

@@ -85,6 +85,21 @@ int main(void)
     CHECK(cut == whole && strlen(small) == sizeof(small) - 1 && strncmp(small, text, sizeof(small) - 1) == 0);
     CHECK(dgx_rgb_bench_text(&other, NULL, 0) == whole);
 
+    /* a chip that copies nothing: a clock is told by the frames that ran short of data, and no core is named */
+    dgx_rgb_bench_t direct = {.version = DGX_RGB_BENCH_VERSION, .size = sizeof(dgx_rgb_bench_t), .width = 1024, .height = 600};
+    direct.display_core = 1, direct.flags = DGX_RGB_BENCH_NO_COPIES;
+    step(&direct, 51200000, 600, 0, 0, 0, 0);
+    direct.step[0].underruns = 47, direct.step[0].holds = 0;
+    dgx_rgb_bench_text(&direct, text, sizeof(text));
+    CHECK(dgx_rgb_advise(&direct) == 0);
+    CHECK(strstr(text, "Down to 51.2 MHz the bus did not keep up: 47 frames ran short of data.") != NULL);
+    step(&direct, 44800000, 525, 0, 0, 0, 0);
+    CHECK(dgx_rgb_advise(&direct) == 44800000);
+    dgx_rgb_bench_text(&direct, text, sizeof(text));
+    CHECK(strstr(text, "At 44.8 MHz, 52.5 frames a second, the bus keeps up: no frame ran short of data.") != NULL);
+    CHECK(strstr(text, "At 51.2 MHz it did not: 47 did.") != NULL && strstr(text, "work in PSRAM") != NULL);
+    CHECK(strstr(text, "copies") == NULL && strstr(text, "copy") == NULL && strstr(text, "core") == NULL);
+
     /* steps past the table are not read */
     dgx_rgb_bench_t broken = top;
     broken.steps = DGX_RGB_BENCH_STEPS + 1;

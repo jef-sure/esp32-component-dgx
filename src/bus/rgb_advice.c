@@ -56,7 +56,24 @@ int dgx_rgb_bench_text(const dgx_rgb_bench_t *bench, char *text, size_t size)
         return length;
     }
     const dgx_rgb_bench_step_t *held = dgx_rgb_held(bench), *top = &bench->step[0];
-    if (held) {
+    if (bench->flags & DGX_RGB_BENCH_NO_COPIES) {
+        /* nothing is copied: a clock is told by the frames that ran short of data */
+        if (held) {
+            dgx_rgb_text_add(&at, &left, &length, "At %u.%u MHz, %u.%u frames a second, the bus keeps up: no frame ran short of data.", DGX_RGB_MHZ(held->pclk_hz),
+                             (unsigned)(held->frames_x10 / 10u), (unsigned)(held->frames_x10 % 10u));
+            if (held != top) {
+                dgx_rgb_text_add(&at, &left, &length, " At %u.%u MHz it did not: %u did.", DGX_RGB_MHZ(top->pclk_hz), (unsigned)top->underruns);
+            }
+            if (bench->sheet_min_hz && held->pclk_hz < bench->sheet_min_hz) {
+                dgx_rgb_text_add(&at, &left, &length, " That is below the %u.%u MHz the panel asks for.", DGX_RGB_MHZ(bench->sheet_min_hz));
+            }
+        } else {
+            const dgx_rgb_bench_step_t *last = &bench->step[bench->steps - 1];
+            dgx_rgb_text_add(&at, &left, &length, "Down to %u.%u MHz the bus did not keep up: %u frames ran short of data.", DGX_RGB_MHZ(last->pclk_hz),
+                             (unsigned)last->underruns);
+        }
+        if (held != top) dgx_rgb_text_add(&at, &left, &length, " What holds it back is work in PSRAM: of the processor, of the accelerators, of the radio.");
+    } else if (held) {
         dgx_rgb_text_add(&at, &left, &length, "At %u.%u MHz, %u.%u frames a second, the bus keeps up: the copies take %u%% of core %u with the picture still and %u%% while drawing.",
                          DGX_RGB_MHZ(held->pclk_hz), (unsigned)(held->frames_x10 / 10u), (unsigned)(held->frames_x10 % 10u), (unsigned)held->still_pct,
                          (unsigned)bench->display_core, (unsigned)held->drawing_pct);
@@ -75,7 +92,7 @@ int dgx_rgb_bench_text(const dgx_rgb_bench_t *bench, char *text, size_t size)
     if (bench->flags & DGX_RGB_BENCH_OTHER_CORE) {
         dgx_rgb_text_add(&at, &left, &length, " The display was made on core %u and drawn from core %u: make it on core %u, where the copy stops the drawing while it works.",
                          (unsigned)bench->display_core, (unsigned)bench->drawing_core, (unsigned)bench->drawing_core);
-    } else if (held != top) {
+    } else if (held != top && !(bench->flags & DGX_RGB_BENCH_NO_COPIES)) {
         dgx_rgb_text_add(&at, &left, &length, " The display is on the core that draws, so what holds it back is work in PSRAM on the other core.");
     }
     if (bench->flags & DGX_RGB_BENCH_NO_XIP) {

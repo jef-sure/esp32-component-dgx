@@ -2,9 +2,11 @@
 
 [Русская версия](rgb-display-ru.md)
 
-How DGX drives a display on the parallel RGB interface of an ESP32-S3, what a
-program has to set for it, and what was measured on the board it was made
-for. The bus is `src/bus/rgb_esp32.c`, the panel `src/drivers/rgb_panel.c`,
+How DGX drives a display on the parallel RGB interface of an ESP32-S3 or an
+ESP32-S31, what a program has to set for it, and what was measured on the
+boards. An ESP32-S31 sends the frame without bounce buffers: what differs
+there is in [The ESP32-S31](#the-esp32-s31), the rest is told of the
+ESP32-S3. The bus is `src/bus/rgb_esp32.c`, the panel `src/drivers/rgb_panel.c`,
 the frame buffer core `src/bus/fb_area.c`, shared with the MIPI-DSI bus.
 
 ## The calls
@@ -392,9 +394,88 @@ little darker and 5% clearly dark; at 1 kHz the light falls sooner; at
 5 kHz and above anything below 100% is dark, the converter cannot follow
 pulses that short.
 
+## The ESP32-S31
+
+The GDMA of an ESP32-S31 reads the frame buffer straight from PSRAM, 128
+bytes at a time, and keeps up while both cores work there. So there are no
+bounce buffers, no interrupt that copies, and no core the display has to be
+made on. The bus was run on the Guition JC1060F570C.
+
+Table 7. The Guition JC1060F570C.
+
+| | |
+| --- | --- |
+| Chip | ESP32-S31, two cores at 320 MHz, 16 MB of flash, 16 MB of octal PSRAM at 200 MHz |
+| Panel | `dgx_rgb_panel_jc1060f570`, 7 inches, 1024x600, a JD9165 by the maker's specification, in DE mode |
+| Timing | rows: sync 24, back porch 160, front porch 136; frames: sync 1, back porch 23, front porch 11; 1344 x 635 clocks a frame; data on the falling edge |
+| Pixel clock | the sheet of the JD9165BA asks for 41.4 to 67.2 MHz at 1024x600, 51.2 the typical one; the board holds 44, 51 frames a second; the maker's demo runs it at 34, 40 frames a second |
+| Data lines | blue 36, 37, 38, 39, 46; green 7, 35, 48, 49, 50, 51; red 4, 5, 0, 1, 6, each from its lowest bit |
+| Sync | PCLK 40, HSYNC 44, VSYNC 45, DE 43; the reset of the panel is that of the chip, no DISP line |
+| Backlight | GPIO 52, on when high |
+
+```c
+static const dgx_rgb_pins_t pins = {
+    .pclk = GPIO_NUM_40, .hsync = GPIO_NUM_44, .vsync = GPIO_NUM_45, .de = GPIO_NUM_43, .disp = GPIO_NUM_NC,
+    .data = {GPIO_NUM_36, GPIO_NUM_37, GPIO_NUM_38, GPIO_NUM_39, GPIO_NUM_46, GPIO_NUM_7, GPIO_NUM_35, GPIO_NUM_48, GPIO_NUM_49, GPIO_NUM_50,
+             GPIO_NUM_51, GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_0, GPIO_NUM_1, GPIO_NUM_6},
+};
+dgx_bus_protocols_t *bus = dgx_rgb_init(&pins, 44000000);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jc1060f570, GPIO_NUM_NC, GPIO_NUM_52, 16, DgxScreenRGB, DgxRgbTwoFrames);
+```
+
+ESP-IDF 6.1 has the chip as a preview target: `idf.py --preview set-target
+esp32s31`. A frame buffer takes 1.2 MB of PSRAM.
+
+The GDMA does not see the cache, so at the end of a batch the bus writes what
+was drawn out of it, as on a MIPI-DSI display. With two frame buffers the
+GDMA goes on to the other one where it comes to the end of the one it reads.
+On the board, filled with one color after another as fast as it could, 80
+frames in a row had one color each with two frame buffers, and 42 of 80 had
+both with one.
+
+When PSRAM is too slow for the pixel clock, a frame runs short of data. The
+panel is sent whatever comes next, so that frame and all after it would be
+shifted, and esp_lcd of IDF 6.1 leaves it so on this chip. The bus looks for
+it after every frame, in the blank before the next one, and starts the scan
+anew from the first pixel: one frame is spoilt, the next one is whole.
+`dgx_rgb_counters()` counts such frames in `underruns`; its numbers of the
+copies stay 0. `dgx_rgb_bench()` takes a clock as holding when there were
+none.
+
+Table 8. Frames short of data on the Guition JC1060F570C by pixel clock,
+with everything at once: both cores filling and copying in PSRAM, a scan for
+Wi-Fi networks, sectors of the flash erased and written, and the whole screen
+drawn anew ten times a second at most. Two frame buffers, IDF 6.1,
+`CONFIG_SPIRAM_XIP_FROM_PSRAM` on.
+
+| Pixel clock, MHz | Frames a second | The run | Frames short of data |
+| ---: | ---: | ---: | ---: |
+| 34 | 39.8 | 5 min | 0 |
+| 40 | 46.9 | 2 min | 0 |
+| 44 | 51.6 | 3 min | 0 |
+| 45 | 52.7 | 3 min | 0 |
+| 48 | 56.2 | 1 min | 0 |
+| 49 | 57.3 | 15 s | 1 |
+| 50 | 56.4 | 30 s | 65 |
+| 51.2 | 54.0 | 5 s | 30 of 270 |
+
+At 50 MHz no frame ran short with nothing else running, in 10 s, nor with the
+scan for networks alone, in 15 s.
+
+After runs at 51.2 MHz with 5 to 10 restarts each, 14 in a row, the picture
+stood where it had been to the pixel, by the pulses counted on a data line.
+
+`dgx_rgb_bench()` found 58.8 MHz on this board with nothing else running, and
+45 MHz with the work of table 8 beside it: call it while the program does its
+own work.
+
+A program on this chip that writes to the flash sets
+`CONFIG_SPIRAM_XIP_FROM_PSRAM` as on the others: the measurements were made
+with it.
+
 ## What is not done
 
-- **Other boards.** Only this panel and this board were run; a panel with a
+- **Other boards.** Only the two panels above were run; a panel with a
   reset or DISP line was not, nor an ESP32-P4 on RGB. The LCD peripheral of
   the P4 has 24 data lines, the whole RGB888 of a panel, where that of the
   S3 has 16; the bus builds for the P4 under IDF 5.5.4 and 6.1, and takes

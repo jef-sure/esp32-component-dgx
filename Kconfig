@@ -57,14 +57,15 @@ comment "LCD_RGB_RESTART_IN_VSYNC: before IDF 6.1.1 one late copy leaves the RGB
 
 config DGX_RGB_BOUNCE_ROWS
     int "Rows of the panel in each of the two bounce buffers"
-    depends on DGX_ENABLE_RGB
+    depends on DGX_ENABLE_RGB && !IDF_TARGET_ESP32S31
     range 1 120
     default 10
     help
         The bus copies the frame buffer from PSRAM into two buffers of
         internal memory, which the panel is sent from. Each takes this many
         rows: 16000 bytes for 10 rows of 800 pixels. More rows give the copy
-        more time, and take more internal memory.
+        more time, and take more internal memory. An ESP32-S31 sends the
+        frame buffer straight from PSRAM and has no bounce buffers.
 
 config DGX_DSI_LOCK_INTERRUPT_CODE
     bool "Keep the code of interrupts in the instruction cache"
