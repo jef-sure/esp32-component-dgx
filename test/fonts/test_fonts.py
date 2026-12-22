@@ -474,6 +474,66 @@ def test_romfs(work):
     check(code == 1 and "DejaVu" in err and "deny" in err, f"a deny holds for a packed font: {err.strip()}")
 
 
+def test_away_from_a_build(work):
+    """The options for packs made away from the build of a firmware: --romfs, the pack of the needs that name none,
+    --font2c, a font2c that is there already, and the fonts of DGX taken as files that are there already."""
+    d = os.path.join(work, "away")
+    os.makedirs(d, exist_ok=True)
+    face = "size 14px\npostscript DejaVuSans\n"
+
+    def made(name, needs, *options, component=DGX, env=None):
+        """The needs built into d/name: exit code, stderr, {file of pack/: bytes}, the lines of dgx_fonts-files.txt."""
+        path, out = os.path.join(d, name + ".needs"), os.path.join(d, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(needs)
+        run = subprocess.run([sys.executable, "-I", TOOL, "build", path, out, "--component", component, *options], capture_output=True, text=True,
+                             env=dict(os.environ, **env) if env else None)
+        pack, index = os.path.join(out, "pack"), os.path.join(out, "dgx_fonts-files.txt")
+        files = {f: open(os.path.join(pack, f), "rb").read() for f in os.listdir(pack)} if os.path.isdir(pack) else {}
+        return run.returncode, run.stderr, files, open(index, encoding="utf-8").read().splitlines() if os.path.exists(index) else []
+
+    # --romfs: a need without romfs as one with it, and one that names a partition keeps it
+    said = made("said", f"need a\n{face}letters ABC\nromfs res\nneed b\n{face}letters xyz\nromfs other\n")
+    given = made("given", f"need a\n{face}letters ABC\nneed b\n{face}letters xyz\nromfs other\n", "--romfs", "res")
+    check(said[0] == 0 and sorted(said[2]) == ["a.dgxf", "b.dgxf"], f"needs with romfs: {said[1].strip()}")
+    check(given == said, f"--romfs res is romfs res of the needs that name no partition: {given[1].strip()} {given[3]}")
+    check(given[3] == ["dgx_font_a pack/a.dgxf res", "dgx_font_b pack/b.dgxf other"], f"the list with --romfs: {given[3]}")
+    code, err, _, _ = made("label", f"need a\n{face}letters ABC\n", "--romfs", "a b")
+    check(code == 1 and "romfs 'a b': a label" in err, f"--romfs with a label that is none: {err.strip()}")
+    with open(os.path.join(d, "x.list"), "w", encoding="utf-8") as f:
+        f.write(f"-n of_a_list {dejavu_file()} 12 0x41 0x5a\n")
+    code, err, _, _ = made("listed", f"need a\n{face}letters ABC\nlist x.list\n", "--romfs", "res")
+    check(code == 1 and "x.list" in err and "only of needs" in err, f"--romfs with a list, whose fonts go into a firmware: {err.strip()}")
+
+    # --font2c: that program is run, and none is built
+    ready, ran = os.path.join(d, "ready"), os.path.join(d, "ran.txt")
+    with open(ready, "w", encoding="utf-8") as f:
+        f.write(f"#!/bin/sh\necho ran >>'{ran}'\nexec '{os.path.join(d, 'said', 'font2c')}' \"$@\"\n")
+    os.chmod(ready, 0o755)
+    used = made("ready_font2c", f"need a\n{face}letters ABC\nromfs res\nneed b\n{face}letters xyz\nromfs other\n", "--font2c", ready,
+                env={"CC": "false"})
+    check(used == said and os.path.exists(ran), f"--font2c is the font2c that runs: {used[1].strip()}")
+    check(not os.path.exists(os.path.join(d, "ready_font2c", "font2c")), "with --font2c none is built")
+
+    # a font of DGX as a file beside its .c is taken as it is, and nothing is compiled
+    kit = os.path.join(d, "dgx")
+    os.makedirs(os.path.join(kit, "src", "fonts"))
+    shutil.copy(os.path.join(DGX, "src", "fonts", "README.md"), os.path.join(kit, "src", "fonts"))
+    shutil.copy(os.path.join(DGX, "src", "fonts", "GLCD5x7.c"), os.path.join(kit, "src", "fonts"))
+    own = "need m\ndgx GLCD5x7\nletters abc\nromfs res\n"
+    compiled = made("compiled", own)
+    check(compiled[0] == 0 and "m.dgxf" in compiled[2], f"a font of DGX compiled: {compiled[1].strip()}")
+    code, err, files, _ = made("without", own, component=kit, env={"CC": "false"})
+    check(code == 1 and not files, "without the file and a compiler a font of DGX is not made")
+    if compiled[0] == 0:
+        with open(os.path.join(kit, "src", "fonts", "GLCD5x7.dgxf"), "wb") as f:
+            f.write(compiled[2]["m.dgxf"])
+        there = made("there", own, component=kit, env={"CC": "false"})
+        check(there == compiled, f"the file of a font of DGX that is there is taken: {there[1].strip()}")
+        code, err, _, _ = made("letters", own.replace("abc", "abc\u0416"), component=kit, env={"CC": "false"})
+        check(code == 1 and "m" in err, f"its letters are checked as before: {err.strip()}")
+
+
 def test_bin(work):
     """font2c -bin writes a font also as a file of bytes, from the numbers and bytes of its C: the same file but the text
     about the font as font2bin.c writes of the C compiled, for fonts of 1, 2 and 4 bits a pixel and a handwritten one;
@@ -1377,6 +1437,7 @@ def main():
         test_editor_round_trip(work)
         test_bin(work)
         test_romfs(work)
+        test_away_from_a_build(work)
         test_scale_rules(work)
         test_patches(work)
         test_cmake(work)

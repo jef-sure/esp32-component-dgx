@@ -6,7 +6,8 @@
 # tools has no telling name: the script leaves it out of PATH because its
 # tools fail, builds, and builds with the compiler of the computer when CC
 # names one of a chip; the Makefile stops and says why. With no compiler of
-# the computer at all the script says that.
+# the computer at all the script says that. With --static it links the program
+# without the libraries of the computer, or as before where that fails.
 #
 #   check_tclc_build.sh build-folder
 set -e
@@ -40,6 +41,23 @@ if env -u CC PATH="$OUT/empty" "$PYTHON" "$BUILDER" "$OUT/dgx" "$OUT/third" 2>"$
 fi
 grep -q '^dgx_tclc_build: no C compiler of the computer that builds a program that runs here (no cc on PATH)' "$OUT/third.err" ||
     fail "no compiler: $(cat "$OUT/third.err")"
+
+env -u CC "$PYTHON" "$BUILDER" "$OUT/dgx" "$OUT/static" --static >"$OUT/static.out" 2>&1 || fail "--static: $(cat "$OUT/static.out")"
+"$OUT/static" || fail "what the script built with --static does not run"
+# an ELF program that needs no library of the computer names no loader
+if command -v readelf >/dev/null 2>&1 && printf 'int main(void) { return 0; }\n' >"$OUT/probe.c" && cc -static "$OUT/probe.c" -o "$OUT/probe" 2>/dev/null; then
+    ! readelf -lW "$OUT/static" | grep -q INTERP || fail "--static: the program needs the C library of the computer"
+fi
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != -static ] || { echo "no static libraries" >&2; exit 1; }; done\nexec cc "$@"\n' >"$OUT/cc-shared"
+chmod +x "$OUT/cc-shared"
+CC="$OUT/cc-shared" "$PYTHON" "$BUILDER" "$OUT/dgx" "$OUT/shared" --static >"$OUT/shared.out" 2>&1 ||
+    fail "--static with a compiler that cannot link so: $(cat "$OUT/shared.out")"
+"$OUT/shared" || fail "what the script built with such a compiler does not run"
+grep -q '^dgx_tclc_build: linked with the C library of this computer: the program runs only where that library is as new' "$OUT/shared.out" ||
+    fail "--static that did not work is not told: $(cat "$OUT/shared.out")"
+if "$PYTHON" "$BUILDER" "$OUT/dgx" "$OUT/wrong" --fast >/dev/null 2>&1; then
+    fail "an unknown option is taken"
+fi
 
 if PATH="$OUT/tools/bin:$PATH" ${MAKE:-make} -C ../../examples/tcl_host BUILD="$OUT/host" >"$OUT/host.out" 2>&1; then
     fail "examples/tcl_host built with a foreign linker first on PATH"

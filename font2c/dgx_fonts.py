@@ -7,7 +7,7 @@ either a face and a size to render with font2c, or an existing font. Needs are d
 dgx_font_need() from DGX's project_include.cmake; at the end of the configure step they arrive here in one file:
 
     dgx_fonts.py build NEEDS OUTDIR [--scale N] [--pixels W H] [--mm W H] [--rules FILE] [--component DIR]
-                       [--depfile FILE] [--stamp FILE]
+                       [--depfile FILE] [--stamp FILE] [--font2c PROGRAM] [--romfs PARTITION]
         NEEDS is the file CMake wrote, or one written by hand in the same format (below): a program that is also
         built on the host, as a game engine is, keeps its needs in such a file, declares
         dgx_font_needs_file(fonts.needs) in its CMakeLists, and the host build runs this command with the board
@@ -15,7 +15,9 @@ dgx_font_need() from DGX's project_include.cmake; at the end of the configure st
         built from its source, and font2c's working files. --depfile writes every file the fonts were made of, the
         faces fontconfig and the rules found among them, as a depfile of Make for the build. --stamp touches FILE when the
         build is done, whether or not anything changed, and makes it the target of the depfile: for a rule of a build
-        that compares the times of its output and its inputs
+        that compares the times of its output and its inputs. --font2c is a font2c that is there already, run in place of
+        one built here. --romfs sends every need without a romfs line into the pack of PARTITION: for a pack made
+        without a firmware, whose needs have no other place to go
     dgx_fonts.py pick RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
     dgx_fonts.py list RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
         the face the rules pick for SIZE pixels, or every face they allow, in order of preference
@@ -86,7 +88,9 @@ puts it into the pack as fonts/<name>.dgxf. dgx_fonts.c has nothing of it and dg
 a program naming it does not compile; the macros DGX_FONT_<NAME>_MADE, _PX and _MM stay, for the program to lay out
 its pages by, and DGX_FONT_NEEDS names only the needs of the firmware. Needs share a font only within one place, the
 firmware or one partition; a need declared twice must name the same place both times. Every kind of need may go to a
-pack but a font of the program that font2c made before DGX 0.12, which is a function and not a constant.
+pack but a font of the program that font2c made before DGX 0.12, which is a function and not a constant. A font of DGX
+is compiled on the computer to be written as a file, unless src/fonts has that file beside its .c, <font>.dgxf, as the
+kit for making packs does (tools/dgx_kit.py).
 
 A font rendered from a face takes the fixes made to it in the font editor of DGX, a patch, when there is one: the
 one its need names with patch, or else the first .patch.json found with a part for the font, which names it by the
@@ -837,6 +841,9 @@ def write_pack(dgx, outdir, work, packed, made_files, cache):
             if not is_constant(open(w.path, encoding="utf-8", errors="replace").read(), w.function):
                 raise FontsError(f"{told}: {w.function} is a function, as font2c wrote fonts before DGX 0.12; rewrite it with: "
                                  f"dgx_fonts.py upgrade {w.path}")
+            ready = os.path.splitext(w.path)[0] + ".dgxf"
+            if w.how == "dgx" and os.path.exists(ready):
+                compiled[w.path, w.how] = ready
             if (w.path, w.how) not in compiled:
                 part = os.path.join(work, f"asis{len(compiled)}")
                 os.makedirs(part)
@@ -874,8 +881,9 @@ def write_index(outdir, index, packed, written):
     write_if_changed(path, "".join(line for _, line in sorted(lines.items())))
 
 
-def font2c_binary(dgx, outdir):
-    """DGX's font2c, built from its source into outdir when the source is newer (FreeType needed)."""
+def font2c_binary(dgx, outdir, static=False):
+    """DGX's font2c, built from its source into outdir when the source is newer (FreeType needed). With static it needs
+    no library of the computer it runs on, where the static ones are there to link it with."""
     source = os.path.join(dgx, "font2c", "font2c.c")
     built = os.path.join(outdir, "font2c.exe" if os.name == "nt" else "font2c")
     if not os.path.exists(source):
@@ -885,6 +893,14 @@ def font2c_binary(dgx, outdir):
     if os.path.exists(built) and os.path.getmtime(built) >= newest:
         return built
     compiler, env = host_compiler()
+    if static:
+        try:
+            flags = subprocess.run(["pkg-config", "--static", "--cflags", "--libs", "freetype2"], capture_output=True, text=True, env=env)
+            command = [compiler, "-O2", source, "-o", built] + flags.stdout.split() + ["-static", "-s"]
+            if flags.returncode == 0 and subprocess.run(command, capture_output=True, env=env).returncode == 0:
+                return built
+        except OSError:
+            pass  # told below, by the build without static
     try:
         flags = subprocess.run(["pkg-config", "--cflags", "--libs", "freetype2"], capture_output=True, text=True, env=env)
     except OSError:
@@ -1719,10 +1735,11 @@ def fonts_used(resolved, listed, dgx, cache, partitions):
     return "\n".join(out)
 
 
-def run_font2c(dgx, outdir, work, made, lists, files):
+def run_font2c(dgx, outdir, work, made, lists, files, font2c=None):
     """One font2c over the needs of one place, the firmware or a partition, and the lists: needs of one face and size
     share a font there, with the letters of all. Returns the C and the header it wrote, the number of glyphs by name
-    and the patches taken; with files, every font also as work/bin/<first name of it>.dgxf."""
+    and the patches taken; with files, every font also as work/bin/<first name of it>.dgxf. font2c is the program to
+    run, built here if it is not given."""
     os.makedirs(work, exist_ok=True)
     # the needs as a list of font2c, a line a need, with its letters in a file of its own
     lines = []
@@ -1743,8 +1760,7 @@ def run_font2c(dgx, outdir, work, made, lists, files):
     counts, c_text, h_text, patched = {}, "", "", {}
     if not lines and not lists:
         return c_text, h_text, counts, patched
-    tool = font2c_binary(dgx, outdir)
-    command = [tool]
+    command = [font2c or font2c_binary(dgx, outdir)]
     if lines:
         own = os.path.join(work, "needs.list")
         with open(own, "w", encoding="utf-8") as f:
@@ -1758,7 +1774,10 @@ def run_font2c(dgx, outdir, work, made, lists, files):
     if files:
         os.makedirs(os.path.join(work, "bin"))
         command += ["-bin", os.path.join(work, "bin")]
-    run = subprocess.run(command, capture_output=True, text=True)
+    try:
+        run = subprocess.run(command, capture_output=True, text=True)
+    except OSError as e:
+        raise FontsError(f"font2c {command[0]} does not run: {e.strerror}")
     if run.returncode:
         raise FontsError(f"font2c failed: {run.stderr.strip() or run.stdout.strip()}")
     for m in re.finditer(r"^(\w+): .* (\d+) (?:glyphs|symbols)$", run.stdout, re.M):
@@ -1781,12 +1800,14 @@ def run_font2c(dgx, outdir, work, made, lists, files):
     return c_text, h_text, counts, patched
 
 
-def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False, stamp=None):
+def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False, stamp=None, font2c=None,
+          romfs=None):
     """The fonts of a needs file into outdir; the board and the rules may come as arguments, for a host build, and win.
     With depfile, the files the fonts were made of are written there for the build, the faces fontconfig and the
     rules found among them. With files, or a files line in the needs, every font of the program is also written
     beside them as a file of bytes, with dgx_fonts-files.txt naming the file of every name of a font. With stamp, that
-    file is touched once all is written, and is the target of the depfile."""
+    file is touched once all is written, and is the target of the depfile. font2c is a font2c to run in place of one
+    built here, and romfs the partition of the needs that name none."""
     outdir = os.path.abspath(outdir)
     try:
         text = open(needs_path, encoding="utf-8-sig").read()
@@ -1807,6 +1828,12 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
         dgx = os.path.abspath(component)
     if not needs and not lists:
         raise FontsError(f"{needs_path}: no needs")
+    if romfs is not None:
+        if lists:
+            raise FontsError(f"{needs_path}: the fonts of the list {lists[0]} go into a firmware; --romfs is for a file only of needs")
+        for n in needs:
+            if not any(key == "romfs" for key, _, _ in n.words):
+                n.words.append(("romfs", romfs, n.where))
     taken = api_names(dgx)
     for n in needs:
         if f"dgx_font_{n.name}" in taken:
@@ -1840,7 +1867,7 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
     place = lambda w: partitions[w.need.name]
     embedded = [w for w in wants if not place(w)]
     packed = [(w, place(w)) for w in wants if place(w)]
-    c_text, h_text, counts, patched = run_font2c(dgx, outdir, work, [w for w in made if not place(w)], lists, files)
+    c_text, h_text, counts, patched = run_font2c(dgx, outdir, work, [w for w in made if not place(w)], lists, files, font2c)
     # the needs of each pack apart: they share fonts among themselves, and each font of theirs is a file
     made_files = {}
     for i, partition in enumerate(sorted({p for _, p in packed})):
@@ -1848,7 +1875,7 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
         if not theirs:
             continue
         part = os.path.join(work, f"pack{i}")
-        _, part_h, part_counts, part_patched = run_font2c(dgx, outdir, part, theirs, [], True)
+        _, part_h, part_counts, part_patched = run_font2c(dgx, outdir, part, theirs, [], True, font2c)
         counts.update(part_counts)
         patched.update(part_patched)
         for w in theirs:
@@ -2071,6 +2098,8 @@ def main(argv=None):
     ap.add_argument("--component", help="build: the DGX component, when not the one this script is in")
     ap.add_argument("--depfile", help="build: write the files the fonts were made of there, as a depfile for the build")
     ap.add_argument("--stamp", help="build: a file touched when the build is done, the target of the depfile")
+    ap.add_argument("--font2c", metavar="PROGRAM", help="build: a font2c that is there already, in place of one built here")
+    ap.add_argument("--romfs", metavar="PARTITION", help="build: the partition into whose pack the needs without romfs go")
     ap.add_argument("--files", action="store_true", help="build: every font also as a file of bytes, as a files line in the needs asks")
     a = ap.parse_args(argv)
     try:
@@ -2078,7 +2107,7 @@ def main(argv=None):
             if len(a.args) != 2:
                 raise FontsError("build NEEDS OUTDIR")
             told, changed = build(a.args[0], a.args[1], " ".join(a.scale) if a.scale else None, a.pixels, a.mm, a.rules, a.component, a.depfile,
-                                  a.files, a.stamp)
+                                  a.files, a.stamp, a.font2c, a.romfs)
             for line in told:
                 print(line)
             print("dgx_fonts.c and dgx_fonts.h " + ("written" if changed else "as they were"))
