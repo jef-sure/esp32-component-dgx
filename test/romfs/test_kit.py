@@ -208,7 +208,7 @@ class Kit(unittest.TestCase):
                          {"program": "panel43", "number": 2, "partition": "res", "offset": 0x190000, "size": 2097152, "encrypted": False, "chip": "esp32s3",
                           "volume": "res", "align": 64, "names": False})
         self.assertEqual((kit["scale"], kit["pixels"], kit["mm"]), ("fit 240 136", ["480", "272"], ["95.04", "53.86"]))
-        version = re.search(r'^version: "(.*)"$', read(os.path.join(DGX, "idf_component.yml")).decode(), re.M).group(1)
+        version = re.search(r"^version: *[\"']?([^\"'\s]+)", read(os.path.join(DGX, "idf_component.yml")).decode(), re.M).group(1)
         self.assertEqual(kit["dgx"], version)
         for path, file in have.items():  # nothing of the computer it was made on
             data = read(file)
