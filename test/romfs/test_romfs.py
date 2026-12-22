@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/dgx_romfs.py: the image, its sums and block, the checks, the command line."""
 import contextlib
+import hashlib
 import io
 import os
 import shutil
@@ -236,6 +237,25 @@ class Packing(Base):
         self.assertEqual(struct.unpack(">HH", fields[:4]), (2, 4))
         self.assertEqual(len(fields), 8)
 
+    def test_program(self):
+        data = self.pack("--program", "panel43 2")
+        self.assertEqual(dgx_romfs.read(data, strict=True).program, ("panel43", 2))
+        size = be(data, 8)
+        self.assertEqual(data[size + 20:len(data) - 4], struct.pack(">HHI", 3, 11, 2) + b"panel43\0")
+        entries = [("a.txt", b"abc")]
+        image = dgx_romfs.read(dgx_romfs.pack(entries, "res", "1.4", 16, program=("panel43", 2)))
+        self.assertEqual((image.version, image.align, image.program), ("1.4", 16, ("panel43", 2)))
+        for number in (0, 0xFFFFFFFF):
+            name = "aZ09_.+-" + "n" * 23  # 31
+            image = dgx_romfs.read(self.pack("--program", "%s %d" % (name, number)))
+            self.assertEqual(image.program, (name, number))
+
+    def test_no_program(self):
+        data = self.pack("--version", "1.4", "--align", 64)
+        self.assertIsNone(dgx_romfs.read(data).program)
+        # the bytes of a pack that names no program are those packs had before they could name one
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "fbd7317824c38a1d508541b55b765e524ce3b078012018d43e23dadee4c60571")
+
     def test_unknown_tag_skipped(self):
         data = self.pack("--version", "1.4")
         size = be(data, 8)
@@ -404,6 +424,18 @@ class Checking(Base):
         data = dgx_romfs.pack([(path, b"x")], "v", None, 16)
         self.assertEqual(dgx_romfs.read(data, strict=True).files[path][1], b"x")
 
+    def test_check_program_of_block(self):
+        data = self.pack()
+        size = be(data, 8)
+        for value in (b"", bytes(4), bytes(4) + b"n" * 32, bytes(4) + b"a b"):
+            body = data[size + 12:len(data) - 4] + struct.pack(">HH", 3, len(value)) + value + bytes(-len(value) % 4)
+            head = data[:size] + b"dgxromfs" + struct.pack(">I", 8 + 4 + len(body) + 4) + body
+            with open(self.path("bad.romfs"), "wb") as f:
+                f.write(head + struct.pack(">I", zlib.crc32(head)))
+            code, err = run("check", self.path("bad.romfs"))
+            self.assertEqual(code, 1, value)
+            self.assertIn("program in the block", err)
+
     def test_check_align_of_block(self):
         # a block that promises more alignment than the data has is refused
         data = self.pack("--align", 16)
@@ -466,6 +498,22 @@ class Limits(Base):
         with open(os.path.join(deep, "h" * 53), "wb") as f:
             f.write(b"x")  # 255
         self.assertEqual(run("pack", long, img)[0], 0)
+
+    def test_program_limits(self):
+        img = self.path("p.romfs")
+        for program, said in (("panel43", "a name and a number"), ("panel43 ", "a name and a number"), ("", "a name and a number"),
+                              ("panel43 2 3", "a name and a number"), ("pa nel 2", "a name and a number"),
+                              ("panel43  2", "a name and a number"), ("panel43 -1", "'-1'"), ("panel43 two", "'two'"),
+                              ("panel43 0x2", "'0x2'"), ("panel43 \u0662", "\u0662"), ("panel43 4294967296", "4294967295"),
+                              ("панель 2", "letters"), ("a/b 2", "letters"), ("n" * 32 + " 2", "31")):
+            code, err = run("pack", self.src, img, "--program", program)
+            self.assertEqual(code, 1, program)
+            self.assertIn("dgx_romfs: program", err)
+            self.assertIn(said, err)
+            self.assertFalse(os.path.exists(img))
+        code, err = run("pack", self.src, img, "--no-block", "--program", "a 1")
+        self.assertEqual(code, 1)
+        self.assertIn("without a block", err)
 
     def test_name_limit_of_linux(self):
         os.makedirs(self.path("n"))

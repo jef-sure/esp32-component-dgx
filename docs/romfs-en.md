@@ -16,6 +16,8 @@ RAM. The calls are in `dgx_romfs.h`.
 - [Opening a pack](#opening-a-pack)
 - [Files and directories](#files-and-directories)
 - [The version and the check](#the-version-and-the-check)
+- [The program a pack is made for](#the-program-a-pack-is-made-for)
+- [Updating the pack from the program](#updating-the-pack-from-the-program)
 - [What must stay in place](#what-must-stay-in-place)
 - [Several tasks](#several-tasks)
 - [Alignment](#alignment)
@@ -132,7 +134,8 @@ idf.py res-flash monitor
 
 [romfs_demo](../examples/romfs_demo) is a whole program for the CYD
 (ESP32-2432S028R): a Tcl script, its font, its icon and its text, all from a
-pack.
+pack. [tcl_panel](../examples/tcl_panel), for the same board, is flashed once
+and takes its later packs from an SD card.
 
 ## Pictures, fonts and scripts made by the build
 
@@ -189,7 +192,8 @@ pictures, fonts and texts of the pack by the commands `romfs`: see
 
 ```cmake
 dgx_romfs_create_partition_image(<partition> [<directory>] [FLASH_IN_PROJECT]
-                                 [VOLUME <name>] [VERSION <version>] [ALIGN <n>])
+                                 [VOLUME <name>] [VERSION <version>] [PROGRAM <name> <number>]
+                                 [ALIGN <n>])
 ```
 
 It is used as `spiffs_create_partition_image()` of ESP-IDF, in the
@@ -206,6 +210,7 @@ Table 2. The arguments of `dgx_romfs_create_partition_image()`
 | `FLASH_IN_PROJECT` | `idf.py flash` writes the pack too |
 | `VOLUME <name>` | the name of the volume, `dgx_romfs_volume()`; the label if not given |
 | `VERSION <version>` | the version of the pack, `dgx_romfs_version()`, any text; none if not given |
+| `PROGRAM <name> <number>` | the program the pack is made for, `dgx_romfs_program()`: a name of letters, digits and `_ . + -`, and a number from 0 to 4294967295; none if not given. See [The program a pack is made for](#the-program-a-pack-is-made-for) |
 | `ALIGN <n>` | the data of every file starts at a multiple of n, a power of two from 16 to 4096; 16 if not given. See [Alignment](#alignment) |
 
 Every build packs the directory anew into `build/dgx_romfs/<partition>.romfs`,
@@ -221,8 +226,9 @@ on needs that mark to map the pack; see
 
 **What stops the configure step:** a label with other characters, a directory
 that does not exist, a word that is not in Table 2, a word given twice or
-without its value, an empty `VERSION` or `VOLUME`, an `ALIGN` that is not such
-a number, a partition declared twice, a partition whose target
+without its value, an empty `VERSION` or `VOLUME`, a `PROGRAM` with other
+characters in its name or with a number that is not one, an `ALIGN` that is not
+such a number, a partition declared twice, a partition whose target
 `<partition>-flash` exists already, as `app-flash` of ESP-IDF does, and `ROMFS`
 with a partition that no `dgx_romfs_create_partition_image()` declares. The
 message names the call and, for a need, the file it is in.
@@ -239,7 +245,8 @@ message names the call and, for a need, the file it is in.
 - A file of the directory has the path of a file of a need.
 - The directory holds a symbolic link or a device, a name that is not UTF-8,
   or a name or a path that is too long; see [Limits](#limits).
-- `VOLUME` is longer than 31 bytes, or `VERSION` longer than 63.
+- `VOLUME` or the name of `PROGRAM` is longer than 31 bytes, or `VERSION`
+  longer than 63.
 
 `idf.py flash` and `idf.py <partition>-flash` build first, so they stop in the
 same cases and write nothing.
@@ -384,10 +391,116 @@ image, so a damaged header gives an error, `ESP_ERR_INVALID_CRC` or
 `ESP_ERR_INVALID_SIZE`, never a read outside the pack. Damage inside the data
 of a file is found by `dgx_romfs_verify()` alone.
 
-DGX only reads a partition. A program that updates its pack over the network
-closes it, writes the image from `build/dgx_romfs/` with
-`esp_partition_erase_range()` and `esp_partition_write()`, opens the partition
-again and uses the new pack only if `dgx_romfs_verify()` returns `ESP_OK`.
+## The program a pack is made for
+
+A version says which pack this is. When packs are replaced on their own, by the
+owner of a device or from an SD card, the program has another question: can it
+run this one? For that a pack names the program it is made for, by a name and a
+number. Both are kept in one place, for the program and for its pack:
+
+```cmake
+set(PANEL_NAME lamp_panel)
+set(PANEL_NUMBER 2)
+dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT PROGRAM ${PANEL_NAME} ${PANEL_NUMBER})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE PANEL_NAME="${PANEL_NAME}" PANEL_NUMBER=${PANEL_NUMBER})
+```
+
+```c
+uint32_t    number;
+const char *name = dgx_romfs_program(&res, &number);   /* NULL if the pack names no program */
+if (!name || strcmp(name, PANEL_NAME) != 0 || number > PANEL_NUMBER) ESP_LOGE(TAG, "the pack is not for this program");
+```
+
+- **The number grows** when the program gets something new that packs may use: a
+  command in C for the scripts, a name it lends them. The packs made before
+  have a lower number and still run. A pack made for the new program is refused
+  by the older ones, which lack what it may need.
+- **The name changes** when the old packs can no longer run: what they use is
+  gone or works in another way. Different names also keep apart the packs of
+  two devices.
+
+DGX does not compare them, only stores the name and the number. A pack may have
+a version as well, for the log and for people.
+
+## Updating the pack from the program
+
+`dgx_romfs_install()` writes a pack into its partition. The new pack comes from
+any source that opens, here from a file of an SD card:
+
+```c
+static void show(void *ctx, uint32_t done, uint32_t total)
+{
+    printf("%u of %u bytes\n", (unsigned)done, (unsigned)total);
+}
+
+dgx_romfs_t fresh;
+if (dgx_romfs_open_file("/sdcard/res.rom", &fresh) == ESP_OK) {
+    dgx_romfs_close(&res);                                    /* the old pack: nothing uses it any more */
+    esp_err_t err = dgx_romfs_install(&fresh, "res", show, NULL);
+    if (err != ESP_OK) ESP_LOGE(TAG, "the pack is not updated: %s", esp_err_to_name(err));
+    dgx_romfs_close(&fresh);
+    err = dgx_romfs_open_partition("res", &res);              /* the new pack, or the old one if it stayed */
+}
+```
+
+- The new pack is read whole and checked before anything is erased, so a file
+  copied only in part or a pack too large for the partition leaves the old one
+  as it was.
+- What is written is read back and checked. `ESP_OK` means that the partition
+  holds the new pack.
+- The old pack is closed first, and with it goes everything taken from it:
+  pictures, fonts, the interpreter with its modules. They are read where they
+  lie, and that place is erased; see
+  [What must stay in place](#what-must-stay-in-place). A program that updates
+  its pack at its start, before it uses the old one, has nothing to stop.
+- The function `show` is called with 0 before the old pack is erased, then
+  after every 4 KB or less, and with `total` once the pack is written and
+  checked. It may draw. `NULL` in its place tells nothing.
+- 4 KB of the heap are taken while the pack is written.
+- A pack of 1 MB takes 3.6 s on an ESP32-2432S028R: 3.1 s to erase and write,
+  0.45 s to read it back. The time to read the new pack from its source comes on
+  top of that, twice: once to check it and once to write it.
+- A partition marked `encrypted` is written encrypted, with the same call.
+
+Table 5. What `dgx_romfs_install()` returns
+
+| Answer | What happened | The partition holds |
+| --- | --- | --- |
+| `ESP_OK` | the pack is written and checked | the new pack |
+| `ESP_ERR_INVALID_CRC`, `ESP_ERR_NOT_SUPPORTED` or another error of `dgx_romfs_verify()` | the new pack is damaged, cut short or without a CRC32 | what it held |
+| `ESP_ERR_NOT_FOUND` | there is no such data partition | |
+| `ESP_ERR_INVALID_SIZE` | the pack is larger than the partition | what it held |
+| `ESP_ERR_NOT_ALLOWED` | the partition is marked `readonly` in the partition table | what it held |
+| `ESP_ERR_NO_MEM` | there are no 4 KB of heap | what it held |
+| `ESP_ERR_INVALID_ARG` | the new pack is not open, or the label is `NULL` | what it held |
+| `ESP_FAIL` | the source was lost on the way, or the flash was not erased or written; the log says which | no whole pack, or what it held if the source was lost while the new pack was checked |
+
+**When the power goes while the pack is written,** the partition is left without
+a whole pack. The first 512 bytes, by which a pack is known, are written last,
+so what is left mostly does not open at all; if it does, `dgx_romfs_verify()`
+refuses it. So a program that updates its pack calls `dgx_romfs_verify()` at
+every start, and when it refuses, installs the pack again or tells the user to.
+
+**A card that stays in its slot** brings the same pack at every start, and
+writing it each time would wear out the flash. Two whole packs of one size and
+one CRC32 are the same pack, and `dgx_romfs_crc32()` gives the CRC32 a pack
+carries without reading the rest of it:
+
+```c
+uint32_t have, come;
+bool same = dgx_romfs_verify(&res) == ESP_OK && dgx_romfs_size(&res) == dgx_romfs_size(&fresh) &&
+            dgx_romfs_crc32(&res, &have) == ESP_OK && dgx_romfs_crc32(&fresh, &come) == ESP_OK && have == come;
+```
+
+The installed pack is checked whole here, so that a damaged one is written
+again.
+
+**Over the network** a program first receives the pack whole, into PSRAM, onto a
+card or into a file system, then opens it there and installs it.
+
+[tcl_panel](../examples/tcl_panel) does all of this on a CYD
+(ESP32-2432S028R): it compares the pack of the card with the installed one,
+refuses a pack of another program, and shows a bar while it writes.
 
 ## What must stay in place
 
@@ -491,7 +604,9 @@ opens the same pack. Partitions do not exist there, so
 `dgx_romfs_open_partition("res", &res)` reads the file `res.romfs` from the
 directory named by the environment variable `DGX_ROMFS_DIR`, or from the
 current one if it is not set. The pack is read whole into memory, so
-`dgx_romfs_data()` works as on the board.
+`dgx_romfs_data()` works as on the board. `dgx_romfs_install()` writes that
+file: first beside it, as `res.romfs.new`, which takes the name `res.romfs` when
+it is whole.
 
 **The linux target of ESP-IDF.** The build makes the pack in the same place,
 and needs no partition table for it:
@@ -535,11 +650,15 @@ esp_err_t err = dgx_romfs_open_file("/sdcard/res.rom", &res);
 One file is copied to the card in place of many, and it is checked whole by
 `dgx_romfs_verify()`. The file stays open until `dgx_romfs_close()`, and its
 contents are read by `dgx_romfs_read()`. A pack that is needed in memory is
-read there whole and opened by `dgx_romfs_open_memory()`.
+read there whole and opened by `dgx_romfs_open_memory()`. To take the pack of
+the card into a partition, where it is read in place and works without the card,
+see [Updating the pack from the program](#updating-the-pack-from-the-program).
 
 The name is `res.rom` because FAT without long file names, the default of
 ESP-IDF 5, takes at most three letters after the point; with
-`CONFIG_FATFS_LFN_HEAP=y` the file may keep the name `res.romfs`.
+`CONFIG_FATFS_LFN_HEAP=y` the file may keep the name `res.romfs`. The card has
+to be formatted as FAT32: exFAT, with which cards of 64 GB and more are sold, is
+not read by ESP-IDF.
 
 ## The tool by hand
 
@@ -547,15 +666,16 @@ The build calls `tools/dgx_romfs.py`, which needs only Python 3.8 or later. By
 hand:
 
 ```sh
-python3 tools/dgx_romfs.py pack res res.romfs --volume res --version 1.4 --align 64
+python3 tools/dgx_romfs.py pack res res.romfs --volume res --version 1.4 --align 64 --program "panel43 2"
 python3 tools/dgx_romfs.py list res.romfs         # the offset, size and path of every file
 python3 tools/dgx_romfs.py extract res.romfs out  # the files, into the directory out
 python3 tools/dgx_romfs.py check res.romfs        # says nothing and exits with 0 if the pack is whole
 ```
 
 `pack - res.romfs --add texts/help.txt=help.txt` makes a pack without a
-directory, of the files named one by one. `--max <bytes>` refuses a pack larger
-than that.
+directory, of the files named one by one. `--program` takes the name and the
+number of the program as one word, in quotes. `--max <bytes>` refuses a pack
+larger than that.
 
 `check` also takes a dump of a partition, where other bytes follow the pack. It
 answers whether what is in the flash is whole:
@@ -585,7 +705,7 @@ that pad its image to 1024 bytes follow it.
 Right after the image, at the offset its size gives, `tools/dgx_romfs.py` puts
 a block of its own, which romfs readers do not look at.
 
-Table 5. The block after the image
+Table 6. The block after the image
 
 | Bytes | What they hold |
 | --- | --- |
@@ -594,27 +714,31 @@ Table 5. The block after the image
 | fields | each: a tag, 2 bytes; the length of its value, 2 bytes; the value, padded with zeros to a multiple of 4 |
 | 4 | the CRC32 of everything before it, the image and the block, as `zlib.crc32()` of Python and `esp_rom_crc32_le(0, ...)` of the chip compute it |
 
-Table 6. The fields of the block
+Table 7. The fields of the block
 
 | Tag | Value |
 | --- | --- |
 | 1 | the version, UTF-8; no field if the pack has none |
 | 2 | the alignment of the data of files, 4 bytes |
+| 3 | the program the pack is made for: its number, 4 bytes, then its name, 1 to 31 bytes; no field if the pack names none |
 
 A reader skips a tag it does not know. The block of an example pack, of version
-1.4 with an alignment of 64; the CRC32 depends on the files:
+1.4 with an alignment of 64, made for the program panel43 of number 2; the CRC32
+depends on the files:
 
 ```
 64 67 78 72 6f 6d 66 73  dgxromfs
-00 00 00 20              32 bytes
+00 00 00 30              48 bytes
 00 01 00 03 31 2e 34 00  tag 1, 3 bytes, "1.4" and a zero
 00 02 00 04 00 00 00 40  tag 2, 4 bytes, 64
-3a 64 b7 05              CRC32
+00 03 00 0b 00 00 00 02  tag 3, 11 bytes: 2,
+70 61 6e 65 6c 34 33 00  "panel43" and a zero
+ed 97 a0 dc              CRC32
 ```
 
 ## Limits
 
-Table 7. The most a pack takes
+Table 8. The most a pack takes
 
 | What | Limit |
 | --- | --- |
@@ -622,8 +746,9 @@ Table 7. The most a pack takes
 | a path | 255 bytes |
 | the name of the volume | 31 bytes |
 | the version | 63 bytes |
+| the name of the program | 31 bytes |
 | the pack in a partition | the size of the partition |
 | the pack in a file, on a chip | less than 2 GB |
 
-The pack is read only. Its files are not compressed, so that they can be read
-in place.
+The files of a pack are not changed one by one: a new pack replaces the whole of
+the old one. They are not compressed, so that they can be read in place.

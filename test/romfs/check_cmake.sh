@@ -116,6 +116,12 @@ i = dgx_romfs.read(open(sys.argv[2], "rb").read(), strict=True); print(i.volume,
         "$dgx/tools" "$image" 2>>"$log"
 }
 
+# the program the image is made for
+program() {
+    python -c 'import sys; sys.path.insert(0, sys.argv[1]); import dgx_romfs
+print(dgx_romfs.read(open(sys.argv[2], "rb").read(), strict=True).program)' "$dgx/tools" "$image" 2>>"$log"
+}
+
 # the files of the needs of the project in the pack, as listed() tells them: the font before hello.txt and more.txt,
 # the rest after them
 fonts=${font:+'fonts/ fonts/hand.dgxf '}
@@ -141,6 +147,7 @@ fi
 python "$packer" check "$image" >>"$log" 2>&1 || fail "expected dgx_romfs.py check to pass on $image"
 [ "$(listed)" = "${fonts}hello.txt $needed" ] || fail "expected hello.txt and the files of the needs, not: $(listed)"
 [ "$(fields)" = "res None 16" ] || fail "expected volume res, no version, alignment 16, not: $(fields)"
+[ "$(program)" = None ] || fail "expected a pack made for no program, not: $(program)"
 offset=$(python "$IDF_PATH/components/partition_table/parttool.py" -q --partition-table-file "$proj/partitions.csv" \
     get_partition_info --partition-name res --info offset)
 [ -n "$offset" ] || fail "expected the offset of res in partitions.csv"
@@ -175,14 +182,15 @@ fi
 rm "$proj/res/big.bin" "$proj/res/more.txt"
 
 # ---- the options ----
-declare_pack 'dgx_romfs_create_partition_image(res ../res VOLUME things VERSION "1.4" ALIGN 64)'
+declare_pack 'dgx_romfs_create_partition_image(res ../res VOLUME things PROGRAM panel43 2 VERSION "1.4" ALIGN 64)'
 if idf build; then
+    [ "$(program)" = "('panel43', 2)" ] || fail "expected the program panel43 2, not: $(program)"
     [ "$(fields)" = "things 1.4 64" ] || fail "expected volume things, version 1.4, alignment 64, not: $(fields)"
     grep -qF res.romfs "$build/flash_project_args" && fail "expected no image in flash without FLASH_IN_PROJECT"
     packs flash && fail "expected flash not to make the pack without FLASH_IN_PROJECT"
     packs res-flash || fail "expected res-flash to make the pack without FLASH_IN_PROJECT"
 else
-    fail "expected a pack with VOLUME, VERSION and ALIGN to build"
+    fail "expected a pack with VOLUME, PROGRAM, VERSION and ALIGN to build"
 fi
 
 # a value equal to a keyword is a value
@@ -432,6 +440,17 @@ mistake "a keyword without a value" "$p: VERSION without a value" 'dgx_romfs_cre
 mistake "a keyword given twice" "$p: ALIGN given twice" 'dgx_romfs_create_partition_image(res ALIGN 16 ALIGN 32)'
 mistake "an empty version" "$p: VERSION is empty" 'dgx_romfs_create_partition_image(res ../res VERSION "${unset}")'
 mistake "an empty volume" "$p: VOLUME is empty" 'dgx_romfs_create_partition_image(res ../res VOLUME "")'
+mistake "a program without a value" "$p: PROGRAM without a name and a number" 'dgx_romfs_create_partition_image(res PROGRAM)'
+mistake "a program without a number" "$p: PROGRAM without a name and a number" 'dgx_romfs_create_partition_image(res PROGRAM panel43)'
+mistake "an empty program" "$p: PROGRAM is empty" 'dgx_romfs_create_partition_image(res PROGRAM "${unset}" 2)'
+mistake "a program of an empty number" "$p: PROGRAM is empty" 'dgx_romfs_create_partition_image(res PROGRAM panel43 "")'
+mistake "a program of other letters" "$p: PROGRAM pa nel: a name of letters, digits and _ . + - only" \
+    'dgx_romfs_create_partition_image(res PROGRAM "pa nel" 2)'
+mistake "a program of a number that is none" "$p: PROGRAM panel43 two: a number from 0 to 4294967295" \
+    'dgx_romfs_create_partition_image(res PROGRAM panel43 two)'
+mistake "a program of a number too large" "$p: PROGRAM panel43 4294967296: a number from 0 to 4294967295" \
+    'dgx_romfs_create_partition_image(res PROGRAM panel43 4294967296)'
+mistake "a program given twice" "$p: PROGRAM given twice" 'dgx_romfs_create_partition_image(res PROGRAM a 1 PROGRAM a 1)'
 mistake "no such directory" "$p: no directory" 'dgx_romfs_create_partition_image(res ../nothing)'
 mistake "an empty directory name" "$p: no directory" 'dgx_romfs_create_partition_image(res "")'
 for align in 8 24 8192 sixteen; do

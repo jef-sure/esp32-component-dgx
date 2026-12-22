@@ -1032,10 +1032,13 @@ The pack is a romfs image with a checksum and, if you give it one, a version.
 The pack is whole only if `dgx_romfs_verify()` returns `ESP_OK`; the version,
 `dgx_romfs_version()`, tells a pack made for another version of the program.
 The same calls open a pack on an SD card and, in a program built for the
-computer, from a file:
+computer, from a file. `dgx_romfs_install()` writes a pack from a card into the
+partition, so the program updates it by itself:
 [A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md).
-Example: [examples/romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo),
-a Tcl script with its font, icon and text in a pack, on a CYD.
+Examples, both for a CYD: [examples/romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo),
+a Tcl script with its font, icon and text in a pack, and
+[examples/tcl_panel](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_panel),
+which takes such packs from an SD card.
 
 ### A palette, a fade and a flash
 
@@ -1794,6 +1797,7 @@ idf.py flash monitor
 | [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl typed on the serial port, compiled on the chip, while scripts it started go on |
 | [tcl_chart](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_chart) | CYD | a Tcl script makes a chart of a temperature and a humidity, pushes a value a second and draws its axes and a ring |
 | [romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo) | CYD | an icon, a font, a text and a Tcl script in a pack of a partition of their own, updated by `idf.py res-flash` without the program |
+| [tcl_panel](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_panel) | CYD | a firmware of two parts: a program with every command of Tcl, flashed once, and a pack with the script and all it shows, replaced from an SD card or by cable |
 | [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 with a 320x480 ST7796S module on SPI | a check of a module: named colors and ramps at 16 and 18 bits a pixel, the eight ways the screen can lie on the panel, the time of a fill |
 | [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a module: named colors and ramps, the eight ways the screen can lie on the panel, the time of a fill, lines one pixel wide |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 with a 3.12" SSD1322 OLED on the 8-bit parallel bus | 16 grays, text in two fonts, lines and circles, a gray ramp |

@@ -5,7 +5,8 @@
 A pack of files: a directory of pictures, fonts, texts and Tcl scripts that
 the build makes into one file and writes into a partition of its own. The
 program reads the files in place, without a copy in RAM, and
-`idf.py res-flash` updates them without the program.
+`idf.py res-flash` updates them without the program. The program can also
+replace the pack itself, with one from an SD card for example.
 
 Added:
 
@@ -28,6 +29,18 @@ Added:
   nothing for it: the structures are the program's. On the computer a
   partition is a file of the directory `DGX_ROMFS_DIR`. Images made by
   `genromfs` are read too.
+- **`dgx_romfs_install()`** writes a pack, of a file on an SD card or of any
+  other source, into its partition. The pack is checked whole before the old
+  one is erased, and what is written is read back and checked. When the power
+  goes in between, the partition is left without a pack that passes
+  `dgx_romfs_verify()`, never with half of one that runs.
+  `dgx_romfs_crc32()` gives the CRC32 a pack carries, by which a program tells
+  the pack it has already.
+- **The program a pack is made for**: `PROGRAM <name> <number>` of
+  `dgx_romfs_create_partition_image()` and `--program` of
+  `tools/dgx_romfs.py` write it into the pack, and `dgx_romfs_program()` reads
+  it. A program whose packs are replaced on their own refuses those made for
+  another program or for a later one.
 - **`ROMFS <partition>` in a need.** `dgx_image_need()`, `dgx_font_need()`
   and `dgx_tcl_need()` with this word put the file they make into the pack
   instead of the firmware, and `dgx_assets.h` has its path,
@@ -41,6 +54,14 @@ Added:
   the firmware does not have, with the name of the command.
 - **examples/romfs_demo**, for the CYD: a Tcl script, its font, icon and
   text in a pack, which can be changed and written without the program.
+- **examples/tcl_panel**, for the CYD: a firmware of two parts. The program has
+  the Tcl interpreter with every command and is flashed once; the script and all
+  it shows are a pack, which the program takes from an SD card.
+- **`tools/dgx_romfs.py`** packs, lists, extracts and checks a pack by hand;
+  `check` takes a dump of a partition too. The build uses the same tool. It
+  needs only Python.
+- `font2c/dgx_fonts.py build` has `--stamp`, a file it touches when it is
+  done, for a build that compares the times of files.
 - **Parallel RGB displays on the ESP32-S31.** `dgx_rgb_init()` and
   `dgx_rgb_panel_init()` work there as on an ESP32-S3, but the GDMA of the
   chip reads the frame buffer straight from PSRAM: no bounce buffers in
@@ -53,11 +74,6 @@ Added:
   JC1060F570C, a JD9165; the board holds it at 44 MHz, 51 frames a second.
   Its pins and what was measured are in docs/rgb-display-en.md, "The
   ESP32-S31".
-- **`tools/dgx_romfs.py`** packs, lists, extracts and checks a pack by hand;
-  `check` takes a dump of a partition too. The build uses the same tool. It
-  needs only Python.
-- `font2c/dgx_fonts.py build` has `--stamp`, a file it touches when it is
-  done, for a build that compares the times of files.
 
 Changed:
 
@@ -75,6 +91,8 @@ Documentation:
   one to the format of the file. The API reference, the pages on pictures and
   fonts, the Tcl reference and the Tcl C API tell of them too, and the README
   has a recipe, "Files in a partition of their own".
+- docs/tcl-c-api-en.md and docs/tcl-c-api-ru.md have a section on a firmware
+  of two parts, a program with the interpreter and a pack with its scripts.
 
 Fixed:
 

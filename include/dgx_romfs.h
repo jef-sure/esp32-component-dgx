@@ -6,17 +6,17 @@
  *      Author: Anton Petrusevich
  *
  * tools/dgx_romfs.py packs a directory into a romfs image with a block of service fields after it: the version of the
- * pack, the alignment of the data of its files and the CRC32 of all of it. A program opens the image where it lies and
- * takes its files by path:
+ * pack, the program it is made for, the alignment of the data of its files and the CRC32 of all of it. A program opens
+ * the image where it lies and takes its files by path:
  *
  *     dgx_romfs_t      res;
  *     dgx_romfs_file_t file;
  *     if (dgx_romfs_open_memory(data, size, &res) == ESP_OK && dgx_romfs_find(&res, "icons/wifi.dgxi", &file) == ESP_OK)
  *         draw(dgx_romfs_data(&res, &file), file.size);
  *
- * Nothing is allocated: the structures live where the caller keeps them. The bytes come from a source: memory, a file,
- * a partition of the flash or a read function of the program. A mapped one, memory or a mapped partition, gives
- * pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
+ * Nothing is allocated to read a pack: the structures live where the caller keeps them. The bytes come from a source:
+ * memory, a file, a partition of the flash or a read function of the program. A mapped one, memory or a mapped
+ * partition, gives pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
  *
  * Several tasks may read a mapped pack, or one of a partition, at once, each with a dgx_romfs_dir_t of its own. A pack
  * of a file shares one position in it, so one task at a time uses it; a source of the program allows what its read
@@ -33,6 +33,9 @@
  *
  * An image made by genromfs, without the block and with its names in no order, is read too. It holds files and
  * directories; an entry of another kind, a link or a device, is passed over.
+ *
+ * A program that updates its pack, from an SD card or from the network, writes the new one into the partition by
+ * dgx_romfs_install().
  *
  * The code of this file is in sources of its own: a program that does not call it does not carry it.
  */
@@ -65,6 +68,8 @@ typedef struct dgx_romfs {
     uint32_t           size, root, align; /* image size, first header of the root, alignment (16 without a block) */
     uint32_t           block;             /* offset of the block, 0 for none */
     char               volume[32], version[64]; /* version "" without one */
+    char               program[32];       /* what the pack is made for, "" for nothing named */
+    uint32_t           program_number;
     uint32_t           end;               /* bytes of the image and its block */
     void (*release)(struct dgx_romfs *fs); /* what close() calls, set by what took something at open; NULL for nothing */
     uintptr_t own;                         /* what it releases: a FILE *, a mapping or a copy of a partition */
@@ -158,6 +163,21 @@ const char *dgx_romfs_volume(const dgx_romfs_t *fs);
 /** @brief The version of the pack from its block, or NULL if it has none. */
 const char *dgx_romfs_version(const dgx_romfs_t *fs);
 
+/**
+ * @brief The program the pack is made for, from its block: the name and the number the pack was made with.
+ *
+ * The name tells one kind of device from another, and the number what a pack needs of the program: a program takes a
+ * pack of its own name whose number is not above its own. DGX compares neither, the program does:
+ *
+ *     uint32_t    number;
+ *     const char *name = dgx_romfs_program(&res, &number);
+ *     if (name && !strcmp(name, "panel43") && number <= 2) run(&res);
+ *
+ * @param number Out: the number, 0 if the pack names no program; may be NULL.
+ * @return The name, of 1 to 31 bytes, or NULL if the pack names none.
+ */
+const char *dgx_romfs_program(const dgx_romfs_t *fs, uint32_t *number);
+
 /** @brief The bytes of the pack, its image and its block, which dgx_romfs_verify() reads; 0 for a pack not open. */
 uint32_t dgx_romfs_size(const dgx_romfs_t *fs);
 
@@ -168,6 +188,54 @@ uint32_t dgx_romfs_size(const dgx_romfs_t *fs);
  *         ESP_ERR_INVALID_ARG for a pack that is not open, or the error of the source.
  */
 esp_err_t dgx_romfs_verify(const dgx_romfs_t *fs);
+
+/**
+ * @brief The CRC32 the pack carries at its end, as it was written there: nothing is computed.
+ *
+ * It tells one pack from another without reading either whole: two packs dgx_romfs_verify() takes, of one
+ * dgx_romfs_size() and one CRC32, are the same pack.
+ *
+ * @param crc Out: the CRC32.
+ * @return ESP_OK; ESP_ERR_NOT_SUPPORTED for an image without a block, which has none; ESP_ERR_INVALID_ARG for a pack
+ *         that is not open or a NULL argument, or the error of the source.
+ */
+esp_err_t dgx_romfs_crc32(const dgx_romfs_t *fs, uint32_t *crc);
+
+/**
+ * @brief Told by dgx_romfs_install() as it goes: @p done bytes of @p total are written. Called first with 0, when the
+ * old pack is about to be erased, and last with done equal to total. It runs in the task that installs.
+ */
+typedef void (*dgx_romfs_progress_t)(void *ctx, uint32_t done, uint32_t total);
+
+/**
+ * @brief Write an open pack into the data partition of a label, in place of what is there.
+ *
+ * The pack is of any source, a file of an SD card for example, and has a block. All of it is checked first, by
+ * dgx_romfs_verify(), and until that is done and the partition is known to hold it, the partition is not touched. Then
+ * the old pack is erased and the new one written, its first 512 bytes last, and what is written is read back and
+ * checked. So a write cut short, by a loss of power or a card pulled out, leaves a partition that does not open, or
+ * one dgx_romfs_verify() refuses: a program that checks its pack at every start never runs half of one, and installs
+ * it again.
+ *
+ * Before the call the program closes the pack of that partition and lets go of whatever it took from it: pictures,
+ * fonts and the interpreter with modules read them where they lie. The pack to be written is not one of that partition
+ * itself. While it runs, 4 KB are taken from the heap.
+ *
+ * On the computer and on the linux target of ESP-IDF the pack is written beside the file that stands for the partition,
+ * as <label>.romfs.new, and takes its name when it is whole.
+ *
+ * @param pack     The new pack, open; it stays open.
+ * @param label    The label of the partition.
+ * @param progress Told of the bytes written, or NULL.
+ * @param ctx      Passed to progress.
+ * @return ESP_OK, the partition holding the pack, for dgx_romfs_open_partition(). With the partition as it was: the error
+ *         of dgx_romfs_verify(), ESP_ERR_NOT_FOUND if there is no such partition, ESP_ERR_INVALID_SIZE if the pack is
+ *         larger, ESP_ERR_NOT_ALLOWED if the partition is marked "readonly" in the partition table, ESP_ERR_NO_MEM,
+ *         ESP_ERR_INVALID_ARG for a NULL label. ESP_FAIL for every failure of the source or of the flash once the old
+ *         pack is being erased, the partition holding no pack then; the log has the error behind it. A source that
+ *         gives ESP_FAIL itself may give it while the pack is checked, before that.
+ */
+esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romfs_progress_t progress, void *ctx);
 
 /**
  * @brief Find a file or a directory.

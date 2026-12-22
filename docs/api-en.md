@@ -1418,6 +1418,9 @@ there. The guide is [A pack of files in a partition](romfs-en.md).
 | `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | The version given by `VERSION` in CMake, `NULL` if there is none or the pack was written only in part, without the block after the image, and the name of the volume. |
 | `dgx_romfs_verify(&fs)` | Read the whole pack and check its CRC32. A pack made by the build is whole only if this returns `ESP_OK`. `ESP_ERR_INVALID_CRC`: the pack is damaged. `ESP_ERR_NOT_SUPPORTED`: there is no CRC32, as the pack was not written to its end, or is an image of `genromfs`. |
 | `dgx_romfs_size(&fs)` | The bytes of the pack, which `dgx_romfs_verify()` reads; 0 if it is not open. |
+| `dgx_romfs_crc32(&fs, &crc)` | The CRC32 the pack carries, as it is written there: two whole packs of one size and one CRC32 are the same pack. `ESP_ERR_NOT_SUPPORTED` if it has none. |
+| `dgx_romfs_program(&fs, &number)` | The name and the number of the program the pack is made for, given by `PROGRAM` in CMake, or `NULL` if it names none. The program compares them with its own, see [The program a pack is made for](romfs-en.md#the-program-a-pack-is-made-for). |
+| `dgx_romfs_install(&pack, label, progress, ctx)` | Write an open pack, of a file for example, into the data partition of a label. The pack is checked whole before the old one is erased, and what is written is read back; `progress(ctx, done, total)`, or `NULL`, is told of the bytes. Close the old pack first. Its errors and what a loss of power leaves: [Updating the pack from the program](romfs-en.md#updating-the-pack-from-the-program). |
 | `&dgx_tcl_romfs_pack_type` | From `dgx_tcl_romfs.h`: the type by which a program lends a pack to its Tcl scripts, `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. The scripts read it by [the romfs commands](tcl-reference-en.md#the-romfs-commands). |
 
 ```c

@@ -776,7 +776,57 @@ dgx_tcl_need(pages.tcl ROMFS res KEEP dgx romfs lsort format)   # all of dgx and
 A script also relies on the rest of the program: on the names it lends, such as
 `&screen`, and on its own commands in C, whose descriptions the module was
 compiled with. When these change, give the pack a new version, see
-[The version and the check](romfs-en.md#the-version-and-the-check).
+[The version and the check](romfs-en.md#the-version-and-the-check), or the
+program a new number, see the next section.
+
+### A firmware of two parts
+
+The firmware of a device with a display can be split in two. The program is
+flashed once: the interpreter with every command, the drivers, the commands of
+the device in C. All that the display shows is a pack: the scripts, their
+pictures, fonts and texts. An update is then a pack alone, by cable or from an SD
+card, and is made without a line of C.
+
+```cmake
+set(PANEL_NAME cyd_panel)
+set(PANEL_NUMBER 1)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE PANEL_NAME="${PANEL_NAME}" PANEL_NUMBER=${PANEL_NUMBER})
+dgx_tcl_need(../pack/main.tcl KEEP ALL ROMFS res)
+dgx_romfs_create_partition_image(res ../pack/files FLASH_IN_PROJECT PROGRAM ${PANEL_NAME} ${PANEL_NUMBER})
+```
+
+`KEEP ALL` leaves every command in the program, as nobody knows which ones the
+later scripts call. On the ESP32 the program of
+[romfs_demo](../examples/romfs_demo) takes 482,304 bytes with the commands its
+script calls, and 663,200 with every command.
+
+The program and its packs are made at different times, so they agree on a few
+things:
+
+- **The name of the module.** The program looks for the script under one path,
+  `tcl/main.dgxt` for a need whose first file is `main.tcl`, and every pack has
+  it.
+- **What the scripts are given**: the names lent by `dgx_tcl_ref_add()`, such as
+  `&screen` and `&res`, and the commands in C with their arguments.
+- **The version of DGX.** A module is bytecode, whose format may change from one
+  version of DGX to another. A module of another format is refused by
+  `dgx_tcl_load()`: `module refused: unknown version`. So build the packs with
+  the version of DGX the program was built with.
+
+The name and the number of `PROGRAM` stand for all of that: the program compares
+those of the pack with its own and does not start a script made for something
+else. When the number grows and when the name changes is told in
+[The program a pack is made for](romfs-en.md#the-program-a-pack-is-made-for).
+
+There is no console beside such a device, so the program tells the errors on its
+display, with a font of its own, as the pack may be what is wrong. The function
+`error` of the configuration gets those of a script that nothing caught, and the
+reasons why `dgx_tcl_load()` refused a module.
+
+[tcl_panel](../examples/tcl_panel) is such a firmware for the CYD
+(ESP32-2432S028R). It takes a new pack from an SD card at its start; how a pack
+is written safely is in
+[Updating the pack from the program](romfs-en.md#updating-the-pack-from-the-program).
 
 ### Starting a module: dgx_tcl_start
 
@@ -4913,7 +4963,8 @@ dgx_tcl_draw_memory(&drawing);
   its memory.
 
 [romfs_demo](../examples/romfs_demo) runs a script from a pack on the CYD, with
-its font, icon and text.
+its font, icon and text, and [tcl_panel](../examples/tcl_panel) takes such packs
+from an SD card.
 
 ## An extension
 
