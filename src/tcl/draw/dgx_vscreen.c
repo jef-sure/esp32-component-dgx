@@ -51,18 +51,16 @@ dgx_tcl_status_t dgx_tcl_vscreen_vscreen(dgx_tcl_call_t *call, dgx_tcl_list_t ar
     if (!pixels) return dgx_tcl_error(call, DGX_TCL_LIT("no memory for screens: the program gives it by dgx_tcl_draw_memory()"));
 
     const size_t size = dgx_color_points_to_bytes((uint8_t)bits, (uint32_t)width * (uint32_t)height);
-    if (pixels->limit && (pixels->used > pixels->limit || size > pixels->limit - pixels->used))
+    bool     past;
+    size_t   held;
+    uint8_t *p = dgx_tcl_draw_take(pixels, size, &past, &held);
+    if (!p && past)
         return dgx_tcl_errorf(call, "no memory for a screen of %dx%d at %d bits, %u bytes: the drawing memory holds %u of the %u bytes it may", (int)width,
-                              (int)height, (int)bits, (unsigned)size, (unsigned)pixels->used, (unsigned)pixels->limit);
-    uint8_t *p = pixels->alloc(pixels->arg, size);
+                              (int)height, (int)bits, (unsigned)size, (unsigned)held, (unsigned)pixels->limit);
     if (!p) return dgx_tcl_errorf(call, "no memory for a screen of %dx%d at %d bits, %u bytes", (int)width, (int)height, (int)bits, (unsigned)size);
-    memset(p, 0, size);
-    pixels->used += size;
-    if (pixels->used > pixels->peak) pixels->peak = pixels->used;
     dgx_screen_t *screen = dgx_vscreen_from_array(p, (int)width, (int)height, (uint8_t)bits, DgxScreenRGB);
     if (!screen) {
-        pixels->free(pixels->arg, p, size);
-        pixels->used -= size;
+        dgx_tcl_draw_free(pixels, p, size);
         return dgx_tcl_error(call, DGX_TCL_LIT("no memory for the record of a screen"));
     }
     /* which tells dgx_tcl_draw_screen_release() where the pixels go back to; a failure below lets the screen go by it */

@@ -321,8 +321,8 @@ if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
 endif()
 # The commands dgx, which draw, those of the pictures of .dgxi files and those of charts, and the commands romfs of a
 # pack of files: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose scripts call
-# none holds nothing of them. The commands of the screens in
-# memory come with DGX_ENABLE_VSCREEN alone: without it a script that calls one does not build.
+# none holds nothing of them. The commands of the screens in memory come with DGX_ENABLE_VSCREEN alone: without it a
+# script that calls one does not build.
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/draw/dgx_draw.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_image.tcmd)

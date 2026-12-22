@@ -511,10 +511,10 @@ static void failing_source(const bytes_t *image)
     CHECK(calls > 20);
     static const struct {
         esp_err_t given, expected;
-    } ERRORS[] = {{ESP_ERR_NO_MEM, ESP_ERR_NO_MEM}, {ESP_ERR_NOT_FOUND, ESP_FAIL}};
+    } ERRORS[] = {{ESP_ERR_NO_MEM, ESP_ERR_NO_MEM}, {ESP_ERR_NOT_FOUND, ESP_FAIL}, {ESP_ERR_INVALID_ARG, ESP_FAIL}};
     long wrong = 0;
     hush();
-    for (size_t i = 0; i < 2; ++i)
+    for (size_t i = 0; i < sizeof ERRORS / sizeof *ERRORS; ++i)
         for (long at = 1; at <= calls; ++at) {
             f = (failing_t){.b = image, .fail_at = at, .with = ERRORS[i].given};
             if (use_all(&f) != ERRORS[i].expected) wrong = at;

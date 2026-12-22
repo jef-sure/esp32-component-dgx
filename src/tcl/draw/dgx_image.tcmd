@@ -1,6 +1,7 @@
 # The commands dgx of DGX for pictures of .dgxi files: pictures made at build time from PNG, SVG and GIF files by
-# dgx_image_need(), their functions in dgx_image.c. A picture is a reference the program lends, a file of
-# dgx_image_file_open(); a file holds one picture, a set of them, or the frames of an animation with their delays.
+# dgx_image_need(), their functions in dgx_image.c. A picture is a reference to a file of
+# dgx_image_file_open(), one the program lends or one romfs picture takes from a pack; a file holds one picture, a set
+# of them, or the frames of an animation with their delays.
 # dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
 prefix dgx_tcl_image_
 include dgx_tcl_draw.h

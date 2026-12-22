@@ -38,6 +38,7 @@ typedef struct
     dgx_chart_axis_t  axis;
     int32_t           color, paper; /* paper -1 for none */
     const dgx_font_t *font;         /* NULL for no labels */
+    bool              held;         /* the font is of a pack, and this axis one of its holders */
     char             *text;         /* the unit and the labels of a bottom axis, each ended by a 0 */
     size_t            text_size;    /* 0 for a text the axis does not own */
     int               labels;       /* how many labels follow the unit, or are in the list */
@@ -192,7 +193,7 @@ void dgx_tcl_charts_release(dgx_tcl_chart_t *c)
 {
     for (int i = 0; i < 3; ++i) {
         dgx_tcl_draw_free(c->memory, c->axes[i].text, c->axes[i].text_size);
-        dgx_tcl_draw_record_release(c->axes[i].font);
+        if (c->axes[i].held) dgx_tcl_draw_record_release(c->axes[i].font);
     }
     if (!c->own) return;
     const size_t bytes = (size_t)c->chart->count * sizeof(int32_t);
@@ -430,7 +431,7 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     /* the unit and the labels, each ended by a 0, in one piece of the memory of the chart; the old axis goes first */
     chart_axis_t *kept = &c->axes[a.axis.side];
     dgx_tcl_draw_free(c->memory, kept->text, kept->text_size);
-    dgx_tcl_draw_record_release(kept->font);
+    if (kept->held) dgx_tcl_draw_record_release(kept->font);
     *kept = (chart_axis_t){0};
     if (!(a.text = dgx_tcl_draw_alloc_in(call, c->memory, size, "the labels of an axis"))) return DGX_TCL_ERROR;
     a.text_size = size;
@@ -444,7 +445,7 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     }
     *kept = a;
     /* a font of a pack stays while the axis draws with it, though the script lets its last reference go */
-    dgx_tcl_draw_record_hold(a.font);
+    kept->held = dgx_tcl_draw_record_hold(a.font);
     return drawn(call, axis_draw(scr, v.chart, kept));
 }
 

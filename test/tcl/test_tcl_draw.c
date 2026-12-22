@@ -361,7 +361,7 @@ static void test_text(void)
     ctx.flags = DGX_FONT_FILL;
     dgx_font_draw(&ctx, 4, 30, "x = 1");
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi -font \"\"} e]:$e\n") && said("1:no font: -font names one the program lends\n"));
+    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi -font \"\"} e]:$e\n") && said("1:no font: -font names one the program lends or romfs font makes\n"));
     CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi -font &screen} e]:$e\n") &&
           said("1:expected reference to font but \"&screen\" refers to screen\n"));
     /* without &font a text needs -font */

@@ -48,7 +48,7 @@ extern "C" {
 // @formatter:on
 #endif
 
-/** Bytes of a source of the program. An ESP_ERR_NOT_FOUND of its read is given on as ESP_FAIL. */
+/** Bytes of a source of the program. An ESP_ERR_NOT_FOUND or ESP_ERR_INVALID_ARG of its read is given on as ESP_FAIL. */
 typedef struct {
     uint32_t    size;   /**< bytes the source holds, the image and whatever follows it */
     const void *mapped; /**< all of it in the address space, or NULL */

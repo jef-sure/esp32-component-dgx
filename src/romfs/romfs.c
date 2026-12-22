@@ -63,14 +63,15 @@ static esp_err_t broken(esp_err_t err, const char *what, uint32_t at)
 
 /*
  * n bytes of a source that is not mapped, from offset, which are within its size. ESP_ERR_NOT_FOUND is what this reader
- * says of a missing file and of the end of a directory, so that of a source becomes ESP_FAIL.
+ * says of a missing file and of the end of a directory, and ESP_ERR_INVALID_ARG of a path or a pack that is not one, so
+ * those of a source become ESP_FAIL.
  */
 static esp_err_t source_read(const dgx_romfs_t *fs, uint32_t offset, void *buf, size_t n)
 {
     esp_err_t err = fs->source.read(fs->source.ctx, offset, buf, n);
     if (err == ESP_OK) return ESP_OK;
     ESP_LOGE(TAG, "the source does not give %u bytes at %u: %s", (unsigned)n, (unsigned)offset, esp_err_to_name(err));
-    return err == ESP_ERR_NOT_FOUND ? ESP_FAIL : err;
+    return err == ESP_ERR_NOT_FOUND || err == ESP_ERR_INVALID_ARG ? ESP_FAIL : err;
 }
 
 /* n bytes of the source from offset, which are within its size: where they lie, or read into buf */

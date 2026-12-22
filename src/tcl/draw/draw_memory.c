@@ -17,7 +17,7 @@
 #include "sdkconfig.h"
 #endif
 
-/* the records of dgx_tcl_draw_record(), of every interpreter, in a list locked for interpreters of different tasks */
+/* the records of dgx_tcl_draw_record(), of every interpreter, in a list */
 typedef struct record_t
 {
     struct record_t  *next;
@@ -32,16 +32,17 @@ typedef struct record_t
 
 static record_t *records;
 
+/* one lock, for interpreters of different tasks: of the list of records and of the counters of the drawing memories */
 #if defined(ESP_PLATFORM) && !CONFIG_IDF_TARGET_LINUX
 #include "freertos/FreeRTOS.h"
-static portMUX_TYPE records_mux = portMUX_INITIALIZER_UNLOCKED;
-#define LOCK()   portENTER_CRITICAL(&records_mux)
-#define UNLOCK() portEXIT_CRITICAL(&records_mux)
+static portMUX_TYPE draw_mux = portMUX_INITIALIZER_UNLOCKED;
+#define LOCK()   portENTER_CRITICAL(&draw_mux)
+#define UNLOCK() portEXIT_CRITICAL(&draw_mux)
 #else
-static char records_flag;
+static char draw_flag;
 #define LOCK() \
-    while (__atomic_test_and_set(&records_flag, __ATOMIC_ACQUIRE)) {}
-#define UNLOCK() __atomic_clear(&records_flag, __ATOMIC_RELEASE)
+    while (__atomic_test_and_set(&draw_flag, __ATOMIC_ACQUIRE)) {}
+#define UNLOCK() __atomic_clear(&draw_flag, __ATOMIC_RELEASE)
 #endif
 
 /* the drawing memory, NULL for none */
@@ -57,32 +58,46 @@ dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void)
     return drawing;
 }
 
+void *dgx_tcl_draw_take(dgx_tcl_memory_t *m, size_t size, bool *past, size_t *held)
+{
+    /* the bytes are counted before the allocator is asked, so that another task does not get the same room */
+    LOCK();
+    *held = m->used;
+    *past = m->limit && (m->used > m->limit || size > m->limit - m->used);
+    if (!*past) m->used += size;
+    UNLOCK();
+    if (*past) return NULL;
+    void *p = m->alloc(m->arg, size);
+    if (p) memset(p, 0, size);
+    LOCK();
+    if (!p) m->used -= size;
+    else if (m->used > m->peak) m->peak = m->used;
+    UNLOCK();
+    return p;
+}
+
 void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *m, size_t size, const char *what)
 {
-    if (m->limit && (m->used > m->limit || size > m->limit - m->used)) {
+    bool   past;
+    size_t held;
+    void  *p = dgx_tcl_draw_take(m, size, &past, &held);
+    if (p) return p;
+    if (past)
         dgx_tcl_errorf(call, "no memory for %s of %u bytes: the drawing memory holds %u of the %u bytes it may", what, (unsigned)size,
-                       (unsigned)m->used, (unsigned)m->limit);
-        return NULL;
-    }
-    void *p = m->alloc(m->arg, size);
-    if (!p) {
-        dgx_tcl_errorf(call, "no memory for %s of %u bytes", what, (unsigned)size);
-        return NULL;
-    }
-    memset(p, 0, size);
-    m->used += size;
-    if (m->used > m->peak) m->peak = m->used;
-    return p;
+                       (unsigned)held, (unsigned)m->limit);
+    else dgx_tcl_errorf(call, "no memory for %s of %u bytes", what, (unsigned)size);
+    return NULL;
 }
 
 void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, const char *kind, dgx_tcl_memory_t **from)
 {
-    if (!drawing) {
+    dgx_tcl_memory_t *memory = drawing; /* read once: the program may give another meanwhile */
+    if (!memory) {
         dgx_tcl_errorf(call, "no memory for %s: the program gives it by dgx_tcl_draw_memory()", kind);
         return NULL;
     }
-    void *p = dgx_tcl_draw_alloc_in(call, drawing, size, what);
-    if (p) *from = drawing;
+    void *p = dgx_tcl_draw_alloc_in(call, memory, size, what);
+    if (p) *from = memory;
     return p;
 }
 
@@ -90,16 +105,18 @@ void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size)
 {
     if (!p) return;
     memory->free(memory->arg, p, size);
+    LOCK();
     memory->used -= size;
+    UNLOCK();
 }
 
-void *dgx_tcl_draw_record(dgx_tcl_call_t *call, size_t size, void *bytes, size_t length, const char *what)
+void *dgx_tcl_draw_record(dgx_tcl_call_t *call, size_t size, void *bytes, size_t length, dgx_tcl_memory_t *memory, const char *what)
 {
-    dgx_tcl_memory_t *memory;
-    record_t         *r = dgx_tcl_draw_alloc(call, RECORD_HEAD + size, what, what, &memory);
+    /* beside its bytes, or from the memory given now */
+    record_t *r = bytes ? dgx_tcl_draw_alloc_in(call, memory, RECORD_HEAD + size, what)
+                        : dgx_tcl_draw_alloc(call, RECORD_HEAD + size, what, what, &memory);
     if (!r) {
-        /* the bytes came from the drawing memory, which is there then */
-        if (bytes) dgx_tcl_draw_free(drawing, bytes, length);
+        if (bytes) dgx_tcl_draw_free(memory, bytes, length);
         return NULL;
     }
     *r = (record_t){.memory = memory, .bytes = bytes, .length = length, .size = size, .holds = 1};
@@ -119,16 +136,19 @@ static record_t **record_of(const void *object)
     return at;
 }
 
-void dgx_tcl_draw_record_hold(const void *object)
+bool dgx_tcl_draw_record_hold(const void *object)
 {
+    if (!object) return false;
     LOCK();
     record_t *r = *record_of(object);
     if (r) r->holds++;
     UNLOCK();
+    return r != NULL;
 }
 
 void dgx_tcl_draw_record_release(const void *object)
 {
+    if (!object) return;
     LOCK();
     record_t **at = record_of(object);
     record_t  *r  = *at;

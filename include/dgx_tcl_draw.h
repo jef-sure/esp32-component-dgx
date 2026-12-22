@@ -92,6 +92,10 @@
  * the pictures and fonts of dgx_tcl_romfs.h, come from the drawing memory the program gives by dgx_tcl_draw_memory(),
  * apart from the memory of the interpreter, with a limit of their own.
  *
+ * A font or a picture that romfs made goes with the last value that refers to it, so a command of the program that
+ * keeps the object past its call takes the word as a value, keeps it with dgx_tcl_value_keep() until it is done with
+ * the object, and reads the object with dgx_tcl_value_ref().
+ *
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
  * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands and
@@ -148,7 +152,9 @@ void dgx_tcl_image_picture_release(const dgx_image_file_t *file);
  * "… a chart …", "… the picture …" or "… the font …", and so is what the allocator refuses. The pixels and values go back when
  * their screen or chart is let go; what DGX keeps of a screen besides its pixels, about 150 bytes, comes from the common
  * heap. Without this call a script makes no screen and no chart, and takes no picture or font from a pack. The record
- * serves every interpreter of the program, and must live as long as whatever it gave memory to.
+ * serves every interpreter of the program, and must live as long as whatever it gave memory to. Interpreters of
+ * different tasks may share it: DGX counts under a lock of its own and calls alloc and free outside it, so an allocator
+ * the program gives must itself be safe for the tasks that share it.
  *
  *     static dgx_tcl_memory_t drawing = DGX_TCL_MEMORY_HEAP(64 * 1024);
  *     dgx_tcl_draw_memory(&drawing);

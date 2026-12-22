@@ -25,6 +25,9 @@
 /* the longest message of an error with a path: the words and a path of 255 bytes */
 #define MESSAGE_MAX 384
 
+/* the longest path dgx_romfs.h takes, in bytes */
+#define PATH_MOST 255
+
 /* an error of the pack: the message, with the path in it, and -errorcode ESP_ERR with the name and number of err */
 static __attribute__((format(printf, 3, 0))) dgx_tcl_status_t failed(dgx_tcl_call_t *call, esp_err_t err, const char *format,
                                                                       const char *path)
@@ -42,12 +45,21 @@ static dgx_tcl_status_t read_failed(dgx_tcl_call_t *call, esp_err_t err, const c
     return dgx_tcl_error_code(call, message, "ESP_ERR", esp_err_to_name(err), err);
 }
 
-/* what looking for a path or listing a directory returned */
-static dgx_tcl_status_t pack_failed(dgx_tcl_call_t *call, esp_err_t err, const char *path)
+/*
+ * What looking for a path returned. ESP_ERR_INVALID_ARG is that of a pack that is not open, which does not find even
+ * its root, or of a path that is not one: the reader gives none of a source on.
+ */
+static dgx_tcl_status_t pack_failed(dgx_tcl_call_t *call, const dgx_romfs_t *pack, esp_err_t err, const char *path)
 {
     if (err == ESP_ERR_NOT_FOUND) return failed(call, err, "\"%.255s\" is not in the pack", path);
-    if (err == ESP_ERR_INVALID_ARG) return failed(call, err, "bad path \"%.255s\"", path);
-    return read_failed(call, err, path);
+    if (err != ESP_ERR_INVALID_ARG) return read_failed(call, err, path);
+    dgx_romfs_file_t root;
+    if (dgx_romfs_find(pack, "", &root) == ESP_ERR_INVALID_ARG) return failed(call, err, "can't read \"%.255s\": the pack is not open", path);
+    /* the length the reader counts: without a "/" at either end */
+    const char *from   = *path == '/' ? path + 1 : path;
+    size_t      length = strlen(from);
+    if (length && from[length - 1] == '/') --length;
+    return failed(call, err, length > PATH_MOST ? "bad path \"%.255s\": longer than 255 bytes" : "bad path \"%.255s\"", path);
 }
 
 /* whether the path can be a string of C, which dgx_romfs.h takes: one with a NUL would be cut; false with the error set */
@@ -64,7 +76,7 @@ static bool find(dgx_tcl_call_t *call, const dgx_romfs_t *pack, dgx_tcl_str_t pa
     if (!path_ok(call, path)) return false;
     const esp_err_t err = dgx_romfs_find(pack, path.text, file);
     if (err == ESP_OK) return true;
-    pack_failed(call, err, path.text);
+    pack_failed(call, pack, err, path.text);
     return false;
 }
 
@@ -111,7 +123,7 @@ dgx_tcl_status_t dgx_tcl_romfs_picture(dgx_tcl_call_t *call, const dgx_romfs_t *
     if (!find_file(call, pack, path, &file)) return DGX_TCL_ERROR;
     snprintf(what, sizeof what, "the picture \"%.255s\"", path.text);
     if (!file_bytes(call, pack, &file, path.text, what, &bytes, &copy, &memory)) return DGX_TCL_ERROR;
-    dgx_image_file_t *picture = dgx_tcl_draw_record(call, sizeof *picture, copy, copy ? file.size : 0, what);
+    dgx_image_file_t *picture = dgx_tcl_draw_record(call, sizeof *picture, copy, copy ? file.size : 0, memory, what);
     if (!picture) return DGX_TCL_ERROR;
     const esp_err_t err = dgx_image_file_open(bytes, file.size, picture);
     if (err != ESP_OK) {
@@ -148,7 +160,7 @@ dgx_tcl_status_t dgx_tcl_romfs_font(dgx_tcl_call_t *call, const dgx_romfs_t *pac
         if (copy) dgx_tcl_draw_free(memory, copy, file.size);
         return font_failed(call, err, path.text);
     }
-    void *record = dgx_tcl_draw_record(call, need, copy, copy ? file.size : 0, what);
+    void *record = dgx_tcl_draw_record(call, need, copy, copy ? file.size : 0, memory, what);
     if (!record) return DGX_TCL_ERROR;
     const dgx_font_t *font;
     err = dgx_font_file_load(bytes, file.size, record, need, &font);
@@ -235,7 +247,7 @@ dgx_tcl_status_t dgx_tcl_romfs_list(dgx_tcl_call_t *call, const dgx_romfs_t *pac
             return DGX_TCL_ERROR;
         }
     }
-    return err == ESP_ERR_NOT_FOUND ? DGX_TCL_OK : pack_failed(call, err, path.text);
+    return err == ESP_ERR_NOT_FOUND ? DGX_TCL_OK : read_failed(call, err, path.text);
 }
 
 dgx_tcl_status_t dgx_tcl_romfs_exists(dgx_tcl_call_t *call, const dgx_romfs_t *pack, dgx_tcl_str_t path)
@@ -243,7 +255,7 @@ dgx_tcl_status_t dgx_tcl_romfs_exists(dgx_tcl_call_t *call, const dgx_romfs_t *p
     dgx_romfs_file_t file;
     if (!path_ok(call, path)) return DGX_TCL_ERROR;
     const esp_err_t err = dgx_romfs_find(pack, path.text, &file);
-    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) return pack_failed(call, err, path.text);
+    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) return pack_failed(call, pack, err, path.text);
     return dgx_tcl_return_bool(call, err == ESP_OK);
 }
 

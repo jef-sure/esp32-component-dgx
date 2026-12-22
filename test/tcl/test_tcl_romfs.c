@@ -27,6 +27,7 @@
 #include "dgx_tcl_romfs.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
+#include "fonts/GLCD5x7.h"
 #include "fonts/TerminusTTFMedium12.h"
 
 /* ---- The releases, counted ------------------------------------------------ */
@@ -74,10 +75,14 @@ static uint8_t    *pack;
 static size_t      pack_size;
 static dgx_romfs_t mapped, pieces;
 static int         read_fails_from = -1; /* a source that gives no byte from this offset on; -1 for none */
+static esp_err_t   read_error      = ESP_FAIL;
+static void (*during_read)(void); /* what happens while the bytes at during_offset are read; NULL for nothing */
+static uint32_t during_offset;
 
 static esp_err_t read_piece(void *ctx, uint32_t offset, void *buf, size_t n)
 {
-    if (read_fails_from >= 0 && offset >= (uint32_t)read_fails_from) return ESP_FAIL;
+    if (read_fails_from >= 0 && offset >= (uint32_t)read_fails_from) return read_error;
+    if (during_read && offset == during_offset) during_read();
     memcpy(buf, pack + offset, n);
     return ESP_OK;
 }
@@ -169,7 +174,8 @@ static bool setup_of(dgx_tcl_t *tcl, const dgx_romfs_t *fs, bool romfs)
            dgx_tcl_add_commands(tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK &&
            (!romfs || dgx_tcl_add_commands(tcl, &dgx_tcl_romfs_commands, NULL) == DGX_TCL_OK) &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
-           dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&TerminusTTFMedium12) == DGX_TCL_OK &&
+           dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK &&
+           dgx_tcl_ref_add(tcl, "&terminus", &dgx_tcl_draw_font_type, (void *)&TerminusTTFMedium12) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&res", &dgx_tcl_romfs_pack_type, (void *)fs) == DGX_TCL_OK;
 }
 
@@ -295,14 +301,14 @@ static void test_font(const dgx_romfs_t *fs, bool copied)
     font_releases = 0;
     /* the font of the pack draws as the font of C it was made of */
     CHECK(run(&tcl, "set f [romfs font &res fonts/f.dgxf]\ndgx text &screen 3 20 {Hello, pack 12} -font $f\n"
-                    "puts [dgx textsize Hello -font $f]:[dgx textsize Hello]"));
+                    "puts [dgx textsize Hello -font $f]:[dgx textsize Hello -font &terminus]"));
     char *colon = strchr(out, ':');
     CHECK(colon && !strncmp(out, colon + 1, (size_t)(colon - out)));
     out[0] = 0;
     dgx_screen_t *lent = screen;
     screen             = expect;
     dgx_tcl_t c;
-    CHECK(setup(&c, fs) && run(&c, "dgx text &screen 3 20 {Hello, pack 12}"));
+    CHECK(setup(&c, fs) && run(&c, "dgx text &screen 3 20 {Hello, pack 12} -font &terminus"));
     dgx_tcl_deinit(&c);
     screen = lent;
     CHECK(screen_drawn() && screens_equal());
@@ -433,8 +439,20 @@ static void test_errors(const dgx_romfs_t *fs)
     char long_path[257];
     memset(long_path, 'a', 256), long_path[256] = 0;
     snprintf(command, sizeof command, "romfs size &res [string repeat a 256]");
-    snprintf(message, sizeof message, "bad path \"%.255s\"", long_path);
+    snprintf(message, sizeof message, "bad path \"%.255s\": longer than 255 bytes", long_path);
+    fails(&tcl, command, message, "ESP_ERR error 258");
+    /* a "/" at either end is not of the length: 255 bytes between them name nothing */
+    snprintf(command, sizeof command, "romfs size &res /[string repeat a 255]/");
+    snprintf(message, sizeof message, "\"/%.254s\" is not in the pack", long_path);
     fails(&tcl, command, message, NULL);
+    static const dgx_romfs_t closed;
+    CHECK(dgx_tcl_ref_add(&tcl, "&gone", &dgx_tcl_romfs_pack_type, (void *)&closed) == DGX_TCL_OK);
+    for (int i = 0; i < 4; ++i) {
+        snprintf(command, sizeof command, "romfs %s &gone x", commands[i]);
+        fails(&tcl, command, "can't read \"x\": the pack is not open", "ESP_ERR error 258");
+    }
+    fails(&tcl, "romfs exists &gone x", "can't read \"x\": the pack is not open", NULL);
+    fails(&tcl, "romfs list &gone", "can't read \"\": the pack is not open", NULL);
     fails(&tcl, "romfs list &font", "expected reference to pack but \"&font\" refers to font", NULL);
     CHECK(drawing.used == 0);
     /* no drawing memory, then one too small */
@@ -494,7 +512,94 @@ static void test_source_fails(void)
         read_fails_from = 0;
         fails(&tcl, "romfs exists &res texts", "can't read \"texts\": error", NULL);
         fails(&tcl, "romfs list &res", "can't read \"\": error", NULL);
+        /* what the reader says of a path, said by the source, is no bad path */
+        read_error = ESP_ERR_INVALID_ARG;
+        fails(&tcl, "romfs exists &res texts", "can't read \"texts\": error", "ESP_ERR error -1");
+        read_error      = ESP_FAIL;
         read_fails_from = -1;
+        done(&tcl);
+    }
+}
+
+/* charts with a font the program lends and with one of the pack, let go in either order */
+static void test_charts_of_two_fonts(const dgx_romfs_t *fs)
+{
+    static const char *const orders[] = {"unset lent ; unset packed", "unset packed ; unset lent"};
+    for (int i = 0; i < 2; ++i) {
+        dgx_tcl_t tcl;
+        CHECK(setup(&tcl, fs));
+        CHECK(run(&tcl, "set lent [dgx chart 2 2 40 20 8]\ndgx series $lent line 0xffffff\ndgx axis &screen $lent left -font &font\n"
+                        "set packed [dgx chart 50 2 40 20 8]\ndgx series $packed line 0xffffff\n"
+                        "dgx axis &screen $packed left -font [romfs font &res fonts/f.dgxf]\n"));
+        CHECK(run(&tcl, orders[i]));
+        CHECK(drawing.used == 0 && drawing_live == 0);
+        done(&tcl);
+    }
+}
+
+#define HOLD_ONE                                                                                                        \
+    "set p [romfs picture &res pictures/icon.dgxi]\nset f [romfs font &res fonts/f.dgxf]\n"                             \
+    "set c [dgx chart 2 2 40 20 8]\ndgx series $c line 0xffffff\ndgx axis &screen $c left -font $f\n"
+
+/* two interpreters with records of both at once, dropped in either order */
+static void test_two_interpreters(const dgx_romfs_t *fs)
+{
+    for (int first = 0; first < 2; ++first) {
+        dgx_tcl_t tcl[2];
+        CHECK(setup(&tcl[0], fs) && run(&tcl[0], HOLD_ONE));
+        const size_t one = drawing.used;
+        CHECK(setup(&tcl[1], fs) && run(&tcl[1], HOLD_ONE));
+        CHECK(drawing.used == 2 * one);
+        dgx_tcl_deinit(&tcl[first]);
+        CHECK(drawing.used == one);
+        clear_screens();
+        CHECK(run(&tcl[!first], "dgx image &screen 0 0 $p ; dgx text &screen 20 20 x -font $f ; dgx plot &screen $c"));
+        CHECK(screen_drawn());
+        done(&tcl[!first]);
+    }
+}
+
+/* another drawing memory given while records live: each goes back to the memory it came from */
+static void test_memory_replaced(const dgx_romfs_t *fs)
+{
+    static dgx_tcl_memory_t other = DGX_TCL_MEMORY_HEAP(0);
+    dgx_tcl_t               tcl;
+    CHECK(setup(&tcl, fs));
+    CHECK(run(&tcl, HOLD_ONE));
+    dgx_tcl_draw_memory(&other);
+    CHECK(run(&tcl, "unset p f c"));
+    CHECK(drawing.used == 0 && drawing_live == 0 && other.used == 0);
+    dgx_tcl_draw_memory(&drawing);
+    done(&tcl);
+}
+
+static dgx_tcl_memory_t  elsewhere = DGX_TCL_MEMORY_HEAP(0);
+static dgx_tcl_memory_t *given_during_read;
+
+static void replace_memory(void)
+{
+    dgx_tcl_draw_memory(given_during_read);
+}
+
+/* another task gives another drawing memory, or none, while a file is read into the first */
+static void test_memory_replaced_during_read(void)
+{
+    static const char *const scripts[] = {"set x [romfs picture &res pictures/icon.dgxi]", "set x [romfs font &res fonts/f.dgxf]"};
+    static const char *const paths[] = {"pictures/icon.dgxi", "fonts/f.dgxf"};
+    for (int i = 0; i < 4; ++i) {
+        dgx_tcl_t        tcl;
+        dgx_romfs_file_t file;
+        CHECK(setup(&tcl, &pieces));
+        CHECK(dgx_romfs_find(&mapped, paths[i & 1], &file) == ESP_OK);
+        during_offset     = file.offset;
+        given_during_read = i & 2 ? &elsewhere : NULL;
+        during_read       = replace_memory;
+        CHECK(run(&tcl, scripts[i & 1]));
+        during_read = NULL;
+        CHECK(!error[0] && drawing.used > file.size && elsewhere.used == 0);
+        CHECK(run(&tcl, "unset x"));
+        CHECK(drawing.used == 0 && drawing_live == 0 && elsewhere.used == 0);
+        dgx_tcl_draw_memory(&drawing);
         done(&tcl);
     }
 }
@@ -554,7 +659,11 @@ int main(void)
         test_list(fs);
         test_errors(fs);
         test_refused_memory(fs);
+        test_charts_of_two_fonts(fs);
+        test_two_interpreters(fs);
+        test_memory_replaced(fs);
     }
+    test_memory_replaced_during_read();
     test_source_fails();
     test_lent();
     test_module();
