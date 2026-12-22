@@ -48,6 +48,17 @@ proc files {directory} {
 puts "the pack holds: [romfs list &res]"
 set found [files ""]
 
+# a name too wide for its column is cut, so that it does not run into the sizes
+proc fitted {name} {
+    global font
+    set shown $name
+    while {[lindex [dgx textsize $shown -font $font] 0] > 204} {
+        set name [string range $name 0 end-1]
+        set shown $name...
+    }
+    return $shown
+}
+
 # the files and their sizes: five rows fit, so of more than five the last row tells how many are left out
 say 12 128 "Files of the pack, in bytes:" $grey
 set y 148
@@ -59,7 +70,7 @@ foreach name $found {
         say 24 $y "and $left more" $grey
         set y 240
     } elseif {$y < 240} {
-        say 24 $y $name $ink
+        say 24 $y [fitted $name] $ink
         dgx text &screen 236 $y $size -font $font -color $ink -bg $paper -field 60 -align right
         incr y 18
     }

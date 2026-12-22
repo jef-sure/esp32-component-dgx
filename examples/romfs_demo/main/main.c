@@ -49,7 +49,30 @@ enum
 
 /* RES_VERSION, the version of the pack this program accepts, comes from main/CMakeLists.txt, which packs with it */
 
-/* says on the display and in the log why the script is not run: up to four lines of 26 letters */
+/*
+ * The letters of a line of a message: a letter of GLCD5x7 takes 6 pixels, 12 at scale 2, so from x = 4 the 320 pixels
+ * of the display hold 26 of them. Every line given to tell() is no longer.
+ */
+enum
+{
+    LINE_LETTERS = 26,
+};
+
+/* a version after its label, in one line: of a longer one the end, after "...", as versions mostly differ there */
+static void version_line(char *line, const char *label, const char *version)
+{
+    const size_t room   = LINE_LETTERS - strlen(label);
+    const size_t length = strlen(version);
+    if (length <= room) {
+        snprintf(line, LINE_LETTERS + 1, "%s%s", label, version);
+        return;
+    }
+    const char *end = version + length - (room - 3);
+    while ((*end & 0xC0) == 0x80) ++end; /* not from the middle of a letter of UTF-8 */
+    snprintf(line, LINE_LETTERS + 1, "%s...%s", label, end);
+}
+
+/* says on the display and in the log why the script is not run: up to four lines of LINE_LETTERS letters */
 static void tell(dgx_screen_t *screen, const char *first, const char *second, const char *third, const char *fourth)
 {
     const char *const        lines[] = {first, second, third, fourth};
@@ -72,11 +95,12 @@ static bool open_pack(dgx_screen_t *screen, dgx_romfs_t *res)
         return false;
     }
     const char *version = dgx_romfs_version(res);
-    if (!version || strcmp(version, RES_VERSION) != 0) {
-        char found[64], expected[64];
-        snprintf(found, sizeof found, "The pack is version %.6s,", version ? version : "none");
-        snprintf(expected, sizeof expected, "the program wants %.6s.", RES_VERSION);
-        ESP_LOGE(TAG, "the version of the pack is \"%s\", the program expects \"%s\"", version ? version : "none", RES_VERSION);
+    if (!version) version = "none";
+    if (strcmp(version, RES_VERSION) != 0) {
+        char found[LINE_LETTERS + 1], expected[LINE_LETTERS + 1];
+        version_line(found, "Pack:    ", version);
+        version_line(expected, "Program: ", RES_VERSION);
+        ESP_LOGE(TAG, "the version of the pack is \"%s\", the program expects \"%s\"", version, RES_VERSION);
         tell(screen, found, expected, "Write both with", "idf.py flash");
         return false;
     }
@@ -120,15 +144,19 @@ void app_main(void)
 
     /* the module of the script is read where it lies, in the mapped partition, for as long as the interpreter lives */
     dgx_romfs_file_t module;
-    const void      *bytes = NULL;
-    if (dgx_romfs_find(&res, DGX_ROMFS_demo, &module) == ESP_OK) bytes = dgx_romfs_data(&res, &module);
-    if (!bytes) {
-        tell(screen, "The pack has no script,", "or it is not mapped.", "Write it again with", "idf.py res-flash");
+    if (dgx_romfs_find(&res, DGX_ROMFS_demo, &module) != ESP_OK) {
+        tell(screen, "The pack has no script.", "Write it again with", "idf.py res-flash", "");
+        return;
+    }
+    const void *bytes = dgx_romfs_data(&res, &module);
+    if (!bytes) { /* the warning of dgx_romfs_open_partition() in the log has the reason */
+        tell(screen, "The partition could not be", "mapped, the log says why.", "", "");
         return;
     }
 
     /* the ready-made configuration: the clock of esp_timer, puts on the serial port, errors in the log */
     dgx_tcl_config_t config = dgx_tcl_config_default(&memory);
+    /* why dgx_tcl_init(), dgx_tcl_ref_add() and dgx_tcl_load() refuse, the error function of config logs */
     if (dgx_tcl_init(&tcl, &config) != DGX_TCL_OK) return;
     dgx_tcl_draw_memory(&drawing);
     if (dgx_tcl_ref_add(&tcl, "&screen", &dgx_tcl_draw_screen_type, screen) != DGX_TCL_OK ||
@@ -139,7 +167,11 @@ void app_main(void)
         tell(screen, "The script does not fit", "this program.", "Write both with", "idf.py flash");
         return;
     }
-    if (dgx_tcl_start(&tcl, &demo, 0) != DGX_TCL_OK) return;
+    /* dgx_tcl_start() without memory for the stack of the script says nothing itself */
+    if (dgx_tcl_start(&tcl, &demo, 0) != DGX_TCL_OK) {
+        ESP_LOGE(TAG, "the script is not started: no memory for its stack");
+        return;
+    }
     /* the script runs while the task waits for its time */
     for (;;)
         dgx_tcl_step_wait(&tcl, 1000, -1);
