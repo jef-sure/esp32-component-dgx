@@ -112,7 +112,8 @@ esp_err_t dgx_romfs_open_source(const dgx_romfs_source_t *source, dgx_romfs_t *f
  * @brief Open a pack that is a file, by stdio: of an SD card, or of the computer.
  *
  * The file is never mapped: dgx_romfs_data() gives NULL, and its bytes are read by dgx_romfs_read(). It stays open
- * until dgx_romfs_close().
+ * until dgx_romfs_close(). The stdio of a chip cannot tell the size of a file of 2 GB and more, so such a file is not
+ * opened there.
  *
  * @return As dgx_romfs_open_memory(); ESP_ERR_NOT_FOUND if there is no such file, ESP_ERR_INVALID_ARG for a directory,
  *         ESP_ERR_INVALID_SIZE for a file of more than 4 GB or one that is shorter than it was, ESP_FAIL if the file

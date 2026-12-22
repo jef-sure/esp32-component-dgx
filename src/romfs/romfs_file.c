@@ -62,6 +62,6 @@ esp_err_t dgx_romfs_open_file(const char *path, dgx_romfs_t *fs)
         return err;
     }
     fs->release = release_file;
-    fs->own  = (uintptr_t)f;
+    fs->own = (uintptr_t)f;
     return ESP_OK;
 }

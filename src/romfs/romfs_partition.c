@@ -57,7 +57,7 @@ esp_err_t dgx_romfs_open_partition(const char *label, dgx_romfs_t *fs)
         return err;
     }
     fs->release = release_map;
-    fs->own  = (uintptr_t)handle;
+    fs->own = (uintptr_t)handle;
     return ESP_OK;
 }
 
@@ -104,7 +104,7 @@ esp_err_t dgx_romfs_open_partition(const char *label, dgx_romfs_t *fs)
         return err;
     }
     fs->release = release_copy;
-    fs->own  = (uintptr_t)raw;
+    fs->own = (uintptr_t)raw;
     return ESP_OK;
 }
 

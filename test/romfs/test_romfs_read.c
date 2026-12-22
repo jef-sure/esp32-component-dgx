@@ -524,7 +524,7 @@ static void failing_source(const bytes_t *image)
     CHECK(!wrong);
 }
 
-/* the image of a pack followed by a block of the given fields; length 0 in the argument: the true one */
+/* the image of a pack followed by a block of the given fields; a NULL length: the true one */
 static void block_case(const bytes_t *image, const uint8_t *fields, uint32_t n, const uint32_t *length, esp_err_t expected)
 {
     static uint8_t buffer[1 << 16];
