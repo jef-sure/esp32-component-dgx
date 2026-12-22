@@ -80,6 +80,35 @@ listed() {
     python "$packer" list "$image" 2>>"$log" | awk '{print $NF}' | tr '\n' ' '
 }
 
+# a script with a class, and after main/CMakeLists.txt as it is a rule of the program that makes C of the lists of its
+# methods, build/dgx_tcl/script.procs: a constant for each, its name of the class and the method, its value the number
+declare_methods() {
+    printf '%s\n' 'proc plain {} {puts plain}' 'oo::class create kid {' '    method run {} {puts run}' '}' >"$proj/script.tcl"
+    cat >"$proj/main/methods.py" <<'END'
+import sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    lines = [line.split() for line in f]
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    f.writelines(f"const int {w[1]}_{w[2]} = {w[3]};\n" for w in lines if w[0] == "method")
+END
+    cat >>"$proj/main/CMakeLists.txt" <<'END'
+idf_build_get_property(build_dir BUILD_DIR)
+idf_build_get_property(python PYTHON)
+set(methods "${CMAKE_CURRENT_BINARY_DIR}/methods.c")
+add_custom_command(OUTPUT "${methods}"
+    COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/methods.py" "${build_dir}/dgx_tcl/script.procs" "${methods}"
+    DEPENDS "${CMAKE_CURRENT_LIST_DIR}/methods.py" "${build_dir}/dgx_tcl/script.procs" dgx_tcl_modules_made
+    VERBATIM)
+target_sources(${COMPONENT_LIB} PRIVATE "${methods}")
+END
+}
+
+# the constants of that rule in the library of main, a name and a space for each
+methods() {
+    "$(sed -n 's/^CMAKE_NM:FILEPATH=//p' "$build/CMakeCache.txt")" "$build/esp-idf/main/libmain.a" 2>>"$log" |
+        awk '$3 ~ /^kid_/ {print $3}' | sort | tr '\n' ' '
+}
+
 # the volume, version and alignment of the image
 fields() {
     python -c 'import sys; sys.path.insert(0, sys.argv[1]); import dgx_romfs
@@ -239,6 +268,25 @@ idf build || fail "expected the build with the module in the pack again to pass"
 declare_pack "$pack_line"
 idf build || fail "expected the build without needs to pass"
 [ "$(listed)" = "hello.txt " ] || fail "expected the files of removed needs out of the pack, not: $(listed)"
+
+# the list of the procedures and the classes of a packed module, made with it, for a rule of the program
+declare_pack 'dgx_tcl_need(../script.tcl ROMFS res)' "$pack_line"
+declare_methods
+procs=$build/dgx_tcl/script.procs
+if idf build; then
+    [ "$(methods)" = "kid_run " ] || fail "expected the method of the script in C, not: $(methods)"
+    { grep -qxE 'plain [0-9]+ 0' "$procs" && grep -qxE 'method kid run [0-9]+ 1' "$procs"; } ||
+        fail "expected the procedure and the method in script.procs, not: $(cat "$procs")"
+    stamp=$(stat -c %y "$build/esp-idf/main/methods.c")
+    idf build || fail "expected a second build with a rule of script.procs to succeed"
+    [ "$(stat -c %y "$build/esp-idf/main/methods.c")" = "$stamp" ] || fail "expected a build with nothing changed not to run the rule"
+    echo 'oo::define kid {method rest {} {puts rest}}' >>"$proj/script.tcl"
+    idf build || fail "expected the build with a new method to pass"
+    [ "$(methods)" = "kid_rest kid_run " ] || fail "expected the new method in C after one build, not: $(methods)"
+else
+    fail "expected a rule of the program that reads script.procs to build"
+fi
+cp "$here/project/script.tcl" "$proj/script.tcl"
 
 # needs and no directory
 declare_pack "$icon ROMFS res)" 'dgx_romfs_create_partition_image(res)'
@@ -476,15 +524,17 @@ ninja -C "$build" -t commands factory-flash 2>>"$log" | grep -qF run_serial_tool
     fail "expected no rule that writes the partition factory"
 ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "expected flash to fail for factory"
 
-# ---- Unix Makefiles and make -j8, from nothing: no rule runs twice at once, and a second build changes nothing ----
+# ---- Unix Makefiles and make -j8, from nothing: no rule runs twice at once, a rule of the program finds the list of the
+# methods made, and a second build changes nothing ----
 restore_project
-cp "$here/project/script.tcl" "$proj/script.tcl"
+declare_methods
 rm -f "$proj/sdkconfig"
 build=$work/build-make
 image=$build/dgx_romfs/res.romfs
 if idf -G "Unix Makefiles" -D SDKCONFIG="$build/sdkconfig" reconfigure; then
     if make -C "$build" -j8 >"$log" 2>&1; then
         [ "$(listed)" = "${fonts}hello.txt $needed" ] || fail "expected the files of the needs in the pack of make, not: $(listed)"
+        [ "$(methods)" = "kid_run " ] || fail "expected the method of the script in C by make, not: $(methods)"
         stamp=$(stat -c %y "$image")
         make -C "$build" -j8 >"$log" 2>&1 || fail "expected a second build by make to succeed"
         [ "$(stat -c %y "$image")" = "$stamp" ] || fail "expected a second build by make to leave the image alone"

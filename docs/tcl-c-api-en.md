@@ -613,6 +613,9 @@ dgx_tcl_need(pages.tcl ROMFS res)              # into the pack of the partition 
 - With `ROMFS <partition>` the module is not embedded: it goes into the
   pack of that partition as `tcl/pages.dgxt`, and `dgx_assets.h` has its
   path, `DGX_ROMFS_pages`; see [A module from a pack](#a-module-from-a-pack).
+- Beside each module, of a pack too, the build writes the list of its
+  procedures and classes, `build/dgx_tcl/lamp.procs`; see
+  [The list of a module](#the-list-of-a-module).
 - `dgx_tcl_need()` works with `DGX_ENABLE_TCL` on, and needs CMake 3.19 or
   later.
 
@@ -960,6 +963,46 @@ it compiles too, and keeps them nowhere. An error there names neither a
 line nor a place, `(procedure "f")`, and its `-errorline` is 0. Such a
 module keeps its text, and the commands the chain quotes from it show
 where the error was.
+
+### The list of a module
+
+A program that enters procedures and methods from C by their numbers can
+have a tool of its own make a table of them at build time. The build
+writes what such a tool reads, `build/dgx_tcl/<name>.procs`, with every
+module of a need, in a debug and in a release build, embedded or in a
+pack. It holds the lines of `dgx_tclc -p`: the procedures, then the
+classes with their methods, variables and fields, the declarations and
+the members of the enums the files give. A release build lists the
+procedures whose names the module leaves out too. For the form of the
+lines see [Light contexts](#light-contexts) and
+[Classes and objects from C](#classes-and-objects-from-c).
+
+A rule that reads the list depends on the file and on the target
+`dgx_tcl_modules_made`, which makes the modules. Here a script of the
+program, `kinds.py`, turns the list of a module into a C file of the
+component:
+
+```cmake
+dgx_tcl_need(level1.tcl ROMFS res)
+
+idf_build_get_property(build_dir BUILD_DIR)
+idf_build_get_property(python PYTHON)
+set(procs "${build_dir}/dgx_tcl/level1.procs")
+set(kinds "${CMAKE_CURRENT_BINARY_DIR}/kinds.c")
+add_custom_command(OUTPUT "${kinds}"
+    COMMAND ${python} "${CMAKE_CURRENT_LIST_DIR}/kinds.py" "${procs}" "${kinds}"
+    DEPENDS "${CMAKE_CURRENT_LIST_DIR}/kinds.py" "${procs}" dgx_tcl_modules_made
+    VERBATIM)
+target_sources(${COMPONENT_LIB} PRIVATE "${kinds}")
+```
+
+A changed script then makes the module, the list and the C file in one
+build. The numbers are those of the module compiled with the list. When
+the module lies in a pack and the table in the firmware, a pack written
+alone, with `idf.py res-flash`, may bring other numbers: give the pack a
+`VERSION` that the program checks at start, see
+[The version and the check](romfs-en.md#the-version-and-the-check), or keep
+the table in the pack beside the module.
 
 ## Running scripts
 

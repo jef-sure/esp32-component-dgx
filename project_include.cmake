@@ -814,6 +814,9 @@ endfunction()
 # With DGX_TCL_RELEASE the modules leave out their tables of lines, an error naming places in the module instead, and
 # the build writes the tables beside each module, build/dgx_tcl/<name>.lines, for dgx_tclc -w to turn such an error
 # back into lines. The modules never keep the text of their scripts (dgx_tclc -g).
+# Beside each module, of a pack too, the build writes the list of its procedures, classes, methods and declarations,
+# build/dgx_tcl/<name>.procs (dgx_tclc -p). A rule of the program that reads it depends on the file and on the target
+# dgx_tcl_modules_made, which makes the modules.
 #
 # From each file of descriptions the build makes <name>_tcl.h and <name>_tcl.c in build/dgx_tcl/<component>/, the
 # header of the functions of its commands and their table, compiled with the component that declares it. With needs,
@@ -1081,14 +1084,14 @@ function(_dgx_tcl_finish)
             set(lines -l "${out}/${name}.lines")
             set(lines_out "${out}/${name}.lines")
         endif()
-        add_custom_command(OUTPUT "${out}/${name}.dgxt" "${out}/${name}.used" ${lines_out}
-            COMMAND "${tclc}" ${cargs} ${margs} ${own} -u "${out}/${name}.used" ${lines} -o "${out}/${name}.dgxt" ${names}
+        add_custom_command(OUTPUT "${out}/${name}.dgxt" "${out}/${name}.used" "${out}/${name}.procs" ${lines_out}
+            COMMAND "${tclc}" ${cargs} ${margs} ${own} -u "${out}/${name}.used" -p "${out}/${name}.procs" ${lines} -o "${out}/${name}.dgxt" ${names}
             WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
             DEPENDS "${tclc}" ${files} ${constants} ${described} ${mdeps}
             COMMENT "DGX: the Tcl module ${name}"
             VERBATIM)
         list(APPEND used -u "${out}/${name}.used")
-        list(APPEND modules "${out}/${name}.dgxt" "${out}/${name}.used")
+        list(APPEND modules "${out}/${name}.dgxt" "${out}/${name}.used" "${out}/${name}.procs")
         get_property(romfs GLOBAL PROPERTY DGX_TCL_NEED_${name}_ROMFS)
         set(packed "")
         if(NOT romfs STREQUAL "")

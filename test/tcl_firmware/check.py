@@ -16,7 +16,8 @@ nothing of what runs a text or a list as they do; neither calls trace, and the f
 traces of variables; neither calls binary, and the firmware keeps nothing of it.
 
 A build with DGX_TCL_RELEASE makes the module without its tables of lines, the flag of that in its header, and writes
-the tables beside it, dgx_tcl/<module>.lines; any other build makes the module with them, and no such file.
+the tables beside it, dgx_tcl/<module>.lines; any other build makes the module with them, and no such file. Every build
+writes the list of the procedures and the classes of the module beside it, dgx_tcl/<module>.procs.
 """
 import json
 import os
@@ -102,6 +103,16 @@ def lines_failures(build, module):
     return failed
 
 
+def procs_failures(build, module):
+    """what is wrong with the list of the procedures and classes beside the module: empty, as neither script has any"""
+    path = os.path.join(build, "dgx_tcl", module + ".procs")
+    if not os.path.exists(path):
+        return [f"dgx_tcl/{module}.procs is missing"]
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    return [f"dgx_tcl/{module}.procs lists what the script does not have: {text!r}"] if text else []
+
+
 def main(argv):
     if len(argv) != 2:
         print(__doc__.strip(), file=sys.stderr)
@@ -161,6 +172,7 @@ def main(argv):
         if others:
             failed.append("the firmware holds more of DGX than the interpreter: " + ", ".join(others[:20]))
     failed += lines_failures(build, "draw" if draw else "blink")
+    failed += procs_failures(build, "draw" if draw else "blink")
     for line in failed:
         print("check.py: " + line)
     if failed:
