@@ -234,6 +234,11 @@ files:
     - "tools/dgx_images.py"
     # the packer of a romfs image, which a build with a pack runs; dgx_images.py takes the form of its lists from it
     - "tools/dgx_romfs.py"
+    # the kit for making packs without ESP-IDF, which a build with KIT puts together, the command of the kit and its
+    # instructions
+    - "tools/dgx_kit.py"
+    - "tools/dgx_pack.py"
+    - "tools/kit/*.md"
     # the snapshots of a device's screens read off its console
     - "tools/dgx_snapshot.py"
     # the compiler of Tcl scripts and what builds it for the computer, which a build with dgx_tcl_need() runs, and the

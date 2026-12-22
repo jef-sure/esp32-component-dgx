@@ -12,10 +12,14 @@ BUILD  := build
 PACKER := $(ROOT)/tools/dgx_romfs.py
 IMAGES := $(addprefix $(BUILD)/, pack.romfs large.romfs noblock.romfs names.romfs big.romfs genromfs.romfs)
 
-all: packer reader partition
+all: packer reader partition kit
 
 packer:
 	python3 test_romfs.py
+
+# the kit for making packs without ESP-IDF, tools/dgx_kit.py, and its command, tools/dgx_pack.py
+kit:
+	python3 test_kit.py
 
 reader: $(BUILD)/test_romfs_read $(IMAGES)
 	./$<
@@ -66,4 +70,4 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all packer reader partition clean
+.PHONY: all packer kit reader partition clean
