@@ -4,7 +4,8 @@
     dgx_romfs.py pack DIR|- IMAGE [options]   DIR (or - for no directory) and the files added, written as IMAGE
     dgx_romfs.py list IMAGE                    the offset of its data, size and path of every file; every directory as path/
     dgx_romfs.py extract IMAGE DIR             the files of IMAGE written under DIR
-    dgx_romfs.py check IMAGE                   both sums of romfs, the block and its CRC32, the order and the alignment
+    dgx_romfs.py check IMAGE                   both sums of romfs, the block and its CRC32, the order, the hard links
+                                               and the alignment; after the image nothing, or a whole block
 
 Options of pack:
 
@@ -53,7 +54,7 @@ HARD, DIR, FILE = 0, 1, 2
 MAX_VOLUME = 31
 MAX_VERSION = 63
 MAX_PATH = 255
-MAX_NAME = 128  # the longest name of a file Linux takes
+MAX_NAME = 127  # the most of a name Linux lists
 ALIGN_MIN, ALIGN_MAX = 16, 4096
 DEFAULT_VOLUME = "romfs"
 PAD = 1024
@@ -77,8 +78,16 @@ def _check_align(align):
         raise RomfsError("align %s: a power of two from %d to %d" % (align, ALIGN_MIN, ALIGN_MAX))
 
 
+def _utf8(what, text):
+    """the bytes of text; an argument or a file name that is not UTF-8 is refused"""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise RomfsError("%s %r is not UTF-8" % (what, text))
+
+
 def _check_text(what, text, most):
-    raw = text.encode("utf-8")
+    raw = _utf8(what, text)
     if len(raw) > most:
         raise RomfsError("%s of %d bytes: at most %d" % (what, len(raw), most))
     if b"\0" in raw:
@@ -89,18 +98,16 @@ def _check_text(what, text, most):
 def _split(path):
     if not isinstance(path, str) or not path:
         raise RomfsError("an empty path")
-    if len(path.encode("utf-8")) > MAX_PATH:
-        raise RomfsError("path %s... is %d bytes: at most %d" % (path[:20], len(path.encode("utf-8")), MAX_PATH))
+    length = len(_utf8("path", path))
+    if length > MAX_PATH:
+        raise RomfsError("path %s... is %d bytes: at most %d" % (path[:20], length, MAX_PATH))
     parts = path.split("/")
     for part in parts:
         if part in ("", ".", ".."):
             raise RomfsError("path %r: no empty parts, no . or .., no / at the ends" % path)
         if "\0" in part:
             raise RomfsError("path %r has a zero byte" % path)
-        try:
-            raw = part.encode("utf-8")
-        except UnicodeEncodeError:
-            raise RomfsError("path %r is not UTF-8" % path)
+        raw = part.encode("utf-8")
         if len(raw) > MAX_NAME:
             raise RomfsError("name %s... of %s is %d bytes: at most %d" % (part[:20], path[:40], len(raw), MAX_NAME))
     return parts
@@ -109,6 +116,7 @@ def _split(path):
 class _Node:
     def __init__(self, data=None):
         self.data = data  # bytes of a file, None for a directory
+        self.named = False  # given by itself, not only as a part of a longer path
         self.kids = {}
 
 
@@ -122,9 +130,13 @@ def _tree(entries):
             kid = node.kids.get(part)
             if kid is None:
                 kid = node.kids[part] = _Node(None if not last or data is None else bytes(data))
-            elif last or kid.data is not None:
-                what = "twice" if last else "as a file and a directory"
+            elif not last and kid.data is None:
+                pass  # a directory on the way
+            elif not (last and data is None and kid.data is None and not kid.named):
+                same = last and (data is None) == (kid.data is None)
+                what = "twice" if same else "as a file and a directory"
                 raise RomfsError("%s is in the pack %s" % ("/".join(parts[:i + 1]), what))
+            kid.named = kid.named or last
             node = kid
     return root
 
@@ -224,9 +236,10 @@ def _name_at(data, off, size):
 
 
 def _read_block(image, size, img):
-    """the block after the image, if the image has one: its CRC32 checked, its fields read into img"""
+    """the block after the image, if the image has one: its CRC32 checked, its fields read into img, its length
+    returned; 0 if there is none"""
     if image[size:size + 8] != BLOCK_MAGIC:
-        return
+        return 0
     if len(image) < size + 16:
         raise RomfsError("the block after the image is cut short")
     length = struct.unpack_from(">I", image, size + 8)[0]
@@ -260,11 +273,13 @@ def _read_block(image, size, img):
             except RomfsError:
                 raise RomfsError("alignment %d in the block is not a power of two from %d to %d"
                                  % (img.align, ALIGN_MIN, ALIGN_MAX))
+    return length
 
 
 def read(image, strict=False):
-    """an Image of the bytes. The sums of romfs and the CRC32 of the block, if there is one, are checked; strict adds
-    the order of the names, . and .. first, and the alignment the block tells"""
+    """an Image of the bytes. The sums of romfs and the CRC32 of the block, if there is one, are checked, and bytes
+    that are not a block are passed over; strict refuses them, and adds the order of the names, . and .. first and
+    naming the right directories, and the alignment the block tells"""
     image = bytes(image)
     if len(image) < 32 or image[:8] != MAGIC:
         raise RomfsError("not a romfs image: no %s at the start" % MAGIC.decode())
@@ -285,7 +300,10 @@ def read(image, strict=False):
     root = 16 + _up(len(name) + 1, 16)
     if root + 16 > size:
         raise RomfsError("no entries after the volume name")
-    _read_block(image, size, img)
+    length = _read_block(image, size, img)
+    if strict and size + length != len(image):
+        raise RomfsError("%s after the %s that are not a block: the block is damaged or cut short"
+                         % (_plural(len(image) - size - length), "image and its block" if length else "image"))
     seen = set()
 
     def head_at(off):
@@ -304,7 +322,8 @@ def read(image, strict=False):
             raise RomfsError("name of the header at %d is not UTF-8" % off)
         return nxt, spec, length, text, hlen
 
-    def walk(off, prefix):
+    def walk(off, prefix, own, parent):
+        """the entries of the directory whose header is at own, from the one at off"""
         count, last = 0, None
         while True:
             if off in seen:
@@ -325,8 +344,18 @@ def read(image, strict=False):
                 if last is not None and key <= last:
                     img.order_errors.append(here)
                 last = key
-            if count < 2 and strict and name != (".", "..")[count]:
-                raise RomfsError("directory %r does not start with . and .." % prefix)
+            if name not in (".", "..") and len(here.encode("utf-8")) > MAX_PATH:
+                raise RomfsError("path %s... is longer than %d bytes" % (here[:20], MAX_PATH))
+            if strict:
+                if count < 2:
+                    if name != (".", "..")[count]:
+                        raise RomfsError("directory %r does not start with . and .." % prefix)
+                    target = own if name == "." else parent
+                    # the "." of the root is the header of the root itself
+                    if not (off == root and name == ".") and (kind != HARD or spec != target):
+                        raise RomfsError("%r at %d points to %d, not to the directory at %d" % (here, off, spec, target))
+                elif kind == HARD:
+                    raise RomfsError("%r at %d is a second hard link of its name" % (here, off))
             count += 1
             if kind == DIR and off == root and name == "." and spec == off:
                 img.root_dot = True  # the root's own header: its entries are the ones after it
@@ -335,7 +364,7 @@ def read(image, strict=False):
                 img.entries.append((here, DIR, off, 0))
                 if spec <= off or spec % 16:
                     raise RomfsError("directory %r at %d points to %d" % (here, off, spec))
-                walk(spec, here + "/")
+                walk(spec, here + "/", off, own)
             elif kind == FILE:
                 data_off = off + hlen
                 if data_off + length > size:
@@ -348,12 +377,14 @@ def read(image, strict=False):
                 raise RomfsError("%r at %d is of type %d: only files and directories" % (here, off, kind))
             nxt &= ~15
             if not nxt:
+                if strict and count < 2:
+                    raise RomfsError("directory %r does not have both . and .." % prefix)
                 return
             if nxt <= off:
                 raise RomfsError("header at %d points back to %d" % (off, nxt))
             off = nxt
 
-    walk(root, "")
+    walk(root, "", root, root)
     if strict:
         if not img.root_dot:
             raise RomfsError("the first header is not a directory: Linux cannot mount the image")

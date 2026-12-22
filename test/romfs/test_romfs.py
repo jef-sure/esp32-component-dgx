@@ -243,6 +243,106 @@ class Checking(Base):
             self.assertEqual(code, 1, cut)
             self.assertIn("dgx_romfs: ", err)
 
+    def check(self, data):
+        path = self.path("c.romfs")
+        with open(path, "wb") as f:
+            f.write(data)
+        return run("check", path)
+
+    def test_every_damaged_byte_of_block(self):
+        data = self.pack("--version", "1.0")
+        size = be(data, 8)
+        for at in range(size, len(data)):
+            code, err = self.corrupt(data, at)
+            self.assertEqual(code, 1, at - size)
+            self.assertIn("dgx_romfs: ", err)
+
+    def test_every_cut_of_block(self):
+        data = self.pack("--version", "1.0")
+        size = be(data, 8)
+        for length in range(size + 1, len(data)):
+            code, err = self.check(data[:length])
+            self.assertEqual(code, 1, length - size)
+            self.assertIn("dgx_romfs: ", err)
+
+    def test_magic_and_data_damaged(self):
+        data = bytearray(self.pack())
+        data[be(data, 8)] ^= 1
+        data[dgx_romfs.read(bytes(data)).files["a.txt"][0]] ^= 1
+        self.assertEqual(self.check(data)[0], 1)
+
+    def test_bytes_after_image(self):
+        data = self.pack()
+        self.assertEqual(self.check(data[:be(data, 8)])[0], 0)  # no block, as genromfs makes an image
+        self.assertEqual(self.check(data + b"\0")[0], 1)
+        self.assertEqual(self.check(data[:be(data, 8)] + b"\xff" * 100)[0], 1)
+        dgx_romfs.read(data[:be(data, 8)] + b"\xff" * 100)
+
+    def headers(self, data):
+        """{path: offset of the header} of every header, "." and ".." included"""
+        found = {}
+
+        def walk(off, prefix):
+            while off:
+                name = data[off + 16:data.index(b"\0", off + 16)].decode()
+                found[prefix + name] = off
+                if be(data, off) & 7 == 1 and name != ".":
+                    walk(be(data, off + 4), prefix + name + "/")
+                off = be(data, off) & ~15
+
+        walk(16 + ((data.index(b"\0", 16) - 16 + 1 + 15) // 16) * 16, "")
+        return found
+
+    def patched(self, data, off, word, value):
+        """data with a word of the header at off set, its sum and the block's place kept right; no block"""
+        bad = bytearray(data[:be(data, 8)])
+        struct.pack_into(">I", bad, off + 4 * word, value)
+        head = 16 + ((bad.index(b"\0", off + 16) - (off + 16) + 1 + 15) // 16) * 16
+        bad[off + 12:off + 16] = bytes(4)
+        struct.pack_into(">I", bad, off + 12, -word_sum(bytes(bad[off:off + head])) & 0xFFFFFFFF)
+        return bytes(bad)
+
+    def test_wrong_links(self):
+        data = self.pack()
+        h = self.headers(data)
+        for path, spec in (("d/.", h["."]), ("d/..", h["d"]), ("d/e/.", h["d"]), ("d/e/..", h["."]),
+                           ("..", h["d"])):
+            bad = self.patched(data, h[path], 1, spec)
+            code, err = self.check(bad)
+            self.assertEqual(code, 1, path)
+            self.assertIn("points", err, path)
+            dgx_romfs.read(bad)  # reading does not depend on the links
+        self.assertEqual(be(data, h["d/e/.."] + 4), h["d"])
+        self.assertEqual(be(data, h["d/.."] + 4), h["."])
+
+    def test_directory_with_only_dot(self):
+        data = self.pack()
+        h = self.headers(data)
+        bad = self.patched(data, h["d/e/."], 0, 0)  # the last entry, a hard link
+        code, err = self.check(bad)
+        self.assertEqual(code, 1)
+        self.assertIn(". and ..", err)
+
+    def test_deep_nesting(self):
+        most, limit = dgx_romfs.MAX_PATH, sys.getrecursionlimit()
+        try:
+            dgx_romfs.MAX_PATH = 100000
+            sys.setrecursionlimit(20000)
+            data = dgx_romfs.pack([("/".join(["a"] * 3000), b"")], "v", None, 16)
+        finally:
+            dgx_romfs.MAX_PATH = most
+            sys.setrecursionlimit(limit)
+        with self.assertRaisesRegex(dgx_romfs.RomfsError, "255"):
+            dgx_romfs.read(data)
+        code, err = self.check(data)
+        self.assertEqual(code, 1)
+        self.assertIn("255", err)
+
+    def test_longest_path_reads(self):
+        path = "/".join(["a"] * 128)  # 255 bytes, the deepest a pack can be
+        data = dgx_romfs.pack([(path, b"x")], "v", None, 16)
+        self.assertEqual(dgx_romfs.read(data, strict=True).files[path][1], b"x")
+
     def test_check_align_of_block(self):
         # a block that promises more alignment than the data has is refused
         data = self.pack("--align", 16)
@@ -308,11 +408,14 @@ class Limits(Base):
 
     def test_name_limit_of_linux(self):
         os.makedirs(self.path("n"))
-        with open(self.path("n", "x" * 129), "wb") as f:
+        with open(self.path("n", "x" * 127), "wb") as f:
+            f.write(b"x")
+        self.assertEqual(run("pack", self.path("n"), self.path("n.romfs"))[0], 0)
+        with open(self.path("n", "y" * 128), "wb") as f:
             f.write(b"x")
         code, err = run("pack", self.path("n"), self.path("n.romfs"))
         self.assertEqual(code, 1)
-        self.assertIn("128", err)
+        self.assertIn("127", err)
 
     def test_max(self):
         data = self.pack()
@@ -386,15 +489,42 @@ class Add(Base):
         with self.assertRaises(dgx_romfs.RomfsError):
             dgx_romfs.pack([("a", b""), ("a/b", b"")], "v", None, 16)
 
+    def test_arguments_not_utf8(self):
+        file = self.path("x")
+        with open(file, "wb") as f:
+            f.write(b"1")
+        for extra in (("--add", "\udcff=" + file), ("--version", "\udcff"), ("--volume", "\udcff")):
+            code, err = run("pack", "-", self.path("u.romfs"), *extra)
+            self.assertEqual(code, 1, extra[0])
+            self.assertRegex(err, r"^dgx_romfs: .*UTF-8", extra[0])
+
+    def test_directory_named_after_its_files(self):
+        a = dgx_romfs.pack([("a/b", b""), ("a", None)], "v", None, 16)
+        self.assertEqual(a, dgx_romfs.pack([("a", None), ("a/b", b"")], "v", None, 16))
+        with self.assertRaisesRegex(dgx_romfs.RomfsError, "twice"):
+            dgx_romfs.pack([("a", None), ("a", None)], "v", None, 16)
+        with self.assertRaisesRegex(dgx_romfs.RomfsError, "file and a directory"):
+            dgx_romfs.pack([("a/b", b""), ("a", b"")], "v", None, 16)
+
     def test_usage(self):
         self.assertEqual(run()[0], 2)
         self.assertEqual(run("pack")[0], 2)
         self.assertEqual(run("pack", "-", "x", "--bogus")[0], 2)
 
 
+def can_mount():
+    """root, and romfs in the kernel or as a module that can be loaded"""
+    if os.geteuid() != 0 or not shutil.which("mount"):
+        return False
+    with open("/proc/filesystems") as f:
+        if "romfs" in f.read().split():
+            return True
+    return bool(shutil.which("modprobe")) and subprocess.run(["modprobe", "-n", "romfs"],
+                                                             capture_output=True).returncode == 0
+
+
 class Mount(unittest.TestCase):
-    @unittest.skipUnless(os.geteuid() == 0 and shutil.which("mount") and "romfs" in open("/proc/filesystems").read(),
-                         "needs root and romfs in the kernel")
+    @unittest.skipUnless(can_mount(), "needs root and romfs in the kernel")
     def test_linux_mount(self):
         tmp = tempfile.mkdtemp(prefix="romfs-mount-")
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -407,7 +537,11 @@ class Mount(unittest.TestCase):
         img, mnt = os.path.join(tmp, "i.romfs"), os.path.join(tmp, "mnt")
         os.makedirs(mnt)
         self.assertEqual(run("pack", src, img, "--align", 64)[0], 0)
-        subprocess.run(["mount", "-t", "romfs", "-o", "loop,ro", img, mnt], check=True)
+        done = subprocess.run(["mount", "-t", "romfs", "-o", "loop,ro", img, mnt], capture_output=True, text=True,
+                              env=dict(os.environ, LC_ALL="C"))
+        if done.returncode and "unknown filesystem type" in done.stderr:
+            self.skipTest("no romfs in the kernel")
+        self.assertEqual(done.returncode, 0, done.stderr)
         try:
             self.assertEqual(tree(mnt), tree(src))
         finally:
