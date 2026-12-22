@@ -455,8 +455,8 @@ dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
 
 Most of what the interpreter allocates are pieces of up to 64 bytes. It
 cuts them from pages of 192 and 256 bytes on a chip, taken through the
-same functions. The option `DGX_TCL_PAGES`, "Cut the small pieces of
-memory of Tcl scripts from pages" under `DGX_ENABLE_TCL` in the DGX menu,
+same functions. The option `DGX_TCL_PAGES`, "Faster memory for Tcl
+scripts, for about 1 KB more RAM" under `DGX_ENABLE_TCL` in the DGX menu,
 is on by default; turned off, the interpreter takes each piece on its own.
 On the computer `-DDGXT_PAGES=0` in the build flags turns them off. With
 pages, `used` counts a page whole while it holds a piece.
@@ -791,8 +791,8 @@ Each module keeps a table of the lines of its scripts, by which an error
 names the lines it passed through: 4 bytes for each line that has code,
 and 20 bytes for each procedure and each body of code. A firmware built
 for release leaves these tables out of the modules of its needs: the
-option `DGX_TCL_RELEASE`, "Leave the lines of the scripts out of the Tcl
-modules (release)" under `DGX_ENABLE_TCL` in the DGX menu. It is off by
+option `DGX_TCL_RELEASE`, "Leave line numbers out of Tcl modules
+(release build)" under `DGX_ENABLE_TCL` in the DGX menu. It is off by
 default, and the build is then a debug build. The code of a module is the
 same either way, and the build writes the tables beside each module, in
 `build/dgx_tcl/<name>.lines`, for use on the computer.
@@ -4011,10 +4011,10 @@ calls.
 
 ## The compiler on the chip
 
-The option `DGX_TCL_COMPILER`, "Compile Tcl scripts on the chip too" under
-`DGX_ENABLE_TCL` in the DGX menu, puts the compiler in the firmware: the
-same code as `dgx_tclc`. The firmware then compiles text that arrives
-while it runs:
+The option `DGX_TCL_COMPILER`, "Compile Tcl on the chip: console, scripts
+loaded at run time" under `DGX_ENABLE_TCL` in the DGX menu, puts the
+compiler in the firmware: the same code as `dgx_tclc`. The firmware then
+compiles text that arrives while it runs:
 
 - a script the program holds as text, read from a file or the network,
   with `dgx_tcl_compile()`;
@@ -4247,7 +4247,7 @@ compiler on the chip runs, and the errors it gives instead, are in
   more for each level of nesting of the text, a script in braces or in
   brackets inside another; how much depends on the command whose script it
   is and on the optimization. The option `DGX_TCL_COMPILER_DEPTH`,
-  "Nesting of a text the compiler on the chip takes", 8 by default, 4 to
+  "Deepest nesting of Tcl compiled on the chip", 8 by default, 4 to
   32, is the deepest nesting a text may have. Past it the text is the
   error `nesting too deep`, never a stack overflow. The figures are in
   [Stack](#stack) below.

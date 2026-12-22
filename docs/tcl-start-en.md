@@ -171,10 +171,10 @@ line at its prompt: an unknown command is an error when the line runs, and
 session.
 
 The firmware can do this because it has the compiler on the chip:
-`CONFIG_DGX_TCL_COMPILER=y`, "Compile Tcl scripts on the chip too" under
-`DGX_ENABLE_TCL` in the DGX menu, puts into the firmware the same code as
-`dgx_tclc`. The firmware then also compiles text that arrives while it
-runs:
+`CONFIG_DGX_TCL_COMPILER=y`, "Compile Tcl on the chip: console, scripts
+loaded at run time" under `DGX_ENABLE_TCL` in the DGX menu, puts into the
+firmware the same code as `dgx_tclc`. The firmware then also compiles text
+that arrives while it runs:
 
 - a script the program holds as a string, read from a file or the
   network: `dgx_tcl_compile()` compiles and loads it, `dgx_tcl_start()`

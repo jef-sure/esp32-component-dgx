@@ -170,9 +170,10 @@ console:1: invalid command name "nosuch"
 Сеанс подлиннее — в [README примера](../examples/tcl_console/README.md).
 
 Так прошивка умеет потому, что в ней есть компилятор:
-`CONFIG_DGX_TCL_COMPILER=y` — пункт «Compile Tcl scripts on the chip too»
-под `DGX_ENABLE_TCL` в меню DGX — кладёт в прошивку тот же код, что в
-`dgx_tclc`. Тогда прошивка компилирует и текст, пришедший по ходу работы:
+`CONFIG_DGX_TCL_COMPILER=y` — пункт «Compile Tcl on the chip: console,
+scripts loaded at run time» под `DGX_ENABLE_TCL` в меню DGX — кладёт в
+прошивку тот же код, что в `dgx_tclc`. Тогда прошивка компилирует и текст,
+пришедший по ходу работы:
 
 - скрипт, который есть у программы в виде строки, прочитанный из файла или
   из сети: `dgx_tcl_compile()` компилирует и загружает его,

@@ -393,115 +393,58 @@ config DGX_ENABLE_TCL
     bool "Enable the Tcl interpreter"
     default n
     help
-        The interpreter of scripts in a subset of Tcl 8.6, include/dgx_tcl.h.
-        A script is compiled on the computer into a module of bytecode,
-        which the firmware embeds and the interpreter runs where it lies in
-        flash; RAM holds only what the scripts make while they run, within a
-        limit the program gives. The interpreter has no task of its own and
-        calls nothing else of DGX. See docs/tcl-en.md.
+        Runs scripts in a subset of Tcl 8.6. The build compiles them to
+        bytecode, which runs from flash.
 
-        The build compiles the scripts with dgx_tclc, which it builds first
-        with the C compiler of the computer, cc or the one CC names, and gcc
-        on Windows. Every firmware with this option needs that compiler,
-        even one that compiles no script with it, as the commands gpio and
-        dgx of DGX are made from their description files by dgx_tclc. A
-        plain installation of ESP-IDF on Windows has none: MinGW-w64, as
-        MSYS2 installs it, gives gcc, which must be on PATH.
+        Adds about 120 KB of flash on an ESP32 or ESP32-S3 and 136 KB on an
+        ESP32-P4, up to 210 and 240 KB when the scripts use every command.
 
-        Built with ESP-IDF 6.1 and optimized for size (-Os), it adds about
-        118 KB to the flash of a firmware for an ESP32 or an ESP32-S3 whose
-        scripts, compiled with it, call a few commands, and 136 KB for an
-        ESP32-P4: the firmware keeps only the commands its scripts call.
-        With every command, about 210 and 238 KB, and about 250 and 271 KB
-        optimized for speed (-O2). Of RAM it takes up to 8 bytes for itself,
-        and 70 to 90 bytes of IRAM. See "Size" in docs/tcl-c-api-en.md.
+        The build needs a C compiler on the computer: cc, or gcc from
+        MinGW-w64 on Windows. See docs/tcl-en.md.
 
 config DGX_TCL_RELEASE
-    bool "Leave the lines of the scripts out of the Tcl modules (release)"
+    bool "Leave line numbers out of Tcl modules (release build)"
     depends on DGX_ENABLE_TCL
     default n
     help
-        Off, the debug build: each module dgx_tcl_need() compiles keeps a
-        table of the lines of its scripts, and an error names the lines it
-        passed through, (procedure "mean" line 4). On, the release build:
-        the modules leave those tables out and name the place in the module
-        instead, (procedure "mean" at 0x1c4), and the build writes the
-        tables beside each module, build/dgx_tcl/<name>.lines, by which
-        dgx_tclc -w turns such an error back into lines on the computer.
-        The code of the modules is the same either way.
-
-        The tables take 4 bytes for each line of a script that has code,
-        and 20 bytes for each procedure and each body of code: 7 to 12 % of
-        the modules of the examples, up to 30 % of a module of many short
-        scripts and procedures. The module of examples/tcl_hello, built in
-        its project as main/hello.tcl, takes 2152 bytes with them and 1900
-        without; the path of each file lies in the module too, so the size
-        depends on its length. The option adds no code. The
-        compiler on the chip, DGX_TCL_COMPILER, leaves them out of what it
-        compiles too: an error there names no line, and the commands it
-        quotes from the text it keeps show the place. See "Debug and
-        release" in docs/tcl-c-api-en.md.
+        Makes the compiled scripts about 10% smaller. An error in a script
+        then shows an address instead of a line number; dgx_tclc -w finds
+        the line by it on the computer. See "Debug and release" in
+        docs/tcl-c-api-en.md.
 
 config DGX_TCL_COMPILER
-    bool "Compile Tcl scripts on the chip too"
+    bool "Compile Tcl on the chip: console, scripts loaded at run time"
     depends on DGX_ENABLE_TCL
     default n
     help
-        The compiler of scripts in the firmware, as on the computer: text
-        that comes while the program runs is compiled there. With it come
-        dgx_tcl_compile(), for a script read from a file or a network, the
-        console of dgx_tcl_freertos.h, which runs the commands typed on the
-        serial port, and eval or uplevel of any text, expr $e, if $cond and
-        the other commands that take a script or an expression from a
-        substitution, compiled when they run, as Tcl does it. Without it
-        eval and uplevel run only a list, as one command. The firmware keeps
-        every command of the core, as a text that comes later may call any
-        of them.
+        Turn it on to type commands on the serial port, to run scripts read
+        from a file or the network, or to eval text made by a script.
+        Scripts built into the firmware do not need it.
 
-        Built with ESP-IDF 6.1 and optimized for size (-Os), it adds about
-        107 KB to the flash of an ESP32 or an ESP32-S3 whose interpreter
-        keeps every built-in command, and 127 KB on an ESP32-P4; optimized
-        for speed (-O2), 138 KB, 139 KB and 161 KB. Compiling takes memory
-        of the interpreter for a while, 3.5 to 8 KB for a command or a short
-        procedure, and the stack of the task: see DGX_TCL_COMPILER_DEPTH.
-        See "The compiler on the chip" in docs/tcl-c-api-en.md.
+        Adds about 107 KB of flash on an ESP32 or ESP32-S3 and 127 KB on an
+        ESP32-P4, and up to 100 KB more because every built-in command stays
+        in the firmware. While it compiles a command or a short procedure it
+        takes 3.5 to 8 KB of RAM. See "The compiler on the chip" in
+        docs/tcl-c-api-en.md.
 
 config DGX_TCL_COMPILER_DEPTH
-    int "Nesting of a text the compiler on the chip takes"
+    int "Deepest nesting of Tcl compiled on the chip"
     depends on DGX_TCL_COMPILER
     range 4 32
     default 8
     help
-        Each level of nesting of a text, a script in braces or brackets
-        inside another, takes the compiler more of the stack of the task
-        that runs the scripts; a text nested deeper than this is the error
-        "nesting too deep", which the script can catch, never a stack that
-        runs out. On an ESP32-S3 with ESP-IDF 6.1 a level takes about 400
-        bytes for if, 650 for try and 1.5 KB for the script word of a
-        command in C with -Os, and 620, 820 and 1.8 KB with -O2. The whole
-        task took up to 9.3 KB with -Os and 11 KB with -O2 for eval of if or
-        try nested 8 levels, and 16.1 KB and 18.8 KB for the script words of
-        commands in C nested 8 levels. See "Stack" in docs/tcl-c-api-en.md.
+        How many scripts may lie one inside another, such as an if in an if.
+        Deeper text gives the error "nesting too deep" instead of a stack
+        overflow. Each level takes 0.4 to 1.8 KB of the stack of the task
+        that runs the scripts. See "Stack" in docs/tcl-c-api-en.md.
 
 config DGX_TCL_PAGES
-    bool "Cut the small pieces of memory of Tcl scripts from pages"
+    bool "Faster memory for Tcl scripts, for about 1 KB more RAM"
     depends on DGX_ENABLE_TCL
     default y
     help
-        Small pieces, up to 64 bytes, are most of what the interpreter
-        takes. With this on, it cuts them from pages of 192 and 256 bytes,
-        taken through the functions of memory the program gives and counted
-        against the same limit; off, it takes each piece from those
-        functions on its own.
-
-        Measured on an ESP32 (CYD), an ESP32-S3 and an ESP32-P4: a piece is
-        taken and freed in about 0.5 microseconds instead of 6 on the common
-        heap, and scripts that take and free much run 1.4 to 1.5 times
-        faster. The price is memory: a small script that peaks at 1.4 KB and
-        holds 0.65 KB at rest without pages holds about 1.1 KB more with
-        them, and the common heap is cut up slightly more. Turn it off when
-        the program is short of that kilobyte, as an ESP32 without PSRAM
-        may be. It adds 1.3 KB of flash with -Os, 2 KB with -O2. See
+        Makes scripts that take and free much memory 1.4 to 1.5 times
+        faster. Turn it off when the program is short of RAM. See
         "Memory" in docs/tcl-c-api-en.md.
 
 endmenu

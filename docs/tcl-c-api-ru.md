@@ -455,8 +455,8 @@ dgx_tcl_memory_t memory = DGX_TCL_MEMORY_BLOCK(block, 0);
 
 Куски до 64 байт — почти всё, что берёт интерпретатор. Он нарезает их из
 страниц по 192 и 256 байт на плате, которые берёт через те же функции.
-Опция `DGX_TCL_PAGES` — пункт «Cut the small pieces of memory of Tcl
-scripts from pages» под `DGX_ENABLE_TCL` в меню DGX — по умолчанию
+Опция `DGX_TCL_PAGES` — пункт «Faster memory for Tcl scripts, for
+about 1 KB more RAM» под `DGX_ENABLE_TCL` в меню DGX — по умолчанию
 включена; если её выключить, каждый кусок берётся отдельно. На компьютере
 страницы выключает `-DDGXT_PAGES=0` во флагах сборки. Со страницами `used`
 считает страницу целиком, пока в ней есть хоть один кусок.
@@ -793,8 +793,8 @@ module refused: it was compiled against the procedure "blink" of 2 parameters, 1
 называет строки, через которые прошла: 4 байта на каждую строку с кодом и
 20 байт на каждую процедуру и каждое тело. Прошивка, собранная для
 выпуска, не кладёт эти таблицы в модули своих запросов: это опция
-`DGX_TCL_RELEASE`, пункт «Leave the lines of the scripts out of the Tcl
-modules (release)» под `DGX_ENABLE_TCL` в меню DGX. По умолчанию она
+`DGX_TCL_RELEASE`, пункт «Leave line numbers out of Tcl modules
+(release build)» под `DGX_ENABLE_TCL` в меню DGX. По умолчанию она
 выключена, и сборка тогда отладочная. Код модуля в обоих случаях один и
 тот же, а таблицы сборка пишет рядом с каждым модулем, в
 `build/dgx_tcl/<имя>.lines`, для работы на компьютере.
@@ -4005,10 +4005,10 @@ for (;;) dgx_tcl_step_wait(&tcl, 1000, -1);
 
 ## Компилятор на плате
 
-Опция `DGX_TCL_COMPILER` — пункт «Compile Tcl scripts on the chip too»
-под `DGX_ENABLE_TCL` в меню DGX — кладёт компилятор в прошивку: это тот же
-код, что в `dgx_tclc`. Тогда прошивка компилирует и текст, пришедший во
-время работы:
+Опция `DGX_TCL_COMPILER` — пункт «Compile Tcl on the chip: console, scripts
+loaded at run time» под `DGX_ENABLE_TCL` в меню DGX — кладёт компилятор в
+прошивку: это тот же код, что в `dgx_tclc`. Тогда прошивка компилирует и
+текст, пришедший во время работы:
 
 - скрипт, который есть у программы текстом, прочитанный из файла или из
   сети, — через `dgx_tcl_compile()`;
@@ -4244,7 +4244,7 @@ for (;;) {
   и тем больше, чем глубже вложен текст — скрипт в фигурных или квадратных
   скобках внутри другого; сколько на уровень, зависит от команды, чей это
   скрипт, и от оптимизации. Опция `DGX_TCL_COMPILER_DEPTH` — пункт
-  «Nesting of a text the compiler on the chip takes», по умолчанию 8, от 4
+  «Deepest nesting of Tcl compiled on the chip», по умолчанию 8, от 4
   до 32 — задаёт наибольшую вложенность текста. Глубже — ошибка
   `nesting too deep`, но не переполнение стека. Числа — ниже, в разделе
   [Стек](#стек).
