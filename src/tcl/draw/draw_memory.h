@@ -2,12 +2,14 @@
  * draw_memory.h
  *
  *  The drawing memory the program gives the commands dgx by dgx_tcl_draw_memory(): the pixels of the screens of
- *  dgx vscreen and the records and values of the charts of dgx chart, counted against one limit.
+ *  dgx vscreen, the tables of colors of dgx lut, the records and values of the charts of dgx chart and the pictures and
+ *  fonts of romfs, counted against one limit.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "dgx_tcl.h"
@@ -21,6 +23,14 @@ bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint1
 
 /** The drawing memory given now, NULL for none. */
 dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void);
+
+/**
+ * @p size zeroed bytes of a drawing memory, counted against its limit and given back by dgx_tcl_draw_free(), for a
+ * command with errors of its own: no error is set. NULL when they would pass the limit, *@p past true then, or when
+ * the allocator refuses them; *@p held tells what the memory held before. The counters are changed under a lock, the
+ * allocator is called outside it.
+ */
+void *dgx_tcl_draw_take(dgx_tcl_memory_t *memory, size_t size, bool *past, size_t *held);
 
 /**
  * Bytes of the drawing memory, zeroed, for what a command makes: NULL with the error of Tcl set when there is no
@@ -37,5 +47,28 @@ void *dgx_tcl_draw_alloc(dgx_tcl_call_t *call, size_t size, const char *what, co
  */
 void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *memory, size_t size, const char *what);
 
-/** Give back bytes of dgx_tcl_draw_alloc() or dgx_tcl_draw_alloc_in(). */
+/** Give back bytes of dgx_tcl_draw_take(), dgx_tcl_draw_alloc() or dgx_tcl_draw_alloc_in(). */
 void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size);
+
+/*
+ * Records of what a command makes in the drawing memory and gives the scripts as a reference of a type the program
+ * lends objects of too, a picture or a font: the release of the type finds the record by its object, and leaves alone
+ * an object no record has, one of the program.
+ */
+
+/**
+ * An object of @p size zeroed bytes, aligned as malloc() aligns, with a record holding it once. The record takes
+ * @p bytes, a copy of @p length bytes of dgx_tcl_draw_alloc() the object reads, or NULL, which go with it; @p memory
+ * is the one they came from, which the record comes from too, and is not read without them. They are given back at
+ * once when no record can be made, NULL with the error of Tcl set.
+ */
+void *dgx_tcl_draw_record(dgx_tcl_call_t *call, size_t size, void *bytes, size_t length, dgx_tcl_memory_t *memory, const char *what);
+
+/**
+ * One holder more for the object of a record: a chart that draws with a font keeps it. false for another object, or
+ * NULL, which is left alone and needs no release.
+ */
+bool dgx_tcl_draw_record_hold(const void *object);
+
+/** One holder less: the last gives the record and its bytes back. Another object is left alone. */
+void dgx_tcl_draw_record_release(const void *object);

@@ -19,8 +19,8 @@ command dgx values {chart value} {series int} {values list}
 command dgx plot   {screen value} {chart value}
 command dgx push   {screen value} {chart value} {values args}
 command dgx redraw {screen value} {chart value} {from int} {n int}
-# an axis: its labels in a font the program lends, &font unless -font names another, {} for none; -labels gives the
-# labels of a bottom axis, by the place counted with the values, round the list
+# an axis: its labels in a font, &font unless -font names another, one the program lends or romfs font makes, {} for
+# none; -labels gives the labels of a bottom axis, by the place counted with the values, round the list
 command dgx axis     {screen value} {chart value} {side {enum left right bottom}} {-font value &font} {-color int 0xffffff} \
                      {-line} {-paper int -1} {-tick int 4} {-gap int 2} {-decimals int 0} {-unit any {}} {-every int 0} \
                      {-labels list {}}

@@ -481,7 +481,7 @@ dgx_tcl_status_t dgx_tcl_draw_text(dgx_tcl_call_t *call, dgx_screen_t *screen, i
                                    dgx_tcl_draw_align_t align)
 {
     dgx_font_context_t ctx = {.scr = screen, .font = font, .scale = (int)scale, .field = (int)field};
-    if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends"));
+    if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends or romfs font makes"));
     if (color_of(call, screen, color, &ctx.color) != DGX_TCL_OK || scale_ok(call, scale) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (field < 0 || field > SIDE_MAX) return dgx_tcl_errorf(call, "bad field %d: must be from 0 to 32767", (int)field);
     if (bg != -1 && paper != -1)
@@ -506,7 +506,7 @@ dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text,
 {
     const dgx_font_context_t ctx = {.font = font, .scale = (int)scale};
     int                      top = 0, height = 0;
-    if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends"));
+    if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends or romfs font makes"));
     if (scale_ok(call, scale) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const int advance = dgx_font_bounds(&ctx, text.text, &top, &height);
     if (dgx_tcl_append_int(call, advance) != DGX_TCL_OK || dgx_tcl_append_int(call, top) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -699,6 +699,11 @@ dgx_tcl_status_t dgx_tcl_draw_snapshot(dgx_tcl_call_t *call, dgx_screen_t *scree
     return dgx_tcl_error(call, DGX_TCL_LIT("the snapshot could not be written"));
 }
 
+void dgx_tcl_draw_font_release(const dgx_font_t *font)
+{
+    dgx_tcl_draw_record_release(font);
+}
+
 void dgx_tcl_draw_screen_release(dgx_screen_t *screen)
 {
     dgx_tcl_memory_t *memory = (dgx_tcl_memory_t *)screen->user_data;
@@ -710,6 +715,5 @@ void dgx_tcl_draw_screen_release(dgx_screen_t *screen)
     uint8_t     *pixels = ((dgx_vscreen_t *)screen)->v_array;
     const size_t size   = dgx_color_points_to_bytes(screen->color_bits, (uint32_t)screen->width * (uint32_t)screen->height);
     dgx_screen_destroy(&screen);
-    memory->free(memory->arg, pixels, size);
-    memory->used -= size;
+    dgx_tcl_draw_free(memory, pixels, size);
 }

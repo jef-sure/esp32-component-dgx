@@ -84,7 +84,7 @@ Table 1. Which headers a program includes and which only a driver of a new displ
 
 | For | Headers |
 | --- | --- |
-| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
+| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_romfs.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
 | a driver | `dgx_screen_with_bus.h`, `dgx_screen_functions.h`, `dgx_spi_area_protocol.h`, `drivers/dgx_lcd_init.h`, `bus/dgx_bus_protocols.h`, `dgx_arch.h`; what they declare is not kept stable between versions as the calls of a program are |
 
 ## Host tests
@@ -126,7 +126,7 @@ game: main.c $(DGX_HOST_SRCS)
 ```
 
 `DGX_HOST_SRCS` is the sum of the groups `DGX_HOST_SRCS_SCREEN`, `_DRAW`,
-`_VSCREEN`, `_TEXT`, `_MORPH`, `_FB` and `_FONTS`; `DGX_HOST_DIR` is the
+`_VSCREEN`, `_TEXT`, `_MORPH`, `_FB`, `_ROMFS` and `_FONTS`; `DGX_HOST_DIR` is the
 directory of the file. A window of the program's own shows a virtual screen
 through `dgx_vscreen_to_argb8888()`; the window of DGX is in
 [An effect on the computer](../README.md#an-effect-on-the-computer).
@@ -151,6 +151,19 @@ test pictures of PngSuite, `test/images/pngsuite/`, by Willem van Schaik,
 free to use and distribute (`PngSuite.LICENSE`), against PIL where it is
 installed. It needs Python 3 and a C compiler.
 
+A [pack of files](romfs-en.md) is tested by `make -C test/romfs`: the layout,
+the sums and the block of the images `tools/dgx_romfs.py` makes are checked,
+and what it refuses; then `dgx_romfs.h`, built for the host under the
+sanitizers, reads such images from memory, from a file and from a source that
+reads in pieces, damaged and cut ones among them, and from a partition of a
+chip, a model of its flash with encryption and without. It needs Python 3 and
+a C compiler. Where `genromfs` is installed, an image of its making is read too.
+`test/romfs/check_cmake.sh`, run in a shell where ESP-IDF is active, builds
+the project beside it many times and checks what
+`dgx_romfs_create_partition_image()` and the word `ROMFS` make, and that
+every mistake stops the configure step or the build with its message. It
+flashes nothing.
+
 The documents are checked against the code by `make -C test/docs`: every
 function the headers of a program declare, those of Table 1, is named in
 [the API reference](api-en.md), or for a panel or a bus in
@@ -174,8 +187,9 @@ idf.py -C test/chips set-target esp32s3 build
 ```
 
 CI, `.github/workflows/check.yml`, runs the tests on the computer on every
-push, and builds `test/chips` for every chip under ESP-IDF 5.2, 5.5 and 6.1
-on main, on a pull request and by hand.
+push. On main, on a pull request and by hand it also builds `test/chips` for
+every chip under ESP-IDF 5.2, 5.5 and 6.1, and runs
+`test/romfs/check_cmake.sh` under 5.2 and 6.1.
 
 What a host cannot tell, the look of a figure on a panel, the scroll of the
 panel itself and the times on the chip, is seen on a board:
@@ -200,31 +214,35 @@ src/                     implementations, by topic
                          tables of colors, the 1-bit page screen, two screens as one
   text/                  bitmap and dot fonts, handwritten text and its morphs
   morph/                 the dot morphing framework and its renderers
+  romfs/                 the reader of a pack of files: from memory, a partition of the flash, a file
   bus/                   ESP32 bus backends and the frame buffer of a DSI display
   drivers/               panel drivers
   fonts/                 generated font sources (glob-built), each with the notice of the font it was made from;
                          licenses/ holds the texts of their licenses
 font2c/                  offline TTF/BDF -> C font generator, and dgx_fonts.py, which makes a program's fonts from its needs
 font-editor/             the editor of the glyphs of a font2c font, in the browser; its fixes are patches for font2c
-project_include.cmake    dgx_font_need(), dgx_image_need() and the other functions for a program's CMakeLists
+project_include.cmake    dgx_font_need(), dgx_image_need(), dgx_romfs_create_partition_image() and the other
+                         functions for a program's CMakeLists
 examples/                one project per example, see "Examples"
 host/                    dgx_host.mk and ESP-IDF stubs: the platform-independent part built on a PC;
                          window/ holds the window that stands for the display of a board
 test/host/               host tests
 test/fonts/              the test of the fonts made at build time
 test/images/             the test of the pictures made of PNG files, and the PNG pictures of PngSuite
+test/romfs/              the test of the packer and the reader of a pack of files, and check_cmake.sh, which checks its builds
 test/docs/               the test of the documents against the headers, and of their links
 test/chips/              DGX with every option, built for every chip
 .github/workflows/       CI: check.yml runs the tests and the builds of test/chips
 tools/                   dgx_images.py, which makes pictures of PNG and GIF files into .dgxi files and
-                         embeds them; dgx_snapshot.py, which reads snapshots off a device; readme_version.py, which puts the version of idf_component.yml into
+                         embeds them; dgx_romfs.py, which makes a directory into a pack of files;
+                         dgx_snapshot.py, which reads snapshots off a device; readme_version.py, which puts the version of idf_component.yml into
                          the install lines of the README, not in the component
 docs/                    morphing articles, handwritten text guides, fonts made at build time (English and Russian),
                          the converter and the tables of handwritten fonts (Russian),
                          a guide to a display on the DSI bus and notes on how its bus is made,
                          the soft pen, the NV3041A panel, the first piece of a transfer, 18-bit
-                         color, benchmarks, a cookbook of everyday recipes and pictures from PNG
-                         files (English and Russian)
+                         color, benchmarks, a cookbook of everyday recipes, pictures from PNG
+                         files and a pack of files in a partition (English and Russian)
 Kconfig                  feature toggles
 CMakeLists.txt           ESP-IDF component build
 ```

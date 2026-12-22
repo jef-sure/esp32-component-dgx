@@ -70,6 +70,7 @@ static esp_err_t load(const file_t *f, int shift, size_t extra, loaded_t *l)
     if (err == ESP_OK) {
         l->memory = malloc(l->need ? l->need : 1);
         err       = dgx_font_file_load(l->copy + shift, f->length + extra, l->memory, l->need, &l->font);
+        if (err == ESP_OK) CHECK((const void *)l->font == l->memory);
     }
     return err;
 }

@@ -19,8 +19,9 @@ moved to a microcontroller, and four things work differently:
   that called it: meanwhile the task draws, reads its queues and runs other
   scripts.
 - The program decides what the scripts can reach: the built-in commands,
-  the command sets of DGX, `gpio` for the pins and `dgx` for drawing, and
-  the commands written in C that the program adds.
+  the command sets of DGX, `gpio` for the pins, `dgx` for drawing and
+  `romfs` for the files of a pack, and the commands written in C that the
+  program adds.
 - Numbers have 32 bits, as the chip counts. An integer runs from
   -2147483648 to 2147483647, and a result that does not fit is the error
   `integer overflow`. A floating-point number is a `float` of C, about 7

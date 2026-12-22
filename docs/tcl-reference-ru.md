@@ -40,6 +40,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - [Классы и объекты](#классы-и-объекты)
 - [Команды gpio](#команды-gpio)
 - [Команды dgx](#команды-dgx)
+- [Команды romfs](#команды-romfs)
 - [Чего нет](#чего-нет)
 - [Отличия от Tcl 8.6](#отличия-от-tcl-86)
 - [Ошибки при сборке](#ошибки-при-сборке)
@@ -59,7 +60,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **m** [`method`](#method), [`my`](#my)
 - **n** [`new`](#new), [`next`](#next)
 - **p** [`proc`](#proc), [`puts`](#puts)
-- **r** [`rename`](#rename), [`return`](#return)
+- **r** [`rename`](#rename), [`return`](#return), [`romfs exists`](#romfs-exists), [`romfs font`](#romfs-font), [`romfs list`](#romfs-list), [`romfs picture`](#romfs-picture), [`romfs read`](#romfs-read), [`romfs size`](#romfs-size)
 - **s** [`scan`](#scan), [`self`](#self), [`set`](#set), [`split`](#split), [`string`](#string), [`struct`](#struct), [`superclass`](#superclass), [`switch`](#switch)
 - **t** [`tailcall`](#tailcall), [`throw`](#throw), [`trace`](#trace), [`try`](#try)
 - **u** [`unexport`](#unexport), [`unset`](#unset), [`uplevel`](#uplevel), [`uptime`](#uptime), [`upvar`](#upvar)
@@ -5260,7 +5261,8 @@ $c subscribe sensors/#
 чипе: в сборке на компьютере его нет, и `dgx_tclsh` команды `gpio` не
 знает. Прошивка получает набор, если её скрипты вызывают хоть одну его
 команду, а иначе от него в ней ничего нет; как программа его добавляет,
-рассказано в [C API: Наборы gpio и dgx](tcl-c-api-ru.md#наборы-gpio-и-dgx).
+рассказано в
+[C API: Наборы gpio, dgx и romfs](tcl-c-api-ru.md#наборы-gpio-dgx-и-romfs).
 
 Команды проверяются по их описаниям при компиляции скрипта, поэтому
 опечатка в подкоманде, неверное число слов, неизвестный перепад или опция,
@@ -5400,7 +5402,7 @@ gpio on 0 falling pressed
 эти команды: скрипт, рисующий линии, не тянет за собой ни шрифтов, ни
 декодера JPEG, ни кривых. Как программа добавляет набор и даёт ему свои
 экраны и шрифты, рассказано в
-[C API: Наборы gpio и dgx](tcl-c-api-ru.md#наборы-gpio-и-dgx).
+[C API: Наборы gpio, dgx и romfs](tcl-c-api-ru.md#наборы-gpio-dgx-и-romfs).
 
 Что принимают команды:
 
@@ -5413,13 +5415,15 @@ gpio on 0 falling pressed
 - **Шрифт** — тоже ссылка: один из шрифтов, которые программа запросила
   в своём CMakeLists через `dgx_font_need()` и дала под именем вроде
   `&title`. Таблицы всех шрифтов DGX по именам нет, и шрифта, которого
-  программа не дала, в прошивке нет. `dgx text` берёт шрифт с именем
-  `&font`, если `-font` не называет другой.
+  программа не дала, в прошивке нет. Скрипт может взять шрифт и из пакета
+  файлов, командой [romfs font](#romfs-font). `dgx text` берёт шрифт с
+  именем `&font`, если `-font` не называет другой.
 - **Картинка** — тоже ссылка: файл картинок, который программа делает из
   файлов PNG, SVG или GIF через `dgx_image_need()`, открывает через
-  `dgx_image_file_open()` и даёт под именем вроде `&icon`. В файле одна
-  картинка, набор картинок, например значки погоды, или кадры анимации с
-  их задержками.
+  `dgx_image_file_open()` и даёт под именем вроде `&icon`, или файл, который
+  скрипт сам взял из пакета командой [romfs picture](#romfs-picture). В
+  файле одна картинка, набор картинок, например значки погоды, или кадры
+  анимации с их задержками.
 - **График** — тоже ссылка: либо созданный скриптом через `dgx chart`, с
   записью и значениями в памяти рисования, которую программа даёт через
   `dgx_tcl_draw_memory()`, либо собственный `dgx_chart_t` программы,
@@ -6392,6 +6396,152 @@ place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring,
 scale, scroll, sector, series, size, snapshot, text, textsize,
 texture, triangle, unclip, values,or wedge`.
 
+## Команды romfs
+
+Набор `romfs` читает файлы пакета. Пакет — это каталог, который сборка
+упаковала в один файл и записала в свой раздел flash, см.
+[Пакет файлов в отдельном разделе flash](romfs-ru.md). Из него скрипт берёт
+картинки и шрифты для команд `dgx`, тексты и байты. Прошивка получает набор,
+если её скрипты вызывают хоть одну его команду, а иначе от него в ней ничего
+нет; как программа добавляет набор и даёт скриптам пакет, рассказано в
+[C API: Набор romfs](tcl-c-api-ru.md#набор-romfs).
+
+- **Пакет** — ссылка, см. [Значения](#значения), которую программа даёт под
+  именем вроде `&res`. Команды его только читают.
+- **Путь** — имена через `/`, от корня пакета: `texts/help.txt`. Строчные и
+  заглавные буквы различаются. То, что сделала сборка, лежит в каталогах
+  `pictures/`, `fonts/` и `tcl/` под именами запросов:
+  `dgx_image_need(sun ... ROMFS res)` — это `pictures/sun.dgxi`.
+
+```tcl
+set title [romfs font &res fonts/title.dgxf]
+set sun   [romfs picture &res pictures/sun.dgxi]
+dgx fill &screen 0x0a1430
+dgx image &screen 10 10 $sun
+dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
+```
+
+Две ошибки общие для всех шести команд:
+
+```
+bad path "texts/../hello.txt"
+can't read "texts/help.txt": ESP_ERR_INVALID_CRC
+```
+
+`bad path` — это путь с `.`, `..` или пустым именем, путь длиннее 255 байт
+или с нулевым байтом. `can't read` — пакет испорчен, его байты не удалось
+прочитать или программа его не открыла; причина названа в конце, для
+неоткрытого это `the pack is not open`. Остальные ошибки зависят от команды:
+
+```
+"texts/helo.txt" is not in the pack
+"texts" is a directory
+"settings.txt" is not a directory
+```
+
+- Если по этому пути ничего нет, первую из них дают все команды, кроме
+  `romfs exists`: та возвращает 0.
+- `romfs picture`, `romfs font`, `romfs read` и `romfs size` нужен файл; если
+  там каталог, они дают вторую ошибку.
+- `romfs list` нужен каталог; если там файл, она даёт третью ошибку.
+
+В `-errorcode` каждой из них — имя и номер ошибки в ESP-IDF:
+`ESP_ERR ESP_ERR_NOT_FOUND 261`, если по пути ничего нет.
+
+Такой скрипт целиком, для CYD, — в примере
+[romfs_demo](../examples/romfs_demo).
+
+### romfs picture
+
+```
+romfs picture pack path
+```
+
+Возвращает файл картинок `.dgxi` по этому пути — ссылку для `dgx image`,
+`dgx size`, `dgx count`, `dgx delay` и `dgx frame`. Картинка уходит вместе с
+последним значением, которое её держит, поэтому ту, что рисуют много раз,
+хранят в переменной.
+
+Пиксели картинки остаются во flash, а из памяти рисования берётся только
+небольшая запись. Без этой памяти команда даёт ошибку
+`no memory for the picture "pictures/sun.dgxi": the program gives it by dgx_tcl_draw_memory()`.
+Если пакет не отображён в адресное пространство, например это файл на карте SD,
+в память рисования читается весь файл картинок. Файл другого рода — ошибка
+`"texts/hello.txt" is not a file of pictures DGX reads`.
+
+### romfs font
+
+```
+romfs font pack path
+```
+
+Возвращает шрифт `.dgxf` по этому пути — ссылку для `-font` команд
+`dgx text`, `dgx textsize` и `dgx axis`. Память он берёт там же, где
+[romfs picture](#romfs-picture), и уходит так же; шрифт, которым график рисует
+ось, остаётся, пока он нужен графику. Файл другого рода — ошибка
+`"texts/hello.txt" is not a font file DGX reads`.
+
+В шрифте есть только буквы, о которых просил его запрос. Скрипту, который
+показывает тексты из пакета, нужен шрифт с их буквами: эти файлы называют в
+запросе после `TEXTS`.
+
+### romfs read
+
+```
+romfs read pack path ?-bytes?
+```
+
+Возвращает весь файл строкой, как он есть, вместе с переводом строки в конце,
+если он там стоит. Текст должен быть в UTF-8. С `-bytes` возвращает байты
+любого файла, см. [Байтовые строки](#байтовые-строки).
+
+```tcl
+foreach line [split [string trimright [romfs read &res settings.txt]] \n] {
+    lassign [split $line =] name value
+    dict set settings $name $value
+}
+```
+
+Значение занимает место в памяти интерпретатора. Если в файле не текст, а
+`-bytes` не сказано, это ошибка
+`"pictures/sun.dgxi" is not UTF-8 text: -bytes gives its bytes`.
+
+### romfs list
+
+```
+romfs list pack ?path?
+```
+
+Возвращает список имён в каталоге пакета, без пути — в корне. Имя каталога
+кончается на `/`. Имена пакета, сделанного сборкой, идут по порядку своих
+байтов: сначала заглавные буквы, потом строчные.
+
+```tcl
+puts [romfs list &res]          ;# fonts/ pictures/ settings.txt tcl/ texts/
+foreach name [romfs list &res texts] {
+    puts "$name: [romfs size &res texts/$name] bytes"
+}
+```
+
+Путь файла — ошибка `"settings.txt" is not a directory`.
+
+### romfs exists
+
+```
+romfs exists pack path
+```
+
+Возвращает 1, если в пакете по этому пути есть файл или каталог, иначе 0.
+Негодный путь и здесь ошибка.
+
+### romfs size
+
+```
+romfs size pack path
+```
+
+Возвращает размер файла в байтах. Каталог — ошибка `"texts" is a directory`.
+
 ## Чего нет
 
 Каких частей Tcl 8.6 в DGX нет и почему. Скрипт, который ими пользуется,
@@ -6402,7 +6552,7 @@ texture, triangle, unclip, values,or wedge`.
 | пространств имён, `namespace`, `variable` | правила поиска имён в них — частая ловушка: имя находится не в том пространстве, которое имел в виду автор. Команды библиотек вместо этого различаются первым словом: `gpio set`, `adc read` |
 | из TclOO: `oo::objdefine`, `mixin`, `filter`, `forward`, второго базового класса, класса, который создают или меняют по ходу работы скриптов, `self` со словами `call`, `caller`, `filter`, `namespace` и `target` | классы модуля известны при сборке: так сборка проверяет каждый вызов метода, а в прошивке остаётся только то, что их выполняет; см. [Классы и объекты](#классы-и-объекты) |
 | `regexp`, `regsub`, `lsearch -regexp`, `switch -regexp` | машина регулярных выражений велика; обычную работу делают `string match`, `string map`, `split` и `scan` |
-| файлов, сокетов и каналов: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | хранение и сеть — дело программы, она даёт их своими командами; в [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) сокеты TCP и UDP и клиенты HTTP, MQTT и WebSocket — классы, а не каналы; процессов, которые мог бы запустить `exec`, и их номеров у микроконтроллера нет. `puts` пишет в функцию вывода, которую даёт программа, см. [puts](#puts) |
+| файлов, сокетов и каналов: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | хранение и сеть — дело программы, она даёт их своими командами; файлы пакета во flash читает [`romfs read`](#romfs-read); в [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) сокеты TCP и UDP и клиенты HTTP, MQTT и WebSocket — классы, а не каналы; процессов, которые мог бы запустить `exec`, и их номеров у микроконтроллера нет. `puts` пишет в функцию вывода, которую даёт программа, см. [puts](#puts) |
 | `trace` команд и их выполнения, чтения, локальных переменных и полей; `trace variable`, `trace vdelete`, `trace vinfo` | в этой версии нет; трассировки записи и `unset` глобальных переменных есть, см. [Переменные](#переменные), а программа на C, которая следит за глобальной переменной через `dgx_tcl_watch()`, узнаёт о каждой записи сразу |
 | массивов с любыми ключами, `array` | их работу делает словарь, а он, в отличие от массива, — значение, которое можно передать и вернуть; массив с постоянным набором элементов заменяет структура. `set b(x) 2` — ошибка `can't set "b(x)": no such variable`, а Tcl создаёт массив |
 | `subst`, `apply` | в этой версии нет |

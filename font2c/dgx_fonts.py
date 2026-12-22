@@ -7,13 +7,15 @@ either a face and a size to render with font2c, or an existing font. Needs are d
 dgx_font_need() from DGX's project_include.cmake; at the end of the configure step they arrive here in one file:
 
     dgx_fonts.py build NEEDS OUTDIR [--scale N] [--pixels W H] [--mm W H] [--rules FILE] [--component DIR]
-                       [--depfile FILE]
+                       [--depfile FILE] [--stamp FILE]
         NEEDS is the file CMake wrote, or one written by hand in the same format (below): a program that is also
         built on the host, as a game engine is, keeps its needs in such a file, declares
         dgx_font_needs_file(fonts.needs) in its CMakeLists, and the host build runs this command with the board
         given as options. OUTDIR receives dgx_fonts.c and dgx_fonts.h, rewritten only when they change, font2c
         built from its source, and font2c's working files. --depfile writes every file the fonts were made of, the
-        faces fontconfig and the rules found among them, as a depfile of Make for the build
+        faces fontconfig and the rules found among them, as a depfile of Make for the build. --stamp touches FILE when the
+        build is done, whether or not anything changed, and makes it the target of the depfile: for a rule of a build
+        that compares the times of its output and its inputs
     dgx_fonts.py pick RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
     dgx_fonts.py list RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
         the face the rules pick for SIZE pixels, or every face they allow, in order of preference
@@ -66,6 +68,8 @@ is an error):
                                          same output file; a line may name any font file font2c reads
     patch /abs/fixes.patch.json          the fixes of the font editor for the font of this need (font2c -p); without
                                          it a patch with a part for the font is looked for (below)
+    romfs res                            the font goes into the pack of the partition res, not into the firmware
+                                         (below; CMake: ROMFS res)
 
 A font gets only the characters that were asked for: those of its texts and its `letters`. The needs are passed to
 font2c as one list (-jo), one line per need, with -n dgx_font_<need> and a file of its characters: font2c renders
@@ -74,6 +78,15 @@ dgx_font_<need>(). An existing font must contain the characters of its need, or 
 required of it, every DGX font handles spaces. A need declared twice, by two components say, is one need when both
 resolve to the same font, with the characters of both; two different fonts under one name stop the build, and the
 message names both places.
+
+A need with romfs <partition> is for a program that reads the font from a pack of files in a partition of the flash
+(dgx_romfs.h). Its font is written as a file of bytes, pack/<name>.dgxf in OUTDIR, whether or not files asks for such
+files, and dgx_fonts-files.txt has the line "dgx_font_<name> pack/<name>.dgxf <partition>", from which tools/dgx_romfs.py
+puts it into the pack as fonts/<name>.dgxf. dgx_fonts.c has nothing of it and dgx_fonts.h no dgx_font_<name>, so that
+a program naming it does not compile; the macros DGX_FONT_<NAME>_MADE, _PX and _MM stay, for the program to lay out
+its pages by, and DGX_FONT_NEEDS names only the needs of the firmware. Needs share a font only within one place, the
+firmware or one partition; a need declared twice must name the same place both times. Every kind of need may go to a
+pack but a font of the program that font2c made before DGX 0.12, which is a function and not a constant.
 
 A font rendered from a face takes the fixes made to it in the font editor of DGX, a patch, when there is one: the
 one its need names with patch, or else the first .patch.json found with a part for the font, which names it by the
@@ -122,6 +135,9 @@ import subprocess
 import sys
 import unicodedata
 from collections import namedtuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))  # for dgx_romfs, under python -I too
+from dgx_romfs import list_line  # noqa: E402
 
 Font = namedtuple("Font", "file index family style mono psname charset order")
 Rule = namedtuple("Rule", "allow pattern sizes where")
@@ -713,37 +729,39 @@ def drop_files(outdir, keep):
             os.remove(os.path.join(outdir, name))
 
 
-def write_files(dgx, outdir, work, wants, made_names, cache):
-    """Every font of the program as a file of bytes beside dgx_fonts.c: those font2c made, from work/bin; the fonts of
-    DGX, every one, as a program may include any; the fonts of C of the program. The last two are compiled on the host
-    with a program that writes their files by font2c/dgxf_font.h. Then dgx_fonts-files.txt: every name a font is taken
-    by, and its file. A file that is as it was is not written again."""
-    index, made = {}, os.path.join(work, "bin")
-    for name, of in made_names.items():
-        index[name] = of + ".dgxf"
-    # the fonts of C: the program's, then those of DGX it does not shadow
-    as_is = {}
-    for w in wants:
-        if isinstance(w, AsIs) and w.how == "file":
-            as_is.setdefault(w.function, (w.path, f"name: {w.function}\nsource: {os.path.basename(w.path)}\n"))
-    origins = dgx_origins(dgx, cache)
-    for f in sorted(os.listdir(os.path.join(dgx, "src", "fonts"))):
-        if not f.endswith(".c"):
-            continue
-        path = os.path.join(dgx, "src", "fonts", f)
-        function = accessor(open(path, encoding="utf-8", errors="replace").read(), path)
-        o = origins.get(function)
-        about = f"name: {function}\nmade-by: DGX\nsource: src/fonts/{f}\n" + (f"family: {o.family}\nlicense: {o.license}\n" if o else "")
-        as_is.setdefault(function, (path, about))
-    for w in wants:
-        if isinstance(w, AsIs):
-            index[f"dgx_font_{w.need.name}"] = w.function + ".dgxf"
-    for function in as_is:
-        index[function] = function + ".dgxf"
+def write_bytes_if_changed(path, data):
+    """As write_if_changed(), for bytes; whether it wrote."""
+    try:
+        with open(path, "rb") as f:
+            if f.read() == data:
+                return False
+    except OSError:
+        pass
+    aside = path + ".tmp"
+    with open(aside, "wb") as f:
+        f.write(data)
+    os.replace(aside, path)
+    return True
+
+
+def about_of_file(w):
+    """The text a file of bytes of a font of C has about it."""
+    return f"name: {w.function}\nsource: {os.path.basename(w.path)}\n"
+
+
+def about_of_dgx(dgx, function, file, cache):
+    """The text a file of bytes of a font of DGX has about it, of src/fonts/<file>."""
+    o = dgx_origins(dgx, cache).get(function)
+    return f"name: {function}\nmade-by: DGX\nsource: src/fonts/{file}\n" + (f"family: {o.family}\nlicense: {o.license}\n" if o else "")
+
+
+def compile_files(dgx, work, made, fonts):
+    """Fonts of C, {function: (path, the text about it)}, as files of bytes <function>.dgxf in made: compiled on the
+    host with a program that writes their files by font2c/dgxf_font.h."""
     main = ['#include "dgxf_font.h"']
-    main += [f"extern const dgx_font_t {f};" for f in as_is]
+    main += [f"extern const dgx_font_t {f};" for f in fonts]
     main += ["int main(void)", "{", "    static const struct { const dgx_font_t *font; const char *out, *about; } all[] = {"]
-    main += [f"        {{&{f}, {c_string(os.path.join(made, f + '.dgxf'))}, {c_string(about)}}}," for f, (_, about) in as_is.items()]
+    main += [f"        {{&{f}, {c_string(os.path.join(made, f + '.dgxf'))}, {c_string(about)}}}," for f, (_, about) in fonts.items()]
     main += ["    };",
              "    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {",
              "        char  why[160];",
@@ -762,7 +780,7 @@ def write_files(dgx, outdir, work, wants, made_names, cache):
     compiler, env = host_compiler()
     stubs = os.path.join(dgx, "host", "stubs")
     command = [compiler, "-std=gnu11", "-O0", "-w", "-I" + os.path.join(dgx, "include"), "-I" + stubs, "-include", os.path.join(stubs, "esp_log.h"),
-               "-I" + os.path.join(dgx, "font2c"), source] + [path for path, _ in as_is.values()] + ["-o", program]
+               "-I" + os.path.join(dgx, "font2c"), source] + [path for path, _ in fonts.values()] + ["-o", program]
     try:
         run = subprocess.run(command, capture_output=True, text=True, env=env)
     except OSError:
@@ -772,23 +790,88 @@ def write_files(dgx, outdir, work, wants, made_names, cache):
     run = subprocess.run([program], capture_output=True, text=True)
     if run.returncode:
         raise FontsError("the fonts of C were not written as files: " + (run.stderr.strip() or run.stdout.strip()))
+
+
+def write_files(dgx, outdir, work, wants, made_names, cache):
+    """Every font of the firmware as a file of bytes beside dgx_fonts.c: those font2c made, from work/bin; the fonts of
+    DGX, every one, as a program may include any; the fonts of C of the program. Returns ({name a font is taken by:
+    file}, whether a file was written); a file that is as it was is not written again."""
+    index, made = {}, os.path.join(work, "bin")
+    for name, of in made_names.items():
+        index[name] = of + ".dgxf"
+    # the fonts of C: the program's, then those of DGX it does not shadow
+    as_is = {}
+    for w in wants:
+        if isinstance(w, AsIs) and w.how == "file":
+            as_is.setdefault(w.function, (w.path, about_of_file(w)))
+    for f in sorted(os.listdir(os.path.join(dgx, "src", "fonts"))):
+        if not f.endswith(".c"):
+            continue
+        path = os.path.join(dgx, "src", "fonts", f)
+        function = accessor(open(path, encoding="utf-8", errors="replace").read(), path)
+        as_is.setdefault(function, (path, about_of_dgx(dgx, function, f, cache)))
+    for w in wants:
+        if isinstance(w, AsIs):
+            index[f"dgx_font_{w.need.name}"] = w.function + ".dgxf"
+    for function in as_is:
+        index[function] = function + ".dgxf"
+    compile_files(dgx, work, made, as_is)
     written = False
     for name in sorted(os.listdir(made)):
         with open(os.path.join(made, name), "rb") as f:
-            data = f.read()
-        target = os.path.join(outdir, name)
-        if not os.path.exists(target) or open(target, "rb").read() != data:
-            with open(target, "wb") as f:
-                f.write(data)
-            written = True
-    # the index is what the rule that embeds the files waits for: written again when a file is, though it says the same,
-    # as a font of C taken as it is, or one of DGX, changes its file and not dgx_fonts.c
-    index_path = os.path.join(outdir, FILES_INDEX)
-    index_text = "".join(f"{name} {file}\n" for name, file in sorted(index.items()))
-    if written and os.path.exists(index_path):
-        os.remove(index_path)
-    write_if_changed(index_path, index_text)
-    drop_files(outdir, set(index.values()) | {FILES_INDEX})
+            written = write_bytes_if_changed(os.path.join(outdir, name), f.read()) or written
+    return index, written
+
+
+def write_pack(dgx, outdir, work, packed, made_files, cache):
+    """The fonts that go into packs, [(want, partition)], as pack/<need>.dgxf: those font2c made from made_files,
+    {need: file}, the fonts of C compiled on the host. The files of needs that are no longer of a pack are removed.
+    Returns whether a file was written."""
+    pack = os.path.join(outdir, "pack")
+    keep, written, compiled = set(), False, {}
+    for w, partition in packed:
+        name = w.need.name
+        source = made_files.get(name)
+        if isinstance(w, AsIs):
+            told = f"{w.need.place}: the need {name} goes into the pack of the partition {partition}, and {w.path} cannot be written as a file"
+            if not is_constant(open(w.path, encoding="utf-8", errors="replace").read(), w.function):
+                raise FontsError(f"{told}: {w.function} is a function, as font2c wrote fonts before DGX 0.12; rewrite it with: "
+                                 f"dgx_fonts.py upgrade {w.path}")
+            if (w.path, w.how) not in compiled:
+                part = os.path.join(work, f"asis{len(compiled)}")
+                os.makedirs(part)
+                about = about_of_dgx(dgx, w.function, os.path.basename(w.path), cache) if w.how == "dgx" else about_of_file(w)
+                try:
+                    compile_files(dgx, part, part, {w.function: (w.path, about)})
+                except FontsError as e:
+                    raise FontsError(f"{told}: {e}")
+                compiled[w.path, w.how] = os.path.join(part, w.function + ".dgxf")
+            source = compiled[w.path, w.how]
+        os.makedirs(pack, exist_ok=True)
+        with open(source, "rb") as f:
+            written = write_bytes_if_changed(os.path.join(pack, name + ".dgxf"), f.read()) or written
+        keep.add(name + ".dgxf")
+    if os.path.isdir(pack):
+        for f in os.listdir(pack):
+            if f.endswith(".dgxf") and f not in keep:
+                os.remove(os.path.join(pack, f))
+        if not os.listdir(pack):
+            os.rmdir(pack)
+    return written
+
+
+def write_index(outdir, index, packed, written):
+    """dgx_fonts-files.txt: every name an embedded font is taken by and its file, and every font of a pack with its
+    partition. The index is what the rule that embeds the files waits for: written again when a file is, though it says
+    the same, as a font of C taken as it is, or one of DGX, changes its file and not dgx_fonts.c."""
+    lines = {name: list_line(name, file) for name, file in index.items()}
+    for w, partition in packed:
+        name = f"dgx_font_{w.need.name}"
+        lines[name] = list_line(name, f"pack/{w.need.name}.dgxf", partition)
+    path = os.path.join(outdir, FILES_INDEX)
+    if written and os.path.exists(path):
+        os.remove(path)
+    write_if_changed(path, "".join(line for _, line in sorted(lines.items())))
 
 
 def font2c_binary(dgx, outdir):
@@ -1012,7 +1095,7 @@ def need_fields(need):
     """The keywords of a declaration other than its characters: {key: (value, where)}."""
     fields = {}
     for key, value, where in need.words:
-        if key in ("text", "letters", "except"):
+        if key in ("text", "letters", "except", "romfs"):
             continue
         if key not in ("size", "mono", "family", "postscript", "dgx", "file", "source", "patch", "bits"):
             raise FontsError(f"{where}: unknown keyword '{key}' for the need {need.name}")
@@ -1020,6 +1103,37 @@ def need_fields(need):
             raise FontsError(f"{where}: {key} given twice for the need {need.name}")
         fields[key] = (value, where)
     return fields
+
+
+def need_partition(need):
+    """The partition into whose pack a declaration sends its font, or None for the firmware."""
+    given = [(value, where) for key, value, where in need.words if key == "romfs"]
+    if not given:
+        return None
+    value, where = given[-1]
+    if len(given) > 1:
+        raise FontsError(f"{where}: romfs given twice for the need {need.name}")
+    if not value:
+        raise FontsError(f"{where}: {need.name}: romfs without a label")
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", value):
+        raise FontsError(f"{where}: {need.name}: romfs '{value}': a label of letters, digits and _ . + - only")
+    return value
+
+
+def place_words(partition):
+    return f"in the pack of the partition {partition}" if partition else "in the firmware"
+
+
+def partitions_of(needs):
+    """{name: partition or None} of the needs; a name declared twice names one place."""
+    first = {}
+    for n in needs:
+        partition = need_partition(n)
+        other, where = first.setdefault(n.name, (partition, n.place))
+        if other != partition:
+            raise FontsError(f"the need {n.name} is declared twice with different places: {place_words(other)} in {where}, "
+                             f"{place_words(partition)} in {n.place}")
+    return {name: partition for name, (partition, _) in first.items()}
 
 
 def need_letters(need):
@@ -1554,8 +1668,9 @@ def shortened(text, most=300):
     return text[:text.rfind(" ", 0, most)] + " ... (shortened; the whole text is in the font file)"
 
 
-def fonts_used(resolved, listed, dgx, cache):
-    """The text of fonts-used.txt: every font of the needs and the lists, once, with what it is and who uses it."""
+def fonts_used(resolved, listed, dgx, cache, partitions):
+    """The text of fonts-used.txt: every font of the needs and the lists, once, with what it is and who uses it, a need
+    of a pack with its partition."""
     fonts = {}
 
     def entry(key, title, lines):
@@ -1569,23 +1684,25 @@ def fonts_used(resolved, listed, dgx, cache):
             ["the file says nothing of its copyright or license"]
 
     for w in resolved:
+        partition = partitions[w.need.name]
+        where = f", in the pack of the partition {partition}" if partition else ""
         if isinstance(w, Made):
             f = w.face
             uses = entry(("face", f.file), f"{f.family} {f.style}", [f"file: {f.file}, PostScript name {f.psname}"] + of_file(f.file))
-            uses.append(f"{w.need.name} at {w.px} px{depth_words(w)}, {w.by}")
+            uses.append(f"{w.need.name} at {w.px} px{depth_words(w)}, {w.by}{where}")
         elif isinstance(w, Hand):
             entry(("hand", w.source), f"the handwritten font {hw_names(w.source)[0]}", [f"file: {w.source}"]).append(
-                f"{w.need.name}, named by its file in {w.need.place}")
+                f"{w.need.name}, named by its file in {w.need.place}{where}")
         elif w.how == "dgx":
             origin = dgx_origins(dgx, cache).get(w.function)
             about = [f"made from: {origin.source}", f"license: {origin.license}"] if origin else \
                 ["what it was made from is not recorded in src/fonts/README.md of DGX"]
             entry(("dgx", w.function), f"{w.function}, a font of DGX", [f"file: {w.path}"] + about).append(
-                f"{w.need.name}, used as is, in {w.need.place}")
+                f"{w.need.name}, used as is, in {w.need.place}{where}")
         else:
             entry(("file", w.path), f"{w.function}, a font of the program", [f"file: {w.path}",
                   "a font as C: what it was made from and under what license is for the program to know"]).append(
-                f"{w.need.name}, used as is, in {w.need.place}")
+                f"{w.need.name}, used as is, in {w.need.place}{where}")
     for where, file, px in listed:
         if px is None:
             entry(("hand", file), f"the handwritten font {hw_names(file)[0]}", [f"file: {file}"]).append(f"a list, {where}")
@@ -1602,11 +1719,74 @@ def fonts_used(resolved, listed, dgx, cache):
     return "\n".join(out)
 
 
-def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False):
+def run_font2c(dgx, outdir, work, made, lists, files):
+    """One font2c over the needs of one place, the firmware or a partition, and the lists: needs of one face and size
+    share a font there, with the letters of all. Returns the C and the header it wrote, the number of glyphs by name
+    and the patches taken; with files, every font also as work/bin/<first name of it>.dgxf."""
+    os.makedirs(work, exist_ok=True)
+    # the needs as a list of font2c, a line a need, with its letters in a file of its own
+    lines = []
+    for w in made:
+        words = ["-n", f"dgx_font_{w.need.name}"]
+        if w.letters:
+            letters = os.path.join(work, f"{w.need.name}.letters")
+            with open(letters, "w", encoding="utf-8") as f:
+                f.write("".join(sorted(w.letters)))
+            words += ["-f", list_word(letters)]
+        if isinstance(w, Made):
+            # a font of 2 or 4 bits is not patched: the editor and its patches are of one bit a pixel
+            words += ["-b", str(w.bits)] if w.bits > 1 else patch_words(w)
+            words += [list_word(w.face.file), str(w.px)]
+        else:
+            words.append(list_word(w.source))
+        lines.append(" ".join(words))
+    counts, c_text, h_text, patched = {}, "", "", {}
+    if not lines and not lists:
+        return c_text, h_text, counts, patched
+    tool = font2c_binary(dgx, outdir)
+    command = [tool]
+    if lines:
+        own = os.path.join(work, "needs.list")
+        with open(own, "w", encoding="utf-8") as f:
+            f.write("# the needs of the program, as dgx_fonts.py gave them to font2c\n" + "\n".join(lines) + "\n")
+        command += ["-jo", own]
+    for path in lists:
+        command += ["-jo", path]
+    # the fixes DGX keeps for its faces, for every font made, after the directories of a need or a line
+    command += ["-P", os.path.join(dgx, "src", "fonts")]
+    command += ["-o", os.path.join(work, "dgx_fonts")]
+    if files:
+        os.makedirs(os.path.join(work, "bin"))
+        command += ["-bin", os.path.join(work, "bin")]
+    run = subprocess.run(command, capture_output=True, text=True)
+    if run.returncode:
+        raise FontsError(f"font2c failed: {run.stderr.strip() or run.stdout.strip()}")
+    for m in re.finditer(r"^(\w+): .* (\d+) (?:glyphs|symbols)$", run.stdout, re.M):
+        counts[m.group(1)] = int(m.group(2))
+    patched = dict(re.findall(r"^(\w+): patched by (.*) \(\d+ of its glyphs\)$", run.stdout, re.M))
+    c_text = open(os.path.join(work, "dgx_fonts.c"), encoding="utf-8", errors="replace").read()
+    h_text = open(os.path.join(work, "dgx_fonts.h"), encoding="utf-8", errors="replace").read()
+    points = font_points(c_text)
+    for alias, of in header_names(h_text)[1].items():  # another name of a font made once
+        if of in points:
+            points.setdefault(alias, points[of])
+    for w in made:
+        name = f"dgx_font_{w.need.name}"
+        if name not in points:
+            raise FontsError(f"{w.need.where}: font2c did not produce {name}")
+        check_letters(points[name], w.letters, f"{w.need.where}: font2c of {w.face.file if isinstance(w, Made) else w.source}")
+        counts.setdefault(name, len(points[name]))
+    for name, pts in points.items():  # a function of a list that shares a font is counted by that font
+        counts.setdefault(name, len(pts))
+    return c_text, h_text, counts, patched
+
+
+def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False, stamp=None):
     """The fonts of a needs file into outdir; the board and the rules may come as arguments, for a host build, and win.
     With depfile, the files the fonts were made of are written there for the build, the faces fontconfig and the
     rules found among them. With files, or a files line in the needs, every font of the program is also written
-    beside them as a file of bytes, with dgx_fonts-files.txt naming the file of every name of a font."""
+    beside them as a file of bytes, with dgx_fonts-files.txt naming the file of every name of a font. With stamp, that
+    file is touched once all is written, and is the target of the depfile."""
     outdir = os.path.abspath(outdir)
     try:
         text = open(needs_path, encoding="utf-8-sig").read()
@@ -1638,6 +1818,7 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
             raise FontsError(f"{n.where}: the needs {other.name} ({other.where}) and {n.name} differ only in case; their macros would not")
     cache = {}
     program_rules = read_rules(rules_path) if rules_path else None
+    partitions = partitions_of(needs)
     resolved = [resolve(d, board, program_rules, dgx, cache) for d in merge_needs(needs)]
     for path in lists:
         if not os.path.exists(path):
@@ -1656,62 +1837,30 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
     work = os.path.join(outdir, "work")
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
-    # the needs as a list of font2c, a line a need, with its letters in a file of its own
-    lines = []
-    for w in made:
-        words = ["-n", f"dgx_font_{w.need.name}"]
-        if w.letters:
-            letters = os.path.join(work, f"{w.need.name}.letters")
-            with open(letters, "w", encoding="utf-8") as f:
-                f.write("".join(sorted(w.letters)))
-            words += ["-f", list_word(letters)]
-        if isinstance(w, Made):
-            # a font of 2 or 4 bits is not patched: the editor and its patches are of one bit a pixel
-            words += ["-b", str(w.bits)] if w.bits > 1 else patch_words(w)
-            words += [list_word(w.face.file), str(w.px)]
-        else:
-            words.append(list_word(w.source))
-        lines.append(" ".join(words))
-    counts, c_text, h_text, patched = {}, "", "", {}
-    if lines or lists:
-        tool = font2c_binary(dgx, outdir)
-        command = [tool]
-        if lines:
-            own = os.path.join(work, "needs.list")
-            with open(own, "w", encoding="utf-8") as f:
-                f.write("# the needs of the program, as dgx_fonts.py gave them to font2c\n" + "\n".join(lines) + "\n")
-            command += ["-jo", own]
-        for path in lists:
-            command += ["-jo", path]
-        # the fixes DGX keeps for its faces, for every font made, after the directories of a need or a line
-        command += ["-P", os.path.join(dgx, "src", "fonts")]
-        command += ["-o", os.path.join(work, "dgx_fonts")]
-        if files:
-            os.makedirs(os.path.join(work, "bin"))
-            command += ["-bin", os.path.join(work, "bin")]
-        run = subprocess.run(command, capture_output=True, text=True)
-        if run.returncode:
-            raise FontsError(f"font2c failed: {run.stderr.strip() or run.stdout.strip()}")
-        for m in re.finditer(r"^(\w+): .* (\d+) (?:glyphs|symbols)$", run.stdout, re.M):
-            counts[m.group(1)] = int(m.group(2))
-        patched = dict(re.findall(r"^(\w+): patched by (.*) \(\d+ of its glyphs\)$", run.stdout, re.M))
-        c_text = open(os.path.join(work, "dgx_fonts.c"), encoding="utf-8", errors="replace").read()
-        h_text = open(os.path.join(work, "dgx_fonts.h"), encoding="utf-8", errors="replace").read()
-        points = font_points(c_text)
-        for alias, of in header_names(h_text)[1].items():  # another name of a font made once
-            if of in points:
-                points.setdefault(alias, points[of])
-        for w in made:
+    place = lambda w: partitions[w.need.name]
+    embedded = [w for w in wants if not place(w)]
+    packed = [(w, place(w)) for w in wants if place(w)]
+    c_text, h_text, counts, patched = run_font2c(dgx, outdir, work, [w for w in made if not place(w)], lists, files)
+    # the needs of each pack apart: they share fonts among themselves, and each font of theirs is a file
+    made_files = {}
+    for i, partition in enumerate(sorted({p for _, p in packed})):
+        theirs = [w for w in made if place(w) == partition]
+        if not theirs:
+            continue
+        part = os.path.join(work, f"pack{i}")
+        _, part_h, part_counts, part_patched = run_font2c(dgx, outdir, part, theirs, [], True)
+        counts.update(part_counts)
+        patched.update(part_patched)
+        for w in theirs:
             name = f"dgx_font_{w.need.name}"
-            if name not in points:
-                raise FontsError(f"{w.need.where}: font2c did not produce {name}")
-            check_letters(points[name], w.letters, f"{w.need.where}: font2c of {w.face.file if isinstance(w, Made) else w.source}")
-            counts.setdefault(name, len(points[name]))
-        for name, pts in points.items():  # a function of a list that shares a font is counted by that font
-            counts.setdefault(name, len(pts))
+            made_files[w.need.name] = os.path.join(part, "bin", header_names(part_h)[1].get(name, name) + ".dgxf")
     constants, aliases = header_names(h_text)
     functions = constants + list(aliases)
     own_names = {f"dgx_font_{w.need.name}" for w in made}
+    for w, partition in packed:
+        if f"dgx_font_{w.need.name}" in functions:
+            raise FontsError(f"{w.need.where}: dgx_font_{w.need.name} is a font of a list too; the need goes into the pack of the "
+                             f"partition {partition}, and the program has no font of that name then")
     told = [scale_told] if scale_told else []
     # the two files: the C as font2c wrote it, the header with the needs, the fonts as they are and the board
     c = ["/* Generated by dgx_fonts.py of DGX with font2c from the needs declared in the project's CMakeLists files. Do not edit. */",
@@ -1720,39 +1869,46 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
          "/* Generated by dgx_fonts.py of DGX from the needs declared in the project's CMakeLists files. Do not edit. */",
          "/* The fonts used, where each came from and what its file says of its license: fonts-used.txt beside this file. */",
          '#include "dgx_font.h"']
-    if any(isinstance(w, Hand) for w in wants):
+    if any(isinstance(w, Hand) for w in embedded):
         h.append('#include "dgx_hw_font.h"')
-    for name in sorted({os.path.splitext(os.path.basename(w.path))[0] for w in wants if isinstance(w, AsIs) and w.how == "dgx"}):
+    for name in sorted({os.path.splitext(os.path.basename(w.path))[0] for w in embedded if isinstance(w, AsIs) and w.how == "dgx"}):
         h.append(f'#include "fonts/{name}.h"')
     h += ["", "#ifdef __cplusplus", 'extern "C" {', "#endif", ""]
     for w in wants:
         upper = w.need.name.upper()
         name = f"dgx_font_{w.need.name}"
+        partition = place(w)
+        # what the comment says and the console is told of a font that goes into a pack, in place of its function
+        where = f"; in the pack of the partition {partition}, as fonts/{w.need.name}.dgxf" if partition else ""
         if isinstance(w, Made):
-            h.append(f"/* {w.need.name}: {w.face.family} {w.face.style} at {w.px} px ({w.how}){depth_words(w)}, made for this board */")
-            if name in aliases:
-                h.append(f"#define {name} {aliases[name]}")
-            else:
-                declare(h, name)
+            h.append(f"/* {w.need.name}: {w.face.family} {w.face.style} at {w.px} px ({w.how}){depth_words(w)}, made for this board{where} */")
+            if not partition:
+                if name in aliases:
+                    h.append(f"#define {name} {aliases[name]}")
+                else:
+                    declare(h, name)
             h.append(f"#define DGX_FONT_{upper}_MADE 1")
             h.append(f"#define DGX_FONT_{upper}_PX {w.px}")
             if w.mm is not None:
                 h.append(f"#define DGX_FONT_{upper}_MM {w.mm:g}")
             told.append(f"{w.need.name}: {w.face.family} {w.face.style} {w.px} px ({w.how}){depth_words(w)}, {counts.get(name, 0)} glyphs"
-                        + (f", patched by {patched[name]}" if name in patched else ""))
+                        + (f", patched by {patched[name]}" if name in patched else "") + where)
         elif isinstance(w, Hand):
-            h.append(f"/* {w.need.name}: the handwritten font {os.path.basename(w.source)}; its size is chosen when text is drawn */")
-            if name in aliases:
-                h.append(f"#define {name} {aliases[name]}")
-            else:
-                declare(h, name)
+            h.append(f"/* {w.need.name}: the handwritten font {os.path.basename(w.source)}; its size is chosen when text is drawn{where} */")
+            if not partition:
+                if name in aliases:
+                    h.append(f"#define {name} {aliases[name]}")
+                else:
+                    declare(h, name)
             h.append(f"#define DGX_FONT_{upper}_MADE 0")
-            told.append(f"{w.need.name}: handwritten {w.source}, {counts.get(name, 0)} glyphs")
+            told.append(f"{w.need.name}: handwritten {w.source}, {counts.get(name, 0)} glyphs{where}")
         else:
             what = f"{w.function} of DGX" if w.how == "dgx" else f"{os.path.basename(w.path)} of the program"
-            h.append(f"/* {w.need.name}: {what}, used as is */")
+            h.append(f"/* {w.need.name}: {what}, used as is{where} */")
             old = w.how == "file" and not is_constant(open(w.path, encoding="utf-8", errors="replace").read(), w.function)
-            if old:
+            if partition:
+                old = False  # write_pack() refuses such a font
+            elif old:
                 # a font made by font2c before DGX 0.12 is a function: the need is taken by the call of then
                 h.append(f"dgx_font_t *{w.function}(void); /* compiled by the program, made by font2c before DGX 0.12 */")
                 h.append(f"#define {name}() {w.function}()")
@@ -1762,7 +1918,7 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
                     declare(h, w.function)
                 h.append(f"#define {name} {w.function}")
             h.append(f"#define DGX_FONT_{upper}_MADE 0")
-            told.append(f"{w.need.name}: {what}, used as is"
+            told.append(f"{w.need.name}: {what}, used as is{where}"
                         + (f"; made by font2c before DGX 0.12, it is {name}() until it is made again, then &{name}" if old else ""))
         h.append("")
     others = [f for f in functions if f not in own_names]
@@ -1775,8 +1931,9 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
                 declare(h, f)
             told.append(f"{f}: from a list, {counts.get(f, 0)} glyphs")
         h.append("")
-    h.append("/* every need, in declaration order: X(name) for each */")
-    h.append("#define DGX_FONT_NEEDS(X) " + " ".join(f"X({w.need.name})" for w in wants))
+    h.append("/* every need of the firmware, in declaration order: X(name) for each */" if packed
+             else "/* every need, in declaration order: X(name) for each */")
+    h.append("#define DGX_FONT_NEEDS(X) " + " ".join(f"X({w.need.name})" for w in embedded))
     h.append("")
     h.append("/* the frame scale and the display the fonts were made for, as declared in the project's CMakeLists */")
     h.append(f"#define DGX_FONTS_SCALE {board.scale:g}")
@@ -1790,15 +1947,20 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
             h.append(f"#define DGX_FONTS_BOARD_WIDTH_MM {board.mm[0]:g}")
             h.append(f"#define DGX_FONTS_BOARD_HEIGHT_MM {board.mm[1]:g}")
     h += ["", "#ifdef __cplusplus", "}", "#endif", ""]
+    index, written = {}, write_pack(dgx, outdir, work, packed, made_files, cache)
     if files:
         made_names = {n: n for n in constants}
         made_names.update(aliases)
-        write_files(dgx, outdir, work, wants, made_names, cache)
+        index, wrote = write_files(dgx, outdir, work, embedded, made_names, cache)
+        written = written or wrote
         told.append(f"the fonts as files of bytes: {os.path.join(outdir, FILES_INDEX)}")
+    if files or packed:
+        write_index(outdir, index, packed, written)
+        drop_files(outdir, set(index.values()) | {FILES_INDEX})
     else:
         drop_files(outdir, set())
     shutil.rmtree(work, ignore_errors=True)
-    write_if_changed(report, fonts_used(resolved, listed, dgx, cache))
+    write_if_changed(report, fonts_used(resolved, listed, dgx, cache, partitions))
     told.append(f"the fonts used and their licenses: {report}; make sure you may use every one of them")
     changed = write_if_changed(os.path.join(outdir, "dgx_fonts.h"), "\n".join(h))
     changed = write_if_changed(os.path.join(outdir, "dgx_fonts.c"), "\n".join(c)) or changed
@@ -1813,7 +1975,11 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
         for w in resolved:
             made_of.add(w.face.file if isinstance(w, Made) else w.source if isinstance(w, Hand) else w.path)
         with open(depfile, "w", encoding="utf-8", newline="\n") as f:
-            f.write(depfile_text(os.path.join(outdir, "dgx_fonts.c"), made_of))
+            f.write(depfile_text(stamp or os.path.join(outdir, "dgx_fonts.c"), made_of))
+    if stamp:
+        with open(stamp, "a"):
+            pass
+        os.utime(stamp)
     return told, changed
 
 
@@ -1904,6 +2070,7 @@ def main(argv=None):
     ap.add_argument("--rules", help="build: the rules faces are picked by")
     ap.add_argument("--component", help="build: the DGX component, when not the one this script is in")
     ap.add_argument("--depfile", help="build: write the files the fonts were made of there, as a depfile for the build")
+    ap.add_argument("--stamp", help="build: a file touched when the build is done, the target of the depfile")
     ap.add_argument("--files", action="store_true", help="build: every font also as a file of bytes, as a files line in the needs asks")
     a = ap.parse_args(argv)
     try:
@@ -1911,7 +2078,7 @@ def main(argv=None):
             if len(a.args) != 2:
                 raise FontsError("build NEEDS OUTDIR")
             told, changed = build(a.args[0], a.args[1], " ".join(a.scale) if a.scale else None, a.pixels, a.mm, a.rules, a.component, a.depfile,
-                                  a.files)
+                                  a.files, a.stamp)
             for line in told:
                 print(line)
             print("dgx_fonts.c and dgx_fonts.h " + ("written" if changed else "as they were"))

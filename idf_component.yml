@@ -144,6 +144,7 @@ files:
     - "docs/pen-??.md"
     - "docs/pictures-??.md"
     - "docs/rgb-display-??.md"
+    - "docs/romfs-??.md"
     - "docs/tcl-??.md"
     - "docs/tcl-basics-??.md"
     - "docs/tcl-c-api-??.md"
@@ -158,6 +159,8 @@ files:
     - "examples/*/sdkconfig.defaults*"
     # the boards chosen in a project of the first steps, made by board_select.py of jef-sure/boards
     - "examples/*/CMakePresets.json"
+    # the partition table of an example with a partition of its own
+    - "examples/*/partitions.csv"
     - "examples/*/*.py"
     - "examples/*/main/idf_component.yml"
     - "examples/*/main/Kconfig.projbuild"
@@ -181,6 +184,8 @@ files:
     - "examples/tcl_host/*.h"
     - "examples/tcl_host/*.tcl"
     - "examples/tcl_host/*.tcmd"
+    # the directory romfs_demo packs into its partition
+    - "examples/romfs_demo/res/**/*.txt"
     - "test/docs/Makefile"
     - "test/docs/test_docs.py"
     - "test/fonts/Makefile"
@@ -205,8 +210,26 @@ files:
     - "test/images/pngsuite/*.png"
     - "test/images/pngsuite/PngSuite.LICENSE"
     - "test/images/pngsuite/PngSuite.README"
+    # the tests of the packer and the reader of a romfs image, and the project its builds are checked with; by kind,
+    # so that nothing comes from a build directory
+    - "test/romfs/Makefile"
+    - "test/romfs/*.c"
+    # esp_partition.h of ESP-IDF as test_romfs_partition.c needs it
+    - "test/romfs/*.h"
+    - "test/romfs/*.py"
+    - "test/romfs/*.sh"
+    - "test/romfs/project/CMakeLists.txt"
+    - "test/romfs/project/icon.png"
+    - "test/romfs/project/partitions.csv"
+    - "test/romfs/project/script.tcl"
+    - "test/romfs/project/sdkconfig.defaults"
+    - "test/romfs/project/main/CMakeLists.txt"
+    - "test/romfs/project/main/*.c"
+    - "test/romfs/project/res/*.txt"
     # the writer of pictures, which a build calls, and tools such as the builder of DGX-UI; the other tools stay out
     - "tools/dgx_images.py"
+    # the packer of a romfs image, which a build with a pack runs; dgx_images.py takes the form of its lists from it
+    - "tools/dgx_romfs.py"
     # the snapshots of a device's screens read off its console
     - "tools/dgx_snapshot.py"
     # the compiler of Tcl scripts and what builds it for the computer, which a build with dgx_tcl_need() runs, and the

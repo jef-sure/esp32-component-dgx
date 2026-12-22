@@ -269,6 +269,33 @@ $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_image_tcl.h: $(DRAW)/dgx_image.tcmd $(BUIL
 $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_chart_tcl.h: $(DRAW)/dgx_chart.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_chart_tcl
 
+# the commands romfs of src/tcl/draw, which read a pack the program lends: a pack built here of files romfs_files.c writes
+# and of a module of dgx_tclc, with the commands dgx that draw what is taken from it. The releases of the pictures and
+# the fonts are wrapped, so that the test counts the calls of the interpreter.
+ROMFS_TREE := $(BUILD)/romfs_tree
+TESTS += test_tcl_romfs
+SRCS_test_tcl_romfs = $(SRCS_test_tcl_vm)
+GEN_test_tcl_romfs = $(BUILD)/dgx_romfs_tcl.c $(DRAW)/dgx_romfs.c $(filter-out $(BUILD)/build%, $(GEN_test_tcl_draw)) $(DGX_HOST_SRCS_ROMFS) $(DGX_ROOT)/src/fonts/TerminusTTFMedium12.c
+$(BUILD)/test_tcl_romfs: private CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS) -DROMFS_PACK='"$(BUILD)/test.romfs"'
+$(BUILD)/test_tcl_romfs: private CFLAGS += -Wno-sign-compare -Wno-format
+$(BUILD)/test_tcl_romfs: private LDLIBS += -Wl,--wrap=dgx_tcl_image_picture_release,--wrap=dgx_tcl_draw_font_release
+run-test_tcl_romfs: $(BUILD)/test.romfs
+
+SRCS_romfs_files :=
+GEN_romfs_files = $(DGX_ROOT)/src/fonts/TerminusTTFMedium12.c
+$(BUILD)/romfs_files: CPPFLAGS := $(DGX_HOST_CPPFLAGS) -I$(ROOT)/font2c $(CPPFLAGS)
+$(BUILD)/romfs_files: $(ROOT)/font2c/dgxf_font.h $(ROOT)/font2c/dgxf_write.h ../images/dgxi_make.h
+
+$(BUILD)/dgx_romfs_tcl.c $(BUILD)/dgx_romfs_tcl.h: $(DRAW)/dgx_romfs.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_romfs_tcl
+
+$(BUILD)/test.romfs: $(BUILD)/romfs_files romfs_mod.tcl $(DRAW)/dgx_romfs.tcmd $(BUILD)/dgx_tclc $(ROOT)/tools/dgx_romfs.py
+	rm -rf $(ROMFS_TREE)
+	mkdir -p $(ROMFS_TREE)/tcl $(ROMFS_TREE)/void
+	./$(BUILD)/romfs_files $(ROMFS_TREE)
+	./$(BUILD)/dgx_tclc -c $(DRAW)/dgx_romfs.tcmd -o $(ROMFS_TREE)/tcl/mod.dgxt romfs_mod.tcl
+	python3 $(ROOT)/tools/dgx_romfs.py pack $(ROMFS_TREE) $@ --volume test --version 1
+
 # the options of dgx_tclc a build of ESP-IDF gives: what a module calls, the warning of a name made at run time, the
 # tables kept, and files written only when they change
 run-build: $(BUILD)/dgx_tclc

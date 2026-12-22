@@ -1,0 +1,5 @@
+# a table with a partition for the pack
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# the interpreter, for the module of the pack
+CONFIG_DGX_ENABLE_TCL=y

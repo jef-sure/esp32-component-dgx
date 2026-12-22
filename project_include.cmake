@@ -10,6 +10,7 @@
 #     dgx_font_need(label SIZE 16px POSTSCRIPT DejaVuSans BITS 4 TEXTS ui.po) # 4 bits a pixel: soft edges
 #     dgx_font_need(note SOURCE fonts/Note.ttf SIZE 30px TEXTS note.txt)      # a font file of the program, rendered at 30 px
 #     dgx_font_need(menu SIZE 9px FAMILY "Droid Sans" PATCH fixes/menu.patch.json TEXTS menu.po)  # with the fixes of the font editor
+#     dgx_font_need(big SIZE 40px POSTSCRIPT DejaVuSans LETTERS "0123456789" ROMFS res)      # into the pack of the partition res
 #
 # or keep them in a file with the same keywords, dgx_font_needs_file(fonts.needs), which a program's host build can
 # read as well (dgx_fonts.py build fonts.needs OUT --scale 4 ...). The program declares, once, the board the sizes
@@ -24,19 +25,23 @@
 #                                                    # embedded as dgx_asset_<name> of dgx_assets.h
 #
 # The pictures of PNG files a project needs are declared the same way, by dgx_image_need() and
-# dgx_image_needs_file(): see their part at the end of this file.
+# dgx_image_needs_file(): see their part of this file. The last part, dgx_romfs_create_partition_image(), packs a
+# directory of the project into a partition of the flash; a need of a font, of a picture or of a Tcl module with ROMFS
+# <partition> goes into that pack in place of the firmware.
 #
 # At the end of the configure step one build rule is created for all the needs: font2c/dgx_fonts.py of DGX generates
 # dgx_fonts.c and dgx_fonts.h in the build directory, one font per face and size with the characters of every need
 # that uses it, and a function dgx_font_<need>() for each need; the files are compiled into the DGX library and the
-# header is on its include path. They are regenerated only when a need's texts, its fonts, the rules, a list or the
-# tool change, and rewritten only when they differ. The fonts include the faces that fontconfig and the rules found:
-# the script names the files it took in a depfile, which CMake 3.20 and later read. A face installed anew, or put into
-# a directory the rules take faces from, is not seen until one of those files changes: touch the rules to make the
-# fonts again. A project with no needs generates nothing and requires nothing of the
+# header is on its include path. A need with ROMFS <partition> is written as a file of bytes into the pack of that
+# partition instead, and has no function. The two files are regenerated only when a need's texts, its fonts, the
+# rules, a list or the tool change, and rewritten only when they differ. The fonts include the faces that fontconfig
+# and the rules found: the script names the files it took in a depfile, which CMake 3.20 and later read. A face
+# installed anew, or put into a directory the rules take faces from, is not seen until one of those files changes:
+# touch the rules to make the fonts again. A project with no needs generates nothing and requires nothing of the
 # host; one with needs builds font2c from its source on the host (FreeType) and finds faces with fontconfig. Paths
-# are resolved from the CMakeLists that gives them. Beside the two files, fonts-used.txt lists every font the program
-# uses, with what its file says of its license; a deny in the rules keeps a font out however it is asked for.
+# are resolved from the CMakeLists that gives them. Beside the two files, fonts-used.txt lists every font the
+# program uses, with what its file says of its license; a deny in the rules keeps a font out however it is asked
+# for.
 #
 # A font rendered from a face takes its patch, the fixes made to it in the font editor of DGX: the one PATCH names,
 # or else a .patch.json with a part for the font, which names it by the name font2c gives it (family, style and
@@ -86,7 +91,28 @@ function(_dgx_font_absolute out path)
     set(${out} "${abs}" PARENT_SCOPE)
 endfunction()
 
-# A font a component or the program needs: its name, the characters it must contain (TEXTS, LETTERS) and where it comes from.
+# the labels given to ROMFS of a need: one partition
+function(_dgx_romfs_label call labels)
+    list(LENGTH labels count)
+    if(count EQUAL 0)
+        message(FATAL_ERROR "${call}: ROMFS without a label")
+    elseif(NOT count EQUAL 1)
+        message(FATAL_ERROR "${call}: ROMFS takes one label, not: ${labels}")
+    elseif(NOT labels MATCHES "^[A-Za-z0-9_.+-]+$")
+        message(FATAL_ERROR "${call}: ROMFS '${labels}': a label of letters, digits and _ . + - only")
+    endif()
+endfunction()
+
+# The partition of a font need with ROMFS, to be looked for when every pack is declared; need is what a message names.
+function(_dgx_font_romfs partition need)
+    _dgx_fonts_encode(need "${need}")
+    set_property(GLOBAL APPEND PROPERTY DGX_FONT_ROMFS "${partition}|${need}")
+endfunction()
+
+# A font a component or the program needs: its name, the characters it must contain (TEXTS, LETTERS) and where it comes
+# from. With ROMFS <partition> the font goes into the pack of that partition, which dgx_romfs_create_partition_image()
+# declares, as fonts/<name>.dgxf, and not into the firmware: there is no dgx_font_<name>, and dgx_assets.h has the path
+# as DGX_ROMFS_<name>.
 function(dgx_font_need name)
     if(DGX_FONTS_TOO_OLD)
         message(FATAL_ERROR "dgx_font_need(${name}): ${DGX_FONTS_TOO_OLD}")
@@ -104,14 +130,24 @@ function(dgx_font_need name)
     endforeach()
     set(N_MONO FALSE)
     set(N_TEXTS "")
+    set(N_ROMFS "")
     set(unknown "")
     set(seen "")
     set(texts FALSE)
+    set(romfs FALSE)
     set(i 1)
     while(i LESS ARGC)
         set(arg "${ARGV${i}}")
         if(arg STREQUAL "TEXTS")
             set(texts TRUE)
+            set(romfs FALSE)
+        elseif(arg STREQUAL "ROMFS")
+            if(arg IN_LIST seen)
+                message(FATAL_ERROR "dgx_font_need(${name}): ROMFS given twice")
+            endif()
+            list(APPEND seen "${arg}")
+            set(texts FALSE)
+            set(romfs TRUE)
         elseif(arg STREQUAL "MONO" OR arg IN_LIST one)
             # a keyword given twice would keep its last value in silence
             if(arg IN_LIST seen)
@@ -119,6 +155,7 @@ function(dgx_font_need name)
             endif()
             list(APPEND seen "${arg}")
             set(texts FALSE)
+            set(romfs FALSE)
             if(arg STREQUAL "MONO")
                 set(N_MONO TRUE)
             else()
@@ -130,6 +167,8 @@ function(dgx_font_need name)
             endif()
         elseif(texts)
             list(APPEND N_TEXTS "${arg}")
+        elseif(romfs)
+            list(APPEND N_ROMFS "${arg}")
         else()
             list(APPEND unknown "${arg}")
         endif()
@@ -140,6 +179,11 @@ function(dgx_font_need name)
     endif()
     set(lines "need ${name} ${CMAKE_CURRENT_LIST_FILE}")
     set(inputs "")
+    if("ROMFS" IN_LIST seen)
+        _dgx_romfs_label("dgx_font_need(${name})" "${N_ROMFS}")
+        list(APPEND lines "romfs ${N_ROMFS}")
+        _dgx_font_romfs("${N_ROMFS}" "${CMAKE_CURRENT_LIST_FILE}: dgx_font_need(${name})")
+    endif()
     if(DEFINED N_SIZE)
         list(APPEND lines "size ${N_SIZE}")
     endif()
@@ -247,10 +291,11 @@ function(dgx_fonts_scale)
     set_property(GLOBAL APPEND PROPERTY DGX_FONTS_SETTINGS "${line}")
 endfunction()
 
-# Every font of the program also as a file of bytes, <name>.dgxf, beside dgx_fonts.c, and dgx_fonts-files.txt there,
+# Every font of the firmware also as a file of bytes, <name>.dgxf, beside dgx_fonts.c, and dgx_fonts-files.txt there,
 # a line "<name in C> <file>" for every name a font is taken by: for a program that reads fonts as bytes
 # (dgx_font_file.h). The fonts font2c makes, every font of DGX and the fonts of C of the program; the last two are
-# compiled on the host to be written. Declared once, by the program; without it no file of bytes is made.
+# compiled on the host to be written. Declared once, by the program; without it no file of bytes is made but those of
+# the needs with ROMFS, which go into their packs and are not embedded.
 function(dgx_fonts_files)
     if(ARGN)
         message(FATAL_ERROR "dgx_fonts_files: takes nothing, not ${ARGN}")
@@ -306,6 +351,7 @@ function(dgx_font_needs_file path)
                 set_property(GLOBAL APPEND PROPERTY DGX_FONT_NEEDS "${record}")
             endif()
             set(record "need ${CMAKE_MATCH_1} ${abs}:${number}")
+            set(need "${CMAKE_MATCH_1}")
         elseif(line MATCHES "^(text|file|source|patch)[ \t]+(.+)$")
             set(key "${CMAKE_MATCH_1}")
             string(STRIP "${CMAKE_MATCH_2}" given)
@@ -345,6 +391,15 @@ function(dgx_font_needs_file path)
                 message(FATAL_ERROR "${abs}:${number}: '${line}' comes before any need")
             endif()
             string(APPEND record "\n${line}")
+        elseif(line MATCHES "^romfs([ \t]+(.*))?$")
+            string(STRIP "${CMAKE_MATCH_2}" label)
+            if(NOT record)
+                message(FATAL_ERROR "${abs}:${number}: 'romfs' comes before any need")
+            endif()
+            _dgx_fonts_decode(label "${label}")
+            _dgx_romfs_label("${abs}:${number}: ${need}" "${label}")
+            string(APPEND record "\nromfs ${label}")
+            _dgx_font_romfs("${label}" "${abs}:${number}: ${need}")
         elseif(line MATCHES "^(size|bits|mono|family|postscript)[ \t]")
             if(NOT record)
                 message(FATAL_ERROR "${abs}:${number}: '${line}' comes before any need")
@@ -407,6 +462,20 @@ endfunction()
 # The single build rule for all the needs, created at the end of the configure step.
 function(_dgx_fonts_finish)
     get_property(needs GLOBAL PROPERTY DGX_FONT_NEEDS)
+    get_property(romfs GLOBAL PROPERTY DGX_FONT_ROMFS)
+    foreach(entry IN LISTS romfs)
+        string(REGEX MATCH "^([^|]*)\\|(.*)$" _ "${entry}")
+        set(partition "${CMAKE_MATCH_1}")
+        _dgx_fonts_decode(need "${CMAKE_MATCH_2}")
+        _dgx_romfs_declared("${partition}" "${need}")
+    endforeach()
+    # the files of packs of a build before, when no need goes into one now: the script, which removes them otherwise,
+    # may not run again. The stamp of its rule goes with them, so that the rule runs when a need returns as it was and
+    # the file of needs is not written anew
+    if(NOT romfs AND EXISTS "${CMAKE_BINARY_DIR}/dgx_fonts/pack")
+        file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/dgx_fonts/pack")
+        file(REMOVE "${CMAKE_BINARY_DIR}/dgx_fonts/dgx_fonts.stamp")
+    endif()
     if(NOT needs)
         return()
     endif()
@@ -447,21 +516,29 @@ function(_dgx_fonts_finish)
         set(depfile_args --depfile "${out}/dgx_fonts.d")
         set(depfile_option DEPFILE "${out}/dgx_fonts.d")
     endif()
-    # with the fonts as files, their index too: written again whenever one of the files is, see _dgx_assets_finish
+    # with the fonts as files, or with fonts of packs, their index too: written again whenever one of the files is, see
+    # _dgx_assets_finish
     set(files_index "")
-    if("files" IN_LIST board)
+    if("files" IN_LIST board OR romfs)
         set(files_index "${out}/dgx_fonts-files.txt")
     endif()
-    add_custom_command(OUTPUT "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt" ${files_index}
-        COMMAND ${python} "${tool}" build "${needs_file}" "${out}" ${depfile_args}
-        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/font2c/font2c.c" "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_write.h"
-                "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_font.h" "${needs_file}" ${inputs}
+    # The script writes its files only when they change, so that the library is not compiled again for nothing; the
+    # output of the rule is a stamp it touches at every run, or the Makefile generators, which compare times, would run
+    # the rule at every build after a change that left the files as they were
+    set(stamp "${out}/dgx_fonts.stamp")
+    add_custom_command(OUTPUT "${stamp}"
+        BYPRODUCTS "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt" ${files_index}
+        COMMAND ${python} "${tool}" build "${needs_file}" "${out}" --stamp "${stamp}" ${depfile_args}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" "${DGX_FONTS_COMPONENT_DIR}/font2c/font2c.c"
+                "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_write.h" "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_font.h"
+                "${needs_file}" ${inputs}
         ${depfile_option}
         COMMENT "DGX: the fonts of the program by its needs"
         VERBATIM)
-    add_custom_target(dgx_fonts_made DEPENDS "${out}/dgx_fonts.c" "${out}/dgx_fonts.h")
-    if("files" IN_LIST board)
-        # every font file is embedded too, as dgx_asset_<its name>, by the rule of _dgx_assets_finish
+    add_custom_target(dgx_fonts_made DEPENDS "${stamp}")
+    if("files" IN_LIST board OR romfs)
+        # every font file is embedded too, as dgx_asset_<its name>, by the rule of _dgx_assets_finish, and every font of
+        # a pack is named in dgx_assets.h and put into the pack by _dgx_romfs_finish
         set_property(GLOBAL PROPERTY DGX_ASSETS_FONTS "${out}/dgx_fonts-files.txt")
         set_property(GLOBAL PROPERTY DGX_ASSETS_FONTS_MADE "${out}/dgx_fonts.c" "${files_index}")
     endif()
@@ -500,7 +577,8 @@ endif()
 # frame, mm and px, by dgx_fonts_board() and dgx_fonts_scale(), and in % of the display. Paths are resolved from the
 # CMakeLists that gives them, or from the file of needs. The needs are checked by the tool as the project is configured, and a mistake stops
 # it with the file and the line. At the end of the configure step one build rule makes all of them into
-# build/dgx_images/: <name>.dgxi of every need and dgx_images-files.txt, a line "<name> <file>" each. They are made
+# build/dgx_images/: <name>.dgxi of every need and dgx_images-files.txt, a line "<name> <file>" each, with the
+# partition after them for a need with ROMFS. They are made
 # again when a PNG, a need or the tool changes; a file of needs changed configures the project again. The pictures
 # are read with dgx_image_file.h.
 #
@@ -508,6 +586,25 @@ endif()
 # as dgx_asset_<name>, its length dgx_asset_<name>_size, declared in dgx_assets.h: at an address divisible by 4, on any
 # version of ESP-IDF, and in a section of its own, which the linker leaves out when the program does not name it. A
 # font is named by its file, dgx_asset_TerminusTTFMedium12; two files of one name stop the build.
+#
+#     dgx_image_need(wifi PNG art/wifi.png BITS 1 ROMFS res)   # into the pack of the partition res
+#     dgx_tcl_need(menu.tcl ROMFS res)
+#
+# With ROMFS <partition>, a word of a need of a picture or of a font, in a file of needs too (romfs <partition> in one
+# of fonts), and of dgx_tcl_need(), the file is not embedded: it goes into the pack of that partition, which
+# dgx_romfs_create_partition_image() declares, before or after the need, as pictures/<name>.dgxi, fonts/<name>.dgxf or
+# tcl/<name>.dgxt. In place of dgx_asset_<name>, dgx_assets.h has that path as DGX_ROMFS_<name>, so that a program
+# naming a need that is not there does not compile. Two needs of one name, a picture and a module say, cannot both go
+# into packs, and a path that a file of the directory of the pack has stops the build.
+
+# whether the pack of the partition of a need with ROMFS is declared; asked at the end of the configure step, when
+# every dgx_romfs_create_partition_image() of the build is done
+function(_dgx_romfs_declared partition need)
+    get_property(partitions GLOBAL PROPERTY DGX_ROMFS_PARTITIONS)
+    if(NOT partition IN_LIST partitions)
+        message(FATAL_ERROR "${need}: ROMFS ${partition}: no dgx_romfs_create_partition_image(${partition}) declares that partition")
+    endif()
+endfunction()
 
 function(dgx_image_need name)
     if(DGX_FONTS_TOO_OLD)
@@ -518,7 +615,7 @@ function(dgx_image_need name)
     endif()
     # a line of a file of needs, every word in double quotes, the paths of PNG made absolute; FROM tells the tool
     # where the need was given, for its errors
-    set(keywords PNG JPEG SVG GIF SIZE SCALE BITS INDEXED PIXELS MASK REDUCE DITHER INK ALPHA BACKGROUND ORIGIN DELAY LOOPS)
+    set(keywords PNG JPEG SVG GIF SIZE SCALE BITS INDEXED PIXELS MASK REDUCE DITHER INK ALPHA BACKGROUND ORIGIN DELAY LOOPS ROMFS)
     set(line "${name} FROM \"${CMAKE_CURRENT_LIST_FILE}\"")
     set(paths FALSE)
     foreach(word IN LISTS ARGN)
@@ -605,6 +702,15 @@ function(_dgx_images_finish)
     foreach(d IN LISTS depends)
         if(d MATCHES "^need (.+)$")
             list(APPEND made "${out}/${CMAKE_MATCH_1}.dgxi")
+        elseif(d MATCHES "^romfs ([^ ]+) ([^ ]+) (.+)$")
+            set(partition "${CMAKE_MATCH_1}")
+            set(name "${CMAKE_MATCH_2}")
+            set(need "${CMAKE_MATCH_3}")
+            # a line of a file of needs does not name the need by itself, as "dgx_image_need(<name>)" does
+            if(need MATCHES ":[0-9]+$")
+                string(APPEND need ": ${name}")
+            endif()
+            _dgx_romfs_declared("${partition}" "${need}")
         elseif(d MATCHES "^png (.+)$")
             list(APPEND pngs "${CMAKE_MATCH_1}")
         elseif(d MATCHES "^needs (.+)$" AND NOT CMAKE_MATCH_1 STREQUAL needs)
@@ -616,7 +722,7 @@ function(_dgx_images_finish)
     set(outputs ${made} "${out}/dgx_images-files.txt")
     add_custom_command(OUTPUT ${outputs}
         COMMAND ${python} "${tool}" build "${needs}" "${out}" --no-assets ${board}
-        DEPENDS "${tool}" "${needs}" ${pngs} ${files}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" "${needs}" ${pngs} ${files}
         COMMENT "DGX: the pictures of the program by its needs"
         VERBATIM)
     add_custom_target(dgx_images_made DEPENDS ${outputs})
@@ -653,10 +759,21 @@ function(_dgx_assets_finish)
     idf_build_get_property(python PYTHON)
     add_custom_command(OUTPUT "${out}/dgx_assets.S" "${out}/dgx_assets.h"
         COMMAND ${python} "${tool}" assets "${out}" ${lists}
-        DEPENDS "${tool}" ${images_made} ${fonts_made} ${modules_made}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" ${images_made} ${fonts_made} ${modules_made}
         COMMENT "DGX: the files of the pictures, the fonts and the Tcl modules embedded"
         VERBATIM)
     add_custom_target(dgx_assets_made DEPENDS "${out}/dgx_assets.S" "${out}/dgx_assets.h")
+    # after the targets that make those files: a Makefile generator copies into a target the rule of every file it takes
+    # that no target before it has, and make -j would run the copies at once
+    if(images)
+        add_dependencies(dgx_assets_made dgx_images_made)
+    endif()
+    if(fonts)
+        add_dependencies(dgx_assets_made dgx_fonts_made)
+    endif()
+    if(modules)
+        add_dependencies(dgx_assets_made dgx_tcl_made)
+    endif()
     idf_component_get_property(lib ${DGX_FONTS_COMPONENT_NAME} COMPONENT_LIB)
     set_source_files_properties("${out}/dgx_assets.S" "${out}/dgx_assets.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)
     # the files .incbin takes are no dependency CMake sees in the assembly; its text names a digest of each, so it
@@ -674,6 +791,7 @@ endfunction()
 #     dgx_tcl_need(guard.tcl CONSTANTS level1.tcmd)       # with the constants and the members of enums of level1.tcmd
 #     dgx_tcl_need(menu.tcl KEEP lsort pressed)           # the commands the files may call by a name made when they run
 #     dgx_tcl_need(console.tcl KEEP ALL)                  # every command, for scripts that come while the program runs
+#     dgx_tcl_need(menu.tcl LIBRARIES blink ROMFS res)    # into the pack of the partition res, not into the firmware
 #
 #     dgx_tcl_commands(adc.tcmd)                          # the commands in C of a file of descriptions, added by dgx_tcl_init()
 #     dgx_tcl_commands(gpio.tcmd INIT dgx_tcl_gpio_init)  # added by a function of the component, which sets up what they need
@@ -689,7 +807,10 @@ endfunction()
 # CONSTANTS names files of descriptions of lines const and enum only, whose constants and members every file of the module
 # sees; they are read after those of the sets, which declare the enums. Each makes build/dgx_tcl/constants/<name>_tcl.h,
 # the same constants as macros of C, for the component that declares the need. An error in a script stops the build with its file and line. Every module is embedded by build/dgx_assets/dgx_assets.S
-# as dgx_asset_<name>, its length dgx_asset_<name>_size, declared in dgx_assets.h, as the pictures and the fonts are.
+# as dgx_asset_<name>, its length dgx_asset_<name>_size, declared in dgx_assets.h, as the pictures and the fonts are;
+# with ROMFS <partition> it goes into that pack instead, as tcl/<name>.dgxt, DGX_ROMFS_<name> (see the part of the
+# pictures above). The firmware keeps the commands it calls all the same, and a library may be in the firmware and its
+# user in a pack, or the other way round: the program loads them in the order of the LIBRARIES.
 # With DGX_TCL_RELEASE the modules leave out their tables of lines, an error naming places in the module instead, and
 # the build writes the tables beside each module, build/dgx_tcl/<name>.lines, for dgx_tclc -w to turn such an error
 # back into lines. The modules never keep the text of their scripts (dgx_tclc -g).
@@ -722,7 +843,7 @@ function(_dgx_tcl_absolute out path)
     set(${out} "${abs}" PARENT_SCOPE)
 endfunction()
 
-# Scripts the program needs, compiled into one module: the files, then LIBRARIES, CONSTANTS and KEEP.
+# Scripts the program needs, compiled into one module: the files, then LIBRARIES, CONSTANTS, KEEP and ROMFS.
 function(dgx_tcl_need)
     if(DGX_FONTS_TOO_OLD)
         message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): the scripts compiled at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")
@@ -738,6 +859,8 @@ function(dgx_tcl_need)
     set(constants "")
     set(keep "")
     set(keep_given FALSE)
+    set(romfs "")
+    set(romfs_given FALSE)
     set(into files)
     foreach(word IN LISTS ARGN)
         if(word STREQUAL "LIBRARIES")
@@ -747,6 +870,12 @@ function(dgx_tcl_need)
         elseif(word STREQUAL "KEEP")
             set(into keep)
             set(keep_given TRUE)
+        elseif(word STREQUAL "ROMFS")
+            if(romfs_given)
+                message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): ROMFS given twice")
+            endif()
+            set(into romfs)
+            set(romfs_given TRUE)
         elseif(into STREQUAL "files" OR into STREQUAL "constants")
             _dgx_tcl_absolute(abs "${word}")
             if(NOT EXISTS "${abs}")
@@ -763,6 +892,9 @@ function(dgx_tcl_need)
     if(keep_given AND NOT keep)
         message(FATAL_ERROR "dgx_tcl_need(${ARGV0}): KEEP without the commands the files may call by names made when they run")
     endif()
+    if(romfs_given)
+        _dgx_romfs_label("dgx_tcl_need(${ARGV0})" "${romfs}")
+    endif()
     list(GET files 0 first)
     get_filename_component(name "${first}" NAME_WE)
     if(NOT name MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
@@ -778,6 +910,7 @@ function(dgx_tcl_need)
     set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIBRARIES "${libraries}")
     set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_CONSTANTS "${constants}")
     set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_KEEP "${keep}")
+    set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_ROMFS "${romfs}")
     set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_FROM "${CMAKE_CURRENT_LIST_FILE}")
     set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_LIB "${COMPONENT_LIB}")
     # the table of the commands kept goes into the component of the first need
@@ -859,6 +992,9 @@ function(_dgx_tcl_finish)
         DEPENDS "${builder}" "${dgx}/tools/dgx_tclc.c" "${dgx}/include/dgx_tcl.h" ${sources}
         COMMENT "DGX: the compiler of Tcl scripts, dgx_tclc, built for the computer"
         VERBATIM)
+    # A Makefile generator copies into a target the rule of every file it takes that no target before it has, and
+    # make -j runs the copies at once: every target whose rules take a file made here comes after the one that makes it
+    add_custom_target(dgx_tclc_made DEPENDS "${tclc}")
 
     # every file of descriptions, given to each module and to each made file
     set(cargs "")
@@ -953,7 +1089,13 @@ function(_dgx_tcl_finish)
             VERBATIM)
         list(APPEND used -u "${out}/${name}.used")
         list(APPEND modules "${out}/${name}.dgxt" "${out}/${name}.used")
-        string(APPEND index "${name} ${name}.dgxt\n")
+        get_property(romfs GLOBAL PROPERTY DGX_TCL_NEED_${name}_ROMFS)
+        set(packed "")
+        if(NOT romfs STREQUAL "")
+            _dgx_romfs_declared("${romfs}" "${from}: dgx_tcl_need(${name})")
+            set(packed " ${romfs}")
+        endif()
+        string(APPEND index "${name} ${name}.dgxt${packed}\n")
     endforeach()
     set(uses "")
     foreach(name IN LISTS needs)
@@ -987,6 +1129,7 @@ function(_dgx_tcl_finish)
                     COMMENT "DGX: the constants in C of ${stem}.tcmd"
                     VERBATIM)
                 add_custom_target(dgx_tcl_constants_${stem}_made DEPENDS "${cdir}/${stem}_tcl.h")
+                add_dependencies(dgx_tcl_constants_${stem}_made dgx_tclc_made)
             elseif(NOT made_from STREQUAL file)
                 message(FATAL_ERROR "${from}: dgx_tcl_need(${name}): CONSTANTS ${file} and ${made_from} would both make ${stem}_tcl.h")
             endif()
@@ -996,6 +1139,11 @@ function(_dgx_tcl_finish)
             list(APPEND before_files "${file}")
         endforeach()
     endforeach()
+
+    if(needs)
+        add_custom_target(dgx_tcl_modules_made DEPENDS ${modules})
+        add_dependencies(dgx_tcl_modules_made dgx_tclc_made)
+    endif()
 
     # the C files of each file of descriptions, compiled with its component
     set(made ${modules})
@@ -1020,6 +1168,10 @@ function(_dgx_tcl_finish)
             COMMENT "DGX: the commands in C of ${stem}.tcmd"
             VERBATIM)
         add_custom_target(dgx_tcl_${component}_${stem}_made DEPENDS "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h")
+        add_dependencies(dgx_tcl_${component}_${stem}_made dgx_tclc_made)
+        if(needs)
+            add_dependencies(dgx_tcl_${component}_${stem}_made dgx_tcl_modules_made)
+        endif()
         set_source_files_properties("${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)
         target_sources(${lib} PRIVATE "${dir}/${stem}_tcl.c")
         target_include_directories(${lib} PUBLIC "${dir}")
@@ -1062,10 +1214,13 @@ function(_dgx_tcl_finish)
             file(WRITE "${list}" "${index}")
         endif()
         set_property(GLOBAL PROPERTY DGX_ASSETS_MODULES "${list}")
-        set_property(GLOBAL PROPERTY DGX_ASSETS_MODULES_MADE ${modules})
+        # the list is written here, at configure time, and says which modules are embedded: a change of it alone
+        # makes dgx_assets.S and .h again
+        set_property(GLOBAL PROPERTY DGX_ASSETS_MODULES_MADE ${modules} "${list}")
     endif()
     if(needs)
         add_custom_target(dgx_tcl_made DEPENDS ${made})
+        add_dependencies(dgx_tcl_made dgx_tcl_modules_made)
         add_dependencies(${holder} dgx_tcl_made)
     endif()
     list(LENGTH needs count)
@@ -1073,8 +1228,239 @@ function(_dgx_tcl_finish)
     message(STATUS "DGX Tcl: ${count} module(s) and ${ndescribed} file(s) of descriptions, made into ${out}")
 endfunction()
 
+# ---- DGX: a pack of files in a partition of the flash, include/dgx_romfs.h ----
+#
+#     dgx_romfs_create_partition_image(res res/ FLASH_IN_PROJECT)          # res/ as the pack of the partition res
+#     dgx_romfs_create_partition_image(res res/ VERSION "1.4" ALIGN 64)    # with a version, the data of files at 64 bytes
+#     dgx_romfs_create_partition_image(res FLASH_IN_PROJECT VOLUME empty)  # no directory: a pack of no files
+#
+#     dgx_romfs_create_partition_image(<partition> [<dir>] [FLASH_IN_PROJECT] [VOLUME <name>] [VERSION <v>] [ALIGN <n>])
+#
+# As spiffs_create_partition_image() of ESP-IDF, declared in the CMakeLists of the program or of a component, once for
+# a partition; in a component the call comes after idf_component_register(). The partition is one of type data in the
+# partition table, any subtype: "res, data, undefined, , 1M". The directory is resolved from the CMakeLists that gives
+# it. VOLUME is the name of the volume, the label of the partition if not given; VERSION the version of the pack, none
+# if not given; neither may be empty. ALIGN is the alignment of the data of every file, a power of two from 16 to 4096,
+# 16 if not given. The files of the needs with ROMFS <partition> go into the pack beside those of the directory.
+#
+# Every build packs the directory and those files by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which
+# is written again only when it differs, and stops if the pack is larger than the partition or the table has no data
+# partition of that label. idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash
+# writes it too. The linux target of ESP-IDF has no partition table and no flash: the pack is made in the same place,
+# and the program finds it with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with
+# dgx_romfs_open_partition().
+
+function(dgx_romfs_create_partition_image partition)
+    set(call "dgx_romfs_create_partition_image(${partition})")
+    if(DGX_FONTS_TOO_OLD)
+        message(FATAL_ERROR "${call}: the packs made at build time need CMake 3.19 or later, and this is CMake ${CMAKE_VERSION}")
+    endif()
+    # the label names a target and a file
+    if(NOT partition MATCHES "^[A-Za-z0-9_.+-]+$")
+        message(FATAL_ERROR "${call}: a label of letters, digits and _ . + - only")
+    endif()
+    # read here, as dgx_font_need() reads its own: a keyword with one value takes the next argument as it is
+    set(one VOLUME VERSION ALIGN)
+    set(flash FALSE)
+    set(volume "${partition}")
+    set(align 16)
+    set(seen "")
+    set(unknown "")
+    set(i 1)
+    # the directory, if any, is the argument after the partition
+    if(ARGC GREATER 1 AND NOT "${ARGV1}" STREQUAL "FLASH_IN_PROJECT" AND NOT "${ARGV1}" IN_LIST one)
+        set(i 2)
+        _dgx_font_absolute(dir "${ARGV1}")
+        # an empty name would resolve to the directory of the CMakeLists
+        if("${ARGV1}" STREQUAL "" OR NOT IS_DIRECTORY "${dir}")
+            message(FATAL_ERROR "${call}: no directory '${ARGV1}' in ${CMAKE_CURRENT_LIST_DIR}")
+        endif()
+    else()
+        set(dir "-")
+    endif()
+    while(i LESS ARGC)
+        set(arg "${ARGV${i}}")
+        if(arg STREQUAL "FLASH_IN_PROJECT" OR arg IN_LIST one)
+            if(arg IN_LIST seen)
+                message(FATAL_ERROR "${call}: ${arg} given twice")
+            endif()
+            list(APPEND seen "${arg}")
+            if(arg STREQUAL "FLASH_IN_PROJECT")
+                set(flash TRUE)
+            else()
+                math(EXPR i "${i} + 1")
+                if(NOT i LESS ARGC)
+                    message(FATAL_ERROR "${call}: ${arg} without a value")
+                endif()
+                string(TOLOWER "${arg}" key)
+                set(${key} "${ARGV${i}}")
+            endif()
+        else()
+            list(APPEND unknown "${arg}")
+        endif()
+        math(EXPR i "${i} + 1")
+    endwhile()
+    if(unknown)
+        message(FATAL_ERROR "${call}: unknown words ${unknown}; expected a directory after the partition, FLASH_IN_PROJECT, VOLUME <name>, VERSION <v> or ALIGN <n>")
+    endif()
+    # an empty value is most likely a variable that is not set
+    foreach(key VERSION VOLUME)
+        string(TOLOWER "${key}" value)
+        if(key IN_LIST seen AND "${${value}}" STREQUAL "")
+            message(FATAL_ERROR "${call}: ${key} is empty")
+        endif()
+    endforeach()
+    set(power 1)
+    if(align MATCHES "^[1-9][0-9]*$")
+        math(EXPR power "${align} & (${align} - 1)")
+    endif()
+    if(NOT align MATCHES "^[1-9][0-9]*$" OR align LESS 16 OR align GREATER 4096 OR NOT power EQUAL 0)
+        message(FATAL_ERROR "${call}: ALIGN ${align}: a power of two from 16 to 4096")
+    endif()
+    get_property(partitions GLOBAL PROPERTY DGX_ROMFS_PARTITIONS)
+    if(partition IN_LIST partitions)
+        message(FATAL_ERROR "${call}: declared twice")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DGX_ROMFS_PARTITIONS "${partition}")
+    foreach(key dir flash volume align)
+        set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_${key} "${${key}}")
+    endforeach()
+    if("VERSION" IN_LIST seen)
+        set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_version "${version}")
+    endif()
+endfunction()
+
+# The rules of the packs, created at the end of the configure step, after those of the needs.
+function(_dgx_romfs_finish)
+    get_property(partitions GLOBAL PROPERTY DGX_ROMFS_PARTITIONS)
+    if(NOT partitions)
+        return()
+    endif()
+    idf_build_get_property(target IDF_TARGET)
+    idf_build_get_property(python PYTHON)
+    set(tool "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py")
+    set(out "${CMAKE_BINARY_DIR}/dgx_romfs")
+    file(MAKE_DIRECTORY "${out}")
+    # the lists of the files of the needs, those of each partition taken by the packer, and the targets that make them
+    set(lists "")
+    set(made "")
+    foreach(kind IN ITEMS "pictures IMAGES dgx_images_made" "tcl MODULES dgx_tcl_made" "fonts FONTS dgx_fonts_made")
+        separate_arguments(kind UNIX_COMMAND "${kind}")
+        list(GET kind 0 directory)
+        list(GET kind 1 property)
+        list(GET kind 2 maker)
+        get_property(list GLOBAL PROPERTY DGX_ASSETS_${property})
+        if(list)
+            list(APPEND lists "${directory}" "${list}")
+            list(APPEND made ${maker})
+        endif()
+    endforeach()
+    foreach(partition IN LISTS partitions)
+        foreach(key dir flash volume align)
+            get_property(${key} GLOBAL PROPERTY DGX_ROMFS_${partition}_${key})
+        endforeach()
+        set(image "${out}/${partition}.romfs")
+        set(options --align "${align}")
+        set(left "${lists}")
+        while(left)
+            list(POP_FRONT left directory list)
+            list(APPEND options --list "${directory}:${partition}:${list}")
+        endwhile()
+        if(NOT target STREQUAL "linux")
+            if(TARGET ${partition}-flash)
+                message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): the target ${partition}-flash is there already")
+            endif()
+            set(wrong "")
+            partition_table_get_partition_info(size "--partition-name ${partition}" "size")
+            if(NOT size)
+                set(wrong "has no partition ${partition}")
+            else()
+                # data is type 1; a pack in a partition of another type would be written over what is there, and
+                # dgx_romfs_open_partition() would not find it
+                partition_table_get_partition_info(type "--partition-name ${partition}" "type")
+                if(NOT type EQUAL 1)
+                    set(wrong "has a partition ${partition} that is not of type data")
+                endif()
+            endif()
+            if(wrong)
+                set(advice "Add to a custom table a line such as:")
+                set(line "${partition}, data, undefined, , 1M")
+                if(size)
+                    # the label is taken
+                    set(advice "Give the pack a partition of type data, under a label of its own, in a custom table:")
+                    set(line "<label>, data, undefined, , 1M")
+                endif()
+                # the build fails, not the configure, so that idf.py menuconfig opens to choose the table
+                fail_at_build_time(dgx_romfs_${partition}
+                    "dgx_romfs_create_partition_image(${partition}): the partition table ${PARTITION_CSV_PATH} ${wrong}."
+                    "${advice}"
+                    "${line}"
+                    "The table is chosen in idf.py menuconfig, under Partition Table.")
+                add_custom_target(${partition}-flash)
+                set(targets ${partition}-flash)
+                if(flash)
+                    list(APPEND targets flash)
+                endif()
+                foreach(t IN LISTS targets)
+                    add_dependencies(${t} dgx_romfs_${partition})
+                    if(TARGET encrypted-${t})
+                        add_dependencies(encrypted-${t} dgx_romfs_${partition})
+                    endif()
+                endforeach()
+                continue()
+            endif()
+            list(APPEND options --max "${size}")
+        endif()
+        # Run at every build: the files of a directory are no dependency CMake can watch. The volume and the version are
+        # given quoted, never through a list, which a ";" or a bracket in them would cut or join.
+        get_property(versioned GLOBAL PROPERTY DGX_ROMFS_${partition}_version SET)
+        if(versioned)
+            get_property(version GLOBAL PROPERTY DGX_ROMFS_${partition}_version)
+            add_custom_target(dgx_romfs_${partition} ALL
+                COMMAND ${python} "${tool}" pack "${dir}" "${image}" --volume "${volume}" --version "${version}" ${options}
+                BYPRODUCTS "${image}"
+                COMMENT "DGX: the pack of the partition ${partition}"
+                VERBATIM)
+        else()
+            add_custom_target(dgx_romfs_${partition} ALL
+                COMMAND ${python} "${tool}" pack "${dir}" "${image}" --volume "${volume}" ${options}
+                BYPRODUCTS "${image}"
+                COMMENT "DGX: the pack of the partition ${partition}"
+                VERBATIM)
+        endif()
+        if(made)
+            add_dependencies(dgx_romfs_${partition} ${made})
+        endif()
+        if(target STREQUAL "linux")
+            continue()
+        endif()
+        idf_component_get_property(main_args esptool_py FLASH_ARGS)
+        idf_component_get_property(sub_args esptool_py FLASH_SUB_ARGS)
+        # written as plain bytes unless the table marks the partition as encrypted
+        esptool_py_partition_needs_encryption(encrypted ${partition})
+        set(plaintext "")
+        if(NOT encrypted)
+            set(plaintext ALWAYS_PLAINTEXT)
+        endif()
+        esptool_py_flash_target(${partition}-flash "${main_args}" "${sub_args}" ${plaintext})
+        esptool_py_flash_to_partition(${partition}-flash ${partition} "${image}")
+        set(targets ${partition}-flash)
+        if(flash)
+            esptool_py_flash_to_partition(flash ${partition} "${image}")
+            list(APPEND targets flash)
+        endif()
+        foreach(t IN LISTS targets)
+            add_dependencies(${t} dgx_romfs_${partition})
+            if(TARGET encrypted-${t})
+                add_dependencies(encrypted-${t} dgx_romfs_${partition})
+            endif()
+        endforeach()
+    endforeach()
+endfunction()
+
 if(NOT DGX_FONTS_TOO_OLD)
     cmake_language(DEFER CALL _dgx_tcl_finish)
     cmake_language(DEFER CALL _dgx_images_finish)
     cmake_language(DEFER CALL _dgx_assets_finish)
+    cmake_language(DEFER CALL _dgx_romfs_finish)
 endif()

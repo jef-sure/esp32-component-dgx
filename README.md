@@ -53,6 +53,8 @@ Besides the usual drawing primitives:
 - fonts from TTF and OTF files and pictures from PNG, JPEG, GIF and SVG files,
   declared in CMake and made for the board at build time, sized in points or
   millimetres for its display;
+- pictures, fonts, texts and scripts in a pack of files, a partition of the
+  flash read in place and written without the program;
 - a JPEG decoder of its own for pictures kept as JPEG: it runs on both
   processors where the chip has two, and on an ESP32-S3 uses the vector
   instructions too, drawing a 320x240 photo in 10.2 ms where esp_new_jpeg
@@ -98,6 +100,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
   - [An icon or a logo straight on the display](#an-icon-or-a-logo-straight-on-the-display)
   - [Pictures from PNG files](#pictures-from-png-files)
   - [A JPEG picture](#a-jpeg-picture)
+  - [Files in a partition of their own](#files-in-a-partition-of-their-own)
   - [A palette, a fade and a flash](#a-palette-a-fade-and-a-flash)
   - [Crossfade between two pictures](#crossfade-between-two-pictures)
   - [A soft shape stamped anywhere](#a-soft-shape-stamped-anywhere)
@@ -988,6 +991,52 @@ both. The decoders, the memory they take, the times:
 [examples/jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo)
 draws them on a CYD.
 
+### Files in a partition of their own
+
+Pictures, fonts, texts and Tcl scripts can stay out of the firmware, in a
+pack: one file the build makes of a directory and writes into a partition of
+the flash. A new picture or a corrected text is then flashed without the
+program, and the program still reads it in place, with no copy in RAM.
+
+```
+# partitions.csv
+res,      data, undefined, ,       1M
+```
+
+```cmake
+dgx_image_need(wifi PNG art/wifi.png BITS 1 ROMFS res)          # into the pack, not into the firmware
+dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)   # the files of res/ and that picture
+```
+
+```c
+#include "dgx_assets.h"
+#include "dgx_image_file.h"
+#include "dgx_romfs.h"
+
+static dgx_romfs_t      res;
+static dgx_image_file_t wifi;
+dgx_romfs_file_t        file;
+ESP_ERROR_CHECK(dgx_romfs_open_partition("res", &res));
+if (dgx_romfs_find(&res, DGX_ROMFS_wifi, &file) == ESP_OK)
+    dgx_image_file_open(dgx_romfs_data(&res, &file), file.size, &wifi);
+if (dgx_romfs_find(&res, "texts/help.txt", &file) == ESP_OK)
+    show_help(dgx_romfs_data(&res, &file), file.size);   /* a function of the program; no zero ends the text */
+```
+
+```sh
+idf.py flash        # the program and the pack
+idf.py res-flash    # the pack alone
+```
+
+The pack is a romfs image with a checksum and, if you give it one, a version.
+The pack is whole only if `dgx_romfs_verify()` returns `ESP_OK`; the version,
+`dgx_romfs_version()`, tells a pack made for another version of the program.
+The same calls open a pack on an SD card and, in a program built for the
+computer, from a file:
+[A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md).
+Example: [examples/romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo),
+a Tcl script with its font, icon and text in a pack, on a CYD.
+
 ### A palette, a fade and a flash
 
 An 8-bit virtual screen holds indices; its table of 256 RGB565 colors is
@@ -1744,6 +1793,7 @@ idf.py flash monitor
 | [tcl_draw](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_draw) | CYD | a Tcl script draws on the display with the commands `dgx` |
 | [tcl_console](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_console) | CYD | Tcl typed on the serial port, compiled on the chip, while scripts it started go on |
 | [tcl_chart](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/tcl_chart) | CYD | a Tcl script makes a chart of a temperature and a humidity, pushes a value a second and draws its axes and a ring |
+| [romfs_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/romfs_demo) | CYD | an icon, a font, a text and a Tcl script in a pack of a partition of their own, updated by `idf.py res-flash` without the program |
 | [st7796s_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/st7796s_demo) | ESP32 with a 320x480 ST7796S module on SPI | a check of a module: named colors and ramps at 16 and 18 bits a pixel, the eight ways the screen can lie on the panel, the time of a fill |
 | [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a module: named colors and ramps, the eight ways the screen can lie on the panel, the time of a fill, lines one pixel wide |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 with a 3.12" SSD1322 OLED on the 8-bit parallel bus | 16 grays, text in two fonts, lines and circles, a gray ramp |
@@ -1886,6 +1936,10 @@ the other libraries and what LovyanGFX draws wrong:
   virtual screen, with their colors reduced and dithered if asked, embedded
   aligned and read in place, or read from a file system or the network;
   icons and pictures drawn with soft edges; animations of GIF files.
+- A pack of files: a directory made into a romfs image at build time, with a
+  version and a checksum, and read in place in a partition of the flash or in
+  memory, or read in pieces from an SD card; the pictures, fonts and Tcl
+  scripts of the build go into it by one word in CMake.
 - JPEG pictures drawn on any screen by DGX's own decoder, by blocks with no
   picture in memory, on two processors where the chip has them and by the
   vector instructions of an ESP32-S3; on an ESP32-P4 by its hardware.
@@ -1971,6 +2025,7 @@ Beyond the recipes:
 | [Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-ru.md)) | the controllers, their constructors and options, a panel of your own module |
 | [Fonts made at build time](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md)) | needs, sizes, characters, rules, licenses, soft edges, patches |
 | [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-ru.md)) | needs of pictures, the three kinds, colors, the files the build makes and embeds, the format |
+| [A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md)) | pictures, fonts, texts and scripts apart from the firmware: the partition, the call in CMake, reading the files, versions, an SD card, the format |
 | [font2c](https://github.com/jef-sure/esp32-component-dgx/blob/main/font2c/README.md), [the font editor](https://github.com/jef-sure/esp32-component-dgx/blob/main/font-editor/README.md) | converting fonts by hand, fixing glyphs |
 | [Handwriting](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md)), [the pen](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md)) | handwritten fonts, writing at the pace of a pen, the soft pen and what it costs |
 | [Morphing](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md)) | the dot morphs and their renderers |

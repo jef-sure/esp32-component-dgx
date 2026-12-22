@@ -334,6 +334,146 @@ def about_of(data):
     return data[at:at + n].decode("utf-8") if at else ""
 
 
+def letters_of_dgxf(path):
+    """The characters a file of a font has, by the ranges of its header."""
+    if not os.path.exists(path):
+        return None
+    data = open(path, "rb").read()
+    count, = struct.unpack_from("<H", data, 22)
+    ranges, = struct.unpack_from("<I", data, 32)
+    out = set()
+    for i in range(count):
+        first, number, _ = struct.unpack_from("<III", data, ranges + 12 * i)
+        out |= {chr(c) for c in range(first, first + number)}
+    return out
+
+
+def test_romfs(work):
+    """A need with romfs <partition> is written as a file of bytes into pack/ and listed for the pack of the
+    partition; the firmware has neither its function nor its glyphs."""
+    d = os.path.join(work, "romfs")
+    os.makedirs(d, exist_ok=True)
+    outdir = os.path.join(d, "out")
+    pack = os.path.join(outdir, "pack")
+    read = lambda name: open(os.path.join(outdir, name), encoding="utf-8").read()
+    listed = lambda: read("dgx_fonts-files.txt").splitlines() if os.path.exists(os.path.join(outdir, "dgx_fonts-files.txt")) else None
+    packed_files = lambda: sorted(os.listdir(pack)) if os.path.isdir(pack) else []
+    face = "size 14px\npostscript DejaVuSans\n"
+
+    def compiles():
+        run = subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-Wno-unused-parameter", "-c", f"-I{STUBS}", f"-I{os.path.join(DGX, 'include')}",
+                              "-include", os.path.join(STUBS, "esp_log.h"), os.path.join(outdir, "dgx_fonts.c"), "-o", os.path.join(outdir, "dgx_fonts.o")],
+                             capture_output=True, text=True)
+        check(run.returncode == 0, f"dgx_fonts.c compiles: {run.stderr.strip()}")
+
+    two = f"need a\n{face}letters ABC\nneed b\n{face}letters xyz\nromfs res\n"
+    code, out, err = build(d, two)
+    check(code == 0, f"a need in the pack: {err.strip()}")
+    if code:
+        return
+    h, c = read("dgx_fonts.h"), read("dgx_fonts.c")
+    check("dgx_font_a;" in h and "dgx_font_b" not in h and "dgx_font_b" not in c, "the packed need has no dgx_font_b")
+    check(glyphs_of(os.path.join(outdir, "dgx_fonts.c"), "dgx_font_a") == set("ABC"), "the firmware's font has only the letters of its need")
+    check("#define DGX_FONT_B_PX 14\n" in h and "#define DGX_FONT_B_MADE 1\n" in h, "the macros of a packed need stay")
+    check(any(l.startswith("/* b:") and "in the pack of the partition res" in l for l in h.splitlines()), "the comment names the partition")
+    check("#define DGX_FONT_NEEDS(X) X(a)\n" in h, "DGX_FONT_NEEDS names the fonts of the firmware")
+    check(listed() == ["dgx_font_b pack/b.dgxf res"], f"the list of the packed font: {listed()}")
+    check(letters_of_dgxf(os.path.join(pack, "b.dgxf")) == set("xyz"), f"the file of b has its letters: {letters_of_dgxf(os.path.join(pack, 'b.dgxf'))}")
+    check(not [f for f in os.listdir(outdir) if f.endswith(".dgxf")], "no file of a font beside dgx_fonts.c without files")
+    used = read("fonts-used.txt")
+    check("b at 14 px" in used and re.search(r"used by: b at 14 px.*in the pack of the partition res", used)
+          and not re.search(r"used by: a at .*partition", used), f"fonts-used.txt names the partition: {used}")
+    stamp = os.stat(os.path.join(pack, "b.dgxf")).st_mtime_ns
+    code, out, err = build(d, two)
+    check(code == 0 and "as they were" in out and os.stat(os.path.join(pack, "b.dgxf")).st_mtime_ns == stamp, f"nothing rewritten: {err.strip()}")
+
+    # one font within one place, with the letters of all its needs; another partition, another font
+    needs = (f"need a\n{face}letters ABC\nneed b\n{face}letters xy\nromfs res\nneed c\n{face}letters z\nromfs res\n"
+             f"need d\n{face}letters 12\nromfs other\n")
+    code, out, err = build(d, needs)
+    check(code == 0, f"packed needs of one face: {err.strip()}")
+    if code == 0:
+        have = [letters_of_dgxf(os.path.join(pack, f"{n}.dgxf")) for n in "bcd"]
+        check(have == [set("xyz"), set("xyz"), set("12")], f"one font within a partition: {have}")
+        check(listed() == ["dgx_font_b pack/b.dgxf res", "dgx_font_c pack/c.dgxf res", "dgx_font_d pack/d.dgxf other"], f"the list: {listed()}")
+        check(glyphs_of(os.path.join(outdir, "dgx_fonts.c"), "dgx_font_a") == set("ABC"), "the firmware's font takes none of them")
+
+    # one name in one place is one need
+    code, out, err = build(d, f"need b\n{face}letters x\nromfs res\nneed b\n{face}letters y\nromfs res\n")
+    check(code == 0 and letters_of_dgxf(os.path.join(pack, "b.dgxf")) == set("xy") and packed_files() == ["b.dgxf"],
+          f"two declarations of one place are one need, the files of before gone: {err.strip()} {packed_files()}")
+    check("const dgx_font_t" not in read("dgx_fonts.c"), "needs only in the pack: no font in dgx_fonts.c")
+    compiles()
+
+    # every kind of need: a font of DGX, one of C of the program, a handwritten one
+    mine = re.sub(r"\bTerminusTTFMedium12\b", "Mine12", open(os.path.join(DGX, "src", "fonts", "TerminusTTFMedium12.c"), encoding="utf-8").read())
+    mine_c = os.path.join(d, "Mine12.c")
+    with open(mine_c, "w", encoding="utf-8") as f:
+        f.write(mine)
+    with open(os.path.join(d, "tiny.json"), "w", encoding="utf-8") as f:
+        json.dump(TINY_HW, f)
+    kinds = (f"need hand\ndgx font0ss\nletters abc\nromfs res\nneed mine\nfile {mine_c}\nletters 0123\nromfs res\n"
+             f"need pen\nsource {os.path.join(d, 'tiny.json')}\nromfs res\n")
+    code, out, err = build(d, kinds)
+    check(code == 0, f"the other kinds in the pack: {err.strip()}")
+    if code == 0:
+        h = read("dgx_fonts.h")
+        check("fonts/font0ss.h" not in h and "dgx_font_hand" not in h and "#define dgx_font" not in h and "extern const" not in h
+              and "dgx_hw_font.h" not in h, f"the header pulls no packed font into the firmware: {h}")
+        check("#define DGX_FONT_HAND_MADE 0\n" in h and "#define DGX_FONT_PEN_MADE 0\n" in h, "MADE of the packed fonts as they are")
+        check(packed_files() == ["hand.dgxf", "mine.dgxf", "pen.dgxf"], f"the files of the pack: {packed_files()}")
+        check("license: " in about_of(open(os.path.join(pack, "hand.dgxf"), "rb").read()), "a font of DGX in the pack tells its license")
+        check("0" in (letters_of_dgxf(os.path.join(pack, "mine.dgxf")) or ()), "the font of C of the program is written")
+        compiles()
+
+    # with files: the packed fonts are not embedded again
+    code, out, err = build(d, "files\n" + kinds + f"need a\n{face}letters ABC\nneed e\n{face}letters q\nromfs res\n")
+    check(code == 0, f"packed needs with files: {err.strip()}")
+    if code == 0:
+        lines = listed() or []
+        for n in ("hand", "mine", "pen", "e"):
+            of = [l for l in lines if l.split()[0] == f"dgx_font_{n}"]
+            check(of == [f"dgx_font_{n} pack/{n}.dgxf res"], f"one line of {n}, of the pack: {of}")
+        check(not any(l.split()[0] == "Mine12" for l in lines) and not os.path.exists(os.path.join(outdir, "Mine12.dgxf")),
+              "a font of C only in the pack is not among the embedded files")
+        check("font0ss font0ss.dgxf" in lines and any(l.startswith("dgx_font_a dgx_font_a") for l in lines),
+              f"every font of DGX and the firmware's are there as before: {lines}")
+        check(not any("dgx_font_e" in l and "pack/" not in l for l in lines), "a packed font made is not embedded")
+
+    # taken back, the file and the line go
+    code, out, err = build(d, f"files\nneed e\n{face}letters q\n")
+    check(code == 0 and packed_files() == [] and not any("pack/" in l for l in listed() or ["pack/"]), f"taken back with files: {err.strip()} {packed_files()}")
+    build(d, two)
+    code, out, err = build(d, f"need b\n{face}letters xyz\n")
+    check(code == 0 and packed_files() == [] and listed() is None and "dgx_font_b" in read("dgx_fonts.h"), f"taken back: {err.strip()} {packed_files()}")
+
+    # mistakes
+    old = os.path.join(d, "Old.c")
+    with open(old, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"const dgx_font_t Mine12 = \{(.*?)\n?\};", r"dgx_font_t *Mine12(void) { static dgx_font_t f = {\1}; return &f; }", mine, flags=re.S))
+    cases = [
+        ("two places", f"need b /a/CMakeLists.txt\n{face}letters x\nneed b /b/CMakeLists.txt\n{face}letters y\nromfs res\n",
+         "the need b is declared twice with different places: in the firmware in /a/CMakeLists.txt, in the pack of the partition res in /b/CMakeLists.txt"),
+        ("two partitions", f"need b /a/CMakeLists.txt\n{face}letters x\nromfs one\nneed b /b/CMakeLists.txt\n{face}letters x\nromfs res\n",
+         "in the pack of the partition one in /a/CMakeLists.txt, in the pack of the partition res in /b/CMakeLists.txt"),
+        ("romfs twice", f"need b\n{face}letters x\nromfs res\nromfs res\n", "romfs given twice for the need b"),
+        ("romfs without a label", f"need b\n{face}letters x\nromfs\n", "romfs without a label"),
+        ("a label that is none", f"need b\n{face}letters x\nromfs a b\n", "romfs 'a b': a label"),
+        ("a font that is a function", f"need old\nfile {old}\nletters 0\nromfs res\n", "the need old goes into the pack of the partition res"),
+        ("a list's font of the name of a packed need", f"need b\n{face}letters x\nromfs res\nlist {os.path.join(d, 'b.list')}\n",
+         "dgx_font_b"),
+    ]
+    with open(os.path.join(d, "b.list"), "w", encoding="utf-8") as f:
+        f.write(f"-n dgx_font_b {dejavu_file()} 12 0x41 0x5a\n")
+    for what, needs, expected in cases:
+        code, out, err = build(d, needs)
+        check(code == 1 and expected in err, f"{what}: told '{expected}', got exit {code}: {err.strip()}")
+    with open(os.path.join(d, "deny.rules"), "w", encoding="utf-8") as f:
+        f.write('deny "DejaVu*"\n')
+    code, out, err = build(d, f"rules {os.path.join(d, 'deny.rules')}\nneed b\n{face}letters x\nromfs res\n", rules=False)
+    check(code == 1 and "DejaVu" in err and "deny" in err, f"a deny holds for a packed font: {err.strip()}")
+
+
 def test_bin(work):
     """font2c -bin writes a font also as a file of bytes, from the numbers and bytes of its C: the same file but the text
     about the font as font2bin.c writes of the C compiled, for fonts of 1, 2 and 4 bits a pixel and a handwritten one;
@@ -970,6 +1110,8 @@ def test_cmake(work):
     with open(os.path.join(cm, "x.needs"), "w", encoding="utf-8-sig") as f:
         f.write("need fromfile\nsize 12px\npostscript DejaVuSans\nletters [{]; \ntext t.txt\n"
                 "need softfile\nsize 12px\npostscript DejaVuSans\nbits 4\ntext t.txt\n")
+    with open(os.path.join(cm, "nope.needs"), "w", encoding="utf-8") as f:
+        f.write("need gone\nsize 12px\npostscript DejaVuSans\nletters a\nromfs nope\n")
     with open(os.path.join(cm, "own.letters"), "w", encoding="utf-8") as f:
         f.write("xyz")
     with open(os.path.join(cm, "own.list"), "w", encoding="utf-8") as f:
@@ -1031,6 +1173,18 @@ elseif(CASE STREQUAL "no_value")
     dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans TEXTS t.txt LETTERS)
 elseif(CASE STREQUAL "scale_bad")
     dgx_fonts_scale(FIT 320)
+elseif(CASE STREQUAL "romfs_empty")
+    dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans LETTERS a ROMFS)
+elseif(CASE STREQUAL "romfs_two")
+    dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans LETTERS a ROMFS res other)
+elseif(CASE STREQUAL "romfs_twice")
+    dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans ROMFS res LETTERS a ROMFS res)
+elseif(CASE STREQUAL "romfs_label")
+    dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans LETTERS a ROMFS a:b)
+elseif(CASE STREQUAL "romfs_nope")
+    dgx_font_need(b SIZE 12px POSTSCRIPT DejaVuSans TEXTS t.txt ROMFS nope)
+elseif(CASE STREQUAL "romfs_file_nope")
+    dgx_font_needs_file(nope.needs)
 endif()
 """)
 
@@ -1110,7 +1264,11 @@ endif()
               f"the scale of the rule in sixteenths, 19/16, in the header and told, 12 pt made at 14 px: {(run.stdout + run.stderr).strip()[-300:]}")
     for case, expected in (("missing", "none.txt does not exist"), ("twice", "SIZE given twice"), ("bits_twice", "BITS given twice"),
                            ("no_value", "LETTERS without a value"),
-                           ("scale_bad", "expected a number, FIT <w> <h>, FIT <w> <h> FRACTION or MM <x>")):
+                           ("scale_bad", "expected a number, FIT <w> <h>, FIT <w> <h> FRACTION or MM <x>"),
+                           ("romfs_empty", "dgx_font_need(b): ROMFS without a label"), ("romfs_two", "dgx_font_need(b): ROMFS takes one label"),
+                           ("romfs_twice", "dgx_font_need(b): ROMFS given twice"), ("romfs_label", "dgx_font_need(b): ROMFS 'a:b': a label"),
+                           ("romfs_nope", "CMakeLists.txt: dgx_font_need(b): ROMFS nope: no dgx_romfs_create_partition_image(nope) declares"),
+                           ("romfs_file_nope", "nope.needs:5: gone: ROMFS nope: no dgx_romfs_create_partition_image(nope) declares")):
         build_dir, run = configure(case)
         said = " ".join(run.stderr.split())  # CMake wraps its messages
         check(run.returncode != 0 and expected in said, f"{case}: told '{expected}': {said[-300:]}")
@@ -1218,6 +1376,7 @@ def main():
         test_font2c_long_paths(work)
         test_editor_round_trip(work)
         test_bin(work)
+        test_romfs(work)
         test_scale_rules(work)
         test_patches(work)
         test_cmake(work)
