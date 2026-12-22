@@ -49,6 +49,35 @@ const dgx_rgb_panel_t dgx_rgb_panel_jc8048b070n = {
     .pclk_max_hz = 38000000u,
 };
 
+/*
+ * The 7-inch 1024x600 panel of the Guition JC1060F570C, an ESP32-S31: a
+ * JD9165 by the maker's specification, in DE mode (its MODE pin is high on
+ * the board). The timing of the maker's demo, 1344 pixel clocks a row and 635
+ * rows a frame, which are the typical ones of the JD9165BA sheet at 1024x600;
+ * the sheet asks for 41.4 to 67.2 MHz. The demo runs it at 34; the board holds
+ * 44, 51 frames a second.
+ */
+const dgx_rgb_panel_t dgx_rgb_panel_jc1060f570 = {
+    .name = "JC1060F570",
+    .video =
+        {
+            .width             = 1024,
+            .height            = 600,
+            .hsync_pulse_width = 24,
+            .hsync_back_porch  = 160,
+            .hsync_front_porch = 136,
+            .vsync_pulse_width = 1,
+            .vsync_back_porch  = 23,
+            .vsync_front_porch = 11,
+            .hsync_idle_low    = false,
+            .vsync_idle_low    = false,
+            .de_idle_high      = false,
+            .pclk_active_neg   = true,
+        },
+    .pclk_min_hz = 41400000u,
+    .pclk_max_hz = 67200000u,
+};
+
 static void dgx_rgb_panel_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
 {
     dgx_rgb_panel_screen_t *scr   = (dgx_rgb_panel_screen_t *)_scr;

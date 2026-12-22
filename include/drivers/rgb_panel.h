@@ -33,6 +33,14 @@ typedef struct _dgx_rgb_panel_t {
  */
 extern const dgx_rgb_panel_t dgx_rgb_panel_jc8048b070n;
 
+/**
+ * @brief The 7-inch 1024x600 panel of the Guition JC1060F570C, an ESP32-S31.
+ *
+ * A JD9165 with the timing of the maker's demo. A pixel clock of 44 MHz, 51
+ * frames a second, is within the 41.4 to 67.2 MHz the sheet asks for.
+ */
+extern const dgx_rgb_panel_t dgx_rgb_panel_jc1060f570;
+
 /** @brief How many frame buffers the display has. */
 typedef enum {
     DgxRgbOneFrame  = 1, /*!< drawing shows at the next pass of the scan, and a moving picture may tear */

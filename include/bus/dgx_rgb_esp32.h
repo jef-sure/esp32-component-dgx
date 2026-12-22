@@ -5,10 +5,10 @@
  *  Copyright (c) 2021-2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  *
- *  A display on the parallel RGB interface of the chip (the LCD peripheral
- *  of an ESP32-S3, of an ESP32-P4): 16 data lines, a pixel clock, HSYNC,
- *  VSYNC and DE. The panel has no memory and no commands; the bus keeps its
- *  frame buffer in PSRAM and sends it all the time, through two bounce
+ *  A display on the parallel RGB interface of the chip (the LCD peripheral of
+ *  an ESP32-S3, an ESP32-P4, an ESP32-S31): 16 data lines, a pixel clock,
+ *  HSYNC, VSYNC and DE. The panel has no memory and no commands; the bus keeps
+ *  its frame buffer in PSRAM and sends it all the time, through two bounce
  *  buffers in internal memory that the bus fills from it. Drawing goes into
  *  the frame buffer and is on the panel at the next pass of the scan.
  *
@@ -25,6 +25,12 @@
  *  other core, on a Sunton ESP32-8048S070 at 33 MHz, the copy ran beside
  *  the drawing, could not keep up, and the picture shook. At 33 MHz the
  *  other core keeps off PSRAM; with drawing there the bus holds 20 MHz.
+ *
+ *  On an ESP32-S31 there are no bounce buffers and no copy: its GDMA reads
+ *  the frame buffer from PSRAM by itself, on whichever core the display was
+ *  made. A frame that still ran short of data, at a pixel clock too high for
+ *  what the program does in PSRAM, is counted, and the next one starts anew
+ *  from its first pixel, so the picture does not stay shifted.
  *
  *  A program that writes to the flash, to NVS or for an update, sets
  *  CONFIG_SPIRAM_XIP_FROM_PSRAM. Without it IDF turns the cache off for
@@ -88,6 +94,10 @@ dgx_bus_protocols_t *dgx_rgb_init(const dgx_rgb_pins_t *pins, uint32_t pclk_hz);
  * to send its bounce buffer, which still held rows of before: the bus did
  * not keep up. Each count goes round after 2^32; the two longest times are
  * of the time since the counters were last read, and start again.
+ *
+ * On an ESP32-S31, where nothing is copied, look at underruns: any that come
+ * while the program runs mean the pixel clock is too high for what it does
+ * in PSRAM. The numbers of the copies are 0.
  */
 typedef struct _dgx_rgb_counters_t {
     uint32_t frames;       /*!< frames started */
@@ -96,6 +106,7 @@ typedef struct _dgx_rgb_counters_t {
     uint32_t copy_us_most; /*!< the longest copy */
     uint32_t period_us;    /*!< what the panel takes to send one bounce buffer, the time a copy has */
     uint32_t gap_us_most;  /*!< the longest time between the starts of two copies, which come period_us apart: a copy started late by the difference */
+    uint32_t underruns;    /*!< frames that ran short of data, on an ESP32-S31; the next one is whole again. 0 on the other chips */
 } dgx_rgb_counters_t;
 
 /** @brief Read the counters of the display on this bus. */
@@ -109,8 +120,9 @@ typedef struct _dgx_rgb_bench_step_t {
     uint16_t gap_us;      /*!< the longest time between two copies, with the picture still or while drawing */
     uint8_t  still_pct;   /*!< the share of the core of the display the copies took with nothing drawn */
     uint8_t  drawing_pct; /*!< and while the bench drew */
-    uint8_t  holds;       /*!< 1: the bus kept up, gap_us within two periods */
-    uint8_t  reserved[3];
+    uint8_t  holds;       /*!< 1: the bus kept up, gap_us within two periods and no underruns */
+    uint8_t  reserved;
+    uint16_t underruns;   /*!< frames that ran short of data, on an ESP32-S31 */
 } dgx_rgb_bench_step_t;
 
 #define DGX_RGB_BENCH_VERSION 1
@@ -123,6 +135,8 @@ typedef struct _dgx_rgb_bench_step_t {
 #define DGX_RGB_BENCH_NO_XIP 0x02u
 /** @brief dgx_rgb_bench_t.flags: CONFIG_LCD_RGB_RESTART_IN_VSYNC is set with an IDF whose esp_lcd keeps on counting across frames. */
 #define DGX_RGB_BENCH_RESTART 0x04u
+/** @brief dgx_rgb_bench_t.flags: the chip sends the frame buffer from PSRAM with no copies, an ESP32-S31; a clock holds with no underruns. */
+#define DGX_RGB_BENCH_NO_COPIES 0x08u
 
 /**
  * @brief What dgx_rgb_bench() found on the board at hand.
@@ -159,7 +173,9 @@ typedef struct _dgx_rgb_bench_t {
  * picture on the screen does not change, and nothing may be drawn on it
  * meanwhile. A clock holds when no copy started after the panel had begun to
  * send its bounce buffer: the longest time between two copies, see
- * dgx_rgb_counters(), is within two periods. What the bench found is logged.
+ * dgx_rgb_counters(), is within two periods. On an ESP32-S31 it holds when no
+ * frame ran short of data; one that does not may show as a flicker while the
+ * bench runs. What the bench found is logged.
  * Takes 1.5 s a clock, so it is for once, not for every start: keep what it
  * gives.
  *

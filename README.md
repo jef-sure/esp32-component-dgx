@@ -1998,16 +1998,18 @@ The transports on each chip, and the chips DGX has run on:
 | ESP32-C3 | yes | — | — | — | yes |
 | ESP32-C2, ESP32-C5, ESP32-C6, ESP32-C61, ESP32-H2 | yes | — | — | — | — |
 | ESP32-P4 | yes | yes | yes | yes | yes |
+| ESP32-S31 | yes | yes | yes | — | yes |
 
 Among the boards: the CYD with an ESP32 and an ILI9341 on SPI; an ESP32-C3
 with a GC9A01 on SPI; the Guition JC4827W543 with an ESP32-S3 and an NV3041A
 on QSPI, the Waveshare ESP32-S3-Touch-AMOLED-1.32 with a CO5300 on QSPI, and
 the Guition JC3248W535 with an AXS15231B on QSPI; the Guition JC1060P470,
-JC8012P4A1C and JC4880P443C with an ESP32-P4 and MIPI-DSI displays. For the
+JC8012P4A1C and JC4880P443C with an ESP32-P4 and MIPI-DSI displays; the
+Guition JC1060F570C with an ESP32-S31 and a parallel RGB display. For the
 other chips, a program with every driver and every header of DGX builds with
 ESP-IDF 5.5.4 and 6.1, without a warning from DGX. It builds too for the
-ESP32-H21, ESP32-H4 and ESP32-S31, which ESP-IDF 6.1 has as preview targets;
-the ESP32-S31 has the 8-bit parallel and RGB transports as well.
+ESP32-H21 and ESP32-H4, which ESP-IDF 6.1 has as preview targets, as it has
+the ESP32-S31.
 
 On the C and H chips `SPI2_HOST` is the only SPI host for displays, and the
 ESP32-C2, C3, C6 and H2 have no PSRAM: a screen kept in memory, such as that
@@ -2030,7 +2032,7 @@ Beyond the recipes:
 | [Handwriting](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md)), [the pen](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md)) | handwritten fonts, writing at the pace of a pen, the soft pen and what it costs |
 | [Morphing](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md)) | the dot morphs and their renderers |
 | [A MIPI-DSI display](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-ru.md)), [how it is built](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-ru.md)) | using the DSI displays of an ESP32-P4, and the measurements behind it |
-| [A parallel RGB display](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-ru.md)) | the RGB displays of an ESP32-S3: how the bus sends the frame, the Sunton ESP32-8048S070, what it costs the processor |
+| [A parallel RGB display](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-ru.md)) | the RGB displays of an ESP32-S3 and an ESP32-S31: how the bus sends the frame, the Sunton ESP32-8048S070 and the Guition JC1060F570C, what it costs the processor |
 | [The window on the computer](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-ru.md)) | several windows, mouse and keyboard, the figures of the title, scripts, the linux target of ESP-IDF |
 | [An Arduino sketch](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-ru.md)) | Arduino libraries sharing a bus with a display, PlatformIO |
 | [Benchmarks](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-ru.md)) | the numbers behind [How fast](#how-fast) |

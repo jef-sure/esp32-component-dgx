@@ -2028,16 +2028,18 @@ DGX написана для любого чипа ESP32, который подд
 | ESP32-C3 | да | — | — | — | да |
 | ESP32-C2, ESP32-C5, ESP32-C6, ESP32-C61, ESP32-H2 | да | — | — | — | — |
 | ESP32-P4 | да | да | да | да | да |
+| ESP32-S31 | да | да | да | — | да |
 
 Среди плат: CYD с ESP32 и ILI9341 на SPI; ESP32-C3 с GC9A01 на SPI; Guition
 JC4827W543 с ESP32-S3 и NV3041A на QSPI, Waveshare
 ESP32-S3-Touch-AMOLED-1.32 с CO5300 на QSPI и Guition JC3248W535 с AXS15231B
 на QSPI; Guition JC1060P470, JC8012P4A1C и JC4880P443C с ESP32-P4 и
-дисплеями MIPI-DSI. Для остальных чипов программа со всеми драйверами и
+дисплеями MIPI-DSI; Guition JC1060F570C с ESP32-S31 и дисплеем на
+параллельном RGB. Для остальных чипов программа со всеми драйверами и
 всеми заголовками DGX собирается в ESP-IDF 5.5.4 и 6.1 без единого
-предупреждения от DGX. Собирается она и для ESP32-H21, ESP32-H4 и ESP32-S31,
-которые в ESP-IDF 6.1 есть как предварительные цели (preview); у ESP32-S31
-есть ещё 8-битная параллельная шина и RGB.
+предупреждения от DGX. Собирается она и для ESP32-H21 и ESP32-H4,
+которые в ESP-IDF 6.1 есть как предварительные цели (preview), как и сам
+ESP32-S31.
 
 На чипах C и H `SPI2_HOST` — единственный хост SPI для дисплеев, а у
 ESP32-C2, C3, C6 и H2 нет PSRAM: экран, который хранится в памяти, как у
@@ -2060,7 +2062,7 @@ ESP32-C2, C3, C6 и H2 нет PSRAM: экран, который хранится
 | [Рукописный текст](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md)), [перо](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md)) | рукописные шрифты, письмо в темпе пера, мягкое перо и во что оно обходится |
 | [Морфинг](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md)) | морфинг точек и его рендереры |
 | [Дисплей MIPI-DSI](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-usage-en.md)), [как он устроен](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/dsi-display-en.md)) | работа с дисплеями DSI на ESP32-P4 и замеры, на которых она построена |
-| [Дисплей на параллельном RGB](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-en.md)) | дисплеи RGB на ESP32-S3: как шина отправляет кадр, Sunton ESP32-8048S070, во что это обходится процессору |
+| [Дисплей на параллельном RGB](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/rgb-display-en.md)) | дисплеи RGB на ESP32-S3 и ESP32-S31: как шина отправляет кадр, Sunton ESP32-8048S070 и Guition JC1060F570C, во что это обходится процессору |
 | [Окно на компьютере](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/host-window-en.md)) | несколько окон, мышь и клавиатура, числа в заголовке, скрипты, цель linux в ESP-IDF |
 | [Скетч Arduino](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/arduino-en.md)) | библиотеки Arduino на одной шине с дисплеем, PlatformIO |
 | [Замеры скорости](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md)) | числа, на которых стоит раздел [Насколько быстро](#насколько-быстро) |

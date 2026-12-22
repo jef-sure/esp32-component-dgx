@@ -26,6 +26,13 @@
  *  Which of them drawing goes into, and what it lacks of the other, is kept
  *  by the same cores as on a MIPI-DSI display, dgx_fb_flip_t and
  *  dgx_fb_tiles_t, the tiles copied by the processor.
+ *
+ *  On an ESP32-S31 there are no bounce buffers: its GDMA reads the frame
+ *  buffer straight from PSRAM, which keeps up there while both cores work in
+ *  PSRAM, and no core copies anything. So what the processor has drawn is
+ *  brought out of the cache at the end of a batch, as on a MIPI-DSI display,
+ *  and where a frame ran short of data the scan starts anew from its first
+ *  pixel at the next one: see DGX_RGB_DIRECT below.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -61,6 +68,19 @@
 #include "dgx_screen_with_bus.h"
 #include "../dgx_clip_priv.h"
 
+/* the GDMA reads the frame buffer from PSRAM itself; otherwise it sends bounce buffers the processor fills */
+#if CONFIG_IDF_TARGET_ESP32S31
+#define DGX_RGB_DIRECT 1
+#include "esp_cache.h"
+#include "esp_memory_utils.h"
+#include "esp_rom_sys.h"
+#include "hal/axi_dma_ll.h"
+#include "hal/gdma_channel.h"
+#include "hal/gdma_ll.h"
+#else
+#define DGX_RGB_DIRECT 0
+#endif
+
 /* rows of the panel in one bounce buffer; there are two of them in internal memory */
 #ifdef CONFIG_DGX_RGB_BOUNCE_ROWS
 #define DGX_RGB_BOUNCE_ROWS CONFIG_DGX_RGB_BOUNCE_ROWS
@@ -81,6 +101,20 @@
  * from the other core in that moment may come too late for it.
  */
 #define DGX_RGB_FLIP_GUARD_US 300u
+
+#if DGX_RGB_DIRECT
+/* bytes the GDMA reads from PSRAM at once; the frame buffers are aligned to it */
+#define DGX_RGB_BURST 128
+/*
+ * How far ahead of the panel the GDMA may be: the descriptors it has read
+ * already, about two rows of 1024 pixels each, and the pixels waiting in the
+ * LCD peripheral. It takes the frame buffer of the next frame that much
+ * before the last row has been sent.
+ */
+#define DGX_RGB_AHEAD_ROWS 8u
+/* how long the GDMA may take to end the reads it has begun, before its channel is reset all the same */
+#define DGX_RGB_ABORT_US 100
+#endif
 
 typedef struct _dgx_rgb_bus_t {
     dgx_bus_protocols_t    protocols;
@@ -114,6 +148,13 @@ typedef struct _dgx_rgb_bus_t {
     uint16_t width, height;
     uint8_t  core;                       /* the core the display was made on, its interrupts' */
     uint32_t sheet_min_hz, sheet_max_hz; /* what the glass allows, from its driver; 0 when not told */
+    volatile uint32_t underruns;         /* frames that ran short of data */
+#if DGX_RGB_DIRECT
+    int               channel;   /* the channel of the AXI GDMA that feeds the panel */
+    uint32_t          head[2];   /* the first descriptor of each frame buffer */
+    volatile bool     scanning;  /* the display is made: frames are counted and looked after */
+    volatile bool     restarted; /* the VSYNC to come is of the scan started anew, not of a frame */
+#endif
 } dgx_rgb_bus_t;
 
 /*
@@ -130,6 +171,71 @@ typedef struct _dgx_rgb_bus_t {
 #endif
 
 static const char TAG[] = "DGX RGB BUS";
+
+#if DGX_RGB_DIRECT
+
+/*
+ * The scan stopped at once. The GDMA is made to give up what it was reading
+ * first: a channel reset with a read from PSRAM under way keeps some of its
+ * data, and the next frame starts with them, shifted by as many pixels.
+ */
+static IRAM_ATTR void dgx_rgb_scan_stop(const dgx_rgb_bus_t *bus)
+{
+    axi_dma_dev_t *dma = AXI_DMA_LL_GET_HW(0);
+    axi_dma_ll_tx_abort(dma, bus->channel, true);
+    for (int us = 0; us < DGX_RGB_ABORT_US && !axi_dma_ll_tx_is_reset_avail(dma, bus->channel); ++us) esp_rom_delay_us(1);
+    axi_dma_ll_tx_reset_channel(dma, bus->channel);
+    axi_dma_ll_tx_abort(dma, bus->channel, false);
+    lcd_ll_stop(&LCD_CAM);
+}
+
+/* and started from the first pixel of the frame buffer the display is to read, as the driver of IDF starts it */
+static IRAM_ATTR void dgx_rgb_scan_start(const dgx_rgb_bus_t *bus)
+{
+    axi_dma_dev_t *dma = AXI_DMA_LL_GET_HW(0);
+    lcd_ll_reset(&LCD_CAM);
+    lcd_ll_fifo_reset(&LCD_CAM);
+    axi_dma_ll_tx_set_desc_addr(dma, bus->channel, bus->head[bus->next]);
+    axi_dma_ll_tx_start(dma, bus->channel);
+    esp_rom_delay_us(1); /* the first pixels reach the LCD peripheral before it asks for them */
+    lcd_ll_start(&LCD_CAM);
+}
+
+/*
+ * A frame has been sent, and VSYNC has ended. A frame that ran short of data
+ * left the ones after it shifted, as the panel is sent whatever comes next:
+ * the scan starts anew here, in the blank between two frames, so that one
+ * frame is spoilt and no more. The VSYNC of that start is not counted.
+ */
+static IRAM_ATTR bool dgx_rgb_vsync(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t *event, void *user)
+{
+    dgx_rgb_bus_t *bus   = (dgx_rgb_bus_t *)user;
+    BaseType_t     woken = pdFALSE;
+    if (!bus->scanning) return false;
+    if (bus->restarted) {
+        bus->restarted = false;
+        return false;
+    }
+    bus->refresh_us = (uint32_t)esp_timer_get_time();
+    ++bus->refreshes;
+    if (LCD_CAM.lc_dma_int_raw.val & LCD_LL_EVENT_UNDERRUN) {
+        ++bus->underruns;
+        dgx_rgb_scan_stop(bus);
+        lcd_ll_clear_interrupt_status(&LCD_CAM, LCD_LL_EVENT_UNDERRUN);
+        bus->restarted = true;
+        dgx_rgb_scan_start(bus);
+    }
+    if (bus->refreshed) xSemaphoreGiveFromISR(bus->refreshed, &woken);
+    return woken == pdTRUE;
+}
+
+/* what the processor has written, out of its cache and into the memory the GDMA reads */
+static void dgx_rgb_bring_out(uint8_t *from, size_t length)
+{
+    esp_cache_msync(from, length, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
+#else
 
 /*
  * The rows of the next copy asked of the cache now, as esp_lcd does with a
@@ -187,15 +293,23 @@ static IRAM_ATTR bool dgx_rgb_fill(esp_lcd_panel_handle_t panel, void *buffer, i
     return woken == pdTRUE;
 }
 
+#endif
+
 /*
  * What the two frame buffers that change places are told of the display:
  * see dgx_fb_flip_priv.h. The frames are counted where the copy takes the
- * frame buffer of the next one.
+ * frame buffer of the next one; without bounce buffers at the end of VSYNC,
+ * after the GDMA has taken it.
  */
 
 static void dgx_rgb_flip_show(void *context, uint8_t frame)
 {
-    ((dgx_rgb_bus_t *)context)->next = frame;
+    dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)context;
+    bus->next          = frame;
+#if DGX_RGB_DIRECT
+    /* a frame buffer of the panel is not copied: the GDMA goes on to it where it comes to the end of the one it reads */
+    esp_lcd_panel_draw_bitmap(bus->panel, 0, 0, bus->width, 1, bus->frame[frame]);
+#endif
 }
 
 static bool dgx_rgb_flip_frames(void *context, uint32_t *ended, uint32_t *since_us, uint32_t *period_us)
@@ -348,6 +462,13 @@ static uint8_t *dgx_rgb_memory_allocator(uint32_t len)
 
 static void dgx_rgb_video_drop(dgx_rgb_bus_t *bus)
 {
+#if DGX_RGB_DIRECT
+    /* the GDMA out of the frame buffers before they are given back */
+    if (bus->scanning) {
+        bus->scanning = false;
+        dgx_rgb_scan_stop(bus);
+    }
+#endif
     if (bus->panel) esp_lcd_panel_del(bus->panel);
     if (bus->refreshed) vSemaphoreDelete(bus->refreshed);
     if (bus->tiles.owed) dgx_fb_tiles_free(&bus->tiles);
@@ -424,6 +545,14 @@ static bool dgx_rgb_write_rows(struct _dgx_bus_protocols_t *_bus, uint16_t left,
     }
     const size_t fb_pitch = (size_t)area->fb_width * 2u, row_bytes = (size_t)width * 2u;
     uint8_t     *to       = area->fb + (size_t)top * fb_pitch + (size_t)left * 2u;
+#if DGX_RGB_DIRECT
+    /* brought out of the cache at the end of the batch with what else it has drawn */
+    const uint32_t from = (uint32_t)(to - area->fb), end = from + (uint32_t)(height ? (height - 1u) * fb_pitch + row_bytes : 0u);
+    if (end > from) {
+        if (from < area->dirty_from) area->dirty_from = from;
+        if (end > area->dirty_to) area->dirty_to = end;
+    }
+#endif
     for (uint32_t r = 0; r < height; ++r, to += fb_pitch, rows += pitch) memcpy(to, rows, row_bytes);
     bus->rows_written = true;
     return true;
@@ -444,11 +573,65 @@ static uint32_t dgx_rgb_bounce_rows(uint32_t height)
     return rows;
 }
 
+#if DGX_RGB_DIRECT
+#define DGX_RGB_FRAME_ALIGN DGX_RGB_BURST
+#else
+#define DGX_RGB_FRAME_ALIGN 64
+#endif
+
 static uint8_t *dgx_rgb_frame_alloc(size_t bytes)
 {
-    uint8_t *fb = (uint8_t *)heap_caps_aligned_calloc(64, 1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    return fb ? fb : (uint8_t *)heap_caps_aligned_calloc(64, 1, bytes, MALLOC_CAP_8BIT);
+    uint8_t *fb = (uint8_t *)heap_caps_aligned_calloc(DGX_RGB_FRAME_ALIGN, 1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return fb ? fb : (uint8_t *)heap_caps_aligned_calloc(DGX_RGB_FRAME_ALIGN, 1, bytes, MALLOC_CAP_8BIT);
 }
+
+/* the bytes of a pixel exchanged by the LCD peripheral as it sends them */
+static void dgx_rgb_exchange_bytes(void)
+{
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
+    lcd_ll_swap_dma_data_byte_order(&LCD_CAM, true);
+#else
+    /* IDF 5.2 sets the same bit, the order of the two bytes of a 16-bit pixel, by the call of the i80 bus */
+    lcd_ll_swap_byte_order(&LCD_CAM, 16, true);
+#endif
+}
+
+#if DGX_RGB_DIRECT
+
+/* the driver of IDF starts the scan, and asks for an interrupt at every underrun, which it logs: dgx_rgb_vsync() looks for them instead */
+static esp_err_t dgx_rgb_scan_first(dgx_rgb_bus_t *bus, uint8_t frame)
+{
+    const esp_err_t ret = esp_lcd_panel_init(bus->panel);
+    LCD_CAM.lc_dma_int_ena.val &= ~LCD_LL_EVENT_UNDERRUN;
+    bus->head[frame] = AXI_DMA.out[bus->channel].conf.out_link2.outlink_addr_chn;
+    return ret;
+}
+
+/*
+ * The display started. With two frame buffers it is started with the second
+ * one first, for a moment: where the descriptors of each begin is known only
+ * by what the GDMA was started with, and a scan started anew needs both.
+ */
+static esp_err_t dgx_rgb_scan_begin(dgx_rgb_bus_t *bus)
+{
+    bus->channel = -1;
+    for (int c = 0; c < GDMA_LL_AXI_PAIRS_PER_GROUP; ++c)
+        if (AXI_DMA.out[c].conf.out_peri_sel.peri_out_sel_chn == SOC_GDMA_TRIG_PERIPH_LCD0) bus->channel = c;
+    if (bus->channel < 0) return ESP_ERR_NOT_FOUND;
+    esp_err_t ret = ESP_OK;
+    if (bus->frames == 2) {
+        ret = esp_lcd_panel_draw_bitmap(bus->panel, 0, 0, bus->width, 1, bus->frame[1]);
+        if (ret == ESP_OK) ret = dgx_rgb_scan_first(bus, 1);
+        dgx_rgb_scan_stop(bus);
+        if (ret == ESP_OK) ret = esp_lcd_panel_draw_bitmap(bus->panel, 0, 0, bus->width, 1, bus->frame[0]);
+    }
+    if (ret == ESP_OK) ret = dgx_rgb_scan_first(bus, 0);
+    lcd_ll_clear_interrupt_status(&LCD_CAM, LCD_LL_EVENT_UNDERRUN);
+    bus->scanning = ret == ESP_OK;
+    return ret;
+}
+
+#endif
 
 bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames)
 {
@@ -490,9 +673,18 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
         }
     }
     /* the copy starts with the first one: with two, drawing goes into the second */
+#if DGX_RGB_DIRECT
+    /* the GDMA takes the frame buffer of the next frame as it ends this one, and VSYNC, where frames are counted, ends that many rows later */
+    const uint32_t behind = (uint32_t)video->vsync_front_porch + video->vsync_pulse_width + DGX_RGB_AHEAD_ROWS;
+    dgx_fb_flip_init(&bus->flip, &dgx_rgb_flip_display, bus, frames == 2 ? 1 : 0, false,
+                     DGX_RGB_FLIP_GUARD_US + (uint32_t)((uint64_t)bus->row_clocks * behind * 1000000u / bus->pclk_hz));
+#else
     dgx_fb_flip_init(&bus->flip, &dgx_rgb_flip_display, bus, frames == 2 ? 1 : 0, true, DGX_RGB_FLIP_GUARD_US);
+#endif
     dgx_fb_area_init(&bus->area, bus->frame[bus->flip.drawn], video->width, video->height, 2, swap_rb);
+#if !DGX_RGB_DIRECT
     const uint32_t             rows   = dgx_rgb_bounce_rows(video->height);
+#endif
     esp_lcd_rgb_panel_config_t config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
         .timings =
@@ -521,14 +713,21 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
 #else
         .bits_per_pixel = 16,
 #endif
+#if DGX_RGB_DIRECT
+        .num_fbs               = frames,
+        .user_fbs              = {bus->frame[0], bus->frame[1]},
+        .dma_burst_size        = DGX_RGB_BURST,
+        .flags                 = {.fb_in_psram = esp_ptr_external_ram(bus->frame[0])},
+#else
         .num_fbs               = 0,
         .bounce_buffer_size_px = video->width * rows,
+        .flags                 = {.no_fb = 1},
+#endif
         .hsync_gpio_num        = bus->pins.hsync,
         .vsync_gpio_num        = bus->pins.vsync,
         .de_gpio_num           = bus->pins.de,
         .pclk_gpio_num         = bus->pins.pclk,
         .disp_gpio_num         = bus->pins.disp,
-        .flags                 = {.no_fb = 1},
     };
     memcpy(config.data_gpio_nums, bus->pins.data, sizeof(bus->pins.data));
     esp_err_t ret = esp_lcd_new_rgb_panel(&config, &bus->panel);
@@ -538,28 +737,42 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
         dgx_rgb_video_drop(bus);
         return false;
     }
+#if DGX_RGB_DIRECT
+    const esp_lcd_rgb_panel_event_callbacks_t callbacks = {.on_vsync = dgx_rgb_vsync};
+#else
     const esp_lcd_rgb_panel_event_callbacks_t callbacks = {.on_bounce_empty = dgx_rgb_fill};
-    ret                                                 = esp_lcd_rgb_panel_register_event_callbacks(bus->panel, &callbacks, bus);
+#endif
+    ret = esp_lcd_rgb_panel_register_event_callbacks(bus->panel, &callbacks, bus);
     if (ret == ESP_OK) ret = esp_lcd_panel_reset(bus->panel);
+#if !CONFIG_IDF_TARGET_ESP32S3
+    /* before the start, which takes the bit over: esp_lcd starts a running display anew, as below, on an ESP32-S3 only */
+    dgx_rgb_exchange_bytes();
+#endif
+#if DGX_RGB_DIRECT
+    if (ret == ESP_OK) ret = dgx_rgb_scan_begin(bus);
+#else
     if (ret == ESP_OK) ret = esp_lcd_panel_init(bus->panel);
+#endif
     if (ret == ESP_OK && bus->pins.disp >= 0) ret = esp_lcd_panel_disp_on_off(bus->panel, true);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "the RGB panel did not start: %s", esp_err_to_name(ret));
         dgx_rgb_video_drop(bus);
         return false;
     }
-    /* the bytes of a pixel exchanged by the peripheral from the next frame on; the frame buffer is black either way */
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
-    lcd_ll_swap_dma_data_byte_order(&LCD_CAM, true);
-#else
-    /* IDF 5.2 sets the same bit, the order of the two bytes of a 16-bit pixel, by the call of the i80 bus */
-    lcd_ll_swap_byte_order(&LCD_CAM, 16, true);
-#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+    /* from the next frame on; the frame buffer is black either way */
+    dgx_rgb_exchange_bytes();
     esp_lcd_rgb_panel_restart(bus->panel);
+#endif
     dgx_fb_area_high_first(&bus->area, true);
     bus->protocols.write_rows = dgx_rgb_write_rows;
+#if DGX_RGB_DIRECT
+    ESP_LOGI(TAG, "%ux%u at %u.%03u MHz, %u frame buffer%s, sent from %s", video->width, video->height, (unsigned)(bus->pclk_hz / 1000000u),
+             (unsigned)(bus->pclk_hz / 1000u % 1000u), frames, frames == 2 ? "s" : "", config.flags.fb_in_psram ? "PSRAM" : "internal memory");
+#else
     ESP_LOGI(TAG, "%ux%u at %u.%03u MHz, %u frame buffer%s, bounce buffers of %u rows", video->width, video->height, (unsigned)(bus->pclk_hz / 1000000u),
              (unsigned)(bus->pclk_hz / 1000u % 1000u), frames, frames == 2 ? "s" : "", (unsigned)rows);
+#endif
 #if DGX_RGB_RESTART_KEEPS_COUNT
     ESP_LOGW(TAG, "CONFIG_LCD_RGB_RESTART_IN_VSYNC is set: with this IDF, after a copy that comes a period late the picture keeps short stripes until "
                   "the display is made again; leave it off, see include/bus/dgx_rgb_esp32.h");
@@ -576,7 +789,8 @@ void dgx_rgb_counters(dgx_bus_protocols_t *_bus, dgx_rgb_counters_t *counters)
     counters->copy_us        = (uint32_t)(bus->copy_sum / mhz);
     counters->copy_us_most   = bus->copy_most / mhz;
     counters->gap_us_most    = bus->gap_most / mhz;
-    counters->period_us      = bus->period_us;
+    counters->period_us      = DGX_RGB_DIRECT ? 0u : bus->period_us;
+    counters->underruns      = bus->underruns;
     /* the longest ones are of the time since the last look */
     bus->copy_most = 0;
     bus->gap_most  = 0;
@@ -628,12 +842,14 @@ static void dgx_rgb_bench_step(dgx_rgb_bus_t *bus, uint8_t *a, uint8_t *b, size_
     dgx_rgb_counters(&bus->protocols, &c2);
     const int64_t t2    = esp_timer_get_time();
     const uint32_t gap  = c1.gap_us_most > c2.gap_us_most ? c1.gap_us_most : c2.gap_us_most;
-    step->frames_x10    = (uint16_t)((uint64_t)(c1.frames - c0.frames) * 10000000u / (uint64_t)(t1 - t0));
+    step->frames_x10    = (uint16_t)((uint64_t)(c2.frames - c0.frames) * 10000000u / (uint64_t)(t2 - t0));
     step->period_us     = (uint16_t)c1.period_us;
     step->gap_us        = (uint16_t)(gap < 65535u ? gap : 65535u);
     step->still_pct     = (uint8_t)((uint64_t)(c1.copy_us - c0.copy_us) * 100u / (uint64_t)(t1 - t0));
     step->drawing_pct   = (uint8_t)((uint64_t)(c2.copy_us - c1.copy_us) * 100u / (uint64_t)(t2 - t1));
-    step->holds         = gap <= 2u * c1.period_us;
+    const uint32_t under = c2.underruns - c0.underruns;
+    step->underruns      = (uint16_t)(under < 65535u ? under : 65535u);
+    step->holds          = !under && gap <= 2u * c1.period_us;
 }
 
 bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
@@ -650,7 +866,11 @@ bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
     bench->sheet_max_hz = bus->sheet_max_hz;
     bench->display_core = bus->core;
     bench->drawing_core = (uint8_t)xPortGetCoreID();
+#if DGX_RGB_DIRECT
+    bench->flags |= DGX_RGB_BENCH_NO_COPIES; /* and it is all one which core the display was made on */
+#else
     if (bench->display_core != bench->drawing_core) bench->flags |= DGX_RGB_BENCH_OTHER_CORE;
+#endif
 #if !CONFIG_SPIRAM_XIP_FROM_PSRAM
     bench->flags |= DGX_RGB_BENCH_NO_XIP;
 #endif
@@ -675,10 +895,16 @@ bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
         dgx_rgb_bench_clock(bus, step->pclk_hz);
         dgx_rgb_bench_step(bus, a, b, bytes, step);
         bench->steps = (uint8_t)(i + 1);
+#if DGX_RGB_DIRECT
+        ESP_LOGI(TAG, "bench: %u.%u MHz, %u.%u frames a second: %u frames short of data: %s", (unsigned)(step->pclk_hz / 1000000u),
+                 (unsigned)(step->pclk_hz / 100000u % 10u), (unsigned)(step->frames_x10 / 10u), (unsigned)(step->frames_x10 % 10u), (unsigned)step->underruns,
+                 step->holds ? "holds" : "does not hold");
+#else
         ESP_LOGI(TAG, "bench: %u.%u MHz, %u.%u frames a second: the copies take %u%% of core %u still, %u%% drawing; a copy %u us after the one before, of %u: %s",
                  (unsigned)(step->pclk_hz / 1000000u), (unsigned)(step->pclk_hz / 100000u % 10u), (unsigned)(step->frames_x10 / 10u),
                  (unsigned)(step->frames_x10 % 10u), (unsigned)step->still_pct, (unsigned)bus->core, (unsigned)step->drawing_pct, (unsigned)step->gap_us,
                  (unsigned)step->period_us, step->holds ? "holds" : "does not hold");
+#endif
         if (step->holds) break;
     }
     dgx_rgb_bench_clock(bus, own);
@@ -701,7 +927,8 @@ void dgx_rgb_orientation(dgx_bus_protocols_t *_bus, bool mirror_x, bool mirror_y
 /*
  * The screen draws straight into the frame buffer: a pixel and a rectangle
  * need no window. The bounce copy reads through the cache, so nothing is
- * brought out of it at the end of a batch.
+ * brought out of it at the end of a batch, but where the GDMA reads the
+ * frame buffer itself.
  */
 
 static inline dgx_rgb_bus_t *dgx_rgb_bus_of(dgx_screen_t *scr)
@@ -807,6 +1034,9 @@ static void dgx_rgb_show(dgx_rgb_bus_t *bus)
 {
     uint32_t   from, length;
     const bool drawn = dgx_fb_area_take_dirty(&bus->area, &from, &length);
+#if DGX_RGB_DIRECT
+    if (drawn) dgx_rgb_bring_out(bus->area.fb + from, length);
+#endif
     if (bus->frames != 2 || (!drawn && !bus->rows_written)) {
         bus->rows_written = false;
         return;
@@ -815,7 +1045,11 @@ static void dgx_rgb_show(dgx_rgb_bus_t *bus)
     dgx_rgb_window_close(bus);
     dgx_fb_flip_drawn(&bus->flip);
     dgx_fb_tiles_complete(&bus->tiles, bus->area.fb, dgx_rgb_other(bus));
+#if DGX_RGB_DIRECT
+    if (dgx_fb_tiles_take_copied(&bus->tiles, &from, &length)) dgx_rgb_bring_out(bus->area.fb + from, length);
+#else
     dgx_fb_tiles_take_copied(&bus->tiles, &from, &length); /* the copy reads through the cache: nothing to bring out */
+#endif
     dgx_fb_flip_finished(&bus->flip);
 }
 
