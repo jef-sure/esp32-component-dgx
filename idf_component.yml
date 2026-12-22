@@ -1,5 +1,5 @@
 ## IDF Component Manager Manifest File
-version: "0.12.23"
+version: "0.12.24"
 description: "Display and graphics component for ESP32 with SPI, QSPI, I2C, parallel, RGB and MIPI-DSI display buses, virtual screens, drawing primitives, charts and gauges, fonts with anti-aliased edges, handwritten text and morphing. Includes a Tcl interpreter for the logic of a device as well as drawing: a dialect of Tcl 8.6 with procedures, lists, dictionaries, strings, byte strings, classes and objects, structures and timers, compiled to bytecode at build time and run from flash. Scripts drive GPIO and call commands the program writes in C; peripherals and the network, from I2C and sound to Wi-Fi, HTTP, MQTT and BLE, come from the component jef-sure/dgx-tcl-extra. A console on the serial port runs Tcl typed on the chip"
 url: https://github.com/jef-sure/esp32-component-dgx
 repository: https://github.com/jef-sure/esp32-component-dgx.git

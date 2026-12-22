@@ -1,12 +1,14 @@
 # Changes
 
-## Unreleased
+## 0.12.24 - 2026-12-22
 
 A pack of files: a directory of pictures, fonts, texts and Tcl scripts that
 the build makes into one file and writes into a partition of its own. The
 program reads the files in place, without a copy in RAM, and
 `idf.py res-flash` updates them without the program. The program can also
-replace the pack itself, with one from an SD card for example.
+replace the pack itself, with one from an SD card for example, and a kit
+makes such packs without ESP-IDF. Parallel RGB displays work on the
+ESP32-S31.
 
 Added:
 
@@ -76,6 +78,20 @@ Added:
   needs only Python.
 - `font2c/dgx_fonts.py build` has `--stamp`, a file it touches when it is
   done, for a build that compares the times of files.
+- **Tables of colors in Tcl scripts**, for screens of 8 bits: `dgx lut` makes
+  a table of 256 colors from a few of them, `dgx relut` fills it anew, and
+  `dgx copy -lut` puts a screen of 8 bits on one of 16 through it. `dgx quad`
+  takes corners between pixels and has `-soft`, `-bilinear`, `-transparent`,
+  `-lut` and `-paper`.
+- **`expr` in Tcl** has `bits(n)`, how many of the 32 bits of an integer are
+  ones, and `smoothstep(s)`, a smooth step from 0 to 1.
+- **The words left over of a command in C may be integers**, `{xs args int}`
+  in the file of descriptions, or members of an enum of numbers,
+  `{cs args color}`, whose names become numbers at build time. The function
+  gets them as an array of `int32_t`, `dgx_tcl_ints_t`.
+- The build writes the list of the procedures, classes and methods of every
+  Tcl module beside it, `build/dgx_tcl/<name>.procs`, for rules of a program
+  that make tables from it.
 - **Parallel RGB displays on the ESP32-S31.** `dgx_rgb_init()` and
   `dgx_rgb_panel_init()` work there as on an ESP32-S3, but the GDMA of the
   chip reads the frame buffer straight from PSRAM: no bounce buffers in
@@ -91,6 +107,17 @@ Added:
 
 Changed:
 
+- The names of members of enums of numbers become their numbers in a callback
+  of a Tcl script too, as in a call. Members of two enums may have one name,
+  and so may a member and a constant, a parameter or a variable of a class:
+  each word is looked for in the enum of its own parameter.
+- An enum of a file of descriptions may have thousands of members, and a
+  structure 255 fields.
+- `DGX_TCL_PAGES`, a faster memory for Tcl scripts that take and free much of
+  it, is on by default. It takes about 1 KB of RAM; turned off, it gives that
+  back.
+- The options of Tcl in `menuconfig` say what each one gives, what it costs
+  and when to turn it on.
 - `dgx_fonts-files.txt`, `dgx_images-files.txt` and `dgx_tcl-files.txt`,
   which the build writes, have a third word, the partition, in the line of a
   need with `ROMFS`. The lines of other needs are as they were.
@@ -107,9 +134,22 @@ Documentation:
   has a recipe, "Files in a partition of their own".
 - docs/tcl-c-api-en.md and docs/tcl-c-api-ru.md have a section on a firmware
   of two parts, a program with the interpreter and a pack with its scripts.
+- The README and the Tcl pages tell of DGX Tcl Extra, the peripherals and the
+  network for Tcl scripts, and the Tcl reference names every command of
+  Tcl 8.6 the dialect leaves out.
 
 Fixed:
 
+- Tcl: `lsort -real` and `lsearch -real` compare an integer above 2^24 with a
+  float exactly, as the operators do.
+- Tcl: a script of `after` that was due could wait for one made later with a
+  delay near 2^31 ms, the longest there is.
+- Tcl: `binary format X0` read past its arguments, and `binary scan` kept the
+  bytes it had made when its format got no text.
+- Tcl: `dict append` with one value fails when there is no memory for the
+  text, where it appended nothing before.
+- Tcl: `const` takes a number written longer than 64 characters.
+- Tcl: `gpio mode` tells when the interrupt of a pin cannot be turned on again.
 - A build with the generator Unix Makefiles and `make -j` could fail in a
   program with needs, or make the same file twice at once: the rules that
   make the files of the needs and the compiler of Tcl scripts belonged to
