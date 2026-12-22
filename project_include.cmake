@@ -1089,10 +1089,10 @@ endfunction()
 # power of two from 16 to 4096, 16 if not given.
 #
 # Every build packs the directory by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which is written again
-# only when it differs, and stops if the pack is larger than the partition. idf.py <partition>-flash writes that
-# partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The linux target of ESP-IDF has no partition table
-# and no flash: the pack is made in the same place, and the program finds it with DGX_ROMFS_DIR naming
-# build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
+# only when it differs, and stops if the pack is larger than the partition or the table has no partition of that label.
+# idf.py <partition>-flash writes that partition alone; with FLASH_IN_PROJECT idf.py flash writes it too. The linux
+# target of ESP-IDF has no partition table and no flash: the pack is made in the same place, and the program finds it
+# with DGX_ROMFS_DIR naming build/dgx_romfs/. The program opens the pack with dgx_romfs_open_partition().
 
 function(dgx_romfs_create_partition_image partition)
     set(call "dgx_romfs_create_partition_image(${partition})")
@@ -1190,9 +1190,22 @@ function(_dgx_romfs_finish)
             list(APPEND options --version "${version}")
         endif()
         if(NOT target STREQUAL "linux")
+            if(TARGET ${partition}-flash)
+                message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): the target ${partition}-flash is there already")
+            endif()
             partition_table_get_partition_info(size "--partition-name ${partition}" "size")
             if(NOT size)
-                message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): no partition ${partition} in the partition table ${PARTITION_CSV_PATH}")
+                # the build fails, not the configure, so that idf.py menuconfig opens to choose the table
+                fail_at_build_time(dgx_romfs_${partition}
+                    "dgx_romfs_create_partition_image(${partition}): the partition table ${PARTITION_CSV_PATH} has no partition ${partition}."
+                    "Add to a custom table a line such as: ${partition}, data, undefined, , 1M"
+                    "The table is chosen in idf.py menuconfig, under Partition Table.")
+                add_custom_target(${partition}-flash)
+                add_dependencies(${partition}-flash dgx_romfs_${partition})
+                if(flash)
+                    add_dependencies(flash dgx_romfs_${partition})
+                endif()
+                continue()
             endif()
             list(APPEND options --max "${size}")
         endif()
@@ -1204,9 +1217,6 @@ function(_dgx_romfs_finish)
             VERBATIM)
         if(target STREQUAL "linux")
             continue()
-        endif()
-        if(TARGET ${partition}-flash)
-            message(FATAL_ERROR "dgx_romfs_create_partition_image(${partition}): the target ${partition}-flash is there already")
         endif()
         idf_component_get_property(main_args esptool_py FLASH_ARGS)
         idf_component_get_property(sub_args esptool_py FLASH_SUB_ARGS)

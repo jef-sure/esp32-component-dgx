@@ -133,7 +133,7 @@ else
     fail "expected a pack without a directory to build"
 fi
 
-# ---- mistakes, which stop the configure ----
+# ---- mistakes in the arguments, which stop the configure ----
 mistake() {
     what=$1
     said=$2
@@ -158,8 +158,35 @@ for align in 8 24 8192 sixteen; do
 done
 mistake "a partition declared twice" "$p: declared twice" \
     'dgx_romfs_create_partition_image(res ../res)' 'dgx_romfs_create_partition_image(res)'
-mistake "no such partition" "dgx_romfs_create_partition_image(nores): no partition nores in the partition table" \
-    'dgx_romfs_create_partition_image(nores ../res)'
+
+# ---- a partition the table lacks: the configure goes on, for menuconfig to open, and the build stops ----
+declare_pack 'dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)'
+grep -v '^res,' "$proj/partitions.csv" >"$proj/nores.csv"
+table() {
+    sed -i "s/^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=.*/CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"$1\"/" "$proj/sdkconfig"
+}
+refused() {
+    { logged "nores.csv has no partition res" && logged "res, data, undefined, , 1M" && logged "menuconfig"; } ||
+        fail "$1: expected the label, the table, the line to add and where the table is chosen"
+}
+table nores.csv
+idf reconfigure || fail "expected the configure to pass without the partition"
+if idf build; then
+    fail "expected the build to fail without the partition"
+else
+    refused build
+fi
+# a port that is not there, so that nothing could be written
+if idf -p /dev/dgx-no-port res-flash; then
+    fail "expected res-flash to fail without the partition"
+else
+    refused res-flash
+fi
+ninja -C "$build" -t commands flash 2>>"$log" | grep -qF fail.cmake || fail "expected flash to fail without the partition"
+table partitions.csv
+idf build || fail "expected the build to pass with the partition back in the table"
+[ "$(listed)" = "hello.txt " ] || fail "expected hello.txt in the pack of the mended table, not: $(listed)"
+packs res-flash || fail "expected res-flash to make the pack with the mended table"
 
 # ---- the linux target: the same pack, found by the program in DGX_ROMFS_DIR ----
 if pkg-config --exists sdl2 2>/dev/null; then
