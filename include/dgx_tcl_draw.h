@@ -27,7 +27,7 @@
  *     dgx size picture ?-index n?                  gives {width height} of a picture of a file
  *     dgx scroll screen x y width height dx dy ?-fill color?
  *     dgx texture screen x y width height texture ?tx ty tw th?
- *     dgx quad screen points texture ?tx ty tw th?
+ *     dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
  *     dgx clip screen ?x y width height?           without the rectangle gives the clip
  *     dgx unclip screen
  *     dgx batch screen body                        the body drawn as one update
@@ -69,10 +69,13 @@
  *   With DGX_ENABLE_VSCREEN, screens in memory:
  *
  *     dgx vscreen ?name? width height ?-bits bits? gives a new screen, of 16 bits a pixel unless -bits says
- *     dgx copy from to ?x y? ?-transparent? ?-scale n?
+ *     dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
  *                                                  puts a screen in memory on another screen, a display
  *     dgx get screen x y                           the color of a pixel of a screen that gives its pixels back
- *     dgx destroy screen                           a screen a script made, before its last reference goes
+ *     dgx lut ?name? {place color ?place color …?} gives a new table of 256 colors for screens of 8 bits, even ramps
+ *                                                  between the places
+ *     dgx relut lut {place color ?place color …?}  the colors of a table a script made, anew
+ *     dgx destroy screen|lut                       what a script made, before its last reference goes
  *
  * A screen, a font and a picture are references. The program lends the scripts its display, or any screen of its own,
  * the fonts its CMakeLists asks for, which dgx_fonts.h declares as constants, and the files of pictures it asks for by
@@ -116,6 +119,27 @@ extern const dgx_tcl_type_t dgx_tcl_draw_screen_type;
 extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 
 /**
+ * @brief The references to tables of colors a program lends, 256 colors of RGB565 for screens of 8 bits as dgx_lut.h
+ * fills them, for the option -lut of dgx copy and dgx quad; with DGX_ENABLE_VSCREEN:
+ *
+ *     static uint16_t heat[256];
+ *     dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat);
+ *
+ * The scripts read the table and never change it, so it may be a constant, cast to void *. It lives as long as the
+ * scripts may use it.
+ */
+extern const dgx_tcl_type_t dgx_tcl_lut_type;
+
+/** @brief A table of colors of dgx lut, which a script made. */
+typedef struct dgx_tcl_lut_t dgx_tcl_lut_t;
+
+/**
+ * @brief Let a table a script made go, its bytes back to the drawing memory: what the type lut calls when the last
+ * reference to it goes. The program does not call it.
+ */
+void dgx_tcl_vscreen_lut_release(dgx_tcl_lut_t *lut);
+
+/**
  * @brief The references to pictures, &icon: for dgx_tcl_ref_add(), with a file of pictures of dgx_image_file_open(),
  * which lives as long as the scripts may use it.
  */
@@ -125,12 +149,12 @@ extern const dgx_tcl_type_t dgx_tcl_image_picture_type;
  * @brief Give the commands dgx their drawing memory: the common heap, PSRAM or a block, as the memory of the
  * interpreter is given, in a record of its own.
  *
- * dgx vscreen takes the pixels of a screen from it, and dgx chart the record of a chart and the values of its series,
- * 4 bytes a place; the counters of the record count them. What would pass the limit is the error of Tcl "no memory for
- * a screen …" or "no memory for a chart …", and so is what the allocator refuses. The pixels and values go back when
- * their screen or chart is let go; what DGX keeps of a screen besides its pixels, about 150 bytes, comes from the common
- * heap. Without this call a script makes no screen and no chart. The record serves every interpreter of the program,
- * and must live as long as the screens and charts it gave memory to.
+ * dgx vscreen takes the pixels of a screen from it, and dgx chart the record of a chart and the values of its series, 4
+ * bytes a place, and dgx lut a table of colors, about 520 bytes; the counters of the record count them. What would pass
+ * the limit is the error of Tcl "no memory for a screen …" or "no memory for a chart …", and so is what the allocator
+ * refuses. The pixels and values go back when their screen or chart is let go; what DGX keeps of a screen besides its
+ * pixels, about 150 bytes, comes from the common heap. Without this call a script makes no screen and no chart. The
+ * record serves every interpreter of the program, and must live as long as the screens and charts it gave memory to.
  *
  *     static dgx_tcl_memory_t drawing = DGX_TCL_MEMORY_HEAP(64 * 1024);
  *     dgx_tcl_draw_memory(&drawing);

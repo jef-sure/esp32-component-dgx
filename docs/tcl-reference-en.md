@@ -49,7 +49,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx lut`](#dgx-lut), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx relut`](#dgx-relut), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5443,7 +5443,8 @@ An option is a word written as it is, so a misspelt one stops the build.
 The options are read when the command runs, so a firmware keeps the code
 of every way a command it calls can draw. `dgx line` keeps the strokes of
 a pen and the shapes of DGX for `-width` and paint, about 19 KB of flash
-on an ESP32, even when no script gives them.
+on an ESP32, even when no script gives them, and `dgx quad` about 12 KB
+for its options.
 
 A ball that flies across the screen, each frame drawn in a piece of memory
 that covers its old place and its new one, and put on the display whole:
@@ -5823,15 +5824,50 @@ part is the whole texture unless `tx ty tw th` say otherwise; a size of
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
 ```
 
 Lays a part of a texture onto a convex quadrangle of four points, by
-`dgx_draw_texture_quad()`, with no correction of perspective.
+`dgx_draw_texture_quad()`, with no correction of perspective. The points
+are where the corners of the part go: its top left, top right, bottom
+right and bottom left one.
+
+With any of the options the quadrangle is drawn by
+`dgx_draw_texture_quad_with()`: its corners may lie between pixels, to a
+sixteenth of one, and the texture lies on it as a plane seen in
+perspective. A whole `x` is the left edge of pixel `x`, as in `dgx rect`.
+Without them the corners are rounded to whole pixels, so motion slower
+than a pixel a frame wants `-soft`.
+
+| Option | What it does |
+| --- | --- |
+| `-lut lut` | puts a texture of 8 bits on a screen of 16, each value as its color in the table of [`dgx lut`](#dgx-lut) |
+| `-transparent` | leaves out the pixels of value 0 |
+| `-soft` | soft edges: a pixel on the edge is mixed with what lies under it by how much of it the quadrangle covers |
+| `-bilinear` | takes the four nearest pixels of the texture, mixed by distance, instead of the nearest one |
+| `-paper color` | soft edges are mixed with this color instead of with what lies on the screen, for a display behind a bus |
+
+The options take a texture of 16 bits on a screen of 16, one of 8 on one
+of 8, or one of 8 on one of 16 with `-lut`. On a screen of 8 bits `-soft`
+and `-bilinear` mix the values as brightness.
+
+A flap of a flip clock on its way down: the card is a screen of 8 bits,
+and a table with a darker last color puts it in shadow.
+
+```tcl
+set card [dgx vscreen 60 50 -bits 8]
+dgx rect $card 0 0 60 50 0xc0c0c0 -fill -radius 6 -soft
+set frame [dgx vscreen 80 60]
+set shade [dgx lut {0 0x000005 255 0x909090}]
+dgx quad $frame {6.5 12.25 73.5 12.25 70 30 10 30} $card 0 0 60 25 -lut $shade -transparent -soft -bilinear
+dgx copy $frame &screen 100 100
+```
 
 ```
 bad texture: of another depth than the screen, a part outside it, or a quad that is not convex
 the texture cannot be read, or the screen takes no windows
+a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
+-lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
 ```
 
 ### dgx image
@@ -6237,7 +6273,7 @@ no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ### dgx copy
 
 ```
-dgx copy from to ?x y? ?-transparent? ?-scale n?
+dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 ```
 
 Puts the screen in memory `from` on the screen `to`, a display or another
@@ -6247,9 +6283,70 @@ in memory first does not flicker on the display. `-transparent` leaves
 out the pixels of value 0, and `-scale n` makes each pixel a square of
 `n` by `n`, from 1 to 255.
 
+`-lut` puts a screen of 8 bits on one of 16, each value as its color in
+the table of [`dgx lut`](#dgx-lut), by `dgx_vscreen8_to_screen16()`. The
+picture takes a byte a pixel, and shows in other colors with another
+table, without being drawn again.
+
 `from` must be a screen in memory. Screens of different depths are the
 error `the screens differ in depth: 16 bits and 24 bits`, and a scale
-out of range is `bad scale 256: must be from 1 to 255`.
+out of range is `bad scale 256: must be from 1 to 255`. `-lut` with other
+depths is
+`-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8`.
+
+### dgx lut
+
+```
+dgx lut ?name? {place color ?place color ...?}
+```
+
+Makes a table of 256 colors for screens of 8 bits and returns its
+reference, for the option `-lut` of [`dgx copy`](#dgx-copy) and
+[`dgx quad`](#dgx-quad). The list gives the colors, `0xRRGGBB`, of some
+of the values from 0 to 255, in growing order; between two of them the
+colors go evenly from one to the other, by `dgx_lut_gradient()`. The
+values before the first place have its color, those after the last one
+the last.
+
+```tcl
+set gray [dgx lut {0 0x000000 255 0xffffff}]
+dgx lut &heat {0 0x000000 128 0xff0000 255 0xffff00}
+set map [dgx vscreen 32 24 -bits 8]
+dgx rect $map 8 6 16 12 0x808080 -fill
+dgx copy $map &screen 0 0 -lut &heat -scale 4
+```
+
+- A gray of the script, `0x808080`, is the value 128 of a screen of 8
+  bits, so what is drawn there in grays takes the colors of the table.
+- Without a name the table lives while a value refers to it, with one
+  until `dgx destroy &heat`, as a screen of
+  [`dgx vscreen`](#dgx-vscreen) does.
+- A table keeps its colors as RGB565 and takes about 520 bytes of the
+  drawing memory, which the program gives by `dgx_tcl_draw_memory()`.
+- The program may lend a table of its own under a name, as it lends
+  fonts. A script uses it in `-lut` and cannot change it.
+
+```
+bad colors: must be {place color ?place color ...?}
+bad place 256: must be from 0 to 255
+bad place 9 after 9: the places must grow
+no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
+```
+
+### dgx relut
+
+```
+dgx relut lut {place color ?place color ...?}
+```
+
+Gives a table a script made other colors, by a list as that of
+[`dgx lut`](#dgx-lut), and takes no memory: for a shade or a fade that
+changes with every frame. What is already on the screen stays as it is;
+the next `dgx copy` or `dgx quad` uses the new colors. A list with an
+error leaves the table as it was.
+
+A table the program lends is the error
+`the table is the program's: dgx relut changes one of dgx lut`.
 
 ### dgx get
 
@@ -6269,18 +6366,20 @@ bus keeps them in the panel`, and a pixel outside the screen is
 
 ```
 dgx destroy screen
+dgx destroy lut
 ```
 
-Destroys a screen a script made, and its pixels go back.
+Destroys a screen or a table of colors a script made, and its memory goes
+back.
 
-Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx get` and
-`dgx destroy` are not in the set, and a script that calls one does not
+Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx lut`,
+`dgx relut`, `dgx get` and `dgx destroy` are not in the set, and a script that calls one does not
 build: `unknown or ambiguous subcommand "vscreen": must be arc, at,
 axis, axissize, batch, bezier, chart, circle, clip, count, delay,
-ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot,
-polygon, polyline, push, quad, rect, redraw, ring, scale, scroll,
-sector, series, size, snapshot, text, textsize, texture, triangle,
-unclip, values, or wedge`.
+ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel,
+place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring,
+scale, scroll, sector, series, size, snapshot, text, textsize,
+texture, triangle, unclip, values,or wedge`.
 
 ## What is left out
 

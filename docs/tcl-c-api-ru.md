@@ -4648,6 +4648,12 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   и сам график их не перерисовывает, как и у программы на C, и памяти
   рисования они не занимают. `dgx push` берёт не больше 8 значений, так
   что в график от программы с большим числом серий значения кладёт C.
+- Таблица цветов для экранов в 8 бит — ссылка: либо созданная скриптом
+  через `dgx lut`, либо собственный массив программы `uint16_t [256]` в
+  RGB565, как его заполняет [dgx_lut.h](../include/dgx_lut.h), данный как
+  `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
+  скрипты только читают, поэтому она может быть константой, приведённой к
+  `void *`. Для неё нужен `DGX_ENABLE_VSCREEN`.
 - Цвет — целое `0xRRGGBB`; цветом экрана, на котором рисуют, его делает
   `dgx_screen_rgb()`: RGB565 на дисплее в 16 бит, яркость на экране в 1,
   4 или 8 бит.
@@ -4681,7 +4687,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx size` | нет; у картинки — `dgx_image_file_picture()` |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
-| `dgx quad` | `dgx_draw_texture_quad()` |
+| `dgx quad` | `dgx_draw_texture_quad()`; с опцией — `dgx_draw_texture_quad_with()` |
 | `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
 | `dgx count` | нет |
 | `dgx delay` | `dgx_image_file_delay()` |
@@ -4701,14 +4707,15 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
 | `dgx vscreen` | `dgx_vscreen_from_array()` |
-| `dgx copy` | `dgx_vscreen_to_screen()` |
+| `dgx copy` | `dgx_vscreen_to_screen()`; с `-lut` — `dgx_vscreen8_to_screen16()` |
+| `dgx lut`, `dgx relut` | `dgx_lut_gradient()` |
 | `dgx get` | `dgx_vscreen_to_argb8888()` |
 | `dgx destroy` | нет |
 
-Последние четыре, команды экранов в памяти, есть только при
+Последние шесть, команды экранов в памяти и их таблиц цветов, есть только при
 `DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
 
 Точки экранов, которые создают скрипты, а также записи и значения их
 графиков берутся из памяти рисования, которую даёт программа через
@@ -4719,7 +4726,8 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   даётся он так же, как память интерпретатора, см.
   [Интерпретатор](#интерпретатор). Его граница ограничивает точки всех
   экранов и значения всех графиков вместе, серия занимает 4 байта на
-  место, а счётчики `used` и `peak` их считают.
+  место, таблица цветов — около 520 байт, а счётчики `used` и `peak` их
+  считают.
 - Экран сверх границы — ошибка
   `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may`,
   и так же — экран, которому отказал распределитель памяти.
@@ -4727,7 +4735,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   `no memory for screens: the program gives it by dgx_tcl_draw_memory()`.
   `dgx_tcl_draw_memory(NULL)` забирает память с этого момента. Без него
   нет и графиков:
-  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`.
+  `no memory for charts: the program gives it by dgx_tcl_draw_memory()`,
+  и таблиц цветов:
+  `no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()`.
 - Одна запись служит всем интерпретаторам программы и должна жить, пока
   живы экраны и графики, которым она дала память.
 - Точки возвращаются, когда экран уходит: с последней ссылкой на него, по

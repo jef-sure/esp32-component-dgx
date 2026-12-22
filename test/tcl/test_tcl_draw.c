@@ -29,6 +29,7 @@
 #include "dgx_image_tcl.h"
 #include "dgx_tcl_draw.h"
 #include "dgx_tcl_priv.h"
+#include "dgx_lut.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
 #include "fonts/GLCD5x7.h"
@@ -722,6 +723,138 @@ static void test_copy(void)
     dgx_tcl_draw_memory(NULL);
 }
 
+/* tables of colors: made, named, changed, lent, destroyed, and a screen of 8 bits put on one of 16 through them */
+static void test_lut(void)
+{
+    static const uint16_t lent[256] = {[5] = 0x1234};
+    dgx_tcl_t             tcl;
+    uint16_t              lut[256];
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(8192);
+    dgx_lut_gradient(lut, 0, 256, 0x000005, 0xffffff);
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(NULL);
+    CHECK(run(&tcl, "puts [catch {dgx lut {0 0}} e]:$e\n") && said("1:no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()\n"));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(run(&tcl, "set l [dgx lut {0 0x000005 255 0xffffff}]\nputs [string range $l 0 6]\n") && said("&lut.0x\n"));
+    CHECK(pixels.used >= 512 && pixels.used <= 528);
+    CHECK(run(&tcl, "set p [dgx vscreen 16 10 -bits 8]\nfor {set i 0} {$i < 160} {incr i} {\n"
+                    "set v [expr {$i * 255 / 159}]\ndgx pixel $p [expr {$i % 16}] [expr {$i / 16}] [expr {$v * 0x10101}]}\n"
+                    "dgx copy $p &screen 3 4 -lut $l\n"));
+    dgx_screen_t *p = dgx_vscreen_init(16, 10, 8, DgxScreenRGB);
+    CHECK(p != NULL);
+    for (int i = 0; i < 160; i++)
+        dgx_set_pixel(p, i % 16, i / 16, rgb(p, (uint32_t)(i * 255 / 159) * 0x10101u));
+    dgx_vscreen8_to_screen16(expect, 3, 4, p, lut, 0);
+    CHECK(same(screen, expect) && pixel(screen, 18, 13) == 0xffffff);
+    /* the same table with other colors: three places, the first and the last color out to the ends */
+    CHECK(run(&tcl, "puts <[dgx relut $l {20 0xff0000 100 0x00ff00 200 0x0000ff}]>\ndgx copy $p &screen 30 2 -lut $l -transparent -scale 2\n") && said("<>\n"));
+    dgx_lut_gradient(lut, 0, 20, 0xff0000, 0xff0000);
+    dgx_lut_gradient(lut, 20, 81, 0xff0000, 0x00ff00);
+    dgx_lut_gradient(lut, 100, 101, 0x00ff00, 0x0000ff);
+    dgx_lut_gradient(lut, 200, 56, 0x0000ff, 0x0000ff);
+    dgx_vscreen8_to_screen16(expect, 30, 2, p, lut, DGX_VSCREEN_TRANSPARENT | DGX_VSCREEN_SCALE(2));
+    CHECK(same(screen, expect));
+    /* a list that is wrong leaves the table as it was */
+    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 9 0x1000000}} e]:$e\n") && said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
+    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 9 1 9 2}} e]:$e\n") && said("1:bad place 9 after 9: the places must grow\n"));
+    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 256 1}} e]:$e\n") && said("1:bad place 256: must be from 0 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut {0 0 5}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut {}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut {0 red}} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut 1 2 3} e]:$e\n") && said("1:wrong # args: should be \"dgx lut ?name? colors\"\n"));
+    clear();
+    CHECK(run(&tcl, "dgx copy $p &screen -lut $l\n"));
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
+    CHECK(same(screen, expect));
+    /* the depths a table is for, and what is no table */
+    CHECK(run(&tcl, "puts [catch {dgx copy $p &screen} e]:$e\n") && said("1:the screens differ in depth: 8 bits and 16 bits\n"));
+    CHECK(run(&tcl, "puts [catch {dgx copy $p $p -lut $l} e]:$e\n") && said("1:-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8\n"));
+    CHECK(run(&tcl, "puts [catch {dgx copy $p &screen -lut &font} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    /* a table of the program is read, never changed nor destroyed */
+    CHECK(dgx_tcl_ref_add(&tcl, "&mine", &dgx_tcl_lut_type, (void *)lent) == DGX_TCL_OK);
+    CHECK(run(&tcl, "dgx fill $p 0x050505\ndgx copy $p &screen -lut &mine\n"));
+    dgx_fill_rectangle(p, 0, 0, 16, 10, 5);
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lent, 0);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "puts [catch {dgx relut &mine {0 0}} e]:$e\n") && said("1:the table is the program's: dgx relut changes one of dgx lut\n"));
+    CHECK(run(&tcl, "puts [catch {dgx destroy &mine} e]:$e\n") && said("1:\"&mine\" is the program's and cannot be destroyed\n"));
+    /* a name holds a table until it is destroyed; the memory comes back, also after a name that is refused */
+    const size_t before = pixels.used;
+    CHECK(run(&tcl, "puts [dgx lut &heat {0 0 255 0xff0000}]\ndgx copy $p &screen -lut &heat\n") && said("&heat\n") && pixels.used > before);
+    CHECK(run(&tcl, "puts [catch {dgx lut &heat {0 0}} e]:$e\n") && said("1:reference \"&heat\" already exists\n"));
+    CHECK(run(&tcl, "dgx destroy &heat\n") && pixels.used == before);
+    CHECK(run(&tcl, "puts [catch {dgx destroy &font} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    dgx_screen_destroy(&p);
+    CHECK(!error[0]);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+}
+
+/* a quad with corners between pixels, soft, bilinear, through a table, without its zeros, on a paper; and of 8 bits */
+static void test_quad_with(void)
+{
+    static uint8_t opaque[256];
+    dgx_tcl_t      tcl;
+    uint16_t       lut[256];
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(8192);
+    memset(opaque, 255, sizeof opaque), opaque[0] = 0;
+    dgx_lut_gradient(lut, 0, 256, 0x000005, 0x808080);
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(&pixels);
+    /* a card with corners cut away, of 8 bits, and one of 16 */
+    CHECK(run(&tcl, "dgx fill &screen 0x204060\nset l [dgx lut {0 0x000005 255 0x808080}]\n"
+                    "set c [dgx vscreen 20 16 -bits 8]\ndgx rect $c 0 0 20 16 0xc0c0c0 -fill -radius 4 -soft\ndgx rect $c 4 4 6 6 0x404040 -fill\n"
+                    "set d [dgx vscreen 20 16]\ndgx rect $d 3 3 14 10 0xff8000 -fill\n"
+                    "dgx quad &screen {2.5 1.25 25 3 22.75 20.5 5 20} $c 0 0 20 16 -lut $l -transparent -soft -bilinear\n"));
+    dgx_fill_rectangle(expect, 0, 0, 64, 48, rgb(expect, 0x204060));
+    dgx_screen_t *c = dgx_vscreen_init(20, 16, 8, DgxScreenRGB), *d = dgx_vscreen_init(20, 16, 16, DgxScreenRGB);
+    CHECK(c && d);
+    const dgx_round_rectangle_t card = {.w = 320, .h = 256, .r = 64, .paint = {.color = rgb(c, 0xc0c0c0), .flags = DGX_PAINT_SOFT}};
+    dgx_fill_round_rectangle_with(c, &card);
+    dgx_fill_rectangle(c, 4, 4, 6, 6, rgb(c, 0x404040));
+    dgx_fill_rectangle(d, 3, 3, 14, 10, rgb(d, 0xff8000));
+    dgx_texture_quad_t q = {.x = {40, 400, 364, 80}, .y = {20, 48, 328, 320}, .texture = c, .tw = 20, .th = 16, .lut = lut, .alpha = opaque,
+                            .flags = DGX_TEXTURE_SOFT | DGX_TEXTURE_BILINEAR};
+    CHECK(dgx_draw_texture_quad_with(expect, &q) == ESP_OK);
+    CHECK(same(screen, expect));
+    /* a part of it, whole pixels, the table alone: the pixels of dgx copy */
+    CHECK(run(&tcl, "dgx quad &screen {30 2 50 2 50 10 30 10} $c 0 8 20 8 -lut $l\n"));
+    dgx_vscreen8_region_to_screen16(expect, 30, 2, c, 0, 8, 20, 8, lut, 0);
+    CHECK(same(screen, expect));
+    /* 16 bits on 16, the zeros left out, its soft edges mixed with a paper */
+    CHECK(run(&tcl, "dgx quad &screen {30.5 20 55 22 52 40.75 28 38} $d -transparent -soft -paper 0xff0000\n"));
+    q = (dgx_texture_quad_t){.x = {488, 880, 832, 448}, .y = {320, 352, 652, 608}, .texture = d, .tw = 20, .th = 16,
+                             .paper = rgb(expect, 0xff0000), .flags = DGX_TEXTURE_SOFT | DGX_TEXTURE_KEY | DGX_TEXTURE_PAPER};
+    CHECK(dgx_draw_texture_quad_with(expect, &q) == ESP_OK);
+    CHECK(same(screen, expect));
+    /* 8 bits on 8 mix as brightness */
+    CHECK(run(&tcl, "set e [dgx vscreen 30 30 -bits 8]\ndgx fill $e 0x202020\ndgx quad $e {2.5 1.25 25 3 22.75 20.5 5 20} $c -transparent -soft -bilinear\n"
+                    "dgx copy $e &screen 0 0 -lut $l\n"));
+    dgx_screen_t *e = dgx_vscreen_init(30, 30, 8, DgxScreenRGB);
+    dgx_fill_rectangle(e, 0, 0, 30, 30, rgb(e, 0x202020));
+    q = (dgx_texture_quad_t){.x = {40, 400, 364, 80}, .y = {20, 48, 328, 320}, .texture = c, .tw = 20, .th = 16, .alpha = opaque,
+                             .flags = DGX_TEXTURE_SOFT | DGX_TEXTURE_BILINEAR | DGX_TEXTURE_INK};
+    CHECK(dgx_draw_texture_quad_with(e, &q) == ESP_OK);
+    dgx_vscreen8_to_screen16(expect, 0, 0, e, lut, 0);
+    CHECK(same(screen, expect));
+    /* errors */
+    CHECK(run(&tcl, "puts [catch {dgx quad &screen {0 0 5 0 5 5 0 5} $c -soft} e]:$e\n") &&
+          said("1:a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut\n"));
+    CHECK(run(&tcl, "puts [catch {dgx quad &screen {0 0 5 0 5 5 0 5} $d -lut $l} e]:$e\n") &&
+          said("1:-lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16\n"));
+    CHECK(run(&tcl, "puts [catch {dgx quad &screen {0 0 5 5 5 0 0 5} $d -soft} e]:$e\n") &&
+          said("1:bad texture: of another depth than the screen, a part outside it, or a quad that is not convex\n"));
+    CHECK(run(&tcl, "puts [catch {dgx quad &screen {0 0 5 0 5 5 0 5} $d -soft -paper -2} e]:$e\n") &&
+          said("1:bad color -2: must be 0xRRGGBB, from 0 to 0xffffff\n"));
+    CHECK(run(&tcl, "puts [catch {dgx quad &screen {0 0 5 0 5 5} $d -soft} e]:$e\n") && said("1:bad points: must be 4, not 3\n"));
+    CHECK(same(screen, expect) && !error[0]);
+    dgx_screen_destroy(&c), dgx_screen_destroy(&d), dgx_screen_destroy(&e);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+}
+
 /* a screen that does not give its pixels back, as a display behind a bus */
 static void test_unreadable(void)
 {
@@ -1413,6 +1546,8 @@ int main(void)
     test_text_more();
     test_vscreen();
     test_copy();
+    test_lut();
+    test_quad_with();
     test_unreadable();
     test_screen_ops();
     test_compile();
