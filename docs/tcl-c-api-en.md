@@ -29,7 +29,7 @@ the [Tcl reference](tcl-reference-en.md); a first firmware is in
 - [The compiler on the chip](#the-compiler-on-the-chip)
 - [Tools on the computer](#tools-on-the-computer)
 - [Library functions](#library-functions)
-- [The gpio and dgx sets](#the-gpio-and-dgx-sets)
+- [The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets)
 - [An extension](#an-extension)
 - [A whole example](#a-whole-example)
 
@@ -47,9 +47,9 @@ headers:
   queue, the ring of messages from other tasks, `dgx_tcl_step_wait()` and
   `dgx_tcl_console_step()`.
 
-The command sets of DGX have headers of their own, `dgx_tcl_gpio.h` and
-`dgx_tcl_draw.h`; see
-[The gpio and dgx sets](#the-gpio-and-dgx-sets).
+The command sets of DGX have headers of their own, `dgx_tcl_gpio.h`,
+`dgx_tcl_draw.h` and `dgx_tcl_romfs.h`; see
+[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
 
 The interpreter is off by default. `DGX_ENABLE_TCL`, "Enable the Tcl
 interpreter" in the DGX menu of `menuconfig`, turns it on, as does
@@ -192,11 +192,11 @@ What makes up the figures:
   keeps every command. In a firmware that compiles its scripts at build
   time it also keeps every built-in command; see
   [What it costs](#what-it-costs).
-- The [`gpio` commands](#the-gpio-and-dgx-sets), in a
+- The [`gpio` commands](#the-gpio-dgx-and-romfs-sets), in a
   firmware whose scripts call them, take 1.4 KB of flash, 134 bytes of IRAM
   for their interrupt handler, and 128 bytes of RAM on an ESP32 with
   `-Os`, besides the functions of the ESP-IDF GPIO driver they call.
-- The [`dgx` commands](#the-gpio-and-dgx-sets) take 1.8 KB
+- The [`dgx` commands](#the-gpio-dgx-and-romfs-sets) take 1.8 KB
   of flash on an ESP32 with `-Os` in a firmware whose scripts call one of
   them, `dgx line`, and 13.6 KB with all twenty-nine; the screens in
   memory add 4 bytes of RAM. The four commands of pictures, `dgx image`,
@@ -594,6 +594,7 @@ dgx_tcl_need(lamp.tcl LIBRARIES blink)         # calls the procedures of the lib
 dgx_tcl_need(guard.tcl CONSTANTS level1.tcmd)  # sees the constants and enum members of level1.tcmd
 dgx_tcl_need(menu.tcl KEEP lsort pressed)      # commands the files may call by a name made at run time
 dgx_tcl_need(console.tcl KEEP ALL)             # every command, for scripts that come while the program runs
+dgx_tcl_need(pages.tcl ROMFS res)              # into the pack of the partition res, not into the firmware
 ```
 
 - The files of one need are compiled together into one module, and a
@@ -609,6 +610,9 @@ dgx_tcl_need(console.tcl KEEP ALL)             # every command, for scripts that
   `dgx_assets.h`, as [pictures](pictures-en.md#drawing-the-pictures) and
   [fonts](fonts-en.md) are. Two modules of one name, or a module and a
   picture of one name, stop the build.
+- With `ROMFS <partition>` the module is not embedded: it goes into the
+  pack of that partition as `tcl/pages.dgxt`, and `dgx_assets.h` has its
+  path, `DGX_ROMFS_pages`; see [A module from a pack](#a-module-from-a-pack).
 - `dgx_tcl_need()` works with `DGX_ENABLE_TCL` on, and needs CMake 3.19 or
   later.
 
@@ -625,9 +629,10 @@ change only when the set of commands the scripts call changes.
 
 ### What the firmware keeps
 
-The firmware keeps only the commands the scripts of its build call: the
-built-in commands a module calls, and in each command set written in C,
-the commands a module calls or names as a callback. The linker leaves out
+The firmware keeps only the commands the scripts of its build call, those
+of the modules in packs among them: the built-in commands a module calls,
+and in each command set written in C, the commands a module calls or names
+as a callback. The linker leaves out
 the functions of the others (see [Size](#size)), and `dgx_tcl_init()` adds
 the sets whose commands the scripts call; see
 [Commands in C](#commands-in-c).
@@ -656,6 +661,9 @@ dgx_tcl_need(menu.tcl KEEP lsort pressed)  # $sort is lsort or the procedure pre
   its command with no `KEEP`, and `.status $how` every subcommand of the
   class of the path `.status`.
 - What the `KEEP` of any need names, the whole firmware keeps.
+- The same word is for a module that will be replaced later, from a pack,
+  a file or the network: `KEEP` names the commands its next version may
+  call.
 
 A firmware with [the compiler on the chip](#the-compiler-on-the-chip)
 keeps every built-in command, since a text that arrives while it runs may
@@ -708,6 +716,64 @@ dgx_tcl_start(&tcl, &lamp, 256);
 - Several modules may be loaded into one interpreter. They share its
   global variables, procedures and structs: what the script of one module
   defines, the others see from then on.
+
+### A module from a pack
+
+A module of a need with `ROMFS` lies in [a pack](romfs-en.md), a partition of
+the flash that `idf.py res-flash` writes without the program:
+
+```cmake
+dgx_tcl_need(pages.tcl ROMFS res)
+dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)
+```
+
+The program opens the pack, finds the module and loads it where it lies:
+
+```c
+#include "dgx_assets.h"
+#include "dgx_romfs.h"
+
+static dgx_romfs_t    res;
+static dgx_tcl_unit_t pages;
+
+dgx_romfs_file_t file;
+if (dgx_romfs_open_partition("res", &res) != ESP_OK || dgx_romfs_find(&res, DGX_ROMFS_pages, &file) != ESP_OK) return;
+const void *bytes = dgx_romfs_data(&res, &file);
+if (!bytes) return;   /* the pack is not mapped, the log says why */
+if (dgx_tcl_load(&tcl, bytes, file.size, &pages) != DGX_TCL_OK) return;
+dgx_tcl_start(&tcl, &pages, 0);
+```
+
+- The data of a file of a pack lies at a multiple of 16, so the module may be
+  read there. The pack stays open until `dgx_tcl_deinit()`.
+- A pack that is not mapped, a file of an SD card for example, gives no
+  pointer. The program reads the module by `dgx_romfs_read()` into memory of
+  its own, from `malloc()`, which lives as long as the interpreter.
+- [A library](#libraries) may lie in the firmware and the module that calls it
+  in the pack, or the other way round. The library is loaded first.
+
+A script changed later is written with the pack, and the program in the flash
+stays as it was, with the commands the modules of its build called. The new
+script may call any of these. One that calls another is refused by
+`dgx_tcl_load()`, and the error names the command, a built-in one or one
+written in C:
+
+```
+module refused: it calls the command "lsort", which this firmware leaves out
+module refused: it calls the command "dgx circle", which is not added (signature 3c062c8d)
+```
+
+Write the program too then, with `idf.py flash`, or let it keep more from the
+start:
+
+```cmake
+dgx_tcl_need(pages.tcl ROMFS res KEEP dgx romfs lsort format)   # all of dgx and romfs, lsort and format
+```
+
+A script also relies on the rest of the program: on the names it lends, such as
+`&screen`, and on its own commands in C, whose descriptions the module was
+compiled with. When these change, give the pack a new version, see
+[The version and the check](romfs-en.md#the-version-and-the-check).
 
 ### Starting a module: dgx_tcl_start
 
@@ -1163,8 +1229,9 @@ from the descriptions: parsing the words, checking numbers and options,
 the error messages, the `wrong # args` usage and the checks of the
 scripts at build time. The author of a command writes none of it.
 
-DGX ships two sets: `gpio` for the pins of the chip and `dgx` for drawing
-on its screens, see [The gpio and dgx sets](#the-gpio-and-dgx-sets).
+DGX ships three sets: `gpio` for the pins of the chip, `dgx` for drawing on
+its screens and `romfs` for the files of a pack, see
+[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
 Other hardware, such as an ADC, PWM, I2C or the network, comes in
 extensions: components of their own that depend only on `dgx_tcl.h` and
 bring their own descriptions and functions. [An extension](#an-extension)
@@ -2017,7 +2084,8 @@ buttons_first = dgx_tcl_events(tcl, GPIO_NUM_MAX);
 
 `dgx_tcl_post_from_isr()` is always inlined, so such an interrupt calls
 nothing in flash. The `gpio` set of DGX works this way, with an event for
-each edge of each pin, see [The gpio and dgx sets](#the-gpio-and-dgx-sets).
+each edge of each pin, see
+[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
 
 The program adds the set and changes nothing else: its loop passes the
 events of every set the same way, see
@@ -4531,12 +4599,13 @@ What a `bind` line cannot do:
   library or the program, not by the interpreter, see
   [References to objects](#references-to-objects).
 
-## The gpio and dgx sets
+## The gpio, dgx and romfs sets
 
-DGX ships two command sets. The scripts' side of them, every command
+DGX ships three command sets. The scripts' side of them, every command
 with its words, results and errors, is in the reference, in
-[The gpio commands](tcl-reference-en.md#the-gpio-commands) and
-[The dgx commands](tcl-reference-en.md#the-dgx-commands). This
+[The gpio commands](tcl-reference-en.md#the-gpio-commands),
+[The dgx commands](tcl-reference-en.md#the-dgx-commands) and
+[The romfs commands](tcl-reference-en.md#the-romfs-commands). This
 section tells what the program does to give them to the scripts.
 
 ### The gpio set
@@ -4712,16 +4781,17 @@ The last four, the screens in memory, exist only with
 that calls one does not build:
 `unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
 
-The pixels of the screens the scripts make, and the records and values of
-their charts, come from the drawing memory the program gives with
+The pixels of the screens the scripts make, the records and values of their
+charts, and the pictures and fonts they take from
+[a pack](#the-romfs-set), come from the drawing memory the program gives with
 `dgx_tcl_draw_memory()`, not from the memory of the interpreter, so that
 a large picture does not take the room of the variables, nor they its.
 
 - It is a `dgx_tcl_memory_t` of its own, the common heap, PSRAM or a
   block, given as the memory of the interpreter is given, see
-  [The interpreter](#the-interpreter). Its limit bounds the pixels of all
-  the screens and the values of all the charts together, a series taking
-  4 bytes a place, and its counters `used` and `peak` count them.
+  [The interpreter](#the-interpreter). Its limit bounds all that comes from
+  it together, a series of a chart taking 4 bytes a place, and its counters
+  `used` and `peak` count it.
 - A screen past the limit is the error
   `no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory holds 1568 of the 8192 bytes it may`,
   and so is one the allocator refuses.
@@ -4731,7 +4801,9 @@ a large picture does not take the room of the variables, nor they its.
 - Without the call a script makes no chart either:
   `no memory for charts: the program gives it by dgx_tcl_draw_memory()`.
 - The record serves every interpreter of the program and must live as
-  long as the screens and charts it gave memory to.
+  long as the screens, charts, pictures and fonts it gave memory to.
+  Interpreters of different tasks may take from it at once, if its
+  allocator allows that, as the common heap does.
 - The pixels go back when the screen goes: with its last reference, by
   `dgx destroy`, or when the interpreter ends. What DGX keeps of a screen
   besides its pixels, about 150 bytes, comes from the common heap.
@@ -4743,6 +4815,53 @@ a large picture does not take the room of the variables, nor they its.
   screens the program lends with `dgx_tcl_ref_add()` are never released.
 
 [tcl_draw](../examples/tcl_draw) draws with the set on the CYD.
+
+### The romfs set
+
+The `romfs` set gives scripts the files of [a pack](romfs-en.md): pictures and
+fonts for the commands `dgx`, texts and bytes, the names of a directory. In a
+build that compiles scripts, `dgx_tcl_init()` adds it when the scripts call one
+of its commands, and a firmware whose scripts call none holds nothing of it. A
+program without needs adds it itself with `dgx_tcl_add_commands()` of
+`dgx_tcl_romfs_commands`, declared in the header the build makes,
+`dgx_romfs_tcl.h`.
+
+The program opens the pack and lends it, as it lends a screen. The type of the
+reference is in `dgx_tcl_romfs.h`:
+
+```c
+#include "dgx_romfs.h"
+#include "dgx_tcl_draw.h"
+#include "dgx_tcl_romfs.h"
+
+static dgx_romfs_t      res;
+static dgx_tcl_memory_t drawing = DGX_TCL_MEMORY_HEAP(8 * 1024);
+
+if (dgx_romfs_open_partition("res", &res) == ESP_OK)
+    dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res);
+dgx_tcl_draw_memory(&drawing);
+```
+
+- The pack may be opened from any source, a file of an SD card too. Two packs
+  are lent under two names.
+- The interpreter does not close the pack. It must stay open, and its bytes
+  in place, as long as the interpreter lives.
+- `romfs picture` and `romfs font` take their memory from the drawing memory
+  given by `dgx_tcl_draw_memory()`, and without it a script takes neither:
+  `no memory for the picture "pictures/sun.dgxi": the program gives it by dgx_tcl_draw_memory()`.
+  On the ESP32 a picture takes 68 bytes, a font 72 and a handwritten one 104.
+  If the pack is not mapped, a copy of the whole file comes from there too.
+- The memory of a picture and of a font is given back when the last value that
+  refers to them goes, or when the interpreter ends. A font that a chart draws its axis with stays
+  until the chart takes another one or goes itself.
+- A command of the program that keeps such a picture or a font after it
+  returns takes the word as a value, holds it with `dgx_tcl_value_keep()` and
+  reads the object with `dgx_tcl_value_ref()`.
+- Texts and bytes of `romfs read` are values of the interpreter and come from
+  its memory.
+
+[romfs_demo](../examples/romfs_demo) runs a script from a pack on the CYD, with
+its font, icon and text.
 
 ## An extension
 

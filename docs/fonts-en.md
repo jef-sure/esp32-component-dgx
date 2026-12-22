@@ -116,6 +116,7 @@ The keywords of a need:
 | `DGX <name>` | One of DGX's own fonts, used as is: `font0ss`, `TerminusTTFMedium12` and the others in `src/fonts/`. |
 | `FILE <file.c>` | A font the program already has as a `.c` file, used as is; the program compiles it itself, DGX only checks its characters and declares the font. |
 | `PATCH <file>` | The glyphs fixed by hand for this font in the font editor (see [Glyphs fixed by hand](#glyphs-fixed-by-hand)); without it a patch is looked up by the name of the font. |
+| `ROMFS <partition>` | The font goes into the pack of this partition of the flash, not into the firmware (see [A font in a pack](#a-font-in-a-pack)). |
 
 Exactly one of these says where the font comes from: `SIZE` with
 `MONO`/`FAMILY` (picked by the rules), `SIZE` with `POSTSCRIPT`, `SOURCE`,
@@ -148,6 +149,7 @@ lower case; a need starts with the line `need <name>`:
 | `BITS 4` | `bits 4` |
 | `DGX font0ss`, `FILE f.c`, `SOURCE f.ttf` | `dgx font0ss`, `file f.c`, `source f.ttf` |
 | `LETTERS "0123456789:"`, `EXCEPT "{}"` | `letters 0123456789:`, `except {}` |
+| `ROMFS res` | `romfs res` |
 
 An example, `main/fonts.needs` of a game:
 
@@ -655,7 +657,8 @@ extern const dgx_font_t dgx_font_keys;
 - `DGX_FONT_<NEED>_PX` and, for a need in millimeters, `_MM`: the pixel size
   of a made font and the millimeters that were asked for, so a keyboard can
   check that it was given the font its layout was designed with.
-- `DGX_FONT_NEEDS(X)` lists every need in declaration order, for the
+- `DGX_FONT_NEEDS(X)` lists every need in declaration order, but for those
+  with `ROMFS`, whose fonts are not in the firmware. It is for the
   program's own purposes: enumerating its fonts, printing their names:
 
 ```c
@@ -699,8 +702,9 @@ every font of DGX, as a program may include any of them, and the program's
 fonts of C (`FILE`); the last two are compiled on the computer to be
 written. `dgx_fonts-files.txt` beside them holds a line `<name in C>
 <file>` for every name a font is taken by: its constant, and
-`dgx_font_<need>` of every need. Without `dgx_fonts_files()` no file is
-made, and the files of a build before are taken away. A needs file asks
+`dgx_font_<need>` of every need. Without `dgx_fonts_files()` only the
+fonts of [needs with `ROMFS`](#a-font-in-a-pack) are made into files, and
+the other files of a build before are taken away. A needs file asks
 for the same with a line `files`, and `dgx_fonts.py build` with
 `--files`.
 
@@ -765,6 +769,32 @@ width, little-endian, the tables of ranges and glyphs the same as
 the font, its name, family, copyright and license as its face tells them,
 a long text cut at 300 characters as in `fonts-used.txt`, the URL of the
 license whole.
+
+### A font in a pack
+
+With `ROMFS <partition>` a font goes into a pack, a partition of the flash
+that is written apart from the program:
+
+```cmake
+dgx_font_need(title SIZE 18pt TEXTS texts/titles.txt ROMFS res)
+dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)
+```
+
+- The font is not in `dgx_fonts.c`, and the header has no `dgx_font_title`,
+  so a program that still names it does not compile. `DGX_FONT_TITLE_MADE`,
+  `_PX` and `_MM` stay in the header. A need of any kind may have the word,
+  except a font of the program (`FILE`) made before DGX 0.12.
+- The file is `fonts/title.dgxf` in the pack and `pack/title.dgxf` in
+  `build/dgx_fonts/`, with or without `dgx_fonts_files()`. Its line in
+  `dgx_fonts-files.txt` ends in the partition:
+  `dgx_font_title pack/title.dgxf res`. `fonts-used.txt` names the font and
+  its license as those of the firmware.
+- `dgx_assets.h` has the path in the pack, `DGX_ROMFS_title`. The program
+  finds the file by it and loads the font as any `.dgxf`, by
+  `dgx_font_file_load()`, from its place in the flash: see
+  [Pictures, fonts and scripts made by the build](romfs-en.md#pictures-fonts-and-scripts-made-by-the-build).
+- A need declared in two places names the same partition in both, or `ROMFS`
+  in neither.
 
 ### Fonts of C made before 0.12.1
 

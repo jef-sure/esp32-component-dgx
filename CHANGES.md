@@ -1,5 +1,78 @@
 # Changes
 
+## Unreleased
+
+A pack of files: a directory of pictures, fonts, texts and Tcl scripts that
+the build makes into one file and writes into a partition of its own. The
+program reads the files in place, without a copy in RAM, and
+`idf.py res-flash` updates them without the program.
+
+Added:
+
+- **A pack of files in a partition.** `dgx_romfs_create_partition_image()` in
+  `CMakeLists.txt` packs a directory into a romfs image at every build, as
+  `spiffs_create_partition_image()` of ESP-IDF does, and gives the target
+  `<partition>-flash`; with `FLASH_IN_PROJECT` the pack is written by
+  `idf.py flash` too. A pack larger than its partition, or a partition the
+  table lacks, stops the build. The pack may have a version, `VERSION`, and
+  an alignment of its files, `ALIGN`, and always has a CRC32. See
+  docs/romfs-en.md.
+- **`dgx_romfs.h`** reads the pack: `dgx_romfs_open_partition()`,
+  `dgx_romfs_open_memory()`, `dgx_romfs_open_file()` for an SD card and
+  `dgx_romfs_open_source()` for a source of the program;
+  `dgx_romfs_find()` finds a file by its path, `dgx_romfs_data()` gives its
+  bytes in place, `dgx_romfs_read()` reads a part of it from any source,
+  `dgx_romfs_dir()` and `dgx_romfs_next()` list a directory.
+  `dgx_romfs_version()`, `dgx_romfs_volume()`, `dgx_romfs_size()` and
+  `dgx_romfs_verify()` tell about the whole pack. On the chip DGX allocates
+  nothing for it: the structures are the program's. On the computer a
+  partition is a file of the directory `DGX_ROMFS_DIR`. Images made by
+  `genromfs` are read too.
+- **`ROMFS <partition>` in a need.** `dgx_image_need()`, `dgx_font_need()`
+  and `dgx_tcl_need()` with this word put the file they make into the pack
+  instead of the firmware, and `dgx_assets.h` has its path,
+  `DGX_ROMFS_<name>`. A file of font needs has the line `romfs <partition>`.
+- **The Tcl commands `romfs`.** A program lends a pack as a reference of
+  `dgx_tcl_romfs_pack_type`, and scripts take pictures and fonts from it
+  for the commands `dgx`, `romfs picture` and `romfs font`, read texts and
+  bytes, `romfs read`, and look at what is there, `romfs list`,
+  `romfs exists` and `romfs size`. The module itself may lie in the pack:
+  `dgx_tcl_load()` reads it in place, and refuses one that calls a command
+  the firmware does not have, with the name of the command.
+- **examples/romfs_demo**, for the CYD: a Tcl script, its font, icon and
+  text in a pack, which can be changed and written without the program.
+- **`tools/dgx_romfs.py`** packs, lists, extracts and checks a pack by hand;
+  `check` takes a dump of a partition too. The build uses the same tool. It
+  needs only Python.
+- `font2c/dgx_fonts.py build` has `--stamp`, a file it touches when it is
+  done, for a build that compares the times of files.
+
+Changed:
+
+- `dgx_fonts-files.txt`, `dgx_images-files.txt` and `dgx_tcl-files.txt`,
+  which the build writes, have a third word, the partition, in the line of a
+  need with `ROMFS`. The lines of other needs are as they were.
+- The drawing memory of `dgx_tcl_draw_memory()` is counted under a lock, so
+  interpreters in different tasks can take from it at the same time.
+- `DGX_HOST_SRCS` of `host/dgx_host.mk` has the sources of `dgx_romfs.h`,
+  the group `DGX_HOST_SRCS_ROMFS`.
+
+Documentation:
+
+- docs/romfs-en.md and docs/romfs-ru.md cover packs in full, from the first
+  one to the format of the file. The API reference, the pages on pictures and
+  fonts, the Tcl reference and the Tcl C API tell of them too, and the README
+  has a recipe, "Files in a partition of their own".
+
+Fixed:
+
+- A build with the generator Unix Makefiles and `make -j` could fail in a
+  program with needs, or make the same file twice at once: the rules that
+  make the files of the needs and the compiler of Tcl scripts belonged to
+  several targets, which `make` runs side by side. The errors were
+  "Text file busy" for `dgx_tclc` and "No such file or directory" for a
+  `.used` file. Ninja, which `idf.py` uses, was not affected.
+
 ## 0.12.23 - 2026-12-21
 
 Pictures and charts in Tcl scripts: a script draws the pictures of a

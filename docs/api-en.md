@@ -20,6 +20,7 @@ together: the recipes of the [README](../README.md#recipes).
   - [Drawing inside a rectangle: the clip](#drawing-inside-a-rectangle-the-clip)
   - [Flush control and batching](#flush-control-and-batching)
   - [Snapshots of a screen](#snapshots-of-a-screen)
+  - [A pack of files](#a-pack-of-files)
 - [Drawing from several tasks](#drawing-from-several-tasks)
 - [Coordinates and orientation](#coordinates-and-orientation)
 - [Build options](#build-options)
@@ -347,7 +348,7 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | One pixel of a bitmap; `x` and `y` lie within it, they are not checked. |
 | `dgx_bw_bitmap_blit_or(dst, x, y, src)` | The set pixels of `src` set in `dst` at `x`, `y`, cut by the sides of `dst`; the others leave it as it is. Both of rows, not `is_stream`: with one of them so it does nothing. |
 | `dgx_font_dot_new(x, y)` | A `dgx_font_dot_t`, one dot of a glyph of a dot font. |
-| `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). |
+| `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). A need with `ROMFS` has no such name: its font is in [a pack](#a-pack-of-files). |
 
 `orientation` is a `dgx_output_orientation_t`: `DgxOutputNormal`,
 `DgxOutputMirrorX`, `DgxOutputMirrorY`, `DgxOutputRotate180`,
@@ -1394,6 +1395,44 @@ on its way, a character lost or a line cut by another message, is told by its
 length and CRC and not written. At 115200 baud a screen of 320x240 of 16 bits
 takes some 14 seconds; a USB console is much faster.
 
+### A pack of files
+
+Pictures, fonts, texts and scripts in one file, a romfs image, which lies in a
+partition of the flash, in memory or on a card and is read in place
+(`dgx_romfs.h`). The build makes it with
+`dgx_romfs_create_partition_image()`, and `ROMFS <partition>` in
+`dgx_image_need()`, `dgx_font_need()` and `dgx_tcl_need()` sends their files
+there. The guide is [A pack of files in a partition](romfs-en.md).
+
+| Call | What it does |
+| --- | --- |
+| `dgx_romfs_open_partition(label, &fs)` | Open the pack of a data partition of the flash by its label, and map it. If it cannot be mapped, the call still succeeds, with a warning in the log, and the files are read in pieces. On the computer it opens the file `<label>.romfs` of the directory `DGX_ROMFS_DIR` names. |
+| `dgx_romfs_open_memory(data, size, &fs)` | Open a pack that lies in memory, at an address that is a multiple of its alignment, 16 by default. |
+| `dgx_romfs_open_file(path, &fs)` | Open a pack that is a file, of an SD card for example. It is read by stdio and never mapped. |
+| `dgx_romfs_open_source(&source, &fs)` | Open a pack of a `dgx_romfs_source_t`: its `size`, and either `mapped`, all of it in the address space, or `read(ctx, offset, buf, n)`, which reads a piece. |
+| `dgx_romfs_close(&fs)` | Release the mapping or close the file. The pointers into the pack are not valid after it. |
+| `dgx_romfs_find(&fs, path, &file)` | Find a file or a directory, `"texts/help.txt"`. `file.size` is its bytes, `file.is_dir` tells a directory. `ESP_ERR_NOT_FOUND` if there is none. |
+| `dgx_romfs_data(&fs, &file)` | The bytes of a file where they lie, or `NULL` when the pack is not mapped. |
+| `dgx_romfs_read(&fs, &file, offset, buf, n)` | Read `n` bytes of a file, of any source. Past the end of the file it reads nothing and returns `ESP_ERR_INVALID_SIZE`. |
+| `dgx_romfs_dir(&fs, path, &dir)`, `dgx_romfs_next(&dir, &entry)` | List a directory: `entry.name`, `entry.size`, `entry.is_dir` and `entry.file`, for the two calls above. `ESP_ERR_NOT_FOUND` after the last entry. |
+| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | The version given by `VERSION` in CMake, `NULL` if none, and the name of the volume. |
+| `dgx_romfs_verify(&fs)` | Read the whole pack and check its CRC32: `ESP_OK`, or `ESP_ERR_INVALID_CRC`. |
+| `dgx_romfs_size(&fs)` | The bytes of the pack, which `dgx_romfs_verify()` reads; 0 if it is not open. |
+| `&dgx_tcl_romfs_pack_type` | From `dgx_tcl_romfs.h`: the type by which a program lends a pack to its Tcl scripts, `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. The scripts read it by [the romfs commands](tcl-reference-en.md#the-romfs-commands). |
+
+```c
+#include "dgx_assets.h"
+#include "dgx_romfs.h"
+
+static dgx_romfs_t      res;
+static dgx_image_file_t wifi;
+dgx_romfs_file_t        file;
+if (dgx_romfs_open_partition("res", &res) == ESP_OK && dgx_romfs_find(&res, DGX_ROMFS_wifi, &file) == ESP_OK)
+    dgx_image_file_open(dgx_romfs_data(&res, &file), file.size, &wifi);
+```
+
+The pack stays open as long as anything taken from it is used.
+
 ## Drawing from several tasks
 
 DGX has no task of its own and no lock of its own, and nothing in it is
@@ -1406,6 +1445,7 @@ the same time follows from what each object keeps between calls.
 | The screen of a display and its bus | the window being written and the place in it, in the controller or, for MIPI-DSI, in the bus; the one transfer buffer of the bus; transfers under way; how deep in batches the screen is and what is changed but not shown yet | one task at a time |
 | A virtual screen | its pixels, how deep in batches it is, what is changed | one task writes it at a time; any number of virtual screens may be written at the same time |
 | A font | nothing, it is read only | shared freely |
+| A pack of files | nothing, it is read only; one opened as a file, the place in that file | in memory or in a partition, shared freely; of a file, one task at a time. Each task lists directories with a `dgx_romfs_dir_t` of its own |
 | A morph, a glow renderer, a writer or a morph of handwriting | its own progress and memory | one task an object |
 | Several displays | nothing on hosts of their own, the host when they share one | on separate hosts they do not hinder each other; on one SPI or QSPI host they take turns, and one is not drawn on inside a batch of the other; each takes one task at a time |
 

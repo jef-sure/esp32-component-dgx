@@ -40,6 +40,7 @@ word means it may be repeated, and the other words name the arguments.
 - [Classes and objects](#classes-and-objects)
 - [The gpio commands](#the-gpio-commands)
 - [The dgx commands](#the-dgx-commands)
+- [The romfs commands](#the-romfs-commands)
 - [What is left out](#what-is-left-out)
 - [Differences from Tcl 8.6](#differences-from-tcl-86)
 - [Errors found at build time](#errors-found-at-build-time)
@@ -59,7 +60,7 @@ word means it may be repeated, and the other words name the arguments.
 - **m** [`method`](#method), [`my`](#my)
 - **n** [`new`](#new), [`next`](#next)
 - **p** [`proc`](#proc), [`puts`](#puts)
-- **r** [`rename`](#rename), [`return`](#return)
+- **r** [`rename`](#rename), [`return`](#return), [`romfs exists`](#romfs-exists), [`romfs font`](#romfs-font), [`romfs list`](#romfs-list), [`romfs picture`](#romfs-picture), [`romfs read`](#romfs-read), [`romfs size`](#romfs-size)
 - **s** [`scan`](#scan), [`self`](#self), [`set`](#set), [`split`](#split), [`string`](#string), [`struct`](#struct), [`superclass`](#superclass), [`switch`](#switch)
 - **t** [`tailcall`](#tailcall), [`throw`](#throw), [`trace`](#trace), [`try`](#try)
 - **u** [`unexport`](#unexport), [`unset`](#unset), [`uplevel`](#uplevel), [`uptime`](#uptime), [`upvar`](#upvar)
@@ -5229,7 +5230,7 @@ The `gpio` set reads and drives the pins of the chip. It works on a chip
 only: a build on the computer has none, and `dgx_tclsh` does not know
 `gpio`. A firmware gets the set when its scripts call one of its commands,
 and holds nothing of it otherwise; how a program adds it is in
-[C API: The gpio and dgx sets](tcl-c-api-en.md#the-gpio-and-dgx-sets).
+[C API: The gpio, dgx and romfs sets](tcl-c-api-en.md#the-gpio-dgx-and-romfs-sets).
 
 The commands are checked against their descriptions when the script is
 compiled, so a misspelt subcommand, a wrong number of words, a bad edge
@@ -5366,7 +5367,7 @@ one of its commands, and keeps only the commands they call, so it holds
 only the functions of DGX those call: a script that draws lines brings in
 no fonts, no JPEG decoder and no curves. How a program adds the set and
 lends its screens and fonts is in
-[C API: The gpio and dgx sets](tcl-c-api-en.md#the-gpio-and-dgx-sets).
+[C API: The gpio, dgx and romfs sets](tcl-c-api-en.md#the-gpio-dgx-and-romfs-sets).
 
 The words the commands take:
 
@@ -5379,13 +5380,15 @@ The words the commands take:
 - **A font** is a reference too: one of the fonts the program asks for in
   its CMakeLists with `dgx_font_need()` and lends under a name, such as
   `&title`. There is no table of all the fonts of DGX by name, and a font
-  the program does not lend is not in the firmware. `dgx text` takes the
-  font named `&font` unless `-font` names another.
+  the program does not lend is not in the firmware. A script may also take a
+  font from a pack of files, by [romfs font](#romfs-font). `dgx text` takes
+  the font named `&font` unless `-font` names another.
 - **A picture** is a reference too: a file of pictures, which the program
   makes from PNG, SVG or GIF files with `dgx_image_need()`, opens with
-  `dgx_image_file_open()` and lends under a name, such as `&icon`. A file
-  holds one picture, a set of them, such as the icons of the weather, or
-  the frames of an animation with their delays.
+  `dgx_image_file_open()` and lends under a name, such as `&icon`, or one a
+  script takes from a pack of files, by [romfs picture](#romfs-picture). A
+  file holds one picture, a set of them, such as the icons of the weather,
+  or the frames of an animation with their delays.
 - **A chart** is a reference too: one a script makes by `dgx chart`, its
   record and values in the drawing memory the program gives by
   `dgx_tcl_draw_memory()`, or the program's own `dgx_chart_t`, lent under a
@@ -6270,6 +6273,139 @@ polygon, polyline, push, quad, rect, redraw, ring, scale, scroll,
 sector, series, size, snapshot, text, textsize, texture, triangle,
 unclip, values, or wedge`.
 
+## The romfs commands
+
+The `romfs` set reads the files of a pack: a directory the build packs into
+one file and writes to a partition of the flash, see
+[A pack of files in a partition](romfs-en.md). From it a script takes
+pictures and fonts for the commands `dgx`, texts and bytes. A firmware gets
+the set when its scripts call one of its commands, and holds nothing of it
+otherwise; how a program adds it and lends a pack is in
+[C API: The romfs set](tcl-c-api-en.md#the-romfs-set).
+
+- **A pack** is a reference, see [Values](#values), which the program lends
+  under a name such as `&res`. The commands only read it.
+- **A path** is names divided by `/`, from the root of the pack:
+  `texts/help.txt`. It is case-sensitive. The files the build makes lie in
+  `pictures/`, `fonts/` and `tcl/`, under the names of their needs:
+  `dgx_image_need(sun ... ROMFS res)` is `pictures/sun.dgxi`.
+
+```tcl
+set title [romfs font &res fonts/title.dgxf]
+set sun   [romfs picture &res pictures/sun.dgxi]
+dgx fill &screen 0x0a1430
+dgx image &screen 10 10 $sun
+dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
+```
+
+Every command has the same errors for a path that does not fit. Their
+`-errorcode` is the name and the number of the error in ESP-IDF,
+`ESP_ERR ESP_ERR_NOT_FOUND 261`:
+
+```
+"texts/helo.txt" is not in the pack
+"texts" is a directory
+bad path "texts/../hello.txt"
+```
+
+`bad path` is a path with `.`, `..` or an empty name in it, one longer than
+255 bytes or one with a zero byte. If the pack is damaged or its bytes cannot
+be read, the error names the cause:
+`can't read "texts/help.txt": ESP_ERR_INVALID_CRC`.
+
+[romfs_demo](../examples/romfs_demo) is a whole script of this kind, on the CYD.
+
+### romfs picture
+
+```
+romfs picture pack path
+```
+
+Returns the file of pictures at the path, a `.dgxi` file, as a reference for
+`dgx image`, `dgx size`, `dgx count`, `dgx delay` and `dgx frame`. The
+picture is let go with the last value that refers to it, so a script that draws
+one again and again keeps it in a variable.
+
+Its pixels stay in the flash, and only a small record is taken from the
+drawing memory; without that memory it is the error
+`no memory for the picture "pictures/sun.dgxi": the program gives it by dgx_tcl_draw_memory()`.
+From a pack that is not mapped into the address space, a file of an SD card
+for example, the whole file is read into the drawing memory. A file of
+another kind is `"texts/hello.txt" is not a file of pictures DGX reads`.
+
+### romfs font
+
+```
+romfs font pack path
+```
+
+Returns the font at the path, a `.dgxf` file, as a reference for `-font` of
+`dgx text`, `dgx textsize` and `dgx axis`. Its memory is that of
+[romfs picture](#romfs-picture), and it is let go in the same way; a font that
+a chart draws its axis with stays as long as the chart has it. A file of
+another kind is `"texts/hello.txt" is not a font file DGX reads`.
+
+The font has the letters its need asked for. A script that shows texts of the
+pack needs a font made with them: the need names those files after `TEXTS`.
+
+### romfs read
+
+```
+romfs read pack path ?-bytes?
+```
+
+Returns the whole file as a string, as it is, with the newline at its end if it
+has one. The text must be UTF-8. With `-bytes` it returns the bytes of any
+file as a [byte string](#byte-strings).
+
+```tcl
+foreach line [split [string trimright [romfs read &res settings.txt]] \n] {
+    lassign [split $line =] name value
+    dict set settings $name $value
+}
+```
+
+The value takes its room in the memory of the interpreter. Bytes that are not
+text, without `-bytes`, are the error
+`"pictures/sun.dgxi" is not UTF-8 text: -bytes gives its bytes`.
+
+### romfs list
+
+```
+romfs list pack ?path?
+```
+
+Returns the names in a directory of the pack, in the root without a path, as a
+list. The name of a directory ends in `/`. The names come sorted by their
+bytes, capitals before small letters.
+
+```tcl
+puts [romfs list &res]          ;# fonts/ pictures/ settings.txt tcl/ texts/
+foreach name [romfs list &res texts] {
+    puts "$name: [romfs size &res texts/$name] bytes"
+}
+```
+
+The path of a file is the error `"settings.txt" is not a directory`.
+
+### romfs exists
+
+```
+romfs exists pack path
+```
+
+Returns 1 if the pack has a file or a directory at the path, else 0. A bad path
+is an error here too.
+
+### romfs size
+
+```
+romfs size pack path
+```
+
+Returns the size of a file in bytes. A directory is the error
+`"texts" is a directory`.
+
 ## What is left out
 
 The parts of Tcl 8.6 that DGX does not have, and why. A script that uses
@@ -6280,7 +6416,7 @@ one gets an error, at build time or when it runs, never another result.
 | namespaces, `namespace`, `variable` | their rules for finding a name are a common trap: a name can resolve in another namespace than the author of the script meant. Commands of a library differ by their first word instead: `gpio set`, `adc read` |
 | of TclOO: `oo::objdefine`, `mixin`, `filter`, `forward`, a second base, a class made or changed while the scripts run, `self` with `call`, `caller`, `filter`, `namespace` and `target` | the classes of a module are known when it is built, which lets the build check every call of a method and the firmware keep only what runs them; see [Classes and objects](#classes-and-objects) |
 | `regexp`, `regsub`, `lsearch -regexp`, `switch -regexp` | a regular expression engine is large; `string match`, `string map`, `split` and `scan` do the usual work |
-| files, sockets and channels: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | storage and the network belong to the program, which offers them as commands of its own; [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) has TCP and UDP sockets and clients of HTTP, MQTT and WebSocket as classes, not as channels; a microcontroller has no processes to `exec` and no process id. `puts` writes to the output function the program gives, see [puts](#puts) |
+| files, sockets and channels: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | storage and the network belong to the program, which offers them as commands of its own; the files of a pack in the flash are read by [`romfs read`](#romfs-read); [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) has TCP and UDP sockets and clients of HTTP, MQTT and WebSocket as classes, not as channels; a microcontroller has no processes to `exec` and no process id. `puts` writes to the output function the program gives, see [puts](#puts) |
 | `trace` of commands and of their execution, of reads, of local variables and of fields; `trace variable`, `trace vdelete`, `trace vinfo` | not in this version; traces of writes and of `unset` of global variables are there, see [Variables](#variables), and a C program that watches a global variable with `dgx_tcl_watch()` hears of every write at once |
 | arrays with any keys, `array` | a dictionary does their work and is a value that can be passed and returned, which an array is not; a structure takes the place of an array with fixed elements. `set b(x) 2` is the error `can't set "b(x)": no such variable`, where Tcl makes an array |
 | `subst`, `apply` | not in this version |

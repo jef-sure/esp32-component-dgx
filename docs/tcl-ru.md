@@ -22,8 +22,10 @@
 
 Примеры: [tcl_host](../examples/tcl_host) — на компьютере;
 [tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw),
-[tcl_chart](../examples/tcl_chart) и
-[tcl_console](../examples/tcl_console) — на CYD.
+[tcl_chart](../examples/tcl_chart),
+[tcl_console](../examples/tcl_console) и
+[romfs_demo](../examples/romfs_demo), скрипт которого лежит в отдельном
+разделе flash, — на CYD.
 
 DGX-UI пишет страницы виджетов на этом Tcl командами в стиле Tk, `column`, `row`,
 `label`, `button`, `scale`, `checkbutton` и другими:

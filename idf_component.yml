@@ -144,6 +144,7 @@ files:
     - "docs/pen-??.md"
     - "docs/pictures-??.md"
     - "docs/rgb-display-??.md"
+    - "docs/romfs-??.md"
     - "docs/tcl-??.md"
     - "docs/tcl-basics-??.md"
     - "docs/tcl-c-api-??.md"

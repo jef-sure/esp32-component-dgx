@@ -1,6 +1,6 @@
 # DGX checked: the tests on the computer on every push, and DGX built with every option for every chip under the
-# oldest ESP-IDF the manifest promises, the newest of 5.x and the newest, and a firmware with a Tcl script, on main, on
-# a pull request and by hand.
+# oldest ESP-IDF the manifest promises, the newest of 5.x and the newest, a firmware with a Tcl script, and the builds
+# of a pack of files, on main, on a pull request and by hand.
 name: check
 
 on:
@@ -44,6 +44,8 @@ jobs:
           ! grep -E "nothing checked|node is not installed" fonts.log
       - name: make -C test/images
         run: make -C test/images
+      - name: make -C test/romfs
+        run: make -C test/romfs
       - name: make -C test/docs
         run: make -C test/docs
 
@@ -129,3 +131,25 @@ jobs:
             python3 check.py build-release &&
             idf.py -B build-compiler -D TCL_FIRMWARE_COMPILER=1 build 2>&1 | tee build-compiler.log &&
             ! grep -E "esp32-component-dgx/(src|include|tools|test)/[^:]*:[0-9]+:[0-9]+: warning:" build-compiler.log
+
+  romfs_builds:
+    name: the builds of a pack of files, ESP-IDF ${{ matrix.idf }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest ESP-IDF the manifest promises and the newest
+        idf: [release-v5.2, v6.1]
+    steps:
+      - uses: actions/checkout@v4
+      # what dgx_romfs_create_partition_image() and ROMFS make in a build, and the message of every mistake: one
+      # project for the ESP32 built again and again. The docker images of ESP-IDF have no pkg-config, so the script
+      # skips the font made from a file and the linux target there, and says so
+      - name: test/romfs/check_cmake.sh
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf }}
+          target: esp32
+          path: test/romfs
+          command: ./check_cmake.sh /tmp/check_cmake

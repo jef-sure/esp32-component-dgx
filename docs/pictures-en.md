@@ -51,6 +51,7 @@ Paths are resolved from the `CMakeLists.txt` that gives them. The words:
 | `ORIGIN <x> <y>` | the origin of every picture of the set; 0 0 if not given |
 | `DELAY <ms>` | a set of PNG pictures as an animation, every picture shown so long |
 | `LOOPS <n>` | how many times an animation is played, 0 for ever; a GIF's own, or 0, if not given |
+| `ROMFS <partition>` | the file goes into the pack of this partition of the flash, not into the firmware: see [What the build makes](#what-the-build-makes) |
 
 PNG and GIF files are read by the tool itself. A JPEG is read by Pillow, and
 without it the build stops and tells how to install it into the Python of
@@ -373,8 +374,9 @@ At the end of the configure step one build rule makes all the needs, with
 `tools/dgx_images.py` of DGX, into `build/dgx_images/`:
 
 - `<name>.dgxi` of every need;
-- `dgx_images-files.txt`, a line `<name> <file>` a need, by which a tool
-  finds the file of a need.
+- `dgx_images-files.txt`, by which a tool finds the file of a need: a line
+  `<name> <file>` for each, or `<name> <file> <partition>` for a need with
+  `ROMFS`.
 
 They are made again when a PNG, a need or the tool changes. A second rule
 writes `build/dgx_assets/dgx_assets.S` and `dgx_assets.h`, which embed every
@@ -391,6 +393,25 @@ ESP-IDF does not align what it embeds, on any version, and
 6.1.1: a file embedded so may lie at an odd address, and
 `dgx_draw_texture_quad_with()` refuses a 16-bit texture there. Embed the
 pictures by their needs.
+
+**A need with `ROMFS`** is not embedded. Its file goes into a pack, a
+partition of the flash written apart from the program, and `dgx_assets.h` has
+its path there in place of `dgx_asset_<name>`:
+
+```cmake
+dgx_image_need(wifi PNG art/wifi.png BITS 1 ROMFS res)
+dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT)
+```
+
+```c
+dgx_romfs_file_t found;   /* res: the pack, opened by dgx_romfs_open_partition("res", &res) */
+if (dgx_romfs_find(&res, DGX_ROMFS_wifi, &found) == ESP_OK)
+    dgx_image_file_open(dgx_romfs_data(&res, &found), found.size, &file);
+```
+
+The pixels are read in the flash as those of an embedded picture, at an
+address divisible by 16. All about packs is in
+[A pack of files in a partition](romfs-en.md).
 
 ## A file from elsewhere
 
