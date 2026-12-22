@@ -7,7 +7,8 @@
 #
 # A copy of the project is built in the work directory, build/check_cmake beside this script if none is given. The
 # build for the linux target of ESP-IDF, whose program is run, needs SDL2 on the computer and is skipped without it.
-# The font need of the project needs a C compiler of the computer, cc, and is skipped without it. Nothing is flashed.
+# The font need of the project needs a C compiler of the computer, cc, and is skipped without it; a font made from a
+# file also needs FreeType and fontconfig. Nothing is flashed.
 set -u
 
 if [ -z "${IDF_PATH:-}" ]; then
@@ -35,6 +36,13 @@ if command -v cc >/dev/null 2>&1; then
 else
     font=
     echo "check_cmake.sh: no C compiler of the computer: the font need is skipped"
+fi
+# a font rendered from a file is made by font2c, built with FreeType, and the file read by fontconfig
+freetype=
+if [ -n "$font" ] && pkg-config --exists freetype2 2>/dev/null && command -v fc-scan >/dev/null 2>&1; then
+    freetype=1
+else
+    echo "check_cmake.sh: no FreeType or fontconfig: the repacking of a changed font is skipped"
 fi
 # main/CMakeLists.txt as the project has it, without the font when it is skipped
 restore_project() {
@@ -319,6 +327,39 @@ if [ -n "$font" ]; then
     else
         { logged "the need hand is declared twice with different places" && logged "in the firmware in" &&
             logged "in the pack of the partition res in"; } || fail "expected both places of the need hand"
+    fi
+fi
+
+# ---- the letters of a packed font change: one build makes the font again and packs it ----
+if [ -n "$freetype" ]; then
+    # a font of three letters, a, b and c, each a block of 8 by 8
+    {
+        printf '%s\n' 'STARTFONT 2.1' 'FONT -dgx-tiny-medium-r-normal--8-80-75-75-c-80-iso10646-1' 'SIZE 8 75 75' \
+            'FONTBOUNDINGBOX 8 8 0 0' 'STARTPROPERTIES 4' 'FONT_ASCENT 8' 'FONT_DESCENT 0' \
+            'CHARSET_REGISTRY "ISO10646"' 'CHARSET_ENCODING "1"' 'ENDPROPERTIES' 'CHARS 3'
+        for code in 97 98 99; do
+            printf '%s\n' "STARTCHAR u$code" "ENCODING $code" 'SWIDTH 1000 0' 'DWIDTH 8 0' 'BBX 8 8 0 0' 'BITMAP' \
+                FF 81 81 81 81 81 81 FF ENDCHAR
+        done
+        echo ENDFONT
+    } >"$proj/tiny.bdf"
+    printf a >"$proj/letters.txt"
+    declare_pack 'dgx_font_need(tiny SOURCE ../tiny.bdf SIZE 8px TEXTS ../letters.txt ROMFS res)' "$pack_line"
+    # the number of glyphs of the font in the pack: at byte 24 of a .dgxf, 4 bytes, the least first
+    glyphs() {
+        rm -rf "$work/extracted"
+        python "$packer" extract "$image" "$work/extracted" >>"$log" 2>&1 &&
+            python -c 'import sys; print(int.from_bytes(open(sys.argv[1], "rb").read()[24:28], "little"))' \
+                "$work/extracted/fonts/tiny.dgxf" 2>>"$log"
+    }
+    if idf build; then
+        [ "$(glyphs)" = 1 ] || fail "expected one glyph in the packed font"
+        printf abc >"$proj/letters.txt"
+        idf build || fail "expected the build with new letters to pass"
+        [ "$(glyphs)" = 3 ] || fail "expected the three letters in the packed font after one build"
+        same_in_pack fonts/tiny.dgxf "$build/dgx_fonts/pack/tiny.dgxf" || fail "expected the new font in the pack"
+    else
+        fail "expected a packed font made from a file to build"
     fi
 fi
 

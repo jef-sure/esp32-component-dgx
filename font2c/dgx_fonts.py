@@ -7,13 +7,15 @@ either a face and a size to render with font2c, or an existing font. Needs are d
 dgx_font_need() from DGX's project_include.cmake; at the end of the configure step they arrive here in one file:
 
     dgx_fonts.py build NEEDS OUTDIR [--scale N] [--pixels W H] [--mm W H] [--rules FILE] [--component DIR]
-                       [--depfile FILE]
+                       [--depfile FILE] [--stamp FILE]
         NEEDS is the file CMake wrote, or one written by hand in the same format (below): a program that is also
         built on the host, as a game engine is, keeps its needs in such a file, declares
         dgx_font_needs_file(fonts.needs) in its CMakeLists, and the host build runs this command with the board
         given as options. OUTDIR receives dgx_fonts.c and dgx_fonts.h, rewritten only when they change, font2c
         built from its source, and font2c's working files. --depfile writes every file the fonts were made of, the
-        faces fontconfig and the rules found among them, as a depfile of Make for the build
+        faces fontconfig and the rules found among them, as a depfile of Make for the build. --stamp touches FILE when the
+        build is done, whether or not anything changed, and makes it the target of the depfile: for a rule of a build
+        that compares the times of its output and its inputs
     dgx_fonts.py pick RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
     dgx_fonts.py list RULES SIZE [--mono] [--family PATTERN] [--letters TEXT]
         the face the rules pick for SIZE pixels, or every face they allow, in order of preference
@@ -134,7 +136,7 @@ import sys
 import unicodedata
 from collections import namedtuple
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))  # for dgx_romfs, under python -I too
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))  # for dgx_romfs, under python -I too
 from dgx_romfs import list_line  # noqa: E402
 
 Font = namedtuple("Font", "file index family style mono psname charset order")
@@ -1779,11 +1781,12 @@ def run_font2c(dgx, outdir, work, made, lists, files):
     return c_text, h_text, counts, patched
 
 
-def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False):
+def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, component=None, depfile=None, files=False, stamp=None):
     """The fonts of a needs file into outdir; the board and the rules may come as arguments, for a host build, and win.
     With depfile, the files the fonts were made of are written there for the build, the faces fontconfig and the
     rules found among them. With files, or a files line in the needs, every font of the program is also written
-    beside them as a file of bytes, with dgx_fonts-files.txt naming the file of every name of a font."""
+    beside them as a file of bytes, with dgx_fonts-files.txt naming the file of every name of a font. With stamp, that
+    file is touched once all is written, and is the target of the depfile."""
     outdir = os.path.abspath(outdir)
     try:
         text = open(needs_path, encoding="utf-8-sig").read()
@@ -1972,7 +1975,11 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
         for w in resolved:
             made_of.add(w.face.file if isinstance(w, Made) else w.source if isinstance(w, Hand) else w.path)
         with open(depfile, "w", encoding="utf-8", newline="\n") as f:
-            f.write(depfile_text(os.path.join(outdir, "dgx_fonts.c"), made_of))
+            f.write(depfile_text(stamp or os.path.join(outdir, "dgx_fonts.c"), made_of))
+    if stamp:
+        with open(stamp, "a"):
+            pass
+        os.utime(stamp)
     return told, changed
 
 
@@ -2063,6 +2070,7 @@ def main(argv=None):
     ap.add_argument("--rules", help="build: the rules faces are picked by")
     ap.add_argument("--component", help="build: the DGX component, when not the one this script is in")
     ap.add_argument("--depfile", help="build: write the files the fonts were made of there, as a depfile for the build")
+    ap.add_argument("--stamp", help="build: a file touched when the build is done, the target of the depfile")
     ap.add_argument("--files", action="store_true", help="build: every font also as a file of bytes, as a files line in the needs asks")
     a = ap.parse_args(argv)
     try:
@@ -2070,7 +2078,7 @@ def main(argv=None):
             if len(a.args) != 2:
                 raise FontsError("build NEEDS OUTDIR")
             told, changed = build(a.args[0], a.args[1], " ".join(a.scale) if a.scale else None, a.pixels, a.mm, a.rules, a.component, a.depfile,
-                                  a.files)
+                                  a.files, a.stamp)
             for line in told:
                 print(line)
             print("dgx_fonts.c and dgx_fonts.h " + ("written" if changed else "as they were"))

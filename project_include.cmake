@@ -470,11 +470,11 @@ function(_dgx_fonts_finish)
         _dgx_romfs_declared("${partition}" "${need}")
     endforeach()
     # the files of packs of a build before, when no need goes into one now: the script, which removes them otherwise,
-    # may not run again. The index goes with them, an output of the rule, so that the rule runs when a need returns as
-    # it was and the file of needs is not written anew
+    # may not run again. The stamp of its rule goes with them, so that the rule runs when a need returns as it was and
+    # the file of needs is not written anew
     if(NOT romfs AND EXISTS "${CMAKE_BINARY_DIR}/dgx_fonts/pack")
         file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/dgx_fonts/pack")
-        file(REMOVE "${CMAKE_BINARY_DIR}/dgx_fonts/dgx_fonts-files.txt")
+        file(REMOVE "${CMAKE_BINARY_DIR}/dgx_fonts/dgx_fonts.stamp")
     endif()
     if(NOT needs)
         return()
@@ -522,14 +522,20 @@ function(_dgx_fonts_finish)
     if("files" IN_LIST board OR romfs)
         set(files_index "${out}/dgx_fonts-files.txt")
     endif()
-    add_custom_command(OUTPUT "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt" ${files_index}
-        COMMAND ${python} "${tool}" build "${needs_file}" "${out}" ${depfile_args}
-        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/font2c/font2c.c" "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_write.h"
-                "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_font.h" "${needs_file}" ${inputs}
+    # The script writes its files only when they change, so that the library is not compiled again for nothing; the
+    # output of the rule is a stamp it touches at every run, or the Makefile generators, which compare times, would run
+    # the rule at every build after a change that left the files as they were
+    set(stamp "${out}/dgx_fonts.stamp")
+    add_custom_command(OUTPUT "${stamp}"
+        BYPRODUCTS "${out}/dgx_fonts.c" "${out}/dgx_fonts.h" "${out}/fonts-used.txt" ${files_index}
+        COMMAND ${python} "${tool}" build "${needs_file}" "${out}" --stamp "${stamp}" ${depfile_args}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" "${DGX_FONTS_COMPONENT_DIR}/font2c/font2c.c"
+                "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_write.h" "${DGX_FONTS_COMPONENT_DIR}/font2c/dgxf_font.h"
+                "${needs_file}" ${inputs}
         ${depfile_option}
         COMMENT "DGX: the fonts of the program by its needs"
         VERBATIM)
-    add_custom_target(dgx_fonts_made DEPENDS "${out}/dgx_fonts.c" "${out}/dgx_fonts.h")
+    add_custom_target(dgx_fonts_made DEPENDS "${stamp}")
     if("files" IN_LIST board OR romfs)
         # every font file is embedded too, as dgx_asset_<its name>, by the rule of _dgx_assets_finish, and every font of
         # a pack is named in dgx_assets.h and put into the pack by _dgx_romfs_finish
@@ -716,7 +722,7 @@ function(_dgx_images_finish)
     set(outputs ${made} "${out}/dgx_images-files.txt")
     add_custom_command(OUTPUT ${outputs}
         COMMAND ${python} "${tool}" build "${needs}" "${out}" --no-assets ${board}
-        DEPENDS "${tool}" "${needs}" ${pngs} ${files}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" "${needs}" ${pngs} ${files}
         COMMENT "DGX: the pictures of the program by its needs"
         VERBATIM)
     add_custom_target(dgx_images_made DEPENDS ${outputs})
@@ -753,10 +759,21 @@ function(_dgx_assets_finish)
     idf_build_get_property(python PYTHON)
     add_custom_command(OUTPUT "${out}/dgx_assets.S" "${out}/dgx_assets.h"
         COMMAND ${python} "${tool}" assets "${out}" ${lists}
-        DEPENDS "${tool}" ${images_made} ${fonts_made} ${modules_made}
+        DEPENDS "${tool}" "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_romfs.py" ${images_made} ${fonts_made} ${modules_made}
         COMMENT "DGX: the files of the pictures, the fonts and the Tcl modules embedded"
         VERBATIM)
     add_custom_target(dgx_assets_made DEPENDS "${out}/dgx_assets.S" "${out}/dgx_assets.h")
+    # after the targets that make those files: a Makefile generator copies into a target the rule of every file it takes
+    # that no target before it has, and make -j would run the copies at once
+    if(images)
+        add_dependencies(dgx_assets_made dgx_images_made)
+    endif()
+    if(fonts)
+        add_dependencies(dgx_assets_made dgx_fonts_made)
+    endif()
+    if(modules)
+        add_dependencies(dgx_assets_made dgx_tcl_made)
+    endif()
     idf_component_get_property(lib ${DGX_FONTS_COMPONENT_NAME} COMPONENT_LIB)
     set_source_files_properties("${out}/dgx_assets.S" "${out}/dgx_assets.h" TARGET_DIRECTORY ${lib} PROPERTIES GENERATED TRUE)
     # the files .incbin takes are no dependency CMake sees in the assembly; its text names a digest of each, so it
