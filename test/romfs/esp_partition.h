@@ -16,6 +16,7 @@ typedef struct {
     uint32_t size;
     char     label[17];
     bool     encrypted; /* marked so in the partition table */
+    bool     readonly;  /* marked so there */
 } esp_partition_t;
 
 const esp_partition_t *esp_partition_find_first(esp_partition_type_t type, esp_partition_subtype_t subtype,

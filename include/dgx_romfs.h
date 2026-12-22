@@ -6,17 +6,17 @@
  *      Author: Anton Petrusevich
  *
  * tools/dgx_romfs.py packs a directory into a romfs image with a block of service fields after it: the version of the
- * pack, the program it is made for, the alignment of the data of its files and the CRC32 of all of it. A program opens the image where it lies and
- * takes its files by path:
+ * pack, the program it is made for, the alignment of the data of its files and the CRC32 of all of it. A program opens
+ * the image where it lies and takes its files by path:
  *
  *     dgx_romfs_t      res;
  *     dgx_romfs_file_t file;
  *     if (dgx_romfs_open_memory(data, size, &res) == ESP_OK && dgx_romfs_find(&res, "icons/wifi.dgxi", &file) == ESP_OK)
  *         draw(dgx_romfs_data(&res, &file), file.size);
  *
- * Nothing is allocated to read a pack: the structures live where the caller keeps them. The bytes come from a source: memory, a file,
- * a partition of the flash or a read function of the program. A mapped one, memory or a mapped partition, gives
- * pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
+ * Nothing is allocated to read a pack: the structures live where the caller keeps them. The bytes come from a source:
+ * memory, a file, a partition of the flash or a read function of the program. A mapped one, memory or a mapped
+ * partition, gives pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
  *
  * Several tasks may read a mapped pack, or one of a partition, at once, each with a dgx_romfs_dir_t of its own. A pack
  * of a file shares one position in it, so one task at a time uses it; a source of the program allows what its read
@@ -230,8 +230,10 @@ typedef void (*dgx_romfs_progress_t)(void *ctx, uint32_t done, uint32_t total);
  * @param ctx      Passed to progress.
  * @return ESP_OK, the partition holding the pack, for dgx_romfs_open_partition(). With the partition as it was: the error
  *         of dgx_romfs_verify(), ESP_ERR_NOT_FOUND if there is no such partition, ESP_ERR_INVALID_SIZE if the pack is
- *         larger, ESP_ERR_NO_MEM, ESP_ERR_INVALID_ARG for a NULL label. With the partition holding no pack: the error of
- *         the source, of erasing or of writing, or ESP_FAIL if the flash does not hold what was written.
+ *         larger, ESP_ERR_NOT_ALLOWED if the partition is marked "readonly" in the partition table, ESP_ERR_NO_MEM,
+ *         ESP_ERR_INVALID_ARG for a NULL label. ESP_FAIL for every failure of the source or of the flash once the old
+ *         pack is being erased, the partition holding no pack then; the log has the error behind it. A source that
+ *         gives ESP_FAIL itself may give it while the pack is checked, before that.
  */
 esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romfs_progress_t progress, void *ctx);
 

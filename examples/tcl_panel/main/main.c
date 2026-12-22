@@ -58,6 +58,8 @@ enum
 enum
 {
     LETTERS = 26,  /* in a line: a letter of GLCD5x7 at scale 2 takes 12 of the 320 pixels */
+    LINE    = 20,  /* from one base line to the next */
+    HINT    = 190, /* the base line under the text of a page, where trouble() says what to do */
     WHY     = 200, /* bytes for a sentence that says why a pack is not run */
 };
 
@@ -75,35 +77,38 @@ static const char *next_line(const char *at, char line[4 * LETTERS + 1])
     return *end == '\n' || *end == ' ' ? end + 1 : end;
 }
 
-/* a text in white from the base line y down, broken into lines */
-static void write_text(dgx_screen_t *screen, int y, const char *text)
+/* a text in white, broken into lines, from the base line y down to the line last at most: the log has all of it */
+static void write_text(dgx_screen_t *screen, int y, int last, const char *text)
 {
     const dgx_font_context_t font = {.scr = screen, .font = &dgx_font_message, .color = dgx_screen_rgb(screen, 255, 255, 255), .scale = 2};
     char                     line[4 * LETTERS + 1];
-    for (; *text && y < screen->height; y += 20) {
+    for (; *text && y <= last; y += LINE) {
         text = next_line(text, line);
         dgx_font_draw(&font, 4, y, line);
     }
 }
 
-/* a page of the program itself, in place of what the display shows */
+/* a page of the program itself, in place of what the display shows; a clip the script has set would cut it */
 static void page(dgx_screen_t *screen, uint32_t paper, const char *text)
 {
+    dgx_screen_unclip(screen);
     dgx_fill_rectangle(screen, 0, 0, screen->width, screen->height, paper);
-    write_text(screen, 24, text);
+    write_text(screen, 24, HINT - LINE, text);
 }
+
+/* the page about a pack that comes from the card */
+static void card_page(dgx_screen_t *screen, const char *text) { page(screen, dgx_screen_rgb(screen, 0, 40, 100), text); }
 
 /* why no script runs, or why one has stopped, and what a person can do about it */
 static void trouble(dgx_screen_t *screen, const char *why)
 {
     page(screen, dgx_screen_rgb(screen, 128, 0, 0), why);
-    write_text(screen, 190, "Put res.rom on a card and press RST, or write it with idf.py res-flash");
+    write_text(screen, HINT, screen->height - 1, "Put res.rom on a card and press RST, or write it with idf.py res-flash");
 }
 
-/* whether a pack is whole; if not, why says so */
-static bool is_whole(const dgx_romfs_t *pack, const char *what, char why[WHY])
+/* whether a pack is whole, by the error its check gave; if not, why says so */
+static bool is_whole(esp_err_t err, const char *what, char why[WHY])
 {
-    const esp_err_t err = dgx_romfs_verify(pack);
     if (err == ESP_OK) return true;
     if (err == ESP_ERR_NOT_SUPPORTED) snprintf(why, WHY, "%s has no CRC32 at its end: it is not whole.", what);
     else snprintf(why, WHY, "%s is damaged: %s", what, esp_err_to_name(err));
@@ -134,7 +139,7 @@ static bool is_same(const dgx_romfs_t *a, const dgx_romfs_t *b)
 static bool open_installed(dgx_romfs_t *res, char why[WHY])
 {
     const esp_err_t err = dgx_romfs_open_partition("res", res); /* an erased partition does not open */
-    if (err == ESP_OK) return is_whole(res, "The installed pack", why);
+    if (err == ESP_OK) return is_whole(dgx_romfs_verify(res), "The installed pack", why);
     snprintf(why, WHY, "There is no pack in the partition res: %s", esp_err_to_name(err));
     return false;
 }
@@ -150,52 +155,63 @@ static void show_progress(void *ctx, uint32_t done, uint32_t total)
 {
     bar_t    *bar = ctx;
     const int to  = (int)((uint64_t)done * 280 / total);
+    if (!done) card_page(bar->screen, "Installing res.rom of the card. Leave the card in."); /* the pack is checked, the writing begins */
     if (to > bar->filled) dgx_fill_rectangle(bar->screen, 20 + bar->filled, 110, to - bar->filled, 20, dgx_screen_rgb(bar->screen, 255, 200, 40));
     bar->filled = to;
 }
 
 /*
- * Takes the pack of the card, if there is one, into the partition. Returns whether the partition was closed for it: then
- * it is to be opened again.
+ * Writes the pack of the card into the partition, if it is another than the installed one and made for this program;
+ * if it cannot be, why says so. Returns whether the partition was closed for it: then it is to be opened again.
  *
  * The pack that is installed already is not written again, or a card left in its slot would wear out the flash, start
  * after start. It counts as the same only if the installed one is whole: a damaged one is written anew.
  */
-static bool take_from_card(dgx_screen_t *screen, dgx_romfs_t *res, bool installed)
+static bool install(dgx_screen_t *screen, dgx_romfs_t *res, bool installed, const dgx_romfs_t *pack, char why[WHY])
 {
     static const char what[] = "res.rom of the card";
-    const uint32_t    blue   = dgx_screen_rgb(screen, 0, 40, 100);
-    char              why[WHY];
-    dgx_romfs_t       pack;
-    bool              written = false;
-    esp_err_t         err     = card_open(&pack);
-    if (err == ESP_ERR_NOT_FOUND) return false;
+    uint32_t          crc;
+    if (installed && is_same(res, pack)) {
+        ESP_LOGI(TAG, "%s is the pack that is installed", what);
+        return false;
+    }
+    /* what a glance at the end of the file tells; all of it is read once, by dgx_romfs_install() */
+    if (!is_whole(dgx_romfs_crc32(pack, &crc), what, why) || !is_ours(pack, what, why)) return false;
 
-    why[0] = 0;
-    if (err != ESP_OK) snprintf(why, sizeof why, "%s is not a pack: %s", what, esp_err_to_name(err));
+    card_page(screen, "Checking res.rom of the card");
+    dgx_romfs_close(res); /* nothing may read the partition while it is written */
+    bar_t           bar   = {.screen = screen};
+    const int64_t   start = esp_timer_get_time();
+    const esp_err_t err   = dgx_romfs_install(pack, "res", show_progress, &bar);
+    if (err == ESP_OK) ESP_LOGI(TAG, "%s, %u bytes, installed in %u ms", what, (unsigned)dgx_romfs_size(pack), (unsigned)((esp_timer_get_time() - start) / 1000));
+    else if (err == ESP_ERR_INVALID_CRC) is_whole(err, what, why);
+    else snprintf(why, WHY, "%s is not installed: %s", what, esp_err_to_name(err));
+    return true;
+}
+
+/* takes the pack of the card, if there is one, into the partition; returns as install() does */
+static bool take_from_card(dgx_screen_t *screen, dgx_romfs_t *res, bool installed)
+{
+    char        why[WHY] = "";
+    bool        closed   = false;
+    dgx_romfs_t pack;
+    esp_err_t   err = card_mount();
+    if (err == ESP_ERR_NOT_FOUND) return false;
+    if (err != ESP_OK) snprintf(why, sizeof why, "The card is not read. Its file system has to be FAT32, not exFAT.");
     else {
-        if (installed && is_same(res, &pack)) ESP_LOGI(TAG, "%s is the pack that is installed", what);
-        else {
-            page(screen, blue, "Checking res.rom of the card");
-            if (is_whole(&pack, what, why) && is_ours(&pack, what, why)) {
-                page(screen, blue, "Installing res.rom of the card. Leave the card in.");
-                bar_t         bar   = {.screen = screen};
-                const int64_t start = esp_timer_get_time();
-                dgx_romfs_close(res); /* nothing may read the partition while it is written */
-                written = true;
-                err     = dgx_romfs_install(&pack, "res", show_progress, &bar);
-                if (err != ESP_OK) snprintf(why, sizeof why, "%s is not installed: %s", what, esp_err_to_name(err));
-                else ESP_LOGI(TAG, "%s, %u bytes, installed in %u ms", what, (unsigned)dgx_romfs_size(&pack), (unsigned)((esp_timer_get_time() - start) / 1000));
-            }
-        }
-        card_close(&pack);
+        err = dgx_romfs_open_file(CARD_PACK, &pack);
+        if (err == ESP_OK) {
+            closed = install(screen, res, installed, &pack, why);
+            dgx_romfs_close(&pack);
+        } else if (err != ESP_ERR_NOT_FOUND) snprintf(why, sizeof why, "res.rom of the card is not a pack: %s", esp_err_to_name(err));
+        card_unmount();
     }
     if (why[0]) { /* the installed pack is run all the same: time to read why it is not the one of the card */
         ESP_LOGE(TAG, "%s", why);
-        page(screen, blue, why);
+        card_page(screen, why);
         vTaskDelay(pdMS_TO_TICKS(3000));
     }
-    return written;
+    return closed;
 }
 
 /* an error no script caught, or a call of the interpreter refused, a module it does not take for example: the log gets

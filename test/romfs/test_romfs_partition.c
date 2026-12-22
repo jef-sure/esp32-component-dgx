@@ -91,6 +91,7 @@ void esp_partition_munmap(esp_partition_mmap_handle_t handle)
 /* of the n bytes to be changed, those the power is still there for */
 static size_t powered(size_t offset, size_t n, size_t unit)
 {
+    CHECK(!flash.part.readonly);
     if (flash.map || offset > flash.part.size || n > flash.part.size - offset || offset % unit || n % unit || !n) ++flash.wrong;
     if (n > flash.power) n = flash.power;
     flash.power -= n;
@@ -206,7 +207,8 @@ static void write_flash(const uint8_t *pack, size_t n, bool encryption, bool mar
 typedef struct {
     uint8_t *data;
     size_t   size;
-    size_t   left; /* bytes a source of it still gives before it fails */
+    size_t    left; /* bytes a source of it still gives before it fails */
+    esp_err_t fault; /* how it fails then */
 } pack_t;
 
 static pack_t load(const char *path)
@@ -219,14 +221,14 @@ static pack_t load(const char *path)
     }
     const size_t n = fread(data, 1, PARTITION, f);
     fclose(f);
-    return (pack_t){data, n, SIZE_MAX};
+    return (pack_t){data, n, SIZE_MAX, ESP_ERR_NOT_FOUND};
 }
 
 static esp_err_t read_pack(void *ctx, uint32_t offset, void *buf, size_t n)
 {
     pack_t *pack = ctx;
     if (offset > pack->size || n > pack->size - offset) ++flash.outside;
-    if (n > pack->left) return ESP_ERR_NOT_FOUND;
+    if (n > pack->left) return pack->fault;
     pack->left -= n;
     memcpy(buf, pack->data + offset, n);
     return ESP_OK;
@@ -265,7 +267,8 @@ static esp_err_t install(pack_t *pack, bool mapped)
     return err;
 }
 
-/* whether the partition holds the whole pack, byte for byte; what it holds instead must not open as a whole one */
+/* whether the partition holds the whole pack, byte for byte, and 0xff after it up to a multiple of 16, what flash
+   encryption writes at once; what it holds instead must not open as a whole one */
 static bool holds(const pack_t *pack)
 {
     dgx_romfs_t    fs;
@@ -274,8 +277,10 @@ static bool holds(const pack_t *pack)
     if (open_logged("res", &fs) != ESP_OK) return false;
     bool whole = dgx_romfs_verify(&fs) == ESP_OK;
     if (whole) {
-        copy_out(bytes, 0, pack->size, flash.encryption && flash.part.encrypted);
+        const size_t end = (pack->size + 15) / 16 * 16;
+        copy_out(bytes, 0, end, flash.encryption && flash.part.encrypted);
         whole = dgx_romfs_size(&fs) == pack->size && !memcmp(bytes, pack->data, pack->size);
+        for (size_t i = pack->size; whole && i < end; ++i) CHECK(bytes[i] == 0xff);
         CHECK(dgx_romfs_crc32(&fs, &crc) == ESP_OK);
         CHECK(!whole || crc == ((uint32_t)pack->data[pack->size - 4] << 24 | (uint32_t)pack->data[pack->size - 3] << 16 |
                                 (uint32_t)pack->data[pack->size - 2] << 8 | pack->data[pack->size - 1]));
@@ -328,6 +333,9 @@ static void untouched(pack_t *small, pack_t *large, pack_t *noblock)
         heap_empty      = true;
         CHECK(install(large, mapped) == ESP_ERR_NO_MEM && !told.calls && !flash.touched);
         heap_empty = false;
+        flash.part.readonly = true;
+        CHECK(install(large, mapped) == ESP_ERR_NOT_ALLOWED && !told.calls && !flash.touched);
+        flash.part.readonly = false;
     }
     dgx_romfs_t fs;
     CHECK(dgx_romfs_open_memory(large->data, large->size, &fs) == ESP_OK);
@@ -384,10 +392,13 @@ static void bad_flash(pack_t *large)
     }
 }
 
-/* the card is pulled out: the check read all of the source, the copy does not */
+/* the card is pulled out: the check read all of the source, the copy does not. Whatever error the source gives, the one
+   returned is not one of those that leave the partition as it was */
 static void source_lost(const pack_t *old, pack_t *large)
 {
-    static const size_t after[] = {0, 100, 5000, 140000};
+    static const size_t    after[]  = {0, 100, 5000, 140000, 5000, 5000, 5000};
+    static const esp_err_t faults[] = {ESP_ERR_NOT_FOUND, ESP_ERR_INVALID_ARG, ESP_FAIL, 0x107 /* a timeout */,
+                                       ESP_ERR_NO_MEM, ESP_ERR_INVALID_SIZE, ESP_ERR_NOT_SUPPORTED};
     for (size_t i = 0; i < sizeof after / sizeof after[0]; ++i) {
         write_flash(old->data, old->size, false, false);
         /* what opening and checking read */
@@ -395,7 +406,8 @@ static void source_lost(const pack_t *old, pack_t *large)
         dgx_romfs_t              fs;
         large->left = SIZE_MAX;
         CHECK(dgx_romfs_open_source(&source, &fs) == ESP_OK && dgx_romfs_verify(&fs) == ESP_OK);
-        large->left = SIZE_MAX - large->left + after[i];
+        large->left  = SIZE_MAX - large->left + after[i];
+        large->fault = faults[i];
         CHECK(install(large, false) == ESP_FAIL);
         large->left = SIZE_MAX;
         CHECK(open_logged("res", &fs) != ESP_OK);
@@ -406,6 +418,7 @@ static void source_lost(const pack_t *old, pack_t *large)
 int main(void)
 {
     pack_t        small = load("build/pack.romfs"), large = load("build/large.romfs"), noblock = load("build/noblock.romfs");
+    CHECK(large.size % 16); /* the end of a pack is written with what fills it up */
     const uint8_t *pack = small.data;
     const size_t   n    = small.size;
     flash.part          = (esp_partition_t){.address = ADDRESS, .size = PARTITION, .label = "res"};

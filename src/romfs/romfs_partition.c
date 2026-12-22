@@ -17,15 +17,14 @@ static const char *TAG = "DGX ROMFS";
 
 enum { PIECE = 4096 }; /* of a pack being installed: read, then written */
 
-/* n bytes of the pack being installed, from offset: a source tells its errors as dgx_romfs_read() does */
+/* n bytes of the pack being installed, from offset */
 static esp_err_t take(const dgx_romfs_t *pack, uint32_t offset, uint8_t *buf, uint32_t n)
 {
     if (pack->source.mapped) {
         memcpy(buf, (const uint8_t *)pack->source.mapped + offset, n);
         return ESP_OK;
     }
-    const esp_err_t err = pack->source.read(pack->source.ctx, offset, buf, n);
-    return err == ESP_ERR_NOT_FOUND || err == ESP_ERR_INVALID_ARG ? ESP_FAIL : err;
+    return pack->source.read(pack->source.ctx, offset, buf, n);
 }
 
 #if defined(ESP_PLATFORM) && !CONFIG_IDF_TARGET_LINUX
@@ -135,7 +134,8 @@ static esp_err_t erase_to(const esp_partition_t *part, uint32_t to, uint32_t siz
     return ESP_OK;
 }
 
-/* the pack over what the partition holds; until the last write there is nothing in it that opens */
+/* the pack over what the partition holds; until the last write there is nothing in it that opens. The error, for the
+   log, is that of the source or of the flash, whatever it is */
 static esp_err_t write_pack(const esp_partition_t *part, const dgx_romfs_t *pack, uint8_t *buf, dgx_romfs_progress_t progress, void *ctx)
 {
     const uint32_t size = dgx_romfs_size(pack), head = size < HEAD ? size : HEAD;
@@ -158,8 +158,8 @@ static esp_err_t write_pack(const esp_partition_t *part, const dgx_romfs_t *pack
     if (err == ESP_OK) err = dgx_romfs_verify(&written);
     if (err != ESP_OK) {
         esp_partition_erase_range(part, 0, SECTOR); /* so that it does not open */
-        ESP_LOGE(TAG, "partition \"%s\" does not hold what was written to it: %s", part->label, esp_err_to_name(err));
-        return ESP_FAIL;
+        ESP_LOGE(TAG, "partition \"%s\" does not hold what was written to it", part->label);
+        return err;
     }
     if (progress) progress(ctx, size, size);
     return ESP_OK;
@@ -182,6 +182,10 @@ esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romf
         ESP_LOGE(TAG, "the pack is %u bytes, partition \"%s\" %u", (unsigned)dgx_romfs_size(pack), label, (unsigned)part->size);
         return ESP_ERR_INVALID_SIZE;
     }
+    if (part->readonly) {
+        ESP_LOGE(TAG, "partition \"%s\" is marked \"readonly\" in the partition table", label);
+        return ESP_ERR_NOT_ALLOWED;
+    }
     uint8_t *buf = malloc(PIECE);
     if (!buf) {
         ESP_LOGE(TAG, "no memory for the %d bytes installing a pack takes", PIECE);
@@ -189,8 +193,9 @@ esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romf
     }
     err = write_pack(part, pack, buf, progress, ctx);
     free(buf);
-    if (err != ESP_OK) ESP_LOGE(TAG, "partition \"%s\" is left without a pack: %s", label, esp_err_to_name(err));
-    return err;
+    if (err == ESP_OK) return ESP_OK;
+    ESP_LOGE(TAG, "partition \"%s\" is left without a pack: %s", label, esp_err_to_name(err));
+    return ESP_FAIL; /* any other error says that the partition is as it was */
 }
 
 #else
@@ -282,8 +287,9 @@ esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romf
     if (err != ESP_OK) {
         if (f) remove(fresh);
         ESP_LOGE(TAG, "\"%s\" is not written: %s", fresh, esp_err_to_name(err));
+        return ESP_FAIL;
     }
-    return err;
+    return ESP_OK;
 }
 
 #endif

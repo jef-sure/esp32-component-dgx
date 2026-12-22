@@ -14,9 +14,6 @@
 #include "sdmmc_cmd.h"
 
 #define CARD_HOST SPI3_HOST
-#define CARD_ROOT "/sdcard"
-/* a name of 8.3: FATFS of ESP-IDF takes longer ones only with CONFIG_FATFS_LFN_HEAP or CONFIG_FATFS_LFN_STACK */
-#define CARD_PACK CARD_ROOT "/res.rom"
 
 static const char *TAG = "card";
 
@@ -43,7 +40,7 @@ esp_err_t card_bus(void)
     return spi_bus_initialize(CARD_HOST, &bus, SPI_DMA_CH_AUTO);
 }
 
-esp_err_t card_open(dgx_romfs_t *pack)
+esp_err_t card_mount(void)
 {
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot         = CARD_HOST;
@@ -54,18 +51,10 @@ esp_err_t card_open(dgx_romfs_t *pack)
 
     const esp_vfs_fat_sdmmc_mount_config_t mount = {.format_if_mount_failed = false, .max_files = 1};
 
-    esp_err_t err = esp_vfs_fat_sdspi_mount(CARD_ROOT, &host, &device, &mount, &card);
-    if (err != ESP_OK) {
-        ESP_LOGI(TAG, "no card with a FAT file system: %s", esp_err_to_name(err));
-        return ESP_ERR_NOT_FOUND;
-    }
-    err = dgx_romfs_open_file(CARD_PACK, pack);
-    if (err != ESP_OK) esp_vfs_fat_sdcard_unmount(CARD_ROOT, card);
-    return err;
+    const esp_err_t err = esp_vfs_fat_sdspi_mount(CARD_ROOT, &host, &device, &mount, &card);
+    if (err == ESP_OK || err == ESP_FAIL) return err; /* ESP_FAIL: the card answers, and FATFS does not take it */
+    ESP_LOGI(TAG, "no card: %s", esp_err_to_name(err)); /* an empty slot gives a timeout */
+    return ESP_ERR_NOT_FOUND;
 }
 
-void card_close(dgx_romfs_t *pack)
-{
-    dgx_romfs_close(pack);
-    esp_vfs_fat_sdcard_unmount(CARD_ROOT, card);
-}
+void card_unmount(void) { esp_vfs_fat_sdcard_unmount(CARD_ROOT, card); }

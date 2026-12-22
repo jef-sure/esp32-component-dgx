@@ -50,10 +50,10 @@ $(BUILD)/names.romfs: $(BUILD)/tree.stamp $(PACKER)
 $(BUILD)/genromfs.romfs: $(BUILD)/tree.stamp test_romfs.py
 	python3 -c 'import test_romfs; open("$@", "wb").write(test_romfs.genromfs_image("$(BUILD)/tree"))'
 
-# a pack of several blocks of 64 KB, of bytes in no pattern
+# a pack of several blocks of 64 KB, of bytes in no pattern; its size is not a multiple of 16, for its version
 $(BUILD)/large.romfs: $(PACKER) Makefile | $(BUILD)
 	python3 -c 'import random; open("$(BUILD)/large.bin", "wb").write(bytes(random.Random(1).choices(range(256), k=150000)))'
-	python3 $(PACKER) pack - $@ --volume large --version 2 --add large=$(BUILD)/large.bin
+	python3 $(PACKER) pack - $@ --volume large --version 2.0.1 --add large=$(BUILD)/large.bin
 
 # a file larger than the buffer of stdio
 $(BUILD)/big.romfs: $(PACKER) Makefile | $(BUILD)

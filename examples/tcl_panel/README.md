@@ -21,7 +21,7 @@ Edit `pack/main.tcl` or `pack/files/texts/hello.txt`, or put other files into `p
 
 From a card:
 
-1. Copy `build/dgx_romfs/res.romfs` to a card with a FAT file system, into its root, under the name `res.rom`.
+1. Copy `build/dgx_romfs/res.romfs` to a card formatted as FAT32, into its root, under the name `res.rom`. Cards of 64 GB and more are sold with exFAT, which FATFS of ESP-IDF does not read.
 2. Put the card into the slot of the board and press RST.
 
 The display shows a bar while the pack is written; then the new script runs. The card may stay in or be taken out.
@@ -43,10 +43,12 @@ Table 1. What the program does with the two packs
 | another pack for this program | a pack, a damaged one or none | the pack of the card is written and runs, whichever of the two is newer |
 | the same pack | a damaged one | the pack of the card is written again and runs |
 | a file copied only in part, a damaged pack or another file | a pack for this program | the display tells it for 3 seconds, nothing is written, and the installed pack runs |
+| a pack larger than the partition | a pack for this program | the display tells `ESP_ERR_INVALID_SIZE` for 3 seconds, nothing is written, and the installed pack runs |
+| a card with another file system than FAT | a pack for this program | the display tells it for 3 seconds, and the installed pack runs |
 | a pack for another program or for a later number of this one, or a pack that names no program | a pack for this program | the display tells it for 3 seconds, nothing is written, and the installed pack runs |
 | no pack that can be written | a damaged pack, one for another program, or none | the display tells what is wrong with the installed one, and no script runs |
 
-The pack is checked whole on the card before the old one is erased. When the power goes or the card is pulled out while it is written, the partition holds no pack that opens, or one whose CRC32 is wrong, and never half of one that runs: at the next start with the card in, it is written again.
+The pack is read whole from the card and checked before the old one is erased. When the power goes or the card is pulled out while it is written, the partition holds no pack that opens, or one whose CRC32 is wrong, and never half of one that runs: at the next start with the card in, it is written again.
 
 An error of the script that nothing catches is shown on the display too, with its file and line, and the log has the chain of calls that led to it. So is a command the program does not have.
 
@@ -58,3 +60,5 @@ An error of the script that nothing catches is shown on the display too, with it
 - when the old packs can no longer run, give the program another name. That is so too when the program is built with a version of DGX whose modules have another format: the script of an old pack is then refused, with `module refused: unknown version` on the display. Build the packs with the version of DGX the program was built with.
 
 The partition table is part of the program, so `partitions.csv` gives `res` 2 MB, room for later packs. The card is read by the functions of `main/card.c`, the pack is written by `dgx_romfs_install()`; see [docs/romfs-en.md](../../docs/romfs-en.md).
+
+The bus of the card, SPI3, stays set up after the card is taken off: on the ESP32 both SPI buses share one DMA, and freeing SPI3 would stop the DMA of the display. So a program that adds the touch controller of the board, which has pins of its own, cannot simply take SPI3 for it.

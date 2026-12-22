@@ -22,4 +22,7 @@ typedef int esp_err_t;
 #ifndef ESP_ERR_INVALID_VERSION
 #define ESP_ERR_INVALID_VERSION 0x10A
 #endif
+#ifndef ESP_ERR_NOT_ALLOWED
+#define ESP_ERR_NOT_ALLOWED 0x10D
+#endif
 static inline const char *esp_err_to_name(esp_err_t code) { return code == ESP_OK ? "ESP_OK" : "error"; }

@@ -467,9 +467,10 @@ Table 5. What `dgx_romfs_install()` returns
 | `ESP_ERR_INVALID_CRC`, `ESP_ERR_NOT_SUPPORTED` or another error of `dgx_romfs_verify()` | the new pack is damaged, cut short or without a CRC32 | what it held |
 | `ESP_ERR_NOT_FOUND` | there is no such data partition | |
 | `ESP_ERR_INVALID_SIZE` | the pack is larger than the partition | what it held |
+| `ESP_ERR_NOT_ALLOWED` | the partition is marked `readonly` in the partition table | what it held |
 | `ESP_ERR_NO_MEM` | there are no 4 KB of heap | what it held |
 | `ESP_ERR_INVALID_ARG` | the new pack is not open, or the label is `NULL` | what it held |
-| `ESP_FAIL` or an error of ESP-IDF | the source was lost on the way, or the flash was not erased or written | no whole pack |
+| `ESP_FAIL` | the source was lost on the way, or the flash was not erased or written; the log says which | no whole pack, or what it held if the source was lost while the new pack was checked |
 
 **When the power goes while the pack is written,** the partition is left without
 a whole pack. The first 512 bytes, by which a pack is known, are written last,
@@ -652,7 +653,9 @@ see [Updating the pack from the program](#updating-the-pack-from-the-program).
 
 The name is `res.rom` because FAT without long file names, the default of
 ESP-IDF 5, takes at most three letters after the point; with
-`CONFIG_FATFS_LFN_HEAP=y` the file may keep the name `res.romfs`.
+`CONFIG_FATFS_LFN_HEAP=y` the file may keep the name `res.romfs`. The card has
+to be formatted as FAT32: exFAT, with which cards of 64 GB and more are sold, is
+not read by ESP-IDF.
 
 ## The tool by hand
 
