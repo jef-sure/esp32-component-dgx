@@ -373,8 +373,10 @@ that it is not:
   `dgx_romfs_version()` then gives `NULL`. An image of `genromfs` never has a
   CRC32, so it gives this answer even when it is whole.
 
-The check takes the time of reading `dgx_romfs_size()` bytes, so a program calls
-it when it needs to: at every start, after an update, or never.
+The check takes the time of reading `dgx_romfs_size()` bytes: on a CYD
+(ESP32-2432S028R, an ESP32 at 240 MHz with its flash on two lines at 40 MHz),
+195 ms a megabyte of a mapped pack, and 460 ms of one read in pieces. So a
+program calls it when it needs to: at every start, after an update, or never.
 
 Without that check a damaged pack is still safe to read. The header of every
 file has a sum of its own, and every offset is held to the bounds of the
@@ -451,11 +453,12 @@ log:
 partition "res": 3801088 bytes are not mapped (ESP_ERR_NOT_FOUND), the files are read in pieces and dgx_romfs_data() gives NULL
 ```
 
-The pack then works as one of a file: `dgx_romfs_read()` reads, and
-`dgx_romfs_data()` gives `NULL`. A program whose pack may grow that large checks
-the pointer, and copies a picture or a font into memory of its own; the Tcl
-commands `romfs` do so themselves. Two packs in two partitions, opened one at a
-time, are another way.
+ESP-IDF writes an error of its own just before it, `mmap:
+esp_mmu_map_virt(...): no such vaddr range`. The pack then works as one of a
+file: `dgx_romfs_read()` reads, and `dgx_romfs_data()` gives `NULL`. A program
+whose pack may grow that large checks the pointer, and copies a picture or a
+font into memory of its own; the Tcl commands `romfs` do so themselves. Two
+packs in two partitions, opened one at a time, are another way.
 
 Of a quad flash larger than 16 MB only the first 16 MB are mapped, unless
 `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` of ESP-IDF is set. A pack that
