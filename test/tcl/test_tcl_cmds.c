@@ -280,6 +280,65 @@ static uint8_t *compile_with(const char *text, size_t *size, const dgxt_tcmd_t *
     return module;
 }
 
+/* a line of head and count words, each made by snprintf() of word, which its number is given to twice */
+static const char *long_line(const char *head, const char *word, uint32_t count)
+{
+    static char line[64 * 1024];
+    size_t      n = (size_t)snprintf(line, sizeof line, "%s", head);
+    for (uint32_t i = 0; i < count; i++)
+        n += (size_t)snprintf(line + n, sizeof line - n, word, (unsigned)i, (unsigned)i);
+    CHECK(n + 1 < sizeof line);
+    snprintf(line + n, sizeof line - n, "\n");
+    return line;
+}
+
+/* a long line reads, error "", or gives the error; what is not so is told without the line */
+static bool long_as(const char *head, const char *word, uint32_t count, const char *error)
+{
+    const char *got = read_error(long_line(head, word, count));
+    if (strcmp(got, error)) fprintf(stderr, "    \"%s\" and %u words give \"%s\", not \"%s\"\n", head, (unsigned)count, got, error);
+    return !strcmp(got, error);
+}
+
+/* lines of many words: an enum has as many members as the memory holds, and each other line the most it may have */
+static void test_long_lines(void)
+{
+    static const char many[] = "2: too many words: a command describes at most 64";
+    CHECK(long_as("enum e\ncommand a", " {w%u int}", 64, "") && long_as("enum e\ncommand a", " {w%u int}", 65, many));
+    CHECK(long_as("enum e\ncommand a", " {w%u int}", 300, many));
+    CHECK(long_as("enum e\noptions o", " {-w%u int 0}", 64, "") && long_as("enum e\noptions o", " {-w%u int 0}", 65, many));
+    CHECK(long_as("type t {void *}\nclass m t\nconstructor m\ncallback m a", " w%u", 64, ""));
+    CHECK(long_as("type t {void *}\nclass m t\nconstructor m\ncallback m a", " w%u", 65, "4: too many words: a method C calls takes at most 64"));
+    CHECK(long_as("bind a f", " {w%u int}", 64, "") && long_as("bind a f", " {w%u int}", 65, "1: too many words: a bound function takes at most 64"));
+    CHECK(long_as("struct s t", " {f%u int8}", 255, "") && long_as("struct s t", " {f%u int8}", 256, "1: too many fields in struct \"s\" (more than 255)"));
+    CHECK(long_as("field", " f%u", 255, "") && long_as("field", " f%u", 256, "1: too many fields of the owner (more than 255)"));
+    CHECK(long_as("enum e", " {M%u %u}", 2000, ""));
+
+    /* the members of a long enum, each its number: constants of the descriptions of an enum a set declares */
+    dgxt_tcmd_t          set;
+    dgxt_compile_error_t err;
+    const char          *text = long_line("enum e", " {M%u %u}", 2000), *declared = "enum e\ncommand a {n e}\n";
+    dgxt_tcmd_init(&set, &cmem);
+    CHECK(dgxt_tcmd_read(&set, "s.tcmd", declared, strlen(declared), &err));
+    CHECK(dgxt_tcmd_read(&set, "names.tcmd", text, strlen(text), &err));
+    const dgxt_tcmd_enum_t *e = dgxt_tcmd_enum(&set, "e", 1);
+    CHECK(e && e->count == 2000 && !strcmp(set.consts[e->first].name, "M0") && !strcmp(set.consts[e->first + 1999].name, "M1999"));
+    /* the names in a script are the numbers written there: the same module, without the text of the script */
+    static const char *const texts[2]  = {"a M1999\na M0\na {M1234}\n", "a 1999\na 0\na {1234}\n"};
+    uint8_t                 *module[2] = {NULL, NULL};
+    size_t                   size[2]   = {0, 0};
+    for (int i = 0; i < 2; i++) {
+        const dgxt_compile_opts_t opts = {.cmds = &set};
+        const dgxt_source_t       src  = {"a.tcl", texts[i], (uint32_t)strlen(texts[i])};
+        CHECK(dgxt_compile(&cmem, &src, 1, &opts, &module[i], &size[i], &err));
+    }
+    CHECK(module[0] && module[1] && size[0] == size[1] && !memcmp(module[0], module[1], size[0]));
+    for (int i = 0; i < 2; i++)
+        if (module[i]) dgxt_free(&cmem, module[i], size[i]);
+    dgxt_tcmd_free(&set);
+    CHECK(cmem.used == cmds_bytes);
+}
+
 static uint8_t *compile(const char *text, size_t *size)
 {
     return compile_with(text, size, &cmds);
@@ -1475,6 +1534,7 @@ int main(void)
 {
     read_cmds();
     test_descriptions();
+    test_long_lines();
     test_run();
     test_refused();
     test_sets();

@@ -4430,7 +4430,9 @@ enum name ?member ...?
 - Из файлов описаний модуля: набор объявляет `enum image`, а файл
   `CONSTANTS` даёт элементы,
   `enum image {KID_415 415} {DAGGERS_1 900} {none -1}`, — числа, которые
-  выбрал инструмент программы, а не места в списке.
+  выбрал инструмент программы, а не места в списке. Все элементы
+  перечисления даёт одна строка; если её пишет инструмент, их могут быть
+  тысячи. Имена не занимают места в модуле.
 - Из каждого файла скриптов: набор объявляет `enum game file`, а файл на
   своём верхнем уровне пишет `enum game dead still calm {distance 10}
   sword`. Элементы нумеруются с 0 или дальше от числа, записанного при
@@ -6830,7 +6832,7 @@ main.tcl:48: bad field "volum" of settings: must be volume, brightness, or name
 | [переменных класса](#variable) | 255 | `variable: too many variables of a class (more than 255)` |
 | классов модуля | 16383 | `too many classes in a module (more than 16383)` |
 | процедур модуля | 65535 | `too many procedures in a module (more than 65535)` |
-| констант, объявленных [const](#const) | 65535 | `too many constants (more than 65535)` |
+| констант, объявленных [const](#const), и тех, что дают файлы описаний: их строки `const` и элементы [перечислений](#enum) из файлов `CONSTANTS` | 65535 | `too many constants (more than 65535)` |
 | констант модуля — значений, которые держит его код | 65535 | `too many constants in a module (more than 65535)` |
 | имён модуля — команд и глобальных переменных, которые он называет | 65535 | `too many names in a module (more than 65535)` |
 | блоков кода модуля: скрипт каждого файла, тело каждой процедуры и каждое тело, скрипт или выражение, которые он даёт команде на C | 65535 | `too many blocks in a module (more than 65535)` |

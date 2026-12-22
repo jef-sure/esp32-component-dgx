@@ -1660,11 +1660,11 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
         r.line = dgxt_parse_line(&r.p, cmd.start);
         pos    = cmd.next;
 
-        /* the values of the words, which a description writes as they are */
-        const char *texts[3 + DGX_TCL_WORDS_MAX];
-        uint32_t    n = cmd.nwords;
-        if (n > sizeof texts / sizeof texts[0]) {
-            ok = fail(&r, "too many words: a command describes at most 64", NULL);
+        /* the values of the words, which a description writes as they are; the reader of the line tells of too many */
+        uint32_t     n     = cmd.nwords;
+        const char **texts = keep(set, n * sizeof *texts);
+        if (!texts) {
+            ok = nomem(&r);
             break;
         }
         for (uint32_t i = 0; ok && i < n; i++) {

@@ -4414,7 +4414,9 @@ command declares the enum, and the members come from one of three places:
 - The description files of the module: the set declares `enum image`, and
   a `CONSTANTS` file gives the members,
   `enum image {KID_415 415} {DAGGERS_1 900} {none -1}`: numbers a tool of
-  the program chose, not places in a list.
+  the program chose, not places in a list. One line gives all the members
+  of an enum, thousands of them when a tool writes it; the names take no
+  room in the module.
 - Each script file: the set declares `enum game file`, and a file says at
   its top level `enum game dead still calm {distance 10} sword`. The
   members are numbered from 0, or on from a number written with a member;
@@ -6827,7 +6829,7 @@ line.
 | [variables of a class](#variable) | 255 | `variable: too many variables of a class (more than 255)` |
 | classes of a module | 16383 | `too many classes in a module (more than 16383)` |
 | procedures of a module | 65535 | `too many procedures in a module (more than 65535)` |
-| constants declared with [const](#const) | 65535 | `too many constants (more than 65535)` |
+| constants declared with [const](#const), and those the description files give: their lines `const` and the members a `CONSTANTS` file gives an [enum](#enum) | 65535 | `too many constants (more than 65535)` |
 | constants of a module: the values its code holds | 65535 | `too many constants in a module (more than 65535)` |
 | names of a module: the commands and global variables it names | 65535 | `too many names in a module (more than 65535)` |
 | blocks of code of a module: the script of each file, the body of each procedure, and each body, script or expression it gives a command written in C | 65535 | `too many blocks in a module (more than 65535)` |
