@@ -1,0 +1,7 @@
+Edit this text, then: idf.py res-flash
+
+This file is res/texts/help.txt. It lies in the pack of the partition res, with the icon, the font and the script
+of this demo, apart from the program. The display shows its first line, about 40 letters of it.
+
+idf.py res-flash builds the pack and writes it alone. The font in the pack is made with the letters of this file,
+so a new letter is in it as well.

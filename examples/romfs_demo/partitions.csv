@@ -1,0 +1,6 @@
+# Name,   Type, SubType,   Offset, Size
+nvs,      data, nvs,       ,       0x6000
+phy_init, data, phy,       ,       0x1000
+factory,  app,  factory,   ,       1536K
+# the pack of the pictures, fonts, texts and scripts, written by idf.py res-flash and by idf.py flash
+res,      data, undefined, ,       1M
