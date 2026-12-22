@@ -1,0 +1,18 @@
+# The display of the CYD, an ILI9341 on SPI; screens in memory; and the Tcl interpreter of DGX
+CONFIG_DGX_ENABLE_SPI=y
+CONFIG_DGX_ENABLE_SPI_ILI_9341=y
+CONFIG_DGX_ENABLE_VSCREEN=y
+CONFIG_DGX_ENABLE_TCL=y
+
+# a partition table with a partition for the pack
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# CYD: 4 MB flash, full speed, and a tick of 1 ms for the pauses of a script
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+
+# app_main runs the script, which draws: 8 KB of stack leaves room for the deepest calls of DGX, as every example
+# gives the task that works with DGX
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

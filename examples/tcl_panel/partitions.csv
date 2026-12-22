@@ -1,0 +1,7 @@
+# Name,   Type, SubType,   Offset, Size
+nvs,      data, nvs,       ,       0x6000
+phy_init, data, phy,       ,       0x1000
+factory,  app,  factory,   ,       1536K
+# the pack: written by the program from a card, by idf.py res-flash and by idf.py flash. A new pack does not change this
+# table, so the partition has the room later packs may need
+res,      data, undefined, ,       2M

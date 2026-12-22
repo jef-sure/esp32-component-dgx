@@ -186,6 +186,10 @@ files:
     - "examples/tcl_host/*.tcmd"
     # the directory romfs_demo packs into its partition
     - "examples/romfs_demo/res/**/*.txt"
+    # what tcl_panel packs into its partition: its script, its icon and its texts
+    - "examples/tcl_panel/pack/*.tcl"
+    - "examples/tcl_panel/pack/*.png"
+    - "examples/tcl_panel/pack/files/**/*.txt"
     - "test/docs/Makefile"
     - "test/docs/test_docs.py"
     - "test/fonts/Makefile"
