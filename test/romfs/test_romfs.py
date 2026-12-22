@@ -54,8 +54,8 @@ def tree(root):
 
 def genromfs_image(root, order=sorted):
     """the image genromfs makes of the directory root, laid out without the packer: the "." of the root is its own
-    header and every other "." and ".." a hard link, a directory has the execute bit, 8, the names come in the order given, and
-    the size field ends with the last entry, the zeros that pad the image to 1024 after it not counted"""
+    header and every other "." and ".." a hard link, a directory has the execute bit, 8, the names come in the order
+    given, and the size field ends with the last entry, the zeros that pad the image to 1024 after it not counted"""
     out = bytearray(b"-rom1fs-" + bytes(8) + b"rom 6949a1b2" + bytes(4))
     top = len(out)
 

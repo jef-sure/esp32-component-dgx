@@ -457,6 +457,10 @@ the pointer, and copies a picture or a font into memory of its own; the Tcl
 commands `romfs` do so themselves. Two packs in two partitions, opened one at a
 time, are another way.
 
+Of a quad flash larger than 16 MB only the first 16 MB are mapped, unless
+`CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` of ESP-IDF is set. A pack that
+reaches past them is read in pieces too, with a warning.
+
 ## Flash encryption
 
 With flash encryption on, mark the partition of the pack `encrypted` in the
@@ -468,9 +472,9 @@ res,      data, undefined, ,       1M,     encrypted
 
 The chip decrypts everything it maps, whatever the table says, so plain bytes
 come out of the mapping as garbage. `dgx_romfs_open_partition()` compares the
-start of the mapping with what it reads from the partition. If they differ, it
-takes the mapping away and returns `ESP_OK`, with a warning in the log that
-says what to do. The pack of a partition without the mark is then read in
+start and the end of the mapping with what it reads from the partition. If they
+differ, it takes the mapping away and returns `ESP_OK`, with a warning in the
+log that says what to do. The pack of a partition without the mark is then read in
 pieces, as one that does not fit into the window.
 
 After the mark is added, write both the partition table and the pack again: a

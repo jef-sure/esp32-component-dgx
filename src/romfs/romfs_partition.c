@@ -24,16 +24,25 @@ static esp_err_t read_partition(void *ctx, uint32_t offset, void *buf, size_t n)
 }
 
 /*
- * Whether the bytes mapped are those esp_partition_read() gives. With flash encryption on, the flash cache decrypts
- * everything it maps, and esp_partition_read() only a partition marked "encrypted" in the partition table, so a pack
- * written as plain bytes into one without the mark is read as it is and mapped as garbage. The first 16 bytes answer for
- * the whole mapping: the cache decrypts all of it or nothing, and each 16 bytes by themselves, by the key and their
- * address, so a mapping that is right at its start and garbage further on does not occur.
+ * Whether the size bytes mapped are those esp_partition_read() gives. Two things make them differ, and comparing the first
+ * 16 bytes and the last 16 finds both:
+ * - With flash encryption on, the flash cache decrypts everything it maps, and esp_partition_read() only a partition
+ *   marked "encrypted" in the partition table, so a pack written as plain bytes into one without the mark is read as it is
+ *   and mapped as garbage. It is garbage from its first bytes on: the cache decrypts all of it or nothing, and each 16
+ *   bytes by themselves, by the key and their address.
+ * - The cache reaches only the first 16 MB of a quad flash, unless an option of ESP-IDF extends it, and ESP-IDF before
+ *   5.5.5 maps other bytes for those past them, without an error. A pack that crosses that limit is right up to it and
+ *   wrong from there to its end.
  */
-static bool mapped_as_read(const esp_partition_t *part, const void *data)
+static bool mapped_as_read(const esp_partition_t *part, const void *data, uint32_t size)
 {
-    uint8_t start[16];
-    return esp_partition_read(part, 0, start, sizeof start) == ESP_OK && !memcmp(data, start, sizeof start);
+    uint8_t        bytes[16];
+    const uint32_t ends[] = {0, size - sizeof bytes}; /* an image has 32 bytes at least */
+    for (int i = 0; i < 2; ++i)
+        if (esp_partition_read(part, ends[i], bytes, sizeof bytes) != ESP_OK ||
+            memcmp((const uint8_t *)data + ends[i], bytes, sizeof bytes))
+            return false;
+    return true;
 }
 
 static void release_map(dgx_romfs_t *fs) { esp_partition_munmap((esp_partition_mmap_handle_t)fs->own); }
@@ -65,16 +74,16 @@ esp_err_t dgx_romfs_open_partition(const char *label, dgx_romfs_t *fs)
                  label, (unsigned)size, esp_err_to_name(err));
         return ESP_OK;
     }
-    if (!mapped_as_read(part, data)) {
+    if (!mapped_as_read(part, data, size)) {
         esp_partition_munmap(handle);
         ESP_LOGW(TAG, "partition \"%s\": the mapped bytes are not those read, the files are read in pieces and dgx_romfs_data() gives NULL. "
                       "Probably flash encryption is on and the partition is not marked \"encrypted\" in the partition table: mark it, "
-                      "then write the table and the pack again",
+                      "then write the table and the pack again. Or the pack reaches past the first 16 MB of the flash, and only those are mapped",
                  label);
         return ESP_OK;
     }
-    /* the image was checked as it was read, and the same bytes are mapped; a partition starts at a multiple of 4096, the
-       most a pack is aligned to */
+    /* the image was checked as it was read, and the same bytes are mapped; a partition of the table starts at a multiple
+       of 4096, the most a pack is aligned to, though one of esp_partition_register_external() may not */
     fs->source  = (dgx_romfs_source_t){.size = size, .mapped = data};
     fs->release = release_map;
     fs->own     = (uintptr_t)handle;

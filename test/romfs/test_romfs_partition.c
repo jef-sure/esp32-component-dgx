@@ -1,7 +1,7 @@
 /*
  * dgx_romfs_open_partition() as a chip has it, against a model of its flash of one partition: a pack that is mapped, one
- * that cannot be, and flash encryption, under which the cache decrypts all it maps and esp_partition_read() only a
- * partition marked "encrypted".
+ * that cannot be, one that reaches past what the cache maps right, and flash encryption, under which the cache decrypts
+ * all it maps and esp_partition_read() only a partition marked "encrypted".
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -20,6 +20,7 @@ static struct {
     esp_partition_t part;
     uint8_t         bytes[PARTITION]; /* as they lie in the flash */
     bool            encryption;       /* on in the chip */
+    size_t          reach;            /* of the bytes, how many the cache can reach: past them it maps something else */
     esp_err_t       mmap_err;
     void           *map; /* what is mapped, NULL for nothing */
     size_t          mapped;
@@ -56,6 +57,7 @@ esp_err_t esp_partition_mmap(const esp_partition_t *partition, size_t offset, si
     if (flash.map) ++flash.outside;
     if (posix_memalign(&flash.map, 4096, n)) exit(EXIT_FAILURE);
     copy_out(flash.map, offset, n, flash.encryption);
+    for (size_t i = flash.reach; i < offset + n; ++i) ((uint8_t *)flash.map)[i - offset] = 0xff;
     flash.mapped = n;
     *data        = flash.map;
     *handle      = 7;
@@ -149,13 +151,17 @@ int main(void)
     }
     const size_t n = fread(pack, 1, sizeof pack, f);
     fclose(f);
-    flash.part = (esp_partition_t){.size = PARTITION, .label = "res"};
+    flash.part  = (esp_partition_t){.size = PARTITION, .label = "res"};
+    flash.reach = PARTITION;
 
     write_flash(pack, n, false, false);
     opens(true, NULL);
     flash.mmap_err = ESP_ERR_NOT_FOUND; /* no room in the window */
     opens(false, "bytes are not mapped");
     flash.mmap_err = ESP_OK;
+    flash.reach    = 1024; /* the start of the pack is mapped right, its end is not */
+    opens(false, "16 MB");
+    flash.reach = PARTITION;
     refused("nope", ESP_ERR_NOT_FOUND);
 
     write_flash(pack, n, true, true);
