@@ -214,6 +214,8 @@ files:
     # so that nothing comes from a build directory
     - "test/romfs/Makefile"
     - "test/romfs/*.c"
+    # esp_partition.h of ESP-IDF as test_romfs_partition.c needs it
+    - "test/romfs/*.h"
     - "test/romfs/*.py"
     - "test/romfs/*.sh"
     - "test/romfs/project/CMakeLists.txt"

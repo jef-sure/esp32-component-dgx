@@ -1,11 +1,11 @@
 /*
  * romfs_demo: the pictures, fonts, texts and scripts of a program in a partition of their own, on a CYD
  * (ESP32-2432S028R: an ESP32 with a 320x240 ILI9341 on SPI). The build packs them into a romfs image, which
- * idf.py res-flash writes without the program. The program opens the pack, checks its version and its CRC32, loads
+ * idf.py res-flash writes without the program. The program opens the pack, checks its CRC32 and its version, loads
  * the module of bytecode of the script from it, lends the script the pack as &res and the display as &screen, and
  * runs it. The script, demo.tcl, takes its icon, font and text from the pack and draws them.
  *
- * A pack that does not open, is of another version or is damaged is told on the display, in a font built into the
+ * A pack that does not open, is damaged or is of another version is told on the display, in a font built into the
  * program, and in the log; the script is not run.
  */
 #include <stdio.h>
@@ -94,6 +94,20 @@ static bool open_pack(dgx_screen_t *screen, dgx_romfs_t *res)
         tell(screen, "No pack in partition res:", esp_err_to_name(err), "Write it with", "idf.py res-flash");
         return false;
     }
+    /* before the version, which a pack written only in part does not have */
+    const int64_t start = esp_timer_get_time();
+    err                 = dgx_romfs_verify(res);
+    const int64_t took  = esp_timer_get_time() - start;
+    if (err == ESP_ERR_NOT_SUPPORTED) { /* the CRC32 lies after the image, at the end of the pack */
+        tell(screen, "The pack was written only", "in part: it has no CRC32.", "Write it again with", "idf.py res-flash");
+        return false;
+    }
+    if (err != ESP_OK) {
+        tell(screen, "The pack is damaged:", esp_err_to_name(err), "Write it again with", "idf.py res-flash");
+        return false;
+    }
+    ESP_LOGI(TAG, "the CRC32 of the %u bytes of the pack checked in %u.%03u ms", (unsigned)dgx_romfs_size(res),
+             (unsigned)(took / 1000), (unsigned)(took % 1000));
     const char *version = dgx_romfs_version(res);
     if (!version) version = "none";
     if (strcmp(version, RES_VERSION) != 0) {
@@ -104,15 +118,6 @@ static bool open_pack(dgx_screen_t *screen, dgx_romfs_t *res)
         tell(screen, found, expected, "Write both with", "idf.py flash");
         return false;
     }
-    const int64_t start = esp_timer_get_time();
-    err                 = dgx_romfs_verify(res);
-    const int64_t took  = esp_timer_get_time() - start;
-    if (err != ESP_OK) {
-        tell(screen, "The pack is damaged:", esp_err_to_name(err), "Write it again with", "idf.py res-flash");
-        return false;
-    }
-    ESP_LOGI(TAG, "the CRC32 of the %u bytes of the pack checked in %u.%03u ms", (unsigned)dgx_romfs_size(res),
-             (unsigned)(took / 1000), (unsigned)(took % 1000));
     return true;
 }
 

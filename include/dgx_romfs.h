@@ -56,7 +56,10 @@ typedef struct {
     void       *ctx;    /**< for read */
 } dgx_romfs_source_t;
 
-/** An open pack. The fields are the reader's own. */
+/**
+ * An open pack. The fields are the reader's own. While it is open it is neither copied nor moved: a dgx_romfs_dir_t points
+ * to it, and closing two copies would release the same mapping or file twice.
+ */
 typedef struct dgx_romfs {
     dgx_romfs_source_t source;
     uint32_t           size, root, align; /* image size, first header of the root, alignment (16 without a block) */
@@ -127,6 +130,10 @@ esp_err_t dgx_romfs_open_file(const char *path, dgx_romfs_t *fs);
  * The image and its block are mapped, not the rest of the partition, so dgx_romfs_data() gives the data of a file in
  * the flash. If the mapping fails, as when the pack is larger than the window of the chip for data, a warning goes to
  * the log and the pack is read in pieces: dgx_romfs_data() gives NULL, dgx_romfs_read() works.
+ *
+ * With flash encryption on, mark the partition "encrypted" in the partition table to have it mapped. Everything mapped is
+ * decrypted, so the plain bytes of a partition without the mark cannot be used mapped: such a pack is read in pieces too,
+ * with a warning.
  *
  * Open a partition once, and use that dgx_romfs_t everywhere: ESP-IDF maps a page of the flash, 64 KB, once, so a second
  * open gets the addresses of the first, and closing the first takes them from both. The same holds for two partitions

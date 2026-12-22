@@ -1,4 +1,5 @@
-# The romfs packer, tools/dgx_romfs.py, and the reader of include/dgx_romfs.h against its images: make -C test/romfs
+# The romfs packer, tools/dgx_romfs.py, and the reader of include/dgx_romfs.h against its images, on the computer and with
+# a partition of a chip: make -C test/romfs
 ROOT := ../..
 include $(ROOT)/host/dgx_host.mk
 ifeq ($(origin CC),default)
@@ -11,7 +12,7 @@ BUILD  := build
 PACKER := $(ROOT)/tools/dgx_romfs.py
 IMAGES := $(addprefix $(BUILD)/, pack.romfs noblock.romfs names.romfs big.romfs)
 
-all: packer reader
+all: packer reader partition
 
 packer:
 	python3 test_romfs.py
@@ -21,6 +22,13 @@ reader: $(BUILD)/test_romfs_read $(IMAGES)
 
 $(BUILD)/test_romfs_read: test_romfs_read.c $(DGX_HOST_SRCS_ROMFS) $(wildcard $(ROOT)/include/*.h) $(ROOT)/test/host/check.h | $(BUILD)
 	$(CC) $(CFLAGS) $(DGX_HOST_CPPFLAGS) -I$(ROOT)/test/host -o $@ test_romfs_read.c $(DGX_HOST_SRCS_ROMFS)
+
+partition: $(BUILD)/test_romfs_partition $(BUILD)/pack.romfs
+	./$<
+
+# romfs_partition.c as a chip has it is included by the test, and esp_partition.h of this directory stands for ESP-IDF's
+$(BUILD)/test_romfs_partition: test_romfs_partition.c esp_partition.h $(DGX_HOST_SRCS_ROMFS) $(wildcard $(ROOT)/include/*.h) $(ROOT)/test/host/check.h | $(BUILD)
+	$(CC) $(CFLAGS) $(DGX_HOST_CPPFLAGS) -I. -I$(ROOT)/src -I$(ROOT)/test/host -o $@ test_romfs_partition.c $(ROOT)/src/romfs/romfs.c
 
 # byte i of a file of n bytes is (i * 7 + n) & 255, so that the test knows the contents
 $(BUILD)/tree.stamp: Makefile | $(BUILD)
@@ -49,4 +57,4 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all packer reader clean
+.PHONY: all packer reader partition clean

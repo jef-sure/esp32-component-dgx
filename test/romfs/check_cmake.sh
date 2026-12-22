@@ -139,8 +139,9 @@ head -c 71680 /dev/zero >"$proj/res/big.bin"
 if idf build; then
     fail "expected the build of a pack of 70 KB for a partition of 64 KB to fail"
 else
-    { logged "the partition 65536" && grep -qE "[0-9]+ bytes missing" "$log"; } ||
-        fail "expected the sizes and the count of the missing bytes"
+    { logged "$image: the image and its block are" && logged "the partition 65536" &&
+        grep -qE "[0-9]+ bytes missing" "$log"; } ||
+        fail "expected the path of the pack, the sizes and the count of the missing bytes"
 fi
 rm "$proj/res/big.bin" "$proj/res/more.txt"
 

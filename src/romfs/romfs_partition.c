@@ -7,6 +7,8 @@
  */
 #include "dgx_romfs.h"
 
+#include <string.h>
+
 #include "esp_log.h"
 #include "sdkconfig.h"
 
@@ -19,6 +21,19 @@ static const char *TAG = "DGX ROMFS";
 static esp_err_t read_partition(void *ctx, uint32_t offset, void *buf, size_t n)
 {
     return esp_partition_read(ctx, offset, buf, n);
+}
+
+/*
+ * Whether the bytes mapped are those esp_partition_read() gives. With flash encryption on, the flash cache decrypts
+ * everything it maps, and esp_partition_read() only a partition marked "encrypted" in the partition table, so a pack
+ * written as plain bytes into one without the mark is read as it is and mapped as garbage. The first 16 bytes answer for
+ * the whole mapping: the cache decrypts all of it or nothing, and each 16 bytes by themselves, by the key and their
+ * address, so a mapping that is right at its start and garbage further on does not occur.
+ */
+static bool mapped_as_read(const esp_partition_t *part, const void *data)
+{
+    uint8_t start[16];
+    return esp_partition_read(part, 0, start, sizeof start) == ESP_OK && !memcmp(data, start, sizeof start);
 }
 
 static void release_map(dgx_romfs_t *fs) { esp_partition_munmap((esp_partition_mmap_handle_t)fs->own); }
@@ -50,14 +65,19 @@ esp_err_t dgx_romfs_open_partition(const char *label, dgx_romfs_t *fs)
                  label, (unsigned)size, esp_err_to_name(err));
         return ESP_OK;
     }
-    const dgx_romfs_source_t mapped = {.size = size, .mapped = data};
-    if ((err = dgx_romfs_open_source(&mapped, fs)) != ESP_OK) {
+    if (!mapped_as_read(part, data)) {
         esp_partition_munmap(handle);
-        ESP_LOGE(TAG, "partition \"%s\" holds no pack that opens: %s", label, esp_err_to_name(err));
-        return err;
+        ESP_LOGW(TAG, "partition \"%s\": the mapped bytes are not those read, the files are read in pieces and dgx_romfs_data() gives NULL. "
+                      "Probably flash encryption is on and the partition is not marked \"encrypted\" in the partition table: mark it, "
+                      "then write the table and the pack again",
+                 label);
+        return ESP_OK;
     }
+    /* the image was checked as it was read, and the same bytes are mapped; a partition starts at a multiple of 4096, the
+       most a pack is aligned to */
+    fs->source  = (dgx_romfs_source_t){.size = size, .mapped = data};
     fs->release = release_map;
-    fs->own = (uintptr_t)handle;
+    fs->own     = (uintptr_t)handle;
     return ESP_OK;
 }
 

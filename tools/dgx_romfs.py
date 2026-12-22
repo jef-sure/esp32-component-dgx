@@ -291,8 +291,8 @@ def _read_block(image, size, img):
 
 def read(image, strict=False):
     """an Image of the bytes. The sums of romfs and the CRC32 of the block, if there is one, are checked, and bytes
-    that are not a block are passed over; strict refuses them right after the image, and adds the order of the names, . and .. first and
-    naming the right directories, and the alignment the block tells"""
+    that are not a block are passed over; strict refuses them right after the image, and adds the order of the names,
+    . and .. first and naming the right directories, and the alignment the block tells"""
     image = bytes(image)
     if len(image) < 32 or image[:8] != MAGIC:
         raise RomfsError("not a romfs image: no %s at the start" % MAGIC.decode())
@@ -561,8 +561,8 @@ def _pack_command(args):
         entries.append((path, _read_file(file)))
     data = pack(entries, opts["volume"], opts["version"], opts["align"], block)
     if opts["max"] is not None and len(data) > opts["max"]:
-        raise RomfsError("the image and its block are %d bytes, the partition %d: %s missing"
-                         % (len(data), opts["max"], _plural(len(data) - opts["max"])))
+        raise RomfsError("%s: the image and its block are %d bytes, the partition %d: %s missing"
+                         % (dest, len(data), opts["max"], _plural(len(data) - opts["max"])))
     _write_if_changed(dest, data)
 
 
@@ -572,6 +572,14 @@ def _load(path):
             return f.read()
     except OSError as e:
         raise RomfsError("%s: %s" % (path, e.strerror))
+
+
+def _refuse_on_windows(paths):
+    """for extract: the paths of a pack that would lead out of its directory on Windows, where a "\\" divides names as a
+    "/" does, and a ":" ends the name of a drive"""
+    for path in paths:
+        if "\\" in path or ":" in path:
+            raise RomfsError("%s is not extracted on Windows, where a name has no \\ and no :" % path)
 
 
 def main(argv):
@@ -587,6 +595,8 @@ def main(argv):
                 print("%s/" % path if kind == DIR else "%d %d %s" % (off, size, path))
         elif cmd == "extract" and len(args) == 2:
             image = read(_load(args[0]))
+            if os.name == "nt":
+                _refuse_on_windows(image.dirs + list(image.files))
             for path in image.dirs:
                 os.makedirs(os.path.join(args[1], path), exist_ok=True)
             os.makedirs(args[1], exist_ok=True)

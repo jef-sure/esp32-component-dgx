@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
@@ -88,6 +89,19 @@ class Packing(Base):
         code, err = run("extract", self.path("out.romfs"), out)
         self.assertEqual(code, 0, err)
         self.assertEqual(tree(out), (files, dirs))
+
+    def test_extract_on_windows(self):
+        for name in ("..\\up", "C:x", "d\\e/f", "a:stream"):
+            img, out = self.path("w.romfs"), self.path("out")
+            with open(img, "wb") as f:
+                f.write(dgx_romfs.pack([("a.txt", b"abc"), (name, b"x")], "w", None, 16))
+            with mock.patch.object(dgx_romfs.os, "name", "nt"):
+                code, err = run("extract", img, out)
+            self.assertEqual(code, 1)
+            self.assertIn(name.split("/")[0], err)
+            self.assertFalse(os.path.exists(out))
+            self.assertEqual(run("extract", img, out)[0], 0)  # a name as any other here
+            shutil.rmtree(out)
 
     def test_deterministic(self):
         first = self.pack()
@@ -436,7 +450,8 @@ class Limits(Base):
         self.assertEqual(run("pack", self.src, img, "--max", len(data))[0], 0)
         code, err = run("pack", self.src, img, "--max", len(data) - 1)
         self.assertEqual(code, 1)
-        self.assertIn("1 byte", err)
+        self.assertIn("1 byte missing", err)
+        self.assertIn(img + ": the image and its block are %d bytes" % len(data), err)
         code, err = run("pack", self.src, img, "--max", len(data) - 100)
         self.assertIn("100 bytes", err)
 

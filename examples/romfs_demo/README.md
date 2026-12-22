@@ -11,7 +11,7 @@ What goes into the pack, from `main/CMakeLists.txt`:
 
 `dgx_romfs_create_partition_image(res ../res FLASH_IN_PROJECT VERSION "${RES_VERSION}")` packs them into `build/dgx_romfs/res.romfs`, and `partitions.csv` has the partition it is written to, `res`, of 1 MB.
 
-The program in C, `main/main.c`, opens the pack with `dgx_romfs_open_partition()`, checks its version with `dgx_romfs_version()` and its CRC32 with `dgx_romfs_verify()`, and loads the module of the script where it lies, with `dgx_tcl_load()`. It lends the script the pack as `&res` and the display as `&screen`: `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. The script takes the font and the icon with `romfs font` and `romfs picture`, the text with `romfs read`, and the names and sizes of the files with `romfs list` and `romfs size`.
+The program in C, `main/main.c`, opens the pack with `dgx_romfs_open_partition()`, checks its CRC32 with `dgx_romfs_verify()` and its version with `dgx_romfs_version()`, and loads the module of the script where it lies, with `dgx_tcl_load()`. It lends the script the pack as `&res` and the display as `&screen`: `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. The script takes the font and the icon with `romfs font` and `romfs picture`, the text with `romfs read`, and the names and sizes of the files with `romfs list` and `romfs size`.
 
 What the screen shows:
 
@@ -60,7 +60,7 @@ The same command takes a changed script or icon, and new files put into `res/`. 
 The program does not run the script and says why on the display, in a font of DGX built into the program, and in the log:
 
 - no pack in the partition, as after flashing the program alone: `idf.py res-flash`;
-- a damaged pack, one whose CRC32 is wrong, or one without the script: `idf.py res-flash`;
+- a damaged pack, one whose CRC32 is wrong, one written only in part, which has no CRC32, or one without the script: `idf.py res-flash`;
 - a pack of another version, or a script that calls a command the program does not have: `idf.py flash`, which writes both;
 - a partition that could not be mapped into the memory of the chip: the pack is not at fault, and the warning in the log gives the reason.
 

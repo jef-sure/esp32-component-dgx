@@ -13,9 +13,6 @@
 
 #include "dgx_tcl_draw.h"
 #include "draw_memory.h"
-#ifdef ESP_PLATFORM
-#include "sdkconfig.h"
-#endif
 
 /* the records of dgx_tcl_draw_record(), of every interpreter, in a list */
 typedef struct record_t
@@ -33,7 +30,8 @@ typedef struct record_t
 static record_t *records;
 
 /* one lock, for interpreters of different tasks: of the list of records and of the counters of the drawing memories */
-#if defined(ESP_PLATFORM) && !CONFIG_IDF_TARGET_LINUX
+#ifdef ESP_PLATFORM
+/* the linux target of ESP-IDF too: a task spinning there for the lock of a task it preempted would spin for ever */
 #include "freertos/FreeRTOS.h"
 static portMUX_TYPE draw_mux = portMUX_INITIALIZER_UNLOCKED;
 #define LOCK()   portENTER_CRITICAL(&draw_mux)
