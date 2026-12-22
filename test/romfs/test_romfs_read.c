@@ -196,12 +196,23 @@ static void paths(const dgx_romfs_t *fs)
     CHECK(dgx_romfs_read(fs, &stray, 0, buf, 4) == ESP_ERR_INVALID_ARG);
 }
 
+/* the program a pack is made for, or none: a NULL name */
+static void program_is(const dgx_romfs_t *fs, const char *name, uint32_t number)
+{
+    uint32_t    told  = 12345;
+    const char *found = dgx_romfs_program(fs, &told);
+    CHECK(name ? found && !strcmp(found, name) : !found);
+    CHECK(told == number);
+    CHECK(dgx_romfs_program(fs, NULL) == found);
+}
+
 static void whole(const bytes_t *image)
 {
     dgx_romfs_t fs;
     CHECK(dgx_romfs_open_memory(image->data, image->size, &fs) == ESP_OK);
     CHECK(!strcmp(dgx_romfs_volume(&fs), "res"));
     CHECK(dgx_romfs_version(&fs) && !strcmp(dgx_romfs_version(&fs), "1.4"));
+    program_is(&fs, "panel43", 2);
     CHECK(fs.align == 64);
     CHECK(dgx_romfs_size(&fs) == image->size);
     CHECK(dgx_romfs_verify(&fs) == ESP_OK);
@@ -212,9 +223,12 @@ static void whole(const bytes_t *image)
     CHECK(dgx_romfs_find(&fs, "a.txt", &file) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_romfs_verify(&fs) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_romfs_size(&fs) == 0 && dgx_romfs_size(NULL) == 0);
+    program_is(&fs, NULL, 0);
+    program_is(NULL, NULL, 0);
 
     CHECK(open_read(image, &fs) == ESP_OK);
     CHECK(!strcmp(dgx_romfs_volume(&fs), "res") && !strcmp(dgx_romfs_version(&fs), "1.4"));
+    program_is(&fs, "panel43", 2);
     CHECK(dgx_romfs_verify(&fs) == ESP_OK);
     files_and_dirs(&fs, false);
     paths(&fs);
@@ -412,6 +426,7 @@ static void without_block(const bytes_t *image)
     CHECK(be32(image->data + 8) == image->size);
     CHECK(dgx_romfs_open_memory(image->data, image->size, &fs) == ESP_OK);
     CHECK(!dgx_romfs_version(&fs) && fs.align == 16 && !strcmp(dgx_romfs_volume(&fs), "res"));
+    program_is(&fs, NULL, 0);
     CHECK(dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
     files_and_dirs(&fs, true);
     CHECK(open_read(image, &fs) == ESP_OK && dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
@@ -441,6 +456,7 @@ static void long_names(const bytes_t *image)
     for (int mapped = 0; mapped < 2; ++mapped) {
         CHECK((mapped ? dgx_romfs_open_memory(image->data, image->size, &fs) : open_read(image, &fs)) == ESP_OK);
         CHECK(!strcmp(dgx_romfs_volume(&fs), "abcdefghijklmnopqrstuvwxyz01234"));
+        program_is(&fs, NULL, 0);
         dgx_romfs_file_t  file;
         dgx_romfs_dir_t   dir;
         dgx_romfs_entry_t entry;
@@ -604,6 +620,14 @@ static void block_fields(const bytes_t *image)
     for (size_t i = 0; i < 2; ++i) {
         put32(align + 4, good[i]);
         block_case(image, align, sizeof align, NULL, ESP_OK);
+    }
+
+    /* a number of 4 bytes, then a name of 1 to 31 */
+    static const uint8_t sizes[] = {0, 3, 4, 36, 5, 35};
+    for (size_t i = 0; i < sizeof sizes; ++i) {
+        uint8_t program[4 + 36] = {0, 3, 0, sizes[i]};
+        memset(program + 8, 'n', sizes[i] > 4 ? sizes[i] - 4 : 0);
+        block_case(image, program, 4 + (sizes[i] + 3u) / 4 * 4, NULL, i < 4 ? ESP_ERR_INVALID_SIZE : ESP_OK);
     }
 }
 

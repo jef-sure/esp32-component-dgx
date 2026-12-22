@@ -1235,15 +1235,18 @@ endfunction()
 #
 #     dgx_romfs_create_partition_image(res res/ FLASH_IN_PROJECT)          # res/ as the pack of the partition res
 #     dgx_romfs_create_partition_image(res res/ VERSION "1.4" ALIGN 64)    # with a version, the data of files at 64 bytes
+#     dgx_romfs_create_partition_image(res res/ PROGRAM panel43 2)         # made for the program panel43, of number 2 or more
 #     dgx_romfs_create_partition_image(res FLASH_IN_PROJECT VOLUME empty)  # no directory: a pack of no files
 #
-#     dgx_romfs_create_partition_image(<partition> [<dir>] [FLASH_IN_PROJECT] [VOLUME <name>] [VERSION <v>] [ALIGN <n>])
+#     dgx_romfs_create_partition_image(<partition> [<dir>] [FLASH_IN_PROJECT] [VOLUME <name>] [VERSION <v>]
+#                                      [PROGRAM <name> <number>] [ALIGN <n>])
 #
 # As spiffs_create_partition_image() of ESP-IDF, declared in the CMakeLists of the program or of a component, once for
 # a partition; in a component the call comes after idf_component_register(). The partition is one of type data in the
 # partition table, any subtype: "res, data, undefined, , 1M". The directory is resolved from the CMakeLists that gives
 # it. VOLUME is the name of the volume, the label of the partition if not given; VERSION the version of the pack, none
-# if not given; neither may be empty. ALIGN is the alignment of the data of every file, a power of two from 16 to 4096,
+# if not given; neither may be empty. PROGRAM is the program the pack is made for, dgx_romfs_program(): a name of
+# letters, digits and _ . + -, up to 31, and a number from 0 to 4294967295; none if not given. ALIGN is the alignment of the data of every file, a power of two from 16 to 4096,
 # 16 if not given. The files of the needs with ROMFS <partition> go into the pack beside those of the directory.
 #
 # Every build packs the directory and those files by tools/dgx_romfs.py into build/dgx_romfs/<partition>.romfs, which
@@ -1271,7 +1274,7 @@ function(dgx_romfs_create_partition_image partition)
     set(unknown "")
     set(i 1)
     # the directory, if any, is the argument after the partition
-    if(ARGC GREATER 1 AND NOT "${ARGV1}" STREQUAL "FLASH_IN_PROJECT" AND NOT "${ARGV1}" IN_LIST one)
+    if(ARGC GREATER 1 AND NOT "${ARGV1}" STREQUAL "FLASH_IN_PROJECT" AND NOT "${ARGV1}" STREQUAL "PROGRAM" AND NOT "${ARGV1}" IN_LIST one)
         set(i 2)
         _dgx_font_absolute(dir "${ARGV1}")
         # an empty name would resolve to the directory of the CMakeLists
@@ -1283,13 +1286,23 @@ function(dgx_romfs_create_partition_image partition)
     endif()
     while(i LESS ARGC)
         set(arg "${ARGV${i}}")
-        if(arg STREQUAL "FLASH_IN_PROJECT" OR arg IN_LIST one)
+        if(arg STREQUAL "FLASH_IN_PROJECT" OR arg STREQUAL "PROGRAM" OR arg IN_LIST one)
             if(arg IN_LIST seen)
                 message(FATAL_ERROR "${call}: ${arg} given twice")
             endif()
             list(APPEND seen "${arg}")
             if(arg STREQUAL "FLASH_IN_PROJECT")
                 set(flash TRUE)
+            elseif(arg STREQUAL "PROGRAM")
+                # the two arguments after it, as they are
+                math(EXPR i "${i} + 1")
+                math(EXPR next "${i} + 1")
+                if(NOT next LESS ARGC)
+                    message(FATAL_ERROR "${call}: PROGRAM without a name and a number")
+                endif()
+                set(program "${ARGV${i}}")
+                set(number "${ARGV${next}}")
+                set(i "${next}")
             else()
                 math(EXPR i "${i} + 1")
                 if(NOT i LESS ARGC)
@@ -1304,7 +1317,7 @@ function(dgx_romfs_create_partition_image partition)
         math(EXPR i "${i} + 1")
     endwhile()
     if(unknown)
-        message(FATAL_ERROR "${call}: unknown words ${unknown}; expected a directory after the partition, FLASH_IN_PROJECT, VOLUME <name>, VERSION <v> or ALIGN <n>")
+        message(FATAL_ERROR "${call}: unknown words ${unknown}; expected a directory after the partition, FLASH_IN_PROJECT, VOLUME <name>, VERSION <v>, PROGRAM <name> <number> or ALIGN <n>")
     endif()
     # an empty value is most likely a variable that is not set
     foreach(key VERSION VOLUME)
@@ -1313,6 +1326,17 @@ function(dgx_romfs_create_partition_image partition)
             message(FATAL_ERROR "${call}: ${key} is empty")
         endif()
     endforeach()
+    if("PROGRAM" IN_LIST seen)
+        if(program STREQUAL "" OR number STREQUAL "")
+            message(FATAL_ERROR "${call}: PROGRAM is empty")
+        endif()
+        if(NOT program MATCHES "^[A-Za-z0-9_.+-]+$")
+            message(FATAL_ERROR "${call}: PROGRAM ${program}: a name of letters, digits and _ . + - only")
+        endif()
+        if(NOT number MATCHES "^[0-9]+$" OR number GREATER 4294967295)
+            message(FATAL_ERROR "${call}: PROGRAM ${program} ${number}: a number from 0 to 4294967295")
+        endif()
+    endif()
     set(power 1)
     if(align MATCHES "^[1-9][0-9]*$")
         math(EXPR power "${align} & (${align} - 1)")
@@ -1330,6 +1354,9 @@ function(dgx_romfs_create_partition_image partition)
     endforeach()
     if("VERSION" IN_LIST seen)
         set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_version "${version}")
+    endif()
+    if("PROGRAM" IN_LIST seen)
+        set_property(GLOBAL PROPERTY DGX_ROMFS_${partition}_program "${program} ${number}")
     endif()
 endfunction()
 
@@ -1364,6 +1391,10 @@ function(_dgx_romfs_finish)
         endforeach()
         set(image "${out}/${partition}.romfs")
         set(options --align "${align}")
+        get_property(program GLOBAL PROPERTY DGX_ROMFS_${partition}_program)
+        if(program)
+            list(APPEND options --program "${program}")
+        endif()
         set(left "${lists}")
         while(left)
             list(POP_FRONT left directory list)

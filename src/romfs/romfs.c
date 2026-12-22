@@ -12,8 +12,8 @@
  * the header and the name 0.
  *
  * The block, right after the image: "dgxromfs", its length from there to the CRC32 inclusive, fields of a tag of 2
- * bytes, a length of 2 and the value padded to 4 - tag 1 the version, tag 2 the alignment, 4 bytes -, and the CRC32 of
- * the image and the block before it.
+ * bytes, a length of 2 and the value padded to 4 - tag 1 the version, tag 2 the alignment, 4 bytes, tag 3 the number
+ * of the program the pack is made for, 4 bytes, and its name -, and the CRC32 of the image and the block before it.
  *
  * The offsets of a list and of the list of a directory only grow, as genromfs and the packer lay them out. The reader
  * holds an image to that, so no list of a damaged one comes back to where it has been, and every walk ends.
@@ -39,6 +39,7 @@ enum {
     T_FILE    = 2,
     TAG_VERSION = 1,
     TAG_ALIGN   = 2,
+    TAG_PROGRAM = 3,
     ALIGN_LEAST = 16,
     ALIGN_MOST  = 4096,
 };
@@ -291,7 +292,7 @@ static esp_err_t block_length(const dgx_romfs_t *fs, uint32_t *length)
     return ESP_OK;
 }
 
-/* the version and the alignment of the block, if the image is followed by one */
+/* the version, the alignment and the program of the block, if the image is followed by one */
 static esp_err_t read_block(dgx_romfs_t *fs)
 {
     uint8_t        buf[64];
@@ -321,6 +322,13 @@ static esp_err_t read_block(dgx_romfs_t *fs)
             fs->align = be32(p);
             if (fs->align < ALIGN_LEAST || fs->align > ALIGN_MOST || (fs->align & (fs->align - 1)))
                 return broken(ESP_ERR_INVALID_SIZE, "an alignment that is not a power of two from 16 to 4096", at);
+        } else if (tag == TAG_PROGRAM) {
+            if (n < 5 || n - 4 >= sizeof fs->program)
+                return broken(ESP_ERR_INVALID_SIZE, "a program of no name or one of more than 31 bytes", at - 4);
+            if ((err = fetch(fs, at, buf, n, &p)) != ESP_OK) return err;
+            fs->program_number = be32(p);
+            memcpy(fs->program, p + 4, n - 4);
+            fs->program[n - 4] = 0;
         } /* a tag of a later DGX is passed over */
         at += padded;
     }
@@ -405,6 +413,13 @@ void dgx_romfs_close(dgx_romfs_t *fs)
 const char *dgx_romfs_volume(const dgx_romfs_t *fs) { return fs ? fs->volume : ""; }
 
 const char *dgx_romfs_version(const dgx_romfs_t *fs) { return fs && fs->version[0] ? fs->version : NULL; }
+
+const char *dgx_romfs_program(const dgx_romfs_t *fs, uint32_t *number)
+{
+    const bool named = fs && fs->program[0];
+    if (number) *number = named ? fs->program_number : 0;
+    return named ? fs->program : NULL;
+}
 
 uint32_t dgx_romfs_size(const dgx_romfs_t *fs) { return opened(fs) ? fs->end : 0; }
 

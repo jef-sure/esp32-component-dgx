@@ -6,7 +6,7 @@
  *      Author: Anton Petrusevich
  *
  * tools/dgx_romfs.py packs a directory into a romfs image with a block of service fields after it: the version of the
- * pack, the alignment of the data of its files and the CRC32 of all of it. A program opens the image where it lies and
+ * pack, the program it is made for, the alignment of the data of its files and the CRC32 of all of it. A program opens the image where it lies and
  * takes its files by path:
  *
  *     dgx_romfs_t      res;
@@ -65,6 +65,8 @@ typedef struct dgx_romfs {
     uint32_t           size, root, align; /* image size, first header of the root, alignment (16 without a block) */
     uint32_t           block;             /* offset of the block, 0 for none */
     char               volume[32], version[64]; /* version "" without one */
+    char               program[32];       /* what the pack is made for, "" for nothing named */
+    uint32_t           program_number;
     uint32_t           end;               /* bytes of the image and its block */
     void (*release)(struct dgx_romfs *fs); /* what close() calls, set by what took something at open; NULL for nothing */
     uintptr_t own;                         /* what it releases: a FILE *, a mapping or a copy of a partition */
@@ -157,6 +159,21 @@ const char *dgx_romfs_volume(const dgx_romfs_t *fs);
 
 /** @brief The version of the pack from its block, or NULL if it has none. */
 const char *dgx_romfs_version(const dgx_romfs_t *fs);
+
+/**
+ * @brief The program the pack is made for, from its block: the name and the number the pack was made with.
+ *
+ * The name tells one kind of device from another, and the number what a pack needs of the program: a program takes a
+ * pack of its own name whose number is not above its own. DGX compares neither, the program does:
+ *
+ *     uint32_t    number;
+ *     const char *name = dgx_romfs_program(&res, &number);
+ *     if (name && !strcmp(name, "panel43") && number <= 2) run(&res);
+ *
+ * @param number Out: the number, 0 if the pack names no program; may be NULL.
+ * @return The name, of 1 to 31 bytes, or NULL if the pack names none.
+ */
+const char *dgx_romfs_program(const dgx_romfs_t *fs, uint32_t *number);
 
 /** @brief The bytes of the pack, its image and its block, which dgx_romfs_verify() reads; 0 for a pack not open. */
 uint32_t dgx_romfs_size(const dgx_romfs_t *fs);

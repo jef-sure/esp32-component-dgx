@@ -12,6 +12,9 @@ Options of pack:
 
     --volume NAME      the name of the volume, up to 31 bytes; "romfs" if not given
     --version V        the version of the pack, up to 63 bytes of UTF-8, written to the block; none if not given
+    --program "NAME NUMBER"
+                       the program the pack is made for, written to the block: a name of letters, digits and _ . + -,
+                       up to 31, and a number from 0 to 4294967295; none if not given
     --align N          the data of every file lies at a multiple of N from the start of the image: a power of two,
                        16 to 4096; 16 if not given
     --max BYTES        the size of the partition: the image and its block must fit in it
@@ -23,6 +26,7 @@ Options of pack:
                        or fonts, and a list is dgx_images-files.txt, dgx_tcl-files.txt or dgx_fonts-files.txt. A path
                        that DIR has too is refused; more than once
     --no-block         for tests of readers: no block after the image, as genromfs makes it, and so no version
+                       and no program
 
 The image is romfs as Linux mounts it (romfs.txt of genromfs, Documentation/filesystems/romfs.rst of the kernel), all
 numbers big-endian. Every directory has "." and ".." first, then its entries by the bytes of their UTF-8 names. A file
@@ -37,19 +41,21 @@ Right after the image comes the block, the fields Linux does not look at:
     fields            tag 2 bytes, length of the value 2 bytes, the value padded with zeros to 4 bytes
     CRC32             4, of the image and the block before it, as zlib.crc32 makes it
 
-Tag 1 is the version, UTF-8; tag 2 the alignment, 4 bytes. A reader skips a tag it does not know. An image without the
-block, as genromfs makes it, is read, with no version and no CRC32 to check. The size field of genromfs ends with the
+Tag 1 is the version, UTF-8; tag 2 the alignment, 4 bytes; tag 3 the program the pack is made for, its number in 4 bytes
+and its name after it. A reader skips a tag it does not know. An image without the block, as genromfs makes it, is read,
+with no version and no CRC32 to check. The size field of genromfs ends with the
 last file, and the zeros that pad the image to 1024 bytes follow it.
 
 As a module:
 
     from dgx_romfs import pack, read, RomfsError
     data = pack([("pictures/x.dgxi", b"..."), ("empty", None)], "res", "1.4", 64)   # None is a directory
-    image = read(data)           # image.volume, .version, .align, .files {path: (offset, data)}, .dirs [path]
+    image = read(data)           # image.volume, .version, .align, .program, .files {path: (offset, data)}, .dirs [path]
 
 An error is a RomfsError with the words the command line prints. Python 3.8 or later, its own library.
 """
 import os
+import re
 import stat
 import struct
 import sys
@@ -59,9 +65,11 @@ MAGIC = b"-rom1fs-"
 BLOCK_MAGIC = b"dgxromfs"
 TAG_VERSION = 1
 TAG_ALIGN = 2
+TAG_PROGRAM = 3
 HARD, DIR, FILE = 0, 1, 2
 MAX_VOLUME = 31
 MAX_VERSION = 63
+MAX_PROGRAM = 31
 MAX_PATH = 255
 MAX_NAME = 127  # the most of a name Linux lists
 ALIGN_MIN, ALIGN_MAX = 16, 4096
@@ -103,6 +111,27 @@ def _check_text(what, text, most):
     if b"\0" in raw:
         raise RomfsError("%s has a zero byte" % what)
     return raw
+
+
+def _check_program(what, program):
+    """the value of the field of a program, (name, number)"""
+    name, number = program
+    raw = _check_text(what + " name", name, MAX_PROGRAM)
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", name):
+        raise RomfsError("%s %r: a name of letters, digits and _ . + - only" % (what, name))
+    if not isinstance(number, int) or not 0 <= number <= 0xFFFFFFFF:
+        raise RomfsError("%s %s: number %s is not from 0 to 4294967295" % (what, name, number))
+    return struct.pack(">I", number) + raw
+
+
+def _program_of(text):
+    """(name, number) of the argument "NAME NUMBER" of --program"""
+    words = text.split(" ")
+    if len(words) != 2 or not all(words):
+        raise RomfsError("program %r: a name and a number, with one space between them" % text)
+    if not re.fullmatch(r"[0-9]+", words[1]):
+        raise RomfsError("program %s: %r is not a number from 0 to 4294967295" % tuple(words))
+    return words[0], int(words[1])
 
 
 def _split(path):
@@ -151,12 +180,13 @@ def _tree(entries):
     return root
 
 
-def pack(entries, volume, version, align, block=True):
+def pack(entries, volume, version, align, block=True, program=None):
     """the image of the entries, [(path, bytes or None for a directory)], and its block, if block is True; version
-    may be None"""
+    may be None, and program, a name and a number"""
     _check_align(align)
     vol = _check_text("volume name", volume, MAX_VOLUME)
     ver = None if version is None else _check_text("version", version, MAX_VERSION)
+    made_for = None if program is None else _check_program("program", program)
     root = _tree(entries)
     out = bytearray(MAGIC + bytes(8))
     out += vol + bytes(_up(len(vol) + 1, 16) - len(vol))
@@ -219,11 +249,15 @@ def pack(entries, volume, version, align, block=True):
     if not block:
         if ver is not None:
             raise RomfsError("an image without a block keeps no version")
+        if made_for is not None:
+            raise RomfsError("program %s: an image without a block keeps none" % program[0])
         return bytes(out)
     fields = b""
     if ver is not None:
         fields += struct.pack(">HH", TAG_VERSION, len(ver)) + ver + bytes(_up(len(ver), 4) - len(ver))
     fields += struct.pack(">HHI", TAG_ALIGN, 4, align)
+    if made_for is not None:
+        fields += struct.pack(">HH", TAG_PROGRAM, len(made_for)) + made_for + bytes(_up(len(made_for), 4) - len(made_for))
     block = BLOCK_MAGIC + struct.pack(">I", 8 + 4 + len(fields) + 4) + fields
     image = bytes(out) + block
     return image + struct.pack(">I", zlib.crc32(image))
@@ -234,6 +268,7 @@ class Image:
         self.volume = ""
         self.version = None  # None without the block, or without the field
         self.align = None  # the same
+        self.program = None  # (name, number); the same
         self.size = 0  # the image, without the block
         self.files = {}  # path: (offset of the data, data)
         self.dirs = []  # paths, in image order
@@ -288,6 +323,14 @@ def _read_block(image, size, img):
             except RomfsError:
                 raise RomfsError("alignment %d in the block is not a power of two from %d to %d"
                                  % (img.align, ALIGN_MIN, ALIGN_MAX))
+        elif tag == TAG_PROGRAM:
+            if n < 5:
+                raise RomfsError("program in the block is %d bytes, too few for a number and a name" % n)
+            try:
+                img.program = (value[4:].decode("ascii"), struct.unpack(">I", value[:4])[0])
+            except UnicodeDecodeError:
+                raise RomfsError("program in the block has a name of other letters than of ASCII")
+            _check_program("program in the block", img.program)
     return length
 
 
@@ -536,11 +579,11 @@ def _pack_command(args):
     if len(args) < 2:
         raise _Usage()
     src, dest = args[0], args[1]
-    opts = {"volume": DEFAULT_VOLUME, "version": None, "align": ALIGN_MIN, "max": None}
+    opts = {"volume": DEFAULT_VOLUME, "version": None, "program": None, "align": ALIGN_MIN, "max": None}
     adds, lists, block = [], [], True
     rest = iter(args[2:])
     for arg in rest:
-        if arg in ("--volume", "--version", "--align", "--max", "--add", "--list"):
+        if arg in ("--volume", "--version", "--program", "--align", "--max", "--add", "--list"):
             try:
                 value = next(rest)
             except StopIteration:
@@ -551,6 +594,8 @@ def _pack_command(args):
                 lists.append(value)
             elif arg in ("--align", "--max"):
                 opts[arg[2:]] = _number(arg[2:], value)
+            elif arg == "--program":
+                opts["program"] = _program_of(value)
             else:
                 opts[arg[2:]] = value
         elif arg == "--no-block":
@@ -564,7 +609,7 @@ def _pack_command(args):
         if not eq or not file:
             raise RomfsError("--add %s: PATH=FILE" % add)
         entries.append((path, _read_file(file)))
-    data = pack(entries, opts["volume"], opts["version"], opts["align"], block)
+    data = pack(entries, opts["volume"], opts["version"], opts["align"], block, opts["program"])
     if opts["max"] is not None and len(data) > opts["max"]:
         raise RomfsError("%s: the image and its block are %d bytes, the partition %d: %s missing"
                          % (dest, len(data), opts["max"], _plural(len(data) - opts["max"])))
@@ -612,8 +657,8 @@ def main(argv):
         else:
             raise _Usage()
     except _Usage:
-        sys.stderr.write("usage: dgx_romfs.py pack DIR|- IMAGE [--volume NAME] [--version V] [--align N] [--max BYTES]"
-                         " [--add PATH=FILE]..."
+        sys.stderr.write("usage: dgx_romfs.py pack DIR|- IMAGE [--volume NAME] [--version V] [--program \"NAME NUMBER\"]"
+                         " [--align N] [--max BYTES] [--add PATH=FILE]..."
                          " [--list KIND:PARTITION:LISTFILE]... [--no-block]\n"
                          "       dgx_romfs.py list IMAGE | extract IMAGE DIR | check IMAGE\n")
         return 2

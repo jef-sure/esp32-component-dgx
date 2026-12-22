@@ -38,7 +38,7 @@ $(BUILD)/tree.stamp: Makefile | $(BUILD)
 	touch $@
 
 $(BUILD)/pack.romfs: $(BUILD)/tree.stamp $(PACKER)
-	python3 $(PACKER) pack $(BUILD)/tree $@ --volume res --version 1.4 --align 64
+	python3 $(PACKER) pack $(BUILD)/tree $@ --volume res --version 1.4 --align 64 --program "panel43 2"
 
 $(BUILD)/noblock.romfs: $(BUILD)/tree.stamp $(PACKER)
 	python3 $(PACKER) pack $(BUILD)/tree $@ --volume res --align 64 --no-block
