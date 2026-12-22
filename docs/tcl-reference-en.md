@@ -4331,8 +4331,9 @@ puts [info exists $n]
   code runs: a name built then does not find it,
   `set n tick; info exists $n` is 0.
 - A name is declared once in a file,
-  `const: "tick" is declared twice in the file`, and not as a constant of
-  the description files. A class whose methods see the constant declares
+  `const: "tick" is declared twice in the file`, and not as a line `const`
+  of the description files. The name of a member of an enum there may be
+  declared, see [enum](#enum). A class whose methods see the constant declares
   no variable of its name, `variable: "STEP" is a constant`. Another file
   of the module may have a constant of the same name and another value:
   the file of the prince and that of the guard may each say
@@ -4468,6 +4469,17 @@ the description files before it:
   `"HERO" is a member of image (4) and a member of mask (9): write the number, or the name as a word of its kind`.
   The macros of the header differ by the name of the enum,
   `TCL_LEVEL1_IMAGE_HERO` and `TCL_LEVEL1_MASK_HERO`.
+- A file may give the name of a member of the module's descriptions to a
+  constant of its own, to a variable of a class, `variable`, or to a
+  parameter of a procedure or a method. `$name` is then what the file
+  declares, and a word of the enum is still the member: with a member
+  `HERO` and `const HERO 33`, `$HERO` is 33 and `frame HERO 80` takes the
+  picture. The constant holds in its file and in the methods of classes
+  below a class of that file, the variable in the methods of its class,
+  the parameter in its procedure. Where a variable or a parameter has the
+  name, `$::HERO` reads the member. A variable that nothing declares cannot
+  have the name of a member: `set HERO 5` is the error
+  `can't set "HERO": variable is a constant`.
 - `dgx_tclc -p` writes the members each file gives, a line each, see
   [C API: Tools on the computer](tcl-c-api-en.md#tools-on-the-computer).
 - A member's name written in a callback becomes its number at build

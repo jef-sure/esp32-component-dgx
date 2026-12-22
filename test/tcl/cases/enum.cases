@@ -89,6 +89,62 @@ puts "a $SHARP b"
 ### enum-same-names-set [dgx]: a name of two values is still no variable to set
 set SHARP 1
 !!c can't set "SHARP": variable is a constant
+### enum-own-const [dgx]: a constant of the file takes the place of a member of its name, whose name stays a word of its enum
+proc p {} { return $HIGH }
+const HIGH 33
+list $HIGH $::HIGH [p] [expr {$HIGH + 1}] "<$HIGH>" [lamp HIGH]
+>>> 33 33 33 34 <33> 100
+### enum-own-const-two-values [dgx]: of a name of two values too
+const SHARP 3
+list $SHARP [pitch SHARP] [voice SHARP]
+>>> 3 2 7
+### enum-own-const-file [dgx]: in its own file only: another module sees the member
+const HIGH 33
+proc p {} { return $HIGH }
+===
+list [p] $HIGH
+>>> 33 1
+### enum-own-const-described [dgx]: not the place of a line const, even with a member of its name
+const MID 1
+!!c const: "MID" is a constant of the descriptions
+### enum-own-const-set [dgx]: it is a constant as any other
+const HIGH 33
+set HIGH 1
+!!c can't set "HIGH": variable is a constant
+### enum-own-param [dgx]: a parameter is a variable of its procedure, ::name still the member
+proc p {HIGH {SHARP 9}} {
+    incr HIGH
+    set l [list $HIGH $SHARP [expr {$HIGH * 2}] "<$HIGH>" $::HIGH [lamp HIGH] [info exists HIGH]]
+    foreach HIGH {a b} { lappend l $HIGH }
+    if {$HIGH eq "b"} { lappend l [eval {set HIGH}] }
+    return $l
+}
+list [p 6] $HIGH
+>>> {7 9 14 <7> 1 100 1 a b b} 1
+### enum-own-param-scan [dgx]: a command that finds a variable by its name takes the parameter
+proc p {HIGH} { scan "5" %d HIGH; return $HIGH }
+p 1
+>>> 5
+### enum-own-param-described [dgx]: the name of a line const is no name of a parameter
+proc p {MID} {}
+!!c formal parameter "MID" is a constant
+### enum-own-param-inner [dgx]: a procedure without the parameter sees the member
+proc p {HIGH} { proc q {} { return $HIGH }; list $HIGH [q] }
+p 6
+>>> 6 1
+### enum-own-variable [dgx]: a variable of a class
+oo::class create k {
+    variable HIGH SHARP
+    constructor {n} { set HIGH $n; set SHARP 0 }
+    method next_one {} { incr HIGH; incr SHARP 2; list $HIGH $SHARP [expr {$HIGH + 1}] $::HIGH [lamp HIGH] }
+}
+oo::class create j { superclass k; method member {} { return $HIGH } }
+set o [j new 5]
+list [$o next_one] [$o member] $HIGH
+>>> {6 2 7 1 100} 1 1
+### enum-own-undeclared [dgx]: a variable no line declares has not the name of a member
+proc p {} { set HIGH 5 }
+!!c can't set "HIGH": variable is a constant
 ### enum-file [dgx]: the members of an enum each file gives, numbered on from 0, or from a number given
 enum mood calm happy {angry 7} furious
 list [lamp LOW -mood calm] [lamp LOW -mood happy] [lamp HIGH -mood angry] [lamp HIGH -mood furious]

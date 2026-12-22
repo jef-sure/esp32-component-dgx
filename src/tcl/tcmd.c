@@ -1053,7 +1053,7 @@ static bool line_field(reader_t *r, const dgxt_word_t *words, const char *const 
         for (uint32_t j = 0; j < set->nfields; j++)
             if (!strcmp(set->fields[j], texts[i])) return fail(r, "the field \"", texts[i], "\" of the owner is described twice", NULL);
         for (uint32_t j = 0; j < set->nconsts; j++)
-            if (!set->consts[j].named && !strcmp(set->consts[j].name, texts[i]))
+            if (!set->consts[j].member && !strcmp(set->consts[j].name, texts[i]))
                 return fail(r, "the field \"", texts[i], "\" of the owner has the name of a constant described before", NULL);
         if (set->nfields >= 255) return fail(r, "too many fields of the owner (more than 255)", NULL);
         if (!room(set->m, (void **)&set->fields, set->nfields, &set->fields_cap, sizeof *set->fields)) return nomem(r);
@@ -1270,7 +1270,7 @@ static bool add_const(reader_t *r, const char *name, const char *text, bool name
     /* a line const once; a member may have the name of one, the enum checks its own members */
     for (uint32_t i = 0; !member && i < set->nconsts; i++)
         if (!set->consts[i].member && !strcmp(set->consts[i].name, name)) return fail(r, "the constant \"", name, "\" is described twice", NULL);
-    for (uint32_t i = 0; !named && i < set->nfields; i++)
+    for (uint32_t i = 0; !member && i < set->nfields; i++)
         if (!strcmp(set->fields[i], name)) return fail(r, "the constant \"", name, "\" has the name of a field of the owner", NULL);
     if (!room(set->m, (void **)&set->consts, set->nconsts, &set->consts_cap, sizeof *set->consts)) return nomem(r);
     dgxt_tcmd_const_t *k = &set->consts[set->nconsts++];

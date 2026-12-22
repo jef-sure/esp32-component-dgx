@@ -419,6 +419,8 @@ typedef struct
     dgxt_num_t num;
     /* of the descriptions, a name of two values, a constant and members of enums or members of two: no value for $name */
     bool ambiguous;
+    /* of the descriptions, a member of an enum and no line const: a name the scripts declare takes its place */
+    bool member;
 } cconst_t;
 
 /* an enum a file gives by its line enum at the top level: of the descriptions' enum e, its members fmembers[first] on */
@@ -794,22 +796,53 @@ static uint32_t find_str(const dgxt_comp_t *c, const char *text, size_t len)
 
 static bool sees_file(const dgxt_comp_t *c, uint32_t k, uint32_t file);
 
+static builder_t *frame_builder(const dgxt_comp_t *c);
+
+/*
+ * Whether the code being compiled declares name s, a text of the pool: a
+ * variable of the class of the method, or a local of the procedure. A
+ * local that has the name of a member of an enum is a parameter, or stands
+ * for a variable of an object: any other would be a write of a constant,
+ * an error.
+ */
+static bool declared_here(const dgxt_comp_t *c, uint32_t s)
+{
+    if (c->mdef != NONE) {
+        const cclass_t *k = &AT(c->classes, cclass_t, AT(c->cdefs, cdef_t, c->mdef).cls);
+        for (uint32_t i = 0; i < k->nvars; i++)
+            if (AT(c->cvars, cvar_t, k->vars + i).name == s) return true;
+    }
+    const builder_t *b = c->b ? frame_builder(c) : NULL;
+    for (uint32_t i = 0; b && b->kind == DGXT_BLOCK_PROC && i < b->locals.len; i++)
+        if (AT(b->locals, uint32_t, i) == s) return true;
+    return false;
+}
+
 /*
  * The constant of a name, ::name too, that the file being compiled sees:
  * its own or one of the descriptions, and in a method of a class one of
- * the files that make the classes above it; NULL for none.
+ * the files that make the classes above it; NULL for none. A constant of
+ * a file is found before a member of an enum of the descriptions, which
+ * was added before it, and so is a variable the code declares, unless the
+ * name is global, or begins with ::.
  */
-static const cconst_t *const_named(const dgxt_comp_t *c, const char *name, size_t len)
+static const cconst_t *const_seen(const dgxt_comp_t *c, const char *name, size_t len, bool global)
 {
     if (!c->cconsts.len) return NULL;
     while (len >= 2 && name[0] == ':' && name[1] == ':')
-        name += 2, len -= 2;
+        name += 2, len -= 2, global = true;
     uint32_t s = find_str(c, name, len);
     for (uint32_t i = s == NONE ? NONE : AT(c->strs, str_t, s).cnst; i != NONE; i = AT(c->cconsts, cconst_t, i).next) {
         const cconst_t *k = &AT(c->cconsts, cconst_t, i);
+        if (k->member) return !global && declared_here(c, s) ? NULL : k;
         if (k->file == NONE || k->file == c->file || (c->sight != NONE && sees_file(c, c->sight, k->file))) return k;
     }
     return NULL;
+}
+
+static const cconst_t *const_named(const dgxt_comp_t *c, const char *name, size_t len)
+{
+    return const_seen(c, name, len, false);
 }
 
 static bool new_const(dgxt_comp_t *c, uint8_t kind, uint32_t ref, uint32_t *k)
@@ -1863,11 +1896,12 @@ static uint8_t member_form(const dgxt_comp_t *c, const char *name, size_t len, u
 /*
  * The form of a name no variable of the code being compiled may have: a
  * constant it sees, DGXT_CFORM_CONST, ::name too, or in a method a
- * variable of its class; with its number; 0 for none.
+ * variable of its class; with its number; 0 for none. global: the name was
+ * written with ::, taken off.
  */
-static uint8_t var_form(const dgxt_comp_t *c, const char *name, size_t len, uint32_t *number)
+static uint8_t var_form(const dgxt_comp_t *c, const char *name, size_t len, bool global, uint32_t *number)
 {
-    const cconst_t *k = const_named(c, name, len);
+    const cconst_t *k = const_seen(c, name, len, global);
     if (k) {
         *number = (uint32_t)(k - (const cconst_t *)c->cconsts.data);
         return DGXT_CFORM_CONST;
@@ -1897,7 +1931,7 @@ static bool member_refuse(dgxt_comp_t *c, uint32_t pos, const char *before, cons
 bool dgxt_comp_not_member(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos, const char *why)
 {
     uint32_t number;
-    uint8_t  form = var_form(c, name, len, &number);
+    uint8_t  form = var_form(c, name, len, false, &number);
     return !form || member_refuse(c, pos, "", name, len, form, why);
 }
 
@@ -2075,7 +2109,7 @@ static bool add_const(dgxt_comp_t *c, uint32_t name, uint32_t text, uint32_t fil
     /* the number the executor reads of its text, 0x10 too, for the values folded after it */
     dgxt_num_kind_t k = dgxt_num_parse(t->bytes, t->len, &num);
     if (k != DGXT_NUM_INT && k != DGXT_NUM_FLOAT) num.kind = DGXT_NUM_NONE;
-    if (!PUSH(c, c->cconsts, cconst_t, ((cconst_t){name, text, AT(c->strs, str_t, name).cnst, file, pos, num, false}))) return false;
+    if (!PUSH(c, c->cconsts, cconst_t, ((cconst_t){name, text, AT(c->strs, str_t, name).cnst, file, pos, num, false, false}))) return false;
     AT(c->strs, str_t, name).cnst = c->cconsts.len - 1;
     return true;
 }
@@ -2156,7 +2190,7 @@ static bool const_declare(dgxt_comp_t *c, const dgxt_cmd_t *cmd, uint32_t f)
     name = AT(c->strs, str_t, s).bytes;
     if (!len || has_namespace(name, len) || field_at(name, len)) return const_refuse(c, "const: \"", name, "\" is no simple name of a variable", NULL);
     const cconst_t *k = const_named(c, name, len);
-    if (k)
+    if (k && !k->member)
         return const_refuse(c, "const: \"", name, k->file == NONE ? "\" is a constant of the descriptions" : "\" is declared twice in the file",
                             NULL);
     return const_value(c, cmd->word + 2, name, &text) && add_const(c, s, text, f, word_at(c, cmd->word)->start);
@@ -2405,9 +2439,11 @@ static bool desc_consts(dgxt_comp_t *c)
         if (had != NONE) {
             cconst_t *k = &AT(c->cconsts, cconst_t, had);
             if (k->text != text && !dgxt_tcmd_same_value(&k->num, &t->consts[i].num)) k->ambiguous = true;
+            k->member = k->member && t->consts[i].member;
             continue;
         }
         if (!add_const(c, name, text, NONE, 0)) return false;
+        AT(c->cconsts, cconst_t, c->cconsts.len - 1).member = t->consts[i].member;
     }
     return true;
 }
@@ -2520,7 +2556,7 @@ static bool var_base(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos,
     if (has_namespace(name, len)) return dgxt_comp_fail(c, pos, "namespaces are not supported", NULL);
     /* a constant, ::name too; in a method, a variable of its class */
     uint32_t number;
-    uint8_t  form = var_form(c, name, len, &number);
+    uint8_t  form = var_form(c, name, len, global, &number);
     if (global && form != DGXT_CFORM_CONST) form = 0;
     if (form) return member_var(c, name, len, pos, field, form, number, v);
     if (global || dgxt_comp_global_level(c)) {
@@ -2853,7 +2889,8 @@ static bool plain_local(const dgxt_comp_t *c, uint32_t node, const dgxt_part_t *
     const dgxt_part_t *p    = part_at(c, w->part);
     const char        *name = c->p.src + p->start;
     uint32_t           number;
-    if (p->kind != DGXT_PART_VAR || !p->len || has_namespace(name, p->len) || field_at(name, p->len) || var_form(c, name, p->len, &number))
+    if (p->kind != DGXT_PART_VAR || !p->len || has_namespace(name, p->len) || field_at(name, p->len) ||
+        var_form(c, name, p->len, false, &number))
         return false;
     *part = p;
     return true;
@@ -4543,7 +4580,9 @@ static bool check_param(dgxt_comp_t *c, const char *name, size_t len, uint32_t p
         }
     }
     uint32_t number;
-    uint8_t  form = var_form(c, name, len, &number);
+    uint8_t  form = var_form(c, name, len, false, &number);
+    /* a parameter takes the place of a member of an enum of the descriptions */
+    if (form == DGXT_CFORM_CONST && AT(c->cconsts, cconst_t, number).member) return true;
     return !form || member_refuse(c, pos, "formal parameter ", name, len, form, "");
 }
 
@@ -6028,12 +6067,12 @@ static bool class_clash(dgxt_comp_t *c, uint32_t k, uint32_t f)
     return true;
 }
 
-/* the constant of a name a method of class k written in file f sees: of f, of a file of a base, or of the descriptions; NULL for none */
+/* the constant of a name a method of class k written in file f sees: of f, of a file of a base, or a line const of the descriptions; NULL for none */
 static const cconst_t *class_const(const dgxt_comp_t *c, uint32_t k, uint32_t f, uint32_t name)
 {
     for (uint32_t i = AT(c->strs, str_t, name).cnst; i != NONE; i = AT(c->cconsts, cconst_t, i).next) {
         const cconst_t *q = &AT(c->cconsts, cconst_t, i);
-        if (q->file == NONE || q->file == f || sees_file(c, k, q->file)) return q;
+        if (q->file == NONE ? !q->member : q->file == f || sees_file(c, k, q->file)) return q;
     }
     return NULL;
 }

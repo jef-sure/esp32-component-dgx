@@ -224,6 +224,9 @@ static void test_descriptions(void)
     CHECK(reads_as("enum e {OFF 0} {OFF 1}\n", "1: member \"OFF\" of enum \"e\" is described twice"));
     CHECK(reads_as("field vy\nconst vy 1\n", "2: the constant \"vy\" has the name of a field of the owner"));
     CHECK(reads_as("const vy 1\nfield vy\n", "2: the field \"vy\" of the owner has the name of a constant described before"));
+    /* a member of an enum may have the name of a field: a method reads the field, which its class declares */
+    CHECK(reads_as("field vy\nenum e\nenum e {vy 1}\n", ""));
+    CHECK(reads_as("enum e\nenum e {vy 1}\nfield vy\n", ""));
     CHECK(reads_as("enum level\ntype level {x *}\n", "2: \"level\" names an enum of numbers described before"));
     CHECK(reads_as(
         "command a {n e}\nenum e\n",

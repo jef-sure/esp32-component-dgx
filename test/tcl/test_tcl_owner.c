@@ -1278,6 +1278,56 @@ static void test_spoiled(void)
     dgxt_tcmd_free(&desc);
 }
 
+/*
+ * Members of enums of the descriptions with the names of what the files
+ * declare: a constant, a variable of a class and a field of the owner,
+ * each read by the methods, and the members by the words of the enum.
+ */
+static void test_member_names(void)
+{
+    static const char    desc_text[] = "owner actor_t params 4\nfield x vy now\nenum timer\nenum exit\ncommand arm {t timer}\ncommand leave {e exit}\n"
+                                       "enum timer {feather 6} {x 7}\nenum exit {next 8}\n",
+                      text[]         = "const feather 40\n"
+                                       "oo::class create potion {\n"
+                                       "    variable next x\n"
+                                       "    constructor {} {set next 2}\n"
+                                       "    method sum {} {incr next; expr {$next * 1000 + $x * 10 + $feather}}\n"
+                                       "    method words {} {arm feather; arm x; leave next}\n"
+                                       "    method member {} {expr {$::next + 1}}\n"
+                                       "}\n"
+                                       "oo::class create plain {method member {} {expr {$next + $x}}}\n",
+                      same_text[]    = "const feather 40\n"
+                                       "oo::class create potion {\n"
+                                       "    variable other x\n"
+                                       "    constructor {} {set other 2}\n"
+                                       "    method sum {} {incr other; expr {$other * 1000 + $x * 10 + $feather}}\n"
+                                       "    method words {} {arm 6; arm 7; leave 8}\n"
+                                       "    method member {} {expr {8 + 1}}\n"
+                                       "}\n"
+                                       "oo::class create plain {method member {} {expr {8 + 7}}}\n";
+    dgxt_tcmd_t          desc;
+    dgxt_compile_error_t err;
+    dgxt_tcmd_init(&desc, &cmem);
+    CHECK(dgxt_tcmd_read(&desc, "names.tcmd", desc_text, sizeof desc_text - 1, &err));
+    const dgxt_source_t src = {"potion.tcl", text, sizeof text - 1}, same = {"potion.tcl", same_text, sizeof same_text - 1};
+    size_t              size, size2;
+    uint8_t            *m = compile_files(&src, 1, &desc, &size, &err);
+    if (!m) fprintf(stderr, "    %u: %s\n", (unsigned)err.line, err.text);
+    uint8_t *m2 = compile_files(&same, 1, &desc, &size2, &err);
+    CHECK(m && m2);
+    /* the code of the same scripts with no name in common, and numbers for the members */
+    dgxt_unit_t       u, u2;
+    dgxt_unit_error_t uerr;
+    if (m && m2) {
+        CHECK(dgxt_unit_open(&cmem, &u, m, size, &uerr) && dgxt_unit_open(&cmem, &u2, m2, size2, &uerr) && u.head->nblocks == u2.head->nblocks);
+        for (uint32_t b = 0; b < u.head->nblocks; b++)
+            CHECK(u.blocks[b].size == u2.blocks[b].size && !memcmp(dgxt_unit_code(&u, b), dgxt_unit_code(&u2, b), u.blocks[b].size));
+    }
+    if (m) dgxt_free(&cmem, m, size);
+    if (m2) dgxt_free(&cmem, m2, size2);
+    dgxt_tcmd_free(&desc);
+}
+
 /* ---- Memory ------------------------------------------------------------- */
 
 /* memory that fails at allocation number fail_at, counting from 1 */
@@ -1372,6 +1422,7 @@ int main(void)
         test_object_bottom();
         test_spoiled_param();
         test_spoiled();
+        test_member_names();
         test_oom();
         dgxt_free(&cmem, module, module_size);
     }
