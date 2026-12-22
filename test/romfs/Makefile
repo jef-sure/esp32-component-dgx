@@ -1,7 +1,47 @@
-# The romfs packer, tools/dgx_romfs.py: make -C test/romfs
-all:
+# The romfs packer, tools/dgx_romfs.py, and the reader of include/dgx_romfs.h against its images: make -C test/romfs
+ROOT := ../..
+include $(ROOT)/host/dgx_host.mk
+ifeq ($(origin CC),default)
+CC := gcc
+endif
+CFLAGS ?= -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+# -Wno-format: ESP32 logs print size_t with %u, which is 32-bit only there.
+CFLAGS += $(DGX_HOST_CFLAGS) -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format
+BUILD  := build
+PACKER := $(ROOT)/tools/dgx_romfs.py
+IMAGES := $(addprefix $(BUILD)/, pack.romfs noblock.romfs names.romfs)
+
+all: packer reader
+
+packer:
 	python3 test_romfs.py
 
-clean:
+reader: $(BUILD)/test_romfs_read $(IMAGES)
+	./$<
 
-.PHONY: all clean
+$(BUILD)/test_romfs_read: test_romfs_read.c $(DGX_HOST_SRCS_ROMFS) $(wildcard $(ROOT)/include/*.h) $(ROOT)/test/host/check.h | $(BUILD)
+	$(CC) $(CFLAGS) $(DGX_HOST_CPPFLAGS) -I$(ROOT)/test/host -o $@ test_romfs_read.c $(DGX_HOST_SRCS_ROMFS)
+
+# byte i of a file of n bytes is (i * 7 + n) & 255, so that the test knows the contents
+$(BUILD)/tree.stamp: Makefile | $(BUILD)
+	rm -rf $(BUILD)/tree
+	mkdir -p $(BUILD)/tree/d/e
+	cd $(BUILD)/tree && python3 -c 'for p, n in (("a.txt", 3), ("empty", 0), ("d/b.bin", 600), ("пример.txt", 12)): open(p, "wb").write(bytes((i * 7 + n) & 255 for i in range(n)))'
+	touch $@
+
+$(BUILD)/pack.romfs: $(BUILD)/tree.stamp $(PACKER)
+	python3 $(PACKER) pack $(BUILD)/tree $@ --volume res --version 1.4 --align 64
+
+$(BUILD)/noblock.romfs: $(BUILD)/tree.stamp $(PACKER)
+	python3 $(PACKER) pack $(BUILD)/tree $@ --volume res --align 64 --no-block
+
+$(BUILD)/names.romfs: $(BUILD)/tree.stamp $(PACKER)
+	python3 $(PACKER) pack - $@ --volume abcdefghijklmnopqrstuvwxyz01234 --add n/$$(printf 'q%.0s' $$(seq 127))=$(BUILD)/tree/d/b.bin
+
+$(BUILD):
+	mkdir -p $@
+
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: all packer reader clean

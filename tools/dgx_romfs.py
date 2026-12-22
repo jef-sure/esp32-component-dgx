@@ -15,6 +15,7 @@ Options of pack:
                        16 to 4096; 16 if not given
     --max BYTES        the size of the partition: the image and its block must fit in it
     --add PATH=FILE    FILE put in the pack as PATH, whatever DIR has; more than once
+    --no-block         for tests of readers: no block after the image, as genromfs makes it, and so no version
 
 The image is romfs as Linux mounts it (romfs.txt of genromfs, Documentation/filesystems/romfs.rst of the kernel), all
 numbers big-endian. Every directory has "." and ".." first, then its entries by the bytes of their UTF-8 names. A file
@@ -141,8 +142,9 @@ def _tree(entries):
     return root
 
 
-def pack(entries, volume, version, align):
-    """the image of the entries, [(path, bytes or None for a directory)], and its block; version may be None"""
+def pack(entries, volume, version, align, block=True):
+    """the image of the entries, [(path, bytes or None for a directory)], and its block, if block is True; version
+    may be None"""
     _check_align(align)
     vol = _check_text("volume name", volume, MAX_VOLUME)
     ver = None if version is None else _check_text("version", version, MAX_VERSION)
@@ -205,6 +207,10 @@ def pack(entries, volume, version, align):
     struct.pack_into(">I", out, 8, len(out))
     out[12:16] = bytes(4)
     struct.pack_into(">I", out, 12, -_sum(bytes(out[:min(512, len(out))])) & 0xFFFFFFFF)
+    if not block:
+        if ver is not None:
+            raise RomfsError("an image without a block keeps no version")
+        return bytes(out)
     fields = b""
     if ver is not None:
         fields += struct.pack(">HH", TAG_VERSION, len(ver)) + ver + bytes(_up(len(ver), 4) - len(ver))
@@ -461,7 +467,7 @@ def _pack_command(args):
         raise _Usage()
     src, dest = args[0], args[1]
     opts = {"volume": DEFAULT_VOLUME, "version": None, "align": ALIGN_MIN, "max": None}
-    adds = []
+    adds, block = [], True
     rest = iter(args[2:])
     for arg in rest:
         if arg in ("--volume", "--version", "--align", "--max", "--add"):
@@ -475,6 +481,8 @@ def _pack_command(args):
                 opts[arg[2:]] = _number(arg[2:], value)
             else:
                 opts[arg[2:]] = value
+        elif arg == "--no-block":
+            block = False
         else:
             raise _Usage()
     entries = [] if src == "-" else _from_disk(src)
@@ -483,7 +491,7 @@ def _pack_command(args):
         if not eq or not file:
             raise RomfsError("--add %s: PATH=FILE" % add)
         entries.append((path, _read_file(file)))
-    data = pack(entries, opts["volume"], opts["version"], opts["align"])
+    data = pack(entries, opts["volume"], opts["version"], opts["align"], block)
     if opts["max"] is not None and len(data) > opts["max"]:
         raise RomfsError("the image and its block are %d bytes, the partition %d: %s missing"
                          % (len(data), opts["max"], _plural(len(data) - opts["max"])))
@@ -522,7 +530,7 @@ def main(argv):
             raise _Usage()
     except _Usage:
         sys.stderr.write("usage: dgx_romfs.py pack DIR|- IMAGE [--volume NAME] [--version V] [--align N] [--max BYTES]"
-                         " [--add PATH=FILE]...\n"
+                         " [--add PATH=FILE]... [--no-block]\n"
                          "       dgx_romfs.py list IMAGE | extract IMAGE DIR | check IMAGE\n")
         return 2
     except RomfsError as e:

@@ -28,11 +28,13 @@ DGX_HOST_SRCS_TEXT    := $(addprefix $(DGX_ROOT)/src/text/, font.c font_morph.c 
 DGX_HOST_SRCS_MORPH   := $(addprefix $(DGX_ROOT)/src/morph/, matrix.c morph.c morph_sources.c morph_render.c)
 # the frame buffer of a DSI display: dirty areas, tiles, the flip of two buffers
 DGX_HOST_SRCS_FB      := $(addprefix $(DGX_ROOT)/src/bus/, fb_area.c fb_tiles.c fb_flip.c)
+# packs of files in romfs format, include/dgx_romfs.h
+DGX_HOST_SRCS_ROMFS   := $(DGX_ROOT)/src/romfs/romfs.c
 # the fonts DGX ships
 DGX_HOST_SRCS_FONTS   := $(wildcard $(DGX_ROOT)/src/fonts/*.c)
 
 DGX_HOST_SRCS := $(DGX_HOST_SRCS_SCREEN) $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) \
-                 $(DGX_HOST_SRCS_MORPH) $(DGX_HOST_SRCS_FB) $(DGX_HOST_SRCS_FONTS)
+                 $(DGX_HOST_SRCS_MORPH) $(DGX_HOST_SRCS_FB) $(DGX_HOST_SRCS_ROMFS) $(DGX_HOST_SRCS_FONTS)
 
 # JPEG pictures, include/dgx_jpeg.h: DGX's TJpgDec on one processor. Not in DGX_HOST_SRCS: add it where a program
 # draws JPEG pictures, with DGX_HOST_CFLAGS_JPEG: the arithmetic of a spoiled file wraps around, as on the chip.
