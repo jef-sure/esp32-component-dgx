@@ -274,9 +274,22 @@ class Checking(Base):
     def test_bytes_after_image(self):
         data = self.pack()
         self.assertEqual(self.check(data[:be(data, 8)])[0], 0)  # no block, as genromfs makes an image
-        self.assertEqual(self.check(data + b"\0")[0], 1)
         self.assertEqual(self.check(data[:be(data, 8)] + b"\xff" * 100)[0], 1)
         dgx_romfs.read(data[:be(data, 8)] + b"\xff" * 100)
+
+    def test_dump_of_a_partition(self):
+        data = self.pack("--version", "2")
+        with open(os.path.join(self.src, "big"), "wb") as f:
+            f.write(b"\x5a" * 20000)
+        older = self.pack("--version", "1")
+        self.assertGreater(len(older), len(data))
+        for dump in (data + b"\xff" * 5000, data + older[len(data):]):
+            code, err = self.check(dump)
+            self.assertEqual(code, 0, err)
+            for at in range(be(data, 8), len(data)):
+                bad = bytearray(dump)
+                bad[at] ^= 1
+                self.assertEqual(self.check(bad)[0], 1, at - be(data, 8))
 
     def headers(self, data):
         """{path: offset of the header} of every header, "." and ".." included"""

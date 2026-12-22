@@ -5,7 +5,7 @@
     dgx_romfs.py list IMAGE                    the offset of its data, size and path of every file; every directory as path/
     dgx_romfs.py extract IMAGE DIR             the files of IMAGE written under DIR
     dgx_romfs.py check IMAGE                   both sums of romfs, the block and its CRC32, the order, the hard links
-                                               and the alignment; after the image nothing, or a whole block
+                                               and the alignment; after the image nothing, or a whole block and any bytes
 
 Options of pack:
 
@@ -278,7 +278,7 @@ def _read_block(image, size, img):
 
 def read(image, strict=False):
     """an Image of the bytes. The sums of romfs and the CRC32 of the block, if there is one, are checked, and bytes
-    that are not a block are passed over; strict refuses them, and adds the order of the names, . and .. first and
+    that are not a block are passed over; strict refuses them right after the image, and adds the order of the names, . and .. first and
     naming the right directories, and the alignment the block tells"""
     image = bytes(image)
     if len(image) < 32 or image[:8] != MAGIC:
@@ -301,9 +301,9 @@ def read(image, strict=False):
     if root + 16 > size:
         raise RomfsError("no entries after the volume name")
     length = _read_block(image, size, img)
-    if strict and size + length != len(image):
-        raise RomfsError("%s after the %s that are not a block: the block is damaged or cut short"
-                         % (_plural(len(image) - size - length), "image and its block" if length else "image"))
+    if strict and not length and size != len(image):
+        raise RomfsError("%s after the image that are not a block: the block is damaged or cut short"
+                         % _plural(len(image) - size))
     seen = set()
 
     def head_at(off):
