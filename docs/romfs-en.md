@@ -560,33 +560,38 @@ these is missing:
 The commands in C of the program, its files of `CONSTANTS`, the modules that
 `LIBRARIES` names and the display given to `dgx_fonts_board()` and
 `dgx_fonts_scale()` go into the kit too, so a script is checked against what
-this program has. Make the kit anew when any of that changes, and hand it out
-with the program.
+this program has. So do the rules of `dgx_fonts_rules()`, without their
+`source dir` and `source list`, which name fonts of the author's computer: a
+font of the pack that comes from there is named in `fonts.needs` by `source`,
+and its file lies in the directory. Make the kit anew when any of that changes,
+and hand it out with the program.
 
 Before the zip is written, the kit makes a pack of its own sample. No zip is
-made if it cannot, or if that pack has other files than the pack of the
-program: a picture needed in `CMakeLists.txt` instead of `images.needs` is
-found this way. A file named by an absolute path stops it too, as another
-computer does not have it.
+made if it cannot, or if a picture, a font or another file of that pack is not
+the same in the pack of the program: a picture needed in `CMakeLists.txt`
+instead of `images.needs`, or with other words, is found this way. A file named
+by an absolute path stops it too, as another computer does not have it.
 
 **Other systems.** The compiler of scripts, `dgx_tclc`, and `font2c` lie in the
 kit ready to run on the system that made it. On Linux they are linked
 statically where the computer has the static libraries, and then run on other
 distributions and older ones. Elsewhere the kit builds them from the sources it
 has with it; that takes a C compiler, and FreeType for `font2c`. A font made of
-a font file, installed or named by `source`, needs fontconfig on every system.
+a font file, installed or named by `source`, needs fontconfig on every system,
+and a font of C, named by `file`, a C compiler.
 
 **Before the kit is handed out:**
 
-- The whole directory of `KIT` goes into it, except files whose names begin
-  with a dot. A file of a font in it is handed out as well, which its license
+- The whole directory of `KIT` goes into it, except files outside `files/`
+  whose names begin with a dot. A file of a font in it is handed out as well, which its license
   has to allow.
 - The descriptions of the commands in C of the program, its files of constants
   and the compiled modules of `LIBRARIES` are in the kit; the C sources of the
   program are not.
 - Besides DGX, under the MIT License, the ready programs may hold parts of the
   libraries they are linked with, the GNU C Library and FreeType among them.
-  The README of the kit names them.
+  Their licenses are in `licenses/` of the kit. A kit without `bin/` works too,
+  where there is a C compiler to build the programs with.
 
 The kit of [tcl_panel](../examples/tcl_panel) is a zip of 2.9 MB, 8.4 MB
 unpacked: half of it is the two ready programs, the rest the fonts and the

@@ -421,11 +421,13 @@ if [ -n "$freetype" ]; then
 fi
 
 # ---- NAME of a module, and KIT: idf.py res-kit makes the kit, and the pack of the kit is that of the build ----
-mkdir -p "$proj/pack/files" "$proj/other"
+mkdir -p "$proj/pack/files" "$proj/other" "$work/shared"
 echo 'puts [greet [double $gap]]' >"$proj/pack/main.tcl"
 echo 'proc double {x} {expr {$x * 2}}' >"$proj/pack/words.tcl"
-echo 'proc greet {x} {return "hello $x"}' >"$proj/lib.tcl"
+# a library outside the project, whose module names its script by the whole path
+echo 'proc greet {x} {return "hello $x"}' >"$work/shared/lib.tcl"
 echo 'const gap 7' >"$proj/sizes.tcmd"
+printf 'source system\nsource dir %s\ndeny "Nothing*"\n' "$work" >"$proj/kit.rules"
 echo 'hello from the pack' >"$proj/pack/files/hello.txt"
 cp "$proj/icon.png" "$proj/pack/icon.png"
 cp "$proj/pack/main.tcl" "$proj/other/main.tcl"
@@ -433,13 +435,13 @@ echo 'icon PNG icon.png BITS 4 MASK ROMFS res' >"$proj/pack/images.needs"
 printf 'need hand\ndgx font0ss\nletters 0123456789\nromfs res\n' >"$proj/pack/fonts.needs"
 kit_images='dgx_image_needs_file(../pack/images.needs)'
 kit_fonts='dgx_font_needs_file(../pack/fonts.needs)'
-kit_lib='dgx_tcl_need(../lib.tcl)'
+kit_lib='dgx_tcl_need(../../shared/lib.tcl)'
 kit_main='dgx_tcl_need(../pack/words.tcl ../pack/main.tcl NAME main LIBRARIES lib CONSTANTS ../sizes.tcmd KEEP ALL ROMFS res)'
 kit_pack='dgx_romfs_create_partition_image(res ../pack/files PROGRAM panel43 2 KIT ../pack)'
 if [ -n "$font" ]; then
     zip=$build/dgx_romfs/panel43-2-kit.zip
     rm -f "$zip"
-    declare_pack 'dgx_fonts_board(PIXELS 480 272 MM 95 54)' 'dgx_fonts_scale(FIT 240 136)' \
+    declare_pack 'dgx_fonts_board(PIXELS 480 272 MM 95 54)' 'dgx_fonts_scale(FIT 240 136)' 'dgx_fonts_rules(../kit.rules)' \
         "$kit_images" "$kit_fonts" "$kit_lib" "$kit_main" "$kit_pack"
     idf build || fail "expected a pack with KIT to build"
     [ "$(listed)" = "fonts/ fonts/hand.dgxf hello.txt pictures/ pictures/icon.dgxi tcl/ tcl/main.dgxt " ] ||
@@ -453,6 +455,11 @@ if [ -n "$font" ]; then
         (cd "$kit" && env -i PATH=/usr/bin:/bin "$(command -v python)" dgx_pack.py pack) >"$log" 2>&1 ||
             fail "expected the kit to make a pack"
         cmp "$kit/res.rom" "$image" >>"$log" 2>&1 || fail "expected the pack of the kit to be that of the build"
+        grep -qxF 'deny "Nothing*"' "$kit/fonts.rules" || fail "expected the rules of the program in the kit"
+        # nothing of the computer it was made on, but in the list of the fonts just written
+        rm -f "$kit/fonts-used.txt"
+        said=$(grep -rlaF "$work" "$kit"; grep -rlaF "$dgx" "$kit")
+        [ -z "$said" ] || fail "expected no path of this computer in the kit, not in: $said"
         python -c 'import json, sys
 k = json.load(open(sys.argv[1]))
 print(hex(k["offset"]), k["size"], k["chip"], k["encrypted"], k["scale"], *k["pixels"], *k["mm"])' "$kit/kit.json" >"$work/said" 2>>"$log"
@@ -472,6 +479,19 @@ print(hex(k["offset"]), k["size"], k["chip"], k["encrypted"], k["scale"], *k["pi
             fail "expected more.txt in the message, and no zip"
     fi
     rm "$proj/res/more.txt"
+    # a picture the program needs in another way than the folder says
+    declare_pack 'dgx_image_need(icon PNG ../pack/icon.png BITS 8 MASK ROMFS res)' "$kit_fonts" "$kit_lib" "$kit_main" "$kit_pack"
+    if idf res-kit; then
+        fail "expected no kit whose picture differs from that of the program"
+    else
+        logged "pictures/icon.dgxi is not the same in both" || fail "expected the picture that differs in the message"
+    fi
+    # a folder whose name file(GLOB) would take for a pattern
+    cp -r "$proj/pack" "$proj/pack[1]"
+    declare_pack "$kit_lib" 'dgx_tcl_need("../pack[1]/words.tcl" "../pack[1]/main.tcl" NAME main LIBRARIES lib CONSTANTS ../sizes.tcmd KEEP ALL ROMFS res)' \
+        'dgx_romfs_create_partition_image(res PROGRAM panel43 2 KIT "../pack[1]")'
+    idf reconfigure || fail "expected KIT of a folder with brackets in its name to pass the configure"
+    rm -r "$proj/pack[1]"
 fi
 
 # ---- mistakes in the arguments, which stop the configure ----

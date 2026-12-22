@@ -12,7 +12,7 @@
 python3 dgx_pack.py my_pack --version 1.1
 ```
 
-Пакет — файл `@PARTITION@.rom` в текущей папке; другое имя задаёт `-o ФАЙЛ`. Версию может показать программа, указывать её необязательно.
+В Windows команда начинается с `py` вместо `python3`. Пакет — файл `@PARTITION@.rom` в текущей папке; другое имя задаёт `-o ФАЙЛ`. Версию может показать программа, указывать её необязательно.
 
 Об ошибке в скрипте набор сообщает с файлом и строкой, и пакет тогда не записывается:
 
@@ -46,7 +46,7 @@ text main.tcl
 text files/texts/hello.txt
 ```
 
-В шрифт попадут символы из файлов, названных в `text`, и те, что перечислены после `letters`. `postscript` — имя шрифта, установленного на компьютере; `source my.ttf` вместо него берёт шрифт из файла. В обоих случаях нужен fontconfig, его программы `fc-list` и `fc-scan`: в обычном Linux они есть, в macOS их ставит `brew install fontconfig`. `dgx GLCD5x7` вместо `size`, `bits` и `postscript` — готовый шрифт самого DGX, для него ничего не нужно; эти шрифты лежат в `dgx/src/fonts/`. Все слова описаны в разделе [Шрифты](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md).
+В шрифт попадут символы из файлов, названных в `text`, и те, что перечислены после `letters`. `postscript` — имя шрифта, установленного на компьютере; `source my.ttf` вместо него берёт шрифт из файла. В обоих случаях нужен fontconfig, его программы `fc-list` и `fc-scan`: в обычном Linux они есть, в macOS их ставит `brew install fontconfig`. Автор программы мог запретить некоторые шрифты: тогда рядом с этим файлом лежат правила, `fonts.rules`. `dgx GLCD5x7` вместо `size`, `bits` и `postscript` — готовый шрифт самого DGX, для него ничего не нужно; эти шрифты лежат в `dgx/src/fonts/`. Все слова описаны в разделе [Шрифты](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md).
 
 Слова `ROMFS @PARTITION@` в `images.needs` и `romfs @PARTITION@` в `fonts.needs` нужны сборке программы, набор обходится без них.
 
@@ -68,10 +68,10 @@ esptool --chip @CHIP@ write-flash @ENCRYPT@@OFFSET@ @PARTITION@.rom
 
 ## Другой компьютер
 
-В `bin/` лежат компилятор скриптов `dgx_tclc` и `font2c`, который делает шрифты из файлов шрифтов. Они собраны для системы того, кто сделал набор. Если `dgx_tclc` не запускается, `dgx_pack.py` один раз соберёт его из исходников в `dgx/`. Для этого нужен компилятор C: `cc` в Linux и macOS, `gcc` из MinGW-w64 в Windows. `font2c` собирается так же, но при каждом запуске, и ему нужны ещё библиотека FreeType для разработчика и `pkg-config`. Без них работают шрифты DGX и готовые файлы `.dgxf`, положенные в `files/fonts/`.
+В `bin/` лежат компилятор скриптов `dgx_tclc` и `font2c`, который делает шрифты из файлов шрифтов. Они собраны для системы того, кто сделал набор. Если `dgx_tclc` не запускается, `dgx_pack.py` один раз соберёт его из исходников в `dgx/`. Для этого нужен компилятор C: `cc` в Linux и macOS, `gcc` из MinGW-w64 в Windows. `font2c` собирается так же, но при каждом запуске, и ему нужны ещё библиотека FreeType для разработчика и `pkg-config`. Компилятор C нужен и для шрифта на C, `file my_font.c` в `fonts.needs`. Без них работают шрифты DGX и готовые файлы `.dgxf`, положенные в `files/fonts/`.
 
 ## Лицензии
 
 DGX распространяется по лицензии MIT, `dgx/LICENSE`. У каждого его шрифта своя лицензия, они перечислены в `dgx/src/fonts/README.md`. Рядом с пакетом записывается `fonts-used.txt`: какие в нём шрифты и что сказано об их лицензиях в самих файлах. Можно ли раздавать шрифт в пакете, проверяет автор пакета.
 
-В программах из `bin/` могут быть части библиотек, с которыми они собраны: GNU C Library по лицензии GNU LGPL, а в `font2c` ещё FreeType, libpng, zlib, bzip2 и Brotli. Исходники программ лежат в `dgx/`, так что их можно собрать заново с другими версиями библиотек. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
+В программах из `bin/` могут быть части библиотек, с которыми они собраны: GNU C Library по лицензии GNU LGPL, а в `font2c` ещё FreeType, libpng, zlib, bzip2 и Brotli. Лицензии этих библиотек лежат в `licenses/`, а в `licenses/libraries.txt` сказано ещё, как собрать программы заново с другими версиями. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.

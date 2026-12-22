@@ -1094,6 +1094,8 @@ function(_dgx_tcl_finish)
             endif()
             list(APPEND names "${rel}")
         endforeach()
+        # what _dgx_romfs_kit() compiles a library of a kit with
+        set_property(GLOBAL PROPERTY DGX_TCL_NEED_${name}_ARGUMENTS ${cargs} ${margs} ${own})
         # a release build leaves the tables of lines out of the module, and writes them beside it for dgx_tclc -w
         set(lines "")
         set(lines_out "")
@@ -1429,8 +1431,10 @@ function(_dgx_romfs_kit_check partition kit)
     elseif(NOT all)
         message(FATAL_ERROR "${call}: no dgx_tcl_need() has KEEP ALL, and a script of a new pack may call a command the program does not have")
     endif()
-    # the scripts as tools/dgx_pack.py takes them
-    file(GLOB scripts CONFIGURE_DEPENDS LIST_DIRECTORIES false RELATIVE "${kit}" "${kit}/*.tcl")
+    # the scripts as tools/dgx_pack.py takes them; a bracket, a star or a question mark in the path stands for itself
+    string(REGEX REPLACE "([[*?])" "[\\1]" pattern "${kit}")
+    file(GLOB scripts CONFIGURE_DEPENDS LIST_DIRECTORIES false "${pattern}/*.tcl")
+    list(TRANSFORM scripts REPLACE "^.*/" "")
     list(FILTER scripts EXCLUDE REGEX "^\\.")
     if(NOT "main.tcl" IN_LIST scripts)
         message(FATAL_ERROR "${call}: no main.tcl in ${kit}")
@@ -1464,6 +1468,7 @@ function(_dgx_romfs_kit partition kit image size encrypted)
     get_property(constants GLOBAL PROPERTY DGX_TCL_NEED_main_CONSTANTS)
     get_property(libraries GLOBAL PROPERTY DGX_TCL_NEED_main_LIBRARIES)
     get_property(settings GLOBAL PROPERTY DGX_FONTS_SETTINGS)
+    get_property(rules GLOBAL PROPERTY DGX_FONTS_RULES)
     # as _dgx_tcl_finish() gives -L
     set(names 0)
     if(CONFIG_DGX_TCL_COMPILER)
@@ -1489,20 +1494,41 @@ function(_dgx_romfs_kit partition kit image size encrypted)
     foreach(file IN LISTS constants)
         string(APPEND text "constants ${file}\n")
     endforeach()
+    # a module keeps the paths of its scripts, whole ones for those outside the project: the libraries are compiled for
+    # the kit of copies, by names that tell nothing of this computer
+    set(made "${CMAKE_BINARY_DIR}/dgx_romfs/${partition}-kit")
+    file(MAKE_DIRECTORY "${made}")
+    set(commands "")
     foreach(library IN LISTS libraries)
-        string(APPEND text "library ${CMAKE_BINARY_DIR}/dgx_tcl/${library}.dgxt\n")
+        get_property(files GLOBAL PROPERTY DGX_TCL_NEED_${library}_FILES)
+        get_property(arguments GLOBAL PROPERTY DGX_TCL_NEED_${library}_ARGUMENTS)
+        set(copies "")
+        foreach(file IN LISTS files)
+            list(LENGTH copies n)
+            get_filename_component(name "${file}" NAME)
+            list(APPEND copies "${library}/${n}/${name}")
+            list(APPEND commands COMMAND ${CMAKE_COMMAND} -E make_directory "${library}/${n}"
+                                 COMMAND ${CMAKE_COMMAND} -E copy "${file}" "${library}/${n}/${name}")
+        endforeach()
+        list(APPEND commands COMMAND "${CMAKE_BINARY_DIR}/dgx_tcl/dgx_tclc${CMAKE_HOST_EXECUTABLE_SUFFIX}" ${arguments} -o "${library}.dgxt" ${copies})
+        string(APPEND text "library ${made}/${library}.dgxt\n")
     endforeach()
     foreach(line IN LISTS settings)
         if(line MATCHES "^(scale|board)[ \t]")
             string(APPEND text "${line}\n")
         endif()
     endforeach()
+    if(rules)
+        string(APPEND text "rules ${rules}\n")
+    endif()
     set(description "${CMAKE_BINARY_DIR}/dgx_romfs/${partition}-kit.txt")
     file(WRITE "${description}" "${text}")
     string(REPLACE " " "-" stem "${program}")
     add_custom_target(${partition}-kit
+        ${commands}
         COMMAND ${python} "${DGX_FONTS_COMPONENT_DIR}/tools/dgx_kit.py" "${description}" "${CMAKE_BINARY_DIR}/dgx_romfs/${stem}-kit.zip"
         BYPRODUCTS "${CMAKE_BINARY_DIR}/dgx_romfs/${stem}-kit.zip"
+        WORKING_DIRECTORY "${made}"
         COMMENT "DGX: the kit that makes packs for ${program}"
         VERBATIM)
     add_dependencies(${partition}-kit dgx_romfs_${partition})

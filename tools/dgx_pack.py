@@ -30,6 +30,8 @@ import tempfile
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 EXE = ".exe" if os.name == "nt" else ""
+FONTS_USED = "fonts-used.txt"
+FONTS_HEAD = b"# The fonts of this program: "  # as dgx_fonts.py begins it
 # the tools write no __pycache__ into the kit, and read and print UTF-8 on every system
 ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
 
@@ -75,13 +77,30 @@ def executable(name):
     return path
 
 
+def program(name, runs, work):
+    """The program of bin/ that runs(its path) here, or a copy of it in work, as nothing starts from a disk mounted
+    without the right to execute; None when neither runs."""
+    path = executable(name)
+    if runs(path):
+        return path
+    moved = os.path.join(work, "bin", name + EXE)
+    try:
+        os.makedirs(os.path.dirname(moved), exist_ok=True)
+        shutil.copyfile(path, moved)
+        os.chmod(moved, 0o755)
+    except OSError:
+        return None
+    return moved if runs(moved) else None
+
+
 def script_compiler(work):
     """dgx_tclc of the kit; built from the sources of the kit, once, when the one there is does not run here."""
-    path = executable("dgx_tclc")
     trial = os.path.join(work, "trial.tcl")
     open(trial, "w").close()
-    if (output_of([path, trial]) or (1,))[0] == 0:
-        return path
+    found = program("dgx_tclc", lambda path: (output_of([path, trial]) or (1,))[0] == 0, work)
+    if found:
+        return found
+    path = in_kit("bin", "dgx_tclc" + EXE)
     print("bin/dgx_tclc does not run on this computer: building it from the sources of the kit, once")
     sys.stdout.flush()
     built = os.path.join(work, "dgx_tclc" + EXE)
@@ -93,8 +112,7 @@ def script_compiler(work):
         shutil.copy(built, path)
     except OSError as e:
         print("bin/dgx_tclc cannot be written (%s): it will be built again the next time" % (e.strerror or e))
-        return built
-    return path
+    return built
 
 
 def compile_scripts(kit, folder, work):
@@ -138,28 +156,63 @@ def make_needs(kit, needs, command, index):
     return index
 
 
+def has_needs(path, settings=()):
+    """Whether a file of needs is there and has more than comments and lines that begin with one of the words settings."""
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        return any(line.strip() and not line.strip().startswith("#") and line.split()[0] not in settings for line in f)
+
+
+def put(packed, fonts, out):
+    """The pack as the file out, and fonts, the list of its fonts, beside it, or none left there of another pack. The
+    pack is the last to be put in place, and whole: until then the file that was there stays."""
+    listing = os.path.join(os.path.dirname(out), FONTS_USED)
+    try:
+        shutil.copyfile(packed, out + ".new")
+        if fonts:
+            shutil.copyfile(fonts, listing + ".new")
+            os.replace(listing + ".new", listing)
+        elif os.path.isfile(listing):
+            with open(listing, "rb") as f:
+                made_here = f.read(len(FONTS_HEAD)) == FONTS_HEAD
+            if made_here:
+                os.remove(listing)
+        os.replace(out + ".new", out)
+    finally:
+        for left in (out + ".new", listing + ".new"):
+            if os.path.isfile(left):
+                os.remove(left)
+
+
 def make(kit, folder, out, version):
     """The pack of folder written as the file out; its size."""
+    if os.path.isdir(out):
+        raise PackError("%s is a folder; -o takes the name of a file" % out)
     if not os.path.isfile(os.path.join(folder, "main.tcl")):
         raise PackError("no main.tcl in %s" % (os.path.basename(folder) or folder))
     with tempfile.TemporaryDirectory(prefix="dgx-pack-") as work:
         lists = ["tcl:%s:%s" % (kit["partition"], compile_scripts(kit, folder, work))]
         needs = os.path.join(folder, "images.needs")
-        if os.path.exists(needs):
+        if has_needs(needs):
             made = os.path.join(work, "images")
             lists.append("pictures:%s:%s" % (kit["partition"], make_needs(
                 kit, needs, [in_kit("dgx", "tools", "dgx_images.py"), "build", needs, made, "--no-assets"], os.path.join(made, "dgx_images-files.txt"))))
         needs = os.path.join(folder, "fonts.needs")
         fonts = None
-        if os.path.exists(needs):
+        if has_needs(needs, ("rules", "scale", "board")):
             made = os.path.join(work, "fonts")
             command = [in_kit("dgx", "font2c", "dgx_fonts.py"), "build", needs, made, "--component", in_kit("dgx")]
-            font2c = executable("font2c")
-            if "Usage" in (output_of([font2c]) or (1, ""))[1]:
+            with open(needs, encoding="utf-8-sig", errors="replace") as f:
+                own_rules = any(line.split()[:1] == ["rules"] for line in f)
+            if kit["rules"] and not own_rules:
+                command += ["--rules", in_kit(kit["rules"])]
+            font2c = program("font2c", lambda path: "Usage" in (output_of([path]) or (1, ""))[1], work)
+            if font2c:
                 command += ["--font2c", font2c]
             # else dgx_fonts.py builds one, if a need asks for it
             lists.append("fonts:%s:%s" % (kit["partition"], make_needs(kit, needs, command, os.path.join(made, "dgx_fonts-files.txt"))))
-            fonts = os.path.join(made, "fonts-used.txt")
+            fonts = os.path.join(made, FONTS_USED)
         files = os.path.join(folder, "files")
         command = [sys.executable, in_kit("dgx", "tools", "dgx_romfs.py"), "pack", files if os.path.exists(files) else "-", os.path.basename(out),
                    "--volume", kit["volume"], "--align", str(kit["align"]), "--max", str(kit["size"]), "--program", "%s %d" % (kit["program"], kit["number"])]
@@ -170,13 +223,13 @@ def make(kit, folder, out, version):
         packed = os.path.join(work, "pack")
         os.makedirs(packed)
         run(command, cwd=packed)
-        # written beside it first, so that a full disk leaves the old file whole
-        new = out + ".new"
-        shutil.copyfile(os.path.join(packed, os.path.basename(out)), new)
-        os.replace(new, out)
-        if fonts:
-            shutil.copyfile(fonts, os.path.join(os.path.dirname(out), "fonts-used.txt"))
+        put(os.path.join(packed, os.path.basename(out)), fonts, out)
         return os.path.getsize(out), bool(fonts)
+
+
+def quoted(name, windows):
+    """A name as a word of a command to be typed: the shell of Windows takes no single quotes."""
+    return subprocess.list2cmdline([name]) if windows else shlex.quote(name)
 
 
 def main(argv):
@@ -203,14 +256,14 @@ def main(argv):
         if str(e):
             print("dgx_pack: %s" % e, file=sys.stderr)
         if name:
-            print("dgx_pack: %s is not written%s" % (name, "; the one there is of an earlier run" if os.path.exists(name) else ""), file=sys.stderr)
+            print("dgx_pack: %s is not written%s" % (name, "; the one there is of an earlier run" if os.path.isfile(name) else ""), file=sys.stderr)
         return 1
     version = ", version %s" % args.version if args.version is not None else ""
     print("%s: %d bytes of %d%s, for %s %d" % (name, size, kit["size"], version, kit["program"], kit["number"]))
     if fonts:
         print("fonts-used.txt beside it: its fonts and their licenses; make sure you may use every one of them")
     print("From an SD card, if the program takes packs from one: copy it to the card")
-    print("By cable: esptool --chip %s write-flash %s0x%x %s" % (kit["chip"], "--encrypt " if kit["encrypted"] else "", kit["offset"], shlex.quote(name)))
+    print("By cable: esptool --chip %s write-flash %s0x%x %s" % (kit["chip"], "--encrypt " if kit["encrypted"] else "", kit["offset"], quoted(name, os.name == "nt")))
     return 0
 
 

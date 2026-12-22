@@ -12,7 +12,7 @@ The kit is for the program `@PROGRAM@` of number @NUMBER@ and for the later ones
 python3 dgx_pack.py my_pack --version 1.1
 ```
 
-The pack is `@PARTITION@.rom`, in the current folder; `-o FILE` gives another name. The version is for the program to show and may be left out.
+On Windows the command begins with `py` in place of `python3`. The pack is `@PARTITION@.rom`, in the current folder; `-o FILE` gives another name. The version is for the program to show and may be left out.
 
 A mistake in a script is told with its file and line, and no pack is written:
 
@@ -46,7 +46,7 @@ text main.tcl
 text files/texts/hello.txt
 ```
 
-The font gets the characters of the files `text` names, and those after `letters`. `postscript` names a font installed on the computer; `source my.ttf` in its place names a file. Both need fontconfig, its programs `fc-list` and `fc-scan`: a desktop Linux has them, macOS gets them by `brew install fontconfig`. `dgx GLCD5x7` in place of `size`, `bits` and `postscript` is a font of DGX itself, which needs nothing; they are in `dgx/src/fonts/`. All the words are in [Fonts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md).
+The font gets the characters of the files `text` names, and those after `letters`. `postscript` names a font installed on the computer; `source my.ttf` in its place names a file. Both need fontconfig, its programs `fc-list` and `fc-scan`: a desktop Linux has them, macOS gets them by `brew install fontconfig`. The author of the program may have forbidden some fonts; then `fonts.rules` beside this file has the rules. `dgx GLCD5x7` in place of `size`, `bits` and `postscript` is a font of DGX itself, which needs nothing; they are in `dgx/src/fonts/`. All the words are in [Fonts](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md).
 
 The words `ROMFS @PARTITION@` in `images.needs` and `romfs @PARTITION@` in `fonts.needs` are for the build of the program; the kit does without them.
 
@@ -68,10 +68,10 @@ esptool --chip @CHIP@ write-flash @ENCRYPT@@OFFSET@ @PARTITION@.rom
 
 ## Another computer
 
-`bin/` has the compiler of scripts, `dgx_tclc`, and `font2c`, which makes fonts of font files. They are built for the system of whoever made the kit. When `dgx_tclc` does not run, `dgx_pack.py` builds it from the sources in `dgx/`, once; that takes a C compiler: `cc` on Linux and macOS, `gcc` of MinGW-w64 on Windows. `font2c` is built the same way at every run, and takes the FreeType library for developers and `pkg-config` too. Without them the fonts of DGX still work, and so do files `.dgxf` made elsewhere, put into `files/fonts/`.
+`bin/` has the compiler of scripts, `dgx_tclc`, and `font2c`, which makes fonts of font files. They are built for the system of whoever made the kit. When `dgx_tclc` does not run, `dgx_pack.py` builds it from the sources in `dgx/`, once; that takes a C compiler: `cc` on Linux and macOS, `gcc` of MinGW-w64 on Windows. `font2c` is built the same way at every run, and takes the FreeType library for developers and `pkg-config` too. A font of C, `file my_font.c` in `fonts.needs`, takes a C compiler as well. Without them the fonts of DGX still work, and so do files `.dgxf` made elsewhere, put into `files/fonts/`.
 
 ## Licenses
 
 DGX is under the MIT License, `dgx/LICENSE`. Each of its fonts has its own, listed in `dgx/src/fonts/README.md`. `fonts-used.txt`, written beside a pack, names the fonts in it and what their files say of their licenses: whether a font may be handed out in a pack is for the author of the pack to check.
 
-The programs of `bin/` may hold parts of the libraries they are linked with: the GNU C Library, under the GNU LGPL, and in `font2c` FreeType, libpng, zlib, bzip2 and Brotli. Their sources are in `dgx/`, so they can be linked anew with other versions of these. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
+The programs of `bin/` may hold parts of the libraries they are linked with: the GNU C Library, under the GNU LGPL, and in `font2c` FreeType, libpng, zlib, bzip2 and Brotli. The licenses of these are in `licenses/`; `licenses/libraries.txt` also tells how to link the programs anew with other versions. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.

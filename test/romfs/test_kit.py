@@ -24,7 +24,8 @@ import dgx_romfs  # noqa: E402
 
 COMMANDS = [os.path.join(DGX, "src", "tcl", "draw", f) for f in ("dgx_draw.tcmd", "dgx_image.tcmd", "dgx_romfs.tcmd")]
 BARE = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"}  # nothing of a shell with ESP-IDF
-FACE = "need body\nsize 18px\nbits 4\npostscript DejaVuSans\nletters 0123\n"
+# a face by its name, and one the rules of the program pick
+FACE = "need body\nsize 18px\nbits 4\npostscript DejaVuSans\nletters 0123\nneed picked\nsize 14px\nfamily DejaVu Sans\nletters 01\n"
 
 
 def write(path, data):
@@ -83,6 +84,8 @@ class Kit(unittest.TestCase):
         write(cls.constants, "const gap 7\n")
         code, out, err = run(sys.executable, os.path.join(TOOLS, "dgx_tclc_build.py"), DGX, cls.compiler)
         assert code == 0, err
+        cls.rules = os.path.join(cls.work, "author", "fonts.rules")
+        write(cls.rules, "source system\nsource dir %s  # fonts of the program\nallow \"DejaVu Sans\" 8..\ndeny \"DejaVu Serif*\"\n" % cls.work)
         write(os.path.join(cls.work, "author", "greet.tcl"), "proc greet {who} {return \"hello $who\"}\n")
         code, out, err = run(cls.compiler, "-L", "-o", cls.library, "greet.tcl", cwd=os.path.join(cls.work, "author"))
         assert code == 0, err
@@ -109,8 +112,11 @@ class Kit(unittest.TestCase):
         write(os.path.join(folder, "a_library.tcl"), "proc double {x} {return [expr {$x * 2}]}\n")
         write(os.path.join(folder, "images.needs"), "icon PNG icon.png BITS 4 MASK\n")
         write(os.path.join(folder, "icon.png"), png())
-        write(os.path.join(folder, "fonts.needs"), "need small\nromfs res\ndgx GLCD5x7\nletters abc\n" + (FACE if cls.face else ""))
+        write(os.path.join(folder, "fonts.needs"), "need small\nromfs res\ndgx GLCD5x7\nletters abc\nneed own\nfile Own.c\nletters abc\n"
+              + (FACE if cls.face else ""))
+        write(os.path.join(folder, "Own.c"), read(os.path.join(DGX, "src", "fonts", "GLCD5x7.c")).replace(b"GLCD5x7", b"Own"))
         write(os.path.join(folder, "files", "texts", "hello.txt"), "hello\n")
+        write(os.path.join(folder, "files", ".keep"), "of the pack, as all in files/\n")
         write(os.path.join(folder, ".hidden"), "not for the kit\n")
 
     @classmethod
@@ -120,13 +126,14 @@ class Kit(unittest.TestCase):
         args = [a for c in COMMANDS for a in ("-c", c)] + ["-m", cls.library, "-c", cls.constants]
         steps = [([cls.compiler, *args, "-o", os.path.join(out, "main.dgxt"), "pack/a_library.tcl", "pack/main.tcl"], os.path.dirname(folder)),
                  ([sys.executable, os.path.join(TOOLS, "dgx_images.py"), "build", "images.needs", os.path.join(out, "images"), "--no-assets"], folder),
-                 ([sys.executable, os.path.join(DGX, "font2c", "dgx_fonts.py"), "build", "fonts.needs", os.path.join(out, "fonts"), "--romfs", "res"], folder)]
+                 ([sys.executable, os.path.join(DGX, "font2c", "dgx_fonts.py"), "build", "fonts.needs", os.path.join(out, "fonts"), "--romfs", "res",
+                  "--rules", cls.rules], folder)]
         os.makedirs(out)
         for command, cwd in steps:
             code, _, err = run(*command, cwd=cwd)
             assert code == 0, err
         parts = {"tcl/main.dgxt": read(os.path.join(out, "main.dgxt")), "pictures/icon.dgxi": read(os.path.join(out, "images", "icon.dgxi")),
-                 "texts/hello.txt": b"hello\n"}
+                 "texts/hello.txt": b"hello\n", ".keep": b"of the pack, as all in files/\n"}
         for f in os.listdir(os.path.join(out, "fonts", "pack")):
             parts["fonts/" + f] = read(os.path.join(out, "fonts", "pack", f))
         write(cls.image, dgx_romfs.pack(list(parts.items()), "res", None, 64, True, ("panel43", 2)))
@@ -135,7 +142,7 @@ class Kit(unittest.TestCase):
     @classmethod
     def describe(cls, name, **other):
         words = {"dgx": DGX, "program": "panel43 2", "partition": "res", "offset": "0x190000", "size": "2097152", "encrypted": "0", "chip": "esp32s3",
-                 "volume": "res", "align": "64", "pack": cls.pack, "image": cls.image, "names": "0", "library": cls.library, "constants": cls.constants}
+                 "volume": "res", "align": "64", "pack": cls.pack, "image": cls.image, "names": "0", "library": cls.library, "constants": cls.constants, "rules": cls.rules}
         words.update(other)
         path = os.path.join(cls.work, name)
         write(path, "# a comment\n" + "".join(f"{k} {v}\n" for k, v in words.items() if v is not None)
@@ -163,6 +170,13 @@ class Kit(unittest.TestCase):
         self.assertIn(f"res.rom: {size} bytes of 2097152, version 1.1, for panel43 2\n", out)
         self.assertIn("esptool --chip esp32s3 write-flash 0x190000 res.rom\n", out)
         self.assertIn("GLCD5x7", read(os.path.join(self.kit, "fonts-used.txt")).decode())
+        # the fonts of the pack are told beside it, and not of a pack that has none
+        write(os.path.join(self.dir, "small", "main.tcl"), "puts 1\n")
+        code, _, err = self.make(os.path.join(self.dir, "small"))
+        self.assertEqual((code, os.path.exists(os.path.join(self.kit, "fonts-used.txt"))), (0, False), err)
+        write(os.path.join(self.kit, "fonts-used.txt"), "a file of somebody else")
+        self.assertEqual(self.make(os.path.join(self.dir, "small"))[0], 0)
+        self.assertEqual(read(os.path.join(self.kit, "fonts-used.txt")), b"a file of somebody else")
         # without a version, elsewhere
         code, out, err = self.make(None, "-o", os.path.join(self.dir, "new pack.rom"))
         self.assertEqual(code, 0, err)
@@ -172,6 +186,8 @@ class Kit(unittest.TestCase):
     def test_only_a_script(self):
         write(os.path.join(self.dir, "small", "main.tcl"), "puts 1\n")
         write(os.path.join(self.dir, "small", "._main.tcl"), b"\0\5\x16\7 a file of macOS beside main.tcl")
+        write(os.path.join(self.dir, "small", "fonts.needs"), "# no font yet\n\nscale 1.5\nrules own.rules\n")
+        write(os.path.join(self.dir, "small", "images.needs"), "# no picture yet\n")
         code, _, err = self.make(os.path.join(self.dir, "small"))
         self.assertEqual(code, 0, err)
         self.assertEqual(list(self.pack_of(os.path.join(self.kit, "res.rom")).files), ["tcl/main.dgxt"])
@@ -182,7 +198,7 @@ class Kit(unittest.TestCase):
         for path in ("dgx_pack.py", "README.md", "README-ru.md", "kit.json", "pack/main.tcl", "pack/files/texts/hello.txt", "bin/dgx_tclc",
                      "commands/00-dgx_draw.tcmd", "commands/02-dgx_romfs.tcmd", "commands/03-sizes.tcmd", "libraries/00-greet.dgxt",
                      "dgx/LICENSE", "dgx/tools/dgx_tclc.c", "dgx/src/tcl/dgx_tcl_priv.h", "dgx/src/fonts/GLCD5x7.c", "dgx/src/fonts/GLCD5x7.dgxf",
-                     "dgx/src/fonts/README.md", "dgx/src/fonts/licenses/OFL-1.1.txt", "dgx/src/fonts/DroidSansRegular9.patch.json"):
+                     "dgx/src/fonts/README.md", "dgx/src/fonts/licenses/OFL-1.1.txt", "licenses/LGPL-2.1.txt", "licenses/libraries.txt", "fonts.rules", "dgx/src/fonts/DroidSansRegular9.patch.json"):
             self.assertIn(path, have)
         self.assertEqual("bin/font2c" in have, self.face)
         self.assertNotIn("pack/.hidden", have)
@@ -250,6 +266,41 @@ class Kit(unittest.TestCase):
         code, _, err = self.make()
         self.assertEqual((code, err.splitlines()[-1]), (1, "dgx_pack: res.rom is not written; the one there is of an earlier run"))
         self.assertEqual(read(os.path.join(self.kit, "res.rom")), b"of before")
+        # the pack is right, and the list of its fonts cannot be written beside it
+        write(os.path.join(self.kit, "pack", "main.tcl"), "puts 1\n")
+        os.makedirs(os.path.join(self.kit, "fonts-used.txt"))
+        code, _, err = self.make()
+        self.assertEqual((code, err.splitlines()[-1]), (1, "dgx_pack: res.rom is not written; the one there is of an earlier run"))
+        self.assertIn("fonts-used.txt", err)
+        self.assertEqual(read(os.path.join(self.kit, "res.rom")), b"of before")
+        code, _, err = self.make(None, "-o", self.dir)
+        self.assertEqual((code, err.splitlines()), (1, ["dgx_pack: %s is a folder; -o takes the name of a file" % self.dir,
+                                                        "dgx_pack: %s is not written" % self.dir]))
+        self.assertEqual([f for f in list(files_of(self.dir)) + os.listdir(os.path.dirname(self.dir)) if f.endswith(".new")], [])
+
+    def test_where_nothing_runs(self):
+        """The kit on a disk mounted without the right to execute, as a call of a program there fails."""
+        shim = os.path.join(self.dir, "shim.py")
+        write(shim, "import runpy, subprocess, sys\nrun, kit = subprocess.run, sys.argv[1]\n"
+                    "def refusing(command, *more, **words):\n"
+                    "    if command[0].startswith(kit): raise PermissionError(13, 'Permission denied', command[0])\n"
+                    "    return run(command, *more, **words)\n"
+                    "subprocess.run = refusing\nsys.argv = sys.argv[2:]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n")
+        command = (sys.executable, shim, self.kit, os.path.join(self.kit, "dgx_pack.py"), "pack")
+        code, out, err = run(*command, cwd=self.kit, env=BARE)
+        self.assertEqual((code, "does not run" in out), (0, False), err)
+        self.assertEqual({p: d for p, (_, d) in self.pack_of(os.path.join(self.kit, "res.rom")).files.items()}, self.parts)
+        write(os.path.join(self.kit, "bin", "dgx_tclc"), b"not a program")
+        code, out, err = run(*command, cwd=self.kit, env=BARE)
+        self.assertEqual((code, "does not run" in out), (0, True), err)
+        code, out, err = run(*command, cwd=self.kit, env=BARE)
+        self.assertEqual((code, "does not run" in out), (0, False), err)
+
+    def test_quoted(self):
+        sys.path.insert(0, TOOLS)
+        import dgx_pack
+        self.assertEqual([dgx_pack.quoted(n, False) for n in ("res.rom", "a b.rom")], ["res.rom", "'a b.rom'"])
+        self.assertEqual([dgx_pack.quoted(n, True) for n in ("res.rom", "out\\res.rom", "a b.rom")], ["res.rom", "out\\res.rom", '"a b.rom"'])
 
     def test_folder_names(self):
         folder = os.path.join(self.dir, "мой пакет")
@@ -289,6 +340,11 @@ class Kit(unittest.TestCase):
         case("images.needs", "icon PNG icon.png ROMFS other\n", "icon", "the partition other", "the program has one pack, res")
         case("fonts.needs", "need small\nromfs other\ndgx GLCD5x7\n", "small", "the partition other", "the program has one pack, res")
         case("fonts.needs", "need body\nsize 12px\npostscript NoSuchFace-Regular\nletters abc\n", "fonts.needs:3", "NoSuchFace-Regular")
+        if self.face:
+            case("fonts.needs", "need body\nsize 12px\npostscript DejaVuSerif\nletters abc\n", "fonts.needs:1", "fonts.rules:4 denies it")
+        # the rules a folder names itself, in place of those of the kit
+        write(os.path.join(pack, "own.rules"), 'source system\ndeny "GLCD*"\n')
+        case("fonts.needs", "rules own.rules\nneed small\ndgx GLCD5x7\nletters abc\n", "fonts.needs:2", "own.rules:2 denies it")
         os.remove(os.path.join(pack, "main.tcl"))
         self.refused("no main.tcl in pack")
         write(os.path.join(pack, "main.tcl"), good["main.tcl"])
@@ -316,15 +372,24 @@ class Kit(unittest.TestCase):
                 self.assertIn(text, err)
             self.assertNotIn("Traceback", err)
             self.assertFalse(os.path.exists(out))
+            return err
 
         # told before anything is built
+        write(os.path.join(self.dir, "own.rules"), "source system\nsource list %s\n" % os.path.join(self.pack, "fonts.txt"))
         for n, (file, text, told) in enumerate((
+                ("fonts.needs", "rules ../own.rules\nneed small\ndgx GLCD5x7\n", "own.rules:2"),
                 ("images.needs", 'icon PNG "%s" BITS 4 MASK\n' % os.path.join(self.pack, "icon.png"), "images.needs:1"),
-                ("fonts.needs", "need small\ndgx GLCD5x7\ntext %s\n" % os.path.join(self.pack, "main.tcl"), "fonts.needs:3"))):
+                ("fonts.needs", "need small\ndgx GLCD5x7\ntext %s\n" % os.path.join(self.pack, "main.tcl"), "fonts.needs:3"),
+                ("fonts.needs", "rules %s\nneed small\ndgx GLCD5x7\n" % os.path.join(self.pack, "a.rules"), "fonts.needs:1"))):
             folder = os.path.join(self.dir, "absolute%d" % n)
             shutil.copytree(self.pack, folder)
             write(os.path.join(folder, file), text)
             refused("absolute", told, self.pack, "another computer", pack=folder)
+        # files of needs that name one another are for dgx_images.py to refuse
+        folder = os.path.join(self.dir, "round")
+        shutil.copytree(self.pack, folder)
+        write(os.path.join(folder, "images.needs"), "needs images.needs\n")
+        refused("round", "images.needs", pack=folder)
         refused("no-pack", "no main.tcl", pack=os.path.join(self.dir, "nowhere"))
         # told by the kit when it makes the pack of its sample
         folder = os.path.join(self.dir, "wrong", "pack")
@@ -335,11 +400,20 @@ class Kit(unittest.TestCase):
         parts = dict(self.parts)
         parts["texts/more.txt"] = parts.pop("texts/hello.txt")
         write(image, dgx_romfs.pack(list(parts.items()), "res", None, 16))
-        # each builds the programs of a kit first: both at once
+        # and one whose picture is made in another way
+        other = os.path.join(self.dir, "other.romfs")
+        write(other, dgx_romfs.pack(list(dict(self.parts, **{"pictures/icon.dgxi": b"8 bits", "tcl/main.dgxt": b"a release build"}).items()), "res", None, 16))
+        # each builds the programs of a kit first: all at once
         with concurrent.futures.ThreadPoolExecutor() as at_once:
             for told in (at_once.submit(refused, "wrong", "pack/main.tcl:1: wrong # args", "the kit makes no pack of " + folder, pack=folder),
-                         at_once.submit(refused, "more", "texts/more.txt", "texts/hello.txt", self.pack, image=image)):
-                told.result()
+                         at_once.submit(refused, "more", "texts/more.txt", "texts/hello.txt", self.pack, image=image),
+                         at_once.submit(refused, "other", "pictures/icon.dgxi is not the same in both", self.pack, image=other)):
+                self.assertNotIn("main.dgxt", told.result())
+        # a kit of an earlier run
+        old = os.path.join(self.dir, "old.zip")
+        write(old, b"of before")
+        code, _, err = run(sys.executable, os.path.join(TOOLS, "dgx_kit.py"), self.describe("again", pack=os.path.join(self.dir, "nowhere")), old)
+        self.assertEqual((code, err.splitlines()[-1], read(old)), (1, "dgx_kit: %s is not written; the one there is of an earlier run" % old, b"of before"))
 
 
 if __name__ == "__main__":
