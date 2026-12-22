@@ -1423,7 +1423,7 @@ python tools/dgx_snapshot.py --log saved.log --out shots/   # or the snapshots o
 
 | Вызов | Что делает |
 | --- | --- |
-| `dgx_romfs_open_partition(label, &fs)` | Открыть пакет раздела данных flash по метке раздела и отобразить его в адресное пространство. Если отобразить не удалось, вызов всё равно успешен, в журнале предупреждение, а файлы читаются по частям. На компьютере открывает файл `<label>.romfs` из каталога, названного в `DGX_ROMFS_DIR`. |
+| `dgx_romfs_open_partition(label, &fs)` | Открыть пакет раздела данных flash по метке раздела и отобразить его в адресное пространство. Если отобразить не удалось, вызов всё равно успешен, в журнале предупреждение, а файлы читаются по частям. Раздел открывают один раз: у второго открытия отображение общее с первым, см. [Что должно оставаться на месте](romfs-ru.md#что-должно-оставаться-на-месте). На компьютере открывает файл `<label>.romfs` из каталога, названного в `DGX_ROMFS_DIR`. |
 | `dgx_romfs_open_memory(data, size, &fs)` | Открыть пакет в памяти, по адресу, кратному его выравниванию, по умолчанию 16. |
 | `dgx_romfs_open_file(path, &fs)` | Открыть пакет, который лежит файлом, например на карте SD. Он читается через stdio и никогда не отображается. |
 | `dgx_romfs_open_source(&source, &fs)` | Открыть пакет из `dgx_romfs_source_t`: в нём `size` и либо `mapped`, весь пакет в адресном пространстве, либо `read(ctx, offset, buf, n)`, которая читает часть. |
@@ -1432,13 +1432,14 @@ python tools/dgx_snapshot.py --log saved.log --out shots/   # or the snapshots o
 | `dgx_romfs_data(&fs, &file)` | Байты файла там, где они лежат, или `NULL`, если пакет не отображён. |
 | `dgx_romfs_read(&fs, &file, offset, buf, n)` | Прочитать `n` байт файла из любого источника. За концом файла не читает ничего и возвращает `ESP_ERR_INVALID_SIZE`. |
 | `dgx_romfs_dir(&fs, path, &dir)`, `dgx_romfs_next(&dir, &entry)` | Перечислить каталог: `entry.name`, `entry.size`, `entry.is_dir` и `entry.file` — для двух вызовов выше. После последней записи — `ESP_ERR_NOT_FOUND`. |
-| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | Версия, данная в CMake словом `VERSION`, или `NULL`, если её нет, и имя тома. |
-| `dgx_romfs_verify(&fs)` | Прочитать весь пакет и сверить его CRC32: `ESP_OK` или `ESP_ERR_INVALID_CRC`. |
+| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | Версия, данная в CMake словом `VERSION`, или `NULL`, если её нет или пакет записан не до конца, и имя тома. |
+| `dgx_romfs_verify(&fs)` | Прочитать весь пакет и сверить его CRC32. Пакет, сделанный сборкой, цел, только если вызов вернул `ESP_OK`. `ESP_ERR_INVALID_CRC` — пакет испорчен. `ESP_ERR_NOT_SUPPORTED` — CRC32 нет: пакет записан не до конца или это образ от `genromfs`. |
 | `dgx_romfs_size(&fs)` | Размер пакета в байтах, столько читает `dgx_romfs_verify()`; 0, если пакет не открыт. |
 | `&dgx_tcl_romfs_pack_type` | Из `dgx_tcl_romfs.h`: тип, с которым программа даёт пакет своим скриптам Tcl, `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. Скрипты читают его [командами romfs](tcl-reference-ru.md#команды-romfs). |
 
 ```c
 #include "dgx_assets.h"
+#include "dgx_image_file.h"
 #include "dgx_romfs.h"
 
 static dgx_romfs_t      res;

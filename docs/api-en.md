@@ -1406,7 +1406,7 @@ there. The guide is [A pack of files in a partition](romfs-en.md).
 
 | Call | What it does |
 | --- | --- |
-| `dgx_romfs_open_partition(label, &fs)` | Open the pack of a data partition of the flash by its label, and map it. If it cannot be mapped, the call still succeeds, with a warning in the log, and the files are read in pieces. On the computer it opens the file `<label>.romfs` of the directory `DGX_ROMFS_DIR` names. |
+| `dgx_romfs_open_partition(label, &fs)` | Open the pack of a data partition of the flash by its label, and map it. If it cannot be mapped, the call still succeeds, with a warning in the log, and the files are read in pieces. A partition is opened once: a second opening shares the mapping of the first, see [What must stay in place](romfs-en.md#what-must-stay-in-place). On the computer it opens the file `<label>.romfs` of the directory `DGX_ROMFS_DIR` names. |
 | `dgx_romfs_open_memory(data, size, &fs)` | Open a pack that lies in memory, at an address that is a multiple of its alignment, 16 by default. |
 | `dgx_romfs_open_file(path, &fs)` | Open a pack that is a file, of an SD card for example. It is read by stdio and never mapped. |
 | `dgx_romfs_open_source(&source, &fs)` | Open a pack of a `dgx_romfs_source_t`: its `size`, and either `mapped`, all of it in the address space, or `read(ctx, offset, buf, n)`, which reads a piece. |
@@ -1415,13 +1415,14 @@ there. The guide is [A pack of files in a partition](romfs-en.md).
 | `dgx_romfs_data(&fs, &file)` | The bytes of a file where they lie, or `NULL` when the pack is not mapped. |
 | `dgx_romfs_read(&fs, &file, offset, buf, n)` | Read `n` bytes of a file, of any source. Past the end of the file it reads nothing and returns `ESP_ERR_INVALID_SIZE`. |
 | `dgx_romfs_dir(&fs, path, &dir)`, `dgx_romfs_next(&dir, &entry)` | List a directory: `entry.name`, `entry.size`, `entry.is_dir` and `entry.file`, for the two calls above. `ESP_ERR_NOT_FOUND` after the last entry. |
-| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | The version given by `VERSION` in CMake, `NULL` if none, and the name of the volume. |
-| `dgx_romfs_verify(&fs)` | Read the whole pack and check its CRC32: `ESP_OK`, or `ESP_ERR_INVALID_CRC`. |
+| `dgx_romfs_version(&fs)`, `dgx_romfs_volume(&fs)` | The version given by `VERSION` in CMake, `NULL` if there is none or the pack was not written to its end, and the name of the volume. |
+| `dgx_romfs_verify(&fs)` | Read the whole pack and check its CRC32. A pack made by the build is whole only if this returns `ESP_OK`. `ESP_ERR_INVALID_CRC`: the pack is damaged. `ESP_ERR_NOT_SUPPORTED`: there is no CRC32, as the pack was not written to its end, or is an image of `genromfs`. |
 | `dgx_romfs_size(&fs)` | The bytes of the pack, which `dgx_romfs_verify()` reads; 0 if it is not open. |
 | `&dgx_tcl_romfs_pack_type` | From `dgx_tcl_romfs.h`: the type by which a program lends a pack to its Tcl scripts, `dgx_tcl_ref_add(&tcl, "&res", &dgx_tcl_romfs_pack_type, &res)`. The scripts read it by [the romfs commands](tcl-reference-en.md#the-romfs-commands). |
 
 ```c
 #include "dgx_assets.h"
+#include "dgx_image_file.h"
 #include "dgx_romfs.h"
 
 static dgx_romfs_t      res;

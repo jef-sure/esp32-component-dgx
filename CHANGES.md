@@ -33,10 +33,10 @@ Added:
   instead of the firmware, and `dgx_assets.h` has its path,
   `DGX_ROMFS_<name>`. A file of font needs has the line `romfs <partition>`.
 - **The Tcl commands `romfs`.** A program lends a pack as a reference of
-  `dgx_tcl_romfs_pack_type`, and scripts take pictures and fonts from it
-  for the commands `dgx`, `romfs picture` and `romfs font`, read texts and
-  bytes, `romfs read`, and look at what is there, `romfs list`,
-  `romfs exists` and `romfs size`. The module itself may lie in the pack:
+  `dgx_tcl_romfs_pack_type`. `romfs picture` and `romfs font` take pictures
+  and fonts from it, which the commands `dgx` draw with, `romfs read` reads
+  texts and bytes, and `romfs list`, `romfs exists` and `romfs size` tell what
+  is there. The module itself may lie in the pack:
   `dgx_tcl_load()` reads it in place, and refuses one that calls a command
   the firmware does not have, with the name of the command.
 - **examples/romfs_demo**, for the CYD: a Tcl script, its font, icon and

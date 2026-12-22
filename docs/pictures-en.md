@@ -409,8 +409,9 @@ if (dgx_romfs_find(&res, DGX_ROMFS_wifi, &found) == ESP_OK)
     dgx_image_file_open(dgx_romfs_data(&res, &found), found.size, &file);
 ```
 
-The pixels are read in the flash as those of an embedded picture, at an
-address divisible by 16. All about packs is in
+The pixels are read in the flash, as those of an embedded picture. The file
+lies in the pack at an address divisible by 16, and the pixels inside the file
+at one divisible by 4. All about packs is in
 [A pack of files in a partition](romfs-en.md).
 
 ## A file from elsewhere

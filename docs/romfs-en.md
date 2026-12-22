@@ -51,8 +51,9 @@ has to deal with a pack that is missing or does not match it; see
 
 ## The first pack
 
-The project below has DGX among its dependencies and builds for the ESP32. It
-prints a text and opens a picture, both from the pack.
+The project below prints a text and opens a picture, both from the pack. It
+builds for the ESP32. DGX is added to it as a dependency, as to any project:
+see [Getting started](../README.md#getting-started) in the README.
 
 **1. A partition.** `partitions.csv` in the directory of the project, with the
 last line for the pack:
@@ -218,9 +219,10 @@ partition table marks the partition `encrypted`.
 **What stops the configure step:** a label with other characters, a directory
 that does not exist, a word that is not in Table 2, a word given twice or
 without its value, an empty `VERSION` or `VOLUME`, an `ALIGN` that is not such
-a number, a partition declared twice, and `ROMFS` with a partition that no
-`dgx_romfs_create_partition_image()` declares. The message names the call and,
-for a need, the file it is in.
+a number, a partition declared twice, a partition whose target
+`<partition>-flash` exists already, as `app-flash` of ESP-IDF does, and `ROMFS`
+with a partition that no `dgx_romfs_create_partition_image()` declares. The
+message names the call and, for a need, the file it is in.
 
 **What stops the build:**
 
@@ -233,6 +235,7 @@ for a need, the file it is in.
 - A file of the directory has the path of a file of a need.
 - The directory holds a symbolic link or a device, a name that is not UTF-8,
   or a name or a path that is too long; see [Limits](#limits).
+- `VOLUME` is longer than 31 bytes, or `VERSION` longer than 63.
 
 `idf.py flash` and `idf.py <partition>-flash` build first, so they stop in the
 same cases and write nothing.
@@ -323,7 +326,9 @@ if (dgx_romfs_dir(&res, "texts", &dir) == ESP_OK)
         printf("%s%s, %u bytes\n", entry.name, entry.is_dir ? "/" : "", (unsigned)entry.size);
 ```
 
-The entries come sorted by the bytes of their names, without `.` and `..`.
+The entries of a pack made by the build come sorted by the bytes of their
+names, those of an image of `genromfs` in the order it has them; `.` and `..`
+are left out.
 `entry.name` is valid until the next `dgx_romfs_next()`, and `entry.file` goes
 to `dgx_romfs_data()` and `dgx_romfs_read()` as one found by its path.
 `dgx_romfs_next()` returns `ESP_ERR_NOT_FOUND` after the last entry.
@@ -344,7 +349,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE RES_VERSION="${RES_VERSION}"
 ```
 
 ```c
-const char *version = dgx_romfs_version(&res);   /* NULL if the pack has none */
+const char *version = dgx_romfs_version(&res);   /* NULL if the pack has none or was not written to its end */
 if (!version || strcmp(version, RES_VERSION) != 0) ESP_LOGE(TAG, "the pack is of another version");
 ```
 
@@ -352,11 +357,20 @@ Give the pack a new version when a change in it needs a change in the
 program: a file renamed, a picture of another size. DGX does not compare
 versions, only stores the text.
 
-`dgx_romfs_verify()` reads the whole pack and compares its CRC32. It tells a
-partition that was written in part or damaged later, and takes the time of
-reading `dgx_romfs_size()` bytes, so a program calls it when it needs to: at
-every start, after an update, or never. An image without a CRC32, one of
-`genromfs`, gives `ESP_ERR_NOT_SUPPORTED`.
+`dgx_romfs_verify()` reads the whole pack and compares its CRC32. A pack made
+by the build is whole only if the answer is `ESP_OK`. Two other answers mean
+that it is not:
+
+- `ESP_ERR_INVALID_CRC`: the bytes are not those that were packed. The pack was
+  damaged, or written with an error.
+- `ESP_ERR_NOT_SUPPORTED`: there is no CRC32 to compare with. It lies in the
+  [block after the image](#the-format), together with the version, so this is a
+  pack whose writing stopped before that block. Such a pack can still open, and
+  `dgx_romfs_version()` then gives `NULL`. An image of `genromfs` never has a
+  CRC32, so it gives this answer even when it is whole.
+
+The check takes the time of reading `dgx_romfs_size()` bytes, so a program calls
+it when it needs to: at every start, after an update, or never.
 
 Without that check a damaged pack is still safe to read. The header of every
 file has a sum of its own, and every offset is held to the bounds of the
@@ -367,7 +381,7 @@ of a file is found by `dgx_romfs_verify()` alone.
 DGX only reads a partition. A program that updates its pack over the network
 closes it, writes the image from `build/dgx_romfs/` with
 `esp_partition_erase_range()` and `esp_partition_write()`, opens the partition
-again and calls `dgx_romfs_verify()`.
+again and uses the new pack only if `dgx_romfs_verify()` returns `ESP_OK`.
 
 ## What must stay in place
 
@@ -468,13 +482,16 @@ What else a project for this target needs is in
 include components/dgx/host/dgx_host.mk
 
 build/res.romfs: $(shell find res)
+	@mkdir -p $(@D)
 	python3 $(DGX_ROOT)/tools/dgx_romfs.py pack res $@ --volume res
 ```
 
 Pictures of a file of needs go into that pack with
 `--list pictures:res:build/dgx_images/dgx_images-files.txt`, where the list is
 the one `dgx_images.py build` writes; see
-[Needs in a file](pictures-en.md#needs-in-a-file).
+[Needs in a file](pictures-en.md#needs-in-a-file). Only the needs with
+`ROMFS res`, the partition named in `--list`, are taken; the others are left out
+without a message.
 
 ## An SD card
 
@@ -527,8 +544,7 @@ Linux mounts the image, so its files can be looked at as any others:
 The image is romfs as Linux reads it and `genromfs` writes it: the format is
 described in [romfs.txt](https://github.com/chexum/genromfs/blob/master/romfs.txt)
 of genromfs. DGX reads the images of `genromfs` too. They have no version, no
-CRC32 and an alignment of 16; links and devices in them are passed over, and
-the entries of a directory come in the order the image has them.
+CRC32 and an alignment of 16; links and devices in them are passed over.
 
 Right after the image `tools/dgx_romfs.py` puts a block of its own, which
 romfs readers do not look at. The image starts with `-rom1fs-`, and its size is
@@ -551,8 +567,8 @@ Table 6. The fields of the block
 | 1 | the version, UTF-8; no field if the pack has none |
 | 2 | the alignment of the data of files, 4 bytes |
 
-A reader skips a tag it does not know. The block of a pack of version 1.4 with
-an alignment of 64:
+A reader skips a tag it does not know. The block of an example pack, of version
+1.4 with an alignment of 64; the CRC32 depends on the files:
 
 ```
 64 67 78 72 6f 6d 66 73  dgxromfs

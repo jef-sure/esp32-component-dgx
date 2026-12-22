@@ -6298,20 +6298,31 @@ dgx image &screen 10 10 $sun
 dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
 ```
 
-Every command has the same errors for a path that does not fit. Their
-`-errorcode` is the name and the number of the error in ESP-IDF,
-`ESP_ERR ESP_ERR_NOT_FOUND 261`:
+Two errors are common to all six commands:
+
+```
+bad path "texts/../hello.txt"
+can't read "texts/help.txt": ESP_ERR_INVALID_CRC
+```
+
+`bad path` is a path with `.`, `..` or an empty name in it, one longer than
+255 bytes or one with a zero byte. `can't read` is a damaged pack, or one whose
+bytes cannot be read, and names the cause. The others depend on the command:
 
 ```
 "texts/helo.txt" is not in the pack
 "texts" is a directory
-bad path "texts/../hello.txt"
+"settings.txt" is not a directory
 ```
 
-`bad path` is a path with `.`, `..` or an empty name in it, one longer than
-255 bytes or one with a zero byte. If the pack is damaged or its bytes cannot
-be read, the error names the cause:
-`can't read "texts/help.txt": ESP_ERR_INVALID_CRC`.
+- If nothing is at the path, every command gives the first of them, except
+  `romfs exists`, which returns 0.
+- `romfs picture`, `romfs font`, `romfs read` and `romfs size` need a file, and
+  give the second if a directory is there.
+- `romfs list` needs a directory, and gives the third if a file is there.
+
+The `-errorcode` of each is the name and the number of the error in ESP-IDF,
+`ESP_ERR ESP_ERR_NOT_FOUND 261` if nothing is at the path.
 
 [romfs_demo](../examples/romfs_demo) is a whole script of this kind, on the CYD.
 
@@ -6376,8 +6387,8 @@ romfs list pack ?path?
 ```
 
 Returns the names in a directory of the pack, in the root without a path, as a
-list. The name of a directory ends in `/`. The names come sorted by their
-bytes, capitals before small letters.
+list. The name of a directory ends in `/`. The names of a pack made by the build
+come sorted by their bytes, capitals before small letters.
 
 ```tcl
 puts [romfs list &res]          ;# fonts/ pictures/ settings.txt tcl/ texts/

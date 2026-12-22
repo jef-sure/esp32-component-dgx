@@ -344,6 +344,26 @@ static void stale(const bytes_t *image)
     free(b.data);
 }
 
+/* a pack whose writing stopped inside the data of its last file: from there on the flash is erased, the block too */
+static void written_in_part(const bytes_t *image)
+{
+    const uint32_t   size = be32(image->data + 8);
+    dgx_romfs_t      fs;
+    dgx_romfs_file_t file, last = {0};
+    CHECK(dgx_romfs_open_memory(image->data, image->size, &fs) == ESP_OK);
+    for (size_t i = 0; i < sizeof FILES / sizeof FILES[0]; ++i)
+        if (dgx_romfs_find(&fs, FILES[i].path, &file) == ESP_OK && file.size && file.offset > last.offset) last = file;
+    CHECK(last.size > 1 && last.offset + last.size <= size && size < image->size);
+    bytes_t        b    = copy_of(image->data, image->size);
+    const uint32_t stop = last.offset + last.size / 2;
+    memset(b.data + stop, 0xff, b.size - stop);
+    CHECK(dgx_romfs_open_memory(b.data, b.size, &fs) == ESP_OK);
+    CHECK(!dgx_romfs_version(&fs) && dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
+    CHECK(open_read(&b, &fs) == ESP_OK);
+    CHECK(!dgx_romfs_version(&fs) && dgx_romfs_verify(&fs) == ESP_ERR_NOT_SUPPORTED);
+    free(b.data);
+}
+
 /* a field of a tag not known is passed over */
 static void new_field(const bytes_t *image)
 {
@@ -731,6 +751,7 @@ int main(void)
     whole(&image);
     damaged(&image);
     stale(&image);
+    written_in_part(&image);
     new_field(&image);
     foreign(&image);
     without_block(&plain);

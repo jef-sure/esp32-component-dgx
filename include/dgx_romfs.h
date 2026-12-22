@@ -128,6 +128,10 @@ esp_err_t dgx_romfs_open_file(const char *path, dgx_romfs_t *fs);
  * the flash. If the mapping fails, as when the pack is larger than the window of the chip for data, a warning goes to
  * the log and the pack is read in pieces: dgx_romfs_data() gives NULL, dgx_romfs_read() works.
  *
+ * Open a partition once, and use that dgx_romfs_t everywhere: ESP-IDF maps a page of the flash, 64 KB, once, so a second
+ * open gets the addresses of the first, and closing the first takes them from both. The same holds for two partitions
+ * that lie within one page.
+ *
  * On the computer and on the linux target of ESP-IDF the partition is the file <label>.romfs of the directory named by
  * the environment variable DGX_ROMFS_DIR, or of the current one without it. The image and its block are read whole
  * into allocated memory, which dgx_romfs_close() frees, and dgx_romfs_data() works as on a mapped partition.
@@ -153,7 +157,8 @@ uint32_t dgx_romfs_size(const dgx_romfs_t *fs);
 /**
  * @brief Check the CRC32 of the image and its block: all of it is read.
  * @return ESP_OK; ESP_ERR_INVALID_CRC if the bytes are not those packed; ESP_ERR_NOT_SUPPORTED for an image without a
- *         block, which has no CRC32; ESP_ERR_INVALID_ARG for a pack that is not open, or the error of the source.
+ *         block, which has no CRC32: one of genromfs, or a pack written in part, whose block was not reached;
+ *         ESP_ERR_INVALID_ARG for a pack that is not open, or the error of the source.
  */
 esp_err_t dgx_romfs_verify(const dgx_romfs_t *fs);
 

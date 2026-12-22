@@ -1028,9 +1028,9 @@ idf.py flash        # the program and the pack
 idf.py res-flash    # the pack alone
 ```
 
-The pack is a romfs image with a checksum and, if you give it one, a version:
-a program tells by them a pack that was written in part or made for another
-version of the program.
+The pack is a romfs image with a checksum and, if you give it one, a version.
+The pack is whole only if `dgx_romfs_verify()` returns `ESP_OK`; the version,
+`dgx_romfs_version()`, tells a pack made for another version of the program.
 The same calls open a pack on an SD card and, in a program built for the
 computer, from a file:
 [A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md).

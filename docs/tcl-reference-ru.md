@@ -6314,18 +6314,31 @@ dgx image &screen 10 10 $sun
 dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
 ```
 
-Если путь не подходит, ошибки у всех команд одни и те же, а в `-errorcode` —
-имя и номер ошибки в ESP-IDF, `ESP_ERR ESP_ERR_NOT_FOUND 261`:
+Две ошибки общие для всех шести команд:
+
+```
+bad path "texts/../hello.txt"
+can't read "texts/help.txt": ESP_ERR_INVALID_CRC
+```
+
+`bad path` — это путь с `.`, `..` или пустым именем, путь длиннее 255 байт
+или с нулевым байтом. `can't read` — пакет испорчен или его байты не удалось
+прочитать; причина названа в конце. Остальные ошибки зависят от команды:
 
 ```
 "texts/helo.txt" is not in the pack
 "texts" is a directory
-bad path "texts/../hello.txt"
+"settings.txt" is not a directory
 ```
 
-`bad path` — это путь с `.`, `..` или пустым именем, путь длиннее 255 байт
-или с нулевым байтом. Если пакет испорчен или его байты не удалось прочитать,
-ошибка называет причину: `can't read "texts/help.txt": ESP_ERR_INVALID_CRC`.
+- Если по этому пути ничего нет, первую из них дают все команды, кроме
+  `romfs exists`: та возвращает 0.
+- `romfs picture`, `romfs font`, `romfs read` и `romfs size` нужен файл; если
+  там каталог, они дают вторую ошибку.
+- `romfs list` нужен каталог; если там файл, она даёт третью ошибку.
+
+В `-errorcode` каждой из них — имя и номер ошибки в ESP-IDF:
+`ESP_ERR ESP_ERR_NOT_FOUND 261`, если по пути ничего нет.
 
 Такой скрипт целиком, для CYD, — в примере
 [romfs_demo](../examples/romfs_demo).
@@ -6392,8 +6405,8 @@ romfs list pack ?path?
 ```
 
 Возвращает список имён в каталоге пакета, без пути — в корне. Имя каталога
-кончается на `/`. Имена идут по порядку своих байтов: сначала заглавные буквы,
-потом строчные.
+кончается на `/`. Имена пакета, сделанного сборкой, идут по порядку своих
+байтов: сначала заглавные буквы, потом строчные.
 
 ```tcl
 puts [romfs list &res]          ;# fonts/ pictures/ settings.txt tcl/ texts/
