@@ -423,6 +423,17 @@ const char *dgx_romfs_program(const dgx_romfs_t *fs, uint32_t *number)
 
 uint32_t dgx_romfs_size(const dgx_romfs_t *fs) { return opened(fs) ? fs->end : 0; }
 
+esp_err_t dgx_romfs_crc32(const dgx_romfs_t *fs, uint32_t *crc)
+{
+    if (!opened(fs) || !crc) return ESP_ERR_INVALID_ARG;
+    if (!fs->block) return ESP_ERR_NOT_SUPPORTED;
+    uint8_t         buf[4];
+    const uint8_t  *p;
+    const esp_err_t err = fetch(fs, fs->end - 4, buf, 4, &p);
+    if (err == ESP_OK) *crc = be32(p);
+    return err;
+}
+
 esp_err_t dgx_romfs_verify(const dgx_romfs_t *fs)
 {
     if (!opened(fs)) return ESP_ERR_INVALID_ARG;

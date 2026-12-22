@@ -745,6 +745,66 @@ static void from_partition(const bytes_t *image)
     CHECK(open_files() == files);
 }
 
+static bool there(const char *path) { return access(path, F_OK) == 0; }
+
+/* on the computer a pack is installed as the file of its partition, the old one staying until the new one is whole */
+static void installed(const bytes_t *image, const bytes_t *names)
+{
+    const int   files = open_files();
+    dgx_romfs_t fs, res;
+    uint32_t    crc = 0;
+    CHECK(setenv("DGX_ROMFS_DIR", "build", 1) == 0);
+    unlink("build/installed.romfs");
+    CHECK(open_read(names, &fs) == ESP_OK && dgx_romfs_install(&fs, "installed", NULL, NULL) == ESP_OK);
+    CHECK(dgx_romfs_open_partition("installed", &res) == ESP_OK && dgx_romfs_verify(&res) == ESP_OK);
+    CHECK(!strcmp(dgx_romfs_volume(&res), dgx_romfs_volume(&fs)));
+    dgx_romfs_close(&res);
+    CHECK(dgx_romfs_open_file("build/pack.romfs", &fs) == ESP_OK);
+    CHECK(dgx_romfs_install(&fs, "installed", NULL, NULL) == ESP_OK); /* over another */
+    dgx_romfs_close(&fs);
+    CHECK(dgx_romfs_open_partition("installed", &res) == ESP_OK && dgx_romfs_size(&res) == image->size);
+    CHECK(dgx_romfs_crc32(&res, &crc) == ESP_OK && crc == be32(image->data + image->size - 4));
+    files_and_dirs(&res, true);
+    dgx_romfs_close(&res);
+    CHECK(!there("build/installed.romfs.new"));
+
+    /* a damaged one leaves the old one */
+    bytes_t b = copy_of(names->data, names->size);
+    b.data[b.size - 100] ^= 1;
+    CHECK(open_read(&b, &fs) == ESP_OK && dgx_romfs_install(&fs, "installed", NULL, NULL) == ESP_ERR_INVALID_CRC);
+    CHECK(dgx_romfs_open_partition("installed", &res) == ESP_OK && dgx_romfs_size(&res) == image->size);
+    dgx_romfs_close(&res);
+    free(b.data);
+
+    CHECK(open_read(image, &fs) == ESP_OK);
+    CHECK(dgx_romfs_install(&fs, NULL, NULL, NULL) == ESP_ERR_INVALID_ARG);
+    static char label[5000];
+    memset(label, 'x', sizeof label - 1);
+    CHECK(dgx_romfs_install(&fs, label, NULL, NULL) == ESP_ERR_INVALID_ARG);
+    CHECK(setenv("DGX_ROMFS_DIR", "build/nowhere", 1) == 0);
+    CHECK(dgx_romfs_install(&fs, "installed", NULL, NULL) == ESP_FAIL);
+    CHECK(unsetenv("DGX_ROMFS_DIR") == 0);
+    CHECK(unlink("build/installed.romfs") == 0);
+    CHECK(open_files() == files);
+}
+
+/* the CRC32 a pack carries, from either kind of source */
+static void carried_crc(const bytes_t *image, const bytes_t *plain)
+{
+    dgx_romfs_t fs;
+    for (int mapped = 0; mapped < 2; ++mapped) {
+        uint32_t crc = 0;
+        CHECK((mapped ? dgx_romfs_open_memory(image->data, image->size, &fs) : open_read(image, &fs)) == ESP_OK);
+        CHECK(dgx_romfs_crc32(&fs, &crc) == ESP_OK && crc == be32(image->data + image->size - 4));
+        CHECK(crc == crc_of(image->data, image->size - 4));
+        CHECK(dgx_romfs_crc32(&fs, NULL) == ESP_ERR_INVALID_ARG);
+        dgx_romfs_close(&fs);
+        CHECK(dgx_romfs_crc32(&fs, &crc) == ESP_ERR_INVALID_ARG && dgx_romfs_crc32(NULL, &crc) == ESP_ERR_INVALID_ARG);
+        CHECK((mapped ? dgx_romfs_open_memory(plain->data, plain->size, &fs) : open_read(plain, &fs)) == ESP_OK);
+        CHECK(dgx_romfs_crc32(&fs, &crc) == ESP_ERR_NOT_SUPPORTED);
+    }
+}
+
 /* each byte of the image changed in turn: nothing is read outside the source, and verify() never takes it */
 static void every_byte(const bytes_t *image)
 {
@@ -800,6 +860,8 @@ int main(void)
     failing_source(&image);
     from_file(&image);
     from_partition(&image);
+    carried_crc(&image, &plain);
+    installed(&image, &names);
     every_byte(&image);
     CHECK(!outside);
     free(image.data);

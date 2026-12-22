@@ -14,7 +14,7 @@
  *     if (dgx_romfs_open_memory(data, size, &res) == ESP_OK && dgx_romfs_find(&res, "icons/wifi.dgxi", &file) == ESP_OK)
  *         draw(dgx_romfs_data(&res, &file), file.size);
  *
- * Nothing is allocated: the structures live where the caller keeps them. The bytes come from a source: memory, a file,
+ * Nothing is allocated to read a pack: the structures live where the caller keeps them. The bytes come from a source: memory, a file,
  * a partition of the flash or a read function of the program. A mapped one, memory or a mapped partition, gives
  * pointers into itself, dgx_romfs_data(); any source gives pieces, dgx_romfs_read().
  *
@@ -33,6 +33,9 @@
  *
  * An image made by genromfs, without the block and with its names in no order, is read too. It holds files and
  * directories; an entry of another kind, a link or a device, is passed over.
+ *
+ * A program that updates its pack, from an SD card or from the network, writes the new one into the partition by
+ * dgx_romfs_install().
  *
  * The code of this file is in sources of its own: a program that does not call it does not carry it.
  */
@@ -185,6 +188,52 @@ uint32_t dgx_romfs_size(const dgx_romfs_t *fs);
  *         ESP_ERR_INVALID_ARG for a pack that is not open, or the error of the source.
  */
 esp_err_t dgx_romfs_verify(const dgx_romfs_t *fs);
+
+/**
+ * @brief The CRC32 the pack carries at its end, as it was written there: nothing is computed.
+ *
+ * It tells one pack from another without reading either whole: two packs dgx_romfs_verify() takes, of one
+ * dgx_romfs_size() and one CRC32, are the same pack.
+ *
+ * @param crc Out: the CRC32.
+ * @return ESP_OK; ESP_ERR_NOT_SUPPORTED for an image without a block, which has none; ESP_ERR_INVALID_ARG for a pack
+ *         that is not open or a NULL argument, or the error of the source.
+ */
+esp_err_t dgx_romfs_crc32(const dgx_romfs_t *fs, uint32_t *crc);
+
+/**
+ * @brief Told by dgx_romfs_install() as it goes: @p done bytes of @p total are written. Called first with 0, when the
+ * old pack is about to be erased, and last with done equal to total. It runs in the task that installs.
+ */
+typedef void (*dgx_romfs_progress_t)(void *ctx, uint32_t done, uint32_t total);
+
+/**
+ * @brief Write an open pack into the data partition of a label, in place of what is there.
+ *
+ * The pack is of any source, a file of an SD card for example, and has a block. All of it is checked first, by
+ * dgx_romfs_verify(), and until that is done and the partition is known to hold it, the partition is not touched. Then
+ * the old pack is erased and the new one written, its first 512 bytes last, and what is written is read back and
+ * checked. So a write cut short, by a loss of power or a card pulled out, leaves a partition that does not open, or
+ * one dgx_romfs_verify() refuses: a program that checks its pack at every start never runs half of one, and installs
+ * it again.
+ *
+ * Before the call the program closes the pack of that partition and lets go of whatever it took from it: pictures,
+ * fonts and the interpreter with modules read them where they lie. The pack to be written is not one of that partition
+ * itself. While it runs, 4 KB are taken from the heap.
+ *
+ * On the computer and on the linux target of ESP-IDF the pack is written beside the file that stands for the partition,
+ * as <label>.romfs.new, and takes its name when it is whole.
+ *
+ * @param pack     The new pack, open; it stays open.
+ * @param label    The label of the partition.
+ * @param progress Told of the bytes written, or NULL.
+ * @param ctx      Passed to progress.
+ * @return ESP_OK, the partition holding the pack, for dgx_romfs_open_partition(). With the partition as it was: the error
+ *         of dgx_romfs_verify(), ESP_ERR_NOT_FOUND if there is no such partition, ESP_ERR_INVALID_SIZE if the pack is
+ *         larger, ESP_ERR_NO_MEM, ESP_ERR_INVALID_ARG for a NULL label. With the partition holding no pack: the error of
+ *         the source, of erasing or of writing, or ESP_FAIL if the flash does not hold what was written.
+ */
+esp_err_t dgx_romfs_install(const dgx_romfs_t *pack, const char *label, dgx_romfs_progress_t progress, void *ctx);
 
 /**
  * @brief Find a file or a directory.
