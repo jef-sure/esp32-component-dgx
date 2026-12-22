@@ -139,6 +139,37 @@ class Packing(Base):
             off = be(data, off) & ~15
         self.assertGreaterEqual(seen, 6)
 
+    def test_links_resolve(self):
+        """Linux follows a hard link to the header it names until it meets a file or a directory"""
+        data = self.pack("--align", 64)
+        size = be(data, 8)
+        first = 16 + ((data.index(b"\0", 16) - 16 + 1 + 15) // 16) * 16
+        self.assertEqual(be(data, first) & 7, 1)
+        self.assertEqual(be(data, first + 4), first)
+        seen, off = 0, first
+        todo = [first]
+        headers = set()
+        while todo:
+            off = todo.pop()
+            while off:
+                self.assertNotIn(off, headers)
+                headers.add(off)
+                kind = be(data, off) & 7
+                if kind == 1 and be(data, off + 4) != off:
+                    todo.append(be(data, off + 4))
+                off = be(data, off) & ~15
+        for off in sorted(headers):
+            pos, steps = off, 0
+            while be(data, pos) & 7 == 0:
+                self.assertLess(be(data, pos + 4), size)
+                self.assertNotEqual(be(data, pos + 4), pos, "a link to itself")
+                pos = be(data, pos + 4)
+                steps += 1
+                self.assertLessEqual(steps, 2)
+            self.assertIn(be(data, pos) & 7, (1, 2))
+            seen += 1
+        self.assertGreaterEqual(seen, 8)
+
     def test_block(self):
         data = self.pack("--version", "1.4", "--align", 64)
         size = be(data, 8)

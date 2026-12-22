@@ -161,12 +161,14 @@ def pack(entries, volume, version, align):
             kind = struct.unpack_from(">I", out, prev)[0] & 7
             struct.pack_into(">I", out, prev, off | kind)
 
-    def entries_of(node, own, parent):
+    def entries_of(node, own, parent, top=False):
         prev = None
         todo = [(".", own), ("..", parent)] + [(n, node.kids[n]) for n in sorted(node.kids, key=lambda n: n.encode("utf-8"))]
         for name, what in todo:
             if isinstance(what, int):
-                off = header(HARD, what, 0, name)
+                # Linux starts at the first header and follows hard links to a file or a directory: the "." of the
+                # root is that directory, a header of type 1 pointing to itself
+                off = header(DIR if top and name == "." else HARD, what, 0, name)
             elif what.data is None:
                 off = _directory(name, what, parent=own)
             else:
@@ -181,7 +183,7 @@ def pack(entries, volume, version, align):
         entries_of(node, off, parent)
         return off
 
-    entries_of(root, root_off, root_off)
+    entries_of(root, root_off, root_off, True)
     out.extend(bytes(_up(len(out), PAD) - len(out)))
     if len(out) > MAX_SIZE:
         raise RomfsError("image of %d bytes: at most %d" % (len(out), MAX_SIZE))
@@ -209,6 +211,7 @@ class Image:
         self.files = {}  # path: (offset of the data, data)
         self.dirs = []  # paths, in image order
         self.entries = []  # (path, kind, offset of the data or of the header, size), in image order
+        self.root_dot = False
         self.order_errors = []
         self.align_errors = []
 
@@ -310,7 +313,9 @@ def read(image, strict=False):
             nxt, spec, length, name, hlen = head_at(off)
             kind = nxt & 7
             here = prefix + name
-            if kind == HARD:
+            if kind == DIR and off == root and name == "." and spec == off:
+                pass
+            elif kind == HARD:
                 if name not in (".", "..") or length:
                     raise RomfsError("%r at %d is a hard link, which only . and .. may be" % (here, off))
             else:
@@ -323,7 +328,9 @@ def read(image, strict=False):
             if count < 2 and strict and name != (".", "..")[count]:
                 raise RomfsError("directory %r does not start with . and .." % prefix)
             count += 1
-            if kind == DIR:
+            if kind == DIR and off == root and name == "." and spec == off:
+                img.root_dot = True  # the root's own header: its entries are the ones after it
+            elif kind == DIR:
                 img.dirs.append(here)
                 img.entries.append((here, DIR, off, 0))
                 if spec <= off or spec % 16:
@@ -348,6 +355,8 @@ def read(image, strict=False):
 
     walk(root, "")
     if strict:
+        if not img.root_dot:
+            raise RomfsError("the first header is not a directory: Linux cannot mount the image")
         if img.order_errors:
             raise RomfsError("names not in the order of their bytes: %s" % ", ".join(img.order_errors[:3]))
         if img.align_errors:
