@@ -54,8 +54,8 @@ SPI, QSPI, I2C, 8-битной параллельной, параллельно�
 - шрифты из файлов TTF и OTF и картинки из PNG, JPEG, GIF и SVG, которые
   объявляются в CMake и делаются под плату при сборке, с размерами в пунктах
   или миллиметрах под её дисплей;
-- картинки, шрифты, тексты и скрипты в пакете файлов — разделе flash, который
-  читается на месте и записывается без программы;
+- картинки, шрифты, тексты и скрипты в пакете файлов (romfs) — разделе flash,
+  который читается на месте и записывается без программы;
 - свой декодер JPEG для картинок, которые хранятся в JPEG: он работает на
   обоих процессорах там, где их два, а на ESP32-S3 ещё и векторными командами
   и рисует фотографию 320x240 за 10,2 мс, где esp_new_jpeg тратит 17,3; на
@@ -102,7 +102,7 @@ LovyanGFX: один и тот же код работает на всех шин�
   - [Значок или логотип прямо на дисплее](#значок-или-логотип-прямо-на-дисплее)
   - [Картинки из файлов PNG](#картинки-из-файлов-png)
   - [Картинка JPEG](#картинка-jpeg)
-  - [Файлы в отдельном разделе flash](#файлы-в-отдельном-разделе-flash)
+  - [Файлы в отдельном разделе flash (romfs)](#файлы-в-отдельном-разделе-flash-romfs)
   - [Палитра, затухание и вспышка](#палитра-затухание-и-вспышка)
   - [Плавный переход между двумя картинками](#плавный-переход-между-двумя-картинками)
   - [Мягкая фигура как штамп](#мягкая-фигура-как-штамп)
@@ -1011,12 +1011,13 @@ ESP32-P4 декодирует картинку своим железом, а ч�
 [examples/jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo)
 рисует их на CYD.
 
-### Файлы в отдельном разделе flash
+### Файлы в отдельном разделе flash (romfs)
 
 Картинки, шрифты, тексты и скрипты на Tcl можно держать не в прошивке, а в
-пакете: это один файл, который сборка делает из каталога и записывает в свой
-раздел flash. Новую картинку или исправленный текст тогда записывают без
-программы, а программа по-прежнему читает их на месте, без копии в ОЗУ.
+пакете: это один файл, образ romfs, который сборка делает из каталога и
+записывает в свой раздел flash. Новую картинку или исправленный текст тогда
+записывают без программы, а программа по-прежнему читает их на месте, без
+копии в ОЗУ.
 
 ```
 # partitions.csv
@@ -1048,9 +1049,9 @@ idf.py flash        # программа и пакет
 idf.py res-flash    # только пакет
 ```
 
-Пакет — это образ romfs с контрольной суммой и, если её задать, с версией. Пакет
-цел, только если `dgx_romfs_verify()` вернула `ESP_OK`, а по версии,
-`dgx_romfs_version()`, программа узнаёт пакет, сделанный для другой её версии.
+У пакета есть контрольная сумма и, если её задать, версия. Пакет цел, только
+если `dgx_romfs_verify()` вернула `ESP_OK`, а по версии, `dgx_romfs_version()`,
+программа узнаёт пакет, сделанный для другой её версии.
 Те же вызовы открывают пакет на карте SD, а в программе, собранной для
 компьютера, — из файла. `dgx_romfs_install()` записывает пакет с карты в раздел,
 так что программа обновляет его сама:
@@ -2066,7 +2067,7 @@ ESP32-C2, C3, C6 и H2 нет PSRAM: экран, который хранится
 | [Поддерживаемые панели](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md)) | контроллеры, их конструкторы и опции, панель своего модуля |
 | [Шрифты, сделанные при сборке](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md)) | запросы, размеры, буквы, правила, лицензии, мягкие края, патчи |
 | [Картинки из PNG](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md)) | запросы картинок, три вида наборов, цвета, файлы, которые сборка делает и вкладывает в прошивку, формат |
-| [Пакет файлов в отдельном разделе flash](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md)) | картинки, шрифты, тексты и скрипты отдельно от прошивки: раздел, вызов в CMake, чтение файлов, версии, карта SD, формат |
+| [Пакет файлов в отдельном разделе flash](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md)) | картинки, шрифты, тексты и скрипты отдельно от прошивки: раздел, вызов в CMake, чтение файлов, версии, карта SD, формат romfs |
 | [font2c](https://github.com/jef-sure/esp32-component-dgx/blob/main/font2c/README.md), [редактор шрифтов](https://github.com/jef-sure/esp32-component-dgx/blob/main/font-editor/README.md) | конвертация шрифтов руками, исправление глифов |
 | [Рукописный текст](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md)), [перо](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md)) | рукописные шрифты, письмо в темпе пера, мягкое перо и во что оно обходится |
 | [Морфинг](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md)) | морфинг точек и его рендереры |

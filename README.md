@@ -53,8 +53,8 @@ Besides the usual drawing primitives:
 - fonts from TTF and OTF files and pictures from PNG, JPEG, GIF and SVG files,
   declared in CMake and made for the board at build time, sized in points or
   millimetres for its display;
-- pictures, fonts, texts and scripts in a pack of files, a partition of the
-  flash read in place and written without the program;
+- pictures, fonts, texts and scripts in a pack of files (romfs), a partition
+  of the flash read in place and written without the program;
 - a JPEG decoder of its own for pictures kept as JPEG: it runs on both
   processors where the chip has two, and on an ESP32-S3 uses the vector
   instructions too, drawing a 320x240 photo in 10.2 ms where esp_new_jpeg
@@ -100,7 +100,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
   - [An icon or a logo straight on the display](#an-icon-or-a-logo-straight-on-the-display)
   - [Pictures from PNG files](#pictures-from-png-files)
   - [A JPEG picture](#a-jpeg-picture)
-  - [Files in a partition of their own](#files-in-a-partition-of-their-own)
+  - [Files in a partition of their own (romfs)](#files-in-a-partition-of-their-own-romfs)
   - [A palette, a fade and a flash](#a-palette-a-fade-and-a-flash)
   - [Crossfade between two pictures](#crossfade-between-two-pictures)
   - [A soft shape stamped anywhere](#a-soft-shape-stamped-anywhere)
@@ -992,12 +992,13 @@ both. The decoders, the memory they take, the times:
 [examples/jpeg_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/jpeg_demo)
 draws them on a CYD.
 
-### Files in a partition of their own
+### Files in a partition of their own (romfs)
 
 Pictures, fonts, texts and Tcl scripts can stay out of the firmware, in a
-pack: one file the build makes of a directory and writes into a partition of
-the flash. A new picture or a corrected text is then flashed without the
-program, and the program still reads it in place, with no copy in RAM.
+pack: one file, a romfs image, which the build makes of a directory and
+writes into a partition of the flash. A new picture or a corrected text is
+then flashed without the program, and the program still reads it in place,
+with no copy in RAM.
 
 ```
 # partitions.csv
@@ -1029,7 +1030,7 @@ idf.py flash        # the program and the pack
 idf.py res-flash    # the pack alone
 ```
 
-The pack is a romfs image with a checksum and, if you give it one, a version.
+The pack has a checksum and, if you give it one, a version.
 The pack is whole only if `dgx_romfs_verify()` returns `ESP_OK`; the version,
 `dgx_romfs_version()`, tells a pack made for another version of the program.
 The same calls open a pack on an SD card and, in a program built for the
@@ -2036,7 +2037,7 @@ Beyond the recipes:
 | [Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-ru.md)) | the controllers, their constructors and options, a panel of your own module |
 | [Fonts made at build time](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/fonts-ru.md)) | needs, sizes, characters, rules, licenses, soft edges, patches |
 | [Pictures from PNG files](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pictures-ru.md)) | needs of pictures, the three kinds, colors, the files the build makes and embeds, the format |
-| [A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md)) | pictures, fonts, texts and scripts apart from the firmware: the partition, the call in CMake, reading the files, versions, an SD card, the format |
+| [A pack of files in a partition](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/romfs-ru.md)) | pictures, fonts, texts and scripts apart from the firmware: the partition, the call in CMake, reading the files, versions, an SD card, the romfs format |
 | [font2c](https://github.com/jef-sure/esp32-component-dgx/blob/main/font2c/README.md), [the font editor](https://github.com/jef-sure/esp32-component-dgx/blob/main/font-editor/README.md) | converting fonts by hand, fixing glyphs |
 | [Handwriting](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/handwriting-ru.md)), [the pen](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/pen-ru.md)) | handwritten fonts, writing at the pace of a pen, the soft pen and what it costs |
 | [Morphing](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-en.md) ([ru](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/morphing-ru.md)) | the dot morphs and their renderers |
