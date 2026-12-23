@@ -1069,6 +1069,12 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
   бит с `max_transfer_bytes` не меньше 4096; на свои панели на ней программа
   отправляет данные только после `dgx_screen_wait(scr)`.
 
+Карта SD на SPI при сбросе чипа остаётся под питанием и досылает начатый блок,
+поэтому следующий `esp_vfs_fat_sdspi_mount()` может завершиться ошибкой.
+`dgx_sdspi_recover(host, cs)` из `bus/dgx_sdspi_esp32.h` освобождает шину, после
+чего программа монтирует карту ещё раз, см. [Карта SD](romfs-ru.md#карта-sd).
+Хост настраивает сама программа, с DMA.
+
 ```c
 // an SSD1306 and a touch controller on one I2C bus the program owns
 i2c_master_bus_config_t cfg = {

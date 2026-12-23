@@ -461,7 +461,8 @@ if (dgx_romfs_open_file("/sdcard/res.rom", &fresh) == ESP_OK) {
 - 4 KB of the heap are taken while the pack is written.
 - A pack of 1 MB takes 3.6 s on an ESP32-2432S028R: 3.1 s to erase and write,
   0.45 s to read it back. The time to read the new pack from its source comes on
-  top of that, twice: once to check it and once to write it.
+  top of that, twice: once to check it and once to write it. From an SD card on
+  SPI, at the 20 MHz of ESP-IDF, the same pack takes 6.2 s in all.
 - A partition marked `encrypted` is written encrypted, with the same call.
 
 Table 5. What `dgx_romfs_install()` returns
@@ -755,6 +756,23 @@ ESP-IDF 5, takes at most three letters after the point; with
 `CONFIG_FATFS_LFN_HEAP=y` the file may keep the name `res.romfs`. The card has
 to be formatted as FAT32: exFAT, with which cards of 64 GB and more are sold, is
 not read by ESP-IDF.
+
+A reset of the chip leaves the card its power. When it comes while the program
+reads the card, the card on SPI goes on with the block of 512 bytes it was
+sending, and at the next start `esp_vfs_fat_sdspi_mount()` takes these bytes for
+answers: it returns `ESP_ERR_NOT_SUPPORTED`, `ESP_ERR_INVALID_CRC` or another
+error, not always the same. That is not an empty slot, which gives
+`ESP_ERR_TIMEOUT`. `dgx_sdspi_recover()` of `bus/dgx_sdspi_esp32.h` frees the
+bus: it lets the card finish the block, and does not touch its files. Call it
+after a failed mount, then mount again:
+
+```c
+esp_err_t err = esp_vfs_fat_sdspi_mount("/sdcard", &host, &device, &mount, &card);
+if (err != ESP_OK) {
+    dgx_sdspi_recover(SPI3_HOST, PIN_CS);
+    err = esp_vfs_fat_sdspi_mount("/sdcard", &host, &device, &mount, &card);
+}
+```
 
 ## The tool by hand
 

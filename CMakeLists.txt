@@ -38,6 +38,9 @@ else()
 endif()
 
 if(NOT dgx_linux)
+# the bus of an SD card after a reset: a card may be on SPI beside a display on any bus
+list(APPEND srcs "src/bus/sdspi_esp32.c")
+
 if(CONFIG_DGX_ENABLE_SPI)
 	list(APPEND srcs "src/bus/spi_esp32.c" "src/bus/qspi_esp32.c")
 endif()

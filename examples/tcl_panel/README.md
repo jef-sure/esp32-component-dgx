@@ -54,11 +54,12 @@ Table 1. What the program does with the two packs
 | the same pack | a damaged one | the pack of the card is written again and runs |
 | a file copied only in part, a damaged pack or another file | a pack for this program | the display tells it for 3 seconds, nothing is written, and the installed pack runs |
 | a pack larger than the partition | a pack for this program | the display tells `ESP_ERR_INVALID_SIZE` for 3 seconds, nothing is written, and the installed pack runs |
+| a card that does not start | a pack for this program | the display tells the error for 3 seconds, and the installed pack runs |
 | a card with another file system than FAT | a pack for this program | the display tells it for 3 seconds, and the installed pack runs |
 | a pack for another program or for a later number of this one, or a pack that names no program | a pack for this program | the display tells it for 3 seconds, nothing is written, and the installed pack runs |
 | no pack that can be written | a damaged pack, one for another program, or none | the display tells what is wrong with the installed one, and no script runs |
 
-The pack is read whole from the card and checked before the old one is erased. When the power goes or the card is pulled out while it is written, the partition holds no pack that opens, or one whose CRC32 is wrong, and never half of one that runs: at the next start with the card in, it is written again.
+The pack is read whole from the card and checked before the old one is erased. When the power goes or the card is pulled out while it is written, the partition holds no pack that opens, or one whose CRC32 is wrong, and never half of one that runs: at the next start with the card in, it is written again. RST pressed while the card is read leaves it in the middle of a block, since a reset does not take its power away: `card_mount()` in `main/card.c` frees the bus with `dgx_sdspi_recover()` and starts the card once more.
 
 An error of the script that nothing catches is shown on the display too, with its file and line, and the log has the chain of calls that led to it. So is a command the program does not have.
 

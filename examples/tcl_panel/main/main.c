@@ -197,7 +197,8 @@ static bool take_from_card(dgx_screen_t *screen, dgx_romfs_t *res, bool installe
     dgx_romfs_t pack;
     esp_err_t   err = card_mount();
     if (err == ESP_ERR_NOT_FOUND) return false;
-    if (err != ESP_OK) snprintf(why, sizeof why, "The card is not read. Its file system has to be FAT32, not exFAT.");
+    if (err == ESP_FAIL) snprintf(why, sizeof why, "The card is not read. Its file system has to be FAT32, not exFAT.");
+    else if (err != ESP_OK) snprintf(why, sizeof why, "The card does not start: %s. Take it out, put it in and press RST.", esp_err_to_name(err));
     else {
         err = dgx_romfs_open_file(CARD_PACK, &pack);
         if (err == ESP_OK) {

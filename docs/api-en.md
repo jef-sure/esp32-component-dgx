@@ -1055,6 +1055,12 @@ depends on the constructor:
   least 4096; the program sends to its own panels on it only after
   `dgx_screen_wait(scr)`.
 
+An SD card on SPI keeps its power over a reset of the chip and goes on with the
+block it was sending, so the next `esp_vfs_fat_sdspi_mount()` may fail.
+`dgx_sdspi_recover(host, cs)` of `bus/dgx_sdspi_esp32.h` frees the bus; the
+program then mounts the card again, see [An SD card](romfs-en.md#an-sd-card).
+The host is one the program sets up, with DMA.
+
 ```c
 // an SSD1306 and a touch controller on one I2C bus the program owns
 i2c_master_bus_config_t cfg = {

@@ -1,5 +1,23 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **`dgx_sdspi_recover()`** of `bus/dgx_sdspi_esp32.h` frees the SPI bus of an
+  SD card after a reset of the chip. A reset does not take the power from the
+  card. A card that was sending a block goes on with it at the next start, and
+  `esp_vfs_fat_sdspi_mount()` fails with `ESP_ERR_NOT_SUPPORTED`,
+  `ESP_ERR_INVALID_CRC` or another error. The program calls
+  `dgx_sdspi_recover()` after such a failure and mounts the card again.
+
+Fixed:
+
+- **examples/tcl_panel** took a card that a reset had stopped in the middle of
+  a reading for an empty slot, and ran the installed pack without a word. It
+  now calls `dgx_sdspi_recover()` and mounts the card again, and a card that
+  still does not start is told on the display.
+
 ## 0.12.24 - 2026-12-22
 
 A pack of files: a directory of pictures, fonts, texts and Tcl scripts that

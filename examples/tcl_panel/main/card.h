@@ -14,7 +14,7 @@
 esp_err_t card_bus(void);
 
 /* mounts the card: ESP_ERR_NOT_FOUND if there is none in the slot, ESP_FAIL if there is one and no FAT file system is
-   found on it */
+   found on it, another error if the card does not start */
 esp_err_t card_mount(void);
 
 /* takes the card off, its files closed: it may be pulled out */
