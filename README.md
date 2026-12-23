@@ -1898,8 +1898,10 @@ With its own board file for the JC4827W543 the colors come out inverted,
 windows land in wrong places and single pixels are lost; three changes to
 the file cure most of it, but now and then the edge of a window is still
 wrong, and a sprite of the whole screen does not come out, so its time in
-memory above is not of a right picture. On a CO5300 AMOLED, the Waveshare
-ESP32-S3-Touch-AMOLED-1.32, it drew nothing at all. DGX draws on both.
+memory above is not of a right picture. LovyanGFX 1.3.2
+[fixes these faults](https://github.com/lovyan03/LovyanGFX/issues/1037); the
+times of this board above are of 1.3.1. On a CO5300 AMOLED, the Waveshare
+ESP32-S3-Touch-AMOLED-1.32, 1.3.1 drew nothing at all. DGX draws on both.
 
 Fills and pictures take as long as the wire takes in every library. On the
 SPI bus of the CYD small figures are slower in DGX: every drawing goes

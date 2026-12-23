@@ -830,8 +830,9 @@ the row, the memory write alone, and the pixel after a second memory write.
 In memory LovyanGFX sets single pixels faster, and the lines take both the
 same; the rest is the transfer of the screen, the same for both.
 
-The board file of LovyanGFX does not draw this panel right as it is. What
-was seen on the screen, and where it comes from:
+The board file of LovyanGFX 1.3.1 does not draw this panel right as it is;
+1.3.2 fixes it, see below. What was seen on the screen with 1.3.1, and where
+it comes from:
 
 - **The colors are inverted.** `Panel_NV3041A::setInvert()` sends INVON or
   INVOFF by its argument alone and leaves `cfg.invert` out, so the
@@ -852,7 +853,15 @@ was seen on the screen, and where it comes from:
   The pieces fall over one another. The times of LovyanGFX in memory are the
   time to send every byte of the picture, not of a right picture.
 
-The times of LovyanGFX in the table were taken with mode 0,
+LovyanGFX 1.3.2 [fixes these faults](https://github.com/lovyan03/LovyanGFX/issues/1037):
+`cfg.invert` is taken into account, no bytes follow the pixels, the pieces of
+a picture after the first go with 0x3C (memory write continue), and the board
+file uses mode 0. With these fixes the test drew right on this board, straight
+to the display and through a sprite of the whole screen, and no wrong edge of
+a window was seen in several rounds. A program that calls
+`invertDisplay(true)` to correct the colors has to drop that call.
+
+The times of LovyanGFX in the table are of 1.3.1, taken with mode 0,
 `invertDisplay(true)` and no bytes after the pixels. DGX draws the test on
 this board at 40 MHz without these faults, see
 [Drawn in memory and sent](#drawn-in-memory-and-sent).

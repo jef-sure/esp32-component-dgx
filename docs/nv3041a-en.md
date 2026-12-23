@@ -302,7 +302,7 @@ unless the row says otherwise, and what each did.
 | Pieces a multiple of 4 bytes, or 2 bytes more | no clear difference |
 | Pauses of up to 1 ms between pieces | none |
 | More pieces to a frame (a 4000-byte buffer instead of 10424) | strays remain, some of them off in color |
-| SPI mode 1, as LovyanGFX uses | strays remain |
+| SPI mode 1, as LovyanGFX used up to 1.3.1 | strays remain |
 | The weakest drive of the QSPI pins | strays remain |
 | MADCTL without the MX and MY mirroring (the picture upside down) | fewer strays, not none |
 | The address of opcode 0x32 on four lines, as the table in section 6.3.4 of the datasheet reads | the panel ignores the pixels |
