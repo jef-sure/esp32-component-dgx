@@ -72,6 +72,10 @@ int32_t dgxt_get_int(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_value_t *ou
 /* an index into a string of nchars characters: the character it names, which may lie outside the string */
 static int32_t get_index(dgxt_ctx_t *x, dgxt_value_t v, size_t nchars, int64_t *at, dgxt_value_t *out)
 {
+    if (v.kind == DGXT_INT) {
+        *at = v.i;
+        return DGX_TCL_OK;
+    }
     dgxt_text_t  t;
     dgxt_index_t ix;
     int32_t      c = text_of(x, v, &t, out);

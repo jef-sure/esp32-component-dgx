@@ -80,6 +80,10 @@ static int32_t list_of(dgxt_ctx_t *x, dgxt_value_t *v, dgxt_value_t *out)
 /* the value of an index word; end stands for endval */
 static int32_t index_val(dgxt_ctx_t *x, dgxt_value_t v, int64_t endval, int64_t *i, dgxt_value_t *out)
 {
+    if (v.kind == DGXT_INT) {
+        *i = v.i;
+        return DGX_TCL_OK;
+    }
     dgxt_text_t  t;
     dgxt_index_t ix;
     int32_t      c = text_of(x, v, &t, out);

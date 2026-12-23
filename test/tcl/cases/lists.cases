@@ -236,3 +236,19 @@ set p [pt 3]
 proc f {v} { llength $v }
 list [llength $p] [f $p] [f [pt 1 2]]
 >>> 4 4 4
+### index-integer-1: an integer of expr as an index
+set l {a b c}
+set s abc
+set r {}
+foreach d {-2 -1 0 2 3} {
+    set i [expr {$d + 0}]
+    lappend r [lindex $l $i] [lrange $l $i end] [linsert $l $i x] [string index $s $i] [string range $s $i end]
+}
+set r
+>>> {} {a b c} {x a b c} {} abc {} {a b c} {x a b c} {} abc a {a b c} {x a b c} a abc c c {a b x c} c c {} {} {a b c x} {} {}
+### index-integer-2: integers of expr down nested lists, and past the end before one that is no index
+set l {{a b} {c d}}
+set i [expr {2 - 1}]
+set far [expr {4 + 5}]
+list [lindex $l $i $i] [lset l $i $i e] [lindex $l $far $i] [catch {lindex $l $far x} m] $m [expr {0x7fffffff}] [lindex $l [expr {-0x7fffffff - 1}]]
+>>> d {{a b} {c e}} {} 1 {bad index "x": must be integer?[+-]integer? or end?[+-]integer?} 2147483647 {}

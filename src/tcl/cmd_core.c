@@ -392,9 +392,14 @@ DGXT_STEP bool dgxt_index_parse(const char *s, size_t n, index_t *ix)
     return false;
 }
 
-/* *is: whether a word is an index, then in *ix */
+/* *is: whether a word is an index, then in *ix; an integer, as expr gives one, is an index without its text */
 DGXT_STEP static int32_t index_of(dgxt_ctx_t *x, dgxt_value_t v, index_t *ix, bool *is, dgxt_value_t *out)
 {
+    if (v.kind == DGXT_INT) {
+        *ix = (index_t){.off = v.i};
+        *is = true;
+        return DGX_TCL_OK;
+    }
     dgxt_text_t t;
     int32_t     c = text_of(x, v, &t, out);
     *is           = !c && dgxt_index_parse(t.bytes, t.len, ix);
