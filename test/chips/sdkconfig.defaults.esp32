@@ -1,0 +1,2 @@
+# The IRAM of the ESP32 does not hold the code of every option for it at once; test/tcl_firmware builds this one there.
+# CONFIG_DGX_TCL_IN_IRAM is not set
