@@ -343,7 +343,7 @@ typedef dgxt_index_t index_t;
  * one as far as 32 bits without a sign go, either way from 0, which may
  * well lie beyond any list.
  */
-static bool whole_int(const char *text, size_t len, int64_t *v)
+DGXT_STEP static bool whole_int(const char *text, size_t len, int64_t *v)
 {
     dgxt_num_t num;
     if (!len || dgxt_num_scan(text, len, DGXT_NUM_SIGN, &num) != len) return false;
@@ -362,7 +362,7 @@ static bool whole_int(const char *text, size_t len, int64_t *v)
  * integer?[+-]integer? or end?[+-]integer?. White space may surround the
  * first form but not the second, and e and en stand for end, as in Tcl.
  */
-bool dgxt_index_parse(const char *s, size_t n, index_t *ix)
+DGXT_STEP bool dgxt_index_parse(const char *s, size_t n, index_t *ix)
 {
     int64_t a, b;
     ix->end = n && s[0] == 'e';
@@ -393,7 +393,7 @@ bool dgxt_index_parse(const char *s, size_t n, index_t *ix)
 }
 
 /* *is: whether a word is an index, then in *ix */
-static int32_t index_of(dgxt_ctx_t *x, dgxt_value_t v, index_t *ix, bool *is, dgxt_value_t *out)
+DGXT_STEP static int32_t index_of(dgxt_ctx_t *x, dgxt_value_t v, index_t *ix, bool *is, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int32_t     c = text_of(x, v, &t, out);
@@ -424,7 +424,7 @@ static dgxt_value_t index_at(const indexes_t *ix, size_t k)
  * end the result is empty, once the indexes left are found to be indexes.
  * A single word after the list that is no index is a list of indexes.
  */
-int32_t dgxt_core_lindex(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+DGXT_STEP int32_t dgxt_core_lindex(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_mem_t  *m   = x->tcl->config.memory;
     dgxt_error_t err = {0};

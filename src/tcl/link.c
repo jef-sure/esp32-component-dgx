@@ -205,7 +205,7 @@ static float wide_float(const dgxt_text_t *t)
 }
 
 /* converts a value for field f, not a string, when its number or its truth alone tells that it fits: no text is made */
-static bool number_fits(const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit)
+DGXT_STEP static bool number_fits(const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit)
 {
     dgxt_num_t num;
     if (f->kind == DGX_TCL_FIELD_BOOL) {
@@ -225,7 +225,7 @@ static bool number_fits(const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *f
     return f->kind == DGX_TCL_FIELD_UINT32 || (num.i >= ranges[f->kind].min && (int64_t)num.i <= (int64_t)ranges[f->kind].max);
 }
 
-dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit, char why[DGXT_CFIT_WHY_MAX])
+DGXT_STEP dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit, char why[DGXT_CFIT_WHY_MAX])
 {
     dgxt_num_t   num;
     dgxt_text_t *t = &fit->text;
@@ -262,7 +262,7 @@ dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_t *f, dgxt
     return bad(why, "expected integer but got \"", t->bytes, t->len, "\"");
 }
 
-bool dgxt_cfield_put(uint8_t *mem, const dgx_tcl_field_t *f, const dgxt_cfit_t *fit)
+DGXT_STEP bool dgxt_cfield_put(uint8_t *mem, const dgx_tcl_field_t *f, const dgxt_cfit_t *fit)
 {
     uint8_t bytes[4];
     size_t  n;
@@ -472,7 +472,7 @@ static void keep_free(dgx_tcl_t *tcl, dgxt_keep_t *k)
 }
 
 /* frees the holdings let go while functions of watches ran */
-static void sweep(dgx_tcl_t *tcl)
+DGXT_STEP static void sweep(dgx_tcl_t *tcl)
 {
     for (dgxt_keep_t **at = &tcl->keeps; *at;) {
         dgxt_keep_t *k = *at;
@@ -539,7 +539,7 @@ void dgxt_notify(dgx_tcl_t *tcl, dgxt_var_t *g, const char *field, size_t len)
 }
 
 
-dgx_tcl_status_t dgxt_owner_set(dgx_tcl_t *tcl, void *owner, uint32_t param, int32_t value)
+DGXT_STEP dgx_tcl_status_t dgxt_owner_set(dgx_tcl_t *tcl, void *owner, uint32_t param, int32_t value)
 {
     tcl->notifying++;
     dgx_tcl_status_t st = tcl->owner->set(owner, param, value);

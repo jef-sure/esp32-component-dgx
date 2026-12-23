@@ -133,7 +133,7 @@ static void index_build(dgxt_mem_t *m, dgxt_dict_t *d)
         index_add(d, i);
 }
 
-static size_t lookup(dgxt_mem_t *m, dgxt_dict_t *d, const char *bytes, size_t len)
+DGXT_STEP static size_t lookup(dgxt_mem_t *m, dgxt_dict_t *d, const char *bytes, size_t len)
 {
     dgxt_text_t t;
     index_build(m, d);
@@ -153,7 +153,7 @@ static size_t lookup(dgxt_mem_t *m, dgxt_dict_t *d, const char *bytes, size_t le
     return NOT_FOUND;
 }
 
-dgxt_status_t dgxt_dict_find(dgxt_mem_t *m, dgxt_value_t dict, dgxt_value_t key, size_t *pos)
+DGXT_STEP dgxt_status_t dgxt_dict_find(dgxt_mem_t *m, dgxt_value_t dict, dgxt_value_t key, size_t *pos)
 {
     dgxt_text_t   t;
     dgxt_status_t st = dgxt_text_of(m, key, &t);
@@ -194,7 +194,7 @@ dgxt_value_t dgxt_dict_value(dgxt_value_t v, size_t i)
  * pair more: the value of a key it holds is replaced, a new key goes last.
  * Only memory for the text of a key that has none yet can fail.
  */
-static dgxt_status_t set_pair(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, dgxt_value_t val)
+DGXT_STEP static dgxt_status_t set_pair(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, dgxt_value_t val)
 {
     dgxt_text_t   t;
     dgxt_status_t st = dgxt_text_of(m, key, &t);
@@ -213,7 +213,7 @@ static dgxt_status_t set_pair(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, d
     return DGXT_OK;
 }
 
-dgxt_status_t dgxt_dict_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
+DGXT_STEP dgxt_status_t dgxt_dict_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
 {
     if (dgxt_is_dict(*v)) return DGXT_OK;
     if (v->kind == DGXT_NONE) {
@@ -289,7 +289,7 @@ dgxt_status_t dgxt_dict_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt
     return DGXT_OK;
 }
 
-dgxt_status_t dgxt_dict_put(dgxt_mem_t *m, dgxt_value_t *v, dgxt_value_t key, dgxt_value_t val, dgxt_error_t *err)
+DGXT_STEP dgxt_status_t dgxt_dict_put(dgxt_mem_t *m, dgxt_value_t *v, dgxt_value_t key, dgxt_value_t val, dgxt_error_t *err)
 {
     /* the text of the key is made first, while *v still stands unchanged */
     dgxt_text_t   t;

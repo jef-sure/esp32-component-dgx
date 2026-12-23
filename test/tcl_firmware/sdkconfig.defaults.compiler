@@ -1,4 +1,5 @@
-# the compiler of scripts on the chip, and the firmware optimized for speed, -O2, in place of size
+# the compiler of scripts on the chip, the code of the steps in IRAM, and the firmware optimized for speed, -O2, in place of size
 CONFIG_DGX_TCL_COMPILER=y
+CONFIG_DGX_TCL_IN_IRAM=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # CONFIG_COMPILER_OPTIMIZATION_SIZE is not set

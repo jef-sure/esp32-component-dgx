@@ -387,7 +387,7 @@ static bool is_space(int c)
     return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
 }
 
-static dgxt_num_kind_t parse_whole(const char *text, size_t len, unsigned flags, dgxt_num_t *num)
+DGXT_STEP static dgxt_num_kind_t parse_whole(const char *text, size_t len, unsigned flags, dgxt_num_t *num)
 {
     size_t start = 0, end = len;
     while (start < end && is_space((unsigned char)text[start]))

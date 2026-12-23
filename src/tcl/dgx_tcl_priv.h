@@ -1209,15 +1209,31 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
  * of actors are 4% faster with it. Not on the ESP32: the piece of drawing
  * keeps one line in each set of its cache of two ways, and the code of the
  * interpreter would push it out.
+ *
+ * DGXT_STEP marks the rest of what steps run: variables, calls of
+ * procedures, the reading of values, lists and dictionaries, the fields and
+ * the methods of an owner. It stays where the linker puts it, but with
+ * DGX_TCL_IN_IRAM, which lays both in IRAM, past the instruction cache: a
+ * script that wakes between frames finds none of its code in the cache, for
+ * the drawing has pushed it out. The commands a script calls, format or
+ * lsort, stay in flash.
  */
 #if defined(DGX_HOT_SECTION)
 #include "sdkconfig.h"
 #endif
+#if defined(DGX_HOT_SECTION) && defined(CONFIG_DGX_TCL_IN_IRAM)
+#define DGXT_STEP_STR_(x) #x
+#define DGXT_STEP_STR(x)  DGXT_STEP_STR_(x)
+#define DGXT_STEP         __attribute__((section(".dgxt_step." DGXT_STEP_STR(__COUNTER__))))
+#define DGXT_HOT          DGXT_STEP
+#else
+#define DGXT_STEP
 #if defined(CONFIG_IDF_TARGET_ESP32)
 #define DGXT_HOT
 #else
 #include "../dgx_hot_priv.h"
 #define DGXT_HOT DGX_HOT
+#endif
 #endif
 
 /*

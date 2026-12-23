@@ -49,7 +49,7 @@ DGXT_HOT dgxt_str_t *dgxt_str_alloc(dgxt_mem_t *m, size_t len)
     return s;
 }
 
-dgxt_status_t dgxt_str_new(dgxt_mem_t *m, const char *text, size_t len, dgxt_value_t *out)
+DGXT_STEP dgxt_status_t dgxt_str_new(dgxt_mem_t *m, const char *text, size_t len, dgxt_value_t *out)
 {
     if (!len) {
         *out = dgxt_value_empty();
@@ -62,7 +62,7 @@ dgxt_status_t dgxt_str_new(dgxt_mem_t *m, const char *text, size_t len, dgxt_val
     return DGXT_OK;
 }
 
-dgxt_status_t dgxt_str_append(dgxt_mem_t *m, dgxt_value_t *v, const char *text, size_t len)
+DGXT_STEP dgxt_status_t dgxt_str_append(dgxt_mem_t *m, dgxt_value_t *v, const char *text, size_t len)
 {
     if (!len) return DGXT_OK;
     if (v->kind == DGXT_STR && v->str->refs == 1 && v->str->cap - v->str->len >= len) {
@@ -460,7 +460,7 @@ static bool is_space(int c)
  * element would be quoted. Returns false for a list of two elements or
  * more, whose text has a space inside and is never a number or a boolean.
  */
-static bool scalar_of(dgxt_value_t *v, bool *in_list)
+DGXT_STEP static bool scalar_of(dgxt_value_t *v, bool *in_list)
 {
     *in_list = false;
     for (;;) {
@@ -485,7 +485,7 @@ static bool scalar_of(dgxt_value_t *v, bool *in_list)
 }
 
 /* the number of a value; a list here has its text */
-static dgxt_num_kind_t scalar_num(dgxt_value_t v, dgxt_num_t *num)
+DGXT_STEP static dgxt_num_kind_t scalar_num(dgxt_value_t v, dgxt_num_t *num)
 {
     switch (v.kind) {
     case DGXT_INT:
@@ -548,7 +548,7 @@ static bool spaced(dgxt_value_t v)
     return t.len && (is_space((unsigned char)t.bytes[0]) || is_space((unsigned char)t.bytes[t.len - 1]));
 }
 
-dgxt_num_kind_t dgxt_num_of(dgxt_value_t v, dgxt_num_t *num)
+DGXT_STEP dgxt_num_kind_t dgxt_num_of(dgxt_value_t v, dgxt_num_t *num)
 {
     bool in_list;
     num->kind = DGXT_NUM_NONE;
@@ -557,7 +557,7 @@ dgxt_num_kind_t dgxt_num_of(dgxt_value_t v, dgxt_num_t *num)
     return num->kind;
 }
 
-dgxt_bool_t dgxt_bool_of(dgxt_value_t v)
+DGXT_STEP dgxt_bool_t dgxt_bool_of(dgxt_value_t v)
 {
     bool in_list;
     if (!scalar_of(&v, &in_list)) return DGXT_BOOL_NONE;

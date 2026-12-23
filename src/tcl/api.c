@@ -631,7 +631,7 @@ dgx_tcl_str_t dgx_tcl_word_path(const dgx_tcl_value_t *w)
     return (dgx_tcl_str_t){t.bytes, t.len};
 }
 
-size_t dgx_tcl_list_count(dgx_tcl_list_t list)
+DGXT_STEP size_t dgx_tcl_list_count(dgx_tcl_list_t list)
 {
     return dgxt_is_list(list.value) ? dgxt_list_count(list.value) : 0;
 }

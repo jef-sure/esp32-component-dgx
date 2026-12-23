@@ -187,6 +187,9 @@ What makes up the figures:
 - [`DGX_TCL_PAGES`](#memory) adds 1.3 KB with `-Os` and 2 KB with `-O2`.
 - [`DGX_TCL_RELEASE`](#debug-and-release) leaves the line tables out of the
   modules, 7 to 30 % of their size, and adds no code.
+- [`DGX_TCL_IN_IRAM`](#code-in-iram) moves the code that runs the scripts
+  from flash to internal RAM, 30 KB with `-Os` and 37 to 40 KB with `-O2`
+  on an ESP32.
 - [The compiler on the chip](#the-compiler-on-the-chip),
   `DGX_TCL_COMPILER`, adds 107 KB on an ESP32 with `-Os` to a firmware that
   keeps every command. In a firmware that compiles its scripts at build
@@ -468,6 +471,35 @@ memory: without pages a small script peaks at 1.4 KB and holds 0.65 KB at
 rest; pages add about 1.1 KB and cut up the common heap slightly more.
 Turn the option off when the program is short of that kilobyte, as one on
 an ESP32 without PSRAM may be.
+
+#### Code in IRAM
+
+The interpreter runs from flash, through the instruction cache of the
+chip. When scripts wake for a few instructions between frames, as the
+actors of a game do, the drawing has filled the cache meanwhile, and the
+processor waits for flash at every step of the script. The option
+`DGX_TCL_IN_IRAM`, "Keep the code that runs Tcl scripts in IRAM" under
+`DGX_ENABLE_TCL` in the DGX menu, keeps in internal RAM the code that
+steps run: the executor, variables, calls of procedures, values, lists
+and dictionaries, light contexts. The commands a script calls, such as
+`format` or `lsort`, and the modules stay in flash.
+
+The time of one wake on an ESP32 (CYD, ESP32-2432S028R) at 240 MHz, with
+`-O2` and QIO flash at 80 MHz:
+
+| Script | Off | On |
+|---|---:|---:|
+| an actor: two comparisons, `incr`, `expr`, `after`; after the drawing of a frame | 240 µs | 36 µs |
+| the same, nothing drawn between the wakes | 94 µs | 29 µs |
+| a longer procedure: lists, a dictionary, `format`, loops; after the drawing of a frame | 1075 µs | 389 µs |
+| the same, nothing drawn between the wakes | 753 µs | 232 µs |
+
+It is off by default, for its price: 30 KB of IRAM on an ESP32 with `-Os`,
+37 to 40 KB with `-O2`, by what the scripts use. On an ESP32 IRAM is no
+part of the common heap; a program with Wi-Fi may have less of it left,
+and then the linker says `IRAM0 segment data does not fit`. On the other
+chips the memory comes from the heap. Scripts that wake once a second, as
+those of a clock, gain nothing worth the memory.
 
 ### Output and errors
 

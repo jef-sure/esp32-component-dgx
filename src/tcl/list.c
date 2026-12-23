@@ -229,7 +229,7 @@ void dgxt_list_free(dgxt_mem_t *m, dgxt_list_t *list)
     dgxt_container_free(m, (dgxt_value_t){.kind = DGXT_LIST, .list = list});
 }
 
-dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, size_t count, dgxt_value_t *out)
+DGXT_STEP dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, size_t count, dgxt_value_t *out)
 {
     if (!count) {
         *out = dgxt_value_empty();
@@ -244,7 +244,7 @@ dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, size_t cou
     return DGXT_OK;
 }
 
-size_t dgxt_list_count(dgxt_value_t v)
+DGXT_STEP size_t dgxt_list_count(dgxt_value_t v)
 {
     switch (v.kind) {
     case DGXT_LIST:
@@ -421,7 +421,7 @@ static dgxt_status_t pairs_to_list(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t 
     return DGXT_OK;
 }
 
-dgxt_status_t dgxt_list_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
+DGXT_STEP dgxt_status_t dgxt_list_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
 {
     if (dgxt_is_list(*v)) return DGXT_OK;
     if (v->kind == DGXT_DICT || v->kind == DGXT_STRUCT) return pairs_to_list(m, v, err);
@@ -470,7 +470,7 @@ dgxt_status_t dgxt_list_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
 
 /* ---- Changing a list ---------------------------------------------------- */
 
-dgxt_status_t dgxt_list_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt_error_t *err)
+DGXT_STEP dgxt_status_t dgxt_list_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt_error_t *err)
 {
     dgxt_status_t st = dgxt_list_get(m, v, err);
     if (st != DGXT_OK) return st;

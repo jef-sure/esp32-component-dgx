@@ -290,7 +290,8 @@ list(APPEND dgx_priv_requires esp_ringbuf)
 # - The code marked DGX_HOT, what a display behind a bus runs for every window and the shapes made of such
 #   windows, goes into flash in one piece: see src/dgx_hot_priv.h. The code every step of a Tcl script runs, marked
 #   DGXT_HOT, joins it on the chips other than the ESP32: see src/tcl/dgx_tcl_priv.h.
-# - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md and DGX_JPEG_IN_IRAM in Kconfig.
+# - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md, and DGX_JPEG_IN_IRAM and DGX_TCL_IN_IRAM in
+#   Kconfig.
 set(dgx_ldfragments "")
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	set(dgx_lf_entries "    * (dgx_hot_flash)\n")
@@ -306,8 +307,14 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	if(CONFIG_DGX_JPEG_IN_IRAM)
 		string(APPEND dgx_lf_entries "    tjpgd (noflash_text)\n")
 	endif()
+	set(dgx_lf_step "")
+	if(CONFIG_DGX_TCL_IN_IRAM)
+		# the section of DGXT_STEP and DGXT_HOT: src/tcl/dgx_tcl_priv.h
+		set(dgx_lf_step "[sections:dgxt_step]\nentries:\n    .dgxt_step+\n\n[scheme:dgxt_step_iram]\nentries:\n    dgxt_step -> iram0_text\n\n")
+		string(APPEND dgx_lf_entries "    * (dgxt_step_iram)\n")
+	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
-	file(WRITE "${dgx_ldfragments}" "[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")
+	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")
 endif()
 
 idf_component_register(

@@ -206,7 +206,7 @@ bool dgxt_c_named(const dgx_tcl_t *tcl, const char *name, size_t len)
 }
 
 /* the global variable a name of a module links to, made when new; NULL without memory */
-static dgxt_var_t *var_link(dgx_tcl_t *tcl, dgxt_module_t *mod, uint16_t name)
+DGXT_STEP static dgxt_var_t *var_link(dgx_tcl_t *tcl, dgxt_module_t *mod, uint16_t name)
 {
     void **link = &mod->unit.links[name];
     if (!*link) {
@@ -517,7 +517,7 @@ static inline uint8_t f_given(const dgxt_value_t *h)
 DGXT_USTR_CONST(no_name_text, "");
 
 /* the name of local slot of the frame a block runs in; the empty string for one the code keeps for itself, which has none */
-static const dgxt_ustr_t *local_name(const dgxt_module_t *mod, uint32_t block, uint32_t slot)
+DGXT_STEP static const dgxt_ustr_t *local_name(const dgxt_module_t *mod, uint32_t block, uint32_t slot)
 {
     const dgxt_unit_t  *u = &mod->unit;
     const dgxt_block_t *b = &u->blocks[block];
@@ -541,7 +541,7 @@ static void drop_cells(dgxt_ctx_t *x, uint32_t from, uint32_t to)
  * of the frame of its level: the frame of a procedure or the script at the
  * bottom. A frame that is no body costs one test.
  */
-static uint32_t var_frame(dgxt_ctx_t *x, uint32_t f)
+DGXT_STEP static uint32_t var_frame(dgxt_ctx_t *x, uint32_t f)
 {
     for (;;) {
         const dgxt_value_t *h = frame_at(x, f);
@@ -565,7 +565,7 @@ static void late_free(dgxt_mem_t *m, dgxt_late_t *l)
  * that of a destructor destroys its object, and gives v, what the
  * destructor gave, as TclOO does.
  */
-static COLD int32_t late_object(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *v)
+DGXT_STEP static COLD int32_t late_object(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *v)
 {
     for (dgxt_late_t *l = h[2].late; l; l = l->next) {
         if ((l->kind != DGXT_LATE_MAKE && l->kind != DGXT_LATE_KILL) || l->value.kind != DGXT_REF) continue;
@@ -611,7 +611,7 @@ static void free_late(dgxt_mem_t *m, dgxt_value_t *h)
 }
 
 /* a record for a frame: of kind, named by len bytes of name, holding no value; NULL without memory */
-static dgxt_late_t *late_new(dgxt_mem_t *m, uint8_t kind, const char *name, size_t len)
+DGXT_STEP static dgxt_late_t *late_new(dgxt_mem_t *m, uint8_t kind, const char *name, size_t len)
 {
     if (len >= UINT32_MAX || len > SIZE_MAX - sizeof(dgxt_late_t) - 1) return NULL;
     dgxt_late_t *l = dgxt_alloc(m, sizeof *l + len + 1);
@@ -698,7 +698,7 @@ static dgxt_value_t *chain_end(dgxt_value_t *cell, dgxt_var_t **global)
  * may have become a link to a field since: that is no structure, as
  * field_op() reads the kind.
  */
-static void ref_follow(dgxt_value_t *cell, dgxt_var_t *global, ref_t *r)
+DGXT_STEP static void ref_follow(dgxt_value_t *cell, dgxt_var_t *global, ref_t *r)
 {
     r->field  = NULL;
     r->slot   = false;
@@ -806,7 +806,7 @@ static size_t field_at(const char *name, size_t len)
 }
 
 /* a local of a procedure by its name: one of its block, or one made at run time, made now when create is set */
-static dgxt_value_t *local_by_name(dgxt_ctx_t *x, dgxt_value_t *h, const char *name, size_t len, bool create)
+DGXT_STEP static dgxt_value_t *local_by_name(dgxt_ctx_t *x, dgxt_value_t *h, const char *name, size_t len, bool create)
 {
     const dgxt_unit_t  *u     = &f_mod(h)->unit;
     const dgxt_block_t *b     = &u->blocks[f_block(h)];
@@ -873,7 +873,7 @@ static dgxt_late_t *frame_words(dgxt_value_t *h)
  * first, as a list with the frame, for info level. A cell that is no
  * parameter needs nothing, and takes no more than two comparisons.
  */
-static int32_t keep_words(dgxt_ctx_t *x, dgxt_value_t *h, const dgxt_value_t *cell, dgxt_value_t *out)
+DGXT_STEP static int32_t keep_words(dgxt_ctx_t *x, dgxt_value_t *h, const dgxt_value_t *cell, dgxt_value_t *out)
 {
     const dgxt_value_t *params = &x->cells[f_locals(h)];
     uint32_t            np     = f_nparams(h);
@@ -895,7 +895,7 @@ static bool writes(dgxt_var_op_t op)
  * found as that one. write: the variable is about to be written, which a
  * parameter of the procedure tells info level of first.
  */
-static int32_t resolve(dgxt_ctx_t *x, const char *name, size_t len, bool create, bool write, ref_t *r, dgxt_value_t *out)
+DGXT_STEP static int32_t resolve(dgxt_ctx_t *x, const char *name, size_t len, bool create, bool write, ref_t *r, dgxt_value_t *out)
 {
     r->cell     = NULL;
     r->global   = NULL;
@@ -1068,7 +1068,7 @@ static int32_t cvar_op(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t f
                        uint8_t flags, dgxt_value_t *out);
 
 /* an operation on a variable found: vals are the values it takes, flags those of UNSET; *out its result */
-static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
+DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
                       dgxt_value_t *out)
 {
     dgxt_mem_t   *m    = mem_of(x);
@@ -1434,7 +1434,7 @@ static int32_t cvar_op(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t f
  * An operation on a variable found, which may stand for a field: then it
  * acts on that field, and messages name the variable as nm does.
  */
-static int32_t ref_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
+DGXT_STEP static int32_t ref_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
                       dgxt_value_t *out)
 {
     if (r->field) return field_op_at(x, op, r, nm, r->field->name, r->field->len, vals, n, flags, out);
@@ -1449,7 +1449,7 @@ static COLD int32_t fail_nested(dgxt_ctx_t *x, dgxt_var_op_t op, const vname_t *
     return fail_var(x, out, field_verb(op), nm, "\": variable isn't array");
 }
 
-int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, bool *taken, dgxt_value_t *out)
+DGXT_STEP int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, bool *taken, dgxt_value_t *out)
 {
     x->taken  = false;
     int32_t c = dgxt_var_named(x, op, name, NULL, 0, VAR_TAKE, out);
@@ -1457,7 +1457,7 @@ int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, bool *
     return c;
 }
 
-int32_t dgxt_var_named(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, dgxt_value_t *vals, uint32_t n, uint8_t flags, dgxt_value_t *out)
+DGXT_STEP int32_t dgxt_var_named(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, dgxt_value_t *vals, uint32_t n, uint8_t flags, dgxt_value_t *out)
 {
     dgxt_text_t t;
     if (dgxt_text_of(mem_of(x), name, &t) != DGXT_OK) return dgxt_fail_nomem(out);
@@ -1488,7 +1488,7 @@ typedef struct
  * to another. A variable that stands for a field gives that field. false
  * when that leads to a field of a field, which no link stands for.
  */
-static COLD bool target_of(dgxt_value_t *cell, dgxt_var_t *global, target_t *t)
+DGXT_STEP static COLD bool target_of(dgxt_value_t *cell, dgxt_var_t *global, target_t *t)
 {
     dgxt_var_t   *g   = global;
     dgxt_value_t *end = chain_end(cell, &g);
@@ -1508,7 +1508,7 @@ static COLD bool target_of(dgxt_value_t *cell, dgxt_var_t *global, target_t *t)
 }
 
 /* before the link in cell is replaced: the record of a field it leads to is freed, taken out of the records of frame h unless the link owns it */
-static COLD void unlink_cell(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell)
+DGXT_STEP static COLD void unlink_cell(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell)
 {
     if (cell->kind != DGXT_ALIAS || cell->link->kind != DGXT_FIELD) return;
     dgxt_late_t *rec = late_of(cell->link);
@@ -1542,7 +1542,7 @@ static bool links_to(const dgxt_value_t *cell, const target_t *t)
  * in or of a frame below, or to a global variable, which a global variable
  * also does: a link never outlives what it leads to.
  */
-static COLD int32_t make_link(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell, dgxt_var_t *gvar, const target_t *t, const char *name, size_t len,
+DGXT_STEP static COLD int32_t make_link(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell, dgxt_var_t *gvar, const target_t *t, const char *name, size_t len,
                          dgxt_value_t *out)
 {
     dgxt_mem_t *m = mem_of(x);
@@ -1576,7 +1576,7 @@ static COLD int32_t make_link(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell
  * makes the local in cell, one of frame h, stand for a global variable, as GLOBAL does: h is the frame that owns the
  * local, not that of a body which names it
  */
-static COLD int32_t make_alias(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell, dgxt_var_t *g, const char *name, size_t len, dgxt_value_t *out)
+DGXT_STEP static COLD int32_t make_alias(dgxt_ctx_t *x, dgxt_value_t *h, dgxt_value_t *cell, dgxt_var_t *g, const char *name, size_t len, dgxt_value_t *out)
 {
     target_t t;
     if (!target_of(&g->value, g, &t)) {
@@ -2047,7 +2047,7 @@ COLD int32_t dgxt_info_names(dgxt_ctx_t *x, dgxt_names_t which, const dgxt_value
  * error the stack is left as it is, for the exception to cut.
  */
 /* the name of the parameter or the field of instruction PARAM and the others at pc, as its errors give it */
-static vname_t owner_name(dgxt_ctx_t *x, const uint8_t *pc)
+DGXT_STEP static vname_t owner_name(dgxt_ctx_t *x, const uint8_t *pc)
 {
     const dgxt_unit_t *u    = &f_mod(frame_at(x, x->frame))->unit;
     uint32_t           k    = U16(pc + 2);
@@ -2062,7 +2062,7 @@ static vname_t owner_name(dgxt_ctx_t *x, const uint8_t *pc)
  * lies in the owner, or through its function set, a value that does not
  * fit an error first; a field read through its function get.
  */
-static int32_t owner_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out)
+DGXT_STEP static int32_t owner_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out)
 {
     static const dgx_tcl_field_t param = {.name = "", .size = 4, .kind = DGX_TCL_FIELD_INT32};
     const dgx_tcl_owner_t       *o     = x->tcl->owner;
@@ -2121,7 +2121,7 @@ static int32_t owner_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out)
     return DGX_TCL_OK;
 }
 
-static NOINLINE int32_t var_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out, uint32_t *len)
+DGXT_STEP static NOINLINE int32_t var_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out, uint32_t *len)
 {
     /* a short form: the instruction it stands for, with its result not pushed, and with the increment in the instruction */
     uint32_t op   = pc[0];
@@ -2825,7 +2825,7 @@ static int32_t spread(dgxt_ctx_t *x, uint32_t *n, dgxt_value_t *out)
  * locals, the count of turns 0 after them, unless state is NULL. On an
  * error the stack is left as it was, for the exception to cut.
  */
-static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lists, uint32_t n, dgxt_value_t *state, dgxt_value_t *out)
+DGXT_STEP static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lists, uint32_t n, dgxt_value_t *state, dgxt_value_t *out)
 {
     dgxt_mem_t  *m   = mem_of(x);
     dgxt_error_t err = {0};
@@ -2839,7 +2839,7 @@ static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lists, uint32
 }
 
 /* FOREACH_END_L at pc: the loop is over, its locals let their lists go */
-static NOINLINE void foreach_end_l(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *locals)
+DGXT_STEP static NOINLINE void foreach_end_l(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *locals)
 {
     dgxt_mem_t *m = mem_of(x);
     for (dgxt_value_t *c = locals + pc[2], *e = c + pc[1] + 1; c < e; c++) {
@@ -3740,7 +3740,7 @@ DGXT_HOT static NOINLINE bool jump_fast(dgxt_ctx_t *x, uint32_t id, uint32_t top
  * procedure to end, or the error of a pause or a jump that cannot be, or of
  * a wait in a light context, which its owner runs.
  */
-static int32_t light_ask(dgxt_ctx_t *x, dgxt_call_t *call, uint32_t words, uint32_t n, uint32_t result, uint32_t at, int32_t *code)
+DGXT_STEP static int32_t light_ask(dgxt_ctx_t *x, dgxt_call_t *call, uint32_t words, uint32_t n, uint32_t result, uint32_t at, int32_t *code)
 {
     dgxt_value_t   v;
     dgxt_module_t *md;
@@ -4320,12 +4320,12 @@ static COLD int32_t fail_proc(dgxt_ctx_t *x, dgxt_value_t *out, const char *name
     return c;
 }
 
-uint32_t dgxt_proc_id(const dgxt_module_t *md, uint32_t proc)
+DGXT_STEP uint32_t dgxt_proc_id(const dgxt_module_t *md, uint32_t proc)
 {
     return md->number == DGXT_NONE16 ? 0 : ((uint32_t)md->number + 1u) << 16 | proc;
 }
 
-int32_t dgxt_proc_word(dgxt_ctx_t *x, dgxt_value_t v, uint32_t *id, dgxt_value_t *out)
+DGXT_STEP int32_t dgxt_proc_word(dgxt_ctx_t *x, dgxt_value_t v, uint32_t *id, dgxt_value_t *out)
 {
     const dgxt_command_t *c;
     dgxt_text_t           t;
@@ -4433,7 +4433,7 @@ static NOINLINE int32_t convert_ints(dgxt_ctx_t *x, dgxt_value_t *v, dgxt_value_
  * stays while the command runs, a list read. index: an integer of an enum
  * is the number of its word, as INVOKE_C has it, else the text is read.
  */
-NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out)
+DGXT_STEP NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out)
 {
     dgxt_mem_t  *m = mem_of(x);
     dgxt_num_t   num;
@@ -7959,7 +7959,7 @@ static void ctx_end(dgxt_ctx_t *x, int32_t code, dgxt_value_t v)
 }
 
 /* the frame of the script of file x->script at the bottom of the stack */
-static void script_start(dgxt_ctx_t *x)
+DGXT_STEP static void script_start(dgxt_ctx_t *x)
 {
     const dgxt_block_t *b = &x->mod->unit.blocks[x->script];
     if ((uint64_t)DGXT_FRAME_CELLS + b->stack > x->ncells) {
@@ -7973,7 +7973,7 @@ static void script_start(dgxt_ctx_t *x)
 }
 
 /* the script at the bottom ended normally: the next one starts, or the context ends with v; under its stack lies only its frame */
-static void script_done(dgxt_ctx_t *x, dgxt_value_t v)
+DGXT_STEP static void script_done(dgxt_ctx_t *x, dgxt_value_t v)
 {
     drop_cells(x, DGXT_FRAME_CELLS, x->sp);
     x->sp = 0;
@@ -8001,7 +8001,7 @@ static void body_done(dgxt_ctx_t *x, int32_t code, dgxt_value_t v)
  * left words with calls them in its place, a call that is no step of its
  * own: the call of tailcall that left them was one.
  */
-static NOINLINE void frame_done(dgxt_ctx_t *x, dgxt_value_t v)
+DGXT_STEP static NOINLINE void frame_done(dgxt_ctx_t *x, dgxt_value_t v)
 {
     dgxt_value_t *h    = frame_at(x, x->frame);
     uint8_t       kind = f_kind(h);
@@ -8616,7 +8616,7 @@ static NOINLINE int32_t insn_invoke_dyn(dgxt_ctx_t *x, uint32_t n, uint8_t how, 
 }
 
 /* GLOBAL: local slot of the frame on top made an alias of the global variable name links to */
-static COLD int32_t insn_global(dgxt_ctx_t *x, uint8_t slot, uint16_t name, dgxt_value_t *out)
+DGXT_STEP static COLD int32_t insn_global(dgxt_ctx_t *x, uint8_t slot, uint16_t name, dgxt_value_t *out)
 {
     dgxt_value_t *h = frame_at(x, x->frame);
     dgxt_var_t   *g = var_link(x->tcl, f_mod(h), name);
@@ -8634,7 +8634,7 @@ static COLD int32_t insn_global(dgxt_ctx_t *x, uint8_t slot, uint16_t name, dgxt
  * turn begins, the values of its variables pushed and the top of the
  * stack left in x->sp.
  */
-static NOINLINE int32_t foreach_next(dgxt_ctx_t *x, dgxt_value_t *sp, uint32_t n, const uint8_t *counts, dgxt_value_t *state, dgxt_value_t *out)
+DGXT_STEP static NOINLINE int32_t foreach_next(dgxt_ctx_t *x, dgxt_value_t *sp, uint32_t n, const uint8_t *counts, dgxt_value_t *state, dgxt_value_t *out)
 {
     bool     more = false;
     uint64_t i;
@@ -8760,7 +8760,7 @@ static inline __attribute__((always_inline)) bool quick_int(dgxt_value_t v, int3
  * comparing a and b, 0 below, 1 equal, 2 above, 3 unordered, as cmp has
  * its bits; an operator of order in cmp compares numbers only.
  */
-static NOINLINE int32_t insn_jump_cmp(dgxt_ctx_t *x, const uint8_t *pc, uint8_t cmp, const dgxt_value_t *sp, int32_t *outcome, dgxt_value_t *out)
+DGXT_STEP static NOINLINE int32_t insn_jump_cmp(dgxt_ctx_t *x, const uint8_t *pc, uint8_t cmp, const dgxt_value_t *sp, int32_t *outcome, dgxt_value_t *out)
 {
     dgxt_value_t a, b;
     int32_t      c;
@@ -8840,7 +8840,7 @@ static NOINLINE int32_t insn_llength(dgxt_ctx_t *x, dgxt_value_t *sp, dgxt_value
 }
 
 /* CASE: YES when the text of v is that of the string k */
-static NOINLINE int32_t insn_case(dgxt_ctx_t *x, dgxt_value_t v, const dgxt_ustr_t *k, dgxt_value_t *out)
+DGXT_STEP static NOINLINE int32_t insn_case(dgxt_ctx_t *x, dgxt_value_t v, const dgxt_ustr_t *k, dgxt_value_t *out)
 {
     dgxt_text_t t;
     if (dgxt_text_of(mem_of(x), v, &t) != DGXT_OK) return dgxt_fail_nomem(out);
@@ -11194,7 +11194,7 @@ const dgxt_module_t dgxt_list_runner = {
 };
 
 /* a context that runs blocks first .. end - 1 of mod, ready to begin with the first, or ended when there is none */
-static dgxt_ctx_t *ctx_alloc(dgx_tcl_t *tcl, const dgxt_module_t *mod, uint32_t first, uint32_t end, uint32_t ncells)
+DGXT_STEP static dgxt_ctx_t *ctx_alloc(dgx_tcl_t *tcl, const dgxt_module_t *mod, uint32_t first, uint32_t end, uint32_t ncells)
 {
     if (ncells > DGX_TCL_STACK_MAX) return NULL;
     dgxt_ctx_t *x = dgxt_alloc(tcl->config.memory, sizeof *x + (size_t)ncells * sizeof(dgxt_value_t));
@@ -11220,7 +11220,7 @@ dgxt_ctx_t *dgxt_ctx_new(dgx_tcl_t *tcl, dgxt_module_t *mod, uint32_t ncells)
     return ctx_alloc(tcl, mod, 0, mod->unit.head->nscripts, ncells);
 }
 
-dgxt_ctx_t *dgxt_ctx_new_script(dgx_tcl_t *tcl, dgxt_value_t script, uint32_t ncells)
+DGXT_STEP dgxt_ctx_t *dgxt_ctx_new_script(dgx_tcl_t *tcl, dgxt_value_t script, uint32_t ncells)
 {
     if (script.kind == DGXT_CODE) return ctx_alloc(tcl, script.mod, script.aux16, script.aux16 + 1u, ncells);
     dgxt_ctx_t *x = ctx_alloc(tcl, &dgxt_list_runner, 0, 1, ncells);
@@ -11268,7 +11268,7 @@ static inline __attribute__((always_inline)) void ctx_let_go(dgxt_ctx_t *x)
     }
 }
 
-void dgxt_ctx_free(dgxt_ctx_t *x)
+DGXT_STEP void dgxt_ctx_free(dgxt_ctx_t *x)
 {
     ctx_let_go(x);
     dgx_tcl_t     *tcl = x->tcl;
@@ -11788,7 +11788,7 @@ static int32_t class_slot(dgxt_ctx_t *x, dgxt_module_t *mod, uint32_t slot, uint
  * exported; any other is the method of its own class and of those below
  * it, exported in all of them or in none.
  */
-static bool class_has(const dgxt_unit_t *u, uint32_t cls, uint32_t proc, bool exported)
+DGXT_STEP static bool class_has(const dgxt_unit_t *u, uint32_t cls, uint32_t proc, bool exported)
 {
     uint16_t parent = dgxt_unit_proc(u, proc)->parent;
     if (parent == DGXT_NONE16 || cls >= u->head->nclasses) return false;

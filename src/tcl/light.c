@@ -35,7 +35,7 @@ dgx_tcl_proc_t dgx_tcl_proc_find(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, con
     return p;
 }
 
-dgx_tcl_proc_t dgx_tcl_proc_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number)
+DGXT_STEP dgx_tcl_proc_t dgx_tcl_proc_at(dgx_tcl_t *tcl, const dgx_tcl_unit_t *unit, uint32_t number)
 {
     dgx_tcl_proc_t p  = {0};
     dgxt_module_t *md = dgxt_unit_module(tcl, unit);
@@ -545,7 +545,7 @@ dgx_tcl_called_t dgx_tcl_method_call(dgx_tcl_t *tcl, dgx_tcl_ooclass_t cls, dgx_
 
 /* ---- Commands ----------------------------------------------------------- */
 
-dgx_tcl_status_t dgx_tcl_word_proc(dgx_tcl_call_t *call, const dgx_tcl_value_t *w, dgx_tcl_proc_t *proc)
+DGXT_STEP dgx_tcl_status_t dgx_tcl_word_proc(dgx_tcl_call_t *call, const dgx_tcl_value_t *w, dgx_tcl_proc_t *proc)
 {
     dgxt_value_t v;
     if (!dgxt_proc_word(call->x, *w, &proc->id, &v)) return DGX_TCL_OK;
@@ -563,7 +563,7 @@ DGXT_HOT dgx_tcl_status_t dgx_tcl_light_pause(dgx_tcl_call_t *call, int32_t valu
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_jump(dgx_tcl_call_t *call, dgx_tcl_proc_t proc)
+DGXT_STEP dgx_tcl_status_t dgx_tcl_jump(dgx_tcl_call_t *call, dgx_tcl_proc_t proc)
 {
     call->tcl->light_ops = &dgxt_light_ops;
     call->ask            = DGXT_ASK_JUMP;

@@ -200,7 +200,7 @@ NO_ASAN static inline bool page_has(const dgxt_page_t *pg, const void *p)
 }
 
 /* a page into order[], which has room for it */
-static void order_insert(dgxt_pages_t *s, dgxt_page_t *pg)
+DGXT_STEP static void order_insert(dgxt_pages_t *s, dgxt_page_t *pg)
 {
     uint32_t i = place_after(s, pg);
     memmove(&s->order[i + 1], &s->order[i], (s->count - i) * sizeof s->order[0]);
@@ -208,7 +208,7 @@ static void order_insert(dgxt_pages_t *s, dgxt_page_t *pg)
     s->count++;
 }
 
-static void order_remove(dgxt_pages_t *s, dgxt_page_t *pg)
+DGXT_STEP static void order_remove(dgxt_pages_t *s, dgxt_page_t *pg)
 {
     uint32_t i = place_after(s, pg) - 1;
     memmove(&s->order[i], &s->order[i + 1], (s->count - i - 1) * sizeof s->order[0]);
@@ -294,7 +294,7 @@ static bool spare_release(dgxt_mem_t *m)
  * or a pair both empty, leaves the counters and is kept unless something is
  * kept already. With the last that held a piece, all goes back.
  */
-NO_ASAN static __attribute__((noinline)) void page_empty(dgxt_mem_t *m, dgxt_pages_t *s, dgxt_page_t *pg)
+DGXT_STEP NO_ASAN static __attribute__((noinline)) void page_empty(dgxt_mem_t *m, dgxt_pages_t *s, dgxt_page_t *pg)
 {
     list_drop(&s->head[pg->cls], pg);
     s->npages[pg->cls]--;
@@ -383,7 +383,7 @@ NO_ASAN static dgxt_page_t *page_new(dgxt_mem_t *m, unsigned c)
 }
 
 /* a piece of class c when no page of the class has a free slot */
-NO_ASAN static __attribute__((noinline)) void *piece_new(dgxt_mem_t *m, unsigned c, size_t size)
+DGXT_STEP NO_ASAN static __attribute__((noinline)) void *piece_new(dgxt_mem_t *m, unsigned c, size_t size)
 {
     dgxt_page_t *pg = page_new(m, c);
     return pg ? cut(m->pages, pg, c, size) : take(m, size);
@@ -513,7 +513,7 @@ static bool spare_release(dgxt_mem_t *m)
 
 #endif
 
-static void *take(dgxt_mem_t *m, size_t size)
+DGXT_STEP static void *take(dgxt_mem_t *m, size_t size)
 {
     if (m->limit && (m->used >= m->limit || size > m->limit - m->used)) return NULL;
     void *p;

@@ -448,4 +448,17 @@ config DGX_TCL_PAGES
         faster. Turn it off when the program is short of RAM. See
         "Memory" in docs/tcl-c-api-en.md.
 
+config DGX_TCL_IN_IRAM
+    bool "Keep the code that runs Tcl scripts in IRAM"
+    depends on DGX_ENABLE_TCL
+    default n
+    help
+        Turn it on when scripts wake many times a second between frames, as
+        the actors of a game do: their code is not pushed out of the
+        instruction cache by the drawing then.
+
+        Takes 30 to 40 KB of IRAM on an ESP32, which may not fit beside
+        Wi-Fi, and of the heap on the other chips. See "Code in IRAM" in
+        docs/tcl-c-api-en.md.
+
 endmenu

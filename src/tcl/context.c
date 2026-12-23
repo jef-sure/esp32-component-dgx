@@ -923,7 +923,7 @@ static int32_t no_wait(dgxt_ctx_t *x, dgxt_value_t *out)
     return dgxt_fail(x, out, dgxt_no_wait_text(x), NULL, 0, NULL);
 }
 
-int32_t dgxt_cmd_after(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+DGXT_STEP int32_t dgxt_cmd_after(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_num_t  num;
     dgxt_text_t t;
