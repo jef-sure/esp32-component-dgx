@@ -2437,7 +2437,7 @@ static int32_t compare_order(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t
 }
 
 /* a binary operator over a and b; b may be read as a list in place */
-static int32_t op_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t *b, dgxt_value_t *r, dgxt_value_t *out)
+DGXT_STEP static int32_t op_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t *b, dgxt_value_t *r, dgxt_value_t *out)
 {
     dgxt_num_t        na, nb;
     int32_t           c, ia, ib, ir = 0;
@@ -3368,7 +3368,7 @@ DGXT_HOT bool dgxt_light_begin(dgxt_ctx_t *x, dgxt_module_t *md, uint8_t state)
     return true;
 }
 
-void dgxt_sync_begin(dgxt_ctx_t *x, dgxt_module_t *md, uint32_t proc, const dgx_tcl_number_t *words, uint32_t n)
+DGXT_STEP void dgxt_sync_begin(dgxt_ctx_t *x, dgxt_module_t *md, uint32_t proc, const dgx_tcl_number_t *words, uint32_t n)
 {
     const dgxt_unit_t  *u    = &md->unit;
     const dgxt_block_t *p    = dgxt_unit_proc(u, proc);
@@ -8705,7 +8705,7 @@ static NOINLINE int32_t insn_unary(dgxt_ctx_t *x, int op, dgxt_value_t *sp, dgxt
 }
 
 /* a binary operator: the two values on top of sp become its result, under the top */
-static NOINLINE int32_t insn_binary(dgxt_ctx_t *x, int op, dgxt_value_t *sp, dgxt_value_t *out)
+DGXT_STEP static NOINLINE int32_t insn_binary(dgxt_ctx_t *x, int op, dgxt_value_t *sp, dgxt_value_t *out)
 {
     dgxt_value_t r;
     int32_t      c = op_binary(x, op, sp[-2], &sp[-1], &r, out);

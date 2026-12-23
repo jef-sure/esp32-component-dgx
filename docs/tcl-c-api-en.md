@@ -188,7 +188,7 @@ What makes up the figures:
 - [`DGX_TCL_RELEASE`](#debug-and-release) leaves the line tables out of the
   modules, 7 to 30 % of their size, and adds no code.
 - [`DGX_TCL_IN_IRAM`](#code-in-iram) moves the code that runs the scripts
-  from flash to internal RAM, 30 KB with `-Os` and 37 to 40 KB with `-O2`
+  from flash to internal RAM, 31 KB with `-Os` and 39 to 42 KB with `-O2`
   on an ESP32.
 - [The compiler on the chip](#the-compiler-on-the-chip),
   `DGX_TCL_COMPILER`, adds 107 KB on an ESP32 with `-Os` to a firmware that
@@ -494,8 +494,8 @@ The time of one wake on an ESP32 (CYD, ESP32-2432S028R) at 240 MHz, with
 | a longer procedure: lists, a dictionary, `format`, loops; after the drawing of a frame | 1075 µs | 389 µs |
 | the same, nothing drawn between the wakes | 753 µs | 232 µs |
 
-It is off by default, for its price: 30 KB of IRAM on an ESP32 with `-Os`,
-37 to 40 KB with `-O2`, by what the scripts use. On an ESP32 IRAM is no
+It is off by default, for its price: 31 KB of IRAM on an ESP32 with `-Os`,
+39 to 42 KB with `-O2`, by what the scripts use. On an ESP32 IRAM is no
 part of the common heap; a program with Wi-Fi may have less of it left,
 and then the linker says `IRAM0 segment data does not fit`. On the other
 chips the memory comes from the heap. Scripts that wake once a second, as

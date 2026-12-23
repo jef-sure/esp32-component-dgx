@@ -100,7 +100,7 @@ static const char *class_label(const dgxt_unit_t *u, uint32_t k, char num[DGXT_N
  * class of id, with call naming the function: an exported method of the
  * class, as the name it has leads to; else the program is told, false.
  */
-static bool class_enters(dgx_tcl_t *tcl, const char *call, uint32_t id, dgxt_module_t *md, uint32_t proc, dgxt_module_t **cmod, uint32_t *cls)
+DGXT_STEP static bool class_enters(dgx_tcl_t *tcl, const char *call, uint32_t id, dgxt_module_t *md, uint32_t proc, dgxt_module_t **cmod, uint32_t *cls)
 {
     char   num[DGXT_NUM_TEXT_MAX], cnum[DGXT_NUM_TEXT_MAX];
     size_t len;
@@ -537,7 +537,7 @@ dgx_tcl_called_t dgx_tcl_proc_call(dgx_tcl_t *tcl, dgx_tcl_proc_t proc, void *ow
     return sync_call(tcl, 0, proc, owner, words, n, steps, result, "dgx_tcl_proc_call()", call_entry);
 }
 
-dgx_tcl_called_t dgx_tcl_method_call(dgx_tcl_t *tcl, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method, void *owner, const dgx_tcl_number_t *words,
+DGXT_STEP dgx_tcl_called_t dgx_tcl_method_call(dgx_tcl_t *tcl, dgx_tcl_ooclass_t cls, dgx_tcl_proc_t method, void *owner, const dgx_tcl_number_t *words,
                                      uint32_t n, uint32_t steps, dgx_tcl_number_t *result)
 {
     return sync_call(tcl, cls.id, method, owner, words, n, steps, result, "dgx_tcl_method_call()", class_enters);
