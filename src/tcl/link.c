@@ -204,53 +204,62 @@ static float wide_float(const dgxt_text_t *t)
     return neg ? -f : f;
 }
 
+/* converts a value for field f, not a string, when its number or its truth alone tells that it fits: no text is made */
+static bool number_fits(const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit)
+{
+    dgxt_num_t num;
+    if (f->kind == DGX_TCL_FIELD_BOOL) {
+        dgxt_bool_t b = dgxt_bool_of(v);
+        fit->i        = b == DGXT_BOOL_TRUE;
+        return b == DGXT_BOOL_TRUE || b == DGXT_BOOL_FALSE;
+    }
+    dgxt_num_kind_t k = dgxt_num_of(v, &num);
+    if (f->kind == DGX_TCL_FIELD_FLOAT) {
+        if (k == DGXT_NUM_INT) fit->f = (float)num.i;
+        else if (k == DGXT_NUM_FLOAT) fit->f = num.f;
+        return k == DGXT_NUM_INT || (k == DGXT_NUM_FLOAT && num.f == num.f);
+    }
+    if (k != DGXT_NUM_INT) return false;
+    fit->i = num.i;
+    /* a field of uint32 takes any 32 bits, as a word of the kind uint32 */
+    return f->kind == DGX_TCL_FIELD_UINT32 || (num.i >= ranges[f->kind].min && (int64_t)num.i <= (int64_t)ranges[f->kind].max);
+}
+
 dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_t *f, dgxt_value_t v, dgxt_cfit_t *fit, char why[DGXT_CFIT_WHY_MAX])
 {
     dgxt_num_t   num;
     dgxt_text_t *t = &fit->text;
+    if (f->kind != DGX_TCL_FIELD_STRING && number_fits(f, v, fit)) return DGXT_CFIT_OK;
+    /* the text: of a string, of an integer beyond those of 32 bits, and for the message of a value that does not fit */
     if (dgxt_text_of(m, v, t) != DGXT_OK) return DGXT_CFIT_NOMEM;
+    dgxt_num_kind_t k;
     switch (f->kind) {
-    case DGX_TCL_FIELD_FLOAT:
-        switch (dgxt_num_of(v, &num)) {
-        case DGXT_NUM_INT:
-            fit->f = (float)num.i;
-            return DGXT_CFIT_OK;
-        case DGXT_NUM_FLOAT:
-            if (num.f != num.f) return bad(why, dgxt_num_status_text(DGXT_NUM_ERR_NAN), "", 0, "");
-            fit->f = num.f;
-            return DGXT_CFIT_OK;
-        case DGXT_NUM_OVERFLOW:
-            /* an integer beyond 32 bits is a float all the same, not an overflow */
-            fit->f = wide_float(t);
-            return DGXT_CFIT_OK;
-        default:
-            return bad(why, "expected floating-point number but got \"", t->bytes, t->len, "\"");
-        }
-    case DGX_TCL_FIELD_BOOL:
-        switch (dgxt_bool_of(v)) {
-        case DGXT_BOOL_TRUE:
-            fit->i = 1;
-            return DGXT_CFIT_OK;
-        case DGXT_BOOL_FALSE:
-            fit->i = 0;
-            return DGXT_CFIT_OK;
-        default:
-            return bad(why, "expected boolean value but got \"", t->bytes, t->len, "\"");
-        }
     case DGX_TCL_FIELD_STRING:
         if (t->len >= f->size) return no_string(why, f, t, false);
         return memchr(t->bytes, 0, t->len) ? no_string(why, f, t, true) : DGXT_CFIT_OK;
+    case DGX_TCL_FIELD_BOOL:
+        return bad(why, "expected boolean value but got \"", t->bytes, t->len, "\"");
+    case DGX_TCL_FIELD_FLOAT:
+        k = dgxt_num_of(v, &num);
+        if (k == DGXT_NUM_FLOAT) return bad(why, dgxt_num_status_text(DGXT_NUM_ERR_NAN), "", 0, "");
+        if (k != DGXT_NUM_OVERFLOW) return bad(why, "expected floating-point number but got \"", t->bytes, t->len, "\"");
+        /* an integer beyond 32 bits is a float all the same, not an overflow */
+        fit->f = wide_float(t);
+        return DGXT_CFIT_OK;
+    case DGX_TCL_FIELD_UINT32:
+        k = dgxt_num_parse_u32(t->bytes, t->len, &num);
+        if (k == DGXT_NUM_INT) {
+            fit->i = num.i;
+            return DGXT_CFIT_OK;
+        }
+        break;
     default:
+        k = dgxt_num_of(v, &num);
         break;
     }
-    /* an integer in the range of its kind; one of uint32 is any of 32 bits, as a word of the kind uint32 */
-    bool            u32 = f->kind == DGX_TCL_FIELD_UINT32;
-    dgxt_num_kind_t k   = u32 ? dgxt_num_parse_u32(t->bytes, t->len, &num) : dgxt_num_of(v, &num);
-    if (k == DGXT_NUM_OVERFLOW) return out_of_range(why, f, t);
-    if (k != DGXT_NUM_INT) return bad(why, "expected integer but got \"", t->bytes, t->len, "\"");
-    fit->i = num.i;
-    if (!u32 && (num.i < ranges[f->kind].min || (int64_t)num.i > (int64_t)ranges[f->kind].max)) return out_of_range(why, f, t);
-    return DGXT_CFIT_OK;
+    /* an integer here is out of the range of its kind */
+    if (k == DGXT_NUM_INT || k == DGXT_NUM_OVERFLOW) return out_of_range(why, f, t);
+    return bad(why, "expected integer but got \"", t->bytes, t->len, "\"");
 }
 
 bool dgxt_cfield_put(uint8_t *mem, const dgx_tcl_field_t *f, const dgxt_cfit_t *fit)

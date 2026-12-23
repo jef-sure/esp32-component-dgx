@@ -352,6 +352,19 @@ static void test_read_write(void)
     CHECK(run(&tcl, "foreach {f v} {volume 128 volume -129 brightness 256 brightness -1 name 0123456789abcdef level 32768 span -1 count 4294967296 "
                     "gain NaN gain x on maybe total 2147483648 volume 1.5} {lappend r [catch {set settings($f) $v}]}; puts $r"));
     CHECK(said("1 1 1 1 1 1 1 1 1 1 1 1 1\n") && changed("") && !memcmp(&before, &settings, sizeof settings));
+    /* what is converted by its text, and messages of values that had none: an integer beyond 32 bits, a number, a list of one */
+    CHECK(run(&tcl, "set settings(gain) 4294967296; set settings(count) 4294967295; puts $settings(gain),$settings(count)\n"
+                    "set settings(count) [expr {-5}]; set settings(gain) [expr {7}]; set settings(volume) [list 9]; set settings(on) [expr {0.5}]\n"
+                    "puts $settings(count),$settings(gain),$settings(volume),$settings(on)\n"
+                    "foreach {f v} [list volume [expr {200}] span [expr {1.5}] on [list a b] gain [list a b] count [expr {2.5}]] {catch {set settings($f) $v} e; puts $e}"));
+    CHECK(said("4294967300.0,-1\n-5,7.0,9,1\n"
+               "can't set \"settings(volume)\": 200 is out of the range of int8, -128 to 127\n"
+               "can't set \"settings(span)\": expected integer but got \"1.5\"\n"
+               "can't set \"settings(on)\": expected boolean value but got \"a b\"\n"
+               "can't set \"settings(gain)\": expected floating-point number but got \"a b\"\n"
+               "can't set \"settings(count)\": expected integer but got \"2.5\"\n"));
+    CHECK(changed("dffdae"));
+    settings = before;
     /* a whole write: all or none, then the fields that changed in their order */
     CHECK(run(&tcl, "set q $settings; set q(span) 7; set q(volume) 3; set settings $q\n"
                     "set q(level) 99999; puts [catch {set settings $q} m]$m; set settings $settings"));

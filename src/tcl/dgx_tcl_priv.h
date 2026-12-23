@@ -4351,7 +4351,7 @@ dgxt_status_t dgxt_cfield_read(dgxt_mem_t *m, const uint8_t *mem, const dgx_tcl_
 /* the value of a variable linked: that of its one field, or a structure of the values all its fields hold now */
 dgxt_status_t dgxt_clink_read(dgxt_mem_t *m, const dgxt_clink_t *l, dgxt_value_t *out);
 
-/* a value converted for a field: its number, and its text, which lies in the value converted or in the record */
+/* a value converted for a field: its number, or the text of a string, which lies in the value converted or in the record */
 typedef struct dgxt_cfit
 {
     union
