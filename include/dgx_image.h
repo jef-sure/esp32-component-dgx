@@ -112,7 +112,9 @@ typedef struct {
  * - 8 bits: map[p - 1], a map of 255 indices; without a map, p itself;
  * - with DGX_IMAGE_SILHOUETTE, at 1, 4 or 8 bits: color.
  *
- * The same pictures in other colors are the same data with another map.
+ * The same pictures in other colors are the same data with another map. A map
+ * is read whole, 15 or 255 bytes, however few values the picture has, so a
+ * shorter array would be read past its end.
  *
  * Values and maps are indices, so they need a linear 8-bit virtual screen as
  * the destination, and color is an index there too. A picture in one color,
@@ -122,7 +124,7 @@ typedef struct {
  */
 typedef struct {
     uint32_t                 flags;       /**< DGX_IMAGE_SILHOUETTE, DGX_IMAGE_CLIP, DGX_IMAGE_OPAQUE, DGX_IMAGE_SOFT, DGX_IMAGE_BG */
-    const uint8_t           *map;         /**< 4 bits: 15 indices; 8 bits: 255 indices; or NULL */
+    const uint8_t           *map;         /**< 4 bits: 15 indices; 8 bits: 255 indices, always read whole; or NULL */
     uint32_t                 color;       /**< for 1 bit and DGX_IMAGE_SILHOUETTE: an index of an 8-bit virtual screen, a color of any other screen */
     dgx_output_orientation_t orientation; /**< mirror or rotation around the origin */
     int16_t                  clip_x;      /**< with DGX_IMAGE_CLIP: the rectangle that may change */

@@ -215,6 +215,10 @@ for (unsigned i = 0; i < file.colors; ++i) {
 dgx_image_blit(frame, x, y, &picture, &(dgx_image_blit_t){.map = map});
 ```
 
+The map is read whole, 15 bytes for a picture of 4 bits and 255 for one of 8,
+however few colors the picture has: the array must be that long, and the
+entries of values the picture does not have may hold anything.
+
 A picture whose palette is full, 2, 16 or 256 colors, has no transparent
 value: it is drawn with `DGX_IMAGE_OPAQUE` and `bg` the index of the color
 of the entry 0. An 8-bit indexed picture is also a texture of

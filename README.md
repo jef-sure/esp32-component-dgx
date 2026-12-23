@@ -875,10 +875,11 @@ dgx_vscreen8_to_screen16(lcd, 0, 0, frame, lut, 0);
 
 The picture is mirrored and rotated around its origin, so a sprite that
 turns round stays where it stands. A 1-bit picture is drawn in `color`; an
-8-bit one uses its values as indices, or a map of 255. Unlike
-`dgx_vscreen_to_screen()`, the source is constant data rather than a
-screen, it is clipped, and it can be recolored; mirrored or not, it costs
-the same.
+8-bit one uses its values as indices, or a map of 255. A map is read whole,
+however few colors the picture has, so its array must be 15 or 255 bytes
+long. Unlike `dgx_vscreen_to_screen()`, the source is constant data rather
+than a screen, it is clipped, and it can be recolored; mirrored or not, it
+costs the same.
 Example: [examples/sprite_palette_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/sprite_palette_demo).
 
 ### An icon or a logo straight on the display
