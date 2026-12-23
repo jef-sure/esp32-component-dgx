@@ -3,9 +3,9 @@
 [Русская версия](tcl-start-ru.md)
 
 *For: an ESP32 programmer who has not written Tcl, or knows it from
-`tclsh`. Tcl on the computer first, then a console on the CYD, a firmware
-of your own, what its C part does, and a command of your own written in
-C.*
+`tclsh`. A ready project first, then Tcl on the computer, a console on the
+CYD, a firmware of your own, what its C part does, and a command of your
+own written in C.*
 
 DGX includes an interpreter for a dialect of Tcl 8.6. It is not `tclsh`
 moved to a microcontroller, and four things work differently:
@@ -33,12 +33,42 @@ same result in `tclsh` 8.6. The other differences are listed in the
 [reference](tcl-reference-en.md); for one, a leading zero does not make a
 number octal.
 
+- [Quick start](#quick-start)
 - [Tcl on the computer](#tcl-on-the-computer)
 - [The console on the board](#the-console-on-the-board)
 - [Your first firmware](#your-first-firmware)
 - [What main.c does](#what-mainc-does)
 - [Your own command in C](#your-own-command-in-c)
 - [Where next](#where-next)
+
+## Quick start
+
+With ESP-IDF activated, these commands make a project from the example
+[tcl_hello](../examples/tcl_hello), build it and flash it to a CYD
+(ESP32-2432S028R):
+
+```sh
+idf.py create-project-from-example "jef-sure/dgx:tcl_hello"
+cd tcl_hello
+idf.py set-target esp32
+idf.py flash monitor
+```
+
+The first command takes the example from the ESP Component Registry, and
+the build takes DGX itself from there. The LED of the board blinks, and
+each press of the BOOT button takes the next colour.
+
+The script is `main/hello.tcl`: change it and run `idf.py flash monitor`
+again. For another board, put the pins of its LED and button in the script
+and its chip in `set-target`, `esp32s3` for example.
+
+The build needs a C compiler on the computer, for the compiler of the
+scripts. Linux and macOS usually have one; on Windows install MinGW-w64,
+as MSYS2 has it, and put its `gcc` on PATH.
+
+To type Tcl on the board instead, make the project from
+`jef-sure/dgx:tcl_console`; see
+[The console on the board](#the-console-on-the-board).
 
 ## Tcl on the computer
 
@@ -139,11 +169,11 @@ of the output.
 
 [tcl_console](../examples/tcl_console) is a firmware for the CYD
 (ESP32-2432S028R) that takes Tcl typed on its serial port. It is flashed
-as it is, without a line of your own. From the checkout, in a shell with
-ESP-IDF activated:
+as it is, without a line of your own. In a shell with ESP-IDF activated:
 
 ```sh
-cd examples/tcl_console
+idf.py create-project-from-example "jef-sure/dgx:tcl_console"
+cd tcl_console
 idf.py set-target esp32
 idf.py flash monitor
 ```
@@ -213,14 +243,13 @@ of the CYD and takes the next colour at each press of the BOOT button; its
 README tells what it prints.
 
 ```sh
-cp -r examples/tcl_hello ~/blink
+idf.py create-project-from-example --path ~/blink "jef-sure/dgx:tcl_hello"
 cd ~/blink
 ```
 
-`main/idf_component.yml` has the line `override_path: "../../../"`, which
-points at the checkout the example lay in. Delete it, and DGX comes from
-the ESP Component Registry; or give it the path of your checkout to build
-with that one. The project:
+DGX comes from the ESP Component Registry. To build with a checkout of
+DGX, add its path to the entry `jef-sure/dgx` of `main/idf_component.yml`,
+as `override_path: "/path/to/esp32-component-dgx"`. The project:
 
 ```
 blink/

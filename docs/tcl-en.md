@@ -12,6 +12,20 @@ reasons in the reference, in [What is left out](tcl-reference-en.md#what-is-left
 and every other difference in
 [Differences from Tcl 8.6](tcl-reference-en.md#differences-from-tcl-86).
 
+A ready project, which blinks the LED of a CYD (ESP32-2432S028R) from Tcl,
+is made and flashed with ESP-IDF activated:
+
+```sh
+idf.py create-project-from-example "jef-sure/dgx:tcl_hello"
+cd tcl_hello
+idf.py set-target esp32
+idf.py flash monitor
+```
+
+The script is `main/hello.tcl`. For another board, put its pins there and
+its chip in `set-target`; [Quick start](tcl-start-en.md#quick-start) says
+what else is needed.
+
 - [Getting started](tcl-start-en.md): Tcl on the computer, a console on
   the board, a first firmware and what its C part does, a command of your
   own written in C.
