@@ -440,10 +440,10 @@ int32_t dgxt_cmd_format(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
 {
     dgxt_text_t fmt;
     int32_t     c = text_of(x, w[0], &fmt, out);
+    if (c) return c;
     format_t    f = {.x = x, .args = w + 1, .nargs = n - 1};
     dgxt_sink_t s = dgxt_sink_new(x);
     const char *p = fmt.bytes, *end = fmt.bytes + fmt.len;
-    if (c) return c;
     while (p < end && !s.fail) {
         const char *lit = p;
         while (p < end && *p != '%')
