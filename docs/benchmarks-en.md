@@ -5,7 +5,8 @@
 How fast DGX draws on six boards, beside TFT_eSPI, LovyanGFX and
 Adafruit_ILI9341 on one of them and beside LovyanGFX on two more. The test is the PDQ graphics test those
 libraries ship; DGX runs it as [examples/graphicstest](../examples/graphicstest).
-Times are in microseconds, as the test prints them.
+Times are in microseconds, as the test prints them. [Tcl beside
+Lua](#tcl-beside-lua) times scripts, not drawing.
 
 Contents:
 
@@ -23,6 +24,7 @@ Contents:
 - [A MIPI-DSI display](#a-mipi-dsi-display)
 - [Beside LovyanGFX on DSI and QSPI](#beside-lovyangfx-on-dsi-and-qspi)
 - [JPEG pictures on a CYD](#jpeg-pictures-on-a-cyd)
+- [Tcl beside Lua](#tcl-beside-lua)
 - [Where DGX is still slower](#where-dgx-is-still-slower)
 
 ## The test
@@ -944,6 +946,119 @@ Both send pieces by DMA while the next ones are decoded: DGX gathers blocks
 into pieces of about 1 KB, LovyanGFX sends each block with a window of its
 own. LovyanGFX also adds a 4x4 Bayer pattern to the brightness; DGX gives the
 pixels of TJpgDec R0.03 to the bit.
+
+## Tcl beside Lua
+
+The [Tcl of DGX](tcl-en.md) beside Lua 5.5.1, the component
+[espressif/lua](https://components.espressif.com/components/espressif/lua),
+on eleven small programs written in both languages, each in the way usual
+for its language:
+
+| Task | What the program does |
+| --- | --- |
+| `balls` | Moves 10 balls for 50 steps, with bounces: objects with a method, floats |
+| `circles` | Draws 10 circles by Bresenham's algorithm, each point by a call of a function in C that only counts it |
+| `heapsort` | Sorts 300 numbers with a heap |
+| `levenshtein` | Finds how many letters to change to make one text of another |
+| `life` | Runs 8 generations of Conway's Life on a field of 16x16 |
+| `mandelbrot` | Counts the iterations of the Mandelbrot set on a grid of 24x16, 30 a point at most: floats |
+| `maze` | Finds the shortest way through a maze of 20x15 cells, with a queue and a dictionary of the cells visited |
+| `nmea` | Checks and parses 4 lines of a GPS receiver, 5 times |
+| `queens` | Counts the ways to place 6 queens on a board of 6x6, by recursion |
+| `sieve` | Counts the primes below 2000 by the sieve of Eratosthenes |
+| `words` | Counts the words of a text and sorts them by their number, 5 times |
+
+Both print the same answers. The programs are compiled on the computer, Tcl
+to a module of DGX and Lua to its bytecode, and embedded in the firmware.
+Both interpreters have integers and floats of 32 bits, as is the default of
+the component of Lua. The firmware is built with ESP-IDF 5.5.4, GCC 14.2 and
+`-O2`, the flash is QIO at 80 MHz, and the code of both runs from flash
+through the cache. The boards are:
+
+- the CYD, ESP32-2432S028R, an ESP32 at 240 MHz;
+- a Waveshare ESP32-S3-Zero, an ESP32-S3 at 240 MHz with the instruction
+  cache of 16 KB it has by default;
+- a Waveshare board with an ESP32-P4 at 400 MHz.
+
+The time of a program in milliseconds, the median of 5 runs, without the
+loading; and the most RAM it took on the CYD in KB, the interpreter and the
+headers of the heap included:
+
+| Task | CYD, Tcl | CYD, Lua | S3, Tcl | S3, Lua | P4, Tcl | P4, Lua | RAM, Tcl | RAM, Lua |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `balls` | 10.7 | 7.3 | 5.9 | 5.4 | 2.6 | 2.6 | 5.0 | 12.1 |
+| `circles` | 2.7 | 3.2 | 2.4 | 2.7 | 1.1 | 1.5 | 3.2 | 9.9 |
+| `heapsort` | 13.3 | 9.0 | 10.4 | 7.5 | 5.3 | 4.1 | 10.2 | 14.0 |
+| `levenshtein` | 14.8 | 35.1 | 9.7 | 18.7 | 5.6 | 10.8 | 5.5 | 24.3 |
+| `life` | 17.3 | 26.5 | 12.3 | 19.7 | 6.8 | 11.1 | 9.0 | 28.9 |
+| `mandelbrot` | 14.6 | 15.5 | 11.3 | 12.6 | 6.6 | 6.6 | 3.2 | 10.0 |
+| `maze` | 11.3 | 11.2 | 9.0 | 6.2 | 4.2 | 3.4 | 14.8 | 20.4 |
+| `nmea` | 21.2 | 26.3 | 27.4 | 29.2 | 3.9 | 6.8 | 5.8 | 27.5 |
+| `queens` | 8.3 | 11.2 | 6.6 | 6.7 | 3.7 | 3.7 | 3.9 | 10.7 |
+| `sieve` | 5.0 | 5.0 | 4.1 | 4.3 | 2.0 | 2.1 | 19.2 | 25.3 |
+| `words` | 11.5 | 10.9 | 11.4 | 10.6 | 3.6 | 3.6 | 8.1 | 19.0 |
+
+By the geometric mean of the eleven, a Tcl program takes 90% of the time of
+the Lua one on the CYD, 94% on the ESP32-S3 and 87% on the ESP32-P4.
+
+Where Lua is faster:
+
+- `heapsort`: Tcl takes 1.3 to 1.5 times as long. The array is a variable
+  of the caller, and every step reads and writes its elements by `lindex`
+  and `lset`.
+- `maze`: 1.3 times on the ESP32-P4 and 1.5 on the ESP32-S3. The Tcl program
+  keeps the visited cells in a dictionary under lists of two numbers, the Lua
+  one in a table under one integer.
+- `balls` on the CYD, 1.5 times; on the other two boards the difference is
+  10 % at most.
+
+### The layout of the code on the CYD
+
+The ESP32 has one cache of 32 KB for its code and constants, and the time of
+a program there depends on which functions share a place in it, that is on
+where the linker put them. So the figures of the CYD are the means of five
+builds of each interpreter, with random gaps between its files. The fastest
+and the slowest of the five, in milliseconds:
+
+| Task | Tcl | Lua |
+| --- | ---: | ---: |
+| `balls` | 7.1 to 16.4 | 6.3 to 9.3 |
+| `circles` | 2.6 to 2.7 | 3.2 to 3.2 |
+| `heapsort` | 13.2 to 13.3 | 9.0 to 9.1 |
+| `levenshtein` | 12.2 to 18.6 | 24.7 to 51.1 |
+| `life` | 16.3 to 19.1 | 25.4 to 30.1 |
+| `mandelbrot` | 14.6 to 14.6 | 15.5 to 15.6 |
+| `maze` | 10.3 to 13.0 | 9.8 to 15.3 |
+| `nmea` | 20.7 to 22.4 | 23.7 to 34.1 |
+| `queens` | 8.0 to 8.9 | 8.1 to 23.6 |
+| `sieve` | 5.0 to 5.0 | 5.0 to 5.1 |
+| `words` | 10.5 to 13.5 | 10.2 to 12.0 |
+
+With the fastest build of each program taken instead of the mean, Tcl takes
+92% of the time of Lua. The figures of the ESP32-S3 and the ESP32-P4 are of
+one build each.
+
+### RAM and flash
+
+An interpreter with no program loaded takes 0.3 KB of the heap in Tcl, and
+8.4 KB in Lua with its libraries `base`, `table`, `string` and `math`. A
+module of Tcl runs in place in flash, while Lua copies the bytecode to the
+heap. Values Tcl no longer needs are freed at once, those of Lua by its
+garbage collector, here with its default settings. With all that a Tcl
+program took 40% of the RAM of the Lua one, by the geometric mean; the
+least difference is in `sieve`, 76%, and the greatest in `nmea`, 21%. Lua
+can also leave a part of the bytecode in flash, loaded as a fixed buffer
+(mode `B`): that saves it 2.2 KB at most here and is not in the table.
+Another 0.4 KB of Tcl are static variables of the program and are not in the
+table either.
+
+Flash on the ESP32, built with `-O2`, without the programs themselves: 141 KB
+for Lua with its compiler and the four libraries, 215 KB for Tcl with the
+commands these programs call, plus the gaps told of in
+[Size](tcl-c-api-en.md#size), 16 KB on average. So Tcl takes about 90 KB of
+flash more, and 4 to 22 KB of RAM less by the program. On a chip with 4 MB of
+flash and some 300 KB of free RAM, tens of kilobytes of flash usually matter
+less than kilobytes of RAM.
 
 ## Where DGX is still slower
 

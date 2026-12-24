@@ -119,6 +119,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
 - [Components that work with DGX](#components-that-work-with-dgx)
 - [Projects built with DGX](#projects-built-with-dgx)
 - [How fast](#how-fast)
+  - [Tcl beside Lua](#tcl-beside-lua)
 - [What's in the box](#whats-in-the-box)
 - [Chips](#chips)
 - [Documentation](#documentation)
@@ -1932,6 +1933,46 @@ see [Animation without flicker](#animation-without-flicker).
 Every test, the other boards, how it was measured, the numbers published for
 the other libraries and what LovyanGFX draws wrong:
 [docs/benchmarks-en.md](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md).
+
+### Tcl beside Lua
+
+[Scripts in Tcl](#scripts-in-tcl) run about as fast as Lua 5.5.1 and take
+40% of its RAM. Eleven small programs were written in both languages and
+compiled on the computer, and both interpreters ran from flash on a CYD
+(ESP32), a Waveshare ESP32-S3-Zero and an ESP32-P4.
+
+The time of a program in milliseconds, less is better, and the most RAM it
+took on the CYD in KB, its interpreter included. The times on the CYD are
+means of five builds with the code laid out differently in flash, which
+changes the speed of an ESP32:
+
+| Task | CYD, Tcl | CYD, Lua | S3, Tcl | S3, Lua | P4, Tcl | P4, Lua | RAM, Tcl | RAM, Lua |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `balls` | 10.7 | 7.3 | 5.9 | 5.4 | 2.6 | 2.6 | 5.0 | 12.1 |
+| `circles` | 2.7 | 3.2 | 2.4 | 2.7 | 1.1 | 1.5 | 3.2 | 9.9 |
+| `heapsort` | 13.3 | 9.0 | 10.4 | 7.5 | 5.3 | 4.1 | 10.2 | 14.0 |
+| `levenshtein` | 14.8 | 35.1 | 9.7 | 18.7 | 5.6 | 10.8 | 5.5 | 24.3 |
+| `life` | 17.3 | 26.5 | 12.3 | 19.7 | 6.8 | 11.1 | 9.0 | 28.9 |
+| `mandelbrot` | 14.6 | 15.5 | 11.3 | 12.6 | 6.6 | 6.6 | 3.2 | 10.0 |
+| `maze` | 11.3 | 11.2 | 9.0 | 6.2 | 4.2 | 3.4 | 14.8 | 20.4 |
+| `nmea` | 21.2 | 26.3 | 27.4 | 29.2 | 3.9 | 6.8 | 5.8 | 27.5 |
+| `queens` | 8.3 | 11.2 | 6.6 | 6.7 | 3.7 | 3.7 | 3.9 | 10.7 |
+| `sieve` | 5.0 | 5.0 | 4.1 | 4.3 | 2.0 | 2.1 | 19.2 | 25.3 |
+| `words` | 11.5 | 10.9 | 11.4 | 10.6 | 3.6 | 3.6 | 8.1 | 19.0 |
+
+By the geometric mean of the eleven, a Tcl program takes 90% of the time of
+the Lua one on the CYD, 94% on the ESP32-S3 and 87% on the ESP32-P4. Tcl
+is ahead most in `levenshtein` and `life`. Lua is ahead in `heapsort` on all
+three, where Tcl takes 1.3 to 1.5 times as long, in `balls` on the CYD, and
+in `maze` on the other two.
+
+Lua takes less flash: 141 KB on the ESP32 with its compiler and four
+libraries, against about 230 KB of Tcl with the commands of these programs,
+both built with `-O2`. On a chip with 4 MB of flash and some 300 KB of free
+RAM, tens of kilobytes of flash usually matter less than kilobytes of RAM.
+
+What each program does and how it was measured:
+[Tcl beside Lua](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#tcl-beside-lua).
 
 ## What's in the box
 
