@@ -28,6 +28,10 @@ Fixed:
   a reading for an empty slot, and ran the installed pack without a word. It
   now calls `dgx_sdspi_recover()` and mounts the card again, and a card that
   still does not start is told on the display.
+- **The linux target of ESP-IDF**: a program could stop for ever when a task
+  was switched off inside `malloc()` or `free()` and one of a higher priority
+  called them. The tasks are no longer switched there. A build with the
+  address sanitizer can still stop so.
 
 ## 0.12.24 - 2026-12-22
 
