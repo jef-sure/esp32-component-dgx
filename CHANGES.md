@@ -10,6 +10,17 @@ Added:
   `esp_vfs_fat_sdspi_mount()` fails with `ESP_ERR_NOT_SUPPORTED`,
   `ESP_ERR_INVALID_CRC` or another error. The program calls
   `dgx_sdspi_recover()` after such a failure and mounts the card again.
+- **`DGX_VSCREEN_SCALE(1.5)`** puts a virtual screen on a screen half again as
+  large: a 320x200 frame of a game takes 480x300 of a 480x320 display. The
+  picture is made three times as large and every 2x2 pixels of that are mixed
+  into one, so lines of one pixel stay equally thick; with
+  `DGX_VSCREEN_SMOOTH` or `DGX_VSCREEN_SMOOTH_SFX` it is made larger by
+  Scale3x or Scale3xSFX, and slanted edges come out even and soft. All four
+  transfers take it, whole or by regions, turned, transparent, as a mask and
+  with alpha; through a table the colors are mixed. The scale may be a define
+  of the build, 4 for one board and 1.5 for another.
+  `dgx_jpeg_draw()` takes whole scales only. Any other fraction, such as 2.5,
+  which was cut to 2 before, is refused with `ESP_ERR_INVALID_ARG`.
 
 Fixed:
 

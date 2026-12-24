@@ -449,7 +449,7 @@ static void test_far(void)
     for (unsigned turn = 0; turn < 8; ++turn) {
         for (int a = 0; a < n; ++a) {
             for (int b = 0; b < n; ++b) {
-                const uint32_t flags = DGX_VSCREEN_SCALE(255) | DGX_VSCREEN_ORIENTED(turn);
+                const uint32_t flags = ((a + b) & 1 ? DGX_VSCREEN_SCALE(1.5) : DGX_VSCREEN_SCALE(255)) | DGX_VSCREEN_ORIENTED(turn);
                 /* the place far off, the region whole */
                 dgx_vscreen_region_to_screen(dst, far[a], far[b], src, 0, 0, SW, SH, flags);
                 /* the region far off and as wide as can be, the place on the screen */
@@ -584,7 +584,9 @@ static void test_onto_itself(void)
             CHECK(dgx_overlay_set(self, layer, lx, ly, layer_lut, (uint8_t)alpha) && dgx_overlay_set(dst, layer_too, lx, ly, layer_lut, (uint8_t)alpha));
             ++layered;
         }
-        const uint32_t flags = (transparent ? DGX_VSCREEN_TRANSPARENT : 0) | DGX_VSCREEN_SCALE(n) | smooth_flag[smooth] | DGX_VSCREEN_ORIENTED(turn);
+        const bool     half_again = n == 3 && rnd(0, 1);
+        const uint32_t flags = (transparent ? DGX_VSCREEN_TRANSPARENT : 0) | (half_again ? DGX_VSCREEN_SCALE(1.5) : DGX_VSCREEN_SCALE(n)) |
+                               smooth_flag[smooth] | DGX_VSCREEN_ORIENTED(turn);
         dgx_vscreen_region_to_screen(self, x, y, self, rx, ry, rw, rh, flags);
         dgx_vscreen_region_to_screen(dst, x, y, copy, rx, ry, rw, rh, flags);
         int wrong = 0, changed = 0;
@@ -594,8 +596,8 @@ static void test_onto_itself(void)
             changed += got != dgx_get_pixel(copy, i % width, i / width);
         }
         if (wrong) {
-            fprintf(stderr, "onto itself: kind %d width %d transparent %d layer %d n %d smooth %d turn %u region %d,%d %dx%d to %d,%d: %d wrong\n", kind, width,
-                    transparent, layer != NULL, n, smooth, turn, rx, ry, rw, rh, x, y, wrong);
+            fprintf(stderr, "onto itself: kind %d width %d transparent %d layer %d n %d%s smooth %d turn %u region %d,%d %dx%d to %d,%d: %d wrong\n", kind, width,
+                    transparent, layer != NULL, n, half_again ? " / 2" : "", smooth, turn, rx, ry, rw, rh, x, y, wrong);
             ++check_failures;
         }
         if (changed) ++*(n > 1 || turn ? &larger : x != rx || y != ry ? &moved : &plain);
@@ -605,8 +607,271 @@ static void test_onto_itself(void)
     CHECK(moved > 3000 && larger > 600 && layered > 200);
 }
 
+/*
+ * DGX_VSCREEN_SCALE(1.5): the picture made three times as large, as the
+ * smoothing asks, and then every square of 2x2 of its pixels one pixel. The
+ * larger picture is worked out by scale_ref.h, and each channel of a pixel is
+ * the mean of the four, halves up. A transparent picture has a hole where
+ * three or four of them are holes, else the mean of those that are not.
+ */
+#define HALF_W ((3 * SW + 1) / 2)
+#define HALF_H ((3 * SH + 1) / 2)
+
+/* the channels of a value: how many, how wide, and where each begins */
+static int channels_of(int bits, int shift[4], int width[4])
+{
+    switch (bits) {
+    case 1:
+        return shift[0] = 0, width[0] = 1, 1;
+    case 4:
+        return shift[0] = 4, width[0] = 4, 1;
+    case 8:
+        return shift[0] = 0, width[0] = 8, 1;
+    case 12:
+        return shift[0] = 12, shift[1] = 8, shift[2] = 4, width[0] = width[1] = width[2] = 4, 3;
+    case 16:
+        return shift[0] = 11, shift[1] = 5, shift[2] = 0, width[0] = width[2] = 5, width[1] = 6, 3;
+    case 18:
+        return shift[0] = 18, shift[1] = 10, shift[2] = 2, width[0] = width[1] = width[2] = 6, 3;
+    default:
+        for (int c = 0; c < 4; ++c) shift[c] = 8 * c, width[c] = 8;
+        return bits / 8;
+    }
+}
+
+/* the pixel (x, y) of the picture half again as large; false for a hole */
+static bool model_3_2_pixel(const ref_picture_t *p, int smooth, int x, int y, bool transparent, const uint16_t *lut, int bits, uint32_t *color)
+{
+    uint32_t put[4];
+    int      n = 0, shift[4], width[4];
+    for (int k = 0; k < 4; ++k) {
+        const uint32_t value = ref_larger(p, 3, smooth, 2 * x + (k & 1), 2 * y + (k >> 1));
+        if (transparent && !value) continue;
+        put[n++] = lut ? lut[value] : value;
+    }
+    if (n < 2) return false;
+    *color             = 0;
+    const int channels = channels_of(bits, shift, width);
+    for (int c = 0; c < channels; ++c) {
+        double sum = 0;
+        for (int k = 0; k < n; ++k) sum += (put[k] >> shift[c]) & ((1u << width[c]) - 1u);
+        *color |= (uint32_t)(sum / n + 0.5) << shift[c];
+    }
+    return true;
+}
+
+/* the first pixel a point of the source is in, and the one after the last */
+static int from_3_2(int point)
+{
+    return ref_floor_div(3 * point, 2);
+}
+
+static int to_3_2(int point)
+{
+    return ref_floor_div(3 * point + 1, 2);
+}
+
+/* a region of the source put half again as large into the model; with `mask` its indices are how much of `ink` goes over it */
+static void model_3_2(int x, int y, int rx, int ry, int rw, int rh, int smooth, unsigned turn, bool transparent, const uint16_t *lut, int bits, bool mask,
+                      uint16_t ink)
+{
+    const ref_picture_t p = {source_values, SW, SH};
+    const int           l = from_3_2(rx), r = to_3_2(rx + rw), t = from_3_2(ry), b = to_3_2(ry + rh);
+    if (rw <= 0 || rh <= 0) return;
+    for (int V = t; V < b; ++V) {
+        for (int U = l; U < r; ++U) {
+            if (U < 0 || V < 0 || U >= HALF_W || V >= HALF_H) continue;
+            /* from the corner of the region, the way the turn takes it */
+            const int a = turn & 1u ? r - 1 - U : U - l, c = turn & 2u ? b - 1 - V : V - t;
+            const int dx = x + (turn & 4u ? c : a), dy = y + (turn & 4u ? a : c);
+            if (dx < 0 || dy < 0 || dx >= DW || dy >= DH) continue;
+            uint32_t color;
+            if (!model_3_2_pixel(&p, smooth, U, V, transparent, mask ? NULL : lut, mask ? 8 : bits, &color)) continue;
+            uint32_t *to = &model[dy * DW + dx];
+            if (mask) {
+                /* the weight of an index in 32 steps, each channel mixed by it */
+                const uint32_t w = (color * 32u + 127u) / 255u;
+                uint32_t       mixed = 0;
+                int            shift[4], width[4];
+                channels_of(16, shift, width);
+                for (int k = 0; k < 3; ++k) {
+                    const uint32_t m = (1u << width[k]) - 1u;
+                    mixed |= ((((ink >> shift[k]) & m) * w + ((*to >> shift[k]) & m) * (32u - w)) >> 5) << shift[k];
+                }
+                color = mixed;
+            }
+            *to = color;
+        }
+    }
+}
+
+static void test_3_2(void)
+{
+    static const int depths[]  = {16, 8, 24, 18, 32, 4, 1, 12};
+    static const int buffers[] = {64, 37, 9, 4};
+    static uint16_t  lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)(i * 2654435761u >> 16);
+    long drawn_rounds = 0, table_rounds = 0, mask_rounds = 0, holes = 0;
+    for (int round = 0; round < 16000; ++round) {
+        /* half of the rounds through a table, the others from depth to depth */
+        const bool table = round & 1;
+        const int  bits = table ? 16 : depths[round / 2 % 8], from_bits = table ? 8 : bits;
+        pixel_bytes       = bits == 16 ? 2 : bits == 8 ? 1 : bits == 32 ? 4 : 3;
+        dgx_screen_t *src = dgx_vscreen_init(SW, SH, (uint8_t)from_bits, DgxScreenRGB);
+        /* few indices, for many neighbours to be equal; far apart, as a mask of 0 to 3 of 255 would put nothing */
+        const int     kinds = rnd(0, 5) ? rnd(2, 4) : 200, amount = rnd(1, 85);
+        /* every third picture is of patches of one color, as those of games are: a point mostly goes on with the one before it or above it */
+        const bool patches = round % 3 == 0;
+        int        kind_of[SW * SH];
+        for (int i = 0; i < SW * SH; ++i) {
+            int k = rnd(0, kinds - 1);
+            if (patches && rnd(0, 24)) k = i >= SW && (i % SW == 0 || rnd(0, 7)) ? kind_of[i - SW] : i % SW ? kind_of[i - 1] : k;
+            kind_of[i] = k;
+            dgx_set_pixel(src, i % SW, i / SW, table ? (uint32_t)(kinds == 200 ? k : k * amount) : from_bits == 12 ? (uint32_t)(k * 0x3570) & 0xfff0u : spread(k, from_bits));
+            source_values[i] = dgx_get_pixel(src, i % SW, i / SW);
+        }
+        const int  where = bits % 8 && bits != 18 ? 2 : rnd(0, 3);
+        const bool fast = where == 1, display = where != 2;
+        refuse_every    = 0;
+        dgx_screen_t  *dst  = display ? panel_screen(bits, (size_t)buffers[rnd(0, 3)], fast, where == 3) : dgx_vscreen_init(DW, DH, (uint8_t)bits, DgxScreenRGB);
+        const bool     mask = round % 4 == 3 && where >= 2;
+        const uint32_t mark = display ? MARK & (bits == 16 ? 0xffffu : 0xffffffffu) : dgx_get_pixel(dst, 0, 0);
+        for (int i = 0; i < DW * DH; ++i) model[i] = panel[i] = mark;
+        const bool     transparent = rnd(0, 2) == 0;
+        const int      kind = rnd(0, 2);
+        const unsigned turn = (unsigned)rnd(0, 7);
+        const bool     whole = rnd(0, 4) == 0;
+        const int      rx = whole ? 0 : rnd(-3, SW), ry = whole ? 0 : rnd(-3, SH), rw = whole ? SW : rnd(0, SW + 4), rh = whole ? SH : rnd(0, SH + 4);
+        const int      x = rnd(-HALF_W, DW), y = rnd(-HALF_H, DH);
+        const uint32_t flags = (transparent ? DGX_VSCREEN_TRANSPARENT : 0) | DGX_VSCREEN_SCALE(1.5) | smooth_flag[kind] | DGX_VSCREEN_ORIENTED(turn) |
+                               (mask ? DGX_VSCREEN_MASK : 0);
+        windows = single_pixels = sent_pixels = 0;
+        esp_err_t err;
+        if (table) err = whole ? dgx_vscreen8_to_screen16(dst, x, y, src, lut, flags) : dgx_vscreen8_region_to_screen16(dst, x, y, src, rx, ry, rw, rh, lut, flags);
+        else err = whole ? dgx_vscreen_to_screen(dst, x, y, src, flags) : dgx_vscreen_region_to_screen(dst, x, y, src, rx, ry, rw, rh, flags);
+        CHECK(err == ESP_OK);
+        model_3_2(x, y, rx, ry, rw, rh, ref_smooth_of[kind], turn, transparent, table ? lut : NULL, bits, mask, lut[255]);
+        int wrong = 0, drawn = 0;
+        for (int i = 0; i < DW * DH; ++i) {
+            const uint32_t got = display ? panel[i] : dgx_get_pixel(dst, i % DW, i / DW);
+            wrong += got != model[i];
+            drawn += model[i] != mark;
+        }
+        if (wrong) {
+            fprintf(stderr, "3:2: %d bits to %d, to %d, %s%s smooth %d turn %u, region %d,%d %dx%d at %d,%d: %d wrong\n", from_bits, bits, where,
+                    transparent ? "transparent," : "", mask ? "mask," : "", kind, turn, rx, ry, rw, rh, x, y, wrong);
+            ++check_failures;
+        }
+        /* through one window when nothing is left out, as any larger picture */
+        if (display && !(transparent && where == 3) && !mask) CHECK(single_pixels == 0);
+        if (display && !transparent && !mask) CHECK(windows <= 1);
+        drawn_rounds += drawn > 0, table_rounds += table && drawn, mask_rounds += mask && drawn, holes += transparent && drawn;
+        dgx_screen_destroy(&src);
+        if (!display) dgx_screen_destroy(&dst);
+    }
+    CHECK(drawn_rounds > 6000 && table_rounds > 3000 && mask_rounds > 300 && holes > 2000);
+}
+
+/* a frame put region by region, wherever the regions are cut, is the frame put whole */
+static void test_3_2_regions(void)
+{
+    static uint16_t lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)(i * 2654435761u >> 16);
+    dgx_screen_t *src = dgx_vscreen_init(20, 14, 8, DgxScreenRGB);
+    dgx_screen_t *whole = dgx_vscreen_init(30, 21, 16, DgxScreenRGB), *parts = dgx_vscreen_init(30, 21, 16, DgxScreenRGB);
+    for (int round = 0; round < 300; ++round) {
+        /* every other picture has long runs of one color */
+        for (int i = 0; i < 20 * 14; ++i) {
+            const int  x  = i % 20, y = i / 20;
+            const bool on = round % 2 && x && rnd(0, 15);
+            dgx_set_pixel(src, x, y, on ? dgx_get_pixel(src, x - 1, y ? y - 1 : 0) : (uint32_t)rnd(0, 3));
+        }
+        const uint32_t flags = DGX_VSCREEN_SCALE(1.5) | smooth_flag[rnd(0, 2)];
+        const int      cx = rnd(1, 19), cy = rnd(1, 13);
+        dgx_vscreen8_to_screen16(whole, 0, 0, src, lut, flags);
+        dgx_fill_rectangle(parts, 0, 0, 30, 21, 0);
+        for (int k = 0; k < 4; ++k) {
+            const int rx = k & 1 ? cx : 0, ry = k & 2 ? cy : 0;
+            dgx_vscreen8_region_to_screen16(parts, rx * 3 / 2, ry * 3 / 2, src, rx, ry, k & 1 ? 20 - cx : cx, k & 2 ? 14 - cy : cy, lut, flags);
+        }
+        CHECK(!memcmp(((dgx_vscreen_t *)whole)->v_array, ((dgx_vscreen_t *)parts)->v_array, 30u * 21u * 2u));
+    }
+    dgx_screen_destroy(&src), dgx_screen_destroy(&whole), dgx_screen_destroy(&parts);
+}
+
+/* mixed over what lies there and under an overlay layer: as the larger picture made first and then put so */
+static void test_3_2_over(void)
+{
+    static uint16_t lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)(i * 2654435761u >> 16);
+    dgx_screen_t *src = dgx_vscreen_init(SW, SH, 8, DgxScreenRGB), *larger = dgx_vscreen_init(HALF_W, HALF_H, 16, DgxScreenRGB);
+    dgx_screen_t *at_once = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB), *in_two = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB);
+    for (int round = 0; round < 400; ++round) {
+        for (int i = 0; i < SW * SH; ++i) dgx_set_pixel(src, i % SW, i / SW, (uint32_t)rnd(0, 3));
+        for (int i = 0; i < DW * DH; ++i) {
+            const uint32_t under = (uint32_t)rnd(0, 0xffff);
+            dgx_set_pixel(at_once, i % DW, i / DW, under), dgx_set_pixel(in_two, i % DW, i / DW, under);
+        }
+        dgx_screen_t *layers[2] = {dgx_vscreen_init(12, 9, 8, DgxScreenRGB), NULL};
+        for (int i = 0; i < 12 * 9; ++i) dgx_set_pixel(layers[0], i % 12, i / 12, (uint32_t)rnd(0, 2));
+        layers[1]          = dgx_vscreen_clone(layers[0]);
+        const bool layered = round & 1;
+        const int  lx = rnd(0, 20), ly = rnd(0, 15);
+        if (layered) CHECK(dgx_overlay_set(at_once, layers[0], lx, ly, lut, 128) && dgx_overlay_set(in_two, layers[1], lx, ly, lut, 128));
+        const uint32_t made = DGX_VSCREEN_SCALE(1.5) | smooth_flag[rnd(0, 2)], put = DGX_VSCREEN_ALPHA(rnd(0, 255));
+        const int      x = rnd(-5, DW - 5), y = rnd(-5, DH - 5);
+        dgx_vscreen8_to_screen16(at_once, x, y, src, lut, made | put);
+        dgx_vscreen8_to_screen16(larger, 0, 0, src, lut, made);
+        dgx_vscreen_to_screen(in_two, x, y, larger, put);
+        CHECK(!memcmp(((dgx_vscreen_t *)at_once)->v_array, ((dgx_vscreen_t *)in_two)->v_array, DW * DH * 2u));
+        dgx_overlay_clear(at_once), dgx_overlay_clear(in_two);
+        dgx_screen_destroy(&layers[0]), dgx_screen_destroy(&layers[1]);
+    }
+    dgx_screen_destroy(&src), dgx_screen_destroy(&larger), dgx_screen_destroy(&at_once), dgx_screen_destroy(&in_two);
+}
+
+/* the scale of DGX_VSCREEN_SCALE() of any type of number, as a constant and not, and the fractions that are refused */
+static void test_scale_values(void)
+{
+    static const uint32_t table[] = {DGX_VSCREEN_SCALE(1), DGX_VSCREEN_SCALE(1.0), DGX_VSCREEN_SCALE(4), DGX_VSCREEN_SCALE(4.0f), DGX_VSCREEN_SCALE(1.5),
+                                     DGX_VSCREEN_SCALE(1.5f), DGX_VSCREEN_SCALE(300), DGX_VSCREEN_SCALE(480 / 320.0)};
+    CHECK(table[0] == 0x100u && table[1] == table[0] && table[2] == 0x400u && table[3] == table[2] && table[6] == 0xff00u);
+    CHECK(table[4] != table[0] && table[5] == table[4] && table[7] == table[4]);
+    CHECK(DGX_VSCREEN_SCALE(0) == 0 && DGX_VSCREEN_SCALE(255) == 0xff00u && DGX_VSCREEN_SCALE(256.0) == 0xff00u && DGX_VSCREEN_SCALE(-1) == 0xff00u);
+    /* a flag of its own beside those of every other kind */
+    CHECK((table[4] & (DGX_VSCREEN_SMOOTH_SFX | DGX_VSCREEN_TRANSPARENT | DGX_VSCREEN_EXACT | DGX_VSCREEN_MASK | DGX_VSCREEN_ORIENTED(7) | DGX_VSCREEN_ALPHA(0))) == 0);
+    for (int n = 0; n <= 255; ++n) {
+        const float    f = (float)n;
+        const double   d = n;
+        const uint8_t  u = (uint8_t)n;
+        const uint32_t whole = (uint32_t)n << 8;
+        CHECK(DGX_VSCREEN_SCALE(n) == whole && DGX_VSCREEN_SCALE(f) == whole && DGX_VSCREEN_SCALE(d) == whole && DGX_VSCREEN_SCALE(u) == whole);
+    }
+    static uint16_t lut[256];
+    dgx_screen_t   *src = dgx_vscreen_init(SW, SH, 8, DgxScreenRGB), *dst = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB);
+    dgx_screen_t   *same = dgx_vscreen_init(DW, DH, 8, DgxScreenRGB);
+    dgx_fill_rectangle(src, 0, 0, SW, SH, 7);
+    dgx_fill_rectangle(dst, 0, 0, DW, DH, 0);
+    dgx_fill_rectangle(same, 0, 0, DW, DH, 0);
+    lut[7] = 0x1234;
+    static const float refused[] = {0.5f, 0.25f, 1.25f, 1.4f, 1.6f, 1.75f, 2.5f, 3.5f, 254.5f, 255.5f};
+    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); ++i) {
+        const uint32_t flags = DGX_VSCREEN_SCALE(refused[i]) | DGX_VSCREEN_SMOOTH;
+        CHECK(dgx_vscreen8_to_screen16(dst, 0, 0, src, lut, flags) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen8_region_to_screen16(dst, 0, 0, src, 1, 1, 3, 3, lut, flags) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen_to_screen(same, 0, 0, src, flags) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen_region_to_screen(same, 0, 0, src, 1, 1, 3, 3, flags) == ESP_ERR_INVALID_ARG);
+    }
+    CHECK(dgx_get_pixel(dst, 0, 0) == 0 && dgx_get_pixel(same, 0, 0) == 0);
+    float half_again = 1.5f;
+    CHECK(dgx_vscreen8_to_screen16(dst, 0, 0, src, lut, DGX_VSCREEN_SCALE(half_again)) == ESP_OK && dgx_get_pixel(dst, HALF_W - 1, HALF_H - 1) == 0x1234u &&
+          dgx_get_pixel(dst, HALF_W, HALF_H - 1) == 0);
+    dgx_screen_destroy(&src), dgx_screen_destroy(&dst), dgx_screen_destroy(&same);
+}
+
 int main(void)
 {
+    test_scale_values();
     test_same_depth();
     test_lut();
     test_pages();
@@ -615,6 +880,9 @@ int main(void)
     test_no_buffer();
     test_odd_address();
     test_onto_itself();
+    test_3_2();
+    test_3_2_regions();
+    test_3_2_over();
     CHECK_DONE();
 }
 

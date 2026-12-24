@@ -110,6 +110,41 @@ void dgx_scale_values_begin(dgx_scale_lines_t *lines, const dgx_scale_source_t *
 /** @brief The values of the line `at` of the larger picture, as dgx_scale_line() gives indices. */
 const uint32_t *dgx_scale_values(dgx_scale_lines_t *lines, int32_t at);
 
+/*
+ * The lines of a picture half again as large, DGX_VSCREEN_SCALE(1.5): the
+ * picture made 3 times as large, by squares, Scale3x or Scale3xSFX, and every
+ * 2x2 points of that mixed into one. Two lines of the picture make three of
+ * the larger one, and all three are kept. A line of RGB565 without holes is
+ * as a display takes it, two bytes a point, the high one first; any other is
+ * of values, a word a point.
+ */
+typedef struct {
+    dgx_scale_lines_t lines; /* of the picture itself: only those it keeps are used */
+    const uint16_t   *lut;   /* the colors of indices; NULL: the values are mixed as they are */
+    uint8_t           bits;  /* the depth of what is mixed: which bits are a channel */
+    bool              holes; /* a point of index or value 0 is a hole */
+    bool              wire;  /* the lines are of two bytes a point */
+    int32_t           first; /* the block of three points the lines are made from on */
+    uint32_t          blocks, skip; /* how many blocks, and the points of the first one before those asked for */
+    int32_t           made_from;
+    uint32_t         *row[3];
+    uint8_t          *put[3]; /* with holes: 0 where a point is one */
+} dgx_scale_3_2_t;
+
+/** @brief Bytes of scratch for `count` points a line, of a picture of indices (bytes 1) or of values (4). */
+size_t dgx_scale_3_2_scratch(uint32_t count, size_t bytes, bool holes);
+
+/**
+ * @brief Start making the lines of a picture half again as large: of indices of `picture`, or of `source` when it is NULL.
+ *
+ * `scratch` holds dgx_scale_3_2_scratch() bytes, aligned for a word, and lasts as long as the lines are made.
+ */
+void dgx_scale_3_2_begin(dgx_scale_3_2_t *s, const dgx_bus_indexed_t *picture, const dgx_scale_source_t *source, const uint16_t *lut, uint8_t bits,
+                         bool holes, uint8_t smooth, bool along_y, int32_t from, uint32_t count, uint8_t *scratch);
+
+/** @brief The line `at`, good until the next call; with holes `*put` is 0 for every point that is one, else `*put` is NULL. */
+const void *dgx_scale_3_2_line(dgx_scale_3_2_t *s, int32_t at, const uint8_t **put);
+
 #ifdef __cplusplus
 // @formatter:off
 }

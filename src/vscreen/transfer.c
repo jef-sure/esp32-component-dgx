@@ -35,17 +35,28 @@ typedef struct {
     bool    transparent;
     bool    exact;
     uint8_t scale;  /* 1 to 255 */
-    uint8_t smooth; /* 0, DGX_BUS_SMOOTH or DGX_BUS_SMOOTH_SFX; 0 at any scale but 2, 3 and 4 */
+    uint8_t halved; /* 1: half again as large, 3 times and every 2x2 pixels one, `scale` being 3; else 0 */
+    uint8_t smooth; /* 0, DGX_BUS_SMOOTH or DGX_BUS_SMOOTH_SFX; 0 at any scale but 1.5, 2, 3 and 4 */
     uint8_t turn;   /* a dgx_output_orientation_t: bit 0 the columns of the source from the right, bit 1 its rows from the bottom, bit 2 the axes swapped */
     uint32_t weight; /* of the picture over what lies under it, 0 to 32: 32 without DGX_VSCREEN_ALPHA */
 } dgx_transfer_asked_t;
+
+/* whole scales and 1.5 are taken, no other fraction */
+static inline bool dgx_transfer_scale_taken(uint32_t flags)
+{
+    if (__builtin_expect(!(flags & DGX_VSCREEN_SCALE_PART_) || (flags & (0xff00u | DGX_VSCREEN_SCALE_PART_)) == DGX_VSCREEN_SCALE(1.5), 1)) return true;
+    ESP_LOGE(TAG, "a scale is a whole number or 1.5");
+    return false;
+}
 
 static dgx_transfer_asked_t dgx_transfer_asked(uint32_t flags)
 {
     dgx_transfer_asked_t asked;
     asked.transparent = (flags & DGX_VSCREEN_TRANSPARENT) != 0;
     asked.exact       = (flags & DGX_VSCREEN_EXACT) != 0;
-    asked.scale       = (flags >> 8) & 0xffu ? (uint8_t)((flags >> 8) & 0xffu) : 1u;
+    /* half again as large is 3 times and then half as large; dgx_transfer_scale_taken() let no other fraction through */
+    asked.halved      = (flags & DGX_VSCREEN_SCALE_PART_) != 0;
+    asked.scale       = asked.halved ? 3u : (flags >> 8) & 0xffu ? (uint8_t)((flags >> 8) & 0xffu) : 1u;
     /* SFX is a way of smoothing: its bit means nothing without DGX_VSCREEN_SMOOTH, which DGX_VSCREEN_SMOOTH_SFX holds */
     asked.smooth      = asked.scale < 2 || asked.scale > 4 || !(flags & DGX_VSCREEN_SMOOTH) ? 0 : flags & 8u ? DGX_BUS_SMOOTH_SFX : DGX_BUS_SMOOTH;
     asked.turn        = (uint8_t)((flags >> 16) & 7u);
@@ -65,6 +76,7 @@ typedef struct {
     int32_t u, v;
     int32_t wide, high; /* the larger picture before it is turned */
     uint8_t scale, turn;
+    uint8_t halved;
 } dgx_transfer_place_t;
 
 /* the same as dgx_transfer_place_far() below, in an int for coordinates near enough: a small sprite put many times costs less so */
@@ -89,22 +101,26 @@ static inline bool dgx_transfer_place_near(const dgx_screen_t *dst, const dgx_sc
     place->u = ul + (left - x), place->v = vl + (top - y);
     place->wide = wide, place->high = high;
     place->scale = asked->scale, place->turn = asked->turn;
+    place->halved = 0;
     return true;
 }
 
 /*
  * Counted in 64 bits: a region or a place however far off is cut where it is,
  * and nothing overflows on the way. Out of line, as only a far one comes
- * here: inlined, it made the usual place of a small sprite slower on the
- * ESP32.
+ * here, or one half again as large: inlined, it made the usual place of a
+ * small sprite slower on the ESP32.
  */
 static __attribute__((noinline)) bool dgx_transfer_place_far(const dgx_screen_t *dst, const dgx_screen_t *src, int x, int y, int x_src, int y_src,
                                                              int width, int height, const dgx_transfer_asked_t *asked, dgx_transfer_place_t *place)
 {
-    const int64_t n = asked->scale, wide = (int64_t)src->width * n, high = (int64_t)src->height * n;
+    /* halved, a size is rounded up, and a region has every pixel it has a part in: its start rounded down, its end up */
+    const unsigned half = asked->halved;
+    const int64_t  n = asked->scale, wide = ((int64_t)src->width * n + half) >> half, high = ((int64_t)src->height * n + half) >> half;
     const bool    swapped = asked->turn & 4u;
     /* the region in the larger picture, along its columns and along its rows, counted the way the turn takes them */
-    const int64_t c0 = (int64_t)x_src * n, c1 = ((int64_t)x_src + width) * n, r0 = (int64_t)y_src * n, r1 = ((int64_t)y_src + height) * n;
+    const int64_t c0 = ((int64_t)x_src * n) >> half, c1 = (((int64_t)x_src + width) * n + half) >> half;
+    const int64_t r0 = ((int64_t)y_src * n) >> half, r1 = (((int64_t)y_src + height) * n + half) >> half;
     const int64_t cl = asked->turn & 1u ? wide - c1 : c0, ch = asked->turn & 1u ? wide - c0 : c1;
     const int64_t rl = asked->turn & 2u ? high - r1 : r0, rh = asked->turn & 2u ? high - r0 : r1;
     /* the rectangle in the turned picture, and as much of it as that has */
@@ -122,6 +138,7 @@ static __attribute__((noinline)) bool dgx_transfer_place_far(const dgx_screen_t 
     place->u = (int32_t)(ul + (left - x)), place->v = (int32_t)(vl + (top - y));
     place->wide = (int32_t)wide, place->high = (int32_t)high;
     place->scale = asked->scale, place->turn = asked->turn;
+    place->halved = asked->halved;
     return true;
 }
 
@@ -141,7 +158,7 @@ static inline __attribute__((always_inline)) bool dgx_transfer_place(const dgx_s
     const uint32_t near = 1u << 21;
     const uint32_t all  = ((uint32_t)x + near) | ((uint32_t)y + near) | ((uint32_t)x_src + near) | ((uint32_t)y_src + near) |
                          ((uint32_t)width + near) | ((uint32_t)height + near);
-    if (__builtin_expect(all < 2u * near, 1)) return dgx_transfer_place_near(dst, src, x, y, x_src, y_src, width, height, asked, place);
+    if (__builtin_expect(all < 2u * near && !asked->halved, 1)) return dgx_transfer_place_near(dst, src, x, y, x_src, y_src, width, height, asked, place);
     return dgx_transfer_place_far(dst, src, x, y, x_src, y_src, width, height, asked, place);
 }
 
@@ -500,7 +517,7 @@ static bool dgx_transfer16_by_bus(dgx_screen_t *dst, const dgx_transfer_place_t 
                                   const dgx_alpha_t *alpha, const dgx_transfer_asked_t *asked)
 {
     if (dst->screen_subtype != DgxPhysicalScreenWithBus || dst->color_bits != 16 || src->color_bits != 16) return false;
-    if (asked->smooth || !dgx_vscreen_is_linear(src) || (alpha && !alpha->read)) return false;
+    if (asked->smooth || asked->halved || !dgx_vscreen_is_linear(src) || (alpha && !alpha->read)) return false;
     dgx_bus_protocols_t *bus = ((dgx_screen_with_bus_t *)dst)->bus;
     if (!bus->write_indexed) return false;
     const dgx_bus_indexed_t picture = {
@@ -763,7 +780,13 @@ static void dgx_transfer8_upright_pixels(dgx_screen_t *dst, const dgx_transfer_p
  * window each.
  */
 typedef struct {
-    dgx_scale_lines_t lines;
+    union {
+        dgx_scale_lines_t lines;
+        dgx_scale_3_2_t   half_again; /* the picture half again as large: lines of colors or values */
+    };
+    bool              halved;
+    bool              wire;   /* halved: the lines are of 16-bit pixels, the high byte first */
+    const uint8_t    *put;    /* halved and transparent: 0 for a pixel of the line that is left out; else NULL */
     uint8_t          *scratch;
     const uint16_t   *lut;    /* lines of indices through it; NULL: lines of values */
     int32_t           at;     /* the line the first row of the rectangle is */
@@ -774,7 +797,7 @@ typedef struct {
 } dgx_transfer_rows_t;
 
 static bool dgx_transfer_rows_begin(dgx_transfer_rows_t *t, const dgx_transfer_place_t *p, const dgx_bus_indexed_t *picture,
-                                    const dgx_scale_source_t *source, uint8_t smooth, uint8_t bytes)
+                                    const dgx_scale_source_t *source, uint8_t smooth, uint8_t bytes, uint8_t bits, bool transparent)
 {
     const bool swapped = p->turn & 4u, x_back = p->turn & 1u, y_back = p->turn & 2u;
     /* along a row of the destination the turned picture runs along u: a row of the larger one, or a column of it when swapped */
@@ -788,13 +811,24 @@ static bool dgx_transfer_rows_begin(dgx_transfer_rows_t *t, const dgx_transfer_p
     t->dir                 = back ? -1 : 1;
     t->count               = (uint32_t)p->w;
     t->bytes               = bytes;
-    t->lut                 = picture ? picture->lut : NULL;
-    t->scratch = malloc(dgx_scale_scratch(p->scale, smooth, t->count, picture ? 1u : 4u));
+    t->halved              = p->halved;
+    t->put                 = NULL;
+    t->wire                = false;
+    /* halved, the lines are of colors: the table is looked up before they are mixed */
+    t->lut                 = picture && !p->halved ? picture->lut : NULL;
+    t->scratch = malloc(p->halved ? dgx_scale_3_2_scratch(t->count, picture ? 1u : 4u, transparent)
+                                  : dgx_scale_scratch(p->scale, smooth, t->count, picture ? 1u : 4u));
     if (!t->scratch) {
         ESP_LOGE(TAG, "no memory for the lines of a transfer %d wide", p->w);
         return false;
     }
-    if (picture) dgx_scale_lines_begin(&t->lines, picture, swapped, from, t->count, t->scratch);
+    if (p->halved) {
+        /* the indices of a mask are amounts of its ink: they are mixed, 8 bits each, not the colors of a table */
+        const bool amounts = picture && picture->unders;
+        dgx_scale_3_2_begin(&t->half_again, picture, source, picture && !amounts ? picture->lut : NULL, amounts ? 8u : bits, transparent, smooth, swapped,
+                            from, t->count, t->scratch);
+        t->wire = t->half_again.wire;
+    } else if (picture) dgx_scale_lines_begin(&t->lines, picture, swapped, from, t->count, t->scratch);
     else dgx_scale_values_begin(&t->lines, source, p->scale, smooth, swapped, from, t->count, t->scratch);
     return true;
 }
@@ -803,21 +837,24 @@ static bool dgx_transfer_rows_begin(dgx_transfer_rows_t *t, const dgx_transfer_p
 static inline const void *dgx_transfer_line(dgx_transfer_rows_t *t, int r)
 {
     const int32_t at = t->at + r * t->across;
+    if (t->halved) return dgx_scale_3_2_line(&t->half_again, at, &t->put);
     return t->lut ? (const void *)dgx_scale_line(&t->lines, at) : (const void *)dgx_scale_values(&t->lines, at);
 }
 
-/* the pixel i of a row: its index or its value, 0 for a pixel a transparent transfer leaves out */
+/* the pixel i of a row: its index or its value, or whether it is put; 0 for a pixel a transparent transfer leaves out */
 static inline uint32_t dgx_transfer_key(const dgx_transfer_rows_t *t, const void *line, uint32_t i)
 {
     const uint32_t point = t->dir > 0 ? i : t->count - 1u - i;
+    if (t->put) return t->put[point];
     return t->lut ? ((const uint8_t *)line)[point] : ((const uint32_t *)line)[point];
 }
 
 /* the color or the value of the pixel i */
 static inline uint32_t dgx_transfer_color(const dgx_transfer_rows_t *t, const void *line, uint32_t i)
 {
-    const uint32_t key = dgx_transfer_key(t, line, i);
-    return t->lut ? t->lut[key] : key;
+    const uint32_t point = t->dir > 0 ? i : t->count - 1u - i;
+    if (t->wire) return dgx_vscreen_value((const uint8_t *)line + 2u * point, 2);
+    return t->lut ? t->lut[((const uint8_t *)line)[point]] : ((const uint32_t *)line)[point];
 }
 
 /* n pixels of a row from its pixel i on, the high byte of each first, as a display takes them and a virtual screen keeps them */
@@ -825,6 +862,10 @@ static void dgx_transfer_pixels(const dgx_transfer_rows_t *t, const void *line, 
 {
     if (t->lut && t->dir > 0) {
         dgx_vscreen8_lut_run(to, (const uint8_t *)line + i, (int)n, t->lut);
+        return;
+    }
+    if (t->wire && t->dir > 0) {
+        memcpy(to, (const uint8_t *)line + 2u * i, 2u * (size_t)n);
         return;
     }
     for (uint32_t k = 0; k < n; ++k) {
@@ -937,8 +978,10 @@ static void dgx_transfer_rows(dgx_screen_t *dst, const dgx_transfer_place_t *p, 
         const void *line = dgx_transfer_line(t, r);
         for (uint32_t i = 0; i < count; ++i) {
             const uint32_t point = forward ? i : count - 1u - i;
-            const uint32_t key   = lut ? ((const uint8_t *)line)[point] : ((const uint32_t *)line)[point];
-            if (transparent && !key) continue;
+            const uint32_t key   = lut       ? ((const uint8_t *)line)[point]
+                                   : t->wire ? dgx_vscreen_value((const uint8_t *)line + 2u * point, 2)
+                                             : ((const uint32_t *)line)[point];
+            if (transparent && !(t->put ? t->put[point] : key)) continue;
             uint32_t color = lut ? lut[key] : key;
             if (alpha) color = dgx_alpha_pixel(alpha, dst, x + (int)i, y + r, color);
             if (over) color = dgx_overlay_pixel(over, x + (int)i, y + r, (uint16_t)color);
@@ -1072,7 +1115,13 @@ static esp_err_t dgx_transfer_aside(dgx_screen_t *scr, int x_dst, int y_dst, int
     }
     /* in pixels of the source, inside it */
     const int32_t n = p->scale, reach = asked->smooth ? 2 : 0;
-    const int     x0 = cl / n - reach > 0 ? (int)(cl / n - reach) : 0, y0 = rl / n - reach > 0 ? (int)(rl / n - reach) : 0;
+    int           x0, y0;
+    if (p->halved) {
+        /* a pixel is two of the picture 3 times as large; the pixels of a source start anew only at its even ones */
+        cl *= 2, ch *= 2, rl *= 2, rh *= 2;
+    }
+    x0 = cl / n - reach > 0 ? (int)(cl / n - reach) : 0, y0 = rl / n - reach > 0 ? (int)(rl / n - reach) : 0;
+    if (p->halved) x0 &= ~1, y0 &= ~1;
     const int     x1 = (ch + n - 1) / n + reach < scr->width ? (int)((ch + n - 1) / n + reach) : scr->width;
     const int     y1 = (rh + n - 1) / n + reach < scr->height ? (int)((rh + n - 1) / n + reach) : scr->height;
     if (x1 <= p->x || p->x + p->w <= x0 || y1 <= p->y || p->y + p->h <= y0) return ESP_ERR_NOT_FOUND;
@@ -1099,6 +1148,7 @@ esp_err_t dgx_vscreen_region_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_
         ESP_LOGE(TAG, "dgx_vscreen_to_screen: source is not virtual");
         return ESP_ERR_INVALID_ARG;
     }
+    if (!dgx_transfer_scale_taken(flags)) return ESP_ERR_INVALID_ARG;
     const dgx_transfer_asked_t asked = dgx_transfer_asked(flags);
     dgx_transfer_place_t       p;
     if (!dgx_transfer_place(_scr_dst, _scr_src, x_dst, y_dst, x_src, y_src, width, height, &asked, &p)) return ESP_OK;
@@ -1125,7 +1175,7 @@ esp_err_t dgx_vscreen_region_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_
         /* as it lies in memory */
     } else if (p.scale == 1 && !asked.transparent && dgx_transfer_turned_to_bus(_scr_dst, &p, _scr_src, over, alpha)) {
         /* turned through one window */
-    } else if (!asked.smooth && !asked.transparent && !over && !alpha && dgx_transfer16_squares(_scr_dst, &p, _scr_src)) {
+    } else if (!asked.smooth && !asked.halved && !asked.transparent && !over && !alpha && dgx_transfer16_squares(_scr_dst, &p, _scr_src)) {
         /* squares of 16-bit pixels, as they lie */
     } else {
         /* the values of the pixels, read from memory where the source is rows of whole bytes */
@@ -1137,7 +1187,7 @@ esp_err_t dgx_vscreen_region_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_
             source.pitch  = (uint32_t)_scr_src->width * bytes;
         }
         dgx_transfer_rows_t t;
-        if (dgx_transfer_rows_begin(&t, &p, NULL, &source, asked.smooth, bytes)) {
+        if (dgx_transfer_rows_begin(&t, &p, NULL, &source, asked.smooth, bytes, _scr_src->color_bits, asked.transparent)) {
             dgx_transfer_rows(_scr_dst, &p, &t, asked.transparent, over, alpha);
             free(t.scratch);
         } else {
@@ -1165,6 +1215,7 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
         ESP_LOGE(TAG, "vscreen8_to_screen16: source is not a virtual screen of rows of bytes");
         return ESP_ERR_INVALID_ARG;
     }
+    if (!dgx_transfer_scale_taken(flags)) return ESP_ERR_INVALID_ARG;
     const dgx_transfer_asked_t asked = dgx_transfer_asked(flags);
     dgx_transfer_place_t       p;
     if (!dgx_transfer_place(_scr_dst, _scr_src, x_dst, y_dst, x_src, y_src, width, height, &asked, &p)) return ESP_OK;
@@ -1233,7 +1284,7 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
         .unders = mask ? unders : NULL,
         .ink    = mask ? alpha_of.ink : 0u,
     };
-    const bool upright_squares = !p.turn && !asked.smooth;
+    const bool upright_squares = !p.turn && !asked.smooth && !asked.halved;
     dgx_screen_batch_begin(_scr_dst);
     bool done = false;
     if (_scr_dst->screen_subtype == DgxPhysicalScreenWithBus && !asked.transparent) {
@@ -1245,7 +1296,7 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
             done = bus->write_ink(bus, (uint16_t)p.x, (uint16_t)p.y, (uint16_t)p.w, (uint16_t)p.h, first, picture.pitch, lut[0], lut[255]);
         }
         /* the bus makes the colors itself and puts them its own faster way */
-        if (!done && bus->write_indexed) done = bus->write_indexed(bus, (uint16_t)p.x, (uint16_t)p.y, (uint16_t)p.w, (uint16_t)p.h, &picture);
+        if (!done && !asked.halved && bus->write_indexed) done = bus->write_indexed(bus, (uint16_t)p.x, (uint16_t)p.y, (uint16_t)p.w, (uint16_t)p.h, &picture);
         /* through the halves of the buffer of the bus; a bus without one is given the pixels one at a time below */
         if (!done && upright_squares && dgx_transfer_bus_takes(_scr_dst, 2)) {
             dgx_transfer8_upright_to_bus(_scr_dst, &p, &picture, alpha);
@@ -1263,7 +1314,7 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
     esp_err_t err = ESP_OK;
     if (!done) {
         dgx_transfer_rows_t t;
-        if (dgx_transfer_rows_begin(&t, &p, &picture, NULL, asked.smooth, 2u)) {
+        if (dgx_transfer_rows_begin(&t, &p, &picture, NULL, asked.smooth, 2u, 16u, asked.transparent)) {
             dgx_transfer_rows(_scr_dst, &p, &t, asked.transparent, picture.overlay, alpha);
             free(t.scratch);
         } else {

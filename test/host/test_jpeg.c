@@ -537,6 +537,8 @@ static void test_refused(void)
     CHECK(dgx_jpeg_draw(NULL, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, 0) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, DGX_VSCREEN_SMOOTH) == ESP_ERR_INVALID_ARG);
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, DGX_VSCREEN_TRANSPARENT) == ESP_ERR_INVALID_ARG);
+    CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, DGX_VSCREEN_SCALE(1.5)) == ESP_ERR_INVALID_ARG);
+    CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = jpeg_420, .size = sizeof(jpeg_420)}, DGX_VSCREEN_SCALE(2.5)) == ESP_ERR_INVALID_ARG);
     static const uint8_t png[] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
     CHECK(dgx_jpeg_draw(scr, 0, 0, &(dgx_jpeg_t){.data = png, .size = sizeof(png)}, 0) == ESP_ERR_INVALID_ARG);
     CHECK(scr->in_progress == 0); /* no batch is left open */

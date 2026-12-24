@@ -271,6 +271,10 @@ esp_err_t dgx_jpeg_draw(dgx_screen_t *scr, int x, int y, const dgx_jpeg_t *jpeg,
         ESP_LOGE(TAG, "a JPEG is drawn neither smoothed nor transparent");
         return ESP_ERR_INVALID_ARG;
     }
+    if (flags & DGX_VSCREEN_SCALE_PART_) {
+        ESP_LOGE(TAG, "a JPEG is drawn by whole scales only");
+        return ESP_ERR_INVALID_ARG;
+    }
     dgx_jpeg_head_t head = {0};
     if (jpeg->data) rc = dgx_jpeg_head(jpeg, &head);
     if (rc == ESP_OK && jpeg->data && !head.baseline) {

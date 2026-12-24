@@ -669,7 +669,7 @@ still includes `dgx_bw_screen.h`:
 | `dgx_vscreen_array_set(scr, pixels, width, height)` | Point such a screen at other memory of any size. It costs a few assignments, so one screen can serve every band a renderer gives. `ESP_ERR_INVALID_ARG`, with the screen as it was, for a screen not made by `dgx_vscreen_from_array()`, no pixels or a size of none. |
 | `dgx_vscreen_clone(src)` | Allocate a copy with the same geometry and pixels. |
 | `dgx_vscreen_copy(dst, src)` | Copy a whole same-sized screen. |
-| `dgx_vscreen_to_screen(dst, x, y, src, flags)` | Put a RAM screen on a screen of the same depth: a display or another RAM screen. Returns `ESP_OK`, also when nothing of it falls on the destination; `ESP_ERR_INVALID_ARG` for another depth or a source that is not a RAM screen; `ESP_ERR_NO_MEM` when a transfer that needs lines of its own gets no memory. |
+| `dgx_vscreen_to_screen(dst, x, y, src, flags)` | Put a RAM screen on a screen of the same depth: a display or another RAM screen. Returns `ESP_OK`, also when nothing of it falls on the destination; `ESP_ERR_INVALID_ARG` for another depth, a source that is not a RAM screen or a scale of a fraction other than 1.5; `ESP_ERR_NO_MEM` when a transfer that needs lines of its own gets no memory. |
 | `dgx_vscreen_region_to_screen(dst, x, y, src, x_src, y_src, w, h, flags)` | The same for a sub-region; `x`, `y` are where the corner of the region goes, scaled and turned as the flags ask. |
 | `dgx_vscreen8_to_screen16(dst, x, y, src, lut, flags)` | Expand an 8-bit indexed screen into 16-bit through a LUT, `uint16_t lut[256]` of RGB565 colors: see [Tables for 8-bit screens](#tables-for-8-bit-screens). |
 | `dgx_vscreen8_region_to_screen16(dst, x, y, src, x_src, y_src, w, h, lut, flags)` | The same for a sub-region. These two return as `dgx_vscreen_to_screen()`, `ESP_ERR_INVALID_ARG` also for a destination not of 16 bits. |
@@ -691,8 +691,8 @@ The last argument of the four transfers is 0 or these added together:
 | Flag | What it does |
 | --- | --- |
 | `DGX_VSCREEN_TRANSPARENT` | A pixel of value 0, index 0 through a table, is not put; `true` is the same. |
-| `DGX_VSCREEN_SCALE(n)` | Every pixel a square of `n` by `n`, `n` up to 255. |
-| `DGX_VSCREEN_SMOOTH` | With a scale of 2, 3 or 4: Scale2x, Scale3x, Scale2x twice, instead of plain squares. |
+| `DGX_VSCREEN_SCALE(n)` | `n` times as large. At a whole `n`, up to 255, every pixel is a square of `n` by `n`. At 1.5 320x200 becomes 480x300: the picture is made three times as large and every 2x2 pixels of that are mixed into one, through a table by their colors; with `DGX_VSCREEN_SMOOTH` it is made larger by Scale3x, and slanted edges come out even and soft. A region at (x_src, y_src) of a source shown at (x, y) goes to (x + 3 * x_src / 2, y + 3 * y_src / 2) then. Any other fraction is `ESP_ERR_INVALID_ARG`, and `dgx_jpeg_draw()` takes whole scales only. `n` may be a define of the build, 4 for one board and 1.5 for another: a constant leaves no floating point for the chip. Write 1.5, as 3 / 2 is 1 in C. |
+| `DGX_VSCREEN_SMOOTH` | With a scale of 1.5, 2, 3 or 4: Scale3x made half as large, Scale2x, Scale3x, Scale2x twice, instead of plain squares. |
 | `DGX_VSCREEN_SMOOTH_SFX` | The same by Scale2xSFX and Scale3xSFX: fewer lumps on thin lines, more work. |
 | `DGX_VSCREEN_ORIENTED(o)` | Turned or mirrored, `o` a `dgx_output_orientation_t`; scaled and smoothed first. |
 | `DGX_VSCREEN_ALPHA(a)` | The picture over what lies under it by `a`, 0 to 255, in 32 steps: a virtual screen and a display that is read (DSI) give what they have, a display behind a bus that cannot be read has black under it. Steps of `a` make a crossfade, or a fade to black and from it, of 33 different pictures at most at any depth. A pixel under an overlay layer is read with the layer in it. |

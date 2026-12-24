@@ -101,11 +101,12 @@ esp_err_t dgx_jpeg_size(const dgx_jpeg_t *jpeg, int *width, int *height);
  * @param scr   The screen.
  * @param x,y   Where the top left corner of the picture, larger and turned as the flags ask, goes.
  * @param jpeg  The picture.
- * @param flags DGX_VSCREEN_SCALE(n), DGX_VSCREEN_ORIENTED(turn), DGX_VSCREEN_ALPHA(a), DGX_VSCREEN_EXACT as
+ * @param flags DGX_VSCREEN_SCALE(n), n whole, DGX_VSCREEN_ORIENTED(turn), DGX_VSCREEN_ALPHA(a), DGX_VSCREEN_EXACT as
  *              dgx_vscreen_to_screen() takes them; 0 for the picture as it is. With DGX_VSCREEN_EXACT TJpgDec decodes
  *              it, as the one whose colors are exact to a rounding, by the IDCT of R0.03 on an ESP32-S3 too. Not
  *              DGX_VSCREEN_SMOOTH, which
- *              looks at pixels that are not decoded yet, and not DGX_VSCREEN_TRANSPARENT.
+ *              looks at pixels that are not decoded yet, nor a scale of 1.5, which mixes them, and not
+ *              DGX_VSCREEN_TRANSPARENT.
  * @return ESP_OK; ESP_ERR_INVALID_ARG for what is not a JPEG or a flag it does not take; ESP_ERR_NOT_SUPPORTED for a
  *         picture no decoder takes, a progressive one; ESP_ERR_NO_MEM; ESP_FAIL for one that is cut or spoiled: what has
  *         been decoded of it is drawn.

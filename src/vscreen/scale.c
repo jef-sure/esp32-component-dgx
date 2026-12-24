@@ -550,7 +550,13 @@ static const void *dgx_scale_make0(dgx_scale_lines_t *lines, size_t bytes, int32
         const uint32_t           step    = lines->along_y ? picture->pitch : 1u;
         const uint8_t           *first   = picture->pixels + (size_t)c * (lines->along_y ? 1u : picture->pitch);
         uint8_t                 *out     = line;
-        for (uint32_t i = 0; i < lines->len[0]; ++i) out[i] = first[(size_t)dgx_scale_clamp(lines->base[0] + (int32_t)i, run) * step];
+        /* the points before the picture, those of it, and those past its end */
+        const int32_t base = lines->base[0], len = (int32_t)lines->len[0];
+        const int32_t begin = dgx_scale_clamp(-base, len + 1), end = run - base < begin ? begin : run - base < len ? run - base : len;
+        memset(out, first[0], (size_t)begin);
+        if (step == 1u) memcpy(out + begin, first + (base + begin), (size_t)(end - begin));
+        else for (int32_t i = begin; i < end; ++i) out[i] = first[(size_t)(base + i) * step];
+        memset(out + end, first[(size_t)(run - 1) * step], (size_t)(len - end));
     } else {
         dgx_scale_fetch_values(&lines->source, lines->along_y, c, lines->base[0], lines->len[0], run, line);
     }
@@ -688,4 +694,339 @@ void dgx_scale_colors(dgx_scale_lines_t *lines, int32_t at, int dir, uint32_t as
     const int32_t base = dgx_scale_around_last(lines, 1, b, around);
     if (sfx) dgx_scale_triple_colors(rows, step, around, true, base, lines->from, lines->count, lut);
     else dgx_scale_triple_colors(rows, step, around, false, base, lines->from, lines->count, lut);
+}
+
+/* ------------------------------------------------------------------------- */
+/*  Half again as large                                                      */
+/* ------------------------------------------------------------------------- */
+
+/* RGB565 with room above every channel, for the sum of four */
+#define DGX_SCALE_ROOMY(c) (((c) | (c) << 16) & 0x07E0F81Fu)
+#define DGX_SCALE_HALVES   (2u << 21 | 2u << 11 | 2u)
+
+/* a sum of four such colors made their mean, halves up, the high byte first as a display takes it */
+DGX_SCALE_INLINE uint16_t dgx_scale_mean16(uint32_t sum)
+{
+    const uint32_t m = (sum + DGX_SCALE_HALVES) >> 2 & 0x07E0F81Fu, color = (m | m >> 16) & 0xffffu;
+    return (uint16_t)(color << 8 | color >> 8);
+}
+
+/* the mean of n values of a depth, 2 to 4 of them, channel by channel, halves up; the channels are those of dgx_alpha_mix() */
+static uint32_t dgx_scale_mean(uint8_t bits, const uint32_t *values, uint32_t n)
+{
+    static const struct {
+        uint8_t bits, mask, shift[4]; /* of the channels, a shift of 255 for none */
+    } depths[] = {{1, 1, {0, 255, 255, 255}},  {4, 15, {4, 255, 255, 255}}, {8, 255, {0, 255, 255, 255}}, {12, 15, {4, 8, 12, 255}},
+                  {18, 63, {2, 10, 18, 255}}, {24, 255, {0, 8, 16, 255}},  {32, 255, {0, 8, 16, 24}}};
+    uint32_t mean = 0;
+    if (bits == 16) {
+        static const uint8_t shift[3] = {0, 5, 11}, mask[3] = {31, 63, 31};
+        for (int c = 0; c < 3; ++c) {
+            uint32_t sum = n / 2u;
+            for (uint32_t i = 0; i < n; ++i) sum += values[i] >> shift[c] & mask[c];
+            mean |= sum / n << shift[c];
+        }
+        return mean;
+    }
+    unsigned d = 0;
+    while (d + 1u < sizeof(depths) / sizeof(depths[0]) && depths[d].bits != bits) ++d;
+    for (int c = 0; c < 4 && depths[d].shift[c] != 255; ++c) {
+        uint32_t sum = n / 2u;
+        for (uint32_t i = 0; i < n; ++i) sum += values[i] >> depths[d].shift[c] & depths[d].mask;
+        mean |= sum / n << depths[d].shift[c];
+    }
+    return mean;
+}
+
+/*
+ * The 6x6 points Scale3x makes of the 2x2 points of the picture from the
+ * point i of upper[2] on, lower[2] the line after it, into `points`.
+ */
+static __attribute__((noinline)) void dgx_scale_3_2_points(uint32_t points[36], const void *const upper[5], const void *const lower[5], size_t bytes,
+                                                           uint8_t smooth, int32_t i)
+{
+    for (int q = 0; q < 4; ++q) {
+        dgx_scale_around_t around;
+        dgx_scale_around(&around, q & 2 ? lower : upper, bytes, i + (q & 1), smooth == DGX_BUS_SMOOTH_SFX);
+        uint32_t   block[9];
+        const bool edge = smooth && dgx_scale_block3(&around, smooth == DGX_BUS_SMOOTH_SFX, block);
+        uint32_t  *to   = points + (q & 2 ? 18 : 0) + (q & 1 ? 3 : 0);
+        for (int k = 0; k < 9; ++k) to[k / 3 * 6 + k % 3] = edge ? block[k] : around.E;
+    }
+}
+
+/*
+ * What a point E of the picture gives the pixels around it: it is one of
+ * four, the pixel at the outer corner of the four is made of its points
+ * alone, two pixels are shared with the points beside it, and the middle one
+ * with all. In the sums 4 points of its 9 go to `corner`, 2 to `along`, the
+ * pixel shared with the point next to it along the line, 2 to `across` and 1
+ * to `middle`. The neighbours are named for the first point of the four,
+ * outer ones above and to the left; for the others they are given mirrored,
+ * which changes nothing in Scale3x or its SFX kin.
+ */
+typedef struct {
+    uint32_t corner, along, across, middle;
+} dgx_scale_share_t;
+
+DGX_SCALE_INLINE uint32_t dgx_scale_roomy(size_t bytes, const uint16_t *lut, uint32_t value)
+{
+    const uint32_t color = bytes == 1 ? lut[value] : value;
+    return DGX_SCALE_ROOMY(color);
+}
+
+/* what E gives by Scale3xSFX, apart from the loop: its rules are long, and the four points of a block share them */
+static __attribute__((noinline)) void dgx_scale_3_2_share_sfx(dgx_scale_share_t *share, const dgx_scale_around_t *n, size_t bytes, const uint16_t *lut)
+{
+    uint32_t block[9];
+    if (!dgx_scale_block3(n, true, block)) return;
+    for (int k = 0; k < 9; ++k) block[k] = dgx_scale_roomy(bytes, lut, block[k]);
+    share->corner = block[0] + block[1] + block[3] + block[4];
+    share->along  = block[2] + block[5];
+    share->across = block[6] + block[7];
+    share->middle = block[8];
+}
+
+/* the points of E where two of its neighbours are equal, and more may come out than E */
+DGX_SCALE_INLINE void dgx_scale_3_2_share(dgx_scale_share_t *share, const dgx_scale_around_t *n, uint8_t smooth, size_t bytes, const uint16_t *lut)
+{
+    if (smooth == DGX_BUS_SMOOTH_SFX) {
+        dgx_scale_3_2_share_sfx(share, n, bytes, lut);
+        return;
+    }
+    /* Scale3x: what each neighbour puts in place of E, by the rules of dgx_scale_block3() */
+    const uint32_t E = n->E;
+    if (n->B == n->H || n->D == n->F) return;
+    const bool     A = E != n->A, C = E != n->C, G = E != n->G, I = E != n->I;
+    const uint32_t e = share->middle;
+    if (n->B == n->D) {
+        const uint32_t more = dgx_scale_roomy(bytes, lut, n->B) - e;
+        share->corner += more * (1u + C + G);
+    }
+    if (n->H == n->F) {
+        const uint32_t more = dgx_scale_roomy(bytes, lut, n->H) - e;
+        share->middle += more;
+        if (C) share->along += more;
+        if (G) share->across += more;
+    }
+    if (n->B == n->F) {
+        const uint32_t more = dgx_scale_roomy(bytes, lut, n->B) - e;
+        share->along += more;
+        if (A) share->corner += more;
+        if (I) share->along += more;
+    }
+    if (n->H == n->D) {
+        const uint32_t more = dgx_scale_roomy(bytes, lut, n->H) - e;
+        share->across += more;
+        if (A) share->corner += more;
+        if (I) share->across += more;
+    }
+}
+
+/* the same not in line: for the loop that serves many kinds, to keep the code small */
+static __attribute__((noinline)) void dgx_scale_3_2_share_apart(dgx_scale_share_t *share, const dgx_scale_around_t *n, uint8_t smooth, size_t bytes,
+                                                                const uint16_t *lut)
+{
+    dgx_scale_3_2_share(share, n, smooth, bytes, lut);
+}
+
+typedef void (*dgx_scale_3_2_share_func_t)(dgx_scale_share_t *share, const dgx_scale_around_t *n, uint8_t smooth, size_t bytes, const uint16_t *lut);
+
+/* a word of points or colors, whatever type they are of */
+typedef uint32_t __attribute__((may_alias)) dgx_scale_word_t;
+
+/* the four points of a byte from the point i of a line on, i a multiple of 4 */
+static inline uint32_t dgx_scale_word_at(const void *line, int32_t i)
+{
+    return *(const dgx_scale_word_t *)(const void *)((const uint8_t *)line + i);
+}
+
+/*
+ * The three lines two lines of the picture make, of RGB565 colors, with no
+ * holes, the high byte of a color first. Four points alike, most of a picture
+ * of a game, are one color nine times unless a corner of them is cut.
+ */
+DGX_SCALE_INLINE void dgx_scale_3_2_colors(dgx_scale_3_2_t *s, const void *const upper[5], const void *const lower[5], size_t bytes, uint8_t smooth,
+                                           const uint16_t *lut, dgx_scale_3_2_share_func_t share)
+{
+    uint16_t *restrict r0 = (uint16_t *)s->row[0], *restrict r1 = (uint16_t *)s->row[1], *restrict r2 = (uint16_t *)s->row[2];
+    const void *up = upper[1], *m0 = upper[2], *m1 = lower[2], *down = lower[3];
+    int32_t     i  = 2 * s->first - s->lines.base[0];
+    uint32_t    l0 = dgx_scale_get(m0, bytes, i - 1), l1 = dgx_scale_get(m1, bytes, i - 1);
+    uint32_t    a = dgx_scale_get(m0, bytes, i), c = dgx_scale_get(m1, bytes, i);
+    for (uint32_t left = s->blocks; left; --left, i += 2, r0 += 3, r1 += 3, r2 += 3) {
+        const uint32_t b = dgx_scale_get(m0, bytes, i + 1), d = dgx_scale_get(m1, bytes, i + 1);
+        const uint32_t e0 = dgx_scale_get(m0, bytes, i + 2), e1 = dgx_scale_get(m1, bytes, i + 2);
+        uint32_t       ua = 0, ub = 0, da = 0, db = 0;
+        if (smooth) {
+            ua = dgx_scale_get(up, bytes, i), ub = dgx_scale_get(up, bytes, i + 1);
+            da = dgx_scale_get(down, bytes, i), db = dgx_scale_get(down, bytes, i + 1);
+        }
+        const uint32_t ra = dgx_scale_roomy(bytes, lut, a);
+        if (a == b && a == c && a == d &&
+            (!smooth || ((ua != l0 || ua == a) && (ub != e0 || ub == a) && (da != l1 || da == a) && (db != e1 || db == a)))) {
+            const uint32_t color = dgx_scale_mean16(4u * ra);
+            r0[0] = color, r0[1] = color, r0[2] = color;
+            r1[0] = color, r1[1] = color, r1[2] = color;
+            r2[0] = color, r2[1] = color, r2[2] = color;
+            l0 = b, l1 = d, a = e0, c = e1;
+            if (bytes == 1 && a == b && c == b) {
+                /*
+                 * The color goes on: blocks with its points on both sides have no corner to cut, whatever lies above and
+                 * below, and are put two at a time, by words. The points of an even block and its three colors in the
+                 * lines are aligned for that.
+                 */
+                const uint32_t four = b * 0x01010101u, two = color << 16 | color;
+                while (left > 3 && (i + 2) % 4 == 0 && dgx_scale_word_at(m0, i + 2) == four && dgx_scale_word_at(m1, i + 2) == four &&
+                       dgx_scale_get(m0, 1, i + 6) == b && dgx_scale_get(m1, 1, i + 6) == b) {
+                    dgx_scale_word_t *w0 = (dgx_scale_word_t *)(void *)(r0 + 3), *w1 = (dgx_scale_word_t *)(void *)(r1 + 3);
+                    dgx_scale_word_t *w2 = (dgx_scale_word_t *)(void *)(r2 + 3);
+                    w0[0] = two, w0[1] = two, w0[2] = two;
+                    w1[0] = two, w1[1] = two, w1[2] = two;
+                    w2[0] = two, w2[1] = two, w2[2] = two;
+                    left -= 2, i += 4, r0 += 6, r1 += 6, r2 += 6;
+                }
+            }
+            continue;
+        }
+        const uint32_t rb = dgx_scale_roomy(bytes, lut, b), rc = dgx_scale_roomy(bytes, lut, c), rd = dgx_scale_roomy(bytes, lut, d);
+        /* two lines or two columns of one color each, with no corner to cut: half of what is not of one color, and three colors in all */
+        if (a == b && c == d &&
+            (!smooth || ((ua != l0 || ua == a) && (ub != e0 || ub == a) && (da != l1 || da == c) && (db != e1 || db == c) && l0 != c && e0 != c && l1 != a &&
+                         e1 != a))) {
+            const uint16_t first = dgx_scale_mean16(4u * ra), mixed = dgx_scale_mean16(2u * (ra + rc)), last = dgx_scale_mean16(4u * rc);
+            r0[0] = first, r0[1] = first, r0[2] = first;
+            r1[0] = mixed, r1[1] = mixed, r1[2] = mixed;
+            r2[0] = last, r2[1] = last, r2[2] = last;
+            l0 = b, l1 = d, a = e0, c = e1;
+            continue;
+        }
+        if (a == c && b == d &&
+            (!smooth || ((l0 != ua || l0 == a) && (l1 != da || l1 == a) && (e0 != ub || e0 == b) && (e1 != db || e1 == b) && ua != b && da != b && ub != a &&
+                         db != a))) {
+            const uint16_t first = dgx_scale_mean16(4u * ra), mixed = dgx_scale_mean16(2u * (ra + rb)), last = dgx_scale_mean16(4u * rb);
+            r0[0] = first, r1[0] = first, r2[0] = first;
+            r0[1] = mixed, r1[1] = mixed, r2[1] = mixed;
+            r0[2] = last, r1[2] = last, r2[2] = last;
+            l0 = b, l1 = d, a = e0, c = e1;
+            continue;
+        }
+        dgx_scale_share_t sa = {4u * ra, 2u * ra, 2u * ra, ra}, sb = {4u * rb, 2u * rb, 2u * rb, rb};
+        dgx_scale_share_t sc = {4u * rc, 2u * rc, 2u * rc, rc}, sd = {4u * rd, 2u * rd, 2u * rd, rd};
+        if (smooth) {
+            /* a point changes only where a neighbour across the line is equal to one along it */
+            const bool sfx = smooth == DGX_BUS_SMOOTH_SFX;
+#define DGX_SCALE_AT(line, k) dgx_scale_get(line, bytes, i + (k))
+            if (ua == l0 || ua == b || c == l0 || c == b) {
+                dgx_scale_around_t n = {.A = DGX_SCALE_AT(up, -1), .B = ua, .C = ub, .D = l0, .E = a, .F = b, .G = l1, .H = c, .I = d};
+                if (sfx) n.J = DGX_SCALE_AT(upper[0], 0), n.K = DGX_SCALE_AT(m0, -2), n.L = e0, n.M = da;
+                share(&sa, &n, smooth, bytes, lut);
+            }
+            if (ub == e0 || ub == a || d == e0 || d == a) {
+                dgx_scale_around_t n = {.A = DGX_SCALE_AT(up, 2), .B = ub, .C = ua, .D = e0, .E = b, .F = a, .G = e1, .H = d, .I = c};
+                if (sfx) n.J = DGX_SCALE_AT(upper[0], 1), n.K = DGX_SCALE_AT(m0, 3), n.L = l0, n.M = db;
+                share(&sb, &n, smooth, bytes, lut);
+            }
+            if (da == l1 || da == d || a == l1 || a == d) {
+                dgx_scale_around_t n = {.A = DGX_SCALE_AT(down, -1), .B = da, .C = db, .D = l1, .E = c, .F = d, .G = l0, .H = a, .I = b};
+                if (sfx) n.J = DGX_SCALE_AT(lower[4], 0), n.K = DGX_SCALE_AT(m1, -2), n.L = e1, n.M = ua;
+                share(&sc, &n, smooth, bytes, lut);
+            }
+            if (db == e1 || db == c || b == e1 || b == c) {
+                dgx_scale_around_t n = {.A = DGX_SCALE_AT(down, 2), .B = db, .C = da, .D = e1, .E = d, .F = c, .G = e0, .H = b, .I = a};
+                if (sfx) n.J = DGX_SCALE_AT(lower[4], 1), n.K = DGX_SCALE_AT(m1, 3), n.L = l1, n.M = ub;
+                share(&sd, &n, smooth, bytes, lut);
+            }
+#undef DGX_SCALE_AT
+        }
+        r0[0] = dgx_scale_mean16(sa.corner), r0[1] = dgx_scale_mean16(sa.along + sb.along), r0[2] = dgx_scale_mean16(sb.corner);
+        r1[0] = dgx_scale_mean16(sa.across + sc.across), r1[1] = dgx_scale_mean16(sa.middle + sb.middle + sc.middle + sd.middle);
+        r1[2] = dgx_scale_mean16(sb.across + sd.across);
+        r2[0] = dgx_scale_mean16(sc.corner), r2[1] = dgx_scale_mean16(sc.along + sd.along), r2[2] = dgx_scale_mean16(sd.corner);
+        l0 = b, l1 = d, a = e0, c = e1;
+    }
+}
+
+/* the same with holes, and at any depth: every point by its four */
+static void dgx_scale_3_2_values(dgx_scale_3_2_t *s, const void *const upper[5], const void *const lower[5], size_t bytes)
+{
+    for (uint32_t b = 0; b < s->blocks; ++b) {
+        uint32_t points[36];
+        dgx_scale_3_2_points(points, upper, lower, bytes, s->lines.smooth, 2 * (s->first + (int32_t)b) - s->lines.base[0]);
+        for (uint32_t k = 0; k < 9; ++k) {
+            const uint32_t *p = points + k / 3u * 12u + k % 3u * 2u;
+            uint32_t        mixed[4], n = 0;
+            for (uint32_t q = 0; q < 4; ++q) {
+                const uint32_t value = p[(q >> 1) * 6u + (q & 1u)];
+                if (!s->holes || value) mixed[n++] = s->lut ? s->lut[value] : value;
+            }
+            s->row[k / 3u][3u * b + k % 3u] = n < 2 ? 0u : dgx_scale_mean(s->bits, mixed, n);
+            if (s->holes) s->put[k / 3u][3u * b + k % 3u] = n >= 2;
+        }
+    }
+}
+
+/* points of a kept line for so many blocks: two a block, four neighbours before them and two after */
+static inline uint32_t dgx_scale_3_2_kept(uint32_t blocks)
+{
+    return 2u * blocks + 6u;
+}
+
+size_t dgx_scale_3_2_scratch(uint32_t count, size_t bytes, bool holes)
+{
+    const uint32_t blocks = (count + 4u) / 3u;
+    return 3u * 3u * blocks * sizeof(uint32_t) + 8u * dgx_scale_words(dgx_scale_3_2_kept(blocks) * bytes) + (holes ? 3u * 3u * blocks : 0u);
+}
+
+void dgx_scale_3_2_begin(dgx_scale_3_2_t *s, const dgx_bus_indexed_t *picture, const dgx_scale_source_t *source, const uint16_t *lut, uint8_t bits,
+                         bool holes, uint8_t smooth, bool along_y, int32_t from, uint32_t count, uint8_t *scratch)
+{
+    dgx_scale_lines_t *lines = &s->lines;
+    const size_t       bytes = picture ? 1u : 4u;
+    memset(s, 0, sizeof(*s));
+    s->lut    = lut;
+    s->bits   = bits;
+    s->holes  = holes;
+    s->first  = dgx_scale_div(from, 3);
+    s->skip   = (uint32_t)(from - 3 * s->first);
+    s->blocks = (s->skip + count + 2u) / 3u;
+    s->made_from = INT32_MIN;
+    s->wire      = bits == 16 && !holes;
+    if (picture) lines->picture = picture;
+    else lines->source = *source;
+    lines->width   = picture ? picture->width : (uint32_t)source->screen->width;
+    lines->height  = picture ? picture->height : (uint32_t)source->screen->height;
+    lines->scale   = 3;
+    lines->smooth  = smooth;
+    lines->block   = 3;
+    lines->along_y = along_y;
+    lines->from    = from;
+    lines->count   = count;
+    lines->base[0] = 2 * s->first - 4; /* two are looked at; four keep the first point of the lines aligned for a word */
+    lines->len[0]  = dgx_scale_3_2_kept(s->blocks);
+    for (int j = 0; j < 3; ++j, scratch += 3u * s->blocks * sizeof(uint32_t)) s->row[j] = (uint32_t *)(void *)scratch;
+    for (int j = 0; j < 8; ++j, scratch += dgx_scale_words(lines->len[0] * bytes)) {
+        lines->tag[0][j]  = INT32_MIN;
+        lines->line[0][j] = scratch;
+    }
+    for (int j = 0; holes && j < 3; ++j, scratch += 3u * s->blocks) s->put[j] = scratch;
+}
+
+const void *dgx_scale_3_2_line(dgx_scale_3_2_t *s, int32_t at, const uint8_t **put)
+{
+    const int32_t b = dgx_scale_div(at, 3), j = at - 3 * b;
+    if (b != s->made_from) {
+        /* the lines 2 b and 2 b + 1 of the picture with two before and after them, in six of the eight slots */
+        const uint8_t smooth = s->lines.smooth;
+        const size_t  bytes  = s->lines.picture ? 1u : 4u;
+        const void   *upper[5], *lower[5];
+        s->made_from = b;
+        dgx_scale_around0(&s->lines, bytes, smooth == DGX_BUS_SMOOTH_SFX, 2 * b, upper);
+        dgx_scale_around0(&s->lines, bytes, smooth == DGX_BUS_SMOOTH_SFX, 2 * b + 1, lower);
+        if (!s->wire) dgx_scale_3_2_values(s, upper, lower, bytes);
+        else if (bytes == 1 && smooth == DGX_BUS_SMOOTH) dgx_scale_3_2_colors(s, upper, lower, 1, DGX_BUS_SMOOTH, s->lut, dgx_scale_3_2_share);
+        else dgx_scale_3_2_colors(s, upper, lower, bytes, smooth, s->lut, dgx_scale_3_2_share_apart); /* one loop for the rest: less code */
+    }
+    *put = s->holes ? s->put[j] + s->skip : NULL;
+    return s->wire ? (const void *)((const uint16_t *)s->row[j] + s->skip) : (const void *)(s->row[j] + s->skip);
 }

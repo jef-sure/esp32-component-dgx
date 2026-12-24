@@ -833,7 +833,19 @@ when their values are, the indices and not their colors through a table.
 stays thin where Scale2x gives it lumps, and edges at 45 degrees come out
 even at 3; it looks at more neighbours and does more work per pixel. A region
 is smoothed as the whole picture is, so a frame may be sent by its changed
-parts. Put a sprite with transparent pixels into the scene in RAM rather than
+parts.
+
+The scale may also be 1.5, the only fraction taken: 320x200 becomes 480x300
+for a display of 480x320. The picture is made three times as large, then
+every 2x2 pixels are mixed into one. Lines of one pixel stay equally thick,
+and with `DGX_VSCREEN_SMOOTH` slanted edges come out even and soft:
+
+```c
+// BOARD_SCALE is given by the build, 1.5 for this board and 4 for one of 1280x800
+dgx_vscreen8_to_screen16(lcd, 0, 0, frame, lut, DGX_VSCREEN_SCALE(BOARD_SCALE) | DGX_VSCREEN_SMOOTH);
+```
+
+Put a sprite with transparent pixels into the scene in RAM rather than
 straight on a display behind a bus, which takes a transparent picture as runs
 of pixels, a window each. Any other size or angle is a textured quad, see
 [A picture at any size and angle](#a-picture-at-any-size-and-angle).

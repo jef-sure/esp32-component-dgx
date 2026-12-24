@@ -202,7 +202,8 @@ bool dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int hei
 #define DGX_VSCREEN_EXACT 2u
 /**
  * With DGX_VSCREEN_SCALE(2), (3) or (4), the picture is made larger by
- * Scale2x, by Scale3x, or by Scale2x twice: a corner of a square where two
+ * Scale2x, by Scale3x, or by Scale2x twice, with (1.5) by Scale3x and then
+ * half as large: a corner of a square where two
  * equal neighbours meet, and the other two differ, takes their pixel, so the
  * steps of a slanted edge are filled in. Pixels are equal when their values
  * are: indices, not their colors, through a table. The smoothing looks past
@@ -221,14 +222,47 @@ bool dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int hei
  */
 #define DGX_VSCREEN_SMOOTH_SFX 0x0cu
 /**
- * Every pixel of the source as a square of @p n by @p n pixels of the
- * destination, @p n from 1 to 255; 0 and 1 are the same as no scale, and
- * more than 255 is 255. A 320x200 picture of a game is shown on a 1280x800
- * display with DGX_VSCREEN_SCALE(4). The pixels are repeated, not mixed.
- * The macro evaluates @p n twice: pass a value, not an expression with side
- * effects such as `s++`.
+ * The picture @p n times as large, @p n a whole number from 1 to 255, or 1.5.
+ *
+ * At a whole number every pixel of the source is a square of @p n by @p n
+ * pixels of the destination; 0 and 1 are the same as no scale, and more than
+ * 255 is 255. A 320x200 picture of a game is shown on a 1280x800 display with
+ * DGX_VSCREEN_SCALE(4). The pixels are repeated, not mixed.
+ *
+ * At 1.5 every 2x2 pixels of the source are 3x3 pixels of the destination, so
+ * 320x200 goes on a display of 480x320 as 480x300. The picture is made three
+ * times as large and every 2x2 pixels of that are mixed into one, each
+ * channel the mean of the four, halves up. Alone it keeps lines of one pixel
+ * equally thick wherever they lie, half a pixel of each mixed with its
+ * neighbour; with DGX_VSCREEN_SMOOTH the picture is made larger by Scale3x,
+ * and slanted edges come out even and soft, with DGX_VSCREEN_SMOOTH_SFX by
+ * Scale3xSFX.
+ *
+ * - Through a table the colors are mixed, not the indices. At the same depth
+ *   the values are mixed as DGX_VSCREEN_ALPHA mixes them, one of 8 bits as an
+ *   amount: put an 8-bit screen of indices of a palette through its table.
+ * - With DGX_VSCREEN_TRANSPARENT a pixel is left out when three or four of
+ *   its four are, else it is the mean of those that are not.
+ * - A picture of an odd width or height takes (3 * size + 1) / 2 pixels. A
+ *   region at (x_src, y_src) of a source shown at (x, y) goes to
+ *   (x + 3 * x_src / 2, y + 3 * y_src / 2), rounded down, and is put with
+ *   every pixel its own pixels have a part in, the same as the whole source
+ *   puts there.
+ *
+ * No other fraction is taken: a transfer given 1.25 or 2.5 puts nothing and
+ * returns ESP_ERR_INVALID_ARG.
+ *
+ * @p n is of any type of number. A constant makes a constant, good for the
+ * initializer of a static table, with no floating point left for the chip, so
+ * the scale may be a define the build gives, 4 for one board and 1.5 for
+ * another. Write 1.5: 3 / 2 is 1 in C. The macro evaluates @p n more than
+ * once: pass a value, not an expression with side effects such as `s++`.
  */
-#define DGX_VSCREEN_SCALE(n) ((uint32_t)(n) > 255u ? 0xff00u : ((uint32_t)(n) & 0xffu) << 8)
+#define DGX_VSCREEN_SCALE(n) \
+    ((uint32_t)(n) > 255u ? 0xff00u : (((uint32_t)(n) & 0xffu) << 8 | DGX_VSCREEN_SCALE_PART_OF_((uint32_t)((n) * 65536) & 0xffffu)))
+/* of DGX_VSCREEN_SCALE(): the bits of what is over a whole number, given here in parts of 65536: 0 none, 1 a half, 3 anything else */
+#define DGX_VSCREEN_SCALE_PART_       (3u << 19)
+#define DGX_VSCREEN_SCALE_PART_OF_(p) ((p) == 0 ? 0u : ((p) == 0x8000u ? 1u : 3u) << 19)
 /**
  * The picture turned or mirrored on the destination, @p o a
  * dgx_output_orientation_t: with DgxOutputRotate90CW the left column of the
@@ -308,8 +342,8 @@ static inline uint32_t DGX_LUT_SCALE(int n) { return DGX_VSCREEN_SCALE(n); }
  * @param _scr_src     Source virtual screen.
  * @param flags        0, or DGX_VSCREEN_TRANSPARENT, DGX_VSCREEN_SCALE(n), DGX_VSCREEN_SMOOTH or DGX_VSCREEN_SMOOTH_SFX and
  *                     DGX_VSCREEN_ORIENTED(o) added together.
- * @return ESP_OK, also when nothing of it falls on the destination; ESP_ERR_INVALID_ARG when the depths differ or the
- *         source is not a virtual screen; ESP_ERR_NO_MEM when a transfer that needs lines of its own gets no memory.
+ * @return ESP_OK, also when nothing of it falls on the destination; ESP_ERR_INVALID_ARG when the depths differ, the
+ *         source is not a virtual screen or the scale is a fraction other than 1.5; ESP_ERR_NO_MEM when a transfer that needs lines of its own gets no memory.
  */
 esp_err_t dgx_vscreen_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, uint32_t flags);
 
@@ -372,7 +406,8 @@ esp_err_t dgx_vscreen_region_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_
  * @param flags        0, or DGX_VSCREEN_TRANSPARENT, DGX_VSCREEN_EXACT, DGX_VSCREEN_SCALE(n), DGX_VSCREEN_SMOOTH or
  *                     DGX_VSCREEN_SMOOTH_SFX and DGX_VSCREEN_ORIENTED(o) added together.
  * @return ESP_OK, also when nothing of it falls on the destination; ESP_ERR_INVALID_ARG when the source is not an
- *         8-bit virtual screen of rows of bytes or the destination is not of 16 bits; ESP_ERR_NO_MEM when a transfer
+ *         8-bit virtual screen of rows of bytes, the destination is not of 16 bits or the scale is a fraction other
+ *         than 1.5; ESP_ERR_NO_MEM when a transfer
  *         that needs lines of its own gets no memory.
  */
 esp_err_t dgx_vscreen8_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, const uint16_t *lut, uint32_t flags);
