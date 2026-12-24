@@ -201,9 +201,9 @@ static void test_listings(void)
             "    8        jump           31\n"
             "   11     4  jump.cmp.lk    3 \"i\" 5 != 23\n"
             "   20        jump           27\n"
-            "   23     5  load.l         3 \"i\"\n"
+            "   23     5  load.l         3 \"i\"  = incr.ll\n"
             "   25        incr.l.void    2 \"s\"\n"
-            "   27     3  load.l         1 \"step\"\n"
+            "   27     3  load.l         1 \"step\"  = incr.ll\n"
             "   29        incr.l.void    3 \"i\"\n"
             "   31        jump.cmp.ll    3 \"i\" 0 \"n\" < 11\n"
             "   37     7  load.l         2 \"s\"\n"
@@ -841,14 +841,14 @@ static void test_listings(void)
             "    3        push.empty\n"
             "    4        done\n"
             "block 1 proc \"p\", a.tcl:1, locals \"a\" \"b\", stack 8\n"
-            "    0     2  load.l         0 \"a\"\n"
+            "    0     2  load.l         0 \"a\"  = mul.lks\n"
             "    2        mul.k          3\n"
             "    7        add.k          1\n"
             "   12        mod.k          1000\n"
             "   17        store.l.void   0 \"a\"\n"
-            "   19     3  load.l         0 \"a\"\n"
+            "   19     3  load.l         0 \"a\"  = mul.lks\n"
             "   21        mul.k          2\n"
-            "   26        load.l         0 \"a\"\n"
+            "   26        load.l         0 \"a\"  = mul.lfs\n"
             "   28        mul.kf         1.5\n"
             "   33        add\n"
             "   34        sub.k          100000\n"
@@ -889,10 +889,10 @@ static void test_listings(void)
             "    3     6  proc           1 \"q\"\n"
             "    6        push.empty\n"
             "    7        done\n"
-            "block 1 proc \"p\", a.tcl:1, locals \"f\" \"i\", stack 3\n"
-            "    0     2  load.l         0 \"f\"\n"
+            "block 1 proc \"p\", a.tcl:1, locals \"f\" \"i\", stack 2\n"
+            "    0     2  load.l         0 \"f\"  = mul.lfs\n"
             "    2        mul.kf         0.5\n"
-            "    7        load.l         1 \"i\"\n"
+            "    7        load.l         1 \"i\"  = mul.lfs\n"
             "    9        mul.kf         0.25\n"
             "   14        add\n"
             "   15        sub.kf         -1.5\n"
@@ -903,14 +903,12 @@ static void test_listings(void)
             "   31        div.kf         -0.5\n"
             "   36        sub\n"
             "   37        push.const     \"1e3\"\n"
-            "   40        load.l         0 \"f\"\n"
-            "   42        mul\n"
-            "   43        add\n"
-            "   44        store.l.void   1 \"i\"\n"
-            "   46     4  push.float     0.5\n"
-            "   51        load.l         0 \"f\"\n"
-            "   53        sub\n"
-            "   54        done\n"
+            "   40        mul.l          0 \"f\"\n"
+            "   42        add\n"
+            "   43        store.l.void   1 \"i\"\n"
+            "   45     4  push.float     0.5\n"
+            "   50        sub.l          0 \"f\"\n"
+            "   52        done\n"
             "block 2 proc \"q\", a.tcl:6, locals \"r\", stack 3\n"
             "    0     7  pause          5 void\n"
             "    6     8  pause          next 10 void\n"
@@ -1268,7 +1266,8 @@ static void test_module(void)
         CHECK(e2->num == 1 + DGXT_NUM_FLOAT && e2->f == 2.5f);
         CHECK(e3->len == 3 && !memcmp(dgxt_ustr_bytes(e3), "3 4", 3) && e3->num == 1 + DGXT_NUM_NONE);
         dgxt_value_t v = dgxt_value_ulist(list);
-        CHECK(dgxt_list_count(v) == 3 && dgxt_list_item(v, 0).kind == DGXT_USTR);
+        CHECK(dgxt_list_count(v) == 3 && dgxt_list_item(v, 0).kind == DGXT_INT && dgxt_list_item(v, 0).i == 1);
+        CHECK(dgxt_list_item(v, 1).kind == DGXT_FLOAT && dgxt_list_item(v, 1).f == 2.5f && dgxt_list_item(v, 2).kind == DGXT_USTR);
     }
 
     /* names: the procedure as a command, the globals as variables */
@@ -1542,6 +1541,94 @@ static void core_uplevel(uint8_t *m, dgxt_unit_t *u)
         }                                                                                                   \
     } while (0)
 
+/* every joined instruction, each once at least */
+static const char joined_script[] =
+    "proc f {a b l} {\n"
+    "  set r [expr {$a + $b}]; set r [expr {$a * $b}]; set r [expr {$a * $b + $a}]\n"
+    "  set s [expr {($a + $b) * ($a - $b) - ($a * $b)}]\n"
+    "  set s [expr {($a + 5) * ($a - 6) * ($a * 7) * ($a + 0.5) * ($a * 1.5)}]\n"
+    "  set s [expr {($a + 1) % $b}]; set s $r; incr s $a; lset l $a 5\n"
+    "  foreach e $l { set s [list $a $b [lindex $l $a] [expr {$a + [lindex $l $b]}]] }\n"
+    "  if {$a * 2 < 1.5} { return 1 }; if {$a * 2 < $b} { return 2 }\n"
+    "}\n"
+    "puts [f 1 2 [list 1 2 3]]\n";
+
+/* the first instruction of a block joined as op, or NULL */
+static uint8_t *find_joined(uint8_t *m, dgxt_unit_t *u, uint32_t block, uint8_t op)
+{
+    dgxt_insn_t in;
+    uint8_t    *code = code_of(m, u, block);
+    for (uint32_t pc = 0; pc < u->blocks[block].size && dgxt_insn_decode(code, u->blocks[block].size, pc, &in); pc += in.len)
+        if (in.joined == op) return code + pc;
+    return NULL;
+}
+
+static void joined_other(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ADD_LLL)[2] = DGXT_I_SUB_L;
+}
+
+static void joined_not_last(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ADD_LLL)[4] = DGXT_I_LOAD_L;
+}
+
+static void joined_within(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ADD_LLL)[2] = DGXT_I_ADD_SLL;
+}
+
+static void joined_local_out(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ADD_LLL)[5] = 200;
+}
+
+static void joined_wide(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ADD_LKS)[4] = 1; /* add.k of 261 */
+}
+
+static void joined_words(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_LINDEX_LLS)[6] = 1; /* lindex of the list alone */
+}
+
+static void joined_core(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_LINDEX_LLS)[5] = DGXT_CORE_LINDEX + 1;
+}
+
+/* a joined instruction is refused unless those it stands for follow it, and every one of them is made by the compiler */
+static void test_joined(void)
+{
+    size_t            size;
+    dgxt_unit_t       u;
+    dgxt_unit_error_t why;
+    uint8_t          *module = make(joined_script, &size);
+    CHECK(dgxt_unit_open(&memory, &u, module, size, &why));
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
+        uint8_t *at = find_joined(module, &u, 1, (uint8_t)op);
+        if (!at) {
+            fprintf(stderr, "%s:%d: no joined instruction %u\n", __FILE__, __LINE__, (unsigned)op);
+            ++check_failures;
+            continue;
+        }
+        /* cut anywhere, it is none */
+        uint32_t len = dgxt_joined_len(at, 64, 0, (uint8_t)op);
+        CHECK(len > 0);
+        for (uint32_t n = 0; n < len; n++)
+            CHECK(!dgxt_joined_len(at, n, 0, (uint8_t)op));
+    }
+    SPOILED(module, size, joined_other, "bad joined instruction");
+    SPOILED(module, size, joined_not_last, "bad joined instruction");
+    SPOILED(module, size, joined_within, "bad joined instruction");
+    SPOILED(module, size, joined_local_out, "local out of range");
+    SPOILED(module, size, joined_wide, "bad joined instruction");
+    SPOILED(module, size, joined_words, "bad joined instruction");
+    SPOILED(module, size, joined_core, "bad joined instruction");
+    dgxt_free(&memory, module, size);
+}
+
 static void test_spoiled(void)
 {
     size_t   size, size2;
@@ -1651,8 +1738,10 @@ static uint32_t mb_rec(mb_t *m, const void *bytes, uint32_t n, uint32_t align)
 static uint32_t mb_str(mb_t *m, const char *text, int num)
 {
     dgxt_ustr_t s = {.len = (uint32_t)strlen(text)};
-    dgxt_num_t  n;
+    dgxt_num_t   n;
+    dgxt_value_t v;
     dgxt_num_parse(text, s.len, &n);
+    if (dgxt_exact_number(text, s.len, &v)) s.exact = v.kind;
     s.num = num >= 0 ? (uint8_t)num : (uint8_t)(n.kind + 1);
     if (n.kind == DGXT_NUM_INT) s.i = n.i;
     else if (n.kind == DGXT_NUM_FLOAT) s.f = n.f;
@@ -1923,7 +2012,7 @@ static void test_built(void)
     m.data[m.blocks[0].code + 3] = DGXT_CORE_LIST;
     MB_EXPECT(&m, NULL);
 
-    /* strings carry the number their text reads as, and nothing in their reserved bytes */
+    /* strings carry the number their text reads as and whether it is written so, and nothing in their reserved bytes */
     mb_init(&m);
     static const uint8_t s[] = {DGXT_I_PUSH_CONST, 1, 0, DGXT_I_DONE};
     mb_str(&m, "12", 0);
@@ -1940,7 +2029,13 @@ static void test_built(void)
     m.data[(m.consts[twelve] & ~3u) + 8] = 13;
     MB_EXPECT(&m, "bad string constant");
     m.data[(m.consts[twelve] & ~3u) + 8] = 12;
-    m.data[(m.consts[twelve] & ~3u) + 5] = 1;
+    m.data[(m.consts[twelve] & ~3u) + 6] = 1;
+    MB_EXPECT(&m, "bad string constant");
+    m.data[(m.consts[twelve] & ~3u) + 6] = 0;
+    MB_EXPECT(&m, NULL);
+    m.data[(m.consts[twelve] & ~3u) + 5] = 0;
+    MB_EXPECT(&m, "bad string constant");
+    m.data[(m.consts[twelve] & ~3u) + 5] = DGXT_FLOAT;
     MB_EXPECT(&m, "bad string constant");
 
     /* reserved fields of names, ranges and procedures are 0 */
@@ -2104,14 +2199,15 @@ static void test_built(void)
     mb_init(&m);
     mb_block(&m, DGXT_BLOCK_SCRIPT, done, sizeof done, 1, NULL, 0);
     static const uint8_t sl[] = {
-        DGXT_I_JUMP_CMP_LL,  0, 1,    DGXT_CMP_BELOW, 26,   0,               /*  0 */
-        DGXT_I_JUMP_CMP_LK,  0, 0xfb, 0xff,           0xff, 0xff, 13, 26, 0, /*  6: a against -5 */
+        DGXT_I_JUMP_CMP_LL,  0, 1,    DGXT_CMP_BELOW, 28,   0,               /*  0 */
+        DGXT_I_JUMP_CMP_LK,  0, 0xfb, 0xff,           0xff, 0xff, 13, 28, 0, /*  6: a against -5 */
         DGXT_I_INCR_L_K,     1, 0xff,                                        /* 15 */
         DGXT_I_PUSH_INT,     2,                                              /* 18 */
         DGXT_I_INCR_L_VOID,  0,                                              /* 20 */
         DGXT_I_PUSH_INT,     7,                                              /* 22 */
-        DGXT_I_STORE_L_VOID, 1,                                              /* 24 */
-        DGXT_I_PUSH_EMPTY,                                                   /* 26 */
+        DGXT_I_MUL_L,        0,                                              /* 24 */
+        DGXT_I_STORE_L_VOID, 1,                                              /* 26 */
+        DGXT_I_PUSH_EMPTY,                                                   /* 28 */
         DGXT_I_DONE,
     };
     uint32_t       pl        = mb_block(&m, DGXT_BLOCK_PROC, sl, sizeof sl, 1, NULL, 0);
@@ -2119,7 +2215,7 @@ static void test_built(void)
     m.blocks[pl].locals      = mb_rec(&m, lnames, sizeof lnames, 2);
     m.blocks[pl].nlocals     = 2;
     MB_EXPECT(&m, NULL);
-    static const uint8_t slots[] = {1, 2, 7, 16, 21, 25};
+    static const uint8_t slots[] = {1, 2, 7, 16, 21, 25, 27};
     for (size_t i = 0; i < sizeof slots; i++) {
         uint8_t *at = &m.data[m.blocks[pl].code + slots[i]], was = *at;
         *at = 2;
@@ -2559,6 +2655,7 @@ static void test_flips(void)
     flip_bytes(sum_script);
     script_opts = NULL;
     flip_bytes(sum_script);
+    flip_bytes(joined_script);
     flip_bytes("set r [catch {error oops} msg]\nforeach {a b} {1 2 3} c $l {lappend out $a $b $c}\nwhile 1 {catch {break}; continue}\n");
     flip_bytes("set c [expr {sin(1.0) + max(1, 2, 3) * -$y ** 2 && $s in {a b} ? 1 : 0}]\nunset -nocomplain a b($i)\nproc f {a args} {global g; "
                "set $a 1; {*}$args}\n");
@@ -2881,6 +2978,13 @@ static void test_meaning(void)
     CHECK(compile1(script.s, &out) && strstr(out.s, "invoke.x       \"f\"\n") && strstr(out.s, "invoke.core.x  append\n") &&
           strstr(out.s, "invoke.core.x  lappend\n") && strstr(out.s, "invoke.core.x  lindex\n"));
 
+    /* a subcommand of dict or string with a number of its own is called by it; shortened, of a wrong count or from {*}, by the command */
+    CHECK(compile1("dict get $d a\nstring index $s 0", &out) && strstr(out.s, "invoke.core    dict get 2\n") &&
+          strstr(out.s, "invoke.core    string index 2\n") && !strstr(out.s, "\"get\"") && !strstr(out.s, "\"index\""));
+    CHECK(compile1("dict ge $d a\nstring index $s\ndict {*}{get {a b} a}", &out) && !strstr(out.s, "dict get") &&
+          !strstr(out.s, "string index") && strstr(out.s, "invoke.core    dict 3\n") && strstr(out.s, "invoke.core    string 2\n") &&
+          strstr(out.s, "invoke.core.x  dict\n"));
+
     /* the words of each core command fit the message of wrong # args */
     for (int core = 0; core < DGXT_CORE_COUNT; core++) {
         char   usage[DGXT_USAGE_MAX];
@@ -3047,6 +3151,7 @@ int main(void)
     test_files();
     test_module();
     test_spoiled();
+    test_joined();
     test_built();
     test_check_time();
     test_shared();

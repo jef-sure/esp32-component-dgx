@@ -8,8 +8,8 @@ the subcommand configure of its class; the firmware keeps only those of the core
 subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls two commands dgx, a line and the size of the screen and
 of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
 the set lamp, and of the rest of DGX no font, no JPEG, no curve, no chart and nothing that draws a picture, whatever the program
-and the line take of it. dgx size reaches the size of a picture through a weak symbol, which the firmware must hold. The commands of the core are those of DGXT_CORE_FUNCTIONS
-of src/tcl/dgx_tcl_build.h; the build lists those the module calls in dgx_tcl/<module>.used. Neither script uses
+and the line take of it. dgx size reaches the size of a picture through a weak symbol, which the firmware must hold. The commands of the core are those of DGXT_CORES
+of src/tcl/code.h; the build lists those the module calls in dgx_tcl/<module>.used. Neither script uses
 the fields of an owner, classes or objects, classes below classes in C or the methods C calls, and the firmware keeps nothing of them,
 nor of the ring of their messages; neither calls eval or uplevel, and the firmware keeps
 nothing of what runs a text or a list as they do; neither calls trace, and the firmware keeps nothing of what runs the
@@ -119,15 +119,19 @@ def main(argv):
         return 2
     build = argv[1]
     names = symbols(build)
-    with open(os.path.join(DGX, "src", "tcl", "dgx_tcl_build.h"), encoding="utf-8") as f:
-        core = dict(re.findall(r"X\((\w+), (dgxt_\w+)\)", f.read()))
+    with open(os.path.join(DGX, "src", "tcl", "code.h"), encoding="utf-8") as f:
+        core = dict(re.findall(r"^    X\((\w+), .*, (dgxt_\w+)\)", f.read(), re.M))
     if len(core) < 30:
-        print("check.py: the reading of DGXT_CORE_FUNCTIONS of dgx_tcl_build.h is broken")
+        print("check.py: the reading of DGXT_CORES of code.h is broken")
         return 1
     draw = os.path.exists(os.path.join(build, "dgx_tcl", "draw.used"))
     with open(os.path.join(build, "dgx_tcl", "draw.used" if draw else "blink.used"), encoding="utf-8") as f:
         used = {line.split(None, 1)[1].strip() for line in f if line.startswith("core ")}
-    kept = {fn for name, fn in core.items() if name.lower() in used}
+    # the list names a command the compiler writes with spaces, "dict get"; "dict for pairs" is DICT_PAIRS
+    spelt = {name: "dict for pairs" if name == "DICT_PAIRS" else name.lower().replace("_", " ") for name in core}
+    # a command and those of its subcommands are kept together
+    commands = {name.split()[0] for name in used}
+    kept = {fn for name, fn in core.items() if spelt[name].split()[0] in commands}
     failed = []
     for fn in sorted((DRAW_CALLED if draw else CALLED) | kept):
         if fn not in names:

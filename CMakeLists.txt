@@ -231,11 +231,26 @@ if(CONFIG_DGX_ENABLE_TCL)
 	# on many short ways, and the RISC-V one scatters the handlers anew with every change of the file. Timed on the
 	# boards: single operations 7-8% faster on an ESP32-S3 and an ESP32 and a step of an actor 2.5-3% faster on the S3;
 	# on an ESP32-P4 operations 2.5% faster and the code 2 KB smaller. With -Os it is left out: there it gains 1%.
+	#
+	# On the Xtensa chips it goes without global common subexpression elimination too, as the documentation of GCC advises
+	# for programs with computed gotos: with it GCC works out the address of the next instruction ahead of each jump to a
+	# handler, needed or not, and loads the address of the table of handlers at every step. The code is some 500 bytes
+	# smaller without it; the RISC-V code gains nothing and would grow.
 	if(CONFIG_COMPILER_OPTIMIZATION_PERF AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
 		set(dgx_tcl_srcs ${srcs})
 		list(FILTER dgx_tcl_srcs INCLUDE REGEX "^src/tcl/")
 		set_property(SOURCE ${dgx_tcl_srcs} APPEND PROPERTY COMPILE_OPTIONS -fgcse-after-reload -ftree-partial-pre)
 		set_property(SOURCE "src/tcl/vm.c" APPEND PROPERTY COMPILE_OPTIONS -freorder-blocks -freorder-blocks-algorithm=simple)
+		if(CONFIG_IDF_TARGET_ARCH_XTENSA)
+			set_property(SOURCE "src/tcl/vm.c" APPEND PROPERTY COMPILE_OPTIONS -fno-gcse)
+		endif()
+		# The opening and the description of a module, struct, info, upvar of a name the executor does not find by itself,
+		# format, scan and binary are built for size: 8 KB of flash less. Read from flash through the instruction cache,
+		# the shorter code of format and binary makes up for its 1% more instructions. The files of the instructions most
+		# scripts run stay with -O2.
+		foreach(file unit cdesc cmd_struct cmd_info cmd_binary cmd_format)
+			set_property(SOURCE "src/tcl/${file}.c" APPEND PROPERTY COMPILE_OPTIONS -Os)
+		endforeach()
 	endif()
 endif()
 
@@ -290,6 +305,8 @@ list(APPEND dgx_priv_requires esp_ringbuf)
 # - The code marked DGX_HOT, what a display behind a bus runs for every window and the shapes made of such
 #   windows, goes into flash in one piece: see src/dgx_hot_priv.h. The code every step of a Tcl script runs, marked
 #   DGXT_HOT, joins it on the chips other than the ESP32: see src/tcl/dgx_tcl_priv.h.
+# - The loop of the executor of Tcl and what it calls most go into a piece of their own on the ESP32, and its table of
+#   handlers across from it: DGXT_LOOP, DGXT_NEAR and DGXT_TABLE, there too.
 # - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md, and DGX_JPEG_IN_IRAM and DGX_TCL_IN_IRAM in
 #   Kconfig.
 set(dgx_ldfragments "")
@@ -312,6 +329,11 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 		# the section of DGXT_STEP and DGXT_HOT: src/tcl/dgx_tcl_priv.h
 		set(dgx_lf_step "[sections:dgxt_step]\nentries:\n    .dgxt_step+\n\n[scheme:dgxt_step_iram]\nentries:\n    dgxt_step -> iram0_text\n\n")
 		string(APPEND dgx_lf_entries "    * (dgxt_step_iram)\n")
+	elseif(CONFIG_DGX_ENABLE_TCL AND CONFIG_IDF_TARGET_ESP32)
+		# the sections of DGXT_NEAR_FEW, DGXT_NEAR and DGXT_LOOP, in the order of their names, and that of DGXT_TABLE, both from the
+		# first set of the cache on
+		set(dgx_lf_step "[sections:dgxt_loop]\nentries:\n    .dgxt_loop+\n\n[sections:dgxt_table]\nentries:\n    .dgxt_table+\n\n[scheme:dgxt_loop_flash]\nentries:\n    dgxt_loop -> flash_text\n    dgxt_table -> flash_rodata\n\n")
+		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text ALIGN(16384) SORT(name),\n        dgxt_table -> flash_rodata ALIGN(16384)\n")
 	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
 	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")

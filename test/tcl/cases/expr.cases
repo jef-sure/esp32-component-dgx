@@ -417,3 +417,10 @@ expr {smoothstep($n)}
 ### expr-smoothstep-string [dgx]: a text that is no number for smoothstep
 expr {smoothstep("x")}
 !!! expected floating-point number but got "x"
+### expr-min-max-kinds: integers alone, and with a float or a text among them at each place
+set a 7; set b -3; set f 2.5; set s " 4 "
+list [expr {min($a,$b,5)}] [expr {max($a,$b,5)}] [expr {min($a)}] [expr {max($b)}] [expr {min($a,$f)}] [expr {max($b,$f,$a)}] [expr {max($a,$s,$b)}] [expr {min($s,$a)}] [expr {min(-2147483647,2147483647)}] [expr {max($a,7.0)}] [expr {max(7.0,$a)}]
+>>> -3 7 7 -3 2.5 7 7 4 -2147483647 7 7.0
+### expr-min-max-bad: a word that is no number after integers
+set a 1; expr {min($a, 2, "x")}
+!!! expected floating-point number but got "x"

@@ -314,3 +314,165 @@ join [list [f abc] [f {}] [f NaN]] \n
 set inf [expr {1.0 / 0}]
 list [expr {$inf * 0.5}] [expr {-1 / 0.0}] [catch {expr {$inf - 1e40 + 0.5 - $inf * 1.0}} m] $m
 >>> Inf -Inf 1 {domain error: argument not in valid range}
+### sf-num-mixed: the operators on every pair of an integer, a float, and a string of the module that is a number
+proc four {a b} {list [expr {$a + $b}] [expr {$a - $b}] [expr {$a * $b}] [expr {$a / $b}]}
+set r {}
+foreach a {6 1.5 0x10} {foreach b {4 0.25} {lappend r [four $a $b] [four [expr {$a + 0}] $b] [four $a [expr {$b + 0}]]}}
+join $r \n
+>>> 10 2 24 1
+>>> 10 2 24 1
+>>> 10 2 24 1
+>>> 6.25 5.75 1.5 24.0
+>>> 6.25 5.75 1.5 24.0
+>>> 6.25 5.75 1.5 24.0
+>>> 5.5 -2.5 6.0 0.375
+>>> 5.5 -2.5 6.0 0.375
+>>> 5.5 -2.5 6.0 0.375
+>>> 1.75 1.25 0.375 6.0
+>>> 1.75 1.25 0.375 6.0
+>>> 1.75 1.25 0.375 6.0
+>>> 20 12 64 4
+>>> 20 12 64 4
+>>> 20 12 64 4
+>>> 16.25 15.75 4.0 64.0
+>>> 16.25 15.75 4.0 64.0
+>>> 16.25 15.75 4.0 64.0
+### sf-num-mixed-kept: the variables an operator reads keep their texts
+proc p {} {set r {}; foreach a {0x10 1e1 007} {set b 2.5; set c [expr {$a * $b}]; lappend r $a $b $c}; return $r}
+p
+>>> 0x10 2.5 40.0 1e1 2.5 25.0 007 2.5 17.5
+### sf-num-mixed-operand: a value that is no number, on either side of one that is
+proc p {a b} {expr {$a + $b}}
+set r {}
+foreach {a b} {1 x 1.5 x x 1 x 1.5 {} 2} {lappend r [catch {p $a $b} m] $m}
+join $r \n
+>>> 1
+>>> can't use non-numeric string as operand of "+"
+>>> 1
+>>> can't use non-numeric string as operand of "+"
+>>> 1
+>>> can't use non-numeric string as operand of "+"
+>>> 1
+>>> can't use non-numeric string as operand of "+"
+>>> 1
+>>> can't use empty string as operand of "+"
+### sf-num-nan: an operation on floats whose result is not a number, and one whose result is an infinity
+proc p {a b} {set a [expr {$a + 1.0}]; set b [expr {$b + 1.0}]; expr {$a - $b}}
+list [p Inf 1] [p 1 Inf] [catch {p Inf Inf} m] $m
+>>> Inf -Inf 1 {domain error: argument not in valid range}
+### sf-num-jump: jumps by comparing locals and values, integers and floats of either order
+proc rel {a b} {
+    set r {}
+    if {$a < $b} {lappend r lt}
+    if {$a <= $b} {lappend r le}
+    if {$a > $b} {lappend r gt}
+    if {$a >= $b} {lappend r ge}
+    if {$a == $b} {lappend r eq}
+    if {$a != $b} {lappend r ne}
+    if {$a + 0 < $b + 0} {lappend r lt}
+    if {$a + 0 <= $b + 0} {lappend r le}
+    if {$a + 0 > $b + 0} {lappend r gt}
+    if {$a + 0 >= $b + 0} {lappend r ge}
+    if {$a + 0 == $b + 0} {lappend r eq}
+    if {$a + 0 != $b + 0} {lappend r ne}
+    return $r
+}
+set r {}
+foreach {a b} {1 2 2 1 2 2 1.5 2.5 2.5 1.5 2.5 2.5 1 1.5 1.5 1 2 2.0 -0.0 0.0} {lappend r [rel $a $b] [rel [expr {$a + 0}] [expr {$b + 0}]]}
+join $r \n
+>>> lt le ne lt le ne
+>>> lt le ne lt le ne
+>>> gt ge ne gt ge ne
+>>> gt ge ne gt ge ne
+>>> le ge eq le ge eq
+>>> le ge eq le ge eq
+>>> lt le ne lt le ne
+>>> lt le ne lt le ne
+>>> gt ge ne gt ge ne
+>>> gt ge ne gt ge ne
+>>> le ge eq le ge eq
+>>> le ge eq le ge eq
+>>> lt le ne lt le ne
+>>> lt le ne lt le ne
+>>> gt ge ne gt ge ne
+>>> gt ge ne gt ge ne
+>>> le ge eq le ge eq
+>>> le ge eq le ge eq
+>>> le ge eq le ge eq
+>>> le ge eq le ge eq
+### sf-num-values: the results of comparisons as values
+proc rel {a b} {list [expr {$a < $b}] [expr {$a <= $b}] [expr {$a > $b}] [expr {$a >= $b}] [expr {$a == $b}] [expr {$a != $b}] [expr {$a < 2}] [expr {$a >= 2}]}
+set r {}
+foreach {a b} {1 2 2 1 2 2 1.5 2.5 2.5 1.5 2.5 2.5 1 1.5 1.5 1 2 2.0} {lappend r [rel $a $b] [rel [expr {$a + 0}] [expr {$b + 0}]]}
+join $r \n
+>>> 1 1 0 0 0 1 1 0
+>>> 1 1 0 0 0 1 1 0
+>>> 0 0 1 1 0 1 0 1
+>>> 0 0 1 1 0 1 0 1
+>>> 0 1 0 1 1 0 0 1
+>>> 0 1 0 1 1 0 0 1
+>>> 1 1 0 0 0 1 1 0
+>>> 1 1 0 0 0 1 1 0
+>>> 0 0 1 1 0 1 0 1
+>>> 0 0 1 1 0 1 0 1
+>>> 0 1 0 1 1 0 0 1
+>>> 0 1 0 1 1 0 0 1
+>>> 1 1 0 0 0 1 1 0
+>>> 1 1 0 0 0 1 1 0
+>>> 0 0 1 1 0 1 1 0
+>>> 0 0 1 1 0 1 1 0
+>>> 0 1 0 1 1 0 0 1
+>>> 0 1 0 1 1 0 0 1
+### sf-load-kinds: locals of every kind of value read, one that is a link, and one that is not set
+proc p {} {
+    upvar #0 gl a; set i 5; set f 2.5; set e {}; set s text; set l [list 1 2]; set m $s$s
+    list $a $i $f $e $s $l $m [catch {set none} t] $t
+}
+set gl [list g h]
+p
+>>> {g h} 5 2.5 {} text {1 2} texttext 1 {can't read "none": no such variable}
+### sf-num-local: the operators with a local for the second operand, of each kind of number, on each kind of number
+proc four {a b} {list [expr {($a) + $b}] [expr {$a - $b}] [expr {$a * $b}] [expr {$a / $b}]}
+set r {}
+foreach a {7 -7 2.5 0x10} {foreach b {2 -2 0.5 0x4} {lappend r [four $a $b] [four [expr {$a + 0}] [expr {$b + 0}]] [four [string trim " $a"] $b] [four $a [string trim " $b"]]}}
+set n 0
+foreach {a b c d} $r {incr n [expr {$a eq $b && $a eq $c && $a eq $d}]}
+list $n [lindex $r 0] [lindex $r 4] [lindex $r 8] [lindex $r 16] [lindex $r 40] [lindex $r 60]
+>>> 16 {9 5 14 3} {5 9 -14 -4} {7.5 6.5 3.5 14.0} {-5 -9 -14 -4} {3.0 2.0 1.25 5.0} {20 12 64 4}
+### sf-num-local-limits [dgx]: a result beyond 32 bits, a division by zero and a result that is not a number
+proc op {f a b} {switch $f {* {expr {$a * $b}} / {expr {$a / $b}} + {expr {$a + $b}} - {expr {$a - $b}}}}
+set r {}
+foreach {f a b} {* 65536 65536 + 2147483647 1 - -2147483648 1 / 1 0 - Inf Inf * Inf 0} {lappend r [catch {op $f $a $b} m] $m}
+join $r \n
+>>> 1
+>>> integer overflow
+>>> 1
+>>> integer overflow
+>>> 1
+>>> integer overflow
+>>> 1
+>>> divide by zero
+>>> 1
+>>> domain error: argument not in valid range
+>>> 1
+>>> domain error: argument not in valid range
+### sf-num-local-link: a local linked to a global variable, to a local of the caller, to an element, and to nothing
+set gi 5; set gf 1.5; set gs 0x10
+proc glob {a} {global gi gf gs; list [expr {$a + $gi}] [expr {$a * $gf}] [expr {$a - $gs}]}
+proc up {name a} {upvar 1 $name v; expr {$a * $v}}
+proc call {} {set x 4; set y 0.5; set d text; list [up x 3] [up y 3] [up y 1.5] [catch {up d 3} m] $m [catch {up none 3} m] $m}
+list [glob 2] [glob 0.5] [call]
+>>> {7 3.0 -14} {5.5 0.75 -15.5} {12 1.5 0.75 1 {can't use non-numeric string as operand of "*"} 1 {can't read "v": no such variable}}
+### sf-num-local-order: the first operand is worked out before the local is read, and its error comes first
+proc p {} {set x 1; expr {[set x 5] + $x}}
+proc q {} {expr {[error first] * $none}}
+proc r {} {expr {"text" - $none}}
+proc s {a} {expr {$a / $a}}
+list [p] [catch q m] $m [catch r m] $m [catch {s x} m] $m [s 3] [s 0.5]
+>>> 10 1 first 1 {can't read "none": no such variable} 1 {can't use non-numeric string as operand of "/"} 1 1.0
+### sf-cmp-alias-float: floats and an integer with a float behind links, one of them alone and both
+proc f {b} {upvar #0 ga a gc c; list [expr {$a < $b ? 1 : 0}] [expr {$b < $a ? 1 : 0}] [expr {$a == $c ? 1 : 0}] [expr {$a >= $c ? 1 : 0}] [expr {$a > 1 ? 1 : 0}]}
+set r {}
+foreach {ga gc b} {1.5 1.5 2.5 1.5 2 1 1 1.0 0.5} {lappend r [f $b]}
+set r
+>>> {1 0 1 1 1} {0 1 0 0 1} {0 1 1 1 0}

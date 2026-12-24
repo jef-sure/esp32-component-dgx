@@ -246,9 +246,219 @@ foreach d {-2 -1 0 2 3} {
 }
 set r
 >>> {} {a b c} {x a b c} {} abc {} {a b c} {x a b c} {} abc a {a b c} {x a b c} a abc c c {a b x c} c c {} {} {a b c x} {} {}
+### lset-in-place: integers of expr replace elements where they lie, copies and texts apart
+proc put {listVar i v} { upvar 1 $listVar l; lset l $i $v; return $l }
+set i [expr {0 + 1}]
+set l [list a b c]
+set k $l
+set t "$l"
+lset l $i B
+set r [list $l $k $t]
+lappend r [put l [expr {$i + 1}] C] $l
+set l {x   y   z}
+lset l $i Y
+lappend r $l
+set m [list [list 1 2] [list 3 4]]
+set t "$m"
+set inner [lindex $m 1]
+lset m $i 0 $inner
+lappend r $m $inner $t
+lset m 0 $i $m
+lappend r $m
+>>> {a B c} {a b c} {a b c} {a B C} {a B C} {x Y z} {{1 2} {{3 4} 4}} {3 4} {{1 2} {3 4}} {{1 {{1 2} {{3 4} 4}}} {{3 4} 4}}
+### lset-in-place-errors: an integer out of the list leaves the list and its text
+set l {x   y}
+set i [expr {1 + 1}]
+lappend r [catch {lset l [expr {$i + 1}] v} m] $m $l
+lappend r [catch {lset l [expr {-$i}] v} m] $m $l
+lappend r [lset l $i z] [catch {lset none $i v} m] $m
+>>> 1 {list index out of range} {x   y} 1 {list index out of range} {x   y} {x y z} 1 {can't read "none": no such variable}
+### lset-in-place-param: a parameter written is not its caller's list, and info level keeps the words of the call
+proc f {l i} { lset l $i new; list $l [lindex [info level 0] 1] }
+set l [list a b c]
+list [f $l [expr {1 + 1}]] $l
+>>> {{a b new} {a b c}} {a b c}
+### lset-in-place-trace: a trace is told of the element written
+set l [list a b c]
+set told {}
+proc note_write {args} { global told l; lappend told $args $l }
+trace add variable l write note_write
+lset l [expr {1 + 0}] B
+set told
+>>> {l {} write} {a B c}
+### index-integer-list: an integer of expr picks an element of a list nothing else holds, and lappend grows one
+proc indexed {} {
+    set i [expr {0 + 1}]
+    set l [list a]
+    set k $l
+    foreach v {b c d e f} { lappend l $v }
+    set t "$l"
+    lappend l [lindex [list x [list y z]] $i] [lindex [list x y] [expr {$i + 5}]] [lindex $k [expr {-$i}]]
+    lappend l $l
+    list $l $k $t [lindex $l [expr {$i + 7}]]
+}
+indexed
+>>> {a b c d e f {y z} {} {} {a b c d e f {y z} {} {}}} a {a b c d e f} {}
 ### index-integer-2: integers of expr down nested lists, and past the end before one that is no index
 set l {{a b} {c d}}
 set i [expr {2 - 1}]
 set far [expr {4 + 5}]
 list [lindex $l $i $i] [lset l $i $i e] [lindex $l $far $i] [catch {lindex $l $far x} m] $m [expr {0x7fffffff}] [lindex $l [expr {-0x7fffffff - 1}]]
 >>> d {{a b} {c e}} {} 1 {bad index "x": must be integer?[+-]integer? or end?[+-]integer?} 2147483647 {}
+### lindex-locals: a list and an integer in locals: elements that are lists, shared, taken from the last holder, and past the ends
+proc picks {l} {
+    upvar 1 grid g
+    set i [expr {1 + 0}]
+    set s "2"
+    set r [list [lindex $l $i] [lindex $l $s] [lindex $g $i]]
+    foreach i {-1 0 2 3} { lappend r [lindex $l $i] }
+    set i [expr {-1}]
+    lappend r [lindex $l $i]
+    set i [expr {3 * 1}]
+    lappend r [lindex $l $i] [lindex [list x y [list a b]] [expr {$i - 1}]]
+    set row [lindex $g 0]
+    set g {}
+    set i [expr {0 + 0}]
+    lappend r [lindex $row $i] [lindex $g $i] [catch {lindex $nothing $i} m] $m [catch {lindex $l $none} m] $m
+    set l "a \{b"
+    lappend r [catch {lindex $l $i} m] $m
+}
+set grid [list [list 1 2] [list 3 4]]
+picks [list p [list q r] s]
+>>> {q r} s {3 4} {} p s {} {} {} {a b} 1 {} 1 {can't read "nothing": no such variable} 1 {can't read "none": no such variable} 1 {unmatched open brace in list}
+### lset-locals: elements of a list in a local, its copies, its text, and the result used or not
+proc f {} {
+    set i [expr {0 + 1}]
+    set l [list a b c]
+    set k $l
+    lset l $i B
+    set t "$l"
+    lset l 0 A
+    set r [list $l $k $t [lset l $i [list x y]] $l]
+    lset l $i $l
+    lappend r $l [lset l 3 end] [catch {lset l 9 x} m] $m [catch {lset l -1 x} m] $m $l
+    lset l $i 0 deep
+    lappend r $l
+    set s {p   q}
+    lset s $i Q
+    lappend r $s
+    set name l
+    lset $name 0 named
+    lappend r $l [catch {lset nothing 0 x} m] $m
+    set u "a \{b"
+    lappend r [catch {lset u 0 x} m] $m $u
+    set n 5
+    lset n 0 6
+    lappend r $n
+}
+f
+>>> {A B c} {a b c} {a B c} {A {x y} c} {A {x y} c} {A {A {x y} c} c} {A {A {x y} c} c end} 1 {list index out of range} 1 {list index out of range} {A {A {x y} c} c end} {A {deep {x y} c} c end} {p Q} {named {deep {x y} c} c end} 1 {can't read "nothing": no such variable} 1 {unmatched open brace in list} a\ \{b 6
+### lset-locals-level: parameters written keep the words of the call for info level
+proc f {l i args} {
+    lset l $i new
+    lset l 0 newer
+    lset args $i 7
+    list $l $args [info level 0]
+}
+proc g {l} { h; lset l 0 X; list $l [info level 0] }
+proc h {} { upvar 1 l m; lset m 1 Y; lset m 0 Z }
+set l [list a b c]
+list [f $l [expr {1 + 1}] 1 2 3] [g $l] $l
+>>> {{newer b new} {1 2 7} {f {a b c} 2 1 2 3}} {{X Y c} {g {a b c}}} {a b c}
+### lset-locals-links: lists of a caller, of a global variable, and of one with a trace
+proc put {name i v} { upvar 1 $name a; lset a $i $v; lset a 0 [lindex $a $i] }
+proc both {} {
+    global l
+    set mine [list 1 2 3]
+    put mine [expr {1 + 1}] c
+    lset l 1 [lindex $mine 0]
+    put l 2 z
+    uplevel 1 { lset l 1 up }
+    foreach i {0 1} { lset mine $i $i }
+    return $mine
+}
+proc told {name args} { global log l; lappend log $l }
+set l [list a b c]
+set k $l
+set r [list [both] $l $k]
+trace add variable l write told
+lappend r [both] $l $k $log
+>>> {0 1 c} {z up z} {a b c} {0 1 c} {z up z} {a b c} {{z c z} {z c z} {z c z} {z up z}}
+### lset-locals-twice: a procedure called again finds its own list, and a list of lists goes element by element
+proc fill {n} {
+    set l [lrepeat $n [list 0 0]]
+    for {set i 0} {$i < $n} {incr i} {
+        set row [lindex $l $i]
+        lset l $i {}
+        lset row 1 $i
+        lset l $i $row
+    }
+    if {$n > 1} { lset l 0 [fill [expr {$n - 1}]] }
+    return $l
+}
+fill 3
+>>> {{{0 0}} {0 1}} {0 1} {0 2}
+### lset-one-index: lset compiled with its variable: globals, links, a list of indices, errors with their codes, and the result used
+proc f {n} {
+    lset n 0 z
+    set r [list $n [info level 0] [catch {lset gone 0 x} m o] $m [dict get $o -errorcode]]
+    global g
+    lappend r [lset g 1 [list 5 6]] [lset g {1 0} 7] [lset g {} whole] $g
+    lappend r [catch {lset ::none 0 x} m o] $m [dict get $o -errorcode] [catch {lset ::g 9 x} m o] $m [dict get $o -errorcode]
+    lappend r [catch {lset n x y} m o] $m [dict get $o -errorcode] $n
+    lset ::g 0 [string length $n]
+    lappend r $g [lset n end-0 [lset n 0 q]] $n
+}
+set g [list 1 2 3]
+set r [f [list a b]]
+lset g 0 $g
+lset g 0 0 [lset g 0 [list 1 2]]
+lappend r $g [catch {lset g(x) 0 1} m] $m [catch {lset g 0} m] $m
+>>> {z b} {f {a b}} 1 {can't read "gone": no such variable} {TCL READ VARNAME} {1 {5 6} 3} {1 {7 6} 3} whole whole 1 {can't read "::none": no such variable} {TCL LOOKUP VARNAME ::none} 1 {list index out of range} {TCL OPERATION LSET BADINDEX} 1 {bad index "x": must be integer?[+-]integer? or end?[+-]integer?} {TCL VALUE INDEX} {z b} 3 {q {q b}} {q {q b}} {{{{1 2}} 2}} 1 {can't read "g(x)": variable isn't array} 0 0
+### lset-one-index-text: the text of a list changed is made anew, and the names of variables may be odd
+set l {a   b}
+set {odd name} $l
+set i [expr {1 * 1}]
+lset {odd name} $i "c d"
+lset l [expr {$i - 1}] {}
+proc p {} { set {x y} [list 1 2]; set k 0; lset {x y} $k 3; lset {x y} 1 $k; return "${x y}" }
+list $l [string length $l] ${odd name} [string length ${odd name}] [p]
+>>> {{} b} 4 {a {c d}} 7 {3 0}
+### lset-one-index-loop: break and errors in the words of lset, and an element let go last
+set l [list 1 2 3]
+foreach i {0 1 2} { lset l $i [if {$i == 2} { break } else { expr {$i * 10} }] }
+set k [list [list a b] [list c d]]
+set in [lindex $k 0]
+foreach i [list [expr {1 - 1}]] { lset k $i 0; lset in $i $k }
+list $l $k $in [catch {lset l [error first] [error second]} m] $m $l
+>>> {0 10 3} {0 {c d}} {{0 {c d}} b} 1 first {0 10 3}
+### list-text-short: the text of a short list, and of one just too long to be short, with elements of every way to be quoted
+proc t {args} { string length "$args" }
+set r {}
+foreach l [list [list 1 -20 3.5] [list {} {}] [list #a #b] [list "a b" {c"d} {e]f}] [list \{ \\ "x\ty"] [dict create 1 {2 3} -4 {}]] {
+    lappend r "$l" [t {*}$l]
+}
+for {set n 18} {$n < 26} {incr n} {
+    set a [string repeat a $n]
+    set l [list $a "$n $a" [expr {$n * 1000}]]
+    lappend r [string length $l] [expr {[lindex "$l" 1] eq [lindex $l 1]}]
+}
+set r
+>>> {1 -20 3.5} 9 {{} {}} 5 {{#a} #b} 7 {{a b} c\"d e\]f} 15 {\{ \\ {x	y}} 11 {1 {2 3} -4 {}} 13 48 1 50 1 52 1 54 1 56 1 58 1 60 1 62 1
+### lset-link-trace-name: a trace told of an element written through a link gets the name the element was written by
+proc note {name field op} { puts "$name <$field> $op" }
+set g {1 2 3}
+trace add variable g write note
+proc by_global {} { global g; lset g 0 5; return $g }
+puts [by_global]
+proc by_link {n} { upvar 1 $n v; lset v 1 6; return $v }
+puts [by_link g]
+proc by_level {} { upvar #0 g top; set i 2; lset top $i 7 }
+by_level
+>>> 5 6 7
+---
+g <> write
+5 2 3
+v <> write
+5 6 3
+top <> write

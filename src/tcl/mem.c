@@ -389,7 +389,7 @@ DGXT_STEP NO_ASAN static __attribute__((noinline)) void *piece_new(dgxt_mem_t *m
     return pg ? cut(m->pages, pg, c, size) : take(m, size);
 }
 
-DGXT_HOT NO_ASAN void *dgxt_alloc(dgxt_mem_t *m, size_t size)
+DGXT_HOT DGXT_NEAR NO_ASAN void *dgxt_alloc(dgxt_mem_t *m, size_t size)
 {
     if (size - 1 < DGXT_PIECE_MAX) {
         dgxt_pages_t *s = m->pages;
@@ -400,7 +400,7 @@ DGXT_HOT NO_ASAN void *dgxt_alloc(dgxt_mem_t *m, size_t size)
     return take(m, size);
 }
 
-DGXT_HOT NO_ASAN void dgxt_free(dgxt_mem_t *m, void *ptr, size_t size)
+DGXT_HOT DGXT_NEAR NO_ASAN void dgxt_free(dgxt_mem_t *m, void *ptr, size_t size)
 {
     if (size - 1 < DGXT_PIECE_MAX) {
         dgxt_pages_t *s = m->pages;
@@ -488,12 +488,12 @@ NO_ASAN bool dgxt_pages_check(const dgxt_mem_t *m, dgxt_pages_info_t *info)
 
 #else
 
-DGXT_HOT void *dgxt_alloc(dgxt_mem_t *m, size_t size)
+DGXT_HOT DGXT_NEAR void *dgxt_alloc(dgxt_mem_t *m, size_t size)
 {
     return take(m, size);
 }
 
-DGXT_HOT void dgxt_free(dgxt_mem_t *m, void *ptr, size_t size)
+DGXT_HOT DGXT_NEAR void dgxt_free(dgxt_mem_t *m, void *ptr, size_t size)
 {
     m->free(m->arg, ptr, size);
     m->used -= size;
@@ -513,7 +513,7 @@ static bool spare_release(dgxt_mem_t *m)
 
 #endif
 
-DGXT_STEP static void *take(dgxt_mem_t *m, size_t size)
+DGXT_STEP DGXT_NEAR_STEP static void *take(dgxt_mem_t *m, size_t size)
 {
     if (m->limit && (m->used >= m->limit || size > m->limit - m->used)) return NULL;
     void *p;

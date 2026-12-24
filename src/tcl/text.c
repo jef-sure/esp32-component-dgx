@@ -79,6 +79,23 @@ size_t dgxt_utf8_offset(const char *text, size_t len, size_t index)
     return p;
 }
 
+int dgxt_name_find(const char *const *names, const uint8_t place[27], const char *text, size_t len)
+{
+    unsigned letter = len ? (unsigned)(unsigned char)text[0] - 'a' : 26;
+    int      found  = -1;
+    if (letter >= 26) return -1;
+    for (int i = place[letter]; i < place[letter + 1]; i++) {
+        const char *name = names[i];
+        size_t      k    = 1;
+        while (k < len && name[k] && name[k] == text[k])
+            k++;
+        if (k < len) continue;
+        if (!name[k]) return i;
+        found = found == -1 ? i : -2;
+    }
+    return found < 0 ? -1 : found;
+}
+
 size_t dgxt_text_eol(char *text, size_t len)
 {
     size_t to = 0;

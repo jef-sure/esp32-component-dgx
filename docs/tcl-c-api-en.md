@@ -148,7 +148,7 @@ run several of them.
 The firmware keeps the commands its scripts call, and the rest of the
 interpreter whole: the executor, which runs every instruction, and the
 check of a module. A program that calls every function of `dgx_tcl.h` and
-`dgx_tcl_freertos.h` is 28 to 41 KB larger than one that loads a module and
+`dgx_tcl_freertos.h` is 26 to 38 KB larger than one that loads a module and
 runs it with every command.
 
 Flash that `DGX_ENABLE_TCL` adds to three programs, in KB, built with
@@ -160,9 +160,14 @@ same without Tcl: writes to `stdout`, logs, reads the timer and waits.
 
 | Chip | `-Os`, a script | `-Os`, every command | `-Os`, every function | `-O2`, a script | `-O2`, every command | `-O2`, every function |
 | --- | --- | --- | --- | --- | --- | --- |
-| ESP32 | 117 | 211 | 239 | 139 | 251 | 285 |
-| ESP32-S3 | 118 | 208 | 237 | 140 | 248 | 282 |
-| ESP32-P4 | 136 | 238 | 272 | 154 | 271 | 312 |
+| ESP32 | 129 | 327 | 354 | 160 | 383 | 415 |
+| ESP32-S3 | 130 | 326 | 352 | 148 | 381 | 412 |
+| ESP32-P4 | 151 | 370 | 402 | 166 | 419 | 457 |
+
+On an ESP32 the linker leaves gaps before two pieces of the executor, see
+[Speed and the instruction cache](#speed-and-the-instruction-cache): 16 KB
+on average and 32 KB at most, by what else the firmware holds. They come on
+top of the figures of its row.
 
 - "A script" runs a module compiled with the firmware. The module calls
   `puts`, two commands of an extension, the command that makes an instance
@@ -170,16 +175,19 @@ same without Tcl: writes to `stdout`, logs, reads the timer and waits.
   keeps only those; see [Modules](#modules).
 - "Every command" is the same program with `KEEP ALL` in its need: the
   firmware keeps every command, the built-in ones, those of the extension
-  and the `gpio` commands of DGX, as a build without needs keeps them.
+  and the sets `gpio`, `dgx` and `romfs` with the functions of DGX they
+  call, as a build without needs keeps them.
 - "Every function" is the program "every command" that also calls every
   function of the two headers, but those of
   [the compiler on the chip](#the-compiler-on-the-chip).
 
 What makes up the figures:
 
-- The commands are 43 to 44 % of it: with every command kept, the
-  program "a script" is 94 KB larger on an ESP32 with `-Os`, 91 KB on an
-  ESP32-S3 and 102 KB on an ESP32-P4, and 109 to 117 KB larger with `-O2`.
+- The commands are more than half of it: with every command kept, the
+  program "a script" is 198 KB larger on an ESP32 with `-Os`, 196 KB on an
+  ESP32-S3 and 219 KB on an ESP32-P4, and 223 to 254 KB larger with `-O2`.
+  Some 85 KB of it on an ESP32 with `-Os` are the sets `dgx` and `romfs`
+  with the drawing, the charts, the pictures and the fonts they call.
 - About 11 KB are functions of the C library, mostly the float functions
   that `expr` calls, `powf`, `sinf` and others. Message texts and command
   names take about 10 KB in the program "a script", 20 KB with every
@@ -188,10 +196,10 @@ What makes up the figures:
 - [`DGX_TCL_RELEASE`](#debug-and-release) leaves the line tables out of the
   modules, 7 to 30 % of their size, and adds no code.
 - [`DGX_TCL_IN_IRAM`](#code-in-iram) moves the code that runs the scripts
-  from flash to internal RAM, 31 KB with `-Os` and 39 to 42 KB with `-O2`
-  on an ESP32.
+  from flash to internal RAM, 34 to 40 KB with `-Os` and 41 to 48 KB with
+  `-O2` on an ESP32.
 - [The compiler on the chip](#the-compiler-on-the-chip),
-  `DGX_TCL_COMPILER`, adds 107 KB on an ESP32 with `-Os` to a firmware that
+  `DGX_TCL_COMPILER`, adds 110 KB on an ESP32 with `-Os` to a firmware that
   keeps every command. In a firmware that compiles its scripts at build
   time it also keeps every built-in command; see
   [What it costs](#what-it-costs).
@@ -238,9 +246,16 @@ executor's loop, calls of commands and procedures, the pause and
 resumption of a light context, releasing values, small memory pieces. Its
 cache lines then spread evenly over the sets of the instruction cache,
 instead of colliding wherever the linker would have put them. On an
-ESP32-P4 the steps of actors are 4 % faster with it. On the ESP32 the
+ESP32-P4 the steps of actors are 4 % faster with it. On the ESP32 that
 piece is left to drawing: its cache has two ways in each set, and the
-interpreter's code would push the drawing code out.
+interpreter's code would push the drawing code out. There only the
+executor's loop and the functions it calls most lie together, in a piece
+of their own of about 21 KB, so that they do not push each other out: the
+instructions scripts seldom run lie at its end. The piece and the
+executor's table of instructions begin at addresses divisible by 16 KB,
+the size of a way, so the time of a script depends less on what else the
+firmware holds; the gaps before them take about 16 KB of flash on
+average.
 
 The ESP32-S3 has a 16 KB instruction cache by default. A step of an actor
 uses 4.5 to 6.6 KB of cache lines, and a script that does a lot of work with
@@ -489,13 +504,13 @@ The time of one wake on an ESP32 (CYD, ESP32-2432S028R) at 240 MHz, with
 
 | Script | Off | On |
 |---|---:|---:|
-| an actor: two comparisons, `incr`, `expr`, `after`; after the drawing of a frame | 240 µs | 36 µs |
-| the same, nothing drawn between the wakes | 94 µs | 29 µs |
-| a longer procedure: lists, a dictionary, `format`, loops; after the drawing of a frame | 1075 µs | 389 µs |
-| the same, nothing drawn between the wakes | 753 µs | 232 µs |
+| an actor: two comparisons, `incr`, `expr`, `after`; after the drawing of a frame | 166 µs | 38 µs |
+| the same, nothing drawn between the wakes | 62 µs | 28 µs |
+| a longer procedure: lists, a dictionary, `format`, loops; after the drawing of a frame | 770 µs | 274 µs |
+| the same, nothing drawn between the wakes | 470 µs | 151 µs |
 
-It is off by default, for its price: 31 KB of IRAM on an ESP32 with `-Os`,
-39 to 42 KB with `-O2`, by what the scripts use. On an ESP32 IRAM is no
+It is off by default, for its price: 34 to 40 KB of IRAM on an ESP32 with
+`-Os`, 41 to 48 KB with `-O2`, by what the scripts use. On an ESP32 IRAM is no
 part of the common heap; a program with Wi-Fi may have less of it left,
 and then the linker says `IRAM0 segment data does not fit`. On the other
 chips the memory comes from the heap. Scripts that wake once a second, as
@@ -4434,9 +4449,9 @@ compiler on the chip runs, and the errors it gives instead, are in
 ### What it costs
 
 - Flash: built with ESP-IDF 6.1 and optimized for size (`-Os`), the
-  option adds 107 KB to a firmware for an ESP32 or an ESP32-S3 that runs
-  scripts with every built-in command, and 127 KB for an ESP32-P4;
-  optimized for speed (`-O2`), 138 KB, 139 KB and 161 KB. Each firmware
+  option adds 110 KB to a firmware for an ESP32 or an ESP32-S3 that runs
+  scripts with every built-in command, and 131 KB for an ESP32-P4;
+  optimized for speed (`-O2`), 143 KB, 144 KB and 164 KB. Each firmware
   is compared with the same one without the option, which keeps every
   built-in command too.
   A firmware whose scripts are compiled at build time and call a few
@@ -4550,7 +4565,7 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 | `-w file` | a file of line tables written by `-l`, one for each module; may be given several times. `dgx_tclc` then reads the text of an error, from the file named after the options or from the standard input, and prints it with each place of a module without lines turned into the line; then each place as `file:line:` with the text of that line |
 | `-S` | prints the listing of the instructions |
 | `-p file` | writes a line for each procedure of the module, in the order of its table: a Tcl list of its name, its number and the number of its local variables, including the procedures whose names the module leaves out. The name is quoted as a list element, `{b c}`, `{#f}`, with a newline in it written `\n`, so each procedure takes one line; see [Light contexts](#light-contexts). Then the lines of the classes and of the declarations, see [Classes and objects from C](#classes-and-objects-from-c); then a line for each member of an enum a file gives: `enum`, the file, the enum, the member and its number, `enum guard.tcl game distance 3`, see [Constants and enums](tcl-reference-en.md#constants-and-enums) |
-| `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
+| `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `core dict get` for a subcommand the module calls directly, which the firmware keeps with the whole command, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
 | `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
 | `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
 | `-T file` | makes the C file of a build that keeps only the commands its modules call, in place of `src/tcl/build_all.c`: the built-in commands the files of `-u` list or `-k` names, and the sets of `-c` that `dgx_tcl_init()` adds, each by the function `-i` names after it or with no `ctx`, or, after `-n`, not at all |

@@ -918,7 +918,9 @@ can't set "w": negative
 command that wrote the variable or unset it has ended, not in the middle
 of it, where Tcl runs each trace as the write is made. A command that
 writes several variables, as `lassign` and `scan` do, has written them all
-when the first trace runs:
+when the first trace runs. Only `lassign` to the local variables of a
+procedure, its result not used, is compiled to instructions that write the
+variables one by one, and the traces run between them, as in Tcl:
 
 ```tcl
 proc t {name1 name2 op} {
@@ -6670,7 +6672,8 @@ gives the same result in `tclsh` 8.6.
     wrote or unset it has ended, not in the middle of it, where Tcl runs
     each as the write is made: a command that writes several variables,
     as `lassign` and `scan` do, has written them all when the first trace
-    runs, and a command that ends with an error runs none, not even those
+    runs (`lassign` to the local variables of a procedure, its result not
+    used, runs each after its write, as Tcl does), and a command that ends with an error runs none, not even those
     of the writes it made before the error. `unset` of a variable with
     traces and no value is such an error: it removes the traces and runs
     none of them. See [Variables](#variables).
@@ -6682,7 +6685,7 @@ gives the same result in `tclsh` 8.6.
     `eval {set x}` or `eval set x`, with the procedure, so the variables
     they name are locals of the procedure, where Tcl finds them by their
     names; and Tcl compiles the variable `lset` names, written as it is,
-    which DGX finds by its name. Reading such a variable with no value
+    which DGX finds by its name unless one index is given. Reading such a variable with no value
     gives the other code. So it is with `lappend` of one value to a
     variable whose value is no list: in a procedure its code is
     `TCL WRITE VARNAME`, the message that of the list, as in Tcl 8.6,

@@ -873,3 +873,47 @@ set d {}
 dict append d k [list b c]
 set d
 >>> k {b c}
+### dict-subcommand-beginnings: each subcommand by its name and by its shortest beginning
+set r {}
+set d {}
+foreach s {set se} { lappend r [dict $s d k 1] }
+foreach s {append ap a} { lappend r [dict $s d k 1] }
+foreach s {incr inc} { lappend r [dict $s d k] }
+foreach s {lappend l} { lappend r [dict $s d k 1] }
+foreach s {create c merge me} { lappend r [dict $s] }
+foreach s {exists e get g} { lappend r [dict $s $d k] }
+foreach s {keys k values v size si remove rem replace rep} { lappend r [dict $s $d] }
+foreach s {unset un} { lappend r [dict $s d k] }
+set r
+>>> {k 1} {k 1} {k 11} {k 111} {k 1111} {k 1112} {k 1113} {k {1113 1}} {k {1113 1 1}} {} {} {} {} 1 1 {1113 1 1} {1113 1 1} k k {{1113 1 1}} {{1113 1 1}} 1 1 {k {1113 1 1}} {k {1113 1 1}} {k {1113 1 1}} {k {1113 1 1}} {} {}
+### dict-change-in-variable: a dictionary changed in its variable leaves the others that held it, their texts too
+proc add {dName k} { upvar 1 $dName d; dict incr d $k 2; dict lappend d l $k; return $d }
+proc param {d} { dict set d a new; dict unset d b; list $d [info level 0] }
+set d {a 1   b 2}
+set e $d
+set f [dict merge $d]
+set r [list [add d a] $d $e $f]
+lappend r [param $d] $d
+dict set ::d self $d
+lappend r $d [dict set fresh k v] $fresh
+>>> {a 3 b 2 l a} {a 3 b 2 l a} {a 1   b 2} {a 1   b 2} {{a new l a} {param {a 3 b 2 l a}}} {a 3 b 2 l a} {a 3 b 2 l a self {a 3 b 2 l a}} {k v} {k v}
+### dict-change-in-variable-errors: a dictionary that cannot be changed stays in its variable as it was
+proc f {bad good} {
+    lappend r [catch {dict set bad a 1} m] $m
+    lappend r [catch {dict incr good b} m] $m
+    lappend r [catch {dict unset good x y} m] $m
+    lappend r [catch {dict append bad k v} m] $m
+    lappend r [catch {dict set good a b k v} m] $m
+    lappend r $bad $good
+}
+f {a   1 b} {a   1 b c}
+>>> 1 {missing value to go with key} 1 {expected integer but got "c"} 1 {key "x" not known in dictionary} 1 {missing value to go with key} 1 {missing value to go with key} {a   1 b} {a   1 b c}
+### dict-change-in-variable-trace: a trace is told of each change, and gives the variable another value
+set told {}
+proc note {name el op} { upvar 1 $name v; lappend ::told [set v]; dict set v noted 1 }
+set d {a 1}
+trace add variable d write note
+dict set d b 2
+dict incr d a
+list $told $d
+>>> {{a 1 b 2} {a 2 b 2 noted 1}} {a 2 b 2 noted 1}

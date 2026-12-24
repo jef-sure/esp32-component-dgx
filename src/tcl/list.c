@@ -146,7 +146,7 @@ static size_t list_size(uint32_t cap)
 }
 
 /* an empty list with a single reference and room for cap elements */
-DGXT_HOT static dgxt_list_t *list_alloc(dgxt_mem_t *m, size_t cap)
+DGXT_HOT DGXT_NEAR static dgxt_list_t *list_alloc(dgxt_mem_t *m, size_t cap)
 {
     if (cap > UINT32_MAX || cap > (SIZE_MAX - offsetof(dgxt_list_t, items)) / sizeof(dgxt_value_t)) return NULL;
     dgxt_list_t *l = dgxt_alloc(m, list_size((uint32_t)cap));
@@ -195,7 +195,7 @@ static bool is_container(dgxt_value_t v)
     return v.kind == DGXT_LIST || v.kind == DGXT_DICT || v.kind == DGXT_STRUCT;
 }
 
-DGXT_HOT void dgxt_container_free(dgxt_mem_t *m, dgxt_value_t v)
+DGXT_HOT DGXT_NEAR void dgxt_container_free(dgxt_mem_t *m, dgxt_value_t v)
 {
     /* objects freed along with this one wait in a chain linked through their text slots, which they no longer need;
      * a link is a whole value, so the chain holds lists, dictionaries and structures alike */
@@ -229,7 +229,7 @@ void dgxt_list_free(dgxt_mem_t *m, dgxt_list_t *list)
     dgxt_container_free(m, (dgxt_value_t){.kind = DGXT_LIST, .list = list});
 }
 
-DGXT_STEP dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, size_t count, dgxt_value_t *out)
+DGXT_STEP DGXT_NEAR_STEP dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, size_t count, dgxt_value_t *out)
 {
     if (!count) {
         *out = dgxt_value_empty();
@@ -244,7 +244,7 @@ DGXT_STEP dgxt_status_t dgxt_list_new(dgxt_mem_t *m, const dgxt_value_t *items, 
     return DGXT_OK;
 }
 
-DGXT_STEP size_t dgxt_list_count(dgxt_value_t v)
+DGXT_STEP DGXT_NEAR_STEP size_t dgxt_list_count(dgxt_value_t v)
 {
     switch (v.kind) {
     case DGXT_LIST:
@@ -256,10 +256,10 @@ DGXT_STEP size_t dgxt_list_count(dgxt_value_t v)
     }
 }
 
-DGXT_HOT dgxt_value_t dgxt_list_item(dgxt_value_t v, size_t i)
+DGXT_HOT DGXT_NEAR dgxt_value_t dgxt_list_item(dgxt_value_t v, size_t i)
 {
     if (v.kind == DGXT_LIST) return v.list->items[i];
-    if (v.kind == DGXT_ULIST) return dgxt_value_ustr(dgxt_ulist_item(v.ulist, i));
+    if (v.kind == DGXT_ULIST) return dgxt_ulist_value(v.ulist, i);
     return dgxt_value_none();
 }
 
@@ -361,8 +361,7 @@ dgxt_status_t dgxt_list_element(const char *text, size_t len, size_t *at, size_t
     return st;
 }
 
-/* the number whose canonical text is exactly this text */
-static bool exact_number(const char *text, size_t len, dgxt_value_t *out)
+bool dgxt_exact_number(const char *text, size_t len, dgxt_value_t *out)
 {
     dgxt_num_t num;
     char       back[DGXT_NUM_TEXT_MAX];
@@ -379,7 +378,7 @@ static bool exact_number(const char *text, size_t len, dgxt_value_t *out)
 static dgxt_status_t make_element(dgxt_mem_t *m, const char *text, const element_t *e, dgxt_value_t *out)
 {
     const char *s = text + e->start;
-    if (e->literal) return exact_number(s, e->len, out) ? DGXT_OK : dgxt_str_new(m, s, e->len, out);
+    if (e->literal) return dgxt_exact_number(s, e->len, out) ? DGXT_OK : dgxt_str_new(m, s, e->len, out);
     char   piece[DGXT_UTF8_MAX];
     size_t used, n = 0;
     for (size_t p = 0; p < e->len; n++)
@@ -470,7 +469,7 @@ DGXT_STEP dgxt_status_t dgxt_list_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error
 
 /* ---- Changing a list ---------------------------------------------------- */
 
-DGXT_STEP dgxt_status_t dgxt_list_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt_error_t *err)
+DGXT_STEP DGXT_NEAR_STEP dgxt_status_t dgxt_list_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt_error_t *err)
 {
     dgxt_status_t st = dgxt_list_get(m, v, err);
     if (st != DGXT_OK) return st;
@@ -524,6 +523,9 @@ static dgxt_value_t text_element(dgxt_value_t v, const dgxt_value_t *item, uint3
     return i & 1 ? item[i / 2] : dgxt_struct_key(v.strct, i / 2);
 }
 
+/* the bytes on the stack a short text of a container is written to first */
+#define SHORT_TEXT 48
+
 /* generates the text of a list, a dictionary or a structure whose elements all have their text */
 static dgxt_status_t make_text(dgxt_mem_t *m, dgxt_value_t v)
 {
@@ -535,8 +537,25 @@ static dgxt_status_t make_text(dgxt_mem_t *m, dgxt_value_t v)
         *slot = dgxt_value_empty();
         return DGXT_OK;
     }
+    /* a short text, as that of a few numbers for a key of a dictionary, is written at once and copied: its elements are gone through once */
     size_t      len = 0;
     dgxt_text_t t;
+    char        small[SHORT_TEXT];
+    for (uint32_t i = 0;; i++) {
+        if (i == count) {
+            dgxt_value_t made;
+            if (dgxt_str_new(m, small, len, &made) != DGXT_OK) return DGXT_ERR_NOMEM;
+            *slot = made;
+            return DGXT_OK;
+        }
+        dgxt_value_t e = text_element(v, item, i);
+        dgxt_text_peek(e, &t);
+        /* a space before it, and a backslash before each byte or two braces around it */
+        if (t.len > SHORT_TEXT || len + 1 + 2 * t.len + 2 > SHORT_TEXT) break;
+        if (i) small[len++] = ' ';
+        len += dgxt_quote_write(t.bytes, t.len, e.kind == DGXT_INT ? DGXT_QUOTE_NONE : dgxt_quote_scan(t.bytes, t.len, i == 0), i == 0, small + len);
+    }
+    len = 0;
     for (uint32_t i = 0; i < count; i++) {
         dgxt_text_peek(text_element(v, item, i), &t);
         size_t n = dgxt_quote_write(t.bytes, t.len, dgxt_quote_scan(t.bytes, t.len, i == 0), i == 0, NULL) + (i > 0);
@@ -651,10 +670,8 @@ static dgxt_status_t leaf_text(dgxt_mem_t *m, dgxt_value_t e)
  * runs: when memory fails they go again, as a text is no more than a
  * cache, so that a script that takes the error has its memory back.
  */
-dgxt_status_t dgxt_container_text(dgxt_mem_t *m, dgxt_value_t v)
+static __attribute__((noinline)) dgxt_status_t nested_text(dgxt_mem_t *m, dgxt_value_t v)
 {
-    if (!is_container(v)) return leaf_text(m, v);
-    if (slot_has_text(*container_text_slot(v))) return DGXT_OK;
     frame_t       first[FRAMES], *frames = first;
     size_t        depth = 0, cap = FRAMES, made = 0;
     dgxt_status_t st = DGXT_OK;
@@ -704,6 +721,21 @@ dgxt_status_t dgxt_container_text(dgxt_mem_t *m, dgxt_value_t v)
         sweep(m, frames, cap, k, frames[k].index, true);
     if (frames != first) dgxt_free(m, frames, cap * sizeof(frame_t));
     return st;
+}
+
+dgxt_status_t dgxt_container_text(dgxt_mem_t *m, dgxt_value_t v)
+{
+    if (!is_container(v)) return leaf_text(m, v);
+    if (slot_has_text(*container_text_slot(v))) return DGXT_OK;
+    /* a list or a dictionary of values that hold no others and have their texts, the common one, needs no walk */
+    if (v.kind != DGXT_STRUCT && container_text_slot(v)->kind == DGXT_NONE) {
+        uint32_t      count, i = 0;
+        dgxt_value_t *item = container_items(v, &count);
+        while (i < count && !is_container(item[i]) && item[i].kind != DGXT_REF && item[i].kind != DGXT_BYTES)
+            i++;
+        if (i == count) return make_text(m, v);
+    }
+    return nested_text(m, v);
 }
 
 dgxt_status_t dgxt_list_text(dgxt_mem_t *m, dgxt_list_t *list)

@@ -138,7 +138,7 @@ static uint32_t fold(uint32_t cp)
     return dgxt_uc_lower(cp);
 }
 
-/* ---- Names of subcommands and options ------------------------------------ */
+/* ---- Names of options ---------------------------------------------------- */
 
 /* the position of the name that text is, or begins and no other name does; -1 for none, -2 for several */
 static int match_name(const char *const *names, size_t count, const char *text, size_t len)
@@ -191,7 +191,7 @@ static int32_t ok_bytes(dgxt_value_t *out, dgxt_ctx_t *x, dgxt_bytes_t *b, size_
     return dgxt_bytes_new(MEM(x), b->data + from, len, out) == DGXT_OK ? DGX_TCL_OK : dgxt_fail_nomem(out);
 }
 
-static int32_t s_length(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+int32_t dgxt_cmd_string_length(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int32_t     c;
@@ -231,7 +231,7 @@ static int32_t s_cat(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *o
     return dgxt_sink_done(&s, out);
 }
 
-static int32_t s_index(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+int32_t dgxt_cmd_string_index(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int64_t     at;
@@ -244,7 +244,8 @@ static int32_t s_index(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
         return ok_bytes(out, x, b, (size_t)at, 1);
     }
     if ((c = text_of(x, w[0], &t, out))) return c;
-    if ((c = get_index(x, w[1], dgxt_utf8_count(t.bytes, t.len), &at, out))) return c;
+    /* the characters are counted only for an index that may count from their end */
+    if ((c = get_index(x, w[1], w[1].kind == DGXT_INT ? 0 : dgxt_utf8_count(t.bytes, t.len), &at, out))) return c;
     if (at < 0) return *out = dgxt_value_empty(), DGX_TCL_OK;
     size_t p = dgxt_utf8_offset(t.bytes, t.len, (size_t)at);
     if (p >= t.len) return *out = dgxt_value_empty(), DGX_TCL_OK;
@@ -253,19 +254,24 @@ static int32_t s_index(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
     return ok_text(out, x, t.bytes + p, step);
 }
 
-/* the characters first to last of a text, as bytes [*from, *to); false when none */
-static bool char_range(const char *text, size_t len, int64_t first, int64_t last, size_t *from, size_t *to)
+/* the characters first to last of a text of count characters, as bytes [*from, *to); false when none */
+static bool char_range(const char *text, size_t len, size_t count, int64_t first, int64_t last, size_t *from, size_t *to)
 {
-    int64_t count = (int64_t)dgxt_utf8_count(text, len);
     if (first < 0) first = 0;
-    if (last >= count) last = count - 1;
+    if (last >= (int64_t)count) last = (int64_t)count - 1;
     if (first > last) return false;
+    if (count == len) {
+        /* characters of a byte each */
+        *from = (size_t)first;
+        *to   = (size_t)last + 1;
+        return true;
+    }
     *from = dgxt_utf8_offset(text, len, (size_t)first);
     *to   = *from + dgxt_utf8_offset(text + *from, len - *from, (size_t)(last - first + 1));
     return true;
 }
 
-static int32_t s_range(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+int32_t dgxt_cmd_string_range(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int64_t     first, last;
@@ -283,7 +289,7 @@ static int32_t s_range(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
     size_t count = dgxt_utf8_count(t.bytes, t.len);
     if ((c = get_index(x, w[1], count, &first, out)) || (c = get_index(x, w[2], count, &last, out))) return c;
     size_t from, to;
-    if (!char_range(t.bytes, t.len, first, last, &from, &to)) return *out = dgxt_value_empty(), DGX_TCL_OK;
+    if (!char_range(t.bytes, t.len, count, first, last, &from, &to)) return *out = dgxt_value_empty(), DGX_TCL_OK;
     if (from == 0 && to == t.len) return *out = dgxt_ref(w[0]), DGX_TCL_OK;
     return ok_text(out, x, t.bytes + from, to - from);
 }
@@ -299,7 +305,7 @@ static int32_t s_replace(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_
     if ((c = get_index(x, w[1], count, &first, out)) || (c = get_index(x, w[2], count, &last, out))) return c;
     if (n == 4 && (c = text_of(x, w[3], &r, out))) return c;
     size_t from, to;
-    if (!char_range(t.bytes, t.len, first, last, &from, &to)) return *out = dgxt_ref(w[0]), DGX_TCL_OK;
+    if (!char_range(t.bytes, t.len, count, first, last, &from, &to)) return *out = dgxt_ref(w[0]), DGX_TCL_OK;
     dgxt_sink_t s = dgxt_sink_new(x);
     dgxt_sink_put(&s, t.bytes, from);
     dgxt_sink_put(&s, r.bytes, r.len);
@@ -417,15 +423,19 @@ static int32_t first_or_last(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_va
         if (!last && at < 0) at = 0;
     }
     int64_t found = -1, k = 0;
-    if (needle.len)
-        for (size_t p = 0, step; p + needle.len <= hay.len; p += step, k++) {
-            char_at(hay.bytes, hay.len, p, &step);
-            if (last && k > at) break;
-            if (last && k + (int64_t)dgxt_utf8_count(needle.bytes, needle.len) - 1 > at) continue;
-            if (!(last || k >= at) || memcmp(hay.bytes + p, needle.bytes, needle.len)) continue;
+    if (needle.len) {
+        /* the last character of the needle is not to lie after at */
+        int64_t rest = last ? (int64_t)dgxt_utf8_count(needle.bytes, needle.len) - 1 : 0;
+        for (size_t p = 0, step = 1; p + needle.len <= hay.len; p += step, k++) {
+            if ((unsigned char)hay.bytes[p] >= 0x80) char_at(hay.bytes, hay.len, p, &step);
+            else step = 1;
+            if (hay.bytes[p] != needle.bytes[0]) continue;
+            if (last && k + rest > at) break;
+            if ((!last && k < at) || memcmp(hay.bytes + p, needle.bytes, needle.len)) continue;
             found = k;
             if (!last) break;
         }
+    }
     return ok_int(out, (int32_t)found);
 }
 
@@ -580,33 +590,39 @@ static int32_t s_map(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *o
         return c;
     }
     pairs /= 2;
-    dgxt_text_t str;
+    dgxt_text_t str, key, val;
     if ((c = text_of(x, w[n - 1], &str, out))) return c;
     if (!pairs || !str.len) return *out = dgxt_ref(w[n - 1]), DGX_TCL_OK;
-    dgxt_sink_t s = dgxt_sink_new(x);
-    for (size_t p = 0; p < str.len && !s.fail;) {
-        bool hit = false;
+    /* the bytes a key begins with; with -nocase a character may be a key's in other bytes, and all are looked at */
+    dgxt_starts_t starts;
+    memset(&starts, nocase ? 0xff : 0, sizeof starts);
+    for (size_t k = 0; k < pairs; k++) {
+        if ((c = text_of(x, dgxt_list_item(*map, 2 * k), &key, out))) return c;
+        if (key.len) dgxt_starts_add(&starts, (unsigned char)key.bytes[0]);
+    }
+    dgxt_sink_t s    = dgxt_sink_new(x);
+    size_t      from = 0; /* the text from here to p stays as it is, and is copied whole */
+    for (size_t p = 0, step; p < str.len && !s.fail; p += step) {
+        step = 1;
+        if (!dgxt_starts_has(&starts, (unsigned char)str.bytes[p])) continue;
+        char_at(str.bytes, str.len, p, &step);
         for (size_t k = 0; k < pairs; k++) {
-            dgxt_text_t key, val;
-            if ((c = text_of(x, dgxt_list_item(*map, 2 * k), &key, out)) || (c = text_of(x, dgxt_list_item(*map, 2 * k + 1), &val, out))) {
+            size_t used;
+            text_of(x, dgxt_list_item(*map, 2 * k), &key, out); /* made above */
+            if (!key.len || !key_matches(key.bytes, key.len, str.bytes + p, str.len - p, nocase, &used)) continue;
+            if ((c = text_of(x, dgxt_list_item(*map, 2 * k + 1), &val, out))) {
                 dgxt_drop(s.m, s.v);
                 return c;
             }
-            size_t used;
-            if (key.len && key_matches(key.bytes, key.len, str.bytes + p, str.len - p, nocase, &used)) {
-                dgxt_sink_put(&s, val.bytes, val.len);
-                p += used;
-                hit = true;
-                break;
-            }
-        }
-        if (!hit) {
-            size_t step;
-            char_at(str.bytes, str.len, p, &step);
-            dgxt_sink_put(&s, str.bytes + p, step);
-            p += step;
+            dgxt_sink_put(&s, str.bytes + from, p - from);
+            dgxt_sink_put(&s, val.bytes, val.len);
+            step = used;
+            from = p + used;
+            break;
         }
     }
+    if (!from) return *out = dgxt_ref(w[n - 1]), DGX_TCL_OK;
+    dgxt_sink_put(&s, str.bytes + from, str.len - from);
     return dgxt_sink_done(&s, out);
 }
 
@@ -671,6 +687,22 @@ static int32_t change_case(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_valu
         if (first < 0) first = 0;
         last = first;
         if (n == 3 && (c = get_index(x, w[2], count, &last, out))) return c;
+    }
+    if (count == t.len && t.len) {
+        /* characters of a byte each: the bytes of a copy are changed, unless one of those to change is not of ASCII */
+        dgxt_str_t *r = dgxt_str_alloc(MEM(x), t.len);
+        if (!r) return dgxt_fail_nomem(out);
+        memcpy(r->bytes, t.bytes, t.len);
+        size_t k = first < (int64_t)t.len ? (size_t)first : t.len, end = last < 0 ? 0 : last < (int64_t)t.len ? (size_t)last + 1 : t.len;
+        bool   upper = how != CASE_LOWER;
+        for (; k < end; k++) {
+            unsigned c = (unsigned char)r->bytes[k];
+            if (c >= 0x80) break;
+            if (c - (upper ? 'a' : 'A') < 26u) r->bytes[k] = (char)(c ^ 0x20);
+            if (how == CASE_TITLE) upper = false;
+        }
+        if (k >= end) return *out = (dgxt_value_t){.kind = DGXT_STR, .str = r}, DGX_TCL_OK;
+        dgxt_drop(MEM(x), (dgxt_value_t){.kind = DGXT_STR, .str = r});
     }
     dgxt_sink_t s = dgxt_sink_new(x);
     int64_t     k = 0;
@@ -884,8 +916,8 @@ static int32_t s_is(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *ou
         } else {
             /* the empty text and - begin both */
             bool ambiguous = !t.len || (t.len == 1 && t.bytes[0] == '-');
-            return dgxt_fail_quoted(x, out, ambiguous ? "ambiguous option \"" : "bad option \"", w[i], "\": must be -strict or -failindex", DGXT_EC_OPTION,
-                                    true);
+            return dgxt_fail_quoted(x, out, ambiguous ? "ambiguous option \"" : "bad option \"", w[i], "\": must be -strict or -failindex",
+                                    DGXT_EC_OPTION, true);
         }
     }
     dgxt_text_t str;
@@ -971,16 +1003,24 @@ static const char *const subs[] = {"bytelength", "cat",     "compare", "equal", 
                                    "totitle",    "toupper", "trim",    "trimleft", "trimright", "wordend", "wordstart"};
 #define NSUBS (sizeof subs / sizeof subs[0])
 
-static const sub_fn_t sub_fns[NSUBS] = {s_bytelength, s_cat,     s_compare, s_equal,    s_first,     s_index,       s_is,         s_last,
-                                        s_length,     s_map,     s_match,   s_range,    s_repeat,    s_replace,     s_reverse,    s_tolower,
-                                        s_totitle,    s_toupper, s_trim,    s_trimleft, s_trimright, s_unavailable, s_unavailable};
+/* their places by the first letter (dgxt_name_find()) */
+static const uint8_t place[27] = {0, 0, 1, 3, 3, 4, 5, 5, 5, 7, 7, 7, 9, 11, 11, 11, 11, 11, 15, 15, 21, 21, 21, 23, 23, 23, 23};
+
+static const sub_fn_t sub_fns[NSUBS] = {s_bytelength,  s_cat,        s_compare,
+                                        s_equal,       s_first,      dgxt_cmd_string_index,
+                                        s_is,          s_last,       dgxt_cmd_string_length,
+                                        s_map,         s_match,      dgxt_cmd_string_range,
+                                        s_repeat,      s_replace,    s_reverse,
+                                        s_tolower,     s_totitle,    s_toupper,
+                                        s_trim,        s_trimleft,   s_trimright,
+                                        s_unavailable, s_unavailable};
 
 int32_t dgxt_cmd_string(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int32_t     c = text_of(x, w[0], &t, out);
     if (c) return c;
-    int which = match_name(subs, NSUBS, t.bytes, t.len);
+    int which = dgxt_name_find(subs, place, t.bytes, t.len);
     if (which < 0) {
         dgxt_sink_t s = dgxt_sink_new(x);
         dgxt_sink_put(&s, "unknown or ambiguous subcommand \"", 33);

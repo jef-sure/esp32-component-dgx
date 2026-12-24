@@ -211,3 +211,26 @@ set ::l {tick tock}
 proc f {a} { list [expr {$a eq "tick"}] [expr {$a ne "tick"}] }
 list [f $::w] [f [lindex $::l 1]] [expr {"tick" eq $::w}] [expr {[lindex $::l 0] eq $::w}]
 >>> {1 0} {0 1} 1 1
+### cmp-empty-containers: lists and dictionaries against the empty string, made of values or read from a text with none in it
+proc f {v} { list [expr {$v eq {}}] [expr {$v ne ""}] [expr {{} eq $v}] [expr {$v == {}}] [expr {$v != ""}] }
+set blank "  "
+llength $blank
+set gone [dict create a 1]
+dict unset gone a
+list [f [list]] [f [list {}]] [f [list a b]] [f [dict create a {}]] [f $blank] [f [lrange {a b} 2 end]] [f $gone] [f [list {} {}]]
+>>> {1 0 1 1 0} {0 1 0 0 1} {0 1 0 0 1} {0 1 0 0 1} {0 1 0 0 1} {1 0 1 1 0} {1 0 1 1 0} {0 1 0 0 1}
+### compare-list-empty: lists and dictionaries with elements and without, and the empty string
+set l [list {} ]; set m [list a [list b c]]; set d [dict create a 1]; set n [lrange $m 5 end]; set e [dict remove $d a]
+list [expr {$l eq {}}] [expr {$m ne {}}] [expr {{} eq $d}] [expr {"" ne $d}] [expr {$n eq {}}] [expr {$e eq ""}] [expr {$m == {}}] [expr {{} != $d}] [expr {$e == $n}] [expr {$l eq "{}"}] [expr {$m eq "a {b c}"}] [expr {$d == "a 1"}]
+>>> 0 1 0 1 1 1 0 1 1 1 1 1
+### compare-list-empty-if: the same in conditions, by variables
+proc p {a b} {
+    set r {}
+    if {$a eq $b} {lappend r eq}
+    if {$a ne $b} {lappend r ne}
+    if {$a == $b} {lappend r ==}
+    if {$a != $b} {lappend r !=}
+    return $r
+}
+list [p [list a b] {}] [p {} [list a b]] [p [list] {}] [p [dict create a 1] {}] [p [list a b] "a b"] [p [list 1] 1] [p 1.0 1] [p abc abd] [p ab abc] [p "" ""]
+>>> {ne !=} {ne !=} {eq ==} {ne !=} {eq ==} {eq ==} {ne ==} {ne !=} {ne !=} {eq ==}

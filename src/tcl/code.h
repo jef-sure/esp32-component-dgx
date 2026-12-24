@@ -77,7 +77,7 @@
  */
 
 #define DGXT_MAGIC   "DGXT"
-#define DGXT_VERSION 17
+#define DGXT_VERSION 19
 
 /* the flags of a module, dgxt_header_t::flags */
 #define DGXT_UNIT_NOLINES 1u /* no tables of lines: an error tells places in the module instead of lines */
@@ -620,93 +620,115 @@ typedef enum
 /*
  * ---- Core commands -------------------------------------------------------
  *
- * The commands of the core, by the numbers INVOKE_CORE gives. They cannot
- * be redefined, so the compiler compiles many of them into instructions;
- * each also has a number, so that the executor runs it when its name is
- * known only at run time ($cmd) or its words come from {*}. Those marked
- * DGXT_CORE_COMPILED take scripts or expressions, which need the compiler:
- * the executor runs them that way only by compiling them when they run,
- * which a firmware does with the compiler on the chip (DGX_TCL_COMPILER).
- * eval is one of them. uplevel puts up frames of its own for the script
- * it runs, so only INVOKE_DYN calls it, its name under its words, and the
- * check of a module refuses INVOKE_CORE and INVOKE_CORE_X of it as well.
- * dgxt_core[] (dgx_tcl_priv.h) gives their names and how many words they
- * take.
+ * The commands of the core, by the numbers INVOKE_CORE gives, one line each
+ * in the order of the numbers: X for one with a function, N for one that
+ * runs only compiled. A line gives the name; the words after it, as the
+ * message wrong # args tells them; the fewest and the most of them; the
+ * flags (DGXT_CORE_COMPILED and the others, dgx_tcl_priv.h); the function.
+ * The numbers (dgxt_core_t), dgxt_core[] (unit.c), the functions a build
+ * keeps (dgx_tcl_build.h, build_all.c) and the table of dgx_tclc -T are
+ * made of this list.
+ *
+ * The commands cannot be redefined, so the compiler compiles many of them
+ * into instructions; each also has a number, so that the executor runs it
+ * when its name is known only at run time ($cmd) or its words come from
+ * {*}. Those marked DGXT_CORE_COMPILED take scripts or expressions, which
+ * need the compiler: the executor runs them that way only by compiling
+ * them when they run, which a firmware does with the compiler on the chip
+ * (DGX_TCL_COMPILER). eval is one of them. uplevel puts up frames of its
+ * own for the script it runs, so only INVOKE_DYN calls it, its name under
+ * its words, and the check of a module refuses INVOKE_CORE and
+ * INVOKE_CORE_X of it as well.
  */
+#define DGXT_CORES(X, N) \
+    X(SET, "set", "varName ?newValue?", 1, 2, 0, dgxt_core_set)                                                                       \
+    X(UNSET, "unset", "?-nocomplain? ?--? ?name name name ...?", 0, DGXT_CORE_ANY, 0, dgxt_core_unset)                                \
+    X(INCR, "incr", "varName ?increment?", 1, 2, 0, dgxt_core_incr)                                                                   \
+    X(APPEND, "append", "varName ?value ...?", 1, DGXT_CORE_ANY, 0, dgxt_core_append)                                                 \
+    X(GLOBAL, "global", "?varName ...?", 0, DGXT_CORE_ANY, 0, dgxt_core_global)                                                       \
+    X(INFO, "info", "subcommand ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_info)                                                       \
+    N(EXPR, "expr", "arg ?arg ...?", 1, DGXT_CORE_ANY, DGXT_CORE_COMPILED)                                                            \
+    N(IF, "if", "expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?", 0, DGXT_CORE_ANY, DGXT_CORE_COMPILED)       \
+    N(WHILE, "while", "test command", 2, 2, DGXT_CORE_COMPILED)                                                                       \
+    N(FOR, "for", "start test next command", 4, 4, DGXT_CORE_COMPILED)                                                                \
+    N(FOREACH, "foreach", "varList list ?varList list ...? command", 3, DGXT_CORE_ANY, DGXT_CORE_COMPILED)                            \
+    X(BREAK, "break", "", 0, 0, 0, dgxt_core_break)                                                                                   \
+    X(CONTINUE, "continue", "", 0, 0, 0, dgxt_core_continue)                                                                          \
+    N(PROC, "proc", "name args body", 3, 3, DGXT_CORE_COMPILED)                                                                       \
+    X(RETURN, "return", "?-option value ...? ?result?", 0, DGXT_CORE_ANY, 0, dgxt_core_return)                                        \
+    N(CATCH, "catch", "script ?resultVarName? ?optionVarName?", 1, 3, DGXT_CORE_COMPILED)                                             \
+    X(ERROR, "error", "message ?errorInfo? ?errorCode?", 1, 3, 0, dgxt_core_error)                                                    \
+    X(LIST, "list", "?arg ...?", 0, DGXT_CORE_ANY, 0, dgxt_core_list)                                                                 \
+    X(LINDEX, "lindex", "list ?index ...?", 1, DGXT_CORE_ANY, 0, dgxt_core_lindex)                                                    \
+    X(LLENGTH, "llength", "list", 1, 1, 0, dgxt_core_llength)                                                                         \
+    X(LAPPEND, "lappend", "varName ?value ...?", 1, DGXT_CORE_ANY, 0, dgxt_core_lappend)                                              \
+    X(PUTS, "puts", "?-nonewline? ?channelId? string", 1, 3, 0, dgxt_core_puts)                                                       \
+    /* lists: cmd_lists.c, compile_lists.c */                                                                                         \
+    X(LRANGE, "lrange", "list first last", 3, 3, 0, dgxt_cmd_lrange)                                                                  \
+    X(LINSERT, "linsert", "list index ?element ...?", 2, DGXT_CORE_ANY, 0, dgxt_cmd_linsert)                                          \
+    X(LREPLACE, "lreplace", "list first last ?element ...?", 3, DGXT_CORE_ANY, 0, dgxt_cmd_lreplace)                                  \
+    X(LSET, "lset", "listVar ?index? ?index ...? value", 2, DGXT_CORE_ANY, 0, dgxt_cmd_lset)                                          \
+    X(LSEARCH, "lsearch", "?-option value ...? list pattern", 2, DGXT_CORE_ANY, 0, dgxt_cmd_lsearch)                                  \
+    X(LSORT, "lsort", "?-option value ...? list", 1, DGXT_CORE_ANY, 0, dgxt_cmd_lsort)                                                \
+    X(LREVERSE, "lreverse", "list", 1, 1, 0, dgxt_cmd_lreverse)                                                                       \
+    X(LREPEAT, "lrepeat", "count ?value ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_lrepeat)                                                 \
+    X(LASSIGN, "lassign", "list ?varName ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_lassign)                                                \
+    X(JOIN, "join", "list ?joinString?", 1, 2, 0, dgxt_cmd_join)                                                                      \
+    X(SPLIT, "split", "string ?splitChars?", 1, 2, 0, dgxt_cmd_split)                                                                 \
+    X(CONCAT, "concat", "?arg ...?", 0, DGXT_CORE_ANY, 0, dgxt_cmd_concat)                                                            \
+    X(LMAP, "lmap", "varList list ?varList list ...? command", 3, DGXT_CORE_ANY, DGXT_CORE_COMPILED, dgxt_cmd_lmap)                   \
+    /* strings: cmd_strings.c, cmd_format.c */                                                                                        \
+    X(STRING, "string", "subcommand ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_string)                                                 \
+    X(FORMAT, "format", "formatString ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_format)                                               \
+    X(SCAN, "scan", "string format ?varName ...?", 2, DGXT_CORE_ANY, 0, dgxt_cmd_scan)                                                \
+    /* dictionaries: cmd_dict.c, compile_dict.c; DICT_PAIRS is not a command a script names: dict for compiles to it */               \
+    X(DICT, "dict", "subcommand ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_dict)                                                       \
+    X(DICT_PAIRS, "dict for pairs", "dictionary", 1, 1, DGXT_CORE_INNER, dgxt_cmd_dict_pairs)                                         \
+    /* structures: compile_struct.c, cmd_struct.c */                                                                                  \
+    N(STRUCT, "struct", "name fields", 2, 2, DGXT_CORE_COMPILED)                                                                      \
+    /* errors: compile_errors.c, cmd_core.c */                                                                                        \
+    N(TRY, "try", "body ?handler ...? ?finally script?", 1, DGXT_CORE_ANY, DGXT_CORE_COMPILED)                                        \
+    X(THROW, "throw", "type message", 2, 2, 0, dgxt_core_throw)                                                                       \
+    /* procedures and names: cmd_info.c, compile_switch.c; SWITCH_OPTION is not a command a script names: switch compiles to it */    \
+    X(UPVAR, "upvar", "?level? otherVar localVar ?otherVar localVar ...?", 2, DGXT_CORE_ANY, 0, dgxt_cmd_upvar)                       \
+    N(SWITCH, "switch", "?-option ...? string ?pattern body ...? ?default body?", 2, DGXT_CORE_ANY, DGXT_CORE_COMPILED)               \
+    X(SWITCH_OPTION, "switch option", "string mode count pattern body", 5, 5, DGXT_CORE_INNER, dgxt_cmd_switch_option)                \
+    /* time: context.c, compile_after.c */                                                                                            \
+    X(AFTER, "after", "option ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_after)                                                        \
+    X(UPTIME, "uptime", "?since mark?", 0, 2, 0, dgxt_cmd_uptime)                                                                     \
+    /* text run as a script: compile_flow.c, and eval.c when the compiler runs on the chip */                                         \
+    X(EVAL, "eval", "arg ?arg ...?", 1, DGXT_CORE_ANY, DGXT_CORE_COMPILED, dgxt_core_eval)                                            \
+    /* a command called in place of the procedure: compile.c, vm.c */                                                                 \
+    X(TAILCALL, "tailcall", "?command? ?arg ...?", 0, DGXT_CORE_ANY, 0, dgxt_core_tailcall)                                           \
+    /* constants, and the members of an enum a file gives: compile.c */                                                               \
+    N(CONST, "const", "varName value", 2, 2, DGXT_CORE_COMPILED)                                                                      \
+    N(ENUM, "enum", "name ?member ...?", 1, DGXT_CORE_ANY, DGXT_CORE_COMPILED)                                                        \
+    /* a script run in the variables of a frame below: compile.c, vm.c */                                                             \
+    X(UPLEVEL, "uplevel", "?level? command ?arg ...?", 1, DGXT_CORE_ANY, DGXT_CORE_DYN, dgxt_core_uplevel)                            \
+    /* a procedure under another name: compile.c, vm.c */                                                                             \
+    X(RENAME, "rename", "oldName newName", 2, 2, 0, dgxt_core_rename)                                                                 \
+    /* traces of variables: vm.c */                                                                                                   \
+    X(TRACE, "trace", "option ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_core_trace)                                                       \
+    /* bytes: cmd_binary.c */                                                                                                         \
+    X(BINARY, "binary", "subcommand ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_binary)                                                 \
+    /* subcommands of dict and string called by numbers of their own, no commands a script names: "dict get" compiles to DICT_GET */  \
+    X(DICT_EXISTS, "dict exists", "dictionary key ?key ...?", 2, DGXT_CORE_ANY, DGXT_CORE_INNER, dgxt_cmd_dict_exists)                \
+    X(DICT_GET, "dict get", "dictionary ?key ...?", 1, DGXT_CORE_ANY, DGXT_CORE_INNER, dgxt_cmd_dict_get)                             \
+    X(DICT_INCR, "dict incr", "dictVarName key ?increment?", 2, 3, DGXT_CORE_INNER, dgxt_cmd_dict_incr)                               \
+    X(DICT_SET, "dict set", "dictVarName key ?key ...? value", 3, DGXT_CORE_ANY, DGXT_CORE_INNER, dgxt_cmd_dict_set)                  \
+    X(STRING_INDEX, "string index", "string charIndex", 2, 2, DGXT_CORE_INNER, dgxt_cmd_string_index)                                 \
+    X(STRING_LENGTH, "string length", "string", 1, 1, DGXT_CORE_INNER, dgxt_cmd_string_length)                                        \
+    X(STRING_RANGE, "string range", "string first last", 3, 3, DGXT_CORE_INNER, dgxt_cmd_string_range)
+
+#define DGXT_CORE_NUMBER(core, ...) DGXT_CORE_##core,
 typedef enum
 {
-    DGXT_CORE_SET,
-    DGXT_CORE_UNSET,
-    DGXT_CORE_INCR,
-    DGXT_CORE_APPEND,
-    DGXT_CORE_GLOBAL,
-    DGXT_CORE_INFO,
-    DGXT_CORE_EXPR,
-    DGXT_CORE_IF,
-    DGXT_CORE_WHILE,
-    DGXT_CORE_FOR,
-    DGXT_CORE_FOREACH,
-    DGXT_CORE_BREAK,
-    DGXT_CORE_CONTINUE,
-    DGXT_CORE_PROC,
-    DGXT_CORE_RETURN,
-    DGXT_CORE_CATCH,
-    DGXT_CORE_ERROR,
-    DGXT_CORE_LIST,
-    DGXT_CORE_LINDEX,
-    DGXT_CORE_LLENGTH,
-    DGXT_CORE_LAPPEND,
-    DGXT_CORE_PUTS,
-    /* lists: cmd_lists.c, compile_lists.c */
-    DGXT_CORE_LRANGE,
-    DGXT_CORE_LINSERT,
-    DGXT_CORE_LREPLACE,
-    DGXT_CORE_LSET,
-    DGXT_CORE_LSEARCH,
-    DGXT_CORE_LSORT,
-    DGXT_CORE_LREVERSE,
-    DGXT_CORE_LREPEAT,
-    DGXT_CORE_LASSIGN,
-    DGXT_CORE_JOIN,
-    DGXT_CORE_SPLIT,
-    DGXT_CORE_CONCAT,
-    DGXT_CORE_LMAP,
-    /* strings: cmd_strings.c, cmd_format.c */
-    DGXT_CORE_STRING,
-    DGXT_CORE_FORMAT,
-    DGXT_CORE_SCAN,
-    /* dictionaries: cmd_dict.c, compile_dict.c; DICT_PAIRS is not a command a script names: dict for compiles to it */
-    DGXT_CORE_DICT,
-    DGXT_CORE_DICT_PAIRS,
-    /* structures: compile_struct.c, cmd_struct.c */
-    DGXT_CORE_STRUCT,
-    /* errors: compile_errors.c, cmd_core.c */
-    DGXT_CORE_TRY,
-    DGXT_CORE_THROW,
-    /* procedures and names: cmd_info.c, compile_switch.c; SWITCH_OPTION is not a command a script names: switch compiles to it */
-    DGXT_CORE_UPVAR,
-    DGXT_CORE_SWITCH,
-    DGXT_CORE_SWITCH_OPTION,
-    /* time: context.c, compile_after.c */
-    DGXT_CORE_AFTER,
-    DGXT_CORE_UPTIME,
-    /* text run as a script: compile_flow.c, and eval.c when the compiler runs on the chip */
-    DGXT_CORE_EVAL,
-    /* a command called in place of the procedure: compile.c, vm.c */
-    DGXT_CORE_TAILCALL,
-    /* constants, and the members of an enum a file gives: compile.c */
-    DGXT_CORE_CONST,
-    DGXT_CORE_ENUM,
-    /* a script run in the variables of a frame below: compile.c, vm.c */
-    DGXT_CORE_UPLEVEL,
-    /* a procedure under another name: compile.c, vm.c */
-    DGXT_CORE_RENAME,
-    /* traces of variables: vm.c */
-    DGXT_CORE_TRACE,
-    /* bytes: cmd_binary.c */
-    DGXT_CORE_BINARY,
+    DGXT_CORES(DGXT_CORE_NUMBER, DGXT_CORE_NUMBER)
     DGXT_CORE_COUNT
 } dgxt_core_t;
+#undef DGXT_CORE_NUMBER
+_Static_assert(DGXT_CORE_SET == 0 && DGXT_CORE_PUTS == 21 && DGXT_CORE_BINARY == 55 && DGXT_CORE_STRING_RANGE == 62,
+               "modules hold the numbers of the core commands: a change of them raises DGXT_VERSION");
 
 /*
  * ---- Instructions --------------------------------------------------------
@@ -964,6 +986,46 @@ typedef enum
     DGXT_I_OBJ_NEW,    /* class, n: pops n words, makes an object of the class named by its number and runs its constructor, pushes it */
     DGXT_I_OBJ_CREATE, /* class, n: as OBJ_NEW, the first of the n words its name */
 
+    /* MUL, DIV, ADD, SUB with the local slot for b: pop a, push the result */
+    DGXT_I_MUL_L,
+    DGXT_I_DIV_L,
+    DGXT_I_ADD_L,
+    DGXT_I_SUB_L,
+
+    /* lset of a variable at one index, below */
+    DGXT_I_LSET_L, /* slot: pops an index and a value, sets the element of the list in the local, pushes the list */
+    DGXT_I_LSET_G, /* name: the same of the list in the global variable */
+
+    /* upvar of one variable of the caller, below */
+    DGXT_I_UPVAR_L, /* slot: pops the name of a variable of the caller, makes the local stand for it */
+
+    /*
+     * The first of several instructions run as one, below: named by the operation, by where its operands come from and by
+     * where its result goes: L a local, S the stack, K an integer of 8 bits, F a float
+     */
+    DGXT_I_JOINED,
+    DGXT_I_ADD_LLS = DGXT_I_JOINED, /* load.l a, add.l b */
+    DGXT_I_SUB_LLS,
+    DGXT_I_MUL_LLS,
+    DGXT_I_ADD_LLL,                 /* load.l a, add.l b, store.l.void d */
+    DGXT_I_MUL_LLL,
+    DGXT_I_ADD_SLL,                 /* add.l b, store.l.void d */
+    DGXT_I_ADD_LKS,                 /* load.l a, add.k k */
+    DGXT_I_SUB_LKS,
+    DGXT_I_MUL_LKS,
+    DGXT_I_ADD_LFS,                 /* load.l a, add.kf f */
+    DGXT_I_MUL_LFS,
+    DGXT_I_MOD_SLS,                 /* load.l b, mod */
+    DGXT_I_MOVE_LL,                 /* load.l a, store.l.void d */
+    DGXT_I_LOAD_LL,                 /* load.l a, load.l b */
+    DGXT_I_INCR_LL,                 /* load.l a, incr.l.void d */
+    DGXT_I_LINDEX_LLS,              /* load.list.l a, load.l i, invoke.core lindex 2 */
+    DGXT_I_LINDEX_LLA,              /* load.list.l a, load.l i, invoke.core lindex 2, add */
+    DGXT_I_LSET_LKL,                /* load.l i, push.int k, lset.l a, pop */
+    DGXT_I_JUMP_CMP_SF,             /* push.float f, jump.cmp */
+    DGXT_I_JUMP_CMP_SL,             /* load.l b, jump.cmp */
+    DGXT_I_FOREACH_NEXT_LL,         /* foreach.next.l of one list and one variable, store.l.void d */
+
     DGXT_I_COUNT
 } dgxt_insn_op_t;
 
@@ -984,6 +1046,18 @@ typedef enum
  * CONCAT, LIST, LIST_CONCAT build words. LIST is also the whole list
  * command. A value LIST_CONCAT or an _X form cannot read as a list is an
  * error with the message of the list ("unmatched open brace in list").
+ *
+ * LSET_L, LSET_G are lset varName index value, the variable named in the
+ * code and the index one word, which may be a list of indices: a call of
+ * the core command lset, but that the name is not among its words. An
+ * integer index in a list only the variable holds changes the element
+ * where it lies; everything else, errors too, is left to the command,
+ * which the build must keep as for INVOKE_CORE. lset of more words, or of
+ * a variable known only when it runs, is INVOKE_CORE.
+ *
+ * UPVAR_L is upvar ?1? otherVar myVar in a procedure, myVar a local named
+ * in the code: a call of the core command upvar with both names, which
+ * leaves its empty result to PUSH_EMPTY. Any other upvar is INVOKE_CORE.
  *
  * JUMP_TRUE, JUMP_FALSE take the truth of a value as an expression does:
  * true, false, yes, no, on, off or a number; anything else is the error
@@ -1325,6 +1399,8 @@ typedef enum
  *   the operators .KF     the operator with the float f32 for b, which the
  *                         compiler writes for a literal it would push by
  *                         PUSH_FLOAT, or the negation of one
+ *   the operators .L      the operator with a local for b, read as LOAD_L
+ *                         reads it, after a
  *   PAUSE flags ms        after ms, or after next ms with DGXT_PAUSE_NEXT,
  *                         ms an integer the call wrote: the context pauses,
  *                         the empty result pushed unless DGXT_PAUSE_VOID
@@ -1396,6 +1472,19 @@ typedef enum
  *                         and no object; else can't create object "x":
  *                         command already exists with that name, or the
  *                         error that tells what a name is
+ *
+ * Joined instructions: from DGXT_I_JOINED on, an opcode stands for that of
+ * the first of two to four instructions which are run as one, as a machine
+ * with registers would run them. The bytes after it are those of the
+ * instructions as they are without it: their operands lie where they lie
+ * in those, the opcodes of the others too, and a jump may lead to any of
+ * them. The one way of a joined instruction is short: numbers, lists with
+ * an integer index, locals that hold a value. For anything else, an error
+ * too, the executor runs the first instruction alone and goes on to the
+ * next, so what is written to variables, the places of errors, traces and
+ * pauses are those of the instructions one by one. The compiler joins them
+ * when the block is complete (dgxt_join()); the check of a module sees that
+ * the instructions a joined one stands for follow it.
  *
  * destroy, a method every object has, which a call by the name of the
  * object reaches when it runs, calls the destructor of the class with the
@@ -1475,6 +1564,14 @@ _Static_assert(sizeof(dgxt_header_t) == 68 && sizeof(dgxt_class_t) == 24 && size
 _Static_assert(DGXT_I_INVOKE_C8_V == DGXT_I_INVOKE_C_V + 1 && DGXT_I_INVOKE_C_K_V == DGXT_I_INVOKE_C_V + 2 &&
                    DGXT_I_INVOKE_C_K8_V == DGXT_I_INVOKE_C_V + 3,
                "the calls of a command in C whose result is not used follow one another");
+
+/* the core command an instruction calls, its operand a of INVOKE_CORE and INVOKE_CORE_X; DGXT_CORE_COUNT when it calls none */
+static inline uint32_t dgxt_op_core(uint32_t op, uint32_t a)
+{
+    if (op == DGXT_I_INVOKE_CORE || op == DGXT_I_INVOKE_CORE_X) return a;
+    if (op == DGXT_I_LSET_L || op == DGXT_I_LSET_G) return DGXT_CORE_LSET;
+    return op == DGXT_I_UPVAR_L ? (uint32_t)DGXT_CORE_UPVAR : (uint32_t)DGXT_CORE_COUNT;
+}
 
 /* a call of a command in C whose result is not used: INVOKE_C_V, INVOKE_C8_V, INVOKE_C_K_V or INVOKE_C_K8_V */
 static inline bool dgxt_op_void_call(uint32_t op)

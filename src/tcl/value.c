@@ -49,8 +49,19 @@ DGXT_HOT dgxt_str_t *dgxt_str_alloc(dgxt_mem_t *m, size_t len)
     return s;
 }
 
+/* the characters of ASCII, each a constant text with a NUL after it */
+#define C1(c)  {(char)(c), 0}
+#define C8(c)  C1(c), C1((c) + 1), C1((c) + 2), C1((c) + 3), C1((c) + 4), C1((c) + 5), C1((c) + 6), C1((c) + 7)
+#define C32(c) C8(c), C8((c) + 8), C8((c) + 16), C8((c) + 24)
+static const char ascii[0x80][2] = {C32(0), C32(0x20), C32(0x40), C32(0x60)};
+
 DGXT_STEP dgxt_status_t dgxt_str_new(dgxt_mem_t *m, const char *text, size_t len, dgxt_value_t *out)
 {
+    /* one character of ASCII takes no memory; a digit is no integer here, as callers want a text that has a place of its own */
+    if (len == 1 && (unsigned char)text[0] < 0x80) {
+        *out = dgxt_value_ctext(ascii[(unsigned char)text[0]], 1);
+        return DGXT_OK;
+    }
     if (!len) {
         *out = dgxt_value_empty();
         return DGXT_OK;
@@ -365,7 +376,7 @@ dgxt_status_t dgxt_object_text(dgxt_mem_t *m, dgxt_value_t v)
 
 /* ---- References --------------------------------------------------------- */
 
-DGXT_HOT void dgxt_drop(dgxt_mem_t *m, dgxt_value_t v)
+DGXT_HOT DGXT_NEAR void dgxt_drop(dgxt_mem_t *m, dgxt_value_t v)
 {
     if (!DGXT_COUNTED(v.kind) || --*(uint32_t *)v.obj) return;
     switch (v.kind) {
@@ -389,8 +400,19 @@ DGXT_HOT void dgxt_drop(dgxt_mem_t *m, dgxt_value_t v)
 
 /* ---- Text --------------------------------------------------------------- */
 
-DGXT_HOT bool dgxt_text_peek(dgxt_value_t v, dgxt_text_t *t)
+DGXT_HOT DGXT_NEAR bool dgxt_text_peek(dgxt_value_t v, dgxt_text_t *t)
 {
+    /* most texts asked for are strings, made or of a module: told before the table of the switch is read */
+    if (v.kind == DGXT_STR) {
+        t->bytes = v.str->bytes;
+        t->len   = v.str->len;
+        return true;
+    }
+    if (v.kind == DGXT_USTR) {
+        t->bytes = dgxt_ustr_bytes(v.ustr);
+        t->len   = v.ustr->len;
+        return true;
+    }
     switch (v.kind) {
     case DGXT_INT:
         t->len   = dgxt_num_int_text(v.i, t->buf);
@@ -399,14 +421,6 @@ DGXT_HOT bool dgxt_text_peek(dgxt_value_t v, dgxt_text_t *t)
     case DGXT_FLOAT:
         t->len   = dgxt_num_float_text(v.f, t->buf);
         t->bytes = t->buf;
-        return true;
-    case DGXT_STR:
-        t->bytes = v.str->bytes;
-        t->len   = v.str->len;
-        return true;
-    case DGXT_USTR:
-        t->bytes = dgxt_ustr_bytes(v.ustr);
-        t->len   = v.ustr->len;
         return true;
     case DGXT_CTEXT:
         t->bytes = v.ctext;
@@ -436,7 +450,7 @@ DGXT_HOT bool dgxt_text_peek(dgxt_value_t v, dgxt_text_t *t)
     }
 }
 
-DGXT_HOT dgxt_status_t dgxt_text_of(dgxt_mem_t *m, dgxt_value_t v, dgxt_text_t *t)
+DGXT_HOT DGXT_NEAR dgxt_status_t dgxt_text_of(dgxt_mem_t *m, dgxt_value_t v, dgxt_text_t *t)
 {
     if (dgxt_text_peek(v, t)) return DGXT_OK;
     dgxt_status_t st = dgxt_container_text(m, v);
@@ -548,8 +562,12 @@ static bool spaced(dgxt_value_t v)
     return t.len && (is_space((unsigned char)t.bytes[0]) || is_space((unsigned char)t.bytes[t.len - 1]));
 }
 
-DGXT_STEP dgxt_num_kind_t dgxt_num_of(dgxt_value_t v, dgxt_num_t *num)
+DGXT_STEP DGXT_NEAR_STEP dgxt_num_kind_t dgxt_num_of(dgxt_value_t v, dgxt_num_t *num)
 {
+    if (v.kind == DGXT_INT) {
+        num->i = v.i;
+        return num->kind = DGXT_NUM_INT;
+    }
     bool in_list;
     num->kind = DGXT_NUM_NONE;
     if (!scalar_of(&v, &in_list)) return DGXT_NUM_NONE;

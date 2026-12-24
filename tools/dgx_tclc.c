@@ -353,11 +353,30 @@ static bool read_used(const char *name)
     return true;
 }
 
+/* the length of the command in the name of a command of the core, "dict" of "dict get" */
+static size_t core_command(int core)
+{
+    return strcspn(dgxt_core[core].name, " ");
+}
+
+/*
+ * What a command the compiler writes runs, "dict get", is kept with the
+ * command -k names. A command and those the compiler writes for its
+ * subcommands are kept together: a text compiled when the script runs may
+ * say "dict size" where the scripts of the build say "dict get", or the
+ * other way round.
+ */
 static bool core_kept(int core)
 {
-    char line[64];
-    snprintf(line, sizeof line, "core %s", dgxt_core[core].name);
-    return !reduced || texts_has(&kept, "ALL") || texts_has(&kept, "CORE") || texts_has(&used, line) || texts_has(&kept, dgxt_core[core].name);
+    char   line[64], name[32];
+    size_t n = core_command(core);
+    snprintf(name, sizeof name, "%.*s", (int)n, dgxt_core[core].name);
+    if (!reduced || texts_has(&kept, "ALL") || texts_has(&kept, "CORE") || texts_has(&kept, name)) return true;
+    for (int k = 0; k < DGXT_CORE_COUNT; k++) {
+        snprintf(line, sizeof line, "core %s", dgxt_core[k].name);
+        if (core_command(k) == n && !memcmp(dgxt_core[k].name, name, n) && texts_has(&used, line)) return true;
+    }
+    return false;
 }
 
 static bool command_kept(const dgx_tcl_command_t *d)
@@ -1764,8 +1783,8 @@ static void module_calls(const dgxt_unit_t *u, calls_t *k)
         const uint8_t *code = dgxt_unit_code(u, bi);
         uint32_t       size = u->blocks[bi].size;
         for (uint32_t pc = 0; pc < size && dgxt_insn_decode(code, size, pc, &in); pc += in.len)
-            if (in.op == DGXT_I_INVOKE_CORE || in.op == DGXT_I_INVOKE_CORE_X) {
-                snprintf(text, sizeof text, "core %s", dgxt_core[in.a].name);
+            if (dgxt_op_core(in.op, in.a) != DGXT_CORE_COUNT) {
+                snprintf(text, sizeof text, "core %s", dgxt_core[dgxt_op_core(in.op, in.a)].name);
                 texts_add(&k->calls, text);
             }
     }
@@ -1851,11 +1870,11 @@ typedef struct
     bool        manual;
 } described_t;
 
-#define CORE_FUNCTION(core, function) [DGXT_CORE_##core] = {"DGXT_CORE_" #core, #function},
+#define CORE_FUNCTION(core, name, usage, min, max, flags, function) [DGXT_CORE_##core] = {"DGXT_CORE_" #core, #function},
 static const struct
 {
     const char *index, *function;
-} core_functions[DGXT_CORE_COUNT] = {DGXT_CORE_FUNCTIONS(CORE_FUNCTION)};
+} core_functions[DGXT_CORE_COUNT] = {DGXT_CORES(CORE_FUNCTION, DGXT_CORE_NONE)};
 
 /* the C file of -T: the functions of the core commands kept, and the sets dgx_tcl_init() adds */
 static int make_table(const char *path, const described_t *files, uint32_t nfiles)

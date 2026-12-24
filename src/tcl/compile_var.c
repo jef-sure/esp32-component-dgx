@@ -189,6 +189,7 @@ bool dgxt_compile_info(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
  * finds the variables by their names. In a procedure each myVar written as
  * it is gets its local now, in the order of the words, as Tcl's compiler
  * gives it one, so that the code that uses it reads the local by its slot.
+ * One pair of the level above, its myVar such a local, is an instruction.
  */
 bool dgxt_compile_upvar(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
 {
@@ -223,6 +224,8 @@ bool dgxt_compile_upvar(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
         }
         if (!dgxt_comp_check_var(c, name, len, global, dgxt_comp_pos(c, cmd, i))) return false;
     }
+    /* the level above, not given or written as 1, and one pair */
+    bool one = !expanded && n == (given ? 4u : 3u) && known && (!given || (llen == 1 && level[0] == '1'));
     if (!dgxt_comp_global_level(c) && !dgxt_comp_named_frame(c))
         for (uint32_t i = (n - 1) % 2 ? 3 : 2; i < n; i += 2) {
             const char *name;
@@ -236,6 +239,8 @@ bool dgxt_compile_upvar(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
             for (size_t k = 0; plain && k + 1 < len; k++)
                 plain = !(name[k] == ':' && name[k + 1] == ':');
             if (plain && !dgxt_comp_local(c, name, len, dgxt_comp_pos(c, cmd, i), &slot)) return false;
+            if (plain && one)
+                return dgxt_comp_push(c, cmd, i - 1, false) && dgxt_comp_emit8(c, DGXT_I_UPVAR_L, slot) && dgxt_comp_emit(c, DGXT_I_PUSH_EMPTY);
         }
     return dgxt_comp_invoke_core(c, cmd);
 }

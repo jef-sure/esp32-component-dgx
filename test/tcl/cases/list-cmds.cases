@@ -565,3 +565,35 @@ set l {x y}
 p
 list $g $l
 >>> {a 2 3} {x b}
+### split-utf8-sets: sets of characters of ASCII and others
+list [split "я,ю;ж" {,;}] [split "aяbюc,d" "ю,"] [split "яюя" я] [split "éèé" è] [split яa,ю {}]
+>>> {я ю ж} {aяb c d} {{} ю {}} {é é} {я a , ю}
+### split-ends: separators at both ends and side by side
+list [split "  a  b " { }] [split , ,] [split ,, ,] [split "\x01a\x7fb" "\x01\x7f"]
+>>> {{} {} a {} b {}} {{} {}} {{} {} {}} {{} a b}
+### lassign-locals: to locals of a procedure: a list longer, shorter, empty and a string, a name twice, and the list its own variable
+proc f {l} {
+    set a old; set b old
+    lassign $l a b
+    list $a $b
+}
+proc g {x} { lassign $x x y; list $x $y }
+proc h {l} { lassign $l a a; set a }
+list [f {1 2 3}] [f {1}] [f {}] [f " 7  {8 9} "] [f [list x [list y z]]] [g {5 6}] [h {1 2}] [h {1}]
+>>> {1 2} {1 {}} {{} {}} {7 {8 9}} {x {y z}} {5 6} 2 {}
+### lassign-locals-errors: a value that is no list leaves the variables as they were, and a loop around goes on
+proc f {l} {
+    set a old
+    set r {}
+    foreach e $l { lappend r [catch {lassign $e a b; set a} m] $m $a }
+    return $r
+}
+f [list "\{x" {1 2} "a {b}c" {}]
+>>> 1 {unmatched open brace in list} old 0 1 1 1 {list element in braces followed by "c" instead of space} 1 0 {} {}
+### lassign-locals-links: locals that stand for variables elsewhere
+set v 1
+proc f {name l} { upvar 1 $name u; global v; lassign $l u v; return }
+set w 2
+f w {8 9}
+list $w $v
+>>> 8 9

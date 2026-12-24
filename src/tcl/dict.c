@@ -190,27 +190,32 @@ dgxt_value_t dgxt_dict_value(dgxt_value_t v, size_t i)
 }
 
 /*
- * Sets key to val in a dictionary with a single reference and room for one
- * pair more: the value of a key it holds is replaced, a new key goes last.
- * Only memory for the text of a key that has none yet can fail.
+ * Sets key, whose text is t, to val in a dictionary with a single reference
+ * and room for one pair more: the value of a key it holds is replaced, a
+ * new key goes last.
  */
-DGXT_STEP static dgxt_status_t set_pair(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, dgxt_value_t val)
+DGXT_STEP static void set_text(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, const dgxt_text_t *t, dgxt_value_t val)
 {
-    dgxt_text_t   t;
-    dgxt_status_t st = dgxt_text_of(m, key, &t);
-    if (st != DGXT_OK) return st;
-    size_t pos = lookup(m, d, t.bytes, t.len);
+    size_t pos = lookup(m, d, t->bytes, t->len);
     if (pos != NOT_FOUND) {
         dgxt_value_t old   = d->kv[2 * pos + 1];
         d->kv[2 * pos + 1] = dgxt_ref(val);
         dgxt_drop(m, old);
-        return DGXT_OK;
+        return;
     }
     pos                = d->count++;
     d->kv[2 * pos]     = dgxt_ref(key);
     d->kv[2 * pos + 1] = dgxt_ref(val);
     if (d->index) index_add(d, pos);
-    return DGXT_OK;
+}
+
+/* the same with a key whose text is made here when it has none yet: only the memory for it can fail */
+static dgxt_status_t set_pair(dgxt_mem_t *m, dgxt_dict_t *d, dgxt_value_t key, dgxt_value_t val)
+{
+    dgxt_text_t   t;
+    dgxt_status_t st = dgxt_text_of(m, key, &t);
+    if (st == DGXT_OK) set_text(m, d, key, &t, val);
+    return st;
 }
 
 DGXT_STEP dgxt_status_t dgxt_dict_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error_t *err)
@@ -296,9 +301,8 @@ DGXT_STEP dgxt_status_t dgxt_dict_put(dgxt_mem_t *m, dgxt_value_t *v, dgxt_value
     dgxt_status_t st = dgxt_text_of(m, key, &t);
     if (st != DGXT_OK) return fail_with(err, st);
     st = dgxt_dict_unique(m, v, 1, err);
-    if (st != DGXT_OK) return st;
-    st = set_pair(m, v->dict, key, val);
-    return st == DGXT_OK ? st : fail_with(err, st);
+    if (st == DGXT_OK) set_text(m, v->dict, key, &t, val);
+    return st;
 }
 
 dgxt_status_t dgxt_dict_remove(dgxt_mem_t *m, dgxt_value_t *v, dgxt_value_t key, dgxt_error_t *err)
@@ -456,7 +460,8 @@ done:
 
 dgxt_status_t dgxt_dict_set_path(dgxt_mem_t *m, dgxt_value_t *v, const dgxt_value_t *keys, size_t nkeys, dgxt_value_t val, dgxt_error_t *err)
 {
-    return path_modify(m, v, keys, nkeys, &val, err, NULL);
+    /* one key leads to no other dictionary */
+    return nkeys == 1 ? dgxt_dict_put(m, v, keys[0], val, err) : path_modify(m, v, keys, nkeys, &val, err, NULL);
 }
 
 dgxt_status_t dgxt_dict_unset_path(dgxt_mem_t *m, dgxt_value_t *v, const dgxt_value_t *keys, size_t nkeys, dgxt_error_t *err, size_t *missing)

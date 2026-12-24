@@ -543,6 +543,62 @@ static void test_release_last(void)
     modules_free();
 }
 
+/*
+ * A function of a type that reads and writes the variable that held the last
+ * value of its object, itself or in a list or a dictionary. The commands that
+ * change a dictionary in a variable leave the variable without a value while
+ * they change it.
+ */
+static void release_writing(void *object)
+{
+    (void)object;
+    static const char text[] = "written by the release function";
+    dgx_tcl_value_t   now;
+    if (state.watching)
+        CHECK((dgx_tcl_var_get(inside, state.watched, &now) != DGX_TCL_OK || now.kind != DGXT_REF) &&
+              dgx_tcl_var_set_str(inside, state.watched, text, strlen(text)) == DGX_TCL_OK);
+    cmds_things_freed++;
+}
+
+static const dgx_tcl_type_t writing = {"writing", release_writing};
+
+static void test_release_writing(void)
+{
+#define WRITTEN "written by the release function"
+    static const struct
+    {
+        const char *script, *said;
+    } scripts[] = {
+        {"set g [list [unstash] 2]; watch g; stash 0; set r [lset g 0 5]; puts <$r><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"proc p {} { global g; set r [lset g 0 5]; puts <$r><$g> }\nset g [list [unstash] 2]; watch g; stash 0; p\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"proc p {n} { upvar 1 $n v; set r [lset v 0 5]; puts <$r><$v> }\nset g [list [unstash] 2]; watch g; stash 0; p g\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"set g [list [unstash] 2]; watch g; stash 0; lset g 0 5; puts <$g><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"proc w {} { global g; set g 5; return }\nset g 1; w; set g [unstash]; watch g; stash 0; w; puts <$g><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"proc p {} { global g; set g 5; puts <$g><$g> }\nset g [unstash]; watch g; stash 0; p\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"proc w {} { global g; set r [set g 5] }\nset g 1; w; set g [unstash]; watch g; stash 0; w; puts <$g><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"set g [unstash]; watch g; stash 0; append g x; puts <$g><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"set g [unstash]; watch g; stash 0; append g x y; puts <$g><$g>\n", "<" WRITTEN "><" WRITTEN ">\n"},
+        {"set g [dict create k [unstash]]; watch g; stash 0; dict set g k 5; puts <$g><$g>\n", "<k 5><k 5>\n"},
+        {"proc p {} { global g; set r [dict set g k 5]; puts <$g><$r> }\nset g [dict create k [unstash]]; watch g; stash 0; p\n", "<k 5><k 5>\n"},
+        {"set g [dict create k [unstash] j 1]; watch g; stash 0; dict unset g k; puts <$g><$g>\n", "<j 1><j 1>\n"},
+        {"set g [dict create a [dict create b [unstash]]]; watch g; stash 0; dict set g a b 5; puts <$g><$g>\n", "<a {b 5}><a {b 5}>\n"},
+    };
+    static int object;
+    for (size_t i = 0; i < sizeof scripts / sizeof *scripts; i++) {
+        dgx_tcl_t tcl;
+        CHECK(setup(&tcl, &memory));
+        inside = &tcl;
+        stash_object(&tcl, &writing, &object);
+        CHECK(run(&tcl, scripts[i].script));
+        CHECK(said(scripts[i].said) && cmds_things_freed == 1);
+        done(&tcl);
+        CHECK(memory.used == 0 && !errors.n);
+        reset();
+        modules_free();
+    }
+}
+#undef WRITTEN
+
 /* a reference of one interpreter given to another is read there as its text, which leads to no object of the other */
 static void test_two_interpreters(void)
 {
@@ -826,6 +882,7 @@ int main(void)
     test_stale();
     test_release_inside();
     test_release_last();
+    test_release_writing();
     test_two_interpreters();
     test_end_order();
     test_end_order_scripts();

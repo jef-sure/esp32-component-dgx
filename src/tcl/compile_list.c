@@ -1,9 +1,9 @@
 /*
  * compile_list.c
  *
- *  Compiling the core commands on lists: list, lappend, llength, and
- *  lindex of one constant index. Any other lindex runs as a call, with a
- *  constant list parsed when compiling.
+ *  Compiling the core commands on lists: list, lappend, llength, lset
+ *  of one index, and lindex of one constant index. Any other lindex runs
+ *  as a call, with a constant list parsed when compiling.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
@@ -61,6 +61,21 @@ bool dgxt_compile_lindex(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     if (cmd->nwords == 3 && dgxt_comp_const(c, cmd, 2, &text, &len) && const_index(text, len, &at))
         return dgxt_comp_push(c, cmd, 1, true) && dgxt_comp_emit32(c, DGXT_I_LINDEX_K, at);
     return !dgxt_comp_failed(c) && dgxt_comp_invoke_core(c, cmd);
+}
+
+/* lset varName index value, the variable known here: an instruction; any other lset runs the command, as its long way does */
+bool dgxt_compile_lset(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
+{
+    const char *text;
+    size_t      len;
+    dgxt_cvar_t v;
+    if (cmd->nwords != 4 || !dgxt_comp_const(c, cmd, 1, &text, &len)) return !dgxt_comp_failed(c) && dgxt_comp_invoke_core(c, cmd);
+    if (!dgxt_comp_var_form(c, cmd, 1, &v)) return false;
+    if (v.form != DGXT_FORM_L && v.form != DGXT_FORM_G) return dgxt_comp_invoke_core(c, cmd);
+    /* the firmware keeps the command all the same: a text compiled when the script runs may call it with other words */
+    dgxt_comp_by_name(c, "lset", 4, NULL, 0, dgxt_comp_pos(c, cmd, 0));
+    if (!dgxt_comp_push(c, cmd, 2, false) || !dgxt_comp_push(c, cmd, 3, false)) return false;
+    return v.form == DGXT_FORM_L ? dgxt_comp_emit8(c, DGXT_I_LSET_L, (uint8_t)v.operand) : dgxt_comp_emit16(c, DGXT_I_LSET_G, v.operand);
 }
 
 /* llength list: an instruction, its word read as a list */

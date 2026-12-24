@@ -111,6 +111,29 @@ const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_JUMP_CMP_LL]  = "jump.cmp.ll",
     [DGXT_I_JUMP_CMP_LK]  = "jump.cmp.lk",
     [DGXT_I_LINDEX_K]     = "lindex.k",
+    [DGXT_I_LSET_L] = "lset.l", [DGXT_I_LSET_G] = "lset.g",
+    [DGXT_I_UPVAR_L]      = "upvar.l",
+    [DGXT_I_ADD_LLS] = "add.lls",
+    [DGXT_I_SUB_LLS] = "sub.lls",
+    [DGXT_I_MUL_LLS] = "mul.lls",
+    [DGXT_I_ADD_LLL] = "add.lll",
+    [DGXT_I_MUL_LLL] = "mul.lll",
+    [DGXT_I_ADD_SLL] = "add.sll",
+    [DGXT_I_ADD_LKS] = "add.lks",
+    [DGXT_I_SUB_LKS] = "sub.lks",
+    [DGXT_I_MUL_LKS] = "mul.lks",
+    [DGXT_I_ADD_LFS] = "add.lfs",
+    [DGXT_I_MUL_LFS] = "mul.lfs",
+    [DGXT_I_MOD_SLS] = "mod.sls",
+    [DGXT_I_MOVE_LL] = "move.ll",
+    [DGXT_I_LOAD_LL] = "load.ll",
+    [DGXT_I_INCR_LL] = "incr.ll",
+    [DGXT_I_LINDEX_LLS] = "lindex.lls",
+    [DGXT_I_LINDEX_LLA] = "lindex.lla",
+    [DGXT_I_LSET_LKL] = "lset.lkl",
+    [DGXT_I_JUMP_CMP_SF] = "jump.cmp.sf",
+    [DGXT_I_JUMP_CMP_SL] = "jump.cmp.sl",
+    [DGXT_I_FOREACH_NEXT_LL] = "foreach.next.ll",
     [DGXT_I_STORE_L_VOID] = "store.l.void",
     [DGXT_I_STORE_G_VOID] = "store.g.void",
     [DGXT_I_INCR_L_VOID]  = "incr.l.void",
@@ -151,6 +174,10 @@ const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_OBJVAR]         = "objvar",
     [DGXT_I_OBJ_NEW]        = "obj.new",
     [DGXT_I_OBJ_CREATE]     = "obj.create",
+    [DGXT_I_MUL_L]          = "mul.l",
+    [DGXT_I_DIV_L]          = "div.l",
+    [DGXT_I_ADD_L]          = "add.l",
+    [DGXT_I_SUB_L]          = "sub.l",
 };
 // clang-format on
 
@@ -495,10 +522,17 @@ static void out_operands(out_t *o, const dgxt_unit_t *u, uint32_t block, const d
     }
     case DGXT_I_STORE_L_VOID:
     case DGXT_I_INCR_L_VOID:
+    case DGXT_I_MUL_L:
+    case DGXT_I_DIV_L:
+    case DGXT_I_ADD_L:
+    case DGXT_I_SUB_L:
+    case DGXT_I_LSET_L:
+    case DGXT_I_UPVAR_L:
         out_local(o, u, block, in->a);
         break;
     case DGXT_I_STORE_G_VOID:
     case DGXT_I_INCR_G_VOID:
+    case DGXT_I_LSET_G:
         out_name(o, u, in->a);
         break;
     case DGXT_I_INCR_L_K:
@@ -639,6 +673,11 @@ static void list_block(out_t *o, const dgxt_unit_t *u, uint32_t bi)
             /* a long name keeps a space before its operands */
             out_to(o, o->column < 28 ? 28 : o->column + 1);
             out_operands(o, u, bi, &in);
+        }
+        /* the first of the instructions run as one: the name of the joined instruction after it */
+        if (in.joined) {
+            out_str(o, "  = ");
+            out_str(o, dgxt_insn_names[in.joined]);
         }
         out(o, "\n", 1);
     }

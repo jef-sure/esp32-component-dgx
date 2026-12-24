@@ -31,16 +31,12 @@ static int32_t text_of(dgxt_ctx_t *x, dgxt_value_t v, dgxt_text_t *t, dgxt_value
     return dgxt_text_of(MEM(x), v, t) == DGXT_OK ? DGX_TCL_OK : dgxt_fail_nomem(out);
 }
 
-/* the position of the name that text is exactly, or, with prefix, begins and no other name does; -1 for none */
-static int find_name(const char *const *names, size_t count, const char *text, size_t len, bool prefix)
+/* the position of the name that text is exactly; -1 for none */
+static int find_name(const char *const *names, size_t count, const char *text, size_t len)
 {
-    int found = -1;
-    for (size_t i = 0; i < count; i++) {
-        size_t n = strlen(names[i]);
-        if (n == len && !memcmp(names[i], text, len)) return (int)i;
-        if (prefix && len && n > len && !memcmp(names[i], text, len)) found = found == -1 ? (int)i : -2;
-    }
-    return found < 0 ? -1 : found;
+    for (size_t i = 0; i < count; i++)
+        if (strlen(names[i]) == len && !memcmp(names[i], text, len)) return (int)i;
+    return -1;
 }
 
 /* an error of a fixed message, with the -errorcode NONE, as most errors of binary have */
@@ -485,6 +481,11 @@ static uint64_t get_bits(const uint8_t *p, unsigned size, bool big)
 static int32_t scan_number(dgxt_ctx_t *x, const field_t *f, const uint8_t *p, dgxt_value_t *v, dgxt_value_t *out)
 {
     unsigned size = number_size(f->cmd);
+    if (size == 1) {
+        /* a byte, as most fields of many numbers have, without the shifts of 64 bits */
+        *v = dgxt_value_int(f->u ? p[0] : (int8_t)p[0]);
+        return DGX_TCL_OK;
+    }
     uint64_t bits = get_bits(p, size, big_endian(f->cmd));
     if (is_float(f->cmd)) {
         float fl;
@@ -989,7 +990,7 @@ static int32_t b_coding(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, bool decode,
     int32_t     c;
     if (n < 1) return dgxt_wrong_args(x, out, decode ? "binary decode subcommand ?arg ...?" : "binary encode subcommand ?arg ...?");
     if ((c = text_of(x, w[0], &t, out))) return c;
-    int which = find_name(codings, 3, t.bytes, t.len, false);
+    int which = find_name(codings, 3, t.bytes, t.len);
     if (which < 0) {
         c = dgxt_fail(x, out, "unknown subcommand \"", t.bytes, t.len, "\": must be base64, hex, or uuencode");
         dgxt_error_code(x, out, DGXT_EC_SUBCOMMAND, t.bytes, t.len, false);
@@ -1029,12 +1030,15 @@ static int32_t b_coding(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, bool decode,
 
 static const char *const subs[] = {"decode", "encode", "format", "scan"};
 
+/* their places by the first letter (dgxt_name_find()) */
+static const uint8_t place[27] = {0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4};
+
 int32_t dgxt_cmd_binary(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int32_t     c = text_of(x, w[0], &t, out);
     if (c) return c;
-    switch (find_name(subs, 4, t.bytes, t.len, true)) {
+    switch (dgxt_name_find(subs, place, t.bytes, t.len)) {
     case 0:
         return b_coding(x, w + 1, n - 1, true, out);
     case 1:

@@ -83,11 +83,23 @@ static int32_t sub_create(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value
 }
 
 /*
- * dict get dictionary ?key ...?: each key goes one dictionary deeper. The
- * value is read as a dictionary here, and what a structure is read as, in
- * dgxt_dict_get(), so this is where it learns structures.
+ * Whether w[0] is a dictionary already and its key w[1] was looked for:
+ * *pos is its place or DGXT_DICT_NONE. This is dict get and dict exists of
+ * one key as scripts mostly have them: nothing is counted or let go on the
+ * way. Everything else is left to the general functions, which are apart
+ * so that the short way lies in few lines of the flash cache.
  */
-static int32_t sub_get(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+static inline bool find_one(dgxt_ctx_t *x, const dgxt_value_t *w, size_t *pos)
+{
+    return dgxt_is_dict(w[0]) && dgxt_dict_find(mem_of(x), w[0], w[1], pos) == DGXT_OK;
+}
+
+/*
+ * dict get of any number of keys, and its errors. The value is read as a
+ * dictionary here, and what a structure is read as, in dgxt_dict_get(), so
+ * this is where it learns structures.
+ */
+static __attribute__((noinline)) int32_t get_path(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_mem_t *m = mem_of(x);
     int32_t     c = dict_of(x, &w[0], out);
@@ -121,8 +133,19 @@ static int32_t sub_get(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
     return DGX_TCL_OK;
 }
 
-/* dict exists dictionary key ?key ...?: a value that is no dictionary, anywhere on the way, is not an error but 0 */
-static int32_t sub_exists(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+/* dict get dictionary ?key ...?: each key goes one dictionary deeper */
+int32_t dgxt_cmd_dict_get(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+{
+    size_t pos;
+    if (n == 2 && find_one(x, w, &pos) && pos != DGXT_DICT_NONE) {
+        *out = dgxt_ref(dgxt_dict_value(w[0], pos));
+        return DGX_TCL_OK;
+    }
+    return get_path(x, w, n, out);
+}
+
+/* dict exists of any number of keys, in a value of any kind */
+static __attribute__((noinline)) int32_t exists_path(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_mem_t  *m   = mem_of(x);
     dgxt_value_t cur = dgxt_ref(w[0]);
@@ -150,6 +173,15 @@ static int32_t sub_exists(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value
     dgxt_drop(m, cur);
     if (c) return c;
     *out = dgxt_value_int(has);
+    return DGX_TCL_OK;
+}
+
+/* dict exists dictionary key ?key ...?: a value that is no dictionary, anywhere on the way, is not an error but 0 */
+int32_t dgxt_cmd_dict_exists(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+{
+    size_t pos;
+    if (n != 2 || !find_one(x, w, &pos)) return exists_path(x, w, n, out);
+    *out = dgxt_value_int(pos != DGXT_DICT_NONE);
     return DGX_TCL_OK;
 }
 
@@ -284,28 +316,37 @@ static int32_t sub_replace(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_valu
  * write. A value that is no dictionary yet, which reading it as one would
  * change, is given back as it was; a variable of the program keeps its
  * value all along. A variable with no value gives an empty dictionary.
+ * That of a plain variable (dgxt_var_cell()) is taken from its cell and
+ * put back there, so that the variable is looked for once.
  */
 typedef struct
 {
-    bool         back; /* the variable gives its value up while it is changed, and gets it back on an error */
-    dgxt_value_t was;  /* a value that is no dictionary yet, as the variable had it; none else */
+    bool          back; /* the variable gives its value up while it is changed, and gets it back on an error */
+    dgxt_value_t *cell; /* that of a plain variable; else NULL */
+    dgxt_value_t  was;  /* a value that is no dictionary yet, as the variable had it; none else */
 } taken_t;
 
 static int32_t var_take(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t *d, taken_t *t, dgxt_value_t *out)
 {
-    dgxt_value_t r;
-    int32_t      c = dgxt_var_named(x, DGXT_VAR_EXISTS, name, NULL, 0, 0, &r);
-    *t             = (taken_t){false, dgxt_value_none()};
-    *d             = dgxt_value_empty();
-    if (c) {
-        *out = r;
-        return c;
-    }
-    if (!r.i) return DGX_TCL_OK;
-    if ((c = dgxt_var_take(x, DGXT_VAR_LOAD, name, &t->back, d))) {
-        *out = *d;
-        *d   = dgxt_value_empty();
-        return c;
+    dgxt_value_t *cell = dgxt_var_cell(x, name);
+    *t                 = (taken_t){cell != NULL, cell, dgxt_value_none()};
+    if (cell) {
+        *d    = *cell;
+        *cell = dgxt_value_none();
+    } else {
+        dgxt_value_t r;
+        int32_t      c = dgxt_var_named(x, DGXT_VAR_EXISTS, name, NULL, 0, 0, &r);
+        *d             = dgxt_value_empty();
+        if (c) {
+            *out = r;
+            return c;
+        }
+        if (!r.i) return DGX_TCL_OK;
+        if ((c = dgxt_var_take(x, DGXT_VAR_LOAD, name, &t->back, d))) {
+            *out = *d;
+            *d   = dgxt_value_empty();
+            return c;
+        }
     }
     if (t->back && d->kind != DGXT_DICT && d->kind != DGXT_STRUCT && d->kind != DGXT_EMPTY) t->was = dgxt_ref(*d);
     return DGX_TCL_OK;
@@ -315,7 +356,12 @@ static int32_t var_take(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t *d, taken
 static void var_restore(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t d, taken_t t)
 {
     dgxt_value_t r, v = t.was.kind != DGXT_NONE ? t.was : d;
-    if (t.back) {
+    if (t.cell) {
+        /* what a release function wrote there meanwhile goes after the value is back */
+        dgxt_value_t now = *t.cell;
+        *t.cell          = dgxt_ref(v);
+        dgxt_drop(mem_of(x), now);
+    } else if (t.back) {
         dgxt_var_named(x, DGXT_VAR_STORE, name, &v, 1, DGXT_VAR_QUIET, &r);
         dgxt_drop(mem_of(x), r);
     }
@@ -326,8 +372,17 @@ static void var_restore(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t d, taken_
 /* the variable is given the new dictionary, which is the result; it takes the reference of d */
 static int32_t var_give(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t d, taken_t t, dgxt_value_t *out)
 {
-    int32_t c = dgxt_var_named(x, DGXT_VAR_STORE, name, &d, 1, 0, out);
-    dgxt_drop(mem_of(x), d);
+    int32_t c = DGX_TCL_OK;
+    if (t.cell) {
+        /* what a release function wrote there meanwhile goes after the dictionary is in its place */
+        dgxt_value_t now = *t.cell;
+        *out             = dgxt_ref(d);
+        *t.cell          = d;
+        dgxt_drop(mem_of(x), now);
+    } else {
+        c = dgxt_var_named(x, DGXT_VAR_STORE, name, &d, 1, 0, out);
+        dgxt_drop(mem_of(x), d);
+    }
     dgxt_drop(mem_of(x), t.was);
     return c;
 }
@@ -340,7 +395,7 @@ static int32_t restore_fail(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t d, ta
 }
 
 /* dict set dictVarName key ?key ...? value */
-static int32_t sub_set(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+int32_t dgxt_cmd_dict_set(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_error_t err = {0};
     dgxt_value_t d;
@@ -387,7 +442,7 @@ static int32_t int_word(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_ecode_t 
 }
 
 /* dict incr dictVarName key ?increment?: a key that is not there starts from 0 */
-static int32_t sub_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+int32_t dgxt_cmd_dict_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_mem_t  *m   = mem_of(x);
     dgxt_error_t err = {0};
@@ -405,7 +460,10 @@ static int32_t sub_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
         return restore_fail(x, w[0], d, had, c);
     dgxt_num_status_t st = dgxt_int_add(cur, add, &sum);
     if (st != DGXT_NUM_OK) return restore_fail(x, w[0], d, had, dgxt_fail_overflow(x, out));
-    if (dgxt_dict_put(m, &d, w[1], dgxt_value_int(sum), &err) != DGXT_OK) return restore_fail(x, w[0], d, had, fail_dict(x, out, &err));
+    /* the pair of a key found stays at its place in a dictionary made single */
+    if ((pos != DGXT_DICT_NONE ? dgxt_dict_unique(m, &d, 0, &err) : dgxt_dict_put(m, &d, w[1], dgxt_value_int(sum), &err)) != DGXT_OK)
+        return restore_fail(x, w[0], d, had, fail_dict(x, out, &err));
+    if (pos != DGXT_DICT_NONE) dgxt_set(m, &d.dict->kv[2 * pos + 1], dgxt_value_int(sum));
     return var_give(x, w[0], d, had, out);
 }
 
@@ -492,10 +550,9 @@ static int32_t sub_lappend(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_valu
 
 typedef int32_t (*sub_fn_t)(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 
-/* each subcommand of Tcl's dict, in the order Tcl lists them; fn is NULL where there is none here */
+/* a subcommand of Tcl's dict; fn is NULL where there is none here */
 typedef struct
 {
-    const char *name;
     sub_fn_t    fn;
     uint8_t     min, max; /* words after the name of the subcommand */
     uint8_t     parity;   /* 1: an even number of them, 2: an odd number */
@@ -505,54 +562,46 @@ typedef struct
 #define ANY DGXT_CORE_ANY
 #define WA  "wrong # args: should be \"dict "
 
+/* the subcommands of Tcl's dict in the order Tcl lists them, that of the alphabet, and their places by the first letter (dgxt_name_find()) */
+static const char *const names[]   = {"append", "create", "exists", "filter",  "for", "get",  "incr",  "info",   "keys",   "lappend",
+                                      "map",    "merge",  "remove", "replace", "set", "size", "unset", "update", "values", "with"};
+static const uint8_t     place[27] = {0, 1, 1, 2, 2, 3, 5, 6, 6, 8, 8, 9, 10, 12, 12, 12, 12, 12, 14, 16, 16, 18, 19, 20, 20, 20, 20};
+
 // clang-format off
 static const sub_t subs[] = {
-    {"append",  sub_append,  2, ANY, 0, WA "append dictVarName key ?value ...?\""},
-    {"create",  sub_create,  0, ANY, 1, WA "create ?key value ...?\""},
-    {"exists",  sub_exists,  2, ANY, 0, WA "exists dictionary key ?key ...?\""},
-    {"filter",  NULL,        0, 0,   0, NULL},
-    {"for",     NULL,        3, 3,   0, WA "for {keyVarName valueVarName} dictionary script\""},
-    {"get",     sub_get,     1, ANY, 0, WA "get dictionary ?key ...?\""},
-    {"incr",    sub_incr,    2, 3,   0, WA "incr dictVarName key ?increment?\""},
-    {"info",    NULL,        0, 0,   0, NULL},
-    {"keys",    sub_keys,    1, 2,   0, WA "keys dictionary ?pattern?\""},
-    {"lappend", sub_lappend, 2, ANY, 0, WA "lappend dictVarName key ?value ...?\""},
-    {"map",     NULL,        0, 0,   0, NULL},
-    {"merge",   sub_merge,   0, ANY, 0, WA "merge ?dictionary ...?\""},
-    {"remove",  sub_remove,  1, ANY, 0, WA "remove dictionary ?key ...?\""},
-    {"replace", sub_replace, 1, ANY, 2, WA "replace dictionary ?key value ...?\""},
-    {"set",     sub_set,     3, ANY, 0, WA "set dictVarName key ?key ...? value\""},
-    {"size",    sub_size,    1, 1,   0, WA "size dictionary\""},
-    {"unset",   sub_unset,   2, ANY, 0, WA "unset dictVarName key ?key ...?\""},
-    {"update",  NULL,        0, 0,   0, NULL},
-    {"values",  sub_values,  1, 2,   0, WA "values dictionary ?pattern?\""},
-    {"with",    NULL,        0, 0,   0, NULL},
+    {sub_append,  2, ANY, 0, WA "append dictVarName key ?value ...?\""},
+    {sub_create,  0, ANY, 1, WA "create ?key value ...?\""},
+    {dgxt_cmd_dict_exists,  2, ANY, 0, WA "exists dictionary key ?key ...?\""},
+    {NULL,        0, 0,   0, NULL},
+    {NULL,        3, 3,   0, WA "for {keyVarName valueVarName} dictionary script\""},
+    {dgxt_cmd_dict_get,     1, ANY, 0, WA "get dictionary ?key ...?\""},
+    {dgxt_cmd_dict_incr,    2, 3,   0, WA "incr dictVarName key ?increment?\""},
+    {NULL,        0, 0,   0, NULL},
+    {sub_keys,    1, 2,   0, WA "keys dictionary ?pattern?\""},
+    {sub_lappend, 2, ANY, 0, WA "lappend dictVarName key ?value ...?\""},
+    {NULL,        0, 0,   0, NULL},
+    {sub_merge,   0, ANY, 0, WA "merge ?dictionary ...?\""},
+    {sub_remove,  1, ANY, 0, WA "remove dictionary ?key ...?\""},
+    {sub_replace, 1, ANY, 2, WA "replace dictionary ?key value ...?\""},
+    {dgxt_cmd_dict_set,     3, ANY, 0, WA "set dictVarName key ?key ...? value\""},
+    {sub_size,    1, 1,   0, WA "size dictionary\""},
+    {sub_unset,   2, ANY, 0, WA "unset dictVarName key ?key ...?\""},
+    {NULL,        0, 0,   0, NULL},
+    {sub_values,  1, 2,   0, WA "values dictionary ?pattern?\""},
+    {NULL,        0, 0,   0, NULL},
 };
 // clang-format on
 
 #define NSUBS (sizeof subs / sizeof subs[0])
-
-/* the subcommand a word names, in full or by a beginning no other one has; -1 when it names none */
-static int find_sub(const dgxt_text_t *t)
-{
-    int found = -1;
-    if (!t->len) return -1;
-    for (size_t i = 0; i < NSUBS; i++) {
-        size_t len = strlen(subs[i].name);
-        if (t->len > len || memcmp(subs[i].name, t->bytes, t->len)) continue;
-        if (t->len == len) return (int)i;
-        found = found < 0 ? (int)i : -2;
-    }
-    return found;
-}
+_Static_assert(sizeof names / sizeof names[0] == NSUBS, "each subcommand has its name");
 
 int32_t dgxt_cmd_dict(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int32_t     c = text_of(x, w[0], &t, out);
     if (c) return c;
-    int sub = find_sub(&t);
-    if (sub >= 0 && !subs[sub].usage) return dgxt_fail(x, out, "dict ", subs[sub].name, strlen(subs[sub].name), " is not supported");
+    int sub = dgxt_name_find(names, place, t.bytes, t.len);
+    if (sub >= 0 && !subs[sub].usage) return dgxt_fail(x, out, "dict ", names[sub], strlen(names[sub]), " is not supported");
     if (sub < 0) {
         c = dgxt_fail(x, out, "unknown or ambiguous subcommand \"", t.bytes, t.len,
                       "\": must be append, create, exists, filter, for, get, incr, info, keys, lappend, map, merge, remove, replace, set, size, "

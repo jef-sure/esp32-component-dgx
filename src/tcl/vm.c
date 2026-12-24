@@ -805,12 +805,47 @@ static size_t field_at(const char *name, size_t len)
     return open ? (size_t)(open - name) + 1 : 0;
 }
 
+/* the slot of the local of block b of u whose name is the string at offset at of the module, no name being read; NO_SLOT when there is none */
+#define NO_SLOT UINT32_MAX
+static inline uint32_t slot_at(const dgxt_unit_t *u, const dgxt_block_t *b, uintptr_t at)
+{
+    const uint16_t *names  = dgxt_block_locals(u, b);
+    const uint32_t *consts = u->consts;
+    for (uint32_t slot = 0, nl = b->nlocals; slot < nl; slot++)
+        if (names[slot] != DGXT_NONE16 && DGXT_CONST_OFFSET(consts[names[slot]]) == at) return slot;
+    return NO_SLOT;
+}
+
+/*
+ * The local of the procedure of frame h whose name is the string at name
+ * itself, as a word written in the code of the procedure mostly is: a
+ * module holds each string once, so that its place is looked for. NULL
+ * when there is none.
+ */
+DGXT_STEP DGXT_NEAR_STEP static dgxt_value_t *local_of_word(dgxt_ctx_t *x, const dgxt_value_t *h, const char *name, size_t len)
+{
+    const dgxt_unit_t  *u    = &f_mod(h)->unit;
+    const dgxt_block_t *b    = &u->blocks[f_block(h)];
+    uint32_t            slot = slot_at(u, b, (uintptr_t)name - (uintptr_t)u->base - sizeof(dgxt_ustr_t));
+    /* the name before a field, as a of a(b), begins where the whole word does */
+    if (slot == NO_SLOT || dgxt_unit_str(u, dgxt_block_locals(u, b)[slot])->len != len) return NULL;
+    return &x->cells[f_locals(h) + slot];
+}
+
+/* the slot of the local a word names so; NO_SLOT for a word that is no string of the module */
+static inline uint32_t slot_of(const dgxt_unit_t *u, const dgxt_block_t *b, dgxt_value_t v)
+{
+    return v.kind == DGXT_USTR ? slot_at(u, b, (uintptr_t)v.ustr - (uintptr_t)u->base) : NO_SLOT;
+}
+
 /* a local of a procedure by its name: one of its block, or one made at run time, made now when create is set */
 DGXT_STEP static dgxt_value_t *local_by_name(dgxt_ctx_t *x, dgxt_value_t *h, const char *name, size_t len, bool create)
 {
     const dgxt_unit_t  *u     = &f_mod(h)->unit;
     const dgxt_block_t *b     = &u->blocks[f_block(h)];
     const uint16_t     *names = dgxt_block_locals(u, b);
+    dgxt_value_t       *own   = local_of_word(x, h, name, len);
+    if (own) return own;
     for (uint32_t slot = 0; slot < b->nlocals; slot++) {
         if (names[slot] == DGXT_NONE16) continue;
         const dgxt_ustr_t *s = dgxt_unit_str(u, names[slot]);
@@ -873,7 +908,7 @@ static dgxt_late_t *frame_words(dgxt_value_t *h)
  * first, as a list with the frame, for info level. A cell that is no
  * parameter needs nothing, and takes no more than two comparisons.
  */
-DGXT_STEP static int32_t keep_words(dgxt_ctx_t *x, dgxt_value_t *h, const dgxt_value_t *cell, dgxt_value_t *out)
+DGXT_STEP DGXT_NEAR_STEP static int32_t keep_words(dgxt_ctx_t *x, dgxt_value_t *h, const dgxt_value_t *cell, dgxt_value_t *out)
 {
     const dgxt_value_t *params = &x->cells[f_locals(h)];
     uint32_t            np     = f_nparams(h);
@@ -1012,7 +1047,8 @@ static int32_t append_texts(dgxt_ctx_t *x, dgxt_value_t *cell, const dgxt_value_
         if (cell->kind == DGXT_NONE) *cell = dgxt_value_empty();
         return DGX_TCL_OK;
     }
-    dgxt_str_t *s = cell->kind == DGXT_STR && cell->str->refs == 1 && cell->str->cap - cell->str->len >= add ? cell->str : NULL;
+    dgxt_str_t  *s   = cell->kind == DGXT_STR && cell->str->refs == 1 && cell->str->cap - cell->str->len >= add ? cell->str : NULL;
+    dgxt_value_t was = dgxt_value_none();
     if (!s) {
         size_t need = old + add;
         s           = dgxt_str_alloc(m, need * 2);
@@ -1023,7 +1059,8 @@ static int32_t append_texts(dgxt_ctx_t *x, dgxt_value_t *cell, const dgxt_value_
             memcpy(s->bytes, t.bytes, old);
         }
         s->len = (uint32_t)old;
-        dgxt_drop(m, *cell);
+        /* the old value goes last, when the new one is whole: the release function of an object may read and write the cell */
+        was   = *cell;
         *cell = (dgxt_value_t){.kind = DGXT_STR, .str = s};
     }
     /* a value may be the string itself, whose bytes before the end stay as they are */
@@ -1034,6 +1071,7 @@ static int32_t append_texts(dgxt_ctx_t *x, dgxt_value_t *cell, const dgxt_value_
     }
     s->bytes[s->len] = 0;
     s->num           = 0;
+    dgxt_drop(m, was);
     return DGX_TCL_OK;
 }
 
@@ -1074,6 +1112,7 @@ DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r,
     dgxt_mem_t   *m    = mem_of(x);
     dgxt_value_t *cell = r->cell;
     bool          has  = cell && cell->kind != DGXT_NONE;
+    dgxt_value_t  old;
     int32_t       c;
     if (has && cell->kind == DGXT_CVAR) return cvar_op(x, op, r->global, -1, nm, vals, n, flags, out);
     switch (op) {
@@ -1128,8 +1167,9 @@ DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r,
                 told(x, r->global, nm, NULL, 0, DGXT_TRACE_UNSET | TOLD_TRACES);
             return flags & DGXT_UNSET_NOCOMPLAIN ? DGX_TCL_OK : fail_missing(x, out, "can't unset \"", nm, r, true);
         }
-        dgxt_drop(m, *cell);
+        old   = *cell;
         *cell = dgxt_value_none();
+        dgxt_drop(m, old);
         written(x, r, nm, DGXT_TRACE_UNSET, flags);
         return DGX_TCL_OK;
     default:
@@ -1434,8 +1474,8 @@ static int32_t cvar_op(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t f
  * An operation on a variable found, which may stand for a field: then it
  * acts on that field, and messages name the variable as nm does.
  */
-DGXT_STEP static int32_t ref_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
-                      dgxt_value_t *out)
+DGXT_STEP DGXT_NEAR_STEP static int32_t ref_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n,
+                                               uint8_t flags, dgxt_value_t *out)
 {
     if (r->field) return field_op_at(x, op, r, nm, r->field->name, r->field->len, vals, n, flags, out);
     return var_op(x, op, r, nm, vals, n, flags, out);
@@ -1457,18 +1497,105 @@ DGXT_STEP int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t na
     return c;
 }
 
+/*
+ * Whether name is a word of the module that names a local of the procedure
+ * that runs (local_of_word()): then *r is the variable, found with no look
+ * at the text for :: or a field, which no name of a local has, and *c what
+ * keeping the words of the call for info level gave (resolve()).
+ */
+DGXT_STEP DGXT_NEAR_STEP static bool resolve_word(dgxt_ctx_t *x, dgxt_value_t name, bool write, ref_t *r, int32_t *c, dgxt_value_t *out)
+{
+    if (name.kind != DGXT_USTR) return false;
+    dgxt_value_t *h    = frame_at(x, var_frame(x, x->frame));
+    dgxt_value_t *cell = f_kind(h) == DGXT_FRAME_PROC ? local_of_word(x, h, dgxt_ustr_bytes(name.ustr), name.ustr->len) : NULL;
+    if (!cell) return false;
+    *c = write ? keep_words(x, h, cell, out) : DGX_TCL_OK;
+    ref_of_cell(cell, r);
+    r->slot = true;
+    return true;
+}
+
 DGXT_STEP int32_t dgxt_var_named(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, dgxt_value_t *vals, uint32_t n, uint8_t flags, dgxt_value_t *out)
 {
     dgxt_text_t t;
+    ref_t       r;
+    int32_t     c;
+    /* a value taken out is to be written back changed: a parameter keeps the words of its call before it is emptied */
+    if (resolve_word(x, name, writes(op) || (flags & VAR_TAKE), &r, &c, out)) {
+        vname_t own = {dgxt_ustr_bytes(name.ustr), name.ustr->len, dgxt_value_none()};
+        return c ? c : ref_op(x, op, &r, &own, vals, n, flags, out);
+    }
     if (dgxt_text_of(mem_of(x), name, &t) != DGXT_OK) return dgxt_fail_nomem(out);
     vname_t nm    = {t.bytes, t.len, dgxt_value_none()};
     size_t  field = field_at(t.bytes, t.len);
-    ref_t   r;
-    /* a value taken out is to be written back changed: a parameter keeps the words of its call before it is emptied */
-    int32_t c = resolve(x, t.bytes, field ? field - 1 : t.len, !field && creates(op), writes(op) || (flags & VAR_TAKE), &r, out);
+    c             = resolve(x, t.bytes, field ? field - 1 : t.len, !field && creates(op), writes(op) || (flags & VAR_TAKE), &r, out);
     if (c) return c;
     if (field) return r.field ? fail_nested(x, op, &nm, flags, out) : field_op(x, op, &r, &nm, vals, n, flags, out);
     return ref_op(x, op, &r, &nm, vals, n, flags, out);
+}
+
+DGXT_STEP dgxt_value_t *dgxt_var_cell(dgxt_ctx_t *x, dgxt_value_t name)
+{
+    dgxt_text_t  t;
+    dgxt_value_t e = dgxt_value_none();
+    ref_t        r;
+    int32_t      c;
+    if (!resolve_word(x, name, true, &r, &c, &e)) {
+        if (dgxt_text_of(mem_of(x), name, &t) != DGXT_OK || field_at(t.bytes, t.len)) return NULL;
+        c = resolve(x, t.bytes, t.len, false, true, &r, &e);
+    }
+    if (c) {
+        dgxt_drop(mem_of(x), e);
+        return NULL;
+    }
+    if (!r.cell || r.field || r.cell->kind == DGXT_NONE || r.cell->kind == DGXT_CVAR || (r.global && r.global->flags)) return NULL;
+    return r.cell;
+}
+
+/* the element the n integers at ix name, going down from the list in v through lists nothing else holds; NULL when they name none */
+static dgxt_value_t *own_item(dgxt_value_t *v, const dgxt_value_t *ix, uint32_t n)
+{
+    for (uint32_t k = 0; k < n; k++) {
+        if (ix[k].kind != DGXT_INT || v->kind != DGXT_LIST || v->list->refs != 1 || (uint32_t)ix[k].i >= v->list->count) return NULL;
+        v = &v->list->items[ix[k].i];
+    }
+    return v;
+}
+
+DGXT_STEP int32_t dgxt_var_set_item(dgxt_ctx_t *x, dgxt_value_t name, const dgxt_value_t *ix, uint32_t n, dgxt_value_t value, bool *set,
+                                    dgxt_value_t *out)
+{
+    dgxt_mem_t *m = mem_of(x);
+    dgxt_text_t t;
+    ref_t       r;
+    *set = false;
+    int32_t c;
+    if (resolve_word(x, name, true, &r, &c, out)) {
+        t.bytes = dgxt_ustr_bytes(name.ustr);
+        t.len   = name.ustr->len;
+    } else {
+        if (dgxt_text_of(m, name, &t) != DGXT_OK) return dgxt_fail_nomem(out);
+        if (field_at(t.bytes, t.len)) return DGX_TCL_OK;
+        c = resolve(x, t.bytes, t.len, false, true, &r, out);
+    }
+    if (c) return c;
+    dgxt_value_t *item = r.cell && !r.field ? own_item(r.cell, ix, n) : NULL;
+    if (!item) return DGX_TCL_OK;
+    /* the texts of the lists on the way are no longer theirs */
+    dgxt_value_t *v = r.cell;
+    for (uint32_t k = 0; k < n; k++) {
+        dgxt_drop(m, v->list->text);
+        v->list->text = dgxt_value_none();
+        v             = &v->list->items[ix[k].i];
+    }
+    dgxt_value_t old = *item;
+    *item            = dgxt_ref(value);
+    dgxt_drop(m, old);
+    *out       = dgxt_ref(*r.cell);
+    *set       = true;
+    vname_t nm = {t.bytes, t.len, dgxt_value_none()};
+    written(x, &r, &nm, DGXT_TRACE_WRITE, 0);
+    return DGX_TCL_OK;
 }
 
 /* ---- Links: global and upvar ---- */
@@ -1785,30 +1912,74 @@ static COLD int32_t upvar_pair(dgxt_ctx_t *x, uint32_t f, dgxt_value_t other, dg
     return c ? c : make_link(x, h, mcell, mv, &t, mt.bytes, mt.len, out);
 }
 
-COLD int32_t dgxt_upvar(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+/* the frame whose variables upvar links to: that of the level word gives, or of the caller for NULL */
+static COLD int32_t upvar_frame(dgxt_ctx_t *x, const dgxt_value_t *word, uint32_t *f, dgxt_value_t *out)
 {
-    /* with an odd number of words the first is the level */
-    bool         given = n & 1;
+    /* the caller of a procedure, which is what upvar mostly names, by 1 or by no level: found without counting the levels */
+    *f = var_frame(x, x->frame);
+    if (f_kind(frame_at(x, *f)) == DGXT_FRAME_PROC && (!word || (word->kind == DGXT_INT && word->i == 1))) {
+        *f = caller_frame(x, *f);
+        return DGX_TCL_OK;
+    }
     uint32_t     now   = level_of(x, x->frame);
     int64_t      level = (int64_t)now - 1;
     level_kind_t kind  = LEVEL_DEFAULT;
     dgxt_text_t  t     = {.bytes = "1", .len = 1};
     *out               = dgxt_value_empty();
-    if (given) {
-        if (dgxt_text_of(mem_of(x), w[0], &t) != DGXT_OK) return dgxt_fail_nomem(out);
+    if (word) {
+        if (dgxt_text_of(mem_of(x), *word, &t) != DGXT_OK) return dgxt_fail_nomem(out);
         kind = parse_level(&t, now, &level);
     }
     if (kind == LEVEL_BAD) return fail_level(x, out, t.bytes, t.len, DGXT_EC_LEVEL);
     if (level < 0 || level > now)
         return kind == LEVEL_GIVEN ? fail_level(x, out, t.bytes, t.len, DGXT_EC_LEVEL) : fail_level(x, out, "1", 1, DGXT_EC_LEVEL);
-    if (kind == LEVEL_DEFAULT && given) return fail_level(x, out, t.bytes, t.len, DGXT_EC_LEVEL);
-    uint32_t f = frame_of_level(x, (uint32_t)level, now);
-    for (uint32_t i = given; i + 1 < n; i += 2) {
-        int32_t c = upvar_pair(x, f, w[i], w[i + 1], out);
-        if (c) return c;
-    }
-    *out = dgxt_value_empty();
+    if (kind == LEVEL_DEFAULT && word) return fail_level(x, out, t.bytes, t.len, DGXT_EC_LEVEL);
+    *f = frame_of_level(x, (uint32_t)level, now);
     return DGX_TCL_OK;
+}
+
+/*
+ * The upvar most procedures begin with: other, a word of the module that names a local of the procedure that called this
+ * one, and the local mslot of this one, which has no value yet. false for anything else, with nothing done, or without
+ * memory: the general way tells.
+ */
+DGXT_STEP DGXT_NEAR_FEW static bool upvar_quick(dgxt_ctx_t *x, dgxt_value_t other, uint32_t mslot)
+{
+    dgxt_value_t      *h = frame_at(x, x->frame), *fh = frame_at(x, f_prev(h)), e;
+    const dgxt_unit_t *u = &f_mod(h)->unit;
+    /* a method may have been called by next, and then has another caller */
+    if (f_kind(h) != DGXT_FRAME_PROC || f_kind(fh) != DGXT_FRAME_PROC || u->blocks[f_block(h)].parent != DGXT_NONE16) return false;
+    dgxt_value_t *mcell = &x->cells[f_locals(h) + mslot], *ocell, *to;
+    u                   = &f_mod(fh)->unit;
+    uint32_t oslot      = slot_of(u, &u->blocks[f_block(fh)], other);
+    if (oslot == NO_SLOT || mcell->kind != DGXT_NONE) return false;
+    to = ocell = &x->cells[f_locals(fh) + oslot];
+    if (ocell->kind == DGXT_ALIAS) to = ocell->link;
+    if (dgxt_is_link(to->kind)) return false;
+    if (oslot < f_nparams(fh) && keep_words(x, fh, ocell, &e)) return false;
+    *mcell = (dgxt_value_t){.kind = DGXT_ALIAS, .aux8 = to == ocell ? 0 : ocell->aux8 & DGXT_LINK_GLOBAL, .link = to};
+    return true;
+}
+
+COLD int32_t dgxt_upvar(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+{
+    /* with an odd number of words the first is the level */
+    bool                given = n & 1;
+    uint32_t            f, i = given;
+    const dgxt_value_t *h = frame_at(x, x->frame);
+    *out                  = dgxt_value_empty();
+    /* the pairs of the level above that the short way takes, up to the first it does not */
+    if (f_kind(h) == DGXT_FRAME_PROC && (!given || (w->kind == DGXT_INT && w->i == 1)))
+        for (; i + 1 < n; i += 2) {
+            uint32_t slot = slot_of(&f_mod(h)->unit, &f_mod(h)->unit.blocks[f_block(h)], w[i + 1]);
+            if (slot == NO_SLOT || !upvar_quick(x, w[i], slot)) break;
+        }
+    if (i + 1 >= n) return DGX_TCL_OK;
+    int32_t c = upvar_frame(x, given ? w : NULL, &f, out);
+    for (; !c && i + 1 < n; i += 2)
+        c = upvar_pair(x, f, w[i], w[i + 1], out);
+    if (!c) *out = dgxt_value_empty();
+    return c;
 }
 
 /* appends a copy of a text to a list being made; false without memory */
@@ -2041,11 +2212,6 @@ COLD int32_t dgxt_info_names(dgxt_ctx_t *x, dgxt_names_t which, const dgxt_value
     return DGX_TCL_OK;
 }
 
-/*
- * A variable instruction at pc, on the stack of the context: it takes its
- * values, and its name or field under them, and pushes its result. On an
- * error the stack is left as it is, for the exception to cut.
- */
 /* the name of the parameter or the field of instruction PARAM and the others at pc, as its errors give it */
 DGXT_STEP static vname_t owner_name(dgxt_ctx_t *x, const uint8_t *pc)
 {
@@ -2121,10 +2287,15 @@ DGXT_STEP static int32_t owner_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value
     return DGX_TCL_OK;
 }
 
+/*
+ * A variable instruction at pc, on the stack of the context: it takes its
+ * values, and its name or field under them, and pushes its result. On an
+ * error the stack is left as it is, for the exception to cut.
+ */
 DGXT_STEP static NOINLINE int32_t var_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out, uint32_t *len)
 {
     /* a short form: the instruction it stands for, with its result not pushed, and with the increment in the instruction */
-    uint32_t op   = pc[0];
+    uint32_t op   = dgxt_insn_first(pc[0]);
     bool     keep = true, inc = false;
     switch (op) {
     case DGXT_I_STORE_L_VOID:
@@ -2340,22 +2511,52 @@ static int num_cmp(const dgxt_num_t *a, const dgxt_num_t *b)
     return c == 2 ? 2 : -c;
 }
 
-/* texts in the order of their bytes, which for UTF-8 is that of their characters */
-static int text_cmp(const dgxt_text_t *a, const dgxt_text_t *b)
-{
-    size_t n = a->len < b->len ? a->len : b->len;
-    int    c = n ? memcmp(a->bytes, b->bytes, n) : 0;
-    if (c) return c < 0 ? -1 : 1;
-    return (a->len > b->len) - (a->len < b->len);
-}
-
 static int32_t texts_of(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, dgxt_text_t *ta, dgxt_text_t *tb, dgxt_value_t *out)
 {
     if (dgxt_text_of(mem_of(x), a, ta) != DGXT_OK || dgxt_text_of(mem_of(x), b, tb) != DGXT_OK) return dgxt_fail_nomem(out);
     return DGX_TCL_OK;
 }
 
-/* == and !=: numbers when both read as numbers, else strings; *res -1, 0, 1, or 2 for numbers unordered */
+/* the text of a string, in memory, constant or of a module, where it lies; false for the other kinds */
+static inline bool text_lies(dgxt_value_t v, dgxt_text_t *t)
+{
+    if (v.kind == DGXT_STR) {
+        t->bytes = v.str->bytes;
+        t->len   = v.str->len;
+        return true;
+    }
+    if (v.kind == DGXT_CTEXT) {
+        t->bytes = v.ctext;
+        t->len   = dgxt_ctext_len(v);
+        return true;
+    }
+    if (v.kind != DGXT_USTR) return false;
+    t->bytes = dgxt_ustr_bytes(v.ustr);
+    t->len   = v.ustr->len;
+    return true;
+}
+
+/* whether a is the empty string and b a list, a dictionary or a structure that holds something, whose text is then not empty */
+static bool empty_and_held(dgxt_value_t a, dgxt_value_t b)
+{
+    return (a.kind == DGXT_EMPTY || (a.kind == DGXT_USTR && !a.ustr->len)) && (dgxt_list_count(b) || dgxt_dict_count(b));
+}
+
+/* whether the texts of two values are the same; that of a list is not made to tell it from the empty string */
+DGXT_STEP static NOINLINE int32_t texts_equal(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, bool *equal, dgxt_value_t *out)
+{
+    dgxt_text_t ta, tb;
+    if (!text_lies(a, &ta) || !text_lies(b, &tb)) {
+        *equal = false;
+        if (empty_and_held(a, b) || empty_and_held(b, a)) return DGX_TCL_OK;
+        int32_t c = texts_of(x, a, b, &ta, &tb, out);
+        if (c) return c;
+    }
+    *equal = ta.len == tb.len && !memcmp(ta.bytes, tb.bytes, ta.len);
+    return DGX_TCL_OK;
+}
+
+/* == and !=: numbers when both read as numbers, else strings; *res 0 when equal, and 2 for numbers unordered */
 static int32_t compare(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, int *res, dgxt_value_t *out)
 {
     dgxt_num_t na, nb;
@@ -2365,10 +2566,10 @@ static int32_t compare(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, int *res, 
         *res = num_cmp(&na, &nb);
         return DGX_TCL_OK;
     }
-    dgxt_text_t ta, tb;
-    int32_t     c = texts_of(x, a, b, &ta, &tb, out);
+    bool    equal;
+    int32_t c = texts_equal(x, a, b, &equal, out);
     if (c) return c;
-    *res = text_cmp(&ta, &tb);
+    *res = !equal;
     return DGX_TCL_OK;
 }
 
@@ -2541,9 +2742,9 @@ DGXT_STEP static int32_t op_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_v
     }
     case DGXT_OP_STR_EQ:
     case DGXT_OP_STR_NE: {
-        dgxt_text_t ta, tb;
-        if ((c = texts_of(x, a, *b, &ta, &tb, out))) return c;
-        *r = dgxt_value_int((text_cmp(&ta, &tb) == 0) == (op == DGXT_OP_STR_EQ));
+        bool equal;
+        if ((c = texts_equal(x, a, *b, &equal, out))) return c;
+        *r = dgxt_value_int(equal == (op == DGXT_OP_STR_EQ));
         return DGX_TCL_OK;
     }
     case DGXT_OP_STR_LT:
@@ -2642,6 +2843,16 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
         return DGX_TCL_OK;
     case DGXT_FN_MIN:
     case DGXT_FN_MAX:
+        /* integers, which need no reading; the first argument that is none goes the general way, with all of them */
+        if (n && args[0].kind == DGXT_INT) {
+            uint32_t k = 1;
+            for (i = args[0].i; k < n && args[k].kind == DGXT_INT; k++)
+                if (fn == DGXT_FN_MIN ? args[k].i < i : args[k].i > i) i = args[k].i;
+            if (k == n) {
+                *r = dgxt_value_int(i);
+                return DGX_TCL_OK;
+            }
+        }
         for (uint32_t k = 0; k < n; k++) {
             /* Tcl's max and min give their errors no code */
             if ((c = fn_arg(x, args[k], true, &b, out))) return coded(x, c, out, DGXT_EC_NONE);
@@ -2825,12 +3036,12 @@ static int32_t spread(dgxt_ctx_t *x, uint32_t *n, dgxt_value_t *out)
  * locals, the count of turns 0 after them, unless state is NULL. On an
  * error the stack is left as it was, for the exception to cut.
  */
-DGXT_STEP static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lists, uint32_t n, dgxt_value_t *state, dgxt_value_t *out)
+DGXT_STEP DGXT_NEAR_STEP static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lists, uint32_t n, dgxt_value_t *state, dgxt_value_t *out)
 {
     dgxt_mem_t  *m   = mem_of(x);
     dgxt_error_t err = {0};
     for (uint32_t j = 0; j < n; j++)
-        if (dgxt_list_get(m, &lists[j], &err) != DGXT_OK) return dgxt_fail_status(x, out, &err);
+        if (!dgxt_is_list(lists[j]) && dgxt_list_get(m, &lists[j], &err) != DGXT_OK) return dgxt_fail_status(x, out, &err);
     for (uint32_t j = 0; state && j <= n; j++) {
         if (DGXT_COUNTED(state[j].kind)) dgxt_drop(m, state[j]);
         state[j] = j < n ? lists[j] : dgxt_value_int(0);
@@ -2839,7 +3050,7 @@ DGXT_STEP static NOINLINE int32_t foreach_start(dgxt_ctx_t *x, dgxt_value_t *lis
 }
 
 /* FOREACH_END_L at pc: the loop is over, its locals let their lists go */
-DGXT_STEP static NOINLINE void foreach_end_l(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *locals)
+DGXT_STEP DGXT_NEAR_STEP static NOINLINE void foreach_end_l(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *locals)
 {
     dgxt_mem_t *m = mem_of(x);
     for (dgxt_value_t *c = locals + pc[2], *e = c + pc[1] + 1; c < e; c++) {
@@ -3119,8 +3330,8 @@ static COLD int32_t wrong_args(dgxt_ctx_t *x, const dgxt_module_t *mod, uint32_t
  * context runs, which must fit it. name and len are the word it was called
  * by, for the error of wrong words; a name of NULL, a call by its number.
  */
-static int32_t call_proc_at(dgxt_ctx_t *x, dgxt_module_t *mod, uint32_t proc, uint32_t words, uint32_t n, uint32_t result, const char *name,
-                            size_t len, uint8_t how, dgxt_value_t *out)
+DGXT_NEAR_STEP static int32_t call_proc_at(dgxt_ctx_t *x, dgxt_module_t *mod, uint32_t proc, uint32_t words, uint32_t n, uint32_t result,
+                                           const char *name, size_t len, uint8_t how, dgxt_value_t *out)
 {
     const dgxt_unit_t  *u        = &mod->unit;
     const dgxt_block_t *p        = dgxt_unit_proc(u, proc);
@@ -5140,10 +5351,6 @@ static int32_t oo_make(dgxt_ctx_t *x, dgxt_module_t *mod, uint32_t cls, bool cre
     return DGX_TCL_OK;
 }
 
-/*
- * a method of an object of a class of a module, by its name t, the words from cell words its name and those after it;
- * any: one it does not export too, as my calls it
- */
 /* the error of a method given words it does not take, called by name, NULL for the text of the object */
 static COLD int32_t oo_wrong_args(dgxt_ctx_t *x, dgxt_object_t *o, const dgxt_text_t *name, uint32_t proc, const dgxt_text_t *t, dgxt_value_t *out)
 {
@@ -5153,6 +5360,10 @@ static COLD int32_t oo_wrong_args(dgxt_ctx_t *x, dgxt_object_t *o, const dgxt_te
     return wrong_args_as(x, dgxt_oo_of(o)->mod, proc, name->bytes, name->len, t->bytes, t->len, out);
 }
 
+/*
+ * a method of an object of a class of a module, by its name t, the words from cell words its name and those after it;
+ * any: one it does not export too, as my calls it
+ */
 static int32_t oo_method(dgxt_ctx_t *x, dgxt_object_t *o, const dgxt_text_t *name, const dgxt_text_t *t, uint32_t words, uint32_t n, uint32_t result,
                          uint8_t how, bool any, dgxt_value_t *out)
 {
@@ -5440,7 +5651,9 @@ static int32_t object_ref(dgxt_ctx_t *x, dgxt_object_t *o, uint32_t words, uint3
  * OBJVAR: the local stands for the variable of the object, local 0 of the
  * method on top, whose class is that of the method or one below it, until
  * the object is destroyed (oo_kill()); its cell lies in the record of the
- * object, which the local 0 holds.
+ * object, which the local 0 holds. A method begins with one for each
+ * variable of its class: those that follow are done here too, the object
+ * being looked at once.
  */
 static COLD int32_t insn_objvar(dgxt_ctx_t *x, dgxt_module_t *mod, const uint8_t *pc, dgxt_value_t *out)
 {
@@ -5452,15 +5665,22 @@ static COLD int32_t insn_objvar(dgxt_ctx_t *x, dgxt_module_t *mod, const uint8_t
     bool       below = false;
     for (uint32_t k = oo->cls; !below && k < mod->unit.head->nclasses; k = dgxt_class_base(&mod->unit, k))
         below = k == DGXT_METHOD_CLASS(b->parent);
-    if (!below || pc[2] >= oo->nvars) return fail_text(x, out, "objvar: the object is of no class of the method");
-    /* a local that holds a value, which a module spoiled may name, is no new one: it stays, as upvar leaves a variable there */
-    dgxt_value_t *cell = &x->cells[f_locals(h) + pc[1]];
-    if (cell->kind != DGXT_NONE && cell->kind != DGXT_ALIAS) return fail_text(x, out, "objvar: the local holds a value");
-    /* a method of an object destroyed, which `my` calls after `my destroy`, has the local as its own, as oo_kill() leaves those of the others */
-    if (o->flags & DGXT_OBJECT_DEAD) return DGX_TCL_OK;
-    unlink_cell(x, h, cell);
-    *cell = (dgxt_value_t){.kind = DGXT_ALIAS, .aux8 = 0, .link = &oo->vars[pc[2]]};
-    return DGX_TCL_OK;
+    for (;; pc += 3) {
+        if (!below || pc[2] >= oo->nvars) return fail_text(x, out, "objvar: the object is of no class of the method");
+        /* a local that holds a value, which a module spoiled may name, is no new one: it stays, as upvar leaves a variable there */
+        dgxt_value_t *cell = &x->cells[f_locals(h) + pc[1]];
+        if (cell->kind != DGXT_NONE && cell->kind != DGXT_ALIAS) return fail_text(x, out, "objvar: the local holds a value");
+        /*
+         * a method of an object destroyed, which `my` calls after `my destroy`, has the local as its own, as oo_kill()
+         * leaves those of the others
+         */
+        if (!(o->flags & DGXT_OBJECT_DEAD)) {
+            unlink_cell(x, h, cell);
+            *cell = (dgxt_value_t){.kind = DGXT_ALIAS, .aux8 = 0, .link = &oo->vars[pc[2]]};
+        }
+        if (pc[3] != DGXT_I_OBJVAR) return DGX_TCL_OK;
+        h[1].aux16 = (uint16_t)(h[1].aux16 + 3);
+    }
 }
 
 /* the local in cell, of the frame h of a procedure, stands for nothing when it stood for a variable of oo or a field of one; whether it did */
@@ -6231,7 +6451,7 @@ dgx_tcl_status_t dgx_tcl_eval(dgx_tcl_call_t *call, dgx_tcl_expr_t expr)
 }
 
 /* a core command with the n words from cell words; its result replaces the cells from result up */
-DGXT_HOT static int32_t invoke_core(dgxt_ctx_t *x, uint32_t core, uint32_t words, uint32_t n, uint32_t result, dgxt_value_t *out)
+DGXT_HOT DGXT_NEAR static int32_t invoke_core(dgxt_ctx_t *x, uint32_t core, uint32_t words, uint32_t n, uint32_t result, dgxt_value_t *out)
 {
     const dgxt_core_info_t *ci = &dgxt_core[core];
     if (n < ci->min || (ci->max != DGXT_CORE_ANY && n > ci->max)) {
@@ -6761,6 +6981,9 @@ static int32_t invoke_dyn(dgxt_ctx_t *x, uint32_t n, uint8_t how, dgxt_value_t *
         if (r != DGXT_NO_OBJECT) return r;
     }
     if (dgxt_text_of(mem_of(x), name, &t) != DGXT_OK) return dgxt_fail_nomem(out);
+    /* a procedure or a struct first: it is found by a hash, and none has the name of a core command, which rename and proc refuse */
+    const dgxt_command_t *c = dgxt_command_find(x->tcl, t.bytes, t.len);
+    if (c) return call(x, c, first + 1, n - 1, first, t.bytes, t.len, how, out);
     int core = core_named(&t);
     if (core >= 0) {
         if (takes_script(x, core, first, n)) {
@@ -6785,14 +7008,12 @@ static int32_t invoke_dyn(dgxt_ctx_t *x, uint32_t n, uint8_t how, dgxt_value_t *
         if (dgxt_core[core].flags & DGXT_CORE_DYN) return dgxt_core_fns[core](x, &x->cells[first + 1], n - 1, out);
         return invoke_core(x, (uint32_t)core, first + 1, n - 1, first, out);
     }
-    const dgxt_command_t *c = dgxt_command_find(x->tcl, t.bytes, t.len);
     /* an object by its reference, without finding its name */
-    if (!c && x->cells[first].kind == DGXT_REF && dgxt_build.objects) {
+    if (x->cells[first].kind == DGXT_REF && dgxt_build.objects) {
         int32_t r = dgxt_build.objects->call_ref(x, x->cells[first].ref, first + 1, n - 1, first, how, out);
         if (r != DGXT_NO_OBJECT) return r;
     }
-    if (!c) return call_c_named(x, first + 1, n - 1, first, t.bytes, t.len, how, out);
-    return call(x, c, first + 1, n - 1, first, t.bytes, t.len, how, out);
+    return call_c_named(x, first + 1, n - 1, first, t.bytes, t.len, how, out);
 }
 
 /* PROC: the procedure under its name; a name new to the interpreter drops the links of command names */
@@ -8558,11 +8779,41 @@ static NOINLINE int32_t insn_truth(dgxt_ctx_t *x, dgxt_value_t v, dgxt_value_t *
 }
 
 /* INVOKE_CORE, INVOKE_CORE_X (how): core command core with the n words on top, or with those of the list on top */
-DGXT_HOT static NOINLINE int32_t insn_invoke_core(dgxt_ctx_t *x, uint32_t core, uint32_t n, uint8_t how, dgxt_value_t *out)
+DGXT_HOT DGXT_NEAR static NOINLINE int32_t insn_invoke_core(dgxt_ctx_t *x, uint32_t core, uint32_t n, uint8_t how, dgxt_value_t *out)
 {
     int32_t c;
     if (how == DGXT_I_INVOKE_CORE_X && (c = spread(x, &n, out))) return c;
     return invoke_core(x, core, x->sp - n, n, x->sp - n, out);
+}
+
+/* UPVAR_L: local slot made to stand for the variable of the caller named other, by the core command when it is not one of the short way */
+DGXT_STEP static NOINLINE int32_t insn_upvar(dgxt_ctx_t *x, uint32_t slot, dgxt_value_t other, dgxt_value_t *out)
+{
+    if (upvar_quick(x, other, slot)) return DGX_TCL_OK;
+    const dgxt_value_t *h    = frame_at(x, x->frame);
+    dgxt_value_t        w[2] = {other, dgxt_value_ustr(local_name(f_mod(h), f_block(h), slot))};
+    return dgxt_core_fns[DGXT_CORE_UPVAR](x, w, 2, out);
+}
+
+/* LSET_L, LSET_G at pc: the core command lset with the name of the variable and the two words on top */
+static NOINLINE int32_t insn_lset(dgxt_ctx_t *x, const dgxt_module_t *mod, const uint8_t *pc, dgxt_value_t *out)
+{
+    const dgxt_unit_t *u    = &mod->unit;
+    dgxt_value_t      *top  = x->cells + x->sp;
+    const dgxt_ustr_t *name = pc[0] == DGXT_I_LSET_L ? local_name(mod, f_block(frame_at(x, x->frame)), pc[1]) : dgxt_unit_str(u, u->names[U16(pc + 1)].name);
+    dgxt_value_t       w[]  = {dgxt_value_ustr(name), top[-2], top[-1]}, r;
+    int32_t            c    = dgxt_core_fns[DGXT_CORE_LSET](x, w, 3, &r);
+    /* a word read as a list is one from then on */
+    top[-2] = w[1];
+    top[-1] = w[2];
+    if (c) {
+        *out = r;
+        return c;
+    }
+    drop_cells(x, x->sp - 2, x->sp);
+    top[-2] = r;
+    x->sp--;
+    return x->state == DGXT_CTX_READY ? DGX_TCL_OK : DGXT_PAUSED;
 }
 
 /* INVOKE, INVOKE_X (how): the command name links to, with the n words on top, or with those of the list on top */
@@ -8634,12 +8885,26 @@ DGXT_STEP static COLD int32_t insn_global(dgxt_ctx_t *x, uint8_t slot, uint16_t 
  * turn begins, the values of its variables pushed and the top of the
  * stack left in x->sp.
  */
-DGXT_STEP static NOINLINE int32_t foreach_next(dgxt_ctx_t *x, dgxt_value_t *sp, uint32_t n, const uint8_t *counts, dgxt_value_t *state, dgxt_value_t *out)
+DGXT_STEP DGXT_NEAR_FEW static NOINLINE int32_t foreach_next(dgxt_ctx_t *x, dgxt_value_t *sp, uint32_t n, const uint8_t *counts, dgxt_value_t *state,
+                                                             dgxt_value_t *out)
 {
-    bool     more = false;
-    uint64_t i;
     /* a module may be spoiled in ways its check does not see: the state of the loop is looked at */
     bool sane = state[n].kind == DGXT_INT && state[n].i >= 0;
+    /* the common loop, of one list: a place past any that memory holds may wrap around only in a spoiled loop, and is looked at below */
+    if (n == 1 && sane && dgxt_is_list(state[0])) {
+        size_t count = dgxt_list_count(state[0]), at = (size_t)state[1].i * counts[0];
+        if (at >= count) return YES;
+        state[1].i++;
+        for (uint32_t k = counts[0]; k--;) {
+            if (at + k >= count) *sp++ = dgxt_value_empty();
+            else if (state[0].kind == DGXT_LIST) *sp++ = dgxt_ref(state[0].list->items[at + k]);
+            else *sp++ = dgxt_ulist_value(state[0].ulist, at + k);
+        }
+        x->sp = (uint32_t)(sp - x->cells);
+        return DGX_TCL_OK;
+    }
+    bool     more = false;
+    uint64_t i;
     for (uint32_t j = 0; j < n; j++)
         sane = sane && dgxt_is_list(state[j]);
     if (!sane) return fail_text(x, out, "foreach: its lists are spoiled");
@@ -8716,6 +8981,18 @@ DGXT_STEP static NOINLINE int32_t insn_binary(dgxt_ctx_t *x, int op, dgxt_value_
     return DGX_TCL_OK;
 }
 
+/* STR_EQ and STR_NE (ne) of the two values on top of sp, whose result goes under the top */
+DGXT_STEP DGXT_NEAR_STEP static NOINLINE int32_t insn_str_eq(dgxt_ctx_t *x, bool ne, dgxt_value_t *sp, dgxt_value_t *out)
+{
+    bool    equal;
+    int32_t c = texts_equal(x, sp[-2], sp[-1], &equal, out);
+    if (c) return c;
+    dgxt_drop(mem_of(x), sp[-1]);
+    dgxt_drop(mem_of(x), sp[-2]);
+    sp[-2] = dgxt_value_int(equal != ne);
+    return DGX_TCL_OK;
+}
+
 /* an operator .K: the value on top of sp becomes its result with the integer k for b */
 static NOINLINE int32_t insn_binary_k(dgxt_ctx_t *x, int op, dgxt_value_t *sp, int32_t k, dgxt_value_t *out)
 {
@@ -8767,20 +9044,6 @@ DGXT_STEP static NOINLINE int32_t insn_jump_cmp(dgxt_ctx_t *x, const uint8_t *pc
     int          r;
     /* the values read from locals, which have references of their own */
     bool la = false, lb = false;
-    if (pc[0] >= DGXT_I_JUMP_CMP_LL) {
-        /* integers of locals that upvar or global made links, read through the link as LOAD_L reads it */
-        const dgxt_value_t *locals = x->cells + f_locals(frame_at(x, x->frame)), *pa = &locals[pc[1]], *pb = pa;
-        int32_t             ia, ib = 0;
-        /* the second operand: a local, or the integer written in the instruction */
-        if (pc[0] == DGXT_I_JUMP_CMP_LL) pb = &locals[pc[2]];
-        else ib = I32(pc + 2);
-        if (pa->kind == DGXT_ALIAS) pa = pa->link;
-        if (pb->kind == DGXT_ALIAS) pb = pb->link;
-        if (quick_int(*pa, &ia) && (pc[0] == DGXT_I_JUMP_CMP_LK || quick_int(*pb, &ib))) {
-            *outcome = (ia >= ib) + (ia > ib);
-            return DGX_TCL_OK;
-        }
-    }
     switch (pc[0]) {
     case DGXT_I_JUMP_CMP:
         a = sp[-2];
@@ -8847,20 +9110,84 @@ DGXT_STEP static NOINLINE int32_t insn_case(dgxt_ctx_t *x, dgxt_value_t v, const
     return t.len == k->len && !memcmp(t.bytes, dgxt_ustr_bytes(k), k->len) ? YES : DGX_TCL_OK;
 }
 
-/* the number of a value, an integer or a float, for a short way; DGXT_NUM_NONE for the general way */
-static inline __attribute__((always_inline)) dgxt_num_kind_t quick_num(dgxt_value_t v, dgxt_num_t *num)
+/* the number of a value, an integer or a float, as a float, for a short way */
+static inline __attribute__((always_inline)) bool quick_float(const dgxt_value_t *v, float *f)
 {
-    if (v.kind == DGXT_INT) {
-        num->kind = DGXT_NUM_INT;
-        num->i    = v.i;
-    } else if (v.kind == DGXT_FLOAT) {
-        num->kind = DGXT_NUM_FLOAT;
-        num->f    = v.f;
-    } else if (v.kind == DGXT_USTR && (v.ustr->num == 1 + DGXT_NUM_INT || v.ustr->num == 1 + DGXT_NUM_FLOAT)) {
-        num->kind = (dgxt_num_kind_t)(v.ustr->num - 1);
-        num->i    = v.ustr->i; /* the bits of either */
-    } else num->kind = DGXT_NUM_NONE;
-    return num->kind;
+    if (v->kind == DGXT_FLOAT) *f = v->f;
+    else if (v->kind == DGXT_INT) *f = (float)v->i;
+    else if (v->kind == DGXT_USTR && v->ustr->num == 1 + DGXT_NUM_FLOAT) *f = v->ustr->f;
+    else if (v->kind == DGXT_USTR && v->ustr->num == 1 + DGXT_NUM_INT) *f = (float)v->ustr->i;
+    else return false;
+    return true;
+}
+
+/*
+ * Makes a module string that is a number, not NaN, its number, for an
+ * arithmetic operator, whose errors on numbers do not name them; false for
+ * any other value but a number.
+ */
+DGXT_NEAR_STEP static NOINLINE bool make_number(dgxt_value_t *v)
+{
+    if (v->kind == DGXT_INT || v->kind == DGXT_FLOAT) return true;
+    if (v->kind != DGXT_USTR) return false;
+    const dgxt_ustr_t *u = v->ustr;
+    if (u->num == 1 + DGXT_NUM_INT) *v = dgxt_value_int(u->i);
+    else if (u->num == 1 + DGXT_NUM_FLOAT && u->f == u->f) *v = dgxt_value_float(u->f);
+    else return false;
+    return true;
+}
+
+/*
+ * An operator .L, MUL, DIV, ADD or SUB, for what the loop leaves: the value
+ * on top of sp becomes its result with the local slot for b. Numbers of
+ * module strings, as the elements of a constant list are, and an integer
+ * with a float are worked out here.
+ */
+DGXT_STEP static NOINLINE int32_t insn_binary_l(dgxt_ctx_t *x, int op, dgxt_value_t *sp, uint32_t slot, dgxt_value_t *out)
+{
+    dgxt_value_t b = x->cells[f_locals(frame_at(x, x->frame)) + slot], r;
+    int32_t      ir;
+    if (b.kind == DGXT_ALIAS) b = *b.link;
+    if (make_number(&b) && make_number(&sp[-1])) {
+        if (b.kind == DGXT_INT && sp[-1].kind == DGXT_INT) {
+            if (op == DGXT_OP_MUL   ? !__builtin_mul_overflow(sp[-1].i, b.i, &ir)
+                : op == DGXT_OP_ADD ? !__builtin_add_overflow(sp[-1].i, b.i, &ir)
+                                    : op == DGXT_OP_SUB && !__builtin_sub_overflow(sp[-1].i, b.i, &ir)) {
+                sp[-1].i = ir;
+                return DGX_TCL_OK;
+            }
+        } else {
+            float fa = sp[-1].kind == DGXT_INT ? (float)sp[-1].i : sp[-1].f, fb = b.kind == DGXT_INT ? (float)b.i : b.f;
+            fa = op == DGXT_OP_MUL ? fa * fb : op == DGXT_OP_DIV ? fa / fb : op == DGXT_OP_ADD ? fa + fb : fa - fb;
+            if (fa == fa) {
+                sp[-1] = dgxt_value_float(fa);
+                return DGX_TCL_OK;
+            }
+        }
+    }
+    int32_t c = read_local(x, slot, &b, out);
+    if (c) return c;
+    c = op_binary(x, op, sp[-1], &b, &r, out);
+    dgxt_drop(mem_of(x), b);
+    if (c) return c;
+    dgxt_drop(mem_of(x), sp[-1]);
+    sp[-1] = r;
+    return DGX_TCL_OK;
+}
+
+/* the float of the bits i; the builtin by its own name, as ESP-IDF builds with -fno-builtin-memcpy, which makes memcpy a call */
+static inline __attribute__((always_inline)) float float_of(int32_t i)
+{
+    float f;
+    __builtin_memcpy(&f, &i, sizeof f);
+    return f;
+}
+
+/* the kind of a cell with its other fields before the word 0, in one store */
+static inline __attribute__((always_inline)) void put_kind(dgxt_value_t *cell, uint32_t kind)
+{
+    _Static_assert(offsetof(dgxt_value_t, kind) == 0 && offsetof(dgxt_value_t, aux16) == 2, "the first four bytes are kind, aux8 and aux16");
+    __builtin_memcpy(__builtin_assume_aligned(cell, _Alignof(dgxt_value_t)), &kind, sizeof kind);
 }
 
 /*
@@ -8875,9 +9202,11 @@ static inline __attribute__((always_inline)) dgxt_value_t *alias_cell(dgxt_value
     return to;
 }
 
-static inline __attribute__((always_inline)) float quick_float(const dgxt_num_t *num)
+/* a cell of a local without a value yet, written in two stores as well */
+static inline __attribute__((always_inline)) void cell_none(dgxt_value_t *cell)
 {
-    return num->kind == DGXT_NUM_INT ? (float)num->i : num->f;
+    put_kind(cell, DGXT_NONE);
+    cell->i = 0;
 }
 
 /*
@@ -8897,6 +9226,71 @@ static inline __attribute__((always_inline)) float quick_float(const dgxt_num_t 
  * cache. The labels of the general ways are marked GENERAL, so that a short
  * way runs straight on and its test of the value does not jump.
  */
+
+/*
+ * A call of procedure p of mod by the short way whose n words, on top of the stack sp, are not one for each parameter, or
+ * which is a method: the default values of the parameters left out are pushed, and the top of the stack is given back;
+ * NULL for a call that goes the long way, for args, an error, or a method whose object my or next calls after destroy.
+ */
+DGXT_STEP static NOINLINE dgxt_value_t *invoke_fit(const dgxt_module_t *mod, const dgxt_block_t *p, dgxt_value_t *sp, uint32_t n)
+{
+    const dgxt_value_t *w = sp - n;
+    if (n > p->nparams || (p->flags & ~DGXT_PROC_KEEP)) return NULL;
+    if (p->parent != DGXT_NONE16 && n && w->kind == DGXT_REF && (w->ref->flags & (DGXT_OBJECT_DEAD | DGXT_OBJECT_DYING))) return NULL;
+    const uint16_t *defaults = dgxt_block_defaults(&mod->unit, p);
+    for (; n < p->nparams; n++) {
+        if (defaults[n] == DGXT_NONE16) return NULL;
+        *sp++ = dgxt_unit_value(&mod->unit, defaults[n]);
+    }
+    return sp;
+}
+
+/*
+ * TAILCALL, pc past it, by the short way: a procedure linked already, with neither args nor copies of its parameters,
+ * called with a word for each of them, gets its frame where the frame that ends lay, when that frame keeps no records and
+ * was not of a list eval ran. False for the rest, which goes to insn_tailcall().
+ */
+DGXT_STEP static NOINLINE bool tailcall_fit(dgxt_ctx_t *x, dgxt_module_t *mod, const uint8_t *pc)
+{
+    const dgxt_command_t *cmd = mod->unit.links[U16(pc - 3)];
+    dgxt_value_t         *sp = x->cells + x->sp, *h = x->cells + x->frame;
+    dgxt_module_t        *pm = NULL;
+    uint32_t              pi = 0, n = pc[-1];
+    if (DGXT_OWN_READY(cmd)) pm = mod, pi = DGXT_OWN_PROC(cmd);
+    else if (cmd && !DGXT_IS_OWN(cmd) && cmd->kind == DGXT_COMMAND_PROC) pm = cmd->mod, pi = cmd->proc;
+    if (!pm || h[2].late || how_list(f_how(h))) return false;
+    const dgxt_block_t *pr = dgxt_unit_proc(&pm->unit, pi);
+    const dgxt_block_t *pb = pr;
+    dgxt_value_t       *r = x->cells + f_result(h), *w = r + 1, *nh = w + pb->nlocals, *c;
+    /* the header of the frame that ends may lie where the locals go */
+    uint32_t prev = f_prev(h);
+    /* at the bottom of a light context the procedure becomes the one its record names, when it fits; else the long way tells why not */
+    if (pr->flags || n != pr->nparams || (uint32_t)(nh - x->cells) + DGXT_FRAME_CELLS + pb->stack > x->ncells ||
+        (prev == DGXT_LIGHT_BOTTOM && x->light && !light_fits(x, pm, pi)) ||
+        (pr->parent != DGXT_NONE16 && n && sp[-(int)n].kind == DGXT_REF && (sp[-(int)n].ref->flags & (DGXT_OBJECT_DEAD | DGXT_OBJECT_DYING))))
+        return false;
+    if (prev == DGXT_LIGHT_BOTTOM && x->light) {
+        x->lmod  = pm;
+        x->lproc = (uint16_t)pi;
+    }
+    for (c = r; c < h; c++)
+        dgxt_drop(mem_of(x), *c);
+    for (c = h + DGXT_FRAME_CELLS; c < sp - n; c++)
+        dgxt_drop(mem_of(x), *c);
+    *r = (dgxt_value_t){.kind = DGXT_USTR,
+                        .ustr = DGXT_IS_OWN(cmd) ? dgxt_unit_proc_name(&mod->unit, pi)
+                                                 : dgxt_unit_str(&mod->unit, mod->unit.names[U16(pc - 3)].name)};
+    /* the words move down, never onto a word not yet moved */
+    for (c = sp - n; c < sp; c++)
+        w[c - (sp - n)] = *c;
+    for (c = w + n; c < nh; c++)
+        *c = dgxt_value_none();
+    frame_put(nh, DGXT_FRAME_PROC, pm, pm->unit.procs[pi], prev, (uint32_t)(w - x->cells), (uint32_t)(r - x->cells), HOW_TAILCALL, (uint8_t)n,
+              (uint8_t)n);
+    x->frame = (uint16_t)(nh - x->cells);
+    x->sp    = (uint32_t)(nh + DGXT_FRAME_CELLS - x->cells);
+    return true;
+}
 
 /*
  * What the loop keeps of the block it runs: its module, its code, its
@@ -8931,7 +9325,7 @@ typedef struct
 #define GENERAL
 #endif
 
-DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
+DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
 {
     if (x->state != DGXT_CTX_READY || !*steps) return;
     dgxt_value_t  *sp, ev, rv;
@@ -8942,13 +9336,23 @@ DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
     /* its address given where GCC cannot see what becomes of it: run lies in the frame */
     __asm__ volatile("" : : "r"(&run) : "memory");
 #endif
-    int32_t        ec, ir;
-    float          fr;
-    /* set here for the compiler, which takes any label whose address is taken for a place the table may lead to */
-    dgxt_num_t na = {DGXT_NUM_NONE, {0}}, nb = na;
+    /*
+     * The operands of a short way are plain variables, no unions and never passed by address to a function that is not
+     * inline: so GCC keeps them in registers and gives them no place in the frame. They are set here for the compiler,
+     * which takes any label whose address is taken for a place the table may lead to. Floats that no other handler reads
+     * are declared in their blocks: one declared here lies in the frame on Xtensa, as no register of floats outlives a
+     * call.
+     */
+    int32_t ec, ir = 0, ia = 0, ib = 0;
+    float   fr = 0;
+    /* the table of handlers, below, in a variable whose value GCC cannot see: else it loads its address at every step */
+    const void *const *table;
 
-    static const void *const go[256] = {
-        [DGXT_I_INVALID]                            = &&l_invalid,
+    /* a byte that is no opcode, and an opcode left out of the list by mistake, lead to the error, never to address 0 */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Woverride-init"
+    static const void *const go[256] DGXT_TABLE = {
+        [0 ... 255]                                 = &&l_invalid,
         [DGXT_I_PUSH_EMPTY]                         = &&l_push_empty,
         [DGXT_I_PUSH_CONST]                         = &&l_push_const,
         [DGXT_I_PUSH_INT]                           = &&l_push_int,
@@ -9019,7 +9423,10 @@ DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_STORE_S... DGXT_I_STORE_GE]         = &&l_var,
         [DGXT_I_INCR_L]                             = &&l_incr_l,
         [DGXT_I_INCR_G]                             = &&l_incr_g,
-        [DGXT_I_INCR_S... DGXT_I_EXISTS_GE]         = &&l_var,
+        [DGXT_I_INCR_S... DGXT_I_LAPPEND_L - 1]     = &&l_var,
+        [DGXT_I_LAPPEND_L]                          = &&l_lappend_l,
+        [DGXT_I_LAPPEND_G]                          = &&l_lappend_g,
+        [DGXT_I_LAPPEND_G + 1 ... DGXT_I_EXISTS_GE] = &&l_var,
         [DGXT_I_LOAD_LIST_L]                        = &&l_load_list_l,
         [DGXT_I_LOAD_LIST_G]                        = &&l_load_list_g,
         [DGXT_I_LOAD_LIST_S... DGXT_I_LOAD_LIST_GE] = &&l_var,
@@ -9072,14 +9479,47 @@ DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_OBJVAR]                             = &&l_objects,
         [DGXT_I_OBJ_NEW]                            = &&l_objects,
         [DGXT_I_OBJ_CREATE]                         = &&l_objects,
-        [DGXT_I_COUNT... 255]                       = &&l_invalid,
+        [DGXT_I_MUL_L]                              = &&l_mul_l,
+        [DGXT_I_DIV_L]                              = &&l_div_l,
+        [DGXT_I_ADD_L]                              = &&l_add_l,
+        [DGXT_I_SUB_L]                              = &&l_sub_l,
+        [DGXT_I_LSET_L]                             = &&l_lset_l,
+        [DGXT_I_LSET_G]                             = &&l_lset_g,
+        [DGXT_I_UPVAR_L]                            = &&l_upvar_l,
+        [DGXT_I_ADD_LLS]                            = &&l_add_lls,
+        [DGXT_I_SUB_LLS]                            = &&l_sub_lls,
+        [DGXT_I_MUL_LLS]                            = &&l_mul_lls,
+        [DGXT_I_ADD_LLL]                            = &&l_add_lll,
+        [DGXT_I_MUL_LLL]                            = &&l_mul_lll,
+        [DGXT_I_ADD_SLL]                            = &&l_add_sll,
+        [DGXT_I_ADD_LKS]                            = &&l_add_lks,
+        [DGXT_I_SUB_LKS]                            = &&l_sub_lks,
+        [DGXT_I_MUL_LKS]                            = &&l_mul_lks,
+        [DGXT_I_ADD_LFS]                            = &&l_add_lfs,
+        [DGXT_I_MUL_LFS]                            = &&l_mul_lfs,
+        [DGXT_I_MOD_SLS]                            = &&l_mod_sls,
+        [DGXT_I_MOVE_LL]                            = &&l_move_ll,
+        [DGXT_I_LOAD_LL]                            = &&l_load_ll,
+        [DGXT_I_INCR_LL]                            = &&l_incr_ll,
+        [DGXT_I_LINDEX_LLS]                         = &&l_lindex_lls,
+        [DGXT_I_LINDEX_LLA]                         = &&l_lindex_lla,
+        [DGXT_I_LSET_LKL]                           = &&l_lset_lkl,
+        [DGXT_I_JUMP_CMP_SF]                        = &&l_jump_cmp_sf,
+        [DGXT_I_JUMP_CMP_SL]                        = &&l_jump_cmp_sl,
+        [DGXT_I_FOREACH_NEXT_LL]                    = &&l_foreach_next_ll,
     };
+#pragma GCC diagnostic pop
 
-#define NEXT() goto *go[*pc]
-#define LOAD()                                                                \
+#define NEXT() goto *table[*pc]
+#define LOAD()                    \
+    do {                          \
+        sp = x->cells + x->sp;    \
+        LOAD_CODE();              \
+    } while (0)
+/* all but the stack, for a way that knows its top */
+#define LOAD_CODE()                                                           \
     do {                                                                      \
         const dgxt_value_t *h_ = x->cells + x->frame;                         \
-        sp                     = x->cells + x->sp;                            \
         run.mod                = f_mod(h_);                                   \
         run.code               = dgxt_unit_code(&run.mod->unit, f_block(h_)); \
         pc                     = run.code + f_pc(h_);                         \
@@ -9095,6 +9535,18 @@ DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
     do {                                                     \
         if (DGXT_COUNTED((v).kind)) dgxt_drop(mem_of(x), v); \
     } while (0)
+/*
+ * v, a reference of its own, takes the place of the value of cell c, which is let go after it: the release function of
+ * an object of the program may read and write the cell. Told apart first, a number replaced is not kept meanwhile.
+ */
+#define REPLACE(c, v)                  \
+    do {                               \
+        if (DGXT_COUNTED((c)->kind)) { \
+            dgxt_value_t old = *(c);   \
+            *(c)             = (v);    \
+            dgxt_drop(mem_of(x), old); \
+        } else *(c) = (v);             \
+    } while (0)
 /* goes on at target t of the block from the instruction at pc; a jump back is a step */
 #define JUMP(t)                              \
     do {                                     \
@@ -9106,61 +9558,178 @@ DGXT_HOT void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         pc = to_;                            \
         NEXT();                              \
     } while (0)
-/* an arithmetic operator: on integers here when ok, on floats at arith_floats */
-#define ARITH(ok)                                                                      \
-    do {                                                                               \
-        if (!quick_int(sp[-2], &na.i) || !quick_int(sp[-1], &nb.i)) goto arith_floats; \
-        if (ok) goto put_int;                                                          \
-        goto l_binary;                                                                 \
+/* whether kind is that of a value that owns no memory: neither a link nor none, nor one with a count of references */
+#define PLAIN(kind) ((uint32_t)(kind) - DGXT_EMPTY < DGXT_STR - DGXT_EMPTY)
+/* whether the two values on top are of the kind k */
+#define BOTH(k) (sp[-2].kind == (k) && sp[-1].kind == (k))
+/* writes a number to a cell in two stores: a compound literal leaves copies of itself in the frame on Xtensa */
+#define PUT_INT(cell, v)             \
+    do {                             \
+        put_kind(&(cell), DGXT_INT); \
+        (cell).i = (v);              \
     } while (0)
-/* a comparison: of integers here, of floats at compare_floats */
-#define COMPARE(cmp)                                                                     \
+#define PUT_FLOAT(cell, v)             \
+    do {                               \
+        put_kind(&(cell), DGXT_FLOAT); \
+        (cell).f = (v);                \
+    } while (0)
+/* an arithmetic operator: on two integers when ok and on two floats here, on other numbers at arith_mixed */
+#define ARITH(ok, op)                  \
+    do {                               \
+        if (BOTH(DGXT_INT)) {          \
+            ia = sp[-2].i;             \
+            ib = sp[-1].i;             \
+            if (ok) goto put_same;     \
+            goto l_binary;             \
+        }                              \
+        if (BOTH(DGXT_FLOAT)) {        \
+            fr = sp[-2].f op sp[-1].f; \
+            goto put_float;            \
+        }                              \
+        goto arith_mixed;              \
+    } while (0)
+/* the operator with a local for b, or the variable the local is a link to: the kind of the two is one, else the general way */
+#define ARITH_L(ok, op)                                      \
+    do {                                                     \
+        const dgxt_value_t *b    = &run.locals[pc[1]];       \
+        uint32_t            kind = b->kind;                  \
+        if (kind == DGXT_ALIAS) b = b->link, kind = b->kind; \
+        if (kind != sp[-1].kind) goto arith_l_general;       \
+        if (kind == DGXT_FLOAT) {                            \
+            fr = sp[-1].f op b->f;                           \
+            goto put_float_l;                                \
+        }                                                    \
+        if (kind != DGXT_INT) goto arith_l_general;          \
+        ia = sp[-1].i;                                       \
+        ib = b->i;                                           \
+        if (ok) goto put_int_l;                              \
+        goto arith_l_general;                                \
+    } while (0)
+/*
+ * Joined instructions. What their short way leaves goes on at the first of the instructions they stand for: each handler
+ * has one jump there, which GCC may not see through, else it puts a jump over a jump into the way of every test.
+ */
+#define JOINED_REST(label)    \
+    rest:                     \
+    __asm__ volatile("");     \
+    goto label
+/* a local that is a link: the variable it leads to, for one more look */
+#define JOINED_LINK(v) ((v)->kind == DGXT_ALIAS ? (v)->link : (v))
+/* an operator on two locals */
+#define JOINED_LL(ok, op, to_int, to_float)                                              \
     do {                                                                                 \
-        if (!quick_int(sp[-2], &na.i) || !quick_int(sp[-1], &nb.i)) goto compare_floats; \
-        ir = na.i cmp nb.i;                                                              \
-        goto put_int;                                                                    \
+        __label__ rest, look;                                                            \
+        const dgxt_value_t *a = &run.locals[pc[1]], *b = &run.locals[pc[3]];             \
+    look:                                                                                \
+        if (__builtin_expect(a->kind == DGXT_INT, 1)) {                                  \
+            if (__builtin_expect(b->kind != DGXT_INT, 0)) goto rest;                     \
+            ia = a->i;                                                                   \
+            ib = b->i;                                                                   \
+            if (__builtin_expect(!(ok), 0)) goto rest;                                   \
+            goto to_int;                                                                 \
+        }                                                                                \
+        if (__builtin_expect(a->kind == DGXT_FLOAT && b->kind == DGXT_FLOAT, 1)) {       \
+            fr = a->f op b->f;                                                           \
+            goto to_float;                                                               \
+        }                                                                                \
+        if (a->kind == DGXT_ALIAS) {                                                     \
+            a = a->link;                                                                 \
+            b = JOINED_LINK(b);                                                          \
+            if (a->kind != DGXT_ALIAS) goto look;                                        \
+        }                                                                                \
+        JOINED_REST(l_load_l);                                                           \
+    } while (0)
+/* an operator on a local and an integer, or a float */
+#define JOINED_LK(ok)                                                                    \
+    do {                                                                                 \
+        __label__ rest;                                                                  \
+        const dgxt_value_t *a = &run.locals[pc[1]];                                      \
+        if (__builtin_expect(a->kind != DGXT_INT, 0)) goto rest;                         \
+        ia = a->i;                                                                       \
+        ib = (int8_t)pc[3];                                                              \
+        if (__builtin_expect(!(ok), 0)) goto rest;                                       \
+        PUT_INT(*sp, ir);                                                                \
+        sp++;                                                                            \
+        pc += 7;                                                                         \
+        NEXT();                                                                          \
+        JOINED_REST(l_load_l);                                                           \
+    } while (0)
+#define JOINED_LF(op)                                                                    \
+    do {                                                                                 \
+        __label__ rest;                                                                  \
+        const dgxt_value_t *a = &run.locals[pc[1]];                                      \
+        if (__builtin_expect(a->kind == DGXT_ALIAS, 0)) a = a->link;                     \
+        if (__builtin_expect(a->kind != DGXT_FLOAT, 0)) goto rest;                       \
+        fr = a->f op float_of(I32(pc + 3));                                              \
+        if (__builtin_expect(fr != fr, 0)) goto rest;                                    \
+        PUT_FLOAT(*sp, fr);                                                              \
+        sp++;                                                                            \
+        pc += 7;                                                                         \
+        NEXT();                                                                          \
+        JOINED_REST(l_load_l);                                                           \
+    } while (0)
+/* v: the element of the list in a local, or in the variable it is a link to, at the integer in another; the block has a label rest */
+#define JOINED_ELEMENT(v)                                                                \
+    const dgxt_value_t *l = &run.locals[pc[1]], *at = &run.locals[pc[3]];                \
+    if (l->kind == DGXT_ALIAS) l = l->link;                                              \
+    if (__builtin_expect(l->kind != DGXT_LIST || at->kind != DGXT_INT, 0)) goto rest;    \
+    if (__builtin_expect((uint32_t)at->i >= l->list->count, 0)) goto rest;               \
+    const dgxt_value_t *v = &l->list->items[at->i]
+/* a comparison: of integers here, of floats at compare_floats */
+#define COMPARE(cmp)                                                                 \
+    do {                                                                             \
+        if (!quick_int(sp[-2], &ia) || !quick_int(sp[-1], &ib)) goto compare_floats; \
+        ir = ia cmp ib;                                                              \
+        goto put_int;                                                                \
     } while (0)
 /* a bitwise operator on integers */
-#define BITS(op)                                                                   \
-    do {                                                                           \
-        if (!quick_int(sp[-2], &na.i) || !quick_int(sp[-1], &nb.i)) goto l_binary; \
-        ir = na.i op nb.i;                                                         \
-        goto put_int;                                                              \
+#define BITS(op)                                                               \
+    do {                                                                       \
+        if (!quick_int(sp[-2], &ia) || !quick_int(sp[-1], &ib)) goto l_binary; \
+        ir = ia op ib;                                                         \
+        goto put_int;                                                          \
     } while (0)
-/* the operators .K, b the integer of the instruction: as the three above */
-#define ARITH_K(ok)                                   \
-    do {                                              \
-        nb.i = I32(pc + 1);                           \
-        if (!quick_int(sp[-1], &na.i)) goto k_floats; \
-        if (ok) goto put_int_k;                       \
-        goto k_general;                               \
+/* the operators .K, b the integer of the instruction: as ARITH, COMPARE and BITS */
+#define ARITH_K(ok)                                 \
+    do {                                            \
+        ib = I32(pc + 1);                           \
+        if (!quick_int(sp[-1], &ia)) goto k_floats; \
+        if (ok) goto put_int_k;                     \
+        goto k_general;                             \
     } while (0)
-#define BITS_K(op)                                     \
-    do {                                               \
-        if (!quick_int(sp[-1], &na.i)) goto k_general; \
-        ir = na.i op I32(pc + 1);                      \
-        goto put_int_k;                                \
+#define BITS_K(op)                                   \
+    do {                                             \
+        if (!quick_int(sp[-1], &ia)) goto k_general; \
+        ir = ia op I32(pc + 1);                      \
+        goto put_int_k;                              \
     } while (0)
 /* the outcome of comparing integers or floats that are not NaN, for the cmp of a jump: 0 below, 1 equal, 2 above */
-#define OUTCOME(a, b) (((a) >= (b)) + ((a) > (b)))
+#define OUTCOME(a, b) ((a) < (b) ? 0 : (a) == (b) ? 1 : 2)
+/* a jump by comparing two floats, in an instruction of len bytes with pop operands on the stack; NaN goes the general way */
+#define CMP_FLOATS(a, b, len, pop)      \
+    do {                                \
+        const float a_ = (a), b_ = (b); \
+        if (a_ < b_) ir = 0;            \
+        else if (a_ == b_) ir = 1;      \
+        else if (a_ > b_) ir = 2;       \
+        else {                          \
+            n = len;                    \
+            goto cmp_general;           \
+        }                               \
+        sp -= pop;                      \
+        pc += len;                      \
+        goto cmp_take;                  \
+    } while (0)
 /* a string of the module that runs, which has one string for each text (code.h) */
 #define OWN_STR(u) ((uintptr_t)(u) - (uintptr_t)run.mod->unit.base < run.mod->unit.size)
 
-    /* the arithmetic operators on floats, from MUL to SUB */
-    static const void *const float_go[] = {
-        [DGXT_I_MUL - DGXT_I_MUL] = &&f_mul, [DGXT_I_DIV - DGXT_I_MUL] = &&f_div, [DGXT_I_MOD - DGXT_I_MUL] = &&l_binary,
-        [DGXT_I_ADD - DGXT_I_MUL] = &&f_add, [DGXT_I_SUB - DGXT_I_MUL] = &&f_sub,
-    };
-    static const void *const float_go_k[] = {
-        [DGXT_I_MUL_K - DGXT_I_MUL_K] = &&fk_mul, [DGXT_I_DIV_K - DGXT_I_MUL_K] = &&fk_div, [DGXT_I_MOD_K - DGXT_I_MUL_K] = &&k_general,
-        [DGXT_I_ADD_K - DGXT_I_MUL_K] = &&fk_add, [DGXT_I_SUB_K - DGXT_I_MUL_K] = &&fk_sub,
-    };
     /* the comparisons, from LT to NE: bit 0, 1 or 2 tells whether one holds when a is below, equal to or above b */
     static const uint8_t holds[] = {
         [DGXT_I_LT - DGXT_I_LT] = 1, [DGXT_I_GT - DGXT_I_LT] = 4, [DGXT_I_LE - DGXT_I_LT] = 3,
         [DGXT_I_GE - DGXT_I_LT] = 6, [DGXT_I_EQ - DGXT_I_LT] = 2, [DGXT_I_NE - DGXT_I_LT] = 5,
     };
 
+    __asm__("" : "=r"(table) : "0"(go));
     if (f_kind(frame_at(x, x->frame)) == DGXT_FRAME_NATIVE) goto resume;
     LOAD();
     NEXT();
@@ -9195,16 +9764,22 @@ l_push_const: {
     NEXT();
 }
 l_push_int:
-    *sp++ = dgxt_value_int((int8_t)pc[1]);
+    PUT_INT(*sp, (int8_t)pc[1]);
+    sp++;
     pc += 2;
     NEXT();
 l_push_i32:
-    *sp++ = dgxt_value_int(I32(pc + 1));
+    PUT_INT(*sp, I32(pc + 1));
+    sp++;
     pc += 5;
     NEXT();
 l_pop:
     --sp;
-    DROP(*sp);
+    /* the result of lappend, which the variable holds too, is let go here */
+    if (DGXT_COUNTED(sp->kind)) {
+        if (*(uint32_t *)sp->obj > 1) --*(uint32_t *)sp->obj;
+        else dgxt_drop(mem_of(x), *sp);
+    }
     pc += 1;
     NEXT();
 l_popn:
@@ -9212,12 +9787,6 @@ l_popn:
         --sp;
         DROP(*sp);
     }
-    pc += 2;
-    NEXT();
-l_pick:
-    *sp = sp[-1 - pc[1]];
-    REF(*sp);
-    sp++;
     pc += 2;
     NEXT();
 l_jump:
@@ -9258,44 +9827,65 @@ l_jump_false:
     /*
      * ---- Comparisons that jump: integers, and floats against floats
      * neither of which is NaN, here; the rest in insn_jump_cmp(). Every
-     * form keeps its outcomes at pc[n - 3] and its target at pc + n - 2, n
-     * bytes long ----
+     * form ends with its outcomes and its target: they are read behind pc,
+     * once it is past the instruction ----
      */
 l_jump_cmp:
-    n = 4;
-    if (quick_int(sp[-2], &na.i) && quick_int(sp[-1], &nb.i)) {
-        sp -= 2;
+    if (BOTH(DGXT_FLOAT)) CMP_FLOATS(sp[-2].f, sp[-1].f, 4, 2);
+    if (!quick_int(sp[-2], &ia) || !quick_int(sp[-1], &ib)) {
+        n = 4;
+        goto cmp_general;
+    }
+    sp -= 2;
+    pc += 4;
+    goto cmp_ints;
+l_jump_cmp_k:
+    if (!quick_int(sp[-1], &ia)) {
+        n = 8;
+        goto cmp_general;
+    }
+    ib = I32(pc + 1);
+    sp--;
+    pc += 8;
+    goto cmp_ints;
+l_jump_cmp_ll: {
+    const dgxt_value_t *a = &run.locals[pc[1]], *b = &run.locals[pc[2]];
+again_ll:
+    if (quick_int(*a, &ia) && quick_int(*b, &ib)) {
+        pc += 6;
         goto cmp_ints;
     }
-    if (quick_num(sp[-2], &na) != DGXT_NUM_FLOAT || quick_num(sp[-1], &nb) != DGXT_NUM_FLOAT || na.f != na.f || nb.f != nb.f) goto cmp_general;
-    sp -= 2;
-    goto cmp_floats;
-l_jump_cmp_k:
-    n    = 8;
-    nb.i = I32(pc + 1);
-    if (!quick_int(sp[-1], &na.i)) goto cmp_general;
-    sp--;
-    goto cmp_ints;
-l_jump_cmp_ll:
+    if (a->kind == DGXT_FLOAT && b->kind == DGXT_FLOAT) CMP_FLOATS(a->f, b->f, 6, 0);
+    /* a link, of upvar, global or a method, leads to a cell that is none, or the general way follows it */
+    if (a->kind == DGXT_ALIAS || b->kind == DGXT_ALIAS) {
+        if (a->kind == DGXT_ALIAS) a = a->link;
+        if (b->kind == DGXT_ALIAS) b = b->link;
+        if (a->kind != DGXT_ALIAS && b->kind != DGXT_ALIAS) goto again_ll;
+    }
     n = 6;
-    if (quick_int(run.locals[pc[1]], &na.i) && quick_int(run.locals[pc[2]], &nb.i)) goto cmp_ints;
-    if (quick_num(run.locals[pc[1]], &na) != DGXT_NUM_FLOAT || quick_num(run.locals[pc[2]], &nb) != DGXT_NUM_FLOAT || na.f != na.f || nb.f != nb.f)
+    goto cmp_general;
+}
+l_jump_cmp_lk: {
+    const dgxt_value_t *a = &run.locals[pc[1]];
+    if (!quick_int(*a, &ia) && (a->kind != DGXT_ALIAS || !quick_int(*a->link, &ia))) {
+        n = 9;
         goto cmp_general;
-    goto cmp_floats;
-l_jump_cmp_lk:
-    n    = 9;
-    nb.i = I32(pc + 2);
-    if (!quick_int(run.locals[pc[1]], &na.i)) goto cmp_general;
+    }
+}
+    ib = I32(pc + 2);
+    pc += 9;
 cmp_ints:
-    ir = OUTCOME(na.i, nb.i);
+    ir = OUTCOME(ia, ib);
 cmp_take:
-    if (pc[n - 3] >> ir & 1) JUMP(U16(pc + n - 2));
-    pc += n;
+    if (pc[-3] >> ir & 1) {
+        const uint8_t *to = run.code + U16(pc - 2);
+        if (to < pc && !--run.budget) {
+            pc = to;
+            goto out;
+        }
+        pc = to;
+    }
     NEXT();
-cmp_floats:
-    /* NaN goes the general way: unordered for == and !=, an error for the others */
-    ir = OUTCOME(na.f, nb.f);
-    goto cmp_take;
 l_done: {
     /*
      * The frame of a procedure that keeps no records ends here, its result in place of the words of its call: its
@@ -9303,17 +9893,17 @@ l_done: {
      */
     dgxt_value_t *h = x->cells + x->frame;
     if (f_kind(h) == DGXT_FRAME_PROC && !h[2].late) {
-        dgxt_value_t *r = x->cells + f_result(h);
-        rv              = sp[-1];
-        /* its locals and the copies of its parameters, then its stack; the header holds nothing */
-        for (dgxt_value_t *c = r; c < h; c++)
+        dgxt_value_t *r = x->cells + f_result(h), *c;
+        /* its locals and the copies of its parameters, the result taking the place of the first; then its stack */
+        DROP(*r);
+        *r = sp[-1];
+        for (c = r + 1; c < h; c++)
             DROP(*c);
-        for (dgxt_value_t *c = h + DGXT_FRAME_CELLS; c < sp - 1; c++)
+        for (c = h + DGXT_FRAME_CELLS; c < sp - 1; c++)
             DROP(*c);
-        *r       = rv;
         x->frame = f_prev(h);
-        x->sp    = (uint32_t)(r + 1 - x->cells);
-        LOAD();
+        sp       = r + 1;
+        LOAD_CODE();
         NEXT();
     }
 }
@@ -9330,81 +9920,68 @@ l_done: {
     NEXT();
 l_invoke: {
     /*
-     * A procedure linked already, with neither args nor copies of its parameters, called with no more words than
-     * it has parameters, those left out having default values, gets its frame here; anything else goes the long
-     * way, which also gives the errors.
+     * A procedure linked already, without args, gets its frame here; when it is called with fewer words than it has
+     * parameters, or is a method, invoke_fit() looks at the call first; anything else goes the long way, which also
+     * gives the errors.
      */
     const dgxt_command_t *cmd = run.mod->unit.links[U16(pc + 1)];
-    dgxt_module_t        *pm  = NULL;
-    uint32_t              pi  = 0;
+    dgxt_module_t        *pm  = run.mod;
+    uint32_t              pi;
     n                         = pc[3];
     pc += 4;
     /* a procedure of the module without a name is linked by its number, and called once its proc has run */
-    if (DGXT_OWN_READY(cmd)) pm = run.mod, pi = DGXT_OWN_PROC(cmd);
+    if (DGXT_OWN_READY(cmd)) pi = DGXT_OWN_PROC(cmd);
     else if (cmd && !DGXT_IS_OWN(cmd) && cmd->kind == DGXT_COMMAND_PROC) pm = cmd->mod, pi = cmd->proc;
-    if (pm) {
-        const dgxt_block_t *pr = dgxt_unit_proc(&pm->unit, pi);
-        const dgxt_block_t *pb = pr;
-        dgxt_value_t       *w = sp - n, *h = w + pb->nlocals;
-        /* a method whose object my or next of the code calls after destroy goes the long way too, to its error */
-        if (!pr->flags && n <= pr->nparams && (uint32_t)(h - x->cells) + DGXT_FRAME_CELLS + pb->stack <= x->ncells &&
-            (pr->parent == DGXT_NONE16 || !n || w->kind != DGXT_REF || !(w->ref->flags & (DGXT_OBJECT_DEAD | DGXT_OBJECT_DYING)))) {
-            const uint16_t *defaults = dgxt_block_defaults(&pm->unit, pr);
-            dgxt_value_t   *c        = sp;
-            for (; c < w + pr->nparams; c++) {
-                if (defaults[c - w] == DGXT_NONE16) goto invoke_long;
-                *c = dgxt_unit_value(&pm->unit, defaults[c - w]);
-            }
-            for (; c < h; c++)
-                *c = dgxt_value_none();
-            /* where the caller goes on */
-            x->cells[x->frame + 1].aux16 = (uint16_t)(pc - run.code);
-            frame_put(h, DGXT_FRAME_PROC, pm, pm->unit.procs[pi], x->frame, (uint32_t)(w - x->cells), (uint32_t)(w - x->cells), DGXT_I_INVOKE,
-                      (uint8_t)n, pr->nparams);
-            x->frame = (uint16_t)(h - x->cells);
-            run.mod    = pm;
-            run.code   = pm->unit.base + pb->code;
-            pc         = run.code;
-            run.locals = w;
-            sp       = h + DGXT_FRAME_CELLS;
-            if (!--run.budget) goto out;
-            NEXT();
+    else goto invoke_long;
+    pi                     = pm->unit.procs[pi];
+    const dgxt_block_t *pb = &pm->unit.blocks[pi];
+    dgxt_value_t       *w = sp - n, *h = w + pb->nlocals, *c;
+    /* room is asked for as though it kept copies of its parameters: when only they do not fit, the long way tells whether it does */
+    if ((uint32_t)(h - x->cells) + pb->nparams + DGXT_FRAME_CELLS + pb->stack > x->ncells) goto invoke_long;
+    if (n != pb->nparams || (pb->flags & ~DGXT_PROC_KEEP) || pb->parent != DGXT_NONE16) {
+        if (!(sp = invoke_fit(pm, pb, sp, n))) {
+            sp = w + n;
+            goto invoke_long;
         }
     }
+    /* the words lie under sp, one for each parameter; the other locals have no value */
+    for (c = sp; c < h; c++)
+        cell_none(c);
+    /* a body that may change its parameters gets copies of them, for info level */
+    if (pb->flags)
+        for (c = w; c < sp; c++, h++) {
+            *h = *c;
+            REF(*c);
+        }
+    /* where the caller goes on */
+    x->cells[x->frame + 1].aux16 = (uint16_t)(pc - run.code);
+    frame_put(h, DGXT_FRAME_PROC, pm, pi, x->frame, (uint32_t)(w - x->cells), (uint32_t)(w - x->cells), DGXT_I_INVOKE, (uint8_t)n, pb->nparams);
+    x->frame   = (uint16_t)(h - x->cells);
+    run.mod    = pm;
+    run.code   = pm->unit.base + pb->code;
+    pc         = run.code;
+    run.locals = w;
+    sp         = h + DGXT_FRAME_CELLS;
+    if (!--run.budget) goto out;
+    NEXT();
+}
 invoke_long:
     SAVE();
     ec = insn_invoke(x, run.mod, U16(pc - 3), pc[-1], DGXT_I_INVOKE, &ev);
     goto called;
-}
 l_invoke_c_k8:
     n  = pc[2];
     ec = invoke_c(x, c_link(run.mod, pc[1]), sp - n, INVOKE_AT(pc + 5 - run.code, n), dgxt_unit_cells(&run.mod->unit, U16(pc + 3)), &ev);
     pc += 5;
     goto c_first;
-l_invoke_c_k:
-    n  = pc[3];
-    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 6 - run.code, n), dgxt_unit_cells(&run.mod->unit, U16(pc + 4)), &ev);
-    pc += 6;
-    goto c_first;
 l_invoke_c8:
     n  = pc[2];
     ec = invoke_c(x, c_link(run.mod, pc[1]), sp - n, INVOKE_AT(pc + 3 - run.code, n), NULL, &ev);
     pc += 3;
-    goto c_first;
-l_invoke_c:
-    n  = pc[3];
-    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 4 - run.code, n), NULL, &ev);
-    pc += 4;
 c_first:
     if (ec) goto c_rest;
     sp -= n;
     sp++;
-    /* a result the next instruction would pop is let go here, and the instruction passed */
-    if (*pc == DGXT_I_POP) {
-        --sp;
-        DROP(*sp);
-        pc += 1;
-    }
     if (!--run.budget) goto out;
     NEXT();
     /* the same calls of commands whose result is not used */
@@ -9414,21 +9991,10 @@ l_invoke_c_k8_v:
         invoke_c(x, c_link(run.mod, pc[1]), sp - n, INVOKE_AT(pc + 5 - run.code, n) | INVOKE_VOID, dgxt_unit_cells(&run.mod->unit, U16(pc + 3)), &ev);
     pc += 5;
     goto c_void;
-l_invoke_c_k_v:
-    n  = pc[3];
-    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 6 - run.code, n) | INVOKE_VOID,
-                  dgxt_unit_cells(&run.mod->unit, U16(pc + 4)), &ev);
-    pc += 6;
-    goto c_void;
 l_invoke_c8_v:
     n  = pc[2];
     ec = invoke_c(x, c_link(run.mod, pc[1]), sp - n, INVOKE_AT(pc + 3 - run.code, n) | INVOKE_VOID, NULL, &ev);
     pc += 3;
-    goto c_void;
-l_invoke_c_v:
-    n  = pc[3];
-    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 4 - run.code, n) | INVOKE_VOID, NULL, &ev);
-    pc += 4;
 c_void:
     if (ec) goto c_rest;
     /* the result, in place of the words, is let go */
@@ -9450,112 +10016,49 @@ called:
     LOAD();
     if (!--run.budget) goto out;
     NEXT();
-l_tailcall: {
-    /*
-     * A procedure linked already, with neither args nor copies of its parameters, called with a word for each of
-     * them, gets its frame here, where the frame that ends lay, when that frame keeps no records and was not of a
-     * list eval ran; the rest goes to insn_tailcall()
-     */
-    const dgxt_command_t *cmd = run.mod->unit.links[U16(pc + 1)];
-    dgxt_value_t         *h   = x->cells + x->frame;
-    dgxt_module_t        *pm  = NULL;
-    uint32_t              pi  = 0;
-    n                         = pc[3];
-    pc += 4;
-    if (DGXT_OWN_READY(cmd)) pm = run.mod, pi = DGXT_OWN_PROC(cmd);
-    else if (cmd && !DGXT_IS_OWN(cmd) && cmd->kind == DGXT_COMMAND_PROC) pm = cmd->mod, pi = cmd->proc;
-    if (pm && !h[2].late && !how_list(f_how(h))) {
-        const dgxt_block_t *pr = dgxt_unit_proc(&pm->unit, pi);
-        const dgxt_block_t *pb = pr;
-        dgxt_value_t       *r = x->cells + f_result(h), *w = r + 1, *nh = w + pb->nlocals, *c;
-        /* the header of the frame that ends may lie where the locals go */
-        ir = f_prev(h);
-        /* at the bottom of a light context the procedure becomes the one its record names, when it fits; else the long way tells why not */
-        if (!pr->flags && n == pr->nparams && (uint32_t)(nh - x->cells) + DGXT_FRAME_CELLS + pb->stack <= x->ncells &&
-            (ir != DGXT_LIGHT_BOTTOM || !x->light || light_fits(x, pm, pi)) &&
-            (pr->parent == DGXT_NONE16 || !n || sp[-(int)n].kind != DGXT_REF || !(sp[-(int)n].ref->flags & (DGXT_OBJECT_DEAD | DGXT_OBJECT_DYING)))) {
-            if (ir == DGXT_LIGHT_BOTTOM && x->light) {
-                x->lmod  = pm;
-                x->lproc = (uint16_t)pi;
-            }
-            for (c = r; c < h; c++)
-                DROP(*c);
-            for (c = h + DGXT_FRAME_CELLS; c < sp - n; c++)
-                DROP(*c);
-            *r = (dgxt_value_t){.kind = DGXT_USTR,
-                                .ustr = DGXT_IS_OWN(cmd) ? dgxt_unit_proc_name(&run.mod->unit, pi)
-                                                         : dgxt_unit_str(&run.mod->unit, run.mod->unit.names[U16(pc - 3)].name)};
-            /* the words move down, never onto a word not yet moved */
-            for (c = sp - n; c < sp; c++)
-                w[c - (sp - n)] = *c;
-            for (c = w + n; c < nh; c++)
-                *c = dgxt_value_none();
-            frame_put(nh, DGXT_FRAME_PROC, pm, pm->unit.procs[pi], (uint32_t)ir, (uint32_t)(w - x->cells), (uint32_t)(r - x->cells), HOW_TAILCALL,
-                      (uint8_t)n, (uint8_t)n);
-            x->frame = (uint16_t)(nh - x->cells);
-            run.mod    = pm;
-            run.code   = pm->unit.base + pb->code;
-            pc         = run.code;
-            run.locals = w;
-            sp       = nh + DGXT_FRAME_CELLS;
+l_invoke_core:
+    pc += 3;
+    /* lindex of a list at an integer: its element here; any other value or index by the command */
+    if (pc[-2] == DGXT_CORE_LINDEX && pc[-1] == 2 && sp[-1].kind == DGXT_INT) {
+        n = (uint32_t)sp[-1].i;
+        if (sp[-2].kind == DGXT_LIST) {
+            /* the element takes the place of the list, whose reference goes: mostly one of several */
+            dgxt_list_t *l = sp[-2].list;
+            sp--;
+            if (n < l->count) {
+                sp[-1] = l->items[n];
+                REF(sp[-1]);
+            } else sp[-1] = dgxt_value_empty();
+            if (l->refs > 1) l->refs--;
+            else dgxt_drop(mem_of(x), (dgxt_value_t){.kind = DGXT_LIST, .list = l});
+            if (!--run.budget) goto out;
+            NEXT();
+        }
+        if (sp[-2].kind == DGXT_ULIST) {
+            const dgxt_ulist_t *l = sp[-2].ulist;
+            sp--;
+            sp[-1] = n < l->count ? dgxt_ulist_value(l, n) : dgxt_value_empty();
             if (!--run.budget) goto out;
             NEXT();
         }
     }
     SAVE();
-    insn_tailcall(x, run.mod, U16(pc - 3), pc[-1]);
-    goto tail_ended;
-}
-l_tailcall_x:
-    pc += 1;
-    SAVE();
-    insn_tailcall_x(x);
-tail_ended:
-    /*
-     * the procedure called, the caller with the result or an exception taken, or a command in C that waits or runs a
-     * body; a call that paused the context is a step, as at raise_x
-     */
-    if (x->state != DGXT_CTX_READY) {
-        if (x->state == DGXT_CTX_TRACE) goto traced_ok;
-        run.budget--;
-        goto stop;
-    }
-    if (f_kind(frame_at(x, x->frame)) == DGXT_FRAME_NATIVE) goto resume;
-    LOAD();
-    if (!--run.budget) goto out;
-    NEXT();
-l_invoke_core:
-    pc += 3;
-    SAVE();
     ec = insn_invoke_core(x, pc[-2], pc[-1], DGXT_I_INVOKE_CORE, &ev);
-    goto core_called;
-l_invoke_core_x:
-    pc += 2;
-    SAVE();
-    ec = insn_invoke_core(x, pc[-1], 0, DGXT_I_INVOKE_CORE_X, &ev);
 core_called:
     if (ec) goto raise_x;
     sp = x->cells + x->sp;
     if (!--run.budget) goto out;
     NEXT();
-l_pause:
-    /* after ms, after next ms: the context pauses after it, a step, as when the command after runs; a light one does not */
-    if (x->light) {
-        pc += 6;
-        ec = fail_text(x, &ev, dgxt_no_wait_text(x));
-        goto raise;
-    }
-    n = pc[1];
-    if (!(n & DGXT_PAUSE_VOID)) *sp++ = dgxt_value_empty();
-    pc += 6;
-    SAVE();
-    dgxt_ctx_pause(x, n & DGXT_PAUSE_NEXT, I32(pc - 4));
-    run.budget--;
-    goto stop;
 
     /* ---- Variables: plain locals and linked globals here, the rest in var_insn() ---- */
 l_load_l: {
-    dgxt_value_t *cell = &run.locals[pc[1]];
+    const dgxt_value_t *cell = &run.locals[pc[1]];
+    /* a value that owns no memory, by one test */
+    if (__builtin_expect(PLAIN(cell->kind), 1)) {
+        *sp++ = *cell;
+        pc += 2;
+        NEXT();
+    }
     if (cell->kind == DGXT_ALIAS) cell = cell->link;
     /* none, a link that leads on, or a variable in the memory of the program */
     if (cell->kind <= DGXT_CVAR) goto l_var;
@@ -9576,50 +10079,113 @@ l_store_l: {
     dgxt_value_t *cell = &run.locals[pc[1]];
     if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto l_var;
     REF(sp[-1]);
-    DROP(*cell);
-    *cell = sp[-1];
+    REPLACE(cell, sp[-1]);
     pc += 2;
     NEXT();
 }
 l_incr_l: {
     dgxt_value_t *cell = &run.locals[pc[1]];
-    if (!quick_int(*cell, &na.i) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &na.i))) goto l_var;
-    if (!quick_int(sp[-1], &nb.i) || __builtin_add_overflow(na.i, nb.i, &ir)) goto l_var;
-    *cell = sp[-1] = dgxt_value_int(ir);
+    if (!quick_int(*cell, &ia) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &ia))) goto l_var;
+    if (!quick_int(sp[-1], &ib) || __builtin_add_overflow(ia, ib, &ir)) goto l_var;
+    PUT_INT(*cell, ir);
+    PUT_INT(sp[-1], ir);
     pc += 2;
     NEXT();
 }
 l_load_list_l: {
     dgxt_value_t *cell = &run.locals[pc[1]];
     if (cell->kind == DGXT_ALIAS) cell = cell->link;
-    if (cell->kind != DGXT_LIST && cell->kind != DGXT_ULIST) goto l_var;
-    REF(*cell);
+    if (cell->kind == DGXT_LIST) cell->list->refs++;
+    else if (cell->kind != DGXT_ULIST) goto l_var;
     *sp++ = *cell;
     pc += 2;
     NEXT();
 }
+l_lappend_l: {
+    /* a value after those of a list the variable alone holds, with room for it and no text made; the rest in var_insn() */
+    dgxt_value_t  *cell = &run.locals[pc[1]];
+    const uint8_t *next = pc + 3;
+    if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto l_var;
+lappend_cell:
+    if (next[-1] != 1 || cell->kind != DGXT_LIST) goto l_var;
+    dgxt_list_t *l = cell->list;
+    if (l->refs != 1 || l->count >= l->cap || l->text.kind != DGXT_NONE) goto l_var;
+    l->items[l->count++] = sp[-1];
+    pc                   = next;
+    /* the result is the list, which mostly the next instruction lets go */
+    if (*pc == DGXT_I_POP) {
+        sp--;
+        pc += 1;
+        NEXT();
+    }
+    l->refs++;
+    sp[-1] = *cell;
+    NEXT();
+l_lappend_g: {
+    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
+    if (!g || g->flags) goto l_var;
+    cell = &g->value;
+    next = pc + 4;
+    goto lappend_cell;
+}
+}
+l_lset_l: {
+    /* an element of a list only the variable holds, at an integer, changed here; the rest by the command */
+    dgxt_value_t  *cell = &run.locals[pc[1]];
+    const uint8_t *next = pc + 2;
+    if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto lset_long;
+lset_cell:
+    if (cell->kind != DGXT_LIST || sp[-2].kind != DGXT_INT) goto lset_long;
+    dgxt_list_t *l = cell->list;
+    n              = (uint32_t)sp[-2].i;
+    if (l->refs != 1 || n >= l->count) goto lset_long;
+    /* the text of the list is no longer its own */
+    DROP(l->text);
+    l->text.kind = DGXT_NONE;
+    REPLACE(&l->items[n], sp[-1]);
+    sp -= 2;
+    pc = next;
+    /*
+     * the result is the variable, mostly let go by the next instruction; it is read anew, as the element may have been
+     * the last reference to an object of the program, whose release function may write this variable
+     */
+    if (*pc == DGXT_I_POP) pc += 1;
+    else {
+        REF(*cell);
+        *sp++ = *cell;
+    }
+    if (!--run.budget) goto out;
+    NEXT();
+l_lset_g: {
+    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
+    if (!g || g->flags) goto lset_long;
+    cell = &g->value;
+    next = pc + 3;
+    goto lset_cell;
+}
+}
 l_store_l_void: {
     dgxt_value_t *cell = &run.locals[pc[1]];
     if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto l_var;
-    DROP(*cell);
-    *cell = *--sp;
+    sp--;
+    REPLACE(cell, *sp);
     pc += 2;
     NEXT();
 }
 l_incr_l_void: {
     dgxt_value_t *cell = &run.locals[pc[1]];
-    if (!quick_int(*cell, &na.i) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &na.i))) goto l_var;
-    if (!quick_int(sp[-1], &nb.i) || __builtin_add_overflow(na.i, nb.i, &ir)) goto l_var;
-    *cell = dgxt_value_int(ir);
+    if (!quick_int(*cell, &ia) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &ia))) goto l_var;
+    if (!quick_int(sp[-1], &ib) || __builtin_add_overflow(ia, ib, &ir)) goto l_var;
+    PUT_INT(*cell, ir);
     sp--;
     pc += 2;
     NEXT();
 }
 l_incr_l_k: {
     dgxt_value_t *cell = &run.locals[pc[1]];
-    if (!quick_int(*cell, &na.i) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &na.i))) goto l_var;
-    if (__builtin_add_overflow(na.i, (int8_t)pc[2], &ir)) goto l_var;
-    *cell = dgxt_value_int(ir);
+    if (!quick_int(*cell, &ia) && (cell->kind != DGXT_ALIAS || !(cell = alias_cell(cell)) || !quick_int(*cell, &ia))) goto l_var;
+    if (__builtin_add_overflow(ia, (int8_t)pc[2], &ir)) goto l_var;
+    PUT_INT(*cell, ir);
     pc += 3;
     NEXT();
 }
@@ -9633,171 +10199,414 @@ l_load_list_g: {
     pc += 3;
     NEXT();
 }
-l_store_g: {
-    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
-    if (!g || g->flags) goto l_var;
-    REF(sp[-1]);
-    DROP(g->value);
-    g->value = sp[-1];
-    pc += 3;
-    NEXT();
-}
 l_store_g_void: {
     dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
     if (!g || g->flags) goto l_var;
-    DROP(g->value);
-    g->value = *--sp;
-    pc += 3;
-    NEXT();
-}
-l_incr_g: {
-    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
-    if (!g || g->flags || !quick_int(g->value, &na.i) || !quick_int(sp[-1], &nb.i) || __builtin_add_overflow(na.i, nb.i, &ir)) goto l_var;
-    g->value = sp[-1] = dgxt_value_int(ir);
-    pc += 3;
-    NEXT();
-}
-l_incr_g_void: {
-    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
-    if (!g || g->flags || !quick_int(g->value, &na.i) || !quick_int(sp[-1], &nb.i) || __builtin_add_overflow(na.i, nb.i, &ir)) goto l_var;
-    g->value = dgxt_value_int(ir);
     sp--;
+    REPLACE(&g->value, *sp);
     pc += 3;
     NEXT();
 }
 l_incr_g_k: {
     dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
-    if (!g || g->flags || !quick_int(g->value, &na.i) || __builtin_add_overflow(na.i, (int8_t)pc[3], &ir)) goto l_var;
-    g->value = dgxt_value_int(ir);
+    if (!g || g->flags || !quick_int(g->value, &ia) || __builtin_add_overflow(ia, (int8_t)pc[3], &ir)) goto l_var;
+    PUT_INT(g->value, ir);
     pc += 4;
-    NEXT();
-}
-    /* the variables of a class where they lie in the owner; a write through the function of the owner, a field, an error the long way */
-l_param: {
-    const char *owner = x->owner;
-    if (!owner) goto l_owner;
-    *sp++ = dgxt_value_int(((const int32_t *)(const void *)(owner + x->tcl->owner->params))[pc[1]]);
-    pc += 4;
-    NEXT();
-}
-l_param_set_void: {
-    char *owner = x->owner;
-    if (!owner || x->tcl->owner->set || !quick_int(sp[-1], &na.i)) goto l_owner;
-    ((int32_t *)(void *)(owner + x->tcl->owner->params))[pc[1]] = na.i;
-    sp--;
-    pc += 4;
-    NEXT();
-}
-l_param_incr_k: {
-    char *owner = x->owner;
-    if (!owner || x->tcl->owner->set) goto l_owner;
-    int32_t *at = (int32_t *)(void *)(owner + x->tcl->owner->params) + pc[1];
-    if (__builtin_add_overflow(*at, (int8_t)pc[4], &ir)) goto l_owner;
-    *at = ir;
-    pc += 5;
     NEXT();
 }
 
     /* ---- Operators: a short way, else the general one ---- */
 l_add:
-    ARITH(!__builtin_add_overflow(na.i, nb.i, &ir));
+    ARITH(!__builtin_add_overflow(ia, ib, &ir), +);
 l_sub:
-    ARITH(!__builtin_sub_overflow(na.i, nb.i, &ir));
+    ARITH(!__builtin_sub_overflow(ia, ib, &ir), -);
 l_mul:
-    ARITH(!__builtin_mul_overflow(na.i, nb.i, &ir));
-put_int:
-    /* the operands of a short way own no memory */
+    ARITH(!__builtin_mul_overflow(ia, ib, &ir), *);
+put_same:
+    /* an integer in place of two: the cell under the top holds its kind already */
     sp--;
-    sp[-1] = dgxt_value_int(ir);
+    sp[-1].i = ir;
+    pc += 1;
+    NEXT();
+put_float:
+    /* a float in place of two; the general way gives the error of a NaN */
+    if (fr != fr) goto l_binary;
+    sp--;
+    sp[-1].f = fr;
     pc += 1;
     NEXT();
 
+    /* ---- Operators .L ---- */
+l_mul_l:
+    ARITH_L(!__builtin_mul_overflow(ia, ib, &ir), *);
+l_add_l:
+    ARITH_L(!__builtin_add_overflow(ia, ib, &ir), +);
+l_sub_l:
+    ARITH_L(!__builtin_sub_overflow(ia, ib, &ir), -);
+put_int_l:
+    /* the cell holds the kind of the result already */
+    sp[-1].i = ir;
+    pc += 2;
+    NEXT();
+put_float_l:
+    if (fr != fr) goto arith_l_general;
+    sp[-1].f = fr;
+    pc += 2;
+    NEXT();
+
+    /*
+     * ---- Joined instructions: the operands of the instructions they stand for where these lie, a short way for what is
+     * common; else the first of them alone, with pc and the stack as they were (code.h) ----
+     */
+l_add_lls:
+    JOINED_LL(!__builtin_add_overflow(ia, ib, &ir), +, push_int_ll, push_float_ll);
+l_sub_lls:
+    JOINED_LL(!__builtin_sub_overflow(ia, ib, &ir), -, push_int_ll, push_float_ll);
+l_mul_lls:
+    JOINED_LL(!__builtin_mul_overflow(ia, ib, &ir), *, push_int_ll, push_float_ll);
+push_int_ll:
+    PUT_INT(*sp, ir);
+    sp++;
+    pc += 4;
+    NEXT();
+push_float_ll:
+    if (fr != fr) goto l_load_l;
+    PUT_FLOAT(*sp, fr);
+    sp++;
+    pc += 4;
+    NEXT();
+l_add_lll:
+    JOINED_LL(!__builtin_add_overflow(ia, ib, &ir), +, store_int_ll, store_float_ll);
+l_mul_lll:
+    JOINED_LL(!__builtin_mul_overflow(ia, ib, &ir), *, store_int_ll, store_float_ll);
+store_int_ll:
+    pc += 6;
+store_int: {
+    /* the result goes to the local STORE_L_VOID, just passed, names; one with a value that owns memory is left to it */
+    dgxt_value_t *cell = &run.locals[pc[-1]];
+    if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto push_int;
+    if (__builtin_expect(DGXT_COUNTED(cell->kind), 0)) goto push_int;
+    PUT_INT(*cell, ir);
+    NEXT();
+}
+store_float_ll:
+    if (fr != fr) goto l_load_l;
+    pc += 6;
+store_float: {
+    dgxt_value_t *cell = &run.locals[pc[-1]];
+    if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto push_float;
+    if (__builtin_expect(DGXT_COUNTED(cell->kind), 0)) goto push_float;
+    PUT_FLOAT(*cell, fr);
+    NEXT();
+}
+push_int:
+    PUT_INT(*sp, ir);
+    goto pushed;
+push_float:
+    PUT_FLOAT(*sp, fr);
+pushed:
+    /* STORE_L_VOID runs by itself */
+    sp++;
+    pc -= 2;
+    NEXT();
+l_add_sll: {
+    __label__ rest;
+    const dgxt_value_t *b = &run.locals[pc[1]];
+    if (__builtin_expect(b->kind == DGXT_ALIAS, 0)) b = b->link;
+    if (__builtin_expect(b->kind != sp[-1].kind, 0)) goto rest;
+    if (b->kind == DGXT_FLOAT) {
+        fr = sp[-1].f + b->f;
+        if (__builtin_expect(fr != fr, 0)) goto rest;
+        sp--;
+        pc += 4;
+        goto store_float;
+    }
+    if (__builtin_expect(b->kind != DGXT_INT || __builtin_add_overflow(sp[-1].i, b->i, &ir), 0)) goto rest;
+    sp--;
+    pc += 4;
+    goto store_int;
+    JOINED_REST(arith_l_general);
+}
+l_add_lks:
+    JOINED_LK(!__builtin_add_overflow(ia, ib, &ir));
+l_sub_lks:
+    JOINED_LK(!__builtin_sub_overflow(ia, ib, &ir));
+l_mul_lks:
+    JOINED_LK(!__builtin_mul_overflow(ia, ib, &ir));
+l_add_lfs:
+    JOINED_LF(+);
+l_mul_lfs:
+    JOINED_LF(*);
+l_move_ll: {
+    __label__ rest;
+    const dgxt_value_t *a    = &run.locals[pc[1]];
+    dgxt_value_t       *cell = &run.locals[pc[3]];
+    if (__builtin_expect(a->kind <= DGXT_CVAR || cell->kind == DGXT_ALIAS, 0)) goto rest;
+    REF(*a);
+    REPLACE(cell, *a);
+    pc += 4;
+    NEXT();
+    JOINED_REST(l_load_l);
+}
+l_load_ll: {
+    __label__ rest;
+    const dgxt_value_t *a = &run.locals[pc[1]], *b = &run.locals[pc[3]];
+    if (__builtin_expect(!PLAIN(a->kind) || !PLAIN(b->kind), 0)) goto rest;
+    sp[0] = *a;
+    sp[1] = *b;
+    sp += 2;
+    pc += 4;
+    NEXT();
+    JOINED_REST(l_load_l);
+}
+l_incr_ll: {
+    __label__ rest;
+    const dgxt_value_t *a    = &run.locals[pc[1]];
+    dgxt_value_t       *cell = &run.locals[pc[3]];
+    if (__builtin_expect(a->kind != DGXT_INT || cell->kind != DGXT_INT, 0)) goto rest;
+    if (__builtin_expect(__builtin_add_overflow(cell->i, a->i, &ir), 0)) goto rest;
+    cell->i = ir;
+    pc += 4;
+    NEXT();
+    JOINED_REST(l_load_l);
+}
+l_lindex_lls: {
+    __label__ rest;
+    JOINED_ELEMENT(v);
+    REF(*v);
+    *sp++ = *v;
+    pc += 7;
+    if (!--run.budget) goto out;
+    NEXT();
+    JOINED_REST(l_load_list_l);
+}
+l_lindex_lla: {
+    __label__ rest;
+    JOINED_ELEMENT(v);
+    if (__builtin_expect(v->kind != DGXT_INT || sp[-1].kind != DGXT_INT, 0)) goto rest;
+    if (__builtin_expect(__builtin_add_overflow(sp[-1].i, v->i, &ir), 0)) goto rest;
+    sp[-1].i = ir;
+    pc += 8;
+    if (!--run.budget) goto out;
+    NEXT();
+    JOINED_REST(l_load_list_l);
+}
+l_lset_lkl: {
+    /* an element of a list only the variable holds, with no text made, changed for an integer */
+    __label__ rest;
+    const dgxt_value_t *l = &run.locals[pc[5]], *at = &run.locals[pc[1]];
+    if (__builtin_expect(l->kind != DGXT_LIST || at->kind != DGXT_INT, 0)) goto rest;
+    n = (uint32_t)at->i;
+    if (__builtin_expect(l->list->refs != 1 || n >= l->list->count || l->list->text.kind != DGXT_NONE, 0)) goto rest;
+    dgxt_value_t *item = &l->list->items[n];
+    if (__builtin_expect(DGXT_COUNTED(item->kind), 0)) goto rest;
+    PUT_INT(*item, (int8_t)pc[3]);
+    pc += 7;
+    if (!--run.budget) goto out;
+    NEXT();
+    JOINED_REST(l_load_l);
+}
+l_jump_cmp_sf: {
+    __label__ rest;
+    if (__builtin_expect(sp[-1].kind != DGXT_FLOAT, 0)) goto rest;
+    const float a = sp[-1].f, b = float_of(I32(pc + 1));
+    if (a < b) ir = 0;
+    else if (a > b) ir = 2;
+    else if (a == b) ir = 1;
+    else goto rest;
+    sp--;
+    pc += 9;
+    goto cmp_take;
+    JOINED_REST(l_push_float);
+}
+l_jump_cmp_sl: {
+    __label__ rest;
+    const dgxt_value_t *b = &run.locals[pc[1]];
+    if (__builtin_expect(b->kind != DGXT_INT || sp[-1].kind != DGXT_INT, 0)) goto rest;
+    ib = b->i;
+    ia = sp[-1].i;
+    sp--;
+    pc += 6;
+    goto cmp_ints;
+    JOINED_REST(l_load_l);
+}
+l_foreach_next_ll: {
+    __label__ rest;
+    dgxt_value_t *state = &run.locals[pc[2]], *cell = &run.locals[pc[7]];
+    if (__builtin_expect(state[0].kind != DGXT_LIST || state[1].kind != DGXT_INT || cell->kind == DGXT_ALIAS, 0)) goto rest;
+    const dgxt_list_t *l = state[0].list;
+    n                    = (uint32_t)state[1].i;
+    if (__builtin_expect(n >= l->count, 0)) goto rest;
+    state[1].i = (int32_t)(n + 1);
+    REF(l->items[n]);
+    REPLACE(cell, l->items[n]);
+    pc += 8;
+    NEXT();
+    JOINED_REST(l_foreach_next_l);
+}
+
     /* ---- Operators .K: a short way for an integer or a float, else the general one ---- */
 l_add_k:
-    ARITH_K(!__builtin_add_overflow(na.i, nb.i, &ir));
+    ARITH_K(!__builtin_add_overflow(ia, ib, &ir));
 l_sub_k:
-    ARITH_K(!__builtin_sub_overflow(na.i, nb.i, &ir));
+    ARITH_K(!__builtin_sub_overflow(ia, ib, &ir));
 l_mul_k:
-    ARITH_K(!__builtin_mul_overflow(na.i, nb.i, &ir));
+    ARITH_K(!__builtin_mul_overflow(ia, ib, &ir));
 l_compare_k:
-    if (!quick_int(sp[-1], &na.i)) goto k_general;
-    nb.i = I32(pc + 1);
-    ir   = holds[*pc - DGXT_I_LT_K] >> OUTCOME(na.i, nb.i) & 1;
+    if (!quick_int(sp[-1], &ia)) goto k_general;
+    ib = I32(pc + 1);
+    ir = holds[*pc - DGXT_I_LT_K] >> OUTCOME(ia, ib) & 1;
     goto put_int_k;
 put_int_k:
-    sp[-1] = dgxt_value_int(ir);
+    PUT_INT(sp[-1], ir);
     pc += 5;
     NEXT();
 
     /* ---- Operators .KF: on an integer or a float here, else the general way ---- */
-l_arith_kf:
-    nb.i = I32(pc + 1);
-    if (!quick_num(sp[-1], &na)) goto kf_general;
-    na.f = quick_float(&na);
-    if (*pc == DGXT_I_MUL_KF) fr = na.f * nb.f;
-    else if (*pc == DGXT_I_DIV_KF) fr = na.f / nb.f;
-    else if (*pc == DGXT_I_ADD_KF) fr = na.f + nb.f;
-    else fr = na.f - nb.f;
+l_arith_kf: {
+    float       fa;
+    const float fb = float_of(I32(pc + 1));
+    if (!quick_float(&sp[-1], &fa)) goto kf_general;
+    if (*pc == DGXT_I_MUL_KF) fr = fa * fb;
+    else if (*pc == DGXT_I_DIV_KF) fr = fa / fb;
+    else if (*pc == DGXT_I_ADD_KF) fr = fa + fb;
+    else fr = fa - fb;
     /* the general way gives the error of a NaN */
     if (fr != fr) goto kf_general;
-    sp[-1] = dgxt_value_float(fr);
+    PUT_FLOAT(sp[-1], fr);
     pc += 5;
     NEXT();
-arith_floats:
-    /* numbers, a float among them, as floats */
-    if (!quick_num(sp[-2], &na) || !quick_num(sp[-1], &nb)) goto l_binary;
-    na.f = quick_float(&na);
-    nb.f = quick_float(&nb);
-    goto *float_go[*pc - DGXT_I_MUL];
-f_mul:
-    fr = na.f * nb.f;
-    goto put_float;
-f_div:
-    fr = na.f / nb.f;
-    goto put_float;
-f_add:
-    fr = na.f + nb.f;
-    goto put_float;
-f_sub:
-    fr = na.f - nb.f;
-put_float:
-    /* the general way gives the error of a NaN */
-    if (fr != fr) goto l_binary;
-    sp--;
-    sp[-1] = dgxt_value_float(fr);
-    pc += 1;
-    NEXT();
+}
 l_foreach_start_l:
     n = pc[1];
     pc += 3;
     if ((ec = foreach_start(x, sp - n, n, run.locals + pc[-1], &ev))) goto raise;
     sp -= n;
     NEXT();
-l_foreach_next_l:
-    ec = foreach_next(x, sp, pc[1], pc + 5, run.locals + pc[2], &ev);
-    if (ec == YES) JUMP(U16(pc + 3));
-    pc += 5 + pc[1];
+l_foreach_next_l: {
+    dgxt_value_t  *state  = &run.locals[pc[2]];
+    const uint8_t *counts = pc + 5;
+foreach_turn:
+    /* the next element of one list made of values, for one variable, the common loop; any other in foreach_next() */
+    if (pc[1] == 1 && counts[0] == 1 && state[0].kind == DGXT_LIST && state[1].kind == DGXT_INT) {
+        const dgxt_list_t *l = state[0].list;
+        n                    = (uint32_t)state[1].i;
+        if (n >= l->count) JUMP(U16(counts - 2));
+        state[1].i = (int32_t)(n + 1);
+        *sp        = l->items[n];
+        REF(*sp);
+        sp++;
+        pc = counts + 1;
+        NEXT();
+    }
+    ec = foreach_next(x, sp, pc[1], counts, state, &ev);
+    if (ec == YES) JUMP(U16(counts - 2));
+    pc = counts + pc[1];
     if (ec) goto raise;
     sp = x->cells + x->sp;
     NEXT();
+l_foreach_next:
+    /* the same with the state under the values of the stack */
+    state  = sp - 1 - pc[1];
+    counts = pc + 4;
+    goto foreach_turn;
+}
 l_foreach_end_l:
     foreach_end_l(x, pc, run.locals);
     pc += 3;
     NEXT();
-l_case: {
-    /* the string on top against the pattern, as eq above; other values by their texts in insn_case() */
-    const dgxt_ustr_t *k = dgxt_unit_str(&run.mod->unit, U16(pc + 1));
-    if (sp[-1].kind == DGXT_USTR && sp[-1].ustr == k) JUMP(U16(pc + 3));
-    if (sp[-1].kind != DGXT_USTR || !OWN_STR(sp[-1].ustr)) {
-        if ((ec = insn_case(x, sp[-1], k, &ev)) == YES) JUMP(U16(pc + 3));
-        if (ec) {
-            pc += 5;
-            goto raise;
-        }
+l_str_eq:
+    /* two strings of the module that runs: the same string, or different texts; any other values by their texts in insn_str_eq() */
+    if (sp[-2].kind == DGXT_USTR && sp[-1].kind == DGXT_USTR) {
+        ir = *pc == DGXT_I_STR_EQ;
+        if (sp[-2].ustr == sp[-1].ustr) goto put_int;
+        ir = !ir;
+        if (OWN_STR(sp[-2].ustr) && OWN_STR(sp[-1].ustr)) goto put_int;
     }
+    pc += 1;
+    if ((ec = insn_str_eq(x, pc[-1] == DGXT_I_STR_NE, sp, &ev))) goto raise;
+    sp--;
+    NEXT();
+put_int:
+    /* the operands of a short way own no memory */
+    sp--;
+    PUT_INT(sp[-1], ir);
+    pc += 1;
+    NEXT();
+l_mod_sls: {
+    /* a joined one: the top by a local */
+    __label__ rest;
+    const dgxt_value_t *b = &run.locals[pc[1]];
+    if (__builtin_expect(b->kind != DGXT_INT || sp[-1].kind != DGXT_INT || b->i <= 0, 0)) goto rest;
+    ib       = b->i;
+    ir       = sp[-1].i % ib;
+    sp[-1].i = ir + (ir < 0 ? ib : 0);
+    pc += 3;
+    NEXT();
+    JOINED_REST(l_load_l);
+}
+l_push_float:
+    put_kind(sp, DGXT_FLOAT);
+    sp->i = I32(pc + 1);
+    sp++;
     pc += 5;
     NEXT();
+l_lindex_k: {
+    /* a list already: its element here; any other value, read as a list, in insn_lindex() */
+    dgxt_value_t v = sp[-1];
+    uint32_t     i = (uint32_t)I32(pc + 1), count;
+    pc += 5;
+    if (v.kind == DGXT_LIST) count = v.list->count;
+    else if (v.kind == DGXT_ULIST) count = v.ulist->count;
+    else {
+        if ((ec = insn_lindex(x, sp, I32(pc - 4), &ev))) goto raise;
+        NEXT();
+    }
+    /* from the end for i below 0: count + i, past the end as an unsigned number when it is below 0 as well */
+    i += (int32_t)i < 0 ? count : 0;
+    rv = i >= count ? dgxt_value_empty() : v.kind == DGXT_LIST ? v.list->items[i] : dgxt_ulist_value(v.ulist, i);
+    REF(rv);
+    DROP(v);
+    sp[-1] = rv;
+    NEXT();
 }
+l_concat:
+    n = pc[1];
+    pc += 2;
+    if ((ec = concat(x, sp - n, n, &rv, &ev))) goto raise;
+    goto words;
+l_list:
+    n = pc[1];
+    pc += 2;
+    if (dgxt_list_new(mem_of(x), sp - n, n, &rv) != DGXT_OK) {
+        ec = dgxt_fail_nomem(&ev);
+        goto raise;
+    }
+words:
+    /* the n values on top give way to rv */
+    for (; n; n--) {
+        --sp;
+        DROP(*sp);
+    }
+    *sp++ = rv;
+    NEXT();
+l_call_fn:
+    n = pc[2];
+    pc += 3;
+    /* abs and int of an integer; the one abs has no result for goes the general way */
+    if (sp[-1].kind == DGXT_INT && (pc[-2] == DGXT_FN_INT || (pc[-2] == DGXT_FN_ABS && sp[-1].i != INT32_MIN))) {
+        if (pc[-2] == DGXT_FN_ABS && sp[-1].i < 0) sp[-1].i = -sp[-1].i;
+        NEXT();
+    }
+    if ((ec = call_fn(x, pc[-2], sp - n, n, &rv, &ev))) goto raise;
+    goto words;
+l_upvar_l:
+    pc += 2;
+    if ((ec = insn_upvar(x, pc[-1], sp[-1], &ev))) goto raise;
+    --sp;
+    DROP(*sp);
+    if (!--run.budget) goto out;
+    NEXT();
 l_var:
     GENERAL;
     {
@@ -9814,19 +10623,6 @@ l_var:
             SAVE();
             goto traced_ok;
         }
-        NEXT();
-    }
-l_owner:
-    GENERAL;
-    {
-        uint32_t len = pc[0] == DGXT_I_PARAM_INCR_K ? 5u : 4u;
-        SAVE();
-        /* a module of these instructions is loaded only by a build that keeps them */
-        ec = dgxt_build.owner->insn(x, pc, &ev);
-        pc += len;
-        /* the value it took is let go already, the error too: the stack ends where it left it */
-        sp = x->cells + x->sp;
-        if (ec) goto raise;
         NEXT();
     }
 
@@ -9894,15 +10690,171 @@ stop:
     *steps = run.budget;
     return;
 
-    /* ---- Less common: the other operators and their forms .K, the floats of .K, lists ---- */
+    /* ---- Less common: the forms few scripts call, the other operators and their forms .K, the floats of .K, lists ---- */
+arith_mixed:
+    /* numbers of module strings, and an integer with a float: made two integers or two floats, and the operator runs again */
+    if (!make_number(&sp[-2]) || !make_number(&sp[-1])) goto l_binary;
+    if (sp[-2].kind != sp[-1].kind) {
+        dgxt_value_t *v = sp[-1].kind == DGXT_INT ? &sp[-1] : &sp[-2];
+        PUT_FLOAT(*v, (float)v->i);
+    }
+    NEXT();
+l_invoke_c:
+    n  = pc[3];
+    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 4 - run.code, n), NULL, &ev);
+    pc += 4;
+    goto c_first;
+l_invoke_c_k:
+    n  = pc[3];
+    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 6 - run.code, n), dgxt_unit_cells(&run.mod->unit, U16(pc + 4)), &ev);
+    pc += 6;
+    goto c_first;
+l_invoke_c_v:
+    n  = pc[3];
+    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 4 - run.code, n) | INVOKE_VOID, NULL, &ev);
+    pc += 4;
+    goto c_void;
+l_invoke_c_k_v:
+    n  = pc[3];
+    ec = invoke_c(x, c_link(run.mod, U16(pc + 1)), sp - n, INVOKE_AT(pc + 6 - run.code, n) | INVOKE_VOID,
+                  dgxt_unit_cells(&run.mod->unit, U16(pc + 4)), &ev);
+    pc += 6;
+    goto c_void;
+lset_long:
+    n = *pc == DGXT_I_LSET_L ? 2 : 3;
+    pc += n;
+    SAVE();
+    ec = insn_lset(x, run.mod, pc - n, &ev);
+    goto core_called;
+l_invoke_core_x:
+    pc += 2;
+    SAVE();
+    ec = insn_invoke_core(x, pc[-1], 0, DGXT_I_INVOKE_CORE_X, &ev);
+    goto core_called;
+l_tailcall:
+    pc += 4;
+    SAVE();
+    if (!tailcall_fit(x, run.mod, pc)) insn_tailcall(x, run.mod, U16(pc - 3), pc[-1]);
+    goto tail_ended;
+l_tailcall_x:
+    pc += 1;
+    SAVE();
+    insn_tailcall_x(x);
+tail_ended:
+    /*
+     * the procedure called, the caller with the result or an exception taken, or a command in C that waits or runs a
+     * body; a call that paused the context is a step, as at raise_x
+     */
+    if (x->state != DGXT_CTX_READY) {
+        if (x->state == DGXT_CTX_TRACE) goto traced_ok;
+        run.budget--;
+        goto stop;
+    }
+    if (f_kind(frame_at(x, x->frame)) == DGXT_FRAME_NATIVE) goto resume;
+    LOAD();
+    if (!--run.budget) goto out;
+    NEXT();
+l_pause:
+    /* after ms, after next ms: the context pauses after it, a step, as when the command after runs; a light one does not */
+    if (x->light) {
+        pc += 6;
+        ec = fail_text(x, &ev, dgxt_no_wait_text(x));
+        goto raise;
+    }
+    n = pc[1];
+    if (!(n & DGXT_PAUSE_VOID)) *sp++ = dgxt_value_empty();
+    pc += 6;
+    SAVE();
+    dgxt_ctx_pause(x, n & DGXT_PAUSE_NEXT, I32(pc - 4));
+    run.budget--;
+    goto stop;
+l_store_g: {
+    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
+    if (!g || g->flags) goto l_var;
+    REF(sp[-1]);
+    REPLACE(&g->value, sp[-1]);
+    pc += 3;
+    NEXT();
+}
+l_incr_g: {
+    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
+    if (!g || g->flags || !quick_int(g->value, &ia) || !quick_int(sp[-1], &ib) || __builtin_add_overflow(ia, ib, &ir)) goto l_var;
+    PUT_INT(g->value, ir);
+    PUT_INT(sp[-1], ir);
+    pc += 3;
+    NEXT();
+}
+l_incr_g_void: {
+    dgxt_var_t *g = run.mod->unit.links[U16(pc + 1)];
+    if (!g || g->flags || !quick_int(g->value, &ia) || !quick_int(sp[-1], &ib) || __builtin_add_overflow(ia, ib, &ir)) goto l_var;
+    PUT_INT(g->value, ir);
+    sp--;
+    pc += 3;
+    NEXT();
+}
+    /* the variables of a class where they lie in the owner; a write through the function of the owner, a field, an error the long way */
+l_param: {
+    const char *owner = x->owner;
+    if (!owner) goto l_owner;
+    PUT_INT(*sp, ((const int32_t *)(const void *)(owner + x->tcl->owner->params))[pc[1]]);
+    sp++;
+    pc += 4;
+    NEXT();
+}
+l_param_set_void: {
+    char *owner = x->owner;
+    if (!owner || x->tcl->owner->set || !quick_int(sp[-1], &ia)) goto l_owner;
+    ((int32_t *)(void *)(owner + x->tcl->owner->params))[pc[1]] = ia;
+    sp--;
+    pc += 4;
+    NEXT();
+}
+l_param_incr_k: {
+    char *owner = x->owner;
+    if (!owner || x->tcl->owner->set) goto l_owner;
+    int32_t *at = (int32_t *)(void *)(owner + x->tcl->owner->params) + pc[1];
+    if (__builtin_add_overflow(*at, (int8_t)pc[4], &ir)) goto l_owner;
+    *at = ir;
+    pc += 5;
+    NEXT();
+}
+l_owner:
+    GENERAL;
+    {
+        uint32_t len = pc[0] == DGXT_I_PARAM_INCR_K ? 5u : 4u;
+        SAVE();
+        /* a module of these instructions is loaded only by a build that keeps them */
+        ec = dgxt_build.owner->insn(x, pc, &ev);
+        pc += len;
+        /* the value it took is let go already, the error too: the stack ends where it left it */
+        sp = x->cells + x->sp;
+        if (ec) goto raise;
+        NEXT();
+    }
+l_case: {
+    /* the string on top against the pattern, as eq compares; other values by their texts in insn_case() */
+    const dgxt_ustr_t *k = dgxt_unit_str(&run.mod->unit, U16(pc + 1));
+    if (sp[-1].kind == DGXT_USTR && sp[-1].ustr == k) JUMP(U16(pc + 3));
+    if (sp[-1].kind != DGXT_USTR || !OWN_STR(sp[-1].ustr)) {
+        if ((ec = insn_case(x, sp[-1], k, &ev)) == YES) JUMP(U16(pc + 3));
+        if (ec) {
+            pc += 5;
+            goto raise;
+        }
+    }
+    pc += 5;
+    NEXT();
+}
 l_div:
     /* floored, as Tcl's: a remainder below zero takes one off the quotient */
-    ARITH(nb.i > 0 && (ir = na.i / nb.i - (na.i % nb.i < 0), true));
+    ARITH(ib > 0 && (ir = ia / ib - (ia % ib < 0), true), /);
+l_div_l:
+    ARITH_L(ib > 0 && (ir = ia / ib - (ia % ib < 0), true), /);
 l_mod:
     /* the sign of the divisor, as Tcl's */
-    if (!quick_int(sp[-2], &na.i) || !quick_int(sp[-1], &nb.i) || nb.i <= 0) goto l_binary;
-    ir = na.i % nb.i;
-    ir += ir < 0 ? nb.i : 0;
+    if (!quick_int(sp[-2], &ia) || !quick_int(sp[-1], &ib) || ib <= 0) goto l_binary;
+    ir = ia % ib;
+    ir += ir < 0 ? ib : 0;
     goto put_int;
 l_lt:
     COMPARE(<);
@@ -9917,69 +10869,32 @@ l_eq:
 l_ne:
     COMPARE(!=);
 
-compare_floats:
+compare_floats: {
     /* floats neither of which is NaN; an integer against a float goes the general way, which is exact */
-    if (quick_num(sp[-2], &na) != DGXT_NUM_FLOAT || quick_num(sp[-1], &nb) != DGXT_NUM_FLOAT || na.f != na.f || nb.f != nb.f) goto l_binary;
-    ir = (holds[*pc - DGXT_I_LT] >> ((na.f >= nb.f) + (na.f > nb.f))) & 1;
+    if (!BOTH(DGXT_FLOAT)) goto l_binary;
+    const float fa = sp[-2].f, fb = sp[-1].f;
+    if (fa != fa || fb != fb) goto l_binary;
+    ir = holds[*pc - DGXT_I_LT] >> OUTCOME(fa, fb) & 1;
     goto put_int;
-l_str_eq:
-    /* two strings of the module that runs: the same string, or different texts; any other values the general way */
-    if (sp[-2].kind != DGXT_USTR || sp[-1].kind != DGXT_USTR) goto l_binary;
-    if (sp[-2].ustr == sp[-1].ustr) ir = *pc == DGXT_I_STR_EQ;
-    else if (OWN_STR(sp[-2].ustr) && OWN_STR(sp[-1].ustr)) ir = *pc == DGXT_I_STR_NE;
-    else goto l_binary;
-    goto put_int;
+}
 l_div_k:
-    ARITH_K(nb.i > 0 && (ir = na.i / nb.i - (na.i % nb.i < 0), true));
+    ARITH_K(ib > 0 && (ir = ia / ib - (ia % ib < 0), true));
 l_mod_k:
-    nb.i = I32(pc + 1);
-    if (!quick_int(sp[-1], &na.i) || nb.i <= 0) goto k_general;
-    ir = na.i % nb.i;
-    ir += ir < 0 ? nb.i : 0;
+    ib = I32(pc + 1);
+    if (!quick_int(sp[-1], &ia) || ib <= 0) goto k_general;
+    ir = ia % ib;
+    ir += ir < 0 ? ib : 0;
     goto put_int_k;
-k_floats:
-    if (quick_num(sp[-1], &na) != DGXT_NUM_FLOAT) goto k_general;
-    nb.f = (float)nb.i;
-    goto *float_go_k[*pc - DGXT_I_MUL_K];
-fk_mul:
-    fr = na.f * nb.f;
-    goto put_float_k;
-fk_div:
-    fr = na.f / nb.f;
-    goto put_float_k;
-fk_add:
-    fr = na.f + nb.f;
-    goto put_float_k;
-fk_sub:
-    fr = na.f - nb.f;
-put_float_k:
+k_floats: {
+    if (sp[-1].kind != DGXT_FLOAT) goto k_general;
+    const float fa = sp[-1].f, fb = (float)ib;
+    if (*pc == DGXT_I_MUL_K) fr = fa * fb;
+    else if (*pc == DGXT_I_DIV_K) fr = fa / fb;
+    else if (*pc == DGXT_I_ADD_K) fr = fa + fb;
+    else fr = fa - fb;
     if (fr != fr) goto k_general;
-    sp[-1] = dgxt_value_float(fr);
+    sp[-1].f = fr;
     pc += 5;
-    NEXT();
-l_push_float:
-    /* the bits of the float through the union, as at l_arith_kf: ESP-IDF builds with -fno-builtin-memcpy, which makes memcpy a call */
-    nb.i  = I32(pc + 1);
-    *sp++ = dgxt_value_float(nb.f);
-    pc += 5;
-    NEXT();
-l_lindex_k: {
-    /* a list already: its element here; any other value, read as a list, in insn_lindex() */
-    dgxt_value_t v = sp[-1];
-    uint32_t     i = (uint32_t)I32(pc + 1), count;
-    pc += 5;
-    if (v.kind == DGXT_LIST) count = v.list->count;
-    else if (v.kind == DGXT_ULIST) count = v.ulist->count;
-    else {
-        if ((ec = insn_lindex(x, sp, I32(pc - 4), &ev))) goto raise;
-        NEXT();
-    }
-    /* from the end for i below 0: count + i, past the end as an unsigned number when it is below 0 as well */
-    i += (int32_t)i < 0 ? count : 0;
-    rv = i >= count ? dgxt_value_empty() : v.kind == DGXT_LIST ? v.list->items[i] : dgxt_value_ustr(dgxt_ulist_item(v.ulist, i));
-    REF(rv);
-    DROP(v);
-    sp[-1] = rv;
     NEXT();
 }
 l_llength: {
@@ -9988,17 +10903,24 @@ l_llength: {
     pc += 1;
     if (sp[-1].kind == DGXT_LIST && l->refs > 1 && (int32_t)l->count >= 0) {
         l->refs--;
-        sp[-1] = dgxt_value_int((int32_t)l->count);
+        PUT_INT(sp[-1], (int32_t)l->count);
         NEXT();
     }
     if (sp[-1].kind == DGXT_ULIST) {
-        sp[-1] = dgxt_value_int((int32_t)sp[-1].ulist->count);
+        n = sp[-1].ulist->count;
+        PUT_INT(sp[-1], (int32_t)n);
         NEXT();
     }
     if ((ec = insn_llength(x, sp, &ev))) goto raise;
     NEXT();
 }
 
+l_pick:
+    *sp = sp[-1 - pc[1]];
+    REF(*sp);
+    sp++;
+    pc += 2;
+    NEXT();
     /* ---- Rare instructions, and the general ways of the short ones ---- */
 l_swap: {
     dgxt_value_t t = sp[-1];
@@ -10013,36 +10935,15 @@ l_list_add:
     if ((ec = insn_list_add(x, sp, n, &ev))) goto raise;
     sp--;
     NEXT();
-l_concat:
-    n = pc[1];
-    pc += 2;
-    if ((ec = concat(x, sp - n, n, &rv, &ev))) goto raise;
-    goto words;
-l_list:
-    n = pc[1];
-    pc += 2;
-    if (dgxt_list_new(mem_of(x), sp - n, n, &rv) != DGXT_OK) {
-        ec = dgxt_fail_nomem(&ev);
-        goto raise;
-    }
-    goto words;
-l_list_concat:
-    n = pc[1];
-    pc += 2;
-    if ((ec = list_concat(x, sp - n, n, &rv, &ev))) goto raise;
-words:
-    /* the n values on top give way to rv */
-    for (; n; n--) {
-        --sp;
-        DROP(*sp);
-    }
-    *sp++ = rv;
-    NEXT();
 cmp_general:
     GENERAL;
-    if ((ec = insn_jump_cmp(x, pc, pc[n - 3], sp, &ir, &ev))) {
-        pc += n;
-        goto raise;
+    {
+        int32_t outcome;
+        if ((ec = insn_jump_cmp(x, pc, pc[n - 3], sp, &outcome, &ev))) {
+            pc += n;
+            goto raise;
+        }
+        ir = outcome;
     }
     /* the operands on the stack: one of JUMP_CMP_K, two of JUMP_CMP */
     if (*pc <= DGXT_I_JUMP_CMP_K) {
@@ -10053,7 +10954,13 @@ cmp_general:
         --sp;
         DROP(*sp);
     }
+    pc += n;
     goto cmp_take;
+l_list_concat:
+    n = pc[1];
+    pc += 2;
+    if ((ec = list_concat(x, sp - n, n, &rv, &ev))) goto raise;
+    goto words;
 l_return:
     ev = *--sp;
     pc += 1;
@@ -10114,14 +11021,8 @@ l_foreach_start:
     n = pc[1];
     pc += 2;
     if ((ec = foreach_start(x, sp - n, n, NULL, &ev))) goto raise;
-    *sp++ = dgxt_value_int(0);
-    NEXT();
-l_foreach_next:
-    ec = foreach_next(x, sp, pc[1], pc + 4, sp - 1 - pc[1], &ev);
-    if (ec == YES) JUMP(U16(pc + 2));
-    pc += 4 + pc[1];
-    if (ec) goto raise;
-    sp = x->cells + x->sp;
+    PUT_INT(*sp, 0);
+    sp++;
     NEXT();
 l_options:
     pc += 1;
@@ -10158,26 +11059,21 @@ l_try_num:
     if (sp[-1].kind == DGXT_INT || (sp[-1].kind == DGXT_FLOAT && sp[-1].f == sp[-1].f)) NEXT();
     if ((ec = insn_try_num(x, sp, &ev))) goto raise;
     NEXT();
-l_call_fn:
-    n = pc[2];
-    pc += 3;
-    if ((ec = call_fn(x, pc[-2], sp - n, n, &rv, &ev))) goto raise;
-    goto words;
 l_neg:
     if (quick_int(sp[-1], &ir) && ir != INT32_MIN) {
-        sp[-1] = dgxt_value_int(-ir);
+        PUT_INT(sp[-1], -ir);
         pc += 1;
         NEXT();
     }
     if (sp[-1].kind == DGXT_FLOAT && sp[-1].f == sp[-1].f) {
-        sp[-1] = dgxt_value_float(-sp[-1].f);
+        sp[-1].f = -sp[-1].f;
         pc += 1;
         NEXT();
     }
     goto l_unary;
 l_not:
     if (quick_int(sp[-1], &ir)) {
-        sp[-1] = dgxt_value_int(!ir);
+        PUT_INT(sp[-1], !ir);
         pc += 1;
         NEXT();
     }
@@ -10211,6 +11107,15 @@ kf_general:
         if ((ec = insn_binary_kf(x, ops[pc[-5] - DGXT_I_MUL_KF], sp, I32(pc - 4), &ev))) goto raise;
         NEXT();
     }
+arith_l_general:
+    GENERAL;
+    {
+        static const uint8_t ops[] = {DGXT_OP_MUL, DGXT_OP_DIV, DGXT_OP_ADD, DGXT_OP_SUB};
+        const uint32_t       op    = pc[0] == DGXT_I_ADD_SLL ? DGXT_I_ADD_L : pc[0];
+        pc += 2;
+        if ((ec = insn_binary_l(x, ops[op - DGXT_I_MUL_L], sp, pc[-1], &ev))) goto raise;
+        NEXT();
+    }
 l_binary:
     GENERAL;
     pc += 1;
@@ -10235,11 +11140,23 @@ l_invalid:
 #undef DROP
 #undef JUMP
 #undef ARITH
+#undef PLAIN
+#undef BOTH
+#undef PUT_INT
+#undef PUT_FLOAT
+#undef ARITH_L
+#undef JOINED_REST
+#undef JOINED_LINK
+#undef JOINED_LL
+#undef JOINED_LK
+#undef JOINED_LF
+#undef JOINED_ELEMENT
 #undef COMPARE
 #undef BITS
 #undef ARITH_K
 #undef BITS_K
 #undef OUTCOME
+#undef CMP_FLOATS
 #undef OWN_STR
 #undef GENERAL
 }
@@ -10675,7 +11592,7 @@ static COLD fire_t *fires_of(dgxt_ctx_t *x, bool all)
 static COLD bool insn_void(dgxt_ctx_t *x)
 {
     const dgxt_value_t *h  = frame_at(x, x->frame);
-    uint8_t             op = dgxt_unit_code(&f_mod(h)->unit, f_block(h))[x->at];
+    uint8_t             op = dgxt_insn_first(dgxt_unit_code(&f_mod(h)->unit, f_block(h))[x->at]);
     if (op == DGXT_I_STORE_L_VOID || op == DGXT_I_STORE_G_VOID || op == DGXT_I_INCR_L_VOID || op == DGXT_I_INCR_G_VOID || op == DGXT_I_INCR_L_K ||
         op == DGXT_I_INCR_G_K)
         return true;
@@ -11622,19 +12539,15 @@ static COLD const char *core_left_out(const dgxt_unit_t *u, char *text, size_t c
         uint32_t       size = u->blocks[bi].size;
         for (uint32_t pc = 0; pc < size && dgxt_insn_decode(code, size, pc, &in); pc += in.len) {
             *heap = *heap || in.op == DGXT_I_PUSH_HEAP;
-            if ((in.op != DGXT_I_INVOKE_CORE && in.op != DGXT_I_INVOKE_CORE_X) || dgxt_core_fns[in.a]) continue;
-            const char *parts[] = {"module refused: it calls the command \"", dgxt_core[in.a].name, "\", which this firmware leaves out"};
+            uint32_t core = dgxt_op_core(in.op, in.a);
+            if (core == DGXT_CORE_COUNT || dgxt_core_fns[core]) continue;
+            const char *parts[] = {"module refused: it calls the command \"", dgxt_core[core].name, "\", which this firmware leaves out"};
             return join_parts(text, cap, parts, sizeof parts / sizeof parts[0]);
         }
     }
     return NULL;
 }
 
-/*
- * Links the commands in C a module calls, by their names with signatures:
- * each must be added, with the description the module was compiled with,
- * as its words are laid out by it. NULL, or the reason it is not so.
- */
 /* the subcommand of a class a name of a module with the kind method names, "label configure": false when there is none */
 static bool method_find(dgx_tcl_t *tcl, const char *name, size_t len, dgxt_native_t *f)
 {
@@ -11653,6 +12566,11 @@ static bool method_find(dgx_tcl_t *tcl, const char *name, size_t len, dgxt_nativ
     return false;
 }
 
+/*
+ * Links the commands in C a module calls, by their names with signatures:
+ * each must be added, with the description the module was compiled with,
+ * as its words are laid out by it. NULL, or the reason it is not so.
+ */
 static COLD const char *link_commands(dgx_tcl_t *tcl, dgxt_module_t *md, char *text, size_t cap)
 {
     const dgxt_unit_t *u = &md->unit;

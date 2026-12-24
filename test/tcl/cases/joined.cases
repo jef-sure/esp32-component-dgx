@@ -1,0 +1,294 @@
+### joined-ints: operators on two locals, on a local and a constant, the result to a local or to the stack
+proc f {a b} {
+    set r [expr {$a + $b}]
+    set s [expr {$a - $b}]
+    set t [expr {$a * $b}]
+    set u [expr {($a + $b) * ($a - $b)}]
+    set v [expr {$a * $b + $a}]
+    set w [expr {($a + 5) * ($b - 7) - $a * 3}]
+    list $r $s $t $u $v $w
+}
+list [f 3 4] [f -100 7] [f 0 0]
+>>> {7 -1 12 -7 15 -33} {-93 -107 -700 9951 -800 300} {0 0 0 0 0 -35}
+### joined-floats: the same on floats, and on an integer and a float
+proc f {a b} {
+    set r [expr {$a + $b}]
+    set s [expr {$a - $b}]
+    set t [expr {$a * $b}]
+    set v [expr {$a * $b + $a}]
+    list $r $s $t $v [expr {($a + 0.5) * 2}] [expr {($a * 1.5) + $b}]
+}
+list [f 1.5 2.0] [f 2 0.5] [f 0.5 2] [f 4 2]
+>>> {3.5 -0.5 3.0 4.5 4.0 4.25} {2.5 1.5 1.0 3.0 5.0 3.5} {2.5 -1.5 1.0 1.5 2.0 2.75} {6 2 8 12 9.0 8.0}
+### joined-texts: numbers that are texts, and numbers written otherwise
+proc f {a b} {
+    set r [expr {$a + $b}]
+    set v [expr {$a * $b + $a}]
+    list $r $v [expr {$a - 1 + $b % 7}] [expr {($a * 2) % $b}]
+}
+list [f " 12" 0x10] [f [string range 123 0 1] [string range 456 1 2]]
+>>> {28 204 13 8} {68 684 11 24}
+### joined-overflow [dgx]: integers past 32 bits do as they do with one instruction at a time
+proc f {a b} {
+    set m {}
+    lappend m [catch {set r [expr {$a + $b}]} e] $e
+    lappend m [catch {set r [expr {$a * $b}]} e] $e
+    lappend m [catch {expr {($a - $b) + 1}} e] $e
+    lappend m [catch {expr {($a + 100) * 1}} e] $e
+    lappend m [catch {expr {($a - 100) * 1}} e] $e
+    lappend m [catch {expr {($a * 100) * 1}} e] $e
+    lappend m [catch {set r [expr {1 * $a + $b}]} e] $e
+    lappend m [info exists r]
+}
+join [list [f 2147483647 1] [f -2147483647 5] [f 65536 65536]] \n
+>>> 1 {integer overflow} 0 2147483647 0 2147483647 1 {integer overflow} 0 2147483547 1 {integer overflow} 1 {integer overflow} 1
+>>> 0 -2147483642 1 {integer overflow} 1 {integer overflow} 0 -2147483547 1 {integer overflow} 1 {integer overflow} 0 -2147483642 1
+>>> 0 131072 1 {integer overflow} 0 1 0 65636 0 65436 0 6553600 0 131072 1
+### joined-nan [dgx]: a result that is no number
+proc f {a b} {
+    list [catch {set r [expr {$a - $b}]} e] $e [catch {set r [expr {$a * 0.0 + 1}]} e] $e [catch {set r [expr {$a + $b}]} e] $e [info exists r]
+}
+join [list [f Inf Inf] [f Inf -Inf] [f NaN 1.0]] \n
+>>> 1 {domain error: argument not in valid range} 1 {domain error: argument not in valid range} 0 Inf 1
+>>> 0 Inf 1 {domain error: argument not in valid range} 1 {domain error: argument not in valid range} 1
+>>> 1 {can't use non-numeric floating-point value as operand of "-"} 1 {can't use non-numeric floating-point value as operand of "*"} 1 {can't use non-numeric floating-point value as operand of "+"} 0
+### joined-not-numbers: an operand that is no number: the message, and the local is left as it was
+proc f {a b} {
+    set r old
+    set m {}
+    lappend m [catch {set r [expr {$a + $b}]} e] $e $r
+    lappend m [catch {set r [expr {$a * $b}]} e] $e $r
+    lappend m [catch {set r [expr {1 * 2 + $a}]} e] $e $r
+    lappend m [catch {expr {($a - 1) * 2}} e] $e
+    lappend m [catch {expr {($a + 1.5) * 2}} e] $e
+    lappend m [catch {expr {17 % $a}} e] $e
+    join $m |
+}
+f x 1
+>>> 1|can't use non-numeric string as operand of "+"|old|1|can't use non-numeric string as operand of "*"|old|1|can't use non-numeric string as operand of "+"|old|1|can't use non-numeric string as operand of "-"|1|can't use non-numeric string as operand of "+"|1|can't use non-numeric string as operand of "%"
+### joined-unset: a local without a value, first or second
+proc f {n} {
+    if {$n > 5} { set a 1; set b 2; set l {1 2} }
+    if {$n == 1} { set a 1; set l {1 2} }
+    if {$n == 2} { set b 2 }
+    set m {}
+    lappend m [catch {set r [expr {$a + $b}]} e] $e
+    lappend m [catch {expr {($a - $b) * 2}} e] $e
+    lappend m [catch {expr {($a - 1) * 2}} e] $e
+    lappend m [catch {set r $a} e] $e
+    lappend m [catch {list $a $b} e] $e
+    lappend m [catch {lindex $l $b} e] $e
+    lappend m [catch {incr x $b} e] $e
+    lappend m [info exists r]
+    join $m |
+}
+join [list [f 0] [f 1] [f 2] [f 6]] \n
+>>> 1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "l": no such variable|1|can't read "b": no such variable|0
+>>> 1|can't read "b": no such variable|1|can't read "b": no such variable|0|0|0|1|1|can't read "b": no such variable|1|can't read "b": no such variable|1|can't read "b": no such variable|1
+>>> 1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "a": no such variable|1|can't read "l": no such variable|0|2|0
+>>> 0|3|0|-2|0|0|0|1|0|1 2|0||0|2|1
+### joined-errorline: the line of the instruction that fails, not of the first of those joined
+proc f {a b} {
+    set x 1
+    set r [expr {$a +
+        $b}]
+}
+proc g {l i} {
+    set x 1
+
+    lset l $i 5
+}
+catch {f 1 q}
+puts $errorInfo
+catch {g {1 2} 9}
+set errorInfo
+>>> list index out of range
+>>>     while executing
+>>> "lset l $i 5"
+>>>     (procedure "g" line 4)
+>>>     invoked from within
+>>> "g {1 2} 9"
+---
+can't use non-numeric string as operand of "+"
+    while executing
+"expr {$a +
+        $b}"
+    (procedure "f" line 3)
+    invoked from within
+"f 1 q"
+### joined-mod: the top by a local: the sign of the divisor, and zero
+proc f {a b} { list [expr {($a + 1) % $b}] [catch {expr {($a * 2) % 0}} m] $m }
+proc z {a b} { catch {expr {($a + 1) % $b}} m; return $m }
+list [f 6 5] [f -8 5] [f 6 -5] [f -8 -5] [z 1 0] [z 1 1.5]
+>>> {2 1 {divide by zero}} {3 1 {divide by zero}} {-3 1 {divide by zero}} {-2 1 {divide by zero}} {divide by zero} {can't use floating-point value as operand of "%"}
+### joined-move: a value to another local, over one that owns memory, and to itself
+proc f {a} {
+    set s [string repeat ab 20]
+    set l [list $a $s]
+    set t $s
+    set s $l
+    set l $a
+    set a $a
+    set t $t
+    list $a $l $s $t [string length $t]
+}
+list [f 5] [f [string repeat x 3]]
+>>> {5 5 {5 abababababababababababababababababababab} abababababababababababababababababababab 40} {xxx xxx {xxx abababababababababababababababababababab} abababababababababababababababababababab 40}
+### joined-over-counted: the result of an operator over a text, a list
+proc f {a b} {
+    set r [string repeat ab 20]
+    set r [expr {$a + $b}]
+    set s [list $a $b]
+    set s [expr {$a * $b + $b}]
+    list $r $s
+}
+list [f 2 3] [f 2.5 3.0]
+>>> {5 9} {5.5 10.5}
+### joined-upvar: locals that lead to a variable of the caller, of the program, to an unset one
+proc f {na nb nr} {
+    upvar 1 $na a $nb b $nr r
+    global g
+    set r [expr {$a + $b}]
+    set g [expr {$a * $b + $a}]
+    set c [expr {($a - 1) * $b - $g}]
+    set r $r
+    set g $c
+    incr g $a
+    incr c $g
+    list $r $g $c [lindex $a $b] [expr {5 % $a}]
+}
+proc h {} { set x 7; set y 2; list [f x y z] $x $y $z [catch {f x q z} m] $m [llength [f x y y]] $y }
+list [h] $g
+>>> {{9 -2 -11 {} 5} 7 2 9 1 {can't read "b": no such variable} 5 9} -9
+### joined-traces: a write to a watched variable by a joined instruction runs its traces
+proc t {args} { upvar 1 [lindex $args 0] v; puts "write $v" }
+proc f {a b} {
+    global g h
+    set g [expr {$a + $b}]
+    set g [expr {$a * $b + $a}]
+    set g $a
+    set h [expr {$a + 0.5}]
+    foreach g {1 2} { }
+    incr g $b
+}
+trace add variable g write t
+trace add variable h write t
+f 3 4
+>>> 6
+---
+write 7
+write 15
+write 3
+write 3.5
+write 1
+write 2
+write 6
+### joined-trace-changes: the value a trace leaves is the one that is read after
+proc t {args} { set ::g 100 }
+proc f {a b} { global g; set g [expr {$a + $b}]; set r $g; set g $a; list $r $g }
+trace add variable g write t
+f 1 2
+>>> 100 100
+### joined-lindex: the element at a local, of a list, a text, by an index past the ends and by one that is no integer
+proc f {l i} {
+    set e [lindex $l $i]
+    list $e [llength [list [lindex $l $i]]] [catch {expr {1 + [lindex $l $i]}} m] $m
+}
+list [f {1 2 3} 1] [f [list 4 5 6] 0] [f [list 4 5 6] 3] [f [list 4 5 6] -1] [f [list 4 5 6] end] [f {{a b} c} 0] [f [list 1.5 2.5] 1]
+>>> {2 1 0 3} {4 1 0 5} {{} 1 1 {can't use empty string as operand of "+"}} {{} 1 1 {can't use empty string as operand of "+"}} {6 1 0 7} {{a b} 1 1 {can't use non-numeric string as operand of "+"}} {2.5 1 0 3.5}
+### joined-lindex-sum: elements added up, integers, floats, an unset index
+proc f {l} {
+    set n [llength $l]
+    set s 0
+    set u 0
+    for {set i 0} {$i < $n} {incr i} { set s [expr {$s + [lindex $l $i]}]; set u [expr {[lindex $l $i] + [lindex $l $i] + $u}] }
+    list $s $u
+}
+list [f [list 1 2 3 4]] [f {5 6}] [f [list 1 2.5]] [f [list]]
+>>> {10 20} {11 22} {3.5 7.0} {0 0}
+### joined-lindex-self: the element over the list that holds it
+proc f {l i} { set l [lindex $l $i]; set l [lindex $l $i]; return $l }
+list [f [list [list a [list b c]] [list d [list e f]]] 1] [f {{a b} {c {d e}}} 1]
+>>> {e f} {d e}
+### joined-lset: an element of a list by a local, the list shared, its text read, an element that owns memory, past the end
+proc f {l i} {
+    set k $l
+    lset l $i 5
+    lset l $i 5
+    set t "<$l>"
+    lset l $i -7
+    list $l $k $t
+}
+proc e {l i} { list [catch {lset l $i 5} m] $m $l }
+list [f [list 1 2 3] 1] [f {a b c} 0] [f [list x [string repeat y 9]] 1] [f [list 1 2] 2] [e [list 1 2] 3] [e [list 1 2] -1] [e [list 1 2] x]
+>>> {{1 -7 3} {1 2 3} {<1 5 3>}} {{-7 b c} {a b c} {<5 b c>}} {{x -7} {x yyyyyyyyy} {<x 5>}} {{1 2 -7} {1 2} {<1 2 5>}} {1 {list index out of range} {1 2}} {1 {list index out of range} {1 2}} {1 {bad index "x": must be integer?[+-]integer? or end?[+-]integer?} {1 2}}
+### joined-incr: a local by another, by itself, by a text, over the end of the integers
+proc f {a b} { incr a $b; incr a $a; incr c $a; incr c $c; list $a $c }
+proc e {a b} { list [catch {incr a $b} m] $m $a }
+list [f 1 2] [f 1 " 3"] [f 0x10 1] [e 1 x] [e x 1] [e 1 1.5]
+>>> {6 12} {8 16} {34 68} {1 {expected integer but got "x"} 1} {1 {expected integer but got "x"} x} {1 {expected integer but got "1.5"} 1}
+### joined-compare: a value against a float and against a local, every operator, kinds that differ
+proc f {a b} {
+    set r {}
+    foreach e {1} {
+        if {$a * 2 < $b} { lappend r lt }
+        if {$a * 2 <= $b} { lappend r le }
+        if {$a * 2 > $b} { lappend r gt }
+        if {$a * 2 >= $b} { lappend r ge }
+        if {$a * 2 == $b} { lappend r eq }
+        if {$a * 2 != $b} { lappend r ne }
+        if {$a + $b < 4.5} { lappend r LT }
+        if {$a + $b <= 4.5} { lappend r LE }
+        if {$a + $b > 4.5} { lappend r GT }
+        if {$a + $b >= 4.5} { lappend r GE }
+        if {$a + $b == 4.5} { lappend r EQ }
+        if {$a + $b != 4.5} { lappend r NE }
+    }
+    return $r
+}
+list [f 1 2] [f 1 3] [f 1.5 3.0] [f 2 2.5] [f 3 1] [f 1.5 2] [f 1 10]
+>>> {le ge eq LT LE NE} {lt le ne LT LE NE} {le ge eq LE GE EQ} {gt ge ne LE GE EQ} {gt ge ne LT LE NE} {gt ge ne LT LE NE} {lt le ne GT GE NE}
+### joined-compare-text: a value against a local that is a text, or has no value
+proc f {a b} { set m [expr {$a * 2 == $b}]; if {$a * 2 == $b} { append m yes } else { append m no }; return $m }
+proc u {a} { if {$a * 2 < $q} { return 1 } }
+list [f 2 4] [f 2 " 4"] [f 2 four] [f 2 4.0] [catch {u 1} m] $m
+>>> 1yes 1yes 0no 1yes 1 {can't read "q": no such variable}
+### joined-foreach: a list walked into a local, elements of every kind, the local changed and unset within
+proc f {l} {
+    set r {}
+    foreach e $l { lappend r $e; set e x; if {[llength $r] == 2} { unset e } }
+    list $r [info exists e]
+}
+list [f {1 2.5 a {b c}}] [f [list 1 2]] [f [list [list 1 2] 3 4]] [f {}]
+>>> {{1 2.5 a {b c}} 1} {{1 2} 0} {{{1 2} 3 4} 1} {{} 0}
+### joined-foreach-up: the variable of foreach is one of the caller
+proc f {l} { upvar 1 v e; set s 0; foreach e $l { incr s $e }; return $s }
+list [f {1 2 3}] $v
+>>> 6 3
+### joined-jump-inside: a jump to an instruction after the first of those joined
+proc f {n a b} {
+    set r [expr {($n ? $a : $b) + $a}]
+    set s [expr {$n && $a ? $b : $a}]
+    set t [expr {[if {$n} { set x $a } else { set x $b }] * $b}]
+    list $r $s $t
+}
+list [f 1 2 3] [f 0 2 3] [f 1 2.5 3.5]
+>>> {4 3 6} {5 2 9} {5.0 3.5 8.75}
+### joined-params: parameters written by joined instructions, and the words of the call told by info level
+proc f {a b} { set a [expr {$a + $b}]; set b $a; incr a $b; list $a $b [info level 0] }
+f 1 2
+>>> 6 3 {f 1 2}
+### joined-aliases-one: two locals that lead to one variable
+proc f {} { upvar 1 v a v b; set a [expr {$a + $b}]; set b [expr {$a * $b}]; set a $b; incr a $b; list $a $b }
+set v 3
+list [f] $v
+>>> {72 72} 72
+### joined-constant-list: the numbers of a constant list are numbers, and keep their texts
+proc f {x} {
+    set r {}
+    foreach {a b} {1 0 -1 0x10 0 007 -0 1.5 1e3 0.10 +2 2.50} { lappend r [expr {$x + $a}] $a $b [string length $b] }
+    foreach e {5 05 5.0 5e0 {} abc} { lappend r [expr {$e eq "5"}] [string is integer $e] }
+    lappend r [lindex {1 0x2 3} 1] [lindex {1.0 2.} 1] [lindex {7 8} 0]
+}
+f 1
+>>> 2 1 0 1 0 -1 0x10 4 1 0 007 3 1 -0 1.5 3 1001.0 1e3 0.10 4 3 +2 2.50 4 1 1 0 1 0 0 0 0 0 1 0 0 0x2 2. 7

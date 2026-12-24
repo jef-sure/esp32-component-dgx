@@ -51,12 +51,12 @@ static const compiler_t compilers[DGXT_CORE_COUNT] = {
     [DGXT_CORE_LRANGE]   = {NULL,                  1u << 1},
     [DGXT_CORE_LINSERT]  = {NULL,                  1u << 1},
     [DGXT_CORE_LREPLACE] = {NULL,                  1u << 1},
-    [DGXT_CORE_LSET]     = {NULL,                  0      },
+    [DGXT_CORE_LSET]     = {dgxt_compile_lset,     0      },
     [DGXT_CORE_LSEARCH]  = {NULL,                  0      },
     [DGXT_CORE_LSORT]    = {NULL,                  0      },
     [DGXT_CORE_LREVERSE] = {NULL,                  1u << 1},
     [DGXT_CORE_LREPEAT]  = {NULL,                  0      },
-    [DGXT_CORE_LASSIGN]  = {NULL,                  1u << 1},
+    [DGXT_CORE_LASSIGN]  = {dgxt_compile_lassign,  1u << 1},
     [DGXT_CORE_JOIN]     = {NULL,                  1u << 1},
     [DGXT_CORE_SPLIT]    = {NULL,                  0      },
     [DGXT_CORE_CONCAT]   = {NULL,                  0      },
@@ -1535,6 +1535,7 @@ static bool builder_end(dgxt_comp_t *c, uint32_t name)
         code[f.at]     = (uint8_t)addr;
         code[f.at + 1] = (uint8_t)(addr >> 8);
     }
+    dgxt_join(code, b->code.len);
     vec_t ranges = {0}, locals = {0};
     bool  ok = vec_room(c, &ranges, sizeof(dgxt_range_t), b->ranges.len) && vec_room(c, &locals, sizeof(uint16_t), b->locals.len);
     for (uint32_t i = 0; ok && i < b->ranges.len; i++) {
@@ -2879,6 +2880,14 @@ static int float_k_op(uint8_t op)
     }
 }
 
+/* the form .L of an operator, which reads b from a local, or -1 when it has none: the operators that have a form .KF */
+static int local_op(uint8_t op)
+{
+    _Static_assert(DGXT_I_SUB_L - DGXT_I_MUL_L == DGXT_I_SUB_KF - DGXT_I_MUL_KF, "the operators .L have the order of the operators .KF");
+    int kf = float_k_op(op);
+    return kf < 0 ? -1 : kf - DGXT_I_MUL_KF + DGXT_I_MUL_L;
+}
+
 /* $name alone, name a local of the procedure being compiled: no ::, no field */
 static bool plain_local(const dgxt_comp_t *c, uint32_t node, const dgxt_part_t **part)
 {
@@ -3035,6 +3044,7 @@ static bool plan_node(dgxt_comp_t *c, uint32_t i)
     else if (ka && swapped_op(e.op) >= 0) fold(c, e.a);
     else if (float_k_op(e.op) >= 0 && const_float(c, e.b, &f)) fold(c, e.b);
     else if (float_k_op(e.op) >= 0 && swapped_op(e.op) >= 0 && const_float(c, e.a, &f)) fold(c, e.a);
+    else if (local_op(e.op) >= 0 && plain_local(c, e.b, &p)) fold(c, e.b);
     return true;
 }
 
@@ -3077,7 +3087,7 @@ static bool emit_compare(dgxt_comp_t *c, const dgxt_expr_t *e, uint32_t jump, bo
     return put(c, bytes, n, jump);
 }
 
-/* a binary operator, with a folded constant as its operand when it has one: an integer, or a float */
+/* a binary operator, with a folded operand when it has one: an integer, a float, or a local for b */
 static bool emit_binary(dgxt_comp_t *c, const dgxt_expr_t *e)
 {
     int32_t  v;
@@ -3086,7 +3096,12 @@ static bool emit_binary(dgxt_comp_t *c, const dgxt_expr_t *e)
     int      op = e->op;
     if (folded(c, e->a)) op = swapped_op(e->op);
     else if (!folded(c, e->b)) return dgxt_comp_emit(c, (uint8_t)(DGXT_I_OP + e->op));
-    uint32_t k = folded(c, e->a) ? e->a : e->b;
+    uint32_t           k = folded(c, e->a) ? e->a : e->b;
+    const dgxt_part_t *p;
+    if (plain_local(c, k, &p)) {
+        uint8_t slot;
+        return folded_slot(c, k, &slot) && dgxt_comp_emit8(c, (uint8_t)local_op(e->op), slot);
+    }
     if (!const_int(c, k, &v)) {
         const_float(c, k, &f);
         memcpy(&bits, &f, sizeof bits);
@@ -3598,6 +3613,26 @@ static bool check_var_words(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     return !dgxt_comp_failed(c);
 }
 
+/*
+ * The number of its own the subcommand of dict or string at word 1 has, for
+ * the count of words written, or that of the command: the executor then
+ * neither pushes the name nor looks for it. A name shortened, or a wrong
+ * count, is left to the command, which gives the error.
+ */
+static uint32_t core_of_sub(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
+{
+    const char *sub;
+    size_t      len, n = strlen(dgxt_core[cmd->core].name);
+    if ((cmd->core != DGXT_CORE_DICT && cmd->core != DGXT_CORE_STRING) || cmd->nwords < 2 || !dgxt_comp_const(c, cmd, 1, &sub, &len))
+        return cmd->core;
+    for (uint32_t k = DGXT_CORE_DICT_EXISTS; k < DGXT_CORE_COUNT; k++) {
+        const dgxt_core_info_t *ci = &dgxt_core[k];
+        if (!memcmp(ci->name, dgxt_core[cmd->core].name, n) && strlen(ci->name + n + 1) == len && !memcmp(ci->name + n + 1, sub, len))
+            return cmd->nwords - 2 >= ci->min && (ci->max == DGXT_CORE_ANY || cmd->nwords - 2 <= ci->max) ? k : cmd->core;
+    }
+    return cmd->core;
+}
+
 bool dgxt_comp_invoke_core(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
 {
     uint8_t lists = compilers[cmd->core].lists;
@@ -3605,7 +3640,9 @@ bool dgxt_comp_invoke_core(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     /* list {*}... is the joining of its words itself */
     if (as_list(c, cmd, 1) && cmd->core == DGXT_CORE_LIST) return push_word_list(c, cmd, 1, 0, true);
     if (as_list(c, cmd, 1)) return push_word_list(c, cmd, 1, lists, false) && dgxt_comp_emit8(c, DGXT_I_INVOKE_CORE_X, cmd->core);
-    return push_words(c, cmd, 1, lists) && dgxt_comp_emit8_8(c, DGXT_I_INVOKE_CORE, cmd->core, (uint8_t)(cmd->nwords - 1));
+    uint32_t core = core_of_sub(c, cmd), first = core == cmd->core ? 1 : 2;
+    return !dgxt_comp_failed(c) && push_words(c, cmd, first, lists) &&
+           dgxt_comp_emit8_8(c, DGXT_I_INVOKE_CORE, (uint8_t)core, (uint8_t)(cmd->nwords - first));
 }
 
 /*
@@ -4597,7 +4634,7 @@ static bool writes_params(const uint8_t *code, uint32_t size, uint32_t nparams)
     dgxt_insn_t in;
     for (uint32_t pc = 0; pc < size && dgxt_insn_decode(code, size, pc, &in); pc += in.len) {
         uint32_t op = in.op;
-        if (op == DGXT_I_STORE_L_VOID || op == DGXT_I_INCR_L_VOID || op == DGXT_I_INCR_L_K) {
+        if (op == DGXT_I_STORE_L_VOID || op == DGXT_I_INCR_L_VOID || op == DGXT_I_INCR_L_K || op == DGXT_I_LSET_L) {
             if (code[pc + 1] < nparams) return true;
             continue;
         }
@@ -7244,9 +7281,11 @@ static void place_str(dgxt_comp_t *c, uint32_t s, uint64_t *off)
 
 static void write_str(uint8_t *mod, const str_t *s)
 {
-    dgxt_ustr_t u = {.len = s->len};
-    dgxt_num_t  num;
+    dgxt_ustr_t  u = {.len = s->len};
+    dgxt_num_t   num;
+    dgxt_value_t v;
     dgxt_num_parse(s->bytes, s->len, &num);
+    if (dgxt_exact_number(s->bytes, s->len, &v)) u.exact = v.kind;
     u.num = (uint8_t)(num.kind + 1);
     if (num.kind == DGXT_NUM_INT) u.i = num.i;
     else if (num.kind == DGXT_NUM_FLOAT) u.f = num.f;

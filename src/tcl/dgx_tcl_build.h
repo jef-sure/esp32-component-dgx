@@ -31,8 +31,8 @@ struct dgxt_ctx;
 typedef int32_t (*dgxt_core_fn_t)(struct dgxt_ctx *x, dgx_tcl_value_t *words, uint32_t n, dgx_tcl_value_t *out);
 
 /*
- * The functions of the core commands by dgxt_core_t, X(core, function) for
- * each of them. Those marked DGXT_CORE_COMPILED have none, but eval: they
+ * The functions of the core commands by dgxt_core_t, the last of each
+ * line of DGXT_CORES (code.h). Those marked DGXT_CORE_COMPILED have none, but eval: they
  * run where they are written, and that of eval runs those named only when
  * they run (code.h, INVOKE_DYN), so a build keeps it when its scripts call
  * eval with words made at run time. Only the call of a command by its name
@@ -40,54 +40,11 @@ typedef int32_t (*dgxt_core_fn_t)(struct dgxt_ctx *x, dgx_tcl_value_t *words, ui
  * called (vm.c). That of uplevel is called by INVOKE_DYN alone, and a
  * build keeps it when a script of it calls uplevel.
  */
-#define DGXT_CORE_FUNCTIONS(X)               \
-    X(SET, dgxt_core_set)                    \
-    X(UNSET, dgxt_core_unset)                \
-    X(INCR, dgxt_core_incr)                  \
-    X(APPEND, dgxt_core_append)              \
-    X(GLOBAL, dgxt_core_global)              \
-    X(INFO, dgxt_cmd_info)                   \
-    X(BREAK, dgxt_core_break)                \
-    X(CONTINUE, dgxt_core_continue)          \
-    X(RETURN, dgxt_core_return)              \
-    X(ERROR, dgxt_core_error)                \
-    X(LIST, dgxt_core_list)                  \
-    X(LINDEX, dgxt_core_lindex)              \
-    X(LLENGTH, dgxt_core_llength)            \
-    X(LAPPEND, dgxt_core_lappend)            \
-    X(PUTS, dgxt_core_puts)                  \
-    X(LRANGE, dgxt_cmd_lrange)               \
-    X(LINSERT, dgxt_cmd_linsert)             \
-    X(LREPLACE, dgxt_cmd_lreplace)           \
-    X(LSET, dgxt_cmd_lset)                   \
-    X(LSEARCH, dgxt_cmd_lsearch)             \
-    X(LSORT, dgxt_cmd_lsort)                 \
-    X(LREVERSE, dgxt_cmd_lreverse)           \
-    X(LREPEAT, dgxt_cmd_lrepeat)             \
-    X(LASSIGN, dgxt_cmd_lassign)             \
-    X(JOIN, dgxt_cmd_join)                   \
-    X(SPLIT, dgxt_cmd_split)                 \
-    X(CONCAT, dgxt_cmd_concat)               \
-    X(LMAP, dgxt_cmd_lmap)                   \
-    X(STRING, dgxt_cmd_string)               \
-    X(FORMAT, dgxt_cmd_format)               \
-    X(SCAN, dgxt_cmd_scan)                   \
-    X(DICT, dgxt_cmd_dict)                   \
-    X(DICT_PAIRS, dgxt_cmd_dict_pairs)       \
-    X(THROW, dgxt_core_throw)                \
-    X(UPVAR, dgxt_cmd_upvar)                 \
-    X(SWITCH_OPTION, dgxt_cmd_switch_option) \
-    X(AFTER, dgxt_cmd_after)                 \
-    X(UPTIME, dgxt_cmd_uptime)               \
-    X(EVAL, dgxt_core_eval)                  \
-    X(TAILCALL, dgxt_core_tailcall)          \
-    X(UPLEVEL, dgxt_core_uplevel)            \
-    X(RENAME, dgxt_core_rename)              \
-    X(TRACE, dgxt_core_trace)                \
-    X(BINARY, dgxt_cmd_binary)
+#define DGXT_CORE_NONE(...)
 
-#define DGXT_CORE_DECLARE(core, function) int32_t function(struct dgxt_ctx *x, dgx_tcl_value_t *words, uint32_t n, dgx_tcl_value_t *out);
-DGXT_CORE_FUNCTIONS(DGXT_CORE_DECLARE)
+#define DGXT_CORE_DECLARE(core, name, usage, min, max, flags, function) \
+    int32_t function(struct dgxt_ctx *x, dgx_tcl_value_t *words, uint32_t n, dgx_tcl_value_t *out);
+DGXT_CORES(DGXT_CORE_DECLARE, DGXT_CORE_NONE)
 #undef DGXT_CORE_DECLARE
 
 /*

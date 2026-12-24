@@ -226,7 +226,7 @@ for (;;) dgx_tcl_console_step(&console, 1000, -1);
 The example also installs the driver of the console UART, whose buffer
 keeps what is typed while the scripts run.
 
-The compiler costs 107 KB of flash on an ESP32 (ESP-IDF 6.1, `-Os`), and
+The compiler costs 110 KB of flash on an ESP32 (ESP-IDF 6.1, `-Os`), and
 the firmware keeps every built-in command, since a line typed later may
 call any of them. Compiling uses the stack of the task that runs the
 scripts: `eval` of a text with `if` or `try` nested eight levels deep takes

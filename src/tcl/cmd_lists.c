@@ -255,7 +255,7 @@ static void give_back(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t v)
     dgxt_drop(mem_of(x), v);
 }
 
-int32_t dgxt_cmd_lset(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+static __attribute__((noinline)) int32_t lset_long(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgxt_mem_t         *m          = mem_of(x);
     dgxt_value_t        index_list = dgxt_value_empty(), cur, value = w[n - 1], result, was = dgxt_value_none();
@@ -264,7 +264,7 @@ int32_t dgxt_cmd_lset(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *
     size_t              nix = n - 2, built = 0;
     int32_t             c;
     bool                taken;
-    if (n == 3) {
+    if (n == 3 && w[1].kind != DGXT_INT) {
         /* a word that is no list is one index, to be found bad, or good, below */
         index_list        = dgxt_ref(w[1]);
         dgxt_error_t  err = {0};
@@ -367,6 +367,16 @@ done:
     return c;
 }
 
+DGXT_STEP int32_t dgxt_cmd_lset(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+{
+    bool set = false;
+    if (n > 2) {
+        int32_t c = dgxt_var_set_item(x, w[0], w + 1, n - 2, w[n - 1], &set, out);
+        if (c || set) return c;
+    }
+    return lset_long(x, w, n, out);
+}
+
 /*
  * lassign list ?varName ...?: the variables take the elements in order,
  * the empty string where the list has no more; the result is the elements
@@ -437,52 +447,61 @@ static bool in_set(const char *text, size_t clen, const char *set, size_t slen)
     return false;
 }
 
+/* the place of the first character from s[k] on that is one of set, whose starts are given, and its bytes in *step; len when there is none */
+static size_t next_in_set(const char *s, size_t len, size_t k, const dgxt_text_t *set, const dgxt_starts_t *starts, size_t *step)
+{
+    for (size_t n = 1; k < len; k += n, n = 1) {
+        unsigned char c = (unsigned char)s[k];
+        if (!dgxt_starts_has(starts, c)) continue;
+        if (c >= 0x80) {
+            uint32_t cp;
+            n = dgxt_utf8_get(s + k, len - k, &cp);
+            if (!in_set(s + k, n, set->bytes, set->len)) continue;
+        }
+        *step = n;
+        break;
+    }
+    return k;
+}
+
 /* split string ?splitChars?: at each of the characters; with none, into characters */
 int32_t dgxt_cmd_split(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     static const char blanks[] = " \t\n\r";
     dgxt_text_t       str, set = {.bytes = blanks, .len = 4};
+    dgxt_starts_t     starts = {{0}};
     dgxt_value_t      l;
     int32_t           c;
     if ((c = text_of(x, w[0], &str, out))) return c;
     if (n == 2 && (c = text_of(x, w[1], &set, out))) return c;
     const char *s   = str.bytes;
-    size_t      len = str.len, pieces = 1;
+    size_t      len = str.len, pieces = 1, step = 1;
     if (!len) return ok(out);
-    for (size_t k = 0; k < len;) {
-        uint32_t cp;
-        size_t   step = dgxt_utf8_get(s + k, len - k, &cp);
-        if (!set.len || in_set(s + k, step, set.bytes, set.len)) pieces++;
-        k += step;
-    }
-    if (!set.len) pieces--; /* the characters themselves */
+    for (size_t k = 0; k < set.len; k++)
+        dgxt_starts_add(&starts, (unsigned char)set.bytes[k]);
+    if (!set.len) pieces = dgxt_utf8_count(s, len);
+    else
+        for (size_t k = 0; (k = next_in_set(s, len, k, &set, &starts, &step)) < len; k += step)
+            pieces++;
     if ((c = list_room(x, &l, pieces, out))) return c;
-    size_t from = 0;
-    for (size_t k = 0; k < len;) {
-        uint32_t cp;
-        size_t   step = dgxt_utf8_get(s + k, len - k, &cp);
-        if (!set.len) {
-            dgxt_value_t e;
-            if (dgxt_str_new(mem_of(x), s + k, step, &e) != DGXT_OK) goto nomem;
-            l.list->items[l.list->count++] = e;
-        } else if (in_set(s + k, step, set.bytes, set.len)) {
-            dgxt_value_t e;
-            if (dgxt_str_new(mem_of(x), s + from, k - from, &e) != DGXT_OK) goto nomem;
-            l.list->items[l.list->count++] = e;
-            from                           = k + step;
+    for (size_t from = 0; pieces--;) {
+        size_t to, next;
+        if (set.len) {
+            to   = next_in_set(s, len, from, &set, &starts, &step);
+            next = to + step;
+        } else {
+            uint32_t cp;
+            to = next = from + ((unsigned char)s[from] < 0x80 ? 1 : dgxt_utf8_get(s + from, len - from, &cp));
         }
-        k += step;
-    }
-    if (set.len) {
-        dgxt_value_t e;
-        if (dgxt_str_new(mem_of(x), s + from, len - from, &e) != DGXT_OK) goto nomem;
-        l.list->items[l.list->count++] = e;
+        if (dgxt_str_new(mem_of(x), s + from, to - from, &l.list->items[l.list->count]) != DGXT_OK) {
+            dgxt_drop(mem_of(x), l);
+            return dgxt_fail_nomem(out);
+        }
+        l.list->count++;
+        from = next;
     }
     *out = l;
     return DGX_TCL_OK;
-nomem:
-    dgxt_drop(mem_of(x), l);
-    return dgxt_fail_nomem(out);
 }
 
 static bool is_space(char ch)
@@ -663,7 +682,7 @@ typedef struct
     bool       nocase, decreasing;
 } order_t;
 
-/* what an element is sorted or looked up by: its value, and the number when the order is by numbers */
+/* what an element is sorted or looked up by: its value, with the number when the order is by numbers, else the place of its text */
 typedef struct
 {
     dgxt_value_t v; /* a reference of ours */
@@ -671,6 +690,11 @@ typedef struct
     {
         int32_t    i; /* -integer */
         dgxt_num_t n; /* -real: an integer stays one, since a float holds no integer above 2^24 exactly */
+        struct
+        {
+            const char *bytes; /* NULL for a number, whose text is made each time it is needed */
+            uint32_t    len;
+        } t;
     };
 } skey_t;
 
@@ -701,7 +725,12 @@ static int32_t key_make(dgxt_ctx_t *x, const order_t *o, dgxt_value_t v, skey_t 
                 return c;
             }
         }
-    } else if (text_of(x, v, &t, out)) return DGX_TCL_ERROR; /* the text is made now and kept with the value */
+    } else {
+        /* the text is made now and kept with the value */
+        if (text_of(x, v, &t, out)) return DGX_TCL_ERROR;
+        k->t.bytes = t.bytes == t.buf ? NULL : t.bytes;
+        k->t.len   = (uint32_t)t.len;
+    }
     k->v = dgxt_ref(v);
     return DGX_TCL_OK;
 }
@@ -756,6 +785,14 @@ static int dict_cmp(const char *a, size_t al, const char *b, size_t bl)
     }
 }
 
+/* the text of a key, made when the key was */
+static inline void key_text(const skey_t *k, dgxt_text_t *t)
+{
+    t->bytes = k->t.bytes;
+    t->len   = k->t.len;
+    if (!t->bytes) dgxt_text_peek(k->v, t);
+}
+
 /* the order of two keys, without the direction */
 static int key_cmp(const order_t *o, const skey_t *a, const skey_t *b)
 {
@@ -768,9 +805,8 @@ static int key_cmp(const order_t *o, const skey_t *a, const skey_t *b)
     default:
         break;
     }
-    /* the texts were made when the keys were */
-    dgxt_text_peek(a->v, &ta);
-    dgxt_text_peek(b->v, &tb);
+    key_text(a, &ta);
+    key_text(b, &tb);
     if (o->mode == SORT_DICT) return dict_cmp(ta.bytes, ta.len, tb.bytes, tb.len);
     if (!o->nocase) {
         size_t n = ta.len < tb.len ? ta.len : tb.len;
@@ -796,7 +832,9 @@ static int32_t sub_select(dgxt_ctx_t *x, dgxt_value_t elem, const dgxt_value_t *
     int32_t      c   = DGX_TCL_OK;
     for (size_t k = 0; k < nix && !c; k++) {
         int64_t i;
-        if ((c = list_of(x, &cur, out)) || (c = index_val(x, ixs[k], (int64_t)dgxt_list_count(cur) - 1, &i, out))) break;
+        /* mostly a place in a list in memory */
+        if (cur.kind == DGXT_LIST && ixs[k].kind == DGXT_INT) i = ixs[k].i;
+        else if ((c = list_of(x, &cur, out)) || (c = index_val(x, ixs[k], (int64_t)dgxt_list_count(cur) - 1, &i, out))) break;
         if (i < 0 || i >= (int64_t)dgxt_list_count(cur)) {
             char        num[DGXT_NUM_TEXT_MAX], before[64] = "element ";
             dgxt_text_t t;
@@ -993,27 +1031,22 @@ int32_t dgxt_cmd_lsort(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
         for (size_t i = 0; i < groups; i++)
             keys[i].v = dgxt_value_none();
         made = groups; /* all of them are released, those not made being none */
+        /* the rest of the indexes go down into the element */
+        size_t       skip = stride > 1 && nix ? 1 : 0, nr = nix - skip;
+        dgxt_value_t rest[8], *r = rest;
+        if (nr > 8 && !(r = dgxt_alloc(m, nr * sizeof *r))) c = dgxt_fail_nomem(out);
+        for (size_t k = 0; r && k < nr; k++)
+            r[k] = dgxt_list_item(index_list, skip + k);
         for (size_t g = 0; g < groups && !c; g++) {
-            dgxt_value_t elem = dgxt_list_item(w[n - 1], g * stride + (stride > 1 && nix ? first : 0)), sel;
-            size_t       skip = stride > 1 && nix ? 1 : 0;
-            if (nix > skip) {
-                /* the rest of the indexes go down into the element */
-                dgxt_value_t rest[8], *r = rest;
-                size_t       nr = nix - skip;
-                if (nr > 8 && !(r = dgxt_alloc(m, nr * sizeof *r))) {
-                    c = dgxt_fail_nomem(out);
-                    break;
-                }
-                for (size_t k = 0; k < nr; k++)
-                    r[k] = dgxt_list_item(index_list, skip + k);
-                c = sub_select(x, elem, r, nr, NULL, &sel, out);
-                if (r != rest) dgxt_free(m, r, nr * sizeof *r);
-                if (c) break;
+            dgxt_value_t elem = dgxt_list_item(w[n - 1], g * stride + first), sel;
+            if (nr) {
+                if ((c = sub_select(x, elem, r, nr, NULL, &sel, out))) break;
                 c = key_make(x, &ord, sel, &keys[g], out);
                 dgxt_drop(m, sel);
             } else c = key_make(x, &ord, elem, &keys[g], out);
             a[g] = (uint32_t)g;
         }
+        if (r && r != rest) dgxt_free(m, r, nr * sizeof *r);
         if (c) goto done;
         uint32_t *sorted = merge_sort(a, a + groups, groups, keys, &ord);
         size_t    kept   = groups;

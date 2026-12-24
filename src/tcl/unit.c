@@ -14,69 +14,9 @@
 
 /* ---- Core commands ------------------------------------------------------ */
 
-// clang-format off
-const dgxt_core_info_t dgxt_core[DGXT_CORE_COUNT] = {
-    [DGXT_CORE_SET]      = {"set",      "varName ?newValue?",                         1, 2,             0},
-    [DGXT_CORE_UNSET]    = {"unset",    "?-nocomplain? ?--? ?name name name ...?",    0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_INCR]     = {"incr",     "varName ?increment?",                        1, 2,             0},
-    [DGXT_CORE_APPEND]   = {"append",   "varName ?value ...?",                        1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_GLOBAL]   = {"global",   "?varName ...?",                              0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_INFO]     = {"info",     "subcommand ?arg ...?",                       1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_EXPR]     = {"expr",     "arg ?arg ...?",                              1, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_IF]       = {"if",       "expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?",
-                                                                                      0, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_WHILE]    = {"while",    "test command",                               2, 2,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_FOR]      = {"for",      "start test next command",                    4, 4,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_FOREACH]  = {"foreach",  "varList list ?varList list ...? command",    3, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_BREAK]    = {"break",    "",                                           0, 0,             0},
-    [DGXT_CORE_CONTINUE] = {"continue", "",                                           0, 0,             0},
-    [DGXT_CORE_PROC]     = {"proc",     "name args body",                             3, 3,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_RETURN]   = {"return",   "?-option value ...? ?result?",               0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_CATCH]    = {"catch",    "script ?resultVarName? ?optionVarName?",     1, 3,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_ERROR]    = {"error",    "message ?errorInfo? ?errorCode?",            1, 3,             0},
-    [DGXT_CORE_LIST]     = {"list",     "?arg ...?",                                  0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LINDEX]   = {"lindex",   "list ?index ...?",                           1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LLENGTH]  = {"llength",  "list",                                       1, 1,             0},
-    [DGXT_CORE_LAPPEND]  = {"lappend",  "varName ?value ...?",                        1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_PUTS]     = {"puts",     "?-nonewline? ?channelId? string",            1, 3,             0},
-    [DGXT_CORE_LRANGE]   = {"lrange",   "list first last",                            3, 3,             0},
-    [DGXT_CORE_LINSERT]  = {"linsert",  "list index ?element ...?",                   2, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LREPLACE] = {"lreplace", "list first last ?element ...?",              3, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LSET]     = {"lset",     "listVar ?index? ?index ...? value",          2, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LSEARCH]  = {"lsearch",  "?-option value ...? list pattern",           2, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LSORT]    = {"lsort",    "?-option value ...? list",                   1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LREVERSE] = {"lreverse", "list",                                       1, 1,             0},
-    [DGXT_CORE_LREPEAT]  = {"lrepeat",  "count ?value ...?",                          1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LASSIGN]  = {"lassign",  "list ?varName ...?",                         1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_JOIN]     = {"join",     "list ?joinString?",                          1, 2,             0},
-    [DGXT_CORE_SPLIT]    = {"split",    "string ?splitChars?",                        1, 2,             0},
-    [DGXT_CORE_CONCAT]   = {"concat",   "?arg ...?",                                  0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_LMAP]     = {"lmap",     "varList list ?varList list ...? command",    3, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_STRING]   = {"string",   "subcommand ?arg ...?",                       1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_FORMAT]   = {"format",   "formatString ?arg ...?",                     1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_SCAN]     = {"scan",     "string format ?varName ...?",                2, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_DICT]     = {"dict",     "subcommand ?arg ...?",                       1, DGXT_CORE_ANY, 0},
-    /* what dict for runs, a name with a space that no command word is: it is no command of a script's */
-    [DGXT_CORE_DICT_PAIRS] = {"dict for pairs", "dictionary",                         1, 1,             DGXT_CORE_INNER},
-    [DGXT_CORE_STRUCT]   = {"struct",   "name fields",                                2, 2,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_TRY]      = {"try",      "body ?handler ...? ?finally script?",        1, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_THROW]    = {"throw",    "type message",                               2, 2,             0},
-    [DGXT_CORE_UPVAR]    = {"upvar",    "?level? otherVar localVar ?otherVar localVar ...?", 2, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_SWITCH]   = {"switch",   "?-option ...? string ?pattern body ...? ?default body?", 2, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    /* what switch runs when its string may be read as an option, a name with a space, as for dict for */
-    [DGXT_CORE_SWITCH_OPTION] = {"switch option", "string mode count pattern body", 5, 5,   DGXT_CORE_INNER},
-    [DGXT_CORE_AFTER]    = {"after",    "option ?arg ...?",                           1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_UPTIME]   = {"uptime",   "?since mark?",                               0, 2,             0},
-    [DGXT_CORE_EVAL]     = {"eval",     "arg ?arg ...?",                              1, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_TAILCALL] = {"tailcall", "?command? ?arg ...?",                        0, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_CONST]    = {"const",    "varName value",                              2, 2,             DGXT_CORE_COMPILED},
-    [DGXT_CORE_ENUM]     = {"enum",     "name ?member ...?",                          1, DGXT_CORE_ANY, DGXT_CORE_COMPILED},
-    [DGXT_CORE_UPLEVEL]  = {"uplevel",  "?level? command ?arg ...?",                  1, DGXT_CORE_ANY, DGXT_CORE_DYN},
-    [DGXT_CORE_RENAME]   = {"rename",   "oldName newName",                            2, 2,             0},
-    [DGXT_CORE_TRACE]    = {"trace",    "option ?arg ...?",                           1, DGXT_CORE_ANY, 0},
-    [DGXT_CORE_BINARY]   = {"binary",   "subcommand ?arg ...?",                       1, DGXT_CORE_ANY, 0},
-};
-// clang-format on
+#define DGXT_CORE_INFO(core, name, usage, min, max, flags, ...) [DGXT_CORE_##core] = {name, usage, min, max, flags},
+const dgxt_core_info_t dgxt_core[DGXT_CORE_COUNT] = {DGXT_CORES(DGXT_CORE_INFO, DGXT_CORE_INFO)};
+#undef DGXT_CORE_INFO
 
 /*
  * The core commands in the order of their names, byte by byte, a shorter name before a longer one it begins: written
@@ -85,13 +25,14 @@ const dgxt_core_info_t dgxt_core[DGXT_CORE_COUNT] = {
 // clang-format off
 const uint8_t dgxt_core_by_name[DGXT_CORE_COUNT] = {
     DGXT_CORE_AFTER, DGXT_CORE_APPEND, DGXT_CORE_BINARY, DGXT_CORE_BREAK, DGXT_CORE_CATCH, DGXT_CORE_CONCAT, DGXT_CORE_CONST, DGXT_CORE_CONTINUE,
-    DGXT_CORE_DICT, DGXT_CORE_DICT_PAIRS, DGXT_CORE_ENUM, DGXT_CORE_ERROR, DGXT_CORE_EVAL, DGXT_CORE_EXPR, DGXT_CORE_FOR, DGXT_CORE_FOREACH,
-    DGXT_CORE_FORMAT, DGXT_CORE_GLOBAL, DGXT_CORE_IF, DGXT_CORE_INCR, DGXT_CORE_INFO, DGXT_CORE_JOIN, DGXT_CORE_LAPPEND, DGXT_CORE_LASSIGN,
-    DGXT_CORE_LINDEX, DGXT_CORE_LINSERT, DGXT_CORE_LIST, DGXT_CORE_LLENGTH, DGXT_CORE_LMAP, DGXT_CORE_LRANGE, DGXT_CORE_LREPEAT, DGXT_CORE_LREPLACE,
-    DGXT_CORE_LREVERSE, DGXT_CORE_LSEARCH, DGXT_CORE_LSET, DGXT_CORE_LSORT, DGXT_CORE_PROC, DGXT_CORE_PUTS, DGXT_CORE_RENAME, DGXT_CORE_RETURN,
-    DGXT_CORE_SCAN, DGXT_CORE_SET, DGXT_CORE_SPLIT, DGXT_CORE_STRING, DGXT_CORE_STRUCT, DGXT_CORE_SWITCH, DGXT_CORE_SWITCH_OPTION,
-    DGXT_CORE_TAILCALL, DGXT_CORE_THROW, DGXT_CORE_TRACE, DGXT_CORE_TRY, DGXT_CORE_UNSET, DGXT_CORE_UPLEVEL, DGXT_CORE_UPTIME, DGXT_CORE_UPVAR,
-    DGXT_CORE_WHILE,
+    DGXT_CORE_DICT, DGXT_CORE_DICT_EXISTS, DGXT_CORE_DICT_PAIRS, DGXT_CORE_DICT_GET, DGXT_CORE_DICT_INCR, DGXT_CORE_DICT_SET, DGXT_CORE_ENUM,
+    DGXT_CORE_ERROR, DGXT_CORE_EVAL, DGXT_CORE_EXPR, DGXT_CORE_FOR, DGXT_CORE_FOREACH, DGXT_CORE_FORMAT, DGXT_CORE_GLOBAL, DGXT_CORE_IF,
+    DGXT_CORE_INCR, DGXT_CORE_INFO, DGXT_CORE_JOIN, DGXT_CORE_LAPPEND, DGXT_CORE_LASSIGN, DGXT_CORE_LINDEX, DGXT_CORE_LINSERT, DGXT_CORE_LIST,
+    DGXT_CORE_LLENGTH, DGXT_CORE_LMAP, DGXT_CORE_LRANGE, DGXT_CORE_LREPEAT, DGXT_CORE_LREPLACE, DGXT_CORE_LREVERSE, DGXT_CORE_LSEARCH, DGXT_CORE_LSET,
+    DGXT_CORE_LSORT, DGXT_CORE_PROC, DGXT_CORE_PUTS, DGXT_CORE_RENAME, DGXT_CORE_RETURN, DGXT_CORE_SCAN, DGXT_CORE_SET, DGXT_CORE_SPLIT,
+    DGXT_CORE_STRING, DGXT_CORE_STRING_INDEX, DGXT_CORE_STRING_LENGTH, DGXT_CORE_STRING_RANGE, DGXT_CORE_STRUCT, DGXT_CORE_SWITCH,
+    DGXT_CORE_SWITCH_OPTION, DGXT_CORE_TAILCALL, DGXT_CORE_THROW, DGXT_CORE_TRACE, DGXT_CORE_TRY, DGXT_CORE_UNSET, DGXT_CORE_UPLEVEL,
+    DGXT_CORE_UPTIME, DGXT_CORE_UPVAR, DGXT_CORE_WHILE,
 };
 // clang-format on
 
@@ -242,6 +183,100 @@ static int32_t i32_at(const uint8_t *p)
     return (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
 }
 
+/* by the opcodes from DGXT_I_JOINED on (code.h) */
+// clang-format off
+const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX] = {
+#define J(op) [DGXT_I_##op - DGXT_I_JOINED]
+    J(ADD_LLS)         = {DGXT_I_LOAD_L, DGXT_I_ADD_L},
+    J(SUB_LLS)         = {DGXT_I_LOAD_L, DGXT_I_SUB_L},
+    J(MUL_LLS)         = {DGXT_I_LOAD_L, DGXT_I_MUL_L},
+    J(ADD_LLL)         = {DGXT_I_LOAD_L, DGXT_I_ADD_L, DGXT_I_STORE_L_VOID},
+    J(MUL_LLL)         = {DGXT_I_LOAD_L, DGXT_I_MUL_L, DGXT_I_STORE_L_VOID},
+    J(ADD_SLL)         = {DGXT_I_ADD_L, DGXT_I_STORE_L_VOID},
+    J(ADD_LKS)         = {DGXT_I_LOAD_L, DGXT_I_ADD_K},
+    J(SUB_LKS)         = {DGXT_I_LOAD_L, DGXT_I_SUB_K},
+    J(MUL_LKS)         = {DGXT_I_LOAD_L, DGXT_I_MUL_K},
+    J(ADD_LFS)         = {DGXT_I_LOAD_L, DGXT_I_ADD_KF},
+    J(MUL_LFS)         = {DGXT_I_LOAD_L, DGXT_I_MUL_KF},
+    J(MOD_SLS)         = {DGXT_I_LOAD_L, DGXT_I_MOD},
+    J(MOVE_LL)         = {DGXT_I_LOAD_L, DGXT_I_STORE_L_VOID},
+    J(LOAD_LL)         = {DGXT_I_LOAD_L, DGXT_I_LOAD_L},
+    J(INCR_LL)         = {DGXT_I_LOAD_L, DGXT_I_INCR_L_VOID},
+    J(LINDEX_LLS)      = {DGXT_I_LOAD_LIST_L, DGXT_I_LOAD_L, DGXT_I_INVOKE_CORE},
+    J(LINDEX_LLA)      = {DGXT_I_LOAD_LIST_L, DGXT_I_LOAD_L, DGXT_I_INVOKE_CORE, DGXT_I_ADD},
+    J(LSET_LKL)        = {DGXT_I_LOAD_L, DGXT_I_PUSH_INT, DGXT_I_LSET_L, DGXT_I_POP},
+    J(JUMP_CMP_SF)     = {DGXT_I_PUSH_FLOAT, DGXT_I_JUMP_CMP},
+    J(JUMP_CMP_SL)     = {DGXT_I_LOAD_L, DGXT_I_JUMP_CMP},
+    J(FOREACH_NEXT_LL) = {DGXT_I_FOREACH_NEXT_L, DGXT_I_STORE_L_VOID},
+#undef J
+};
+// clang-format on
+
+uint32_t dgxt_joined_len(const uint8_t *code, uint32_t size, uint32_t pc, uint8_t op)
+{
+    const uint8_t *of = dgxt_joined[op - DGXT_I_JOINED];
+    dgxt_insn_t    in;
+    uint32_t       at = pc;
+    for (uint32_t i = 0; i < DGXT_JOINED_MAX && of[i]; i++, at += in.len) {
+        /* the instructions after the first have the opcodes they stand for: no joined one begins among them */
+        if (!dgxt_insn_decode(code, size, at, &in) || in.op != of[i] || (i && in.joined)) return 0;
+        bool ok = true;
+        switch (in.op) {
+        case DGXT_I_ADD_K:
+        case DGXT_I_SUB_K:
+        case DGXT_I_MUL_K:
+            ok = in.imm == (int8_t)in.imm;
+            break;
+        case DGXT_I_INVOKE_CORE:
+            ok = in.a == DGXT_CORE_LINDEX && in.b == 2;
+            break;
+        case DGXT_I_FOREACH_NEXT_L:
+            ok = in.a == 1 && in.counts[0] == 1;
+            break;
+        default:
+            break;
+        }
+        if (!ok) return 0;
+    }
+    return at - pc;
+}
+
+/*
+ * The joined instruction that takes the most of those at pc, the first of
+ * them first bytes long, its length in *len; 0 for none. Each stands for
+ * two instructions at least: their opcodes tell most of them apart, and
+ * only the few left are decoded.
+ */
+static uint8_t joins_at(const uint8_t *code, uint32_t size, uint32_t pc, uint32_t first, uint32_t *len)
+{
+    uint8_t  best   = 0;
+    uint32_t second = pc + first < size ? code[pc + first] : DGXT_I_INVALID;
+    *len            = 0;
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
+        const uint8_t *of = dgxt_joined[op - DGXT_I_JOINED];
+        if (of[0] != code[pc] || of[1] != second) continue;
+        uint32_t n = dgxt_joined_len(code, size, pc, (uint8_t)op);
+        if (n > *len) *len = n, best = (uint8_t)op;
+    }
+    return best;
+}
+
+void dgxt_join(uint8_t *code, uint32_t size)
+{
+    dgxt_insn_t in;
+    for (uint32_t pc = 0; pc < size && dgxt_insn_decode(code, size, pc, &in);) {
+        uint32_t len, next;
+        uint8_t  op = joins_at(code, size, pc, in.len, &len);
+        /* of two loads the second, as long as the first, is left to the instructions after it when it can be joined with them */
+        if (op == DGXT_I_LOAD_LL) {
+            uint8_t second = joins_at(code, size, pc + in.len, in.len, &next);
+            if (second && second != DGXT_I_LOAD_LL) op = 0;
+        }
+        if (op) code[pc] = op;
+        pc += op ? len : in.len;
+    }
+}
+
 static ops_t layout(uint8_t op)
 {
     if (op >= DGXT_I_OPK && op <= DGXT_I_BITOR_K) return OPS_I32;
@@ -318,9 +353,16 @@ static ops_t layout(uint8_t op)
         return OPS_SLOT_I32_CMP;
     case DGXT_I_STORE_L_VOID:
     case DGXT_I_INCR_L_VOID:
+    case DGXT_I_MUL_L:
+    case DGXT_I_DIV_L:
+    case DGXT_I_ADD_L:
+    case DGXT_I_SUB_L:
+    case DGXT_I_LSET_L:
+    case DGXT_I_UPVAR_L:
         return OPS_SLOT;
     case DGXT_I_STORE_G_VOID:
     case DGXT_I_INCR_G_VOID:
+    case DGXT_I_LSET_G:
         return OPS_NAME;
     case DGXT_I_INCR_L_K:
         return OPS_SLOT_INT;
@@ -355,9 +397,13 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
     const uint8_t *p  = code + pc;
     uint32_t       op = p[0], left = size - pc - 1;
     memset(in, 0, sizeof *in);
-    in->op     = (uint8_t)op;
     in->target = DGXT_NONE16;
     if (op == DGXT_I_INVALID || op >= DGXT_I_COUNT) return false;
+    if (op >= DGXT_I_JOINED) {
+        in->joined = (uint8_t)op;
+        op         = dgxt_insn_first((uint8_t)op);
+    }
+    in->op = (uint8_t)op;
 
     if (op >= DGXT_I_VAR && op < DGXT_I_VAR_END) {
         uint32_t vop = (op - DGXT_I_VAR) / DGXT_FORMS, form = (op - DGXT_I_VAR) % DGXT_FORMS;
@@ -617,7 +663,13 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
     case DGXT_I_STORE_G_VOID:
     case DGXT_I_INCR_L_VOID:
     case DGXT_I_INCR_G_VOID:
+    case DGXT_I_UPVAR_L:
         in->pop = 1;
+        break;
+    case DGXT_I_LSET_L:
+    case DGXT_I_LSET_G:
+        in->pop  = 2;
+        in->push = 1;
         break;
     case DGXT_I_LINDEX_K:
     case DGXT_I_LLENGTH:
@@ -625,6 +677,10 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
     case DGXT_I_DIV_KF:
     case DGXT_I_ADD_KF:
     case DGXT_I_SUB_KF:
+    case DGXT_I_MUL_L:
+    case DGXT_I_DIV_L:
+    case DGXT_I_ADD_L:
+    case DGXT_I_SUB_L:
         in->pop = in->push = 1;
         break;
     case DGXT_I_PAUSE:
@@ -718,15 +774,16 @@ static bool good_str(check_t *k, uint32_t offset)
     if (bit_of(k->seen, bit)) return true;
     const dgxt_ustr_t *s   = (const dgxt_ustr_t *)(const void *)(u->base + offset);
     uint64_t           end = (uint64_t)offset + sizeof *s + s->len;
-    if (end >= u->size || u->base[end] || s->reserved[0] || s->reserved[1] || s->reserved[2]) return false;
+    if (end >= u->size || u->base[end] || s->reserved[0] || s->reserved[1]) return false;
     /* no string checked holds its start, and none starts in it or holds the rest of it */
     uint32_t last = (uint32_t)(end / 4);
     if (bit_of(k->inner, bit)) return false;
     for (uint32_t i = bit + 1; i <= last; i++)
         if (bit_of(k->seen, i) || bit_of(k->inner, i)) return false;
-    dgxt_num_t num;
+    dgxt_num_t   num;
+    dgxt_value_t v;
     dgxt_num_parse(dgxt_ustr_bytes(s), s->len, &num);
-    if (s->num != num.kind + 1u) return false;
+    if (s->num != num.kind + 1u || s->exact != (dgxt_exact_number(dgxt_ustr_bytes(s), s->len, &v) ? v.kind : 0)) return false;
     if (num.kind == DGXT_NUM_INT ? s->i != num.i : num.kind == DGXT_NUM_FLOAT ? memcmp(&s->f, &num.f, sizeof num.f) : s->i != 0) return false;
     k->seen[bit / 32] |= 1u << bit % 32;
     for (uint32_t i = bit + 1; i <= last; i++)
@@ -930,10 +987,17 @@ static const char *check_operands(const dgxt_unit_t *u, uint32_t block, const dg
     case DGXT_I_STORE_L_VOID:
     case DGXT_I_INCR_L_VOID:
     case DGXT_I_INCR_L_K:
+    case DGXT_I_MUL_L:
+    case DGXT_I_DIV_L:
+    case DGXT_I_ADD_L:
+    case DGXT_I_SUB_L:
+    case DGXT_I_LSET_L:
+    case DGXT_I_UPVAR_L:
         return in->a < locals ? NULL : "local out of range";
     case DGXT_I_STORE_G_VOID:
     case DGXT_I_INCR_G_VOID:
     case DGXT_I_INCR_G_K:
+    case DGXT_I_LSET_G:
         return name_is(u, in->a, DGXT_NAME_VARIABLE) ? NULL : "bad variable name";
     case DGXT_I_PAUSE:
         return in->a <= (DGXT_PAUSE_NEXT | DGXT_PAUSE_VOID) ? NULL : "bad flags";
@@ -1121,6 +1185,8 @@ static bool walk_code(check_t *k, uint32_t bi)
     for (uint32_t pc = 0; pc < size; pc += in.len) {
         if (!dgxt_insn_decode(code, size, pc, &in)) return bad(k, "bad instruction", bi, pc);
         why = check_operands(u, bi, &in);
+        /* the executor reads the operands of all the instructions a joined one stands for: they follow it, each checked in its turn */
+        if (!why && in.joined && !dgxt_joined_len(code, size, pc, in.joined)) why = "bad joined instruction";
         /* a variable of a class in the owner: the loading of a module with such variables checks it against the class of the method */
         if (!why && in.op >= DGXT_I_PARAM && in.op <= DGXT_I_PARAM_INCR_K && in.a >= k->nparams) why = "bad parameter";
         if (why) return bad(k, why, bi, pc);
@@ -1429,6 +1495,8 @@ static bool writes_self(const dgxt_insn_t *in)
     case DGXT_I_STORE_L_VOID:
     case DGXT_I_INCR_L_VOID:
     case DGXT_I_INCR_L_K:
+    case DGXT_I_LSET_L:
+    case DGXT_I_UPVAR_L:
     case DGXT_I_GLOBAL:
     case DGXT_I_OBJVAR:
         return !in->a;

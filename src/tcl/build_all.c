@@ -13,7 +13,7 @@
 
 #include "dgx_tcl_build.h"
 
-#define DGXT_CORE_ENTRY(core, function) [DGXT_CORE_##core] = function,
-const dgxt_core_fn_t dgxt_core_fns[DGXT_CORE_COUNT] = {DGXT_CORE_FUNCTIONS(DGXT_CORE_ENTRY)};
+#define DGXT_CORE_ENTRY(core, name, usage, min, max, flags, function) [DGXT_CORE_##core] = function,
+const dgxt_core_fn_t dgxt_core_fns[DGXT_CORE_COUNT] = {DGXT_CORES(DGXT_CORE_ENTRY, DGXT_CORE_NONE)};
 
 const dgxt_build_t dgxt_build = {NULL, 0, &dgxt_owner_ops, &dgxt_class_ops, &dgxt_object_ops, &dgxt_cbase_ops, &dgxt_call_ops};

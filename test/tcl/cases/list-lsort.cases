@@ -319,3 +319,17 @@ lsort -real {inf -inf 1}
 ### lsort-real-wide-int: integers above 2^24, which a float does not hold, keep their order
 list [lsort -real {16777217 16777216.0}] [lsort -real {16777217 16777216}] [lsort -real -unique {16777217 16777216 16777216.0}] [lsort -real -decreasing {2147483647 2147483646}]
 >>> {16777216.0 16777217} {16777216 16777217} {16777216.0 16777217} {2147483647 2147483646}
+### lsort-index-kinds: keys that are texts, numbers and lists, of elements that are lists and texts
+set l [list [list b 2] [list 10 1] "a 3" [list [list a z] 0] [list 9 5]]
+list [lsort -index 0 $l] [lsort -index 1 -integer -decreasing $l] [lsort -index end -integer $l] [lsort -index {0 0} $l] [lsort -index 0 -dictionary $l] [lsort -index 0 -nocase $l]
+>>> {{10 1} {9 5} {a 3} {{a z} 0} {b 2}} {{9 5} {a 3} {b 2} {10 1} {{a z} 0}} {{{a z} 0} {10 1} {b 2} {a 3} {9 5}} {{10 1} {9 5} {a 3} {{a z} 0} {b 2}} {{9 5} {10 1} {a 3} {{a z} 0} {b 2}} {{10 1} {9 5} {a 3} {{a z} 0} {b 2}}
+### lsort-index-lacks: an element without the key among those with it
+lsort -index 1 [list [list a 1] [list b] [list c 2]]
+!!! element 1 missing from sublist "b"
+### lsort-prefix: texts one the beginning of another, and the same ones
+lsort [list abc ab {} abcd ab b a 1.5 15 1]
+>>> {} 1 1.5 15 a ab ab abc abcd b
+### lsort-index-deep: more indexes than eight
+set a {a 2}; set b {b 1}; for {set i 0} {$i < 9} {incr i} {set a [list $a]; set b [list $b]}
+lindex [lsort -index {0 0 0 0 0 0 0 0 0 1} [list $a $b]] 0 0 0 0 0 0 0 0 0 0
+>>> b 1

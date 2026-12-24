@@ -176,11 +176,43 @@ size_t dgxt_utf8_put(uint32_t cp, char out[DGXT_UTF8_MAX]);
 /* Reads the character at text[0], len > 0: sets *cp and returns its bytes, 1 to 4. */
 size_t dgxt_utf8_get(const char *text, size_t len, uint32_t *cp);
 
+/*
+ * The bytes a character of a set can begin with, so that a search passes the
+ * bytes of a text that begin none without reading them as characters: one
+ * from 0x80 on may begin any character that is not ASCII, and is to be
+ * looked at whole. When the set has only characters of ASCII, no byte of
+ * another character is in it, and a search may go on byte by byte.
+ */
+typedef struct
+{
+    uint32_t bits[8];
+} dgxt_starts_t;
+
+static inline void dgxt_starts_add(dgxt_starts_t *s, unsigned char c)
+{
+    if (c < 0x80) s->bits[c >> 5] |= 1u << (c & 31);
+    else s->bits[4] = s->bits[5] = s->bits[6] = s->bits[7] = UINT32_MAX;
+}
+
+static inline bool dgxt_starts_has(const dgxt_starts_t *s, unsigned char c)
+{
+    return s->bits[c >> 5] >> (c & 31) & 1;
+}
+
 /* Characters in a text. */
 size_t dgxt_utf8_count(const char *text, size_t len);
 
 /* The byte at which character number index begins; len when the text has no more characters. */
 size_t dgxt_utf8_offset(const char *text, size_t len, size_t index);
+
+/*
+ * The position of the name a text is, or begins and no other name does; -1
+ * when it is none or begins several. The names lie in the order of the
+ * alphabet, and place gives for each letter from a to z how many begin with
+ * a letter before it, and last how many there are: only the names that
+ * begin with the letter of the text are looked at.
+ */
+int dgxt_name_find(const char *const *names, const uint8_t place[27], const char *text, size_t len);
 
 /*
  * The ends of lines of a script read from a file, made as tclsh makes them
@@ -360,13 +392,16 @@ static inline bool dgxt_is_link(uint8_t kind)
  * A module string: this record at an offset divisible by 4, followed by len
  * bytes of text and a NUL. num is 0 when no number is given, and the text is
  * parsed on every read; otherwise it is 1 + the dgxt_num_kind_t that
- * dgxt_num_parse() gives for the text, with the number in i or f.
+ * dgxt_num_parse() gives for the text, with the number in i or f. exact is
+ * DGXT_INT or DGXT_FLOAT when the text is the one that number is written
+ * with, "5" and not "0x5", so that the number may stand for the string; else 0.
  */
 typedef struct dgxt_ustr
 {
     uint32_t len;
     uint8_t  num;
-    uint8_t  reserved[3]; /* 0 */
+    uint8_t  exact;
+    uint8_t  reserved[2]; /* 0 */
     union
     {
         int32_t i;
@@ -497,6 +532,13 @@ static inline const dgxt_ustr_t *dgxt_ulist_item(const dgxt_ulist_t *l, size_t i
     return (const dgxt_ustr_t *)(const void *)((const char *)l + ((const int32_t *)(l + 1))[i]);
 }
 
+/* Element i as a value: the number, when its text is that of a number, as the elements of a list made of a text are. */
+static inline __attribute__((always_inline)) dgxt_value_t dgxt_ulist_value(const dgxt_ulist_t *l, size_t i)
+{
+    const dgxt_ustr_t *s = dgxt_ulist_item(l, i);
+    return s->exact ? (dgxt_value_t){.kind = s->exact, .i = s->i} : (dgxt_value_t){.kind = DGXT_USTR, .ustr = s};
+}
+
 /* Adds a reference to a value; returns the value. */
 static inline __attribute__((always_inline)) dgxt_value_t dgxt_ref(dgxt_value_t v)
 {
@@ -514,9 +556,10 @@ void dgxt_drop(dgxt_mem_t *m, dgxt_value_t v);
 /* Stores a value in a slot with a reference of its own, and releases the value the slot held. */
 static inline void dgxt_set(dgxt_mem_t *m, dgxt_value_t *slot, dgxt_value_t v)
 {
-    dgxt_ref(v);
-    dgxt_drop(m, *slot);
-    *slot = v;
+    /* the old value goes last: the function of an object let go with it may read and write the slot */
+    dgxt_value_t old = *slot;
+    *slot            = dgxt_ref(v);
+    dgxt_drop(m, old);
 }
 
 /*
@@ -526,7 +569,11 @@ static inline void dgxt_set(dgxt_mem_t *m, dgxt_value_t *slot, dgxt_value_t v)
  * or fails.
  */
 
-/* A string with a copy of the text; the empty text gives DGXT_EMPTY, which takes no memory. */
+/*
+ * A value with a copy of the text, which lies in one place as long as the
+ * value lives (dgxt_text_stays()): a string, but for the texts that take no
+ * memory: the empty one gives DGXT_EMPTY, a character of ASCII a DGXT_CTEXT.
+ */
 dgxt_status_t dgxt_str_new(dgxt_mem_t *m, const char *text, size_t len, dgxt_value_t *out);
 
 /* A string with a single reference and len > 0 bytes, which the caller fills in before it is read; NULL without memory. */
@@ -784,6 +831,9 @@ dgxt_status_t dgxt_list_unique(dgxt_mem_t *m, dgxt_value_t *v, size_t room, dgxt
  * sequence to substitute; *at past it. The errors of a text that is no list.
  */
 dgxt_status_t dgxt_list_element(const char *text, size_t len, size_t *at, size_t *start, size_t *elen, bool *literal, bool *found, dgxt_error_t *err);
+
+/* The number, DGXT_INT or DGXT_FLOAT, whose text is exactly this one, "5" and not "0x5"; false when there is none. */
+bool dgxt_exact_number(const char *text, size_t len, dgxt_value_t *out);
 
 /* Appends an element to the list in *v, as lappend does. */
 dgxt_status_t dgxt_list_append(dgxt_mem_t *m, dgxt_value_t *v, dgxt_value_t item, dgxt_error_t *err);
@@ -1217,6 +1267,38 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
  * script that wakes between frames finds none of its code in the cache, for
  * the drawing has pushed it out. The commands a script calls, format or
  * lsort, stay in flash.
+ *
+ * DGXT_LOOP marks the loop of the executor, DGXT_NEAR the small functions
+ * it leans on most, each beside DGXT_HOT or DGXT_STEP. On the ESP32 one
+ * cache of two ways holds the lines of the code and of the constants, and
+ * those 16 KB apart share a set: where three lines a script runs by turns
+ * meet in a set, each pushes another out, and a build that puts them so
+ * runs the script up to two times slower. So there the linker fragment lays
+ * these functions in one piece of flash, those of DGXT_NEAR before the loop.
+ * The loop begins with the instructions scripts run most and ends with some
+ * 4 KB of those they seldom run, which lie 16 KB from the functions before
+ * the loop: of the code run often the piece has one line a set, whatever the
+ * linker does with the rest, and the other way is left to the table of
+ * handlers, to the module and to the commands. So the functions of DGXT_NEAR
+ * are to take 5 KB at most, and an instruction run often goes to the front
+ * of the loop. The piece as a whole may be longer than 16 KB.
+ *
+ * DGXT_TABLE marks the table of handlers, 1 KB that every instruction
+ * reads. The linker fragment begins the piece and the table each at an
+ * address divisible by 16 KB, so that the table always lies across the
+ * first KB of the piece and the instructions scripts seldom run 16 KB on.
+ * Left where the linker puts it, it lies across the common instructions or
+ * the functions before them in some builds, and a third line there costs a
+ * script up to its double time. DGXT_NEAR_FEW, 1 KB of functions fewer
+ * scripts run, goes first for that. The two addresses take some 16 KB of
+ * flash on average, 32 KB at most, and no RAM. The table stays among the
+ * constants: read from flash mapped for code, it costs some 6 cycles more
+ * at every instruction of a script.
+ *
+ * DGXT_NEAR_STEP is DGXT_NEAR for a function that is not DGXT_HOT. On the
+ * ESP32-S3 it lays the function, as DGXT_NEAR_FEW does, in the piece of
+ * DGXT_HOT: its cache of instructions, 16 KB in eight ways, is just filled by
+ * what a script with many procedures and upvar runs.
  */
 #if defined(DGX_HOT_SECTION)
 #include "sdkconfig.h"
@@ -1234,6 +1316,28 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
 #include "../dgx_hot_priv.h"
 #define DGXT_HOT DGX_HOT
 #endif
+#endif
+#if defined(DGX_HOT_SECTION) && defined(CONFIG_IDF_TARGET_ESP32) && !defined(CONFIG_DGX_TCL_IN_IRAM)
+/* the linker fragment sorts the sections by their names */
+#define DGXT_PIECE_STR_(place, x) "." #place "." #x
+#define DGXT_PIECE_STR(place, x)  DGXT_PIECE_STR_(place, x)
+#define DGXT_PIECE(place)         __attribute__((section(".dgxt_loop" DGXT_PIECE_STR(place, __COUNTER__))))
+#define DGXT_NEAR_FEW             DGXT_PIECE(0)
+#define DGXT_NEAR                 DGXT_PIECE(1)
+#define DGXT_NEAR_STEP            DGXT_NEAR
+#define DGXT_LOOP                 DGXT_PIECE(2)
+#define DGXT_TABLE                __attribute__((section(".dgxt_table")))
+#else
+#if defined(DGX_HOT_SECTION) && defined(CONFIG_IDF_TARGET_ESP32S3) && !defined(CONFIG_DGX_TCL_IN_IRAM)
+#define DGXT_NEAR_FEW  DGXT_HOT
+#define DGXT_NEAR_STEP DGXT_HOT
+#else
+#define DGXT_NEAR_FEW
+#define DGXT_NEAR_STEP
+#endif
+#define DGXT_NEAR
+#define DGXT_LOOP
+#define DGXT_TABLE
 #endif
 
 /*
@@ -1378,12 +1482,15 @@ extern const char *const dgxt_after_subs[DGXT_AFTER_SUBS + 1];
  * leaves the stack as pop left it, one of FOREACH_NEXT as it was, one of
  * TRY_MATCH as well. need is the values it needs on the stack, more than
  * pop for FOREACH_NEXT, which reads its lists under the count, PICK, and
- * TRY_MATCH, which reads the code on top.
+ * TRY_MATCH, which reads the code on top. A joined instruction is given
+ * as the first of those it stands for, op and len too, and its own opcode
+ * in joined, 0 for any other.
  */
 typedef struct
 {
-    uint8_t        op;    /* dgxt_insn_op_t */
-    uint8_t        flags; /* DGXT_INSN_* */
+    uint8_t        op;     /* dgxt_insn_op_t */
+    uint8_t        flags;  /* DGXT_INSN_* */
+    uint8_t        joined; /* dgxt_insn_op_t from DGXT_I_JOINED on, or 0 */
     uint16_t       len;   /* bytes: FOREACH_NEXT takes up to 259 */
     uint16_t       a, b;
     uint8_t        cmp;
@@ -1395,6 +1502,22 @@ typedef struct
 
 /* The mnemonics the listing gives, by opcode. */
 extern const char *const dgxt_insn_names[DGXT_I_COUNT];
+
+/* the opcodes of the instructions a joined one stands for, in their order, 0 after the last */
+#define DGXT_JOINED_MAX 4
+extern const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX];
+
+/* the opcode of the first instruction op stands for: op itself unless it is joined */
+static inline uint8_t dgxt_insn_first(uint8_t op)
+{
+    return op >= DGXT_I_JOINED && op < DGXT_I_COUNT ? dgxt_joined[op - DGXT_I_JOINED][0] : op;
+}
+
+/* the bytes of the instructions at pc of code when they are those op, a joined instruction, stands for; else 0 */
+uint32_t dgxt_joined_len(const uint8_t *code, uint32_t size, uint32_t pc, uint8_t op);
+
+/* joins the instructions of a block of code that can be run as one: only opcodes change */
+void dgxt_join(uint8_t *code, uint32_t size);
 
 /* Decodes the instruction at pc of size bytes of code: false when it is no instruction or runs past the end. */
 bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn_t *in);
@@ -1942,6 +2065,7 @@ bool dgxt_compile_catch(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 bool dgxt_compile_list(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 bool dgxt_compile_lappend(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 bool dgxt_compile_lindex(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
+bool dgxt_compile_lset(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 bool dgxt_compile_llength(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 /* try, in compile_errors.c */
 bool dgxt_compile_try(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
@@ -3599,6 +3723,24 @@ int32_t dgxt_var_named(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, dgxt_
  */
 int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, bool *taken, dgxt_value_t *out);
 
+/*
+ * The cell of a variable named at run time that a command may change
+ * itself, before any script runs: one that has a value, is no field, lies
+ * in no memory of the program, and that nobody watches or traces. NULL for
+ * any other, and for an error: dgxt_var_named() does what is to be done
+ * with it, and tells what is wrong.
+ */
+dgxt_value_t *dgxt_var_cell(dgxt_ctx_t *x, dgxt_value_t name);
+
+/*
+ * lset of an element that is there, named by n integers, one for each list
+ * on the way down: when the variable alone holds the list, and each list
+ * holds the next one alone, the element is replaced where it lies, *set is
+ * true and *out the list. Otherwise *set is false and nothing has changed:
+ * the command goes the long way, which copies, appends and tells errors.
+ */
+int32_t dgxt_var_set_item(dgxt_ctx_t *x, dgxt_value_t name, const dgxt_value_t *ix, uint32_t n, dgxt_value_t value, bool *set, dgxt_value_t *out);
+
 /* global with a name known at run time: in a procedure the local of that name becomes an alias of the global variable. */
 int32_t dgxt_global_named(dgxt_ctx_t *x, dgxt_value_t name, dgxt_value_t *out);
 
@@ -3724,6 +3866,7 @@ int32_t dgxt_cmd_lmap(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *
 
 /* the compiling of lmap, in compile_lists.c */
 bool dgxt_compile_lmap(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
+bool dgxt_compile_lassign(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 
 /* ---- String commands: unicode.c, cmd_strings.c, cmd_format.c ------------- */
 
@@ -3761,6 +3904,10 @@ int dgxt_compare_chars(const char *a, size_t alen, const char *b, size_t blen, b
 
 /* the core commands string, format and scan, as dgxt_core_fn_t */
 int32_t dgxt_cmd_string(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+/* its subcommands called by numbers of their own: w[0] is the word after the name of the subcommand */
+int32_t dgxt_cmd_string_index(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_string_length(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_string_range(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 int32_t dgxt_cmd_format(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 int32_t dgxt_cmd_scan(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 
@@ -3863,6 +4010,11 @@ void dgxt_dict_release(dgxt_mem_t *m, dgxt_dict_t *d);
  */
 int32_t dgxt_cmd_dict(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 int32_t dgxt_cmd_dict_pairs(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+/* the subcommands called by numbers of their own: w[0] is the word after the name of the subcommand */
+int32_t dgxt_cmd_dict_exists(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_dict_get(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_dict_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_dict_set(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 bool    dgxt_compile_dict(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 
 /* What cmd_format.c takes from cmd_strings.c: the text of a result being built, and the errors the commands share. */

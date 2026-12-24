@@ -93,6 +93,16 @@ printf 'proc t {args} {}\ntrace add variable x write t\nset x 1\n' >"$OUT/trace.
 "$TCLC" -u "$OUT/trace.used" "$OUT/trace.tcl" 2>"$OUT/trace.err" || fail "trace.tcl: $(cat "$OUT/trace.err")"
 printf 'core trace\n' | cmp -s - "$OUT/trace.used" || fail "trace.used: $(cat "$OUT/trace.used")"
 
+# a command and the subcommands the compiler writes calls of are kept together, whichever the scripts call; lassign and
+# lset compiled in place are kept for the scripts compiled at run time
+printf 'puts [dict get {a 1} a]\nputs [string toupper a]\nproc p {l} {lassign $l a b; lset l 0 $b; return $l$a}\nputs [p {1 2}]\n' >"$OUT/sub.tcl"
+"$TCLC" -u "$OUT/sub.used" "$OUT/sub.tcl" 2>"$OUT/sub.err" || fail "sub.tcl: $(cat "$OUT/sub.err")"
+"$TCLC" -T "$OUT/subd.c" -u "$OUT/sub.used"
+for fn in "DICT] = dgxt_cmd_dict" "DICT_GET] = dgxt_cmd_dict_get" "STRING] = dgxt_cmd_string" "STRING_LENGTH] = dgxt_cmd_string_length" \
+    "LASSIGN] = dgxt_cmd_lassign" "LSET] = dgxt_cmd_lset"; do
+    grep -qF "[DGXT_CORE_$fn," "$OUT/subd.c" || fail "$fn is not kept: $(cat "$OUT/subd.c")"
+done
+
 # binary: kept when a script calls it, as any command of the core
 printf 'binary scan [binary format c 1] c x\n' >"$OUT/binary.tcl"
 "$TCLC" -u "$OUT/binary.used" "$OUT/binary.tcl" 2>"$OUT/binary.err" || fail "binary.tcl: $(cat "$OUT/binary.err")"

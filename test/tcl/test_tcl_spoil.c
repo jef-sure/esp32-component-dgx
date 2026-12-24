@@ -138,6 +138,34 @@ static const script_t scripts[] = {
      "proc ja {t} { if {$t eq {}} { jump jb }; catch { jump $t }; return ja }\nproc jb {} { return jb }\n"
      "set jr [list [ja {}] [ja jb] [catch {ja nosuch} m] $m]\n"
      "puts done\n", false, NULL,                                                    false, false},
+    {"joined.tcl",
+     /* the instructions run as one: integers, floats, elements of lists, locals that lead to other variables */
+     "proc f {a b l} {\n"
+     "  set r [expr {$a + $b}]; set r [expr {$a * $b}]; set r [expr {$a * $b + $a}]\n"
+     "  set s [expr {($a + $b) * ($a - $b) - ($a * $b)}]\n"
+     "  set s [expr {($a + 5) * ($a - 6) * ($a * 7) * ($a + 0.5) * ($a * 1.5)}]\n"
+     "  set n 1; set s [expr {($n + 1) % $n}]; set s $r; incr n $n; set n 1; lset l $n 5\n"
+     "  foreach e $l { set s [list $a $b [lindex $l $n] [expr {$a + [lindex $l $n]}]] }\n"
+     "  if {$a * 2 < 1.5} { set s [string repeat ab 9] }; if {$a * 2 < $b} { set s $l }\n"
+     "  return $s\n"
+     "}\n"
+     "proc u {x y} { upvar 1 $x a $y b; set a [expr {$a + $b}]; set b $a; set a [expr {$a * $b + $a}]; incr a $b }\n"
+     "set k 2; f 1 $k [list 1 2 3]; f 2.5 1.5 [list 1 [string repeat x 9] 3 4]\n"
+     "set v 3; set w 4; u v w; u k k\n"
+     "puts done\n",
+     false, NULL, false, false},
+    {"locals.tcl",
+     /* lset of a variable, lassign to locals, upvar by its instruction, operators with a local on the right, subcommands with numbers of their own */
+     "proc f {l d {n 7}} {\n"
+     "  lassign $l a b c; lassign {} a; lset l 0 $n; set r [lset l end [expr {(1 + 2) / $n - $n}]]\n"
+     "  set x [expr {($n - 1) / $n}]; set y [expr {($n + 1) * $n}]; foreach e $l { lassign $e u v; append r $u$v }\n"
+     "  dict incr d k; dict set d j $n; if {[dict exists $d j]} { append r [dict get $d j] }\n"
+     "  list $r $x $y [string length $r] [string index $r 0] [string range $r 1 end]\n"
+     "}\n"
+     "proc g {name} { upvar 1 $name v; lset v 1 x; lassign $v v; return $v }\n"
+     "set w {5 6 7}; lset w 1 y; set q [f {1 2 3} {k 1}]; g w\n"
+     "puts done\n",
+     false, NULL, false, false},
     {"time.tcl",
      /* after, the pauses, events, and commands in C of every kind of word */
      "proc tick {n args} { global ticks; incr ticks $n }\n"
@@ -250,7 +278,8 @@ static const script_t scripts[] = {
      "set nm gv; set $nm 1; incr $nm; append $nm x; lappend $nm y; set gx [info exists $nm][llength [set $nm]]; unset -nocomplain -- $nm\n"
      "catch {unset g(x)}\n"
      "set h 1; unset h; set ex [info exists h]\n"
-     "proc rr {} { catch { return 5 } m; foreach i {1 2 3} { catch { continue } }; return $m }\n"
+     "proc up {n} { upvar 1 $n v; incr v }\n"
+     "proc rr {} { set k 1; up k; catch { return 5 } m; foreach i {1 2 3} { catch { continue } }; return $m }\n"
      "set l {4 9 1 2}\n"
      "set out [list [names z {*}$l] [names q 3 5] [rr] [lindex {*}[list $l 1]] [scale {*}{1.5 2}] [collect {*}$l]]\n"
      "set c list; set dy [$c a b c]\n"

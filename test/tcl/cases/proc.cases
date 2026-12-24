@@ -328,3 +328,69 @@ set r $n
 foreach i {1 2 3} {if {$i == 2} {f continue}; append r $i}
 set r
 >>> 313
+### proc-changed-words: a procedure that changes its parameters, whose words info level gives as they were
+proc f {a b} { incr a; set b z; list [info level 0] $a $b }
+list [f 1 2] [f 3 4]
+>>> {{f 1 2} 2 z} {{f 3 4} 4 z}
+### proc-changed-defaults: the same with a word left out, no word of the call
+proc f {a {b 5} {c 6}} { incr b; append c x; list [info level 0] $a $b $c }
+list [f 1] [f 1 2] [f 1 2 3]
+>>> {{f 1} 1 6 6x} {{f 1 2} 1 3 6x} {{f 1 2 3} 1 3 3x}
+### proc-changed-recursion: each level keeps its own words
+proc f {n} {
+    incr n -1
+    if {$n < 0} { return [list [info level 1] [info level 0] [info level -1]] }
+    list [f $n] [info level 0] $n
+}
+f 2
+>>> {{{f 2} {f 0} {f 1}} {f 1} 0} {f 2} 1
+### proc-changed-list: a list given and changed, with other locals after it
+proc f {l x} { set k $l; lappend l $x; lset l 0 new; set y [info level 0]; list $k $l $y }
+set v [list a b]
+list [f $v c] [f $v d] $v
+>>> {{a b} {new b c} {f {a b} c}} {{a b} {new b d} {f {a b} d}} {a b}
+### proc-changed-error: the message of an error in one, and its chain
+proc f {a} { incr a; error "no $a" }
+proc g {b} { set b [expr {$b * 2}]; f $b }
+proc h {b} { incr b; catch {f $b}; set b }
+list [catch {g 4} m] $m [string match {*(procedure "f" *"f $b "*(procedure "g" *"g 4"} $errorInfo] [h 3]
+>>> 1 {no 9} 1 4
+### proc-changed-few: too few and too many words for one
+proc f {a b} { incr a $b }
+list [catch {f 1} m] $m [catch {f 1 2 3} m] $m [f 1 2]
+>>> 1 {wrong # args: should be "f a b"} 1 {wrong # args: should be "f a b"} 3
+### proc-changed-deep: recursion that never ends stops with an error, and the stack is usable after it
+proc f {n l} { incr n; lappend l $n; f $n [list $n] }
+proc h {n} { incr n -1; if {$n > 0} { h $n } else { info level 0 } }
+list [catch {f 0 {}} m] $m [h 5]
+>>> 1 {too many nested evaluations (infinite loop?)} {h 1}
+### proc-result-place: results that lie in a parameter, in a local, or in neither, of procedures with and without locals
+proc a {} { list 1 2 }
+proc b {l} { return $l }
+proc c {l m} { set k $m; return $k }
+proc d {l} { foreach x $l { foreach y $l { if {$x ne $y} { return [list $y $x] } } } }
+set v [list p q]
+list [a] [b $v] [c 1 $v] [d $v] [b [a]] $v
+>>> {1 2} {p q} {p q} {q p} {1 2} {p q}
+
+### call-by-name-core: no procedure takes the name of a core command, which a call by name still finds
+proc mine {args} {return mine}
+set n llength
+list [catch {rename mine llength} m] $m [$n {a b}] [catch {$n} m] $m [mine]
+>>> 1 {can't rename to "llength": command already exists} 2 1 {wrong # args: should be "llength list"} mine
+
+### call-by-name-renamed: a name kept in a variable calls what it names at the time of the call
+proc one {a} {return "one $a"}
+set n one
+set l [list [$n 1]]
+rename one two
+lappend l [catch {$n 1} m] $m
+set n two
+lappend l [$n 1]
+proc one {a} {return "new $a"}
+set n one
+lappend l [$n 1]
+rename two {}
+set n two
+lappend l [catch {$n 1} m] $m
+>>> {one 1} 1 {invalid command name "one"} {one 1} {new 1} 1 {invalid command name "two"}
