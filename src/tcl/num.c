@@ -50,7 +50,7 @@ static void bn_mul_add_small(bn_t *a, uint32_t m, uint32_t add)
 
 static const uint32_t pow10[9] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000};
 
-static void bn_mul_pow10(bn_t *a, int n)
+DGXT_RARE static void bn_mul_pow10(bn_t *a, int n)
 {
     for (; n >= 9; n -= 9)
         bn_mul_add_small(a, 1000000000u, 0);
@@ -164,7 +164,7 @@ static uint32_t bits_of_float(float f)
  * lies a little above that, ties to even, subnormal results and overflow to
  * infinity included.
  */
-static float bn_to_float(const bn_t *q, int bexp, bool sticky, bool neg)
+DGXT_RARE static float bn_to_float(const bn_t *q, int bexp, bool sticky, bool neg)
 {
     uint32_t sign = neg ? 0x80000000u : 0;
     int      len  = bn_bitlen(q);
@@ -448,7 +448,7 @@ DGXT_HOT size_t dgxt_num_int_text(int32_t value, char out[DGXT_NUM_TEXT_MAX])
  * 0.d1d2... * 10^k. With an even mantissa the ends of the interval that
  * reads back to the float belong to it, since reading rounds ties to even.
  */
-static int shortest_digits(uint32_t bits, char digits[12], int *k_out)
+DGXT_RARE static int shortest_digits(uint32_t bits, char digits[12], int *k_out)
 {
     uint32_t be = bits >> 23 & 0xff, frac = bits & 0x7fffff;
     uint32_t f          = be ? frac | 0x800000u : frac;

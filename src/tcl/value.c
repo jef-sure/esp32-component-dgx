@@ -165,7 +165,7 @@ static void bytes_free(dgxt_mem_t *m, dgxt_bytes_t *b)
     dgxt_free(m, b, bytes_size(b->cap));
 }
 
-dgxt_status_t dgxt_bytes_room(dgxt_mem_t *m, dgxt_value_t *v, size_t add)
+DGXT_RARE dgxt_status_t dgxt_bytes_room(dgxt_mem_t *m, dgxt_value_t *v, size_t add)
 {
     dgxt_bytes_t *b = v->kind == DGXT_BYTES ? v->bytes : NULL;
     if (b && b->refs == 1 && b->cap - b->len >= add) return DGXT_OK;
@@ -230,7 +230,7 @@ static size_t first_high(const char *text, size_t len)
     return i;
 }
 
-dgxt_status_t dgxt_bytes_of(dgxt_mem_t *m, dgxt_value_t v, dgxt_bin_t *t, dgxt_value_t *made, size_t *wide, uint32_t *cp)
+DGXT_RARE dgxt_status_t dgxt_bytes_of(dgxt_mem_t *m, dgxt_value_t v, dgxt_bin_t *t, dgxt_value_t *made, size_t *wide, uint32_t *cp)
 {
     *made = dgxt_value_none();
     *wide = SIZE_MAX;

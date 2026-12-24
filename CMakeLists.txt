@@ -333,7 +333,16 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 		# the sections of DGXT_NEAR_FEW, DGXT_NEAR and DGXT_LOOP, in the order of their names, and that of DGXT_TABLE, both from the
 		# first set of the cache on
 		set(dgx_lf_step "[sections:dgxt_loop]\nentries:\n    .dgxt_loop+\n\n[sections:dgxt_table]\nentries:\n    .dgxt_table+\n\n[scheme:dgxt_loop_flash]\nentries:\n    dgxt_loop -> flash_text\n    dgxt_table -> flash_rodata\n\n")
-		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text ALIGN(16384) SORT(name),\n        dgxt_table -> flash_rodata ALIGN(16384)\n")
+		# a firmware built for size goes without the gaps before the two addresses, 16 KB on average
+		set(dgx_lf_align " ALIGN(16384)")
+		if(CONFIG_COMPILER_OPTIMIZATION_SIZE)
+			set(dgx_lf_align "")
+		endif()
+		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text${dgx_lf_align} SORT(name)")
+		if(dgx_lf_align)
+			string(APPEND dgx_lf_entries ",\n        dgxt_table -> flash_rodata${dgx_lf_align}")
+		endif()
+		string(APPEND dgx_lf_entries "\n")
 	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
 	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")

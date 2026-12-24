@@ -128,7 +128,7 @@ static uint32_t hex_digits(const char *text, size_t len, size_t p, int max, uint
     return v;
 }
 
-size_t dgxt_backslash(const char *text, size_t len, char out[DGXT_UTF8_MAX], size_t *used)
+DGXT_RARE size_t dgxt_backslash(const char *text, size_t len, char out[DGXT_UTF8_MAX], size_t *used)
 {
     if (len < 2) {
         out[0] = '\\';

@@ -1352,7 +1352,7 @@ static COLD bool unchanged(dgxt_mem_t *m, const dgxt_clink_t *l, const dgx_tcl_f
  * are written, so the memory takes all or none. Then the program is told
  * of each field that changed, and the watches of the variable.
  */
-static NOINLINE int32_t cstruct_assign(dgxt_ctx_t *x, dgxt_var_t *g, dgxt_value_t v, const vname_t *nm, uint8_t flags, dgxt_value_t *out)
+DGXT_RARE static NOINLINE int32_t cstruct_assign(dgxt_ctx_t *x, dgxt_var_t *g, dgxt_value_t v, const vname_t *nm, uint8_t flags, dgxt_value_t *out)
 {
     dgxt_mem_t             *m    = mem_of(x);
     dgxt_clink_t           *l    = clink_of(g);
@@ -7144,7 +7144,7 @@ static size_t cut(const char *text, size_t len, size_t max)
  */
 static void chain_cut(dgxt_ctx_t *x, dgxt_value_t msg);
 
-static void chain_add(dgxt_ctx_t *x, dgxt_value_t msg, const char *const *texts, const size_t *lens, uint32_t n)
+DGXT_RARE static void chain_add(dgxt_ctx_t *x, dgxt_value_t msg, const char *const *texts, const size_t *lens, uint32_t n)
 {
     dgxt_mem_t   *m = mem_of(x);
     dgxt_value_t *v = &x->einfo;
@@ -7361,7 +7361,7 @@ static dgxt_value_t runner_list(const dgxt_ctx_t *x, const dgxt_value_t *h)
 }
 
 /* the error is at addr of the frame h, the place Tcl logs: its line in its script, and its command quoted, unless it is the one at `was` */
-static void log_from(dgxt_ctx_t *x, const dgxt_value_t *h, uint32_t addr, dgxt_value_t msg, uint32_t was)
+DGXT_RARE static void log_from(dgxt_ctx_t *x, const dgxt_value_t *h, uint32_t addr, dgxt_value_t msg, uint32_t was)
 {
     const dgxt_unit_t   *u   = &f_mod(h)->unit;
     const dgxt_cmdmap_t *cmd = cmd_at(u, f_block(h), addr, NULL);
@@ -12442,7 +12442,7 @@ static void var_done(dgxt_mem_t *m, dgxt_entry_t *e)
     dgxt_drop(m, v);
 }
 
-void dgx_tcl_deinit(dgx_tcl_t *tcl)
+DGXT_RARE void dgx_tcl_deinit(dgx_tcl_t *tcl)
 {
     dgxt_mem_t *m = tcl->config.memory;
     uint32_t    nheld;

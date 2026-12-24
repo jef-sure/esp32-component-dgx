@@ -164,7 +164,7 @@ bool dgx_tcl_post(dgx_tcl_t *tcl, uint32_t event, int32_t value)
 
 /* ---- Running ------------------------------------------------------------ */
 
-void dgxt_ctx_report(dgx_tcl_t *tcl, const dgxt_ctx_t *x)
+DGXT_RARE void dgxt_ctx_report(dgx_tcl_t *tcl, const dgxt_ctx_t *x)
 {
     if (!tcl->config.error) return;
     dgxt_text_t msg, info, file = {.bytes = "", .len = 0};
@@ -720,7 +720,7 @@ static int32_t script_value(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_val
     return c;
 }
 
-int32_t dgxt_as_command(dgxt_ctx_t *x, dgxt_value_t v, dgxt_value_t *list, dgxt_value_t *out)
+DGXT_RARE int32_t dgxt_as_command(dgxt_ctx_t *x, dgxt_value_t v, dgxt_value_t *list, dgxt_value_t *out)
 {
     dgxt_mem_t  *m = mem_of(x->tcl);
     dgxt_text_t  t;

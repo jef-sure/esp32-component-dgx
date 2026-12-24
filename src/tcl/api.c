@@ -515,7 +515,7 @@ dgx_tcl_status_t dgxt_instance_attach(dgx_tcl_call_t *call, dgxt_object_t *o, vo
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_return_instance(dgx_tcl_call_t *call, void *object)
+DGXT_RARE dgx_tcl_status_t dgx_tcl_return_instance(dgx_tcl_call_t *call, void *object)
 {
     dgx_tcl_t     *tcl = call->tcl;
     dgxt_object_t *o   = NULL;

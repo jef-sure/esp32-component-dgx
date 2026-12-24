@@ -160,14 +160,15 @@ same without Tcl: writes to `stdout`, logs, reads the timer and waits.
 
 | Chip | `-Os`, a script | `-Os`, every command | `-Os`, every function | `-O2`, a script | `-O2`, every command | `-O2`, every function |
 | --- | --- | --- | --- | --- | --- | --- |
-| ESP32 | 129 | 327 | 354 | 160 | 383 | 415 |
-| ESP32-S3 | 130 | 326 | 352 | 148 | 381 | 412 |
-| ESP32-P4 | 151 | 370 | 402 | 166 | 419 | 457 |
+| ESP32 | 129 | 327 | 354 | 157 | 380 | 412 |
+| ESP32-S3 | 130 | 326 | 352 | 145 | 378 | 409 |
+| ESP32-P4 | 151 | 370 | 402 | 164 | 417 | 455 |
 
-On an ESP32 the linker leaves gaps before two pieces of the executor, see
+On an ESP32 a firmware not built with `-Os` has gaps before two pieces of
+the executor, see
 [Speed and the instruction cache](#speed-and-the-instruction-cache): 16 KB
 on average and 32 KB at most, by what else the firmware holds. They come on
-top of the figures of its row.
+top of the figures of its row for `-O2`.
 
 - "A script" runs a module compiled with the firmware. The module calls
   `puts`, two commands of an extension, the command that makes an instance
@@ -185,7 +186,7 @@ What makes up the figures:
 
 - The commands are more than half of it: with every command kept, the
   program "a script" is 198 KB larger on an ESP32 with `-Os`, 196 KB on an
-  ESP32-S3 and 219 KB on an ESP32-P4, and 223 to 254 KB larger with `-O2`.
+  ESP32-S3 and 219 KB on an ESP32-P4, and 223 to 253 KB larger with `-O2`.
   Some 85 KB of it on an ESP32 with `-Os` are the sets `dgx` and `romfs`
   with the drawing, the charts, the pictures and the fonts they call.
 - About 11 KB are functions of the C library, mostly the float functions
@@ -255,7 +256,7 @@ instructions scripts seldom run lie at its end. The piece and the
 executor's table of instructions begin at addresses divisible by 16 KB,
 the size of a way, so the time of a script depends less on what else the
 firmware holds; the gaps before them take about 16 KB of flash on
-average.
+average. A firmware built with `-Os` goes without them.
 
 The ESP32-S3 has a 16 KB instruction cache by default. A step of an actor
 uses 4.5 to 6.6 KB of cache lines, and a script that does a lot of work with

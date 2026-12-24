@@ -1719,7 +1719,7 @@ touch; the C part of such a program is one call. See
 
 Commands of the program written in C come from a file of descriptions, and
 the build checks every call of a script against it. The firmware keeps only
-the commands its scripts call: on an ESP32 Tcl adds about 145 KB of flash to a
+the commands its scripts call: on an ESP32 Tcl adds 129 KB of flash to a
 firmware that runs a script (ESP-IDF 6.1, `-Os`), and the sizes on other
 chips and with every command are in
 [Size](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-c-api-en.md#size). With `CONFIG_DGX_TCL_COMPILER=y` the chip

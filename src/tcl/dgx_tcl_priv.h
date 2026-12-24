@@ -1248,6 +1248,13 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
 #include "code.h"
 
 /*
+ * A function scripts seldom run, or one whose time is lost in what it does
+ * besides: GCC builds it for size at -O2 too and lays it apart from the
+ * others.
+ */
+#define DGXT_RARE __attribute__((cold))
+
+/*
  * DGXT_HOT marks the code every step of a script runs: the loop of the
  * executor, the calls of commands and procedures, the pause and the going
  * on of a light context, values let go, small pieces of memory. With the
@@ -1291,7 +1298,8 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
  * the functions before them in some builds, and a third line there costs a
  * script up to its double time. DGXT_NEAR_FEW, 1 KB of functions fewer
  * scripts run, goes first for that. The two addresses take some 16 KB of
- * flash on average, 32 KB at most, and no RAM. The table stays among the
+ * flash on average, 32 KB at most, and no RAM; a firmware built with -Os
+ * goes without them. The table stays among the
  * constants: read from flash mapped for code, it costs some 6 cycles more
  * at every instruction of a script.
  *

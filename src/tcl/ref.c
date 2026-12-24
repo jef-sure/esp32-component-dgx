@@ -242,7 +242,7 @@ static void modules_gone(dgxt_object_t *const *a, uint32_t n)
         if ((a[i]->flags & (DGXT_OBJECT_OO | DGXT_OBJECT_DEAD)) == DGXT_OBJECT_OO) dgxt_oo_of(a[i])->mod = NULL;
 }
 
-void dgxt_objects_free(dgx_tcl_t *tcl, dgxt_object_t **held, uint32_t nheld)
+DGXT_RARE void dgxt_objects_free(dgx_tcl_t *tcl, dgxt_object_t **held, uint32_t nheld)
 {
     dgxt_mem_t *m = mem_of(tcl);
     /*
