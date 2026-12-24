@@ -5494,6 +5494,10 @@ Sets one pixel, by `dgx_set_pixel()`.
 dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
 ```
 
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
+
 Draws a line from `x0 y0` to `x1 y1`: one pixel wide by
 `dgx_draw_line()`, or as wide as `-width` says, from 1 to 1436, by
 `dgx_draw_thick_segment()`, its ends cut straight across unless `-round`
@@ -5510,6 +5514,10 @@ bad width 0: must be from 1 to 1436
 ```
 dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
 ```
+
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of a rectangle with its top left corner at `x y`, by
 `dgx_draw_rectangle()`, or with `-fill` the rectangle filled, by
@@ -5529,6 +5537,10 @@ rounded, and paint is the error
 dgx circle screen x y radius color ?-fill? ?paint?
 ```
 
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
+
 Draws the outline of a circle with its center at `x y`, by
 `dgx_draw_circle()`, or with `-fill` the circle filled, by
 `dgx_fill_circle()`. The radius is from 0 to 32767:
@@ -5544,6 +5556,10 @@ may differ by a few pixels of the edge.
 ```
 dgx ellipse screen x y rx ry color ?-fill? ?paint?
 ```
+
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of an ellipse with its center at `x y` and its axes
 along the rows and the columns, by `dgx_draw_ellipse()`, or with `-fill`
@@ -5579,6 +5595,10 @@ the angles are those of `dgx arc`.
 dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?paint?
 ```
 
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
+
 Fills the pixels from `inner` to `outer` away from the middle of pixel
 `x y`, by `dgx_fill_ring_with()`. A ring of 0 and `r` is the disc of
 `dgx ellipse x y r r -fill` with paint. `-from` and `-to` leave the part
@@ -5601,6 +5621,10 @@ bad radii 5.0 4.0: from 0 to 32767, the inner one not past the outer one
 ```
 dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?paint?
 ```
+
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws a straight line whose width changes evenly from `width0` at
 `x0 y0` to `width1` at `x1 y1`, by `dgx_draw_wedge_with()`: the needle
@@ -5628,6 +5652,10 @@ Draws the outline of a triangle, by `dgx_draw_triangle()`, or with
 dgx polygon screen points color ?-fill? ?paint?
 ```
 
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
+
 Draws the outline of a polygon of three corners or more, its last corner
 joined to its first, one pixel wide, by `dgx_draw_polyline()`, or with
 paint by `dgx_draw_polyline_with()`. With `-fill` the polygon is filled
@@ -5645,6 +5673,10 @@ bad point 3000.0 0.0: a shape with paint or an edge between pixels must lie with
 ```
 dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?paint?
 ```
+
+`paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws a line through the points, by `dgx_draw_polyline()`: straight from
 one to the next, as wide as `-width` says, 1 by default, with round

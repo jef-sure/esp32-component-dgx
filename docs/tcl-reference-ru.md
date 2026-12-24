@@ -5521,6 +5521,10 @@ dgx pixel screen x y color
 dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?краска?
 ```
 
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
+
 Рисует линию от `x0 y0` до `x1 y1`: в одну точку толщиной через
 `dgx_draw_line()` или толщиной `-width`, от 1 до 1436, через
 `dgx_draw_thick_segment()`. Концы срезаны поперёк, если `-round` не
@@ -5537,6 +5541,10 @@ bad width 0: must be from 1 to 1436
 ```
 dgx rect screen x y width height color ?-fill? ?-radius r? ?краска?
 ```
+
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует контур прямоугольника с левым верхним углом в `x y`, через
 `dgx_draw_rectangle()`, а с `-fill` — залитый прямоугольник, через
@@ -5555,6 +5563,10 @@ dgx rect screen x y width height color ?-fill? ?-radius r? ?краска?
 dgx circle screen x y radius color ?-fill? ?краска?
 ```
 
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
+
 Рисует окружность с центром в `x y`, через `dgx_draw_circle()`, а с
 `-fill` — залитый круг, через `dgx_fill_circle()`. Радиус — от 0 до
 32767: `bad radius -1: must be from 0 to 32767`.
@@ -5569,6 +5581,10 @@ dgx circle screen x y radius color ?-fill? ?краска?
 ```
 dgx ellipse screen x y rx ry color ?-fill? ?краска?
 ```
+
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует контур эллипса с центром в `x y` и осями вдоль строк и столбцов,
 через `dgx_draw_ellipse()`, а с `-fill` — залитый эллипс, через
@@ -5602,6 +5618,10 @@ dgx sector screen x y rx ry from to color
 dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?краска?
 ```
 
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
+
 Заливает точки, которые лежат от середины точки `x y` дальше `inner` и не
 дальше `outer`, через `dgx_fill_ring_with()`. Кольцо от 0 до `r` — тот же
 круг, что `dgx ellipse x y r r -fill` с краской. `-from` и `-to`
@@ -5624,6 +5644,10 @@ bad radii 5.0 4.0: from 0 to 32767, the inner one not past the outer one
 ```
 dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?краска?
 ```
+
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует прямую, толщина которой ровно меняется от `width0` в `x0 y0` до
 `width1` в `x1 y1`, через `dgx_draw_wedge_with()`: стрелку прибора.
@@ -5650,6 +5674,10 @@ dgx triangle screen x0 y0 x1 y1 x2 y2 color ?-fill?
 dgx polygon screen points color ?-fill? ?краска?
 ```
 
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
+
 Рисует контур многоугольника из трёх углов и больше, последний угол
 соединён с первым, толщиной в точку, через `dgx_draw_polyline()`, а с
 краской — через `dgx_draw_polyline_with()`. С `-fill` многоугольник
@@ -5668,6 +5696,10 @@ bad point 3000.0 0.0: a shape with paint or an edge between pixels must lie with
 ```
 dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?краска?
 ```
+
+`краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует линию через точки, через `dgx_draw_polyline()`: прямо от одной к
 следующей, толщиной `-width`, по умолчанию 1, с круглыми стыками. Концы
