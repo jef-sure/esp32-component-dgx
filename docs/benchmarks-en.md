@@ -6,7 +6,8 @@ How fast DGX draws on six boards, beside TFT_eSPI, LovyanGFX and
 Adafruit_ILI9341 on one of them and beside LovyanGFX on two more. The test is the PDQ graphics test those
 libraries ship; DGX runs it as [examples/graphicstest](../examples/graphicstest).
 Times are in microseconds, as the test prints them. [Tcl beside
-Lua](#tcl-beside-lua) times scripts, not drawing.
+Lua](#tcl-beside-lua) and [Tcl beside MicroPython](#tcl-beside-micropython)
+time scripts, not drawing.
 
 Contents:
 
@@ -25,6 +26,7 @@ Contents:
 - [Beside LovyanGFX on DSI and QSPI](#beside-lovyangfx-on-dsi-and-qspi)
 - [JPEG pictures on a CYD](#jpeg-pictures-on-a-cyd)
 - [Tcl beside Lua](#tcl-beside-lua)
+- [Tcl beside MicroPython](#tcl-beside-micropython)
 - [Where DGX is still slower](#where-dgx-is-still-slower)
 
 ## The test
@@ -1050,7 +1052,9 @@ least difference is in `sieve`, 76%, and the greatest in `nmea`, 21%. Lua
 can also leave a part of the bytecode in flash, loaded as a fixed buffer
 (mode `B`): that saves it 2.2 KB at most here and is not in the table.
 Another 0.4 KB of Tcl are static variables of the program and are not in the
-table either.
+table either. The option [`DGX_TCL_PAGES`](tcl-c-api-en.md#pages-of-small-pieces)
+is on, as it is by default: it makes scripts faster for about 1 KB of RAM, and
+that kilobyte is in the figures of Tcl.
 
 Flash on the ESP32, built with `-O2`, without the programs themselves: 141 KB
 for Lua with its compiler and the four libraries, 215 KB for Tcl with the
@@ -1059,6 +1063,94 @@ commands these programs call, plus the gaps told of in
 flash more, and 4 to 22 KB of RAM less by the program. On a chip with 4 MB of
 flash and some 300 KB of free RAM, tens of kilobytes of flash usually matter
 less than kilobytes of RAM.
+
+## Tcl beside MicroPython
+
+The programs of [Tcl beside Lua](#tcl-beside-lua), written once more in
+Python, beside MicroPython 1.29.0. The answers are the same. MicroPython is
+its port for the ESP32 built from source with its own settings, which keep
+the core of the interpreter, 7.4 KB, in IRAM, and with those of the Tcl
+firmware for the rest: ESP-IDF 5.5.4, `-O2`, the processor at 240 MHz (the
+ESP32-P4 at 400 MHz), the flash QIO at 80 MHz, no PSRAM. The programs are
+compiled on the computer and frozen in the firmware, so their bytecode stays
+in flash. All the code of Tcl runs from flash.
+
+The time of a program in milliseconds, the median of 5 runs, without the
+loading:
+
+| Task | CYD, Tcl | CYD, MicroPython | S3, Tcl | S3, MicroPython | P4, Tcl | P4, MicroPython |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `balls` | 10.7 | 17.8 | 5.9 | 13.4 | 2.6 | 7.4 |
+| `circles` | 2.7 | 6.3 | 2.4 | 5.2 | 1.1 | 2.9 |
+| `heapsort` | 13.3 | 35.1 | 10.4 | 28.7 | 5.3 | 15.3 |
+| `levenshtein` | 14.8 | 46.4 | 9.7 | 34.1 | 5.6 | 19.6 |
+| `life` | 17.3 | 42.8 | 12.3 | 34.9 | 6.8 | 19.7 |
+| `mandelbrot` | 14.6 | 132.9 | 11.3 | 111.8 | 6.6 | 55.9 |
+| `maze` | 11.3 | 42.1 | 9.0 | 34.7 | 4.2 | 21.6 |
+| `nmea` | 21.2 | 22.4 | 27.4 | 21.1 | 3.9 | 6.2 |
+| `queens` | 8.3 | 30.1 | 6.6 | 23.7 | 3.7 | 12.6 |
+| `sieve` | 5.0 | 18.4 | 4.1 | 15.2 | 2.0 | 8.4 |
+| `words` | 11.5 | 27.8 | 11.4 | 18.8 | 3.6 | 8.3 |
+
+By the geometric mean of the eleven, MicroPython takes 2.8 times as long as
+Tcl on the CYD and on the ESP32-S3, and 3.3 times on the ESP32-P4. The
+figures of MicroPython on the CYD are the means of three builds, those of the
+other two boards are of one.
+
+- `mandelbrot` takes 8 to 10 times as long: every float MicroPython computes
+  is a new object on the heap, while Tcl keeps it in the variable itself.
+- `nmea` is faster in MicroPython on the ESP32-S3. The program calls many
+  different functions, and the cache of 16 KB does not hold them, so Tcl waits
+  for the flash more than half of the time: with its code in IRAM, by the
+  option `DGX_TCL_IN_IRAM`, it takes 12 ms instead of 27.
+- With `@micropython.native` on every function, which makes machine code of
+  it, MicroPython takes 2.1 times as long as Tcl on the CYD and 2.0 times on
+  the ESP32-S3.
+
+### The RAM of MicroPython
+
+MicroPython takes a heap of 64 KB from the system when it starts, whatever
+the program needs, and gives out memory inside it. Its garbage collector runs
+when that heap is full. So there are two figures beside that of Tcl, all on
+the CYD and in KB:
+
+- **peak** is the most that was in use in the heap of 64 KB, garbage not yet
+  collected included. The figures of Lua above are taken in the same way,
+  with the default settings of its collector;
+- **least heap** is the smallest heap in which the program still runs to its
+  end, found by trying from 1 KB up. It includes the tables of the collector,
+  which the peak does not, so it may be the larger of the two.
+
+| Task | Tcl | MicroPython, peak | MicroPython, least heap |
+| --- | ---: | ---: | ---: |
+| `balls` | 5.0 | 26.2 | 2.2 |
+| `circles` | 3.2 | 0.7 | 1.0 |
+| `heapsort` | 10.2 | 2.8 | 2.8 |
+| `levenshtein` | 5.5 | 42.8 | 2.2 |
+| `life` | 9.0 | 13.3 | 6.2 |
+| `mandelbrot` | 3.2 | 54.7 | 1.0 |
+| `maze` | 14.8 | 10.3 | 10.6 |
+| `nmea` | 5.8 | 19.2 | 1.8 |
+| `queens` | 3.9 | 1.3 | 1.0 |
+| `sieve` | 19.2 | 13.3 | 8.9 |
+| `words` | 8.1 | 26.9 | 4.2 |
+
+- By the geometric mean, Tcl takes 65% of the peak of MicroPython. Programs
+  that make many short-lived values fill the heap of MicroPython with garbage,
+  while Tcl frees a value as soon as it is not needed. `mandelbrot` fills the
+  64 KB 11 times.
+- The least heap is smaller than the RAM of Tcl in every program. An element
+  of a list takes 4 bytes in MicroPython and 8 in Tcl, which shows most in
+  `sieve` and `heapsort`.
+- With a heap as large as the RAM Tcl takes, MicroPython is hardly slower than
+  with 64 KB: by 17% in `mandelbrot`, by 8% at most in the others. The size of
+  the heap at the start is set when the firmware is built.
+- The figure of Tcl includes 2 KB of the stack for its procedures. In
+  MicroPython their frames lie on the stack of the task, which is not in the
+  table: the task used up to 3.2 KB of it, and 1.7 KB in Tcl. Static variables
+  are not in the table either, 1.3 KB in MicroPython and 0.4 KB in Tcl. With
+  both added, the smallest programs, `circles` and `mandelbrot`, need about
+  5.5 KB in either language.
 
 ## Where DGX is still slower
 
