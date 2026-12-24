@@ -1,9 +1,24 @@
 # Changes
 
-## Unreleased
+## 0.12.25 - 2026-12-24
+
+Tcl scripts run about twice as fast as in 0.12.24, and an option keeps the
+interpreter in IRAM for scripts that wake between the frames of a game. A
+virtual screen can be put on a display 1.5 times as large.
+
+The format of compiled Tcl modules has changed. A build compiles its scripts
+again by itself. A pack of files with scripts that was made with 0.12.24, by a
+build or by the kit, has to be made again with 0.12.25 for a program built with
+0.12.25: such a program refuses the old modules with "unknown version".
 
 Added:
 
+- **`DGX_TCL_IN_IRAM`**, "Keep the code that runs Tcl scripts in IRAM" in the
+  DGX menu, off by default. The drawing of a frame pushes the interpreter out
+  of the instruction cache, and with the option a script that wakes after it
+  does not wait for flash: on an ESP32-2432S028R a small actor of a game wakes
+  in 38 us instead of 166, for 34 to 48 KB of IRAM on an ESP32. See
+  docs/tcl-c-api-en.md, "Code in IRAM".
 - **`dgx_sdspi_recover()`** of `bus/dgx_sdspi_esp32.h` frees the SPI bus of an
   SD card after a reset of the chip. A reset does not take the power from the
   card. A card that was sending a block goes on with it at the next start, and
@@ -32,6 +47,25 @@ Fixed:
   was switched off inside `malloc()` or `free()` and one of a higher priority
   called them. The tasks are no longer switched there. A build with the
   address sanitizer can still stop so.
+- **Tcl**: `set` released the old value of a variable before the new one was
+  in its place, and `unset` before the variable was empty, so a release
+  function of a C object could find the variable still holding the object
+  already freed. The old value is now released last.
+
+Changed:
+
+- **Tcl is faster.** Pairs and triples of common instructions run as one, an
+  integer is an index of a list or a string without being written as text,
+  numbers of constant lists are read as numbers, and procedures and variables
+  are found without their names. Eleven programs timed beside Lua 5.5.1 take
+  87 to 94% of its time by the geometric mean, on an ESP32, an ESP32-S3 and an
+  ESP32-P4, and 40% of its RAM: see docs/benchmarks-en.md, "Tcl beside Lua".
+- **Tcl on an ESP32 built with `-O2`** begins two parts of the interpreter at
+  addresses divisible by 16 KB, so that the speed of a script depends less on
+  the rest of the firmware. The gaps take 16 KB of flash on average, 32 KB at
+  most; a build with `-Os` has none.
+- **The Tcl pages** of the documents open with a ready project that
+  `idf.py create-project-from-example` makes from the registry.
 
 ## 0.12.24 - 2026-12-22
 
