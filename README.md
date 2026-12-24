@@ -120,6 +120,7 @@ Every picture in this README was drawn by DGX's own code, run on a PC.
 - [Projects built with DGX](#projects-built-with-dgx)
 - [How fast](#how-fast)
   - [Tcl beside Lua](#tcl-beside-lua)
+  - [Tcl beside MicroPython](#tcl-beside-micropython)
 - [What's in the box](#whats-in-the-box)
 - [Chips](#chips)
 - [Documentation](#documentation)
@@ -1973,6 +1974,37 @@ RAM, tens of kilobytes of flash usually matter less than kilobytes of RAM.
 
 What each program does and how it was measured:
 [Tcl beside Lua](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#tcl-beside-lua).
+
+### Tcl beside MicroPython
+
+The same programs in Python, on MicroPython 1.29.0, take 2.8 times as long as
+in Tcl on the CYD and on the ESP32-S3, and 3.3 times on the ESP32-P4, by the
+geometric mean of the eleven. The time is in milliseconds. The RAM is the most
+in use on the CYD in KB, for MicroPython with the garbage not yet collected:
+
+| Task | CYD, Tcl | CYD, MicroPython | S3, Tcl | S3, MicroPython | P4, Tcl | P4, MicroPython | RAM, Tcl | RAM, MicroPython |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `balls` | 10.7 | 17.8 | 5.9 | 13.4 | 2.6 | 7.4 | 5.0 | 26.2 |
+| `circles` | 2.7 | 6.3 | 2.4 | 5.2 | 1.1 | 2.9 | 3.2 | 0.7 |
+| `heapsort` | 13.3 | 35.1 | 10.4 | 28.7 | 5.3 | 15.3 | 10.2 | 2.8 |
+| `levenshtein` | 14.8 | 46.4 | 9.7 | 34.1 | 5.6 | 19.6 | 5.5 | 42.8 |
+| `life` | 17.3 | 42.8 | 12.3 | 34.9 | 6.8 | 19.7 | 9.0 | 13.3 |
+| `mandelbrot` | 14.6 | 132.9 | 11.3 | 111.8 | 6.6 | 55.9 | 3.2 | 54.7 |
+| `maze` | 11.3 | 42.1 | 9.0 | 34.7 | 4.2 | 21.6 | 14.8 | 10.3 |
+| `nmea` | 21.2 | 22.4 | 27.4 | 21.1 | 3.9 | 6.2 | 5.8 | 19.2 |
+| `queens` | 8.3 | 30.1 | 6.6 | 23.7 | 3.7 | 12.6 | 3.9 | 1.3 |
+| `sieve` | 5.0 | 18.4 | 4.1 | 15.2 | 2.0 | 8.4 | 19.2 | 13.3 |
+| `words` | 11.5 | 27.8 | 11.4 | 18.8 | 3.6 | 8.3 | 8.1 | 26.9 |
+
+MicroPython is ahead in `nmea` on the ESP32-S3. It keeps the core of its
+interpreter in IRAM, while all the code of Tcl ran from flash.
+
+MicroPython takes a heap of 64 KB when it starts, whatever the program needs.
+Its firmware can be built with a smaller one, and then these programs run in
+less RAM than Tcl takes: an element of a list is 4 bytes there and 8 in Tcl.
+
+How it was measured, and the least heap of each program:
+[Tcl beside MicroPython](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#tcl-beside-micropython).
 
 ## What's in the box
 
