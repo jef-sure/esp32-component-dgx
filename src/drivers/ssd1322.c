@@ -140,7 +140,7 @@ static const ssd1322_module_t ssd1322_modules[] = {
     SSD1322_MODULE(DGX_SSD1322_128X64)         = {128, 64, 28, 2, {0x16, 0x11}, st_init_cmds_nhd27}, /* NHD-2.7-12864WDW3 */
 };
 
-typedef struct _dgx_ssd1322_t {
+typedef struct dgx_ssd1322_t {
     dgx_vscreen_t           base;
     dgx_bus_protocols_t    *bus;
     const ssd1322_module_t *module;
@@ -229,23 +229,23 @@ void dgx_ssd1322_brightness(dgx_screen_t *_scr, uint8_t brightness)
     dgx_ssd1322_command((dgx_ssd1322_t *)_scr, SSD1322_CMD_MASTERCONTRAST, &brightness, 1);
 }
 
-bool dgx_ssd1322_grayscale(dgx_screen_t *_scr, const uint8_t *levels)
+esp_err_t dgx_ssd1322_grayscale(dgx_screen_t *_scr, const uint8_t *levels)
 {
     dgx_ssd1322_t *scr = (dgx_ssd1322_t *)_scr;
     if (!levels) {
         dgx_ssd1322_command(scr, SSD1322_CMD_DEFAULTGRAY, NULL, 0);
-        return true;
+        return ESP_OK;
     }
     /* B8h takes GS1..GS15, each above the one before and none above 180 DCLKs; GS0 is not set */
     for (int i = 2; i < 16; ++i) {
         if (levels[i] > 180 || levels[i] <= levels[i - 1]) {
             ESP_LOGE(TAG, "gray %d (%u) is above 180 or not above gray %d", i, (unsigned)levels[i], i - 1);
-            return false;
+            return ESP_ERR_INVALID_ARG;
         }
     }
     dgx_ssd1322_command(scr, SSD1322_CMD_SETGRAY, levels + 1, 15);
     dgx_ssd1322_command(scr, SSD1322_CMD_ENABLEGRAY, NULL, 0); /* the datasheet requires it after B8h */
-    return true;
+    return ESP_OK;
 }
 
 void dgx_ssd1322_display_mode(dgx_screen_t *_scr, dgx_ssd1322_mode_t mode)
@@ -345,10 +345,4 @@ static void ssd1322_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx
     dgx_ssd1322_t *scr = (dgx_ssd1322_t *)_scr;
     dgx_soft_turn_set(_scr, scr->base.v_array, scr->module->width, scr->module->height, dir_x, dir_y, swap_xy);
     dgx_ssd1322_update_screen(_scr, 0, _scr->width - 1, 0, _scr->height - 1);
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() */
-void dgx_ssd1322_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    ssd1322_orientation(scr, dir_x, dir_y, swap_xy);
 }

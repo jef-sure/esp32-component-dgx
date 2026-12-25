@@ -103,14 +103,14 @@ static void command_byte(uint8_t value)
     if (pending_args == 0) complete(value);
 }
 
-static void bus_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void bus_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     ++transfers;
     command_byte(cmd);
 }
 
-static void bus_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_write_commands(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     ++transfers;
@@ -118,7 +118,7 @@ static void bus_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *
     for (uint32_t i = 0; i < len / 8; ++i) command_byte(data[i]);
 }
 
-static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     ++transfers;

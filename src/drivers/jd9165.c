@@ -1,5 +1,6 @@
 #include <stdlib.h>
 
+#include "bus/dgx_dsi_driver.h"
 #include "bus/dgx_dsi_esp32.h"
 #include "dgx_arch.h"
 #include "drivers/dgx_lcd_init.h"
@@ -25,7 +26,7 @@
 #define JD9165_WIDTH  1024
 #define JD9165_HEIGHT 600
 
-typedef struct _dgx_jd9165_t {
+typedef struct dgx_jd9165_t {
     dgx_screen_with_bus_t base;
     gpio_num_t            rst;
     gpio_num_t            backlight;
@@ -47,7 +48,7 @@ static const dgx_dsi_video_t jd9165_video = {
     .vsync_front_porch = 12,
 };
 
-static uint8_t *dgx_jd9165_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_jd9165_adj_madctl(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.rgb_order == DgxScreenBGR ? JD9165_MADCTL_BGR : 0x00;
@@ -55,7 +56,7 @@ static uint8_t *dgx_jd9165_adj_madctl(dgx_screen_with_bus_t *scr, const struct _
     return adj_data;
 }
 
-static uint8_t *dgx_jd9165_adj_colmod(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_jd9165_adj_colmod(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.color_bits == 24 ? 0x77 : 0x55;
@@ -190,7 +191,7 @@ dgx_screen_t *dgx_jd9165_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpi
     scr->base.scr.control         = &dgx_jd9165_control;
     dgx_screen_with_bus_init_area(&scr->base, JD9165_CASET, JD9165_RASET, JD9165_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
     // the frame buffer first: it is black until something is drawn. The display itself knows the order of colors.
-    if (!dgx_dsi_video_setup(bus, &jd9165_video, color_bits, false, frames)) {
+    if (dgx_dsi_video_setup(bus, &jd9165_video, color_bits, false, frames) != ESP_OK) {
         free(scr);
         return NULL;
     }
@@ -206,7 +207,7 @@ dgx_screen_t *dgx_jd9165_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpi
     }
     // Send all the commands, then the picture
     dgx_lcd_init(&scr->base, jd9165_init_cmds);
-    if (!dgx_dsi_video_start(bus)) {
+    if (dgx_dsi_video_start(bus) != ESP_OK) {
         free(scr);
         return NULL;
     }
@@ -235,15 +236,4 @@ static void jd9165_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_
 static esp_err_t jd9165_backlight(dgx_screen_t *scr, bool on)
 {
     return dgx_backlight_set(((dgx_jd9165_t *)scr)->backlight, on);
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() and dgx_screen_backlight() */
-void dgx_jd9165_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    jd9165_orientation(scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_jd9165_backlight(dgx_screen_t *scr, bool on)
-{
-    return jd9165_backlight(scr, on);
 }

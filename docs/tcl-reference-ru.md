@@ -50,7 +50,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx lut`](#dgx-lut), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx relut`](#dgx-relut), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5409,6 +5409,20 @@ gpio on 0 falling pressed
 экраны и шрифты, рассказано в
 [C API: Наборы gpio, dgx и romfs](tcl-c-api-ru.md#наборы-gpio-dgx-и-romfs).
 
+Первое слово после `dgx` — либо то, что рисуется на экране,
+`dgx circle &screen ...`, либо вид предмета, с которым работает команда, а
+за ним — что с ним сделать:
+
+| Группа | Команды |
+| --- | --- |
+| `dgx pixel` | [`set`](#dgx-pixel-set), [`get`](#dgx-pixel-get) |
+| `dgx text` | [`draw`](#dgx-text-draw), [`size`](#dgx-text-size) |
+| `dgx image` | [`draw`](#dgx-image-draw), [`size`](#dgx-image-size), [`lut`](#dgx-image-lut), [`count`](#dgx-image-count), [`delay`](#dgx-image-delay), [`frame`](#dgx-image-frame) |
+| `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
+| `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
+| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`destroy`](#dgx-lut-destroy) |
+| `dgx morph` | [`new`, `draw`](#dgx-morph) |
+
 Что принимают команды:
 
 - **Экран** — это ссылка, см. [Значения](#значения),
@@ -5421,7 +5435,7 @@ gpio on 0 falling pressed
   в своём CMakeLists через `dgx_font_need()` и дала под именем вроде
   `&title`. Таблицы всех шрифтов DGX по именам нет, и шрифта, которого
   программа не дала, в прошивке нет. Скрипт может взять шрифт и из пакета
-  файлов, командой [romfs font](#romfs-font). `dgx text` берёт шрифт с
+  файлов, командой [romfs font](#romfs-font). `dgx text draw` берёт шрифт с
   именем `&font`, если `-font` не называет другой.
 - **Картинка** — тоже ссылка: файл картинок, который программа делает из
   файлов PNG, SVG или GIF через `dgx_image_need()`, открывает через
@@ -5429,7 +5443,7 @@ gpio on 0 falling pressed
   скрипт сам взял из пакета командой [romfs picture](#romfs-picture). В
   файле одна картинка, набор картинок, например значки погоды, или кадры
   анимации с их задержками.
-- **График** — тоже ссылка: либо созданный скриптом через `dgx chart`, с
+- **График** — тоже ссылка: либо созданный скриптом через `dgx chart new`, с
   записью и значениями в памяти рисования, которую программа даёт через
   `dgx_tcl_draw_memory()`, либо собственный `dgx_chart_t` программы,
   данный под именем вроде `&weather`. График рисуется на том экране,
@@ -5486,14 +5500,14 @@ gpio on 0 falling pressed
 ```tcl
 set paper 0x0a1430
 dgx fill &screen $paper
-dgx text &screen 10 30 "Hello" -font &title -color 0xffc828 -bg $paper
+dgx text draw &screen 10 30 "Hello" -font &title -color 0xffc828 -bg $paper
 lassign [dgx size &screen] width height
-set piece [dgx vscreen 40 40]
+set piece [dgx vscreen new 40 40]
 for {set x 0} {$x <= $width - 40} {incr x 2} {
     after next 40
     dgx fill $piece $paper
     dgx circle $piece 20 20 15 0xff7828 -fill
-    dgx copy $piece &screen $x 100
+    dgx vscreen copy $piece &screen $x 100
 }
 ```
 
@@ -5507,13 +5521,27 @@ dgx fill screen color
 
 Заливает весь экран цветом, через `dgx_fill_rectangle()`.
 
-### dgx pixel
+### dgx pixel set
 
 ```
-dgx pixel screen x y color
+dgx pixel set screen x y color
 ```
 
 Ставит одну точку, через `dgx_set_pixel()`.
+
+### dgx pixel get
+
+```
+dgx pixel get screen x y
+```
+
+Возвращает цвет точки, `0xRRGGBB`, каким его хранит экран: на экране в 16
+бит `0x123456` читается обратно как `0x103452`. Читает экран, который
+хранит свои точки: экран в памяти, дисплей DSI, дисплей, который сначала
+рисуется в память. Дисплей за шиной, как ILI9341 на CYD, — ошибка
+`the screen does not give its pixels back: a display behind a bus keeps them in the panel`,
+а точка за пределами экрана — `pixel 64,0 is off the screen of 64x48`.
+Команде нужен `DGX_ENABLE_VSCREEN`.
 
 ### dgx line
 
@@ -5740,10 +5768,10 @@ dgx bezier screen points color ?-width w? ?-pieces n?
 концами. Кривая рисуется `-pieces` прямыми кусками, от 0 до 1000; 0, по
 умолчанию, — столько, чтобы отойти от кривой не больше чем на полточки.
 
-### dgx text
+### dgx text draw
 
 ```
-dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
+dgx text draw screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
 ```
 
 Рисует текст от начала его базовой линии в `x y`, через
@@ -5776,40 +5804,31 @@ dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? 
 Слово шрифта, которое не шрифт, — ошибка
 `expected reference to font but "&screen" refers to screen`.
 
-### dgx textsize
+### dgx text size
 
 ```
-dgx textsize text ?-font font? ?-scale n?
+dgx text size text ?-font font? ?-scale n?
 ```
 
-Возвращает размер текста таким, каким его рисует `dgx text`, через
+Возвращает размер текста таким, каким его рисует `dgx text draw`, через
 `dgx_font_bounds()`, списком: на сколько он уходит вдоль строки, где верх
 самой высокой буквы от базовой линии, над ней — отрицательно, и высоту от
 этого верха до низа самой низкой буквы. Текст посреди экрана 320x240:
 
 ```tcl
-lassign [dgx textsize $s -font &title] width top height
-dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
+lassign [dgx text size $s -font &title] width top height
+dgx text draw &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
 ```
 
 ### dgx size
 
 ```
 dgx size screen
-dgx size picture ?-index n?
 ```
 
-Возвращает списком ширину и высоту экрана или картинки из файла: первой,
-если `-index` не называет другую.
-
-```
--index is for a picture, not a screen
-no picture 9: the file holds 3, from 0
-expected reference to screen but "&font" refers to font
-```
-
-Если программа не даёт скриптам ни одной картинки, кода картинок для
-`dgx size` в прошивке нет: команда достаёт его через слабые символы.
+Возвращает списком ширину и высоту экрана в точках — и дисплея, и экрана в
+памяти. Размер картинки даёт [`dgx image size`](#dgx-image-size), размер
+текста — [`dgx text size`](#dgx-text-size).
 
 ### dgx scroll
 
@@ -5898,7 +5917,7 @@ dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?
 
 | Опция | Что делает |
 | --- | --- |
-| `-lut lut` | кладёт текстуру в 8 бит на экран в 16, каждое значение — цветом из таблицы [`dgx lut`](#dgx-lut) |
+| `-lut lut` | кладёт текстуру в 8 бит на экран в 16, каждое значение — цветом из таблицы [`dgx lut new`](#dgx-lut-new) |
 | `-transparent` | пропускает точки со значением 0 |
 | `-soft` | мягкие края: точка на краю смешивается с тем, что под ней, по тому, какую её долю закрывает четырёхугольник |
 | `-bilinear` | берёт четыре ближайшие точки текстуры и смешивает их по расстоянию, а не берёт одну ближайшую |
@@ -5912,12 +5931,12 @@ dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?
 более тёмным последним цветом кладёт на неё тень.
 
 ```tcl
-set card [dgx vscreen 60 50 -bits 8]
+set card [dgx vscreen new 60 50 -bits 8]
 dgx rect $card 0 0 60 50 0xc0c0c0 -fill -radius 6 -soft
-set frame [dgx vscreen 80 60]
-set shade [dgx lut {0 0x000005 255 0x909090}]
+set frame [dgx vscreen new 80 60]
+set shade [dgx lut new {0 0x000005 255 0x909090}]
 dgx quad $frame {6.5 12.25 73.5 12.25 70 30 10 30} $card 0 0 60 25 -lut $shade -transparent -soft -bilinear
-dgx copy $frame &screen 100 100
+dgx vscreen copy $frame &screen 100 100
 ```
 
 ```
@@ -5927,10 +5946,10 @@ a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
 ```
 
-### dgx image
+### dgx image draw
 
 ```
-dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette?
+dgx image draw screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette? ?-lut lut?
 ```
 
 Рисует картинку из файла так, что её начало ложится в `x y`, через
@@ -5948,12 +5967,17 @@ dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-
 дисплее за шиной, не мигает, и кадры анимации ложатся на место один за
 другим. `-soft` смешивает края с тем, что лежит на экране, по их
 непрозрачности; `-paper` смешивает их с этим цветом и не трогает пиксели
-вокруг картинки, как `-paper` у `dgx text`.
+вокруг картинки, как `-paper` у `dgx text draw`.
 
 `-scale` рисует каждый пиксель квадратом `n` на `n`, от 1 до 255.
 `-turn` поворачивает картинку вокруг её начала: `none`, `90`, `180` и
 `270` градусов по часовой стрелке, `mirrorx`, `mirrory`, `transpose` и
 `transverse`.
+
+`-lut` рисует картинку в 1, 4 или 8 бит цветами таблицы вместо цветов её
+файла, каждое значение своим цветом; непрозрачность по-прежнему берётся из
+файла. Таблицу дают [`dgx image lut`](#dgx-image-lut),
+[`dgx lut new`](#dgx-lut-new) или программа.
 
 ```
 no picture 3: the file holds 3, from 0
@@ -5962,6 +5986,7 @@ a silhouette is drawn in one color: give -color
 -color is the color of a mask or of a silhouette
 -silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors
 -bg and -paper exclude each other
+-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors
 bad scale 0: must be from 1 to 255
 no memory for a row of the picture on its way to the display
 the picture can not be drawn on this screen
@@ -5970,29 +5995,66 @@ the picture can not be drawn on this screen
 Последние две — отказы `dgx_image_blit()`, с `-errorcode` по его коду,
 например `ESP_ERR ESP_ERR_NO_MEM 257`.
 
-### dgx count
+### dgx image size
 
 ```
-dgx count picture
+dgx image size picture ?-index n?
+```
+
+Возвращает списком ширину и высоту картинки из файла в точках: первой,
+если `-index` не называет другую. Номер за последней картинкой — ошибка
+`no picture 9: the file holds 3, from 0`.
+
+### dgx image lut
+
+```
+dgx image lut picture
+```
+
+Возвращает палитру картинки в 1, 4 или 8 бит новой таблицей цветов, такой
+же, как из [`dgx lut new`](#dgx-lut-new). Палитра у всех картинок файла
+общая. Скрипт меняет цвета в таблице и рисует картинку с ней, а файл
+остаётся прежним:
+
+```tcl
+set night [dgx image lut &map]
+dgx lut set $night 3 0x202840
+dgx image draw &screen 0 0 &map -lut $night
+```
+
+- Место в таблице — значение точки. В неполной палитре у значения 0 записи
+  нет, оно прозрачное, а цвета начинаются с 1. Значение без записи в
+  таблице чёрное.
+- В таблице только цвета, в RGB565. Непрозрачность остаётся в файле.
+- Команде нужен `DGX_ENABLE_VSCREEN`; память таблицы, около 520 байт,
+  берётся из памяти рисования.
+
+У маски палитры нет, как и у картинки, где цвет записан в каждой точке:
+`the file has no palette: a mask takes one color, and a picture of colors has its own`.
+
+### dgx image count
+
+```
+dgx image count picture
 ```
 
 Возвращает, сколько картинок в файле: 1 для одной картинки, больше для
 набора или анимации.
 
-### dgx delay
+### dgx image delay
 
 ```
-dgx delay picture index
+dgx image delay picture index
 ```
 
 Возвращает, сколько миллисекунд показывается картинка `index` анимации,
 через `dgx_image_file_delay()`; 0 для файла, который не анимация. Время
 одного прохода — сумма задержек.
 
-### dgx frame
+### dgx image frame
 
 ```
-dgx frame picture ms
+dgx image frame picture ms
 ```
 
 Возвращает картинку анимации, которую надо показать через `ms`
@@ -6002,7 +6064,7 @@ dgx frame picture ms
 Анимация из трёх картинок по 100, 200 и 50 мс, которую играют дважды:
 
 ```tcl
-foreach t {0 100 300 350 699 5000} {lappend f [dgx frame &spinner $t]}
+foreach t {0 100 300 350 699 5000} {lappend f [dgx image frame &spinner $t]}
 puts $f
 ```
 
@@ -6018,8 +6080,8 @@ GIF, который играет без конца: каждый кадр рис
 
 ```tcl
 set round 0
-for {set i 0} {$i < [dgx count &spinner]} {incr i} {
-    incr round [dgx delay &spinner $i]
+for {set i 0} {$i < [dgx image count &spinner]} {incr i} {
+    incr round [dgx image delay &spinner $i]
 }
 set start [uptime]
 set shown -1
@@ -6029,29 +6091,28 @@ while {1} {
         set start [uptime]
         set t 0
     }
-    set f [dgx frame &spinner $t]
+    set f [dgx image frame &spinner $t]
     if {$f != $shown} {
-        dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
+        dgx image draw &screen 100 80 &spinner -index $f -bg 0x0a1430
         set shown $f
     }
     after next 20
 }
 ```
 
-### dgx chart
+### dgx chart new
 
 ```
-dgx chart x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px? ?-sweep?
+dgx chart new x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px? ?-sweep?
 ```
 
-Создаёт график из `count` мест на поле `width` на `height` пикселей в
-точке `x y` и возвращает ссылку на него, как `dgx vscreen`. Серий у
-графика пока нет, их добавляет `dgx series`. `-paper` — цвет поля, чёрный,
-если не задан. `-grid` рисует линии поперёк поля на шагах шкалы, а
-`-gridx` — линию вдоль него на каждом `n`-м месте. `-min` и `-max` задают
-левую шкалу, `-rmin` и `-rmax` — правую; если они равны, как по
-умолчанию, шкала находится по значениям, с шагом около `-step` пикселей,
-40, если не задан.
+Создаёт график из `count` мест на поле `width` на `height` пикселей в точке
+`x y` и возвращает ссылку на него, как `dgx vscreen new`. Серий у графика
+пока нет, их добавляет `dgx chart series`. `-paper` — цвет поля, чёрный,
+если не задан. `-grid` рисует линии поперёк поля на шагах шкалы, а `-gridx`
+— линию вдоль него на каждом `n`-м месте. `-min` и `-max` задают левую
+шкалу, `-rmin` и `-rmax` — правую; если они равны, как по умолчанию, шкала
+находится по значениям, с шагом около `-step` пикселей, 40, если не задан.
 
 Новые значения приходят справа и сдвигают остальные влево. С `-sweep` они
 вместо этого занимают место самых старых, слева направо и снова по кругу,
@@ -6070,10 +6131,10 @@ bad count 0: a chart has at least one place
 no memory for charts: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx series
+### dgx chart series
 
 ```
-dgx series chart line|curve|bars color ?-width w? ?-area color? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper color?
+dgx chart series chart line|curve|bars color ?-width w? ?-area color? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper color?
 ```
 
 Добавляет серию к графику, созданному скриптом, и возвращает её номер, от
@@ -6091,26 +6152,26 @@ a chart has at most 8 series
 the program set up this chart: its series are its own
 ```
 
-### dgx hide
+### dgx chart hide
 
 ```
-dgx hide chart series on
+dgx chart hide chart series on
 ```
 
 Прячет серию, если `on` истинно, или показывает её снова, если ложно.
 Спрятанная серия не рисуется и не учитывается в шкале, найденной по
 значениям. На экране это видно со следующей отрисовкой графика.
 
-### dgx values
+### dgx chart values
 
 ```
-dgx values chart series list
+dgx chart values chart series list
 ```
 
 Задаёт значения серии по местам слева направо: значение на каждое место,
 `{}` — пропуск. Значения целые: температура в десятых долях градуса
 читается в градусах на оси с `-decimals 1`. Ничего не рисуется; график
-рисуют `dgx plot` или `dgx redraw`.
+рисуют `dgx chart draw` или `dgx chart redraw`.
 
 ```
 3 values to a chart of 8 places
@@ -6118,19 +6179,19 @@ no series 2: the chart has 2, from 0
 the chart has no series
 ```
 
-### dgx plot
+### dgx chart draw
 
 ```
-dgx plot screen chart
+dgx chart draw screen chart
 ```
 
 Рисует график целиком через `dgx_chart_draw()`: поле, сетку и каждую
 серию, которая не спрятана, а затем оси, которые график помнит.
 
-### dgx push
+### dgx chart push
 
 ```
-dgx push screen chart value ?value ...?
+dgx chart push screen chart value ?value ...?
 ```
 
 Кладёт по значению в каждую серию, в их порядке, `{}` — пропуск, и
@@ -6143,29 +6204,29 @@ dgx push screen chart value ?value ...?
 
 ```
 1 values to a chart of 2 series
-dgx push takes at most 8 values: the chart has 10 series
+dgx chart push takes at most 8 values: the chart has 10 series
 ```
 
 Последняя — у графика от программы, в котором больше 8 серий.
 
-### dgx redraw
+### dgx chart redraw
 
 ```
-dgx redraw screen chart from n
+dgx chart redraw screen chart from n
 ```
 
 Перерисовывает `n` мест начиная с `from`, считая от 0 слева, после того
-как `dgx values` их изменила, через `dgx_chart_redraw()`. Возвращает то
-же, что `dgx push`.
+как `dgx chart values` их изменила, через `dgx_chart_redraw()`. Возвращает то
+же, что `dgx chart push`.
 
 ```
 bad places from 6, 5 of them: the chart has 8, from 0
 ```
 
-### dgx axis
+### dgx chart axis
 
 ```
-dgx axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-paper color? ?-tick n? ?-gap n? ?-decimals n? ?-unit text? ?-every n? ?-labels list?
+dgx chart axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-paper color? ?-tick n? ?-gap n? ?-decimals n? ?-unit text? ?-every n? ?-labels list?
 ```
 
 Рисует ось снаружи края поля через `dgx_chart_axis_draw()`, и график её
@@ -6197,10 +6258,10 @@ a unit of 16 bytes: at most 15
 a label of 50 bytes: at most 47
 ```
 
-### dgx axissize
+### dgx chart axissize
 
 ```
-dgx axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-decimals n? ?-unit text?
+dgx chart axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-decimals n? ?-unit text?
 ```
 
 Возвращает, на сколько пикселей ось выходит за поле, через
@@ -6208,28 +6269,28 @@ dgx axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-d
 Подписи боковой оси к тому же выступают на половину своей высоты над
 полем и под ним: оставьте для этого место.
 
-### dgx scale
+### dgx chart scale
 
 ```
-dgx scale chart left|right
+dgx chart scale chart left|right
 ```
 
 Возвращает шкалу стороны списком: значение у нижнего края поля, значение
 у верхнего и шаг сетки и отметок, через `dgx_chart_scale()`.
 
-### dgx place
+### dgx chart place
 
 ```
-dgx place chart x
+dgx chart place chart x
 ```
 
 Возвращает место, ближайшее к столбцу `x` экрана, от 0 слева, через
 `dgx_chart_place_at()`: значение под пальцем или курсором.
 
-### dgx at
+### dgx chart at
 
 ```
-dgx at chart place ?left|right value?
+dgx chart at chart place ?left|right value?
 ```
 
 Возвращает, где место стоит поперёк экрана, середину его значения; со
@@ -6237,12 +6298,12 @@ dgx at chart place ?left|right value?
 пиксели с дробью, через `dgx_chart_x_of()` и `dgx_chart_y_of()`, и целое
 число — середина пикселя, как в словах фигур: точка на самом новом
 значении —
-`dgx circle &screen {*}[dgx at $c 59 left $t] 3 0xffffff -fill`.
+`dgx circle &screen {*}[dgx chart at $c 59 left $t] 3 0xffffff -fill`.
 
-### dgx pie
+### dgx chart pie
 
 ```
-dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper color?
+dgx chart pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper color?
 ```
 
 Рисует круговую диаграмму, или кольцо, если внутренний радиус больше 0,
@@ -6262,14 +6323,14 @@ dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?
 первыми:
 
 ```tcl
-set c [dgx chart 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
-dgx series $c bars 0x4080ff -right
-dgx series $c curve 0xff8040 -width 2 -soft
-dgx axis &screen $c left -decimals 1 -unit ° -paper 0
-dgx axis &screen $c right -unit " %" -paper 0
-dgx axis &screen $c bottom -every 10 -paper 0
+set c [dgx chart new 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
+dgx chart series $c bars 0x4080ff -right
+dgx chart series $c curve 0xff8040 -width 2 -soft
+dgx chart axis &screen $c left -decimals 1 -unit ° -paper 0
+dgx chart axis &screen $c right -unit " %" -paper 0
+dgx chart axis &screen $c bottom -every 10 -paper 0
 while {1} {
-    dgx push &screen $c [humidity] [temperature]
+    dgx chart push &screen $c [humidity] [temperature]
     after 60000
 }
 ```
@@ -6286,31 +6347,31 @@ dgx snapshot screen name ?x y width height?
 `-`, `_` и `.`, а точки экрана должны читаться. Строки идут в консоль
 чипа, а не в вывод `puts`.
 
-### dgx vscreen
+### dgx vscreen new
 
 ```
-dgx vscreen ?name? width height ?-bits bits?
+dgx vscreen new ?name? width height ?-bits bits?
 ```
 
 Создаёт экран в памяти и возвращает ссылку на него. У экрана 16 бит на
 точку, если `-bits` не даёт 1, 4, 8, 12, 16, 18, 24 или 32, и все его
 точки равны 0. Экранам в памяти нужен `DGX_ENABLE_VSCREEN`; что говорит
-прошивка без него, см. в [dgx destroy](#dgx-destroy).
+прошивка без него, см. в [dgx vscreen destroy](#dgx-vscreen-destroy).
 
-- Без имени, `dgx vscreen 28 28`, ссылка безымянная,
+- Без имени, `dgx vscreen new 28 28`, ссылка безымянная,
   `&screen.0x3ffb2a10`, и экран живёт, пока на него ссылается хоть одно
-  значение. С именем, `dgx vscreen &back 320 240`, он живёт до
-  `dgx destroy &back`.
+  значение. С именем, `dgx vscreen new &back 320 240`, он живёт до
+  `dgx vscreen destroy &back`.
 - У экрана, который кладут на дисплей, глубина дисплея: 16 бит на CYD,
   `-bits 24` для дисплея DSI в 24 бита.
-- Имя может стоять перед размером, поэтому слова `dgx vscreen` разбираются
+- Имя может стоять перед размером, поэтому слова `dgx vscreen new` разбираются
   при выполнении, и неверное их число — ошибка тогда, а не при сборке.
 
 Точки берутся из памяти рисования, которую программа даёт через
 `dgx_tcl_draw_memory()`, а не из памяти интерпретатора. Её предел
 ограничивает точки всех экранов, которые создают скрипты, и значения их
 графиков, а её счётчики `used` и `peak` их считают. Точки возвращаются, когда экран исчезает: с
-последней ссылкой на него, через `dgx destroy` или когда интерпретатор
+последней ссылкой на него, через `dgx vscreen destroy` или когда интерпретатор
 заканчивает работу. То, что DGX хранит об экране помимо точек, около
 150 байт, берётся из общей кучи.
 
@@ -6324,10 +6385,10 @@ no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory h
 no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx copy
+### dgx vscreen copy
 
 ```
-dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
+dgx vscreen copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 ```
 
 Кладёт экран в памяти `from` на экран `to` — дисплей или другой экран в
@@ -6338,8 +6399,8 @@ dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 квадратом `n` на `n`, от 1 до 255.
 
 `-lut` кладёт экран в 8 бит на экран в 16, каждое значение — цветом из
-таблицы [`dgx lut`](#dgx-lut), через `dgx_vscreen8_to_screen16()`. Такая
-картинка занимает байт на точку, а с другой таблицей видна в других
+таблицы [`dgx lut new`](#dgx-lut-new), через `dgx_vscreen8_to_screen16()`.
+Такая картинка занимает байт на точку, а с другой таблицей видна в других
 цветах, и рисовать её заново не надо.
 
 `from` должен быть экраном в памяти. Экраны разной глубины — ошибка
@@ -6347,36 +6408,52 @@ dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 `bad scale 256: must be from 1 to 255`, `-lut` при другой глубине —
 `-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8`.
 
-### dgx lut
+### dgx vscreen destroy
 
 ```
-dgx lut ?name? {place color ?place color ...?}
+dgx vscreen destroy screen
+```
+
+Уничтожает экран, который создал скрипт, и его память возвращается.
+
+Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen` и `dgx lut` в наборе нет, и
+скрипт, который вызывает одну из них, не собирается:
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge`.
+
+### dgx lut new
+
+```
+dgx lut new ?name? {place color ?place color ...?}
 ```
 
 Создаёт таблицу из 256 цветов для экранов в 8 бит и возвращает ссылку на
-неё — для опции `-lut` команд [`dgx copy`](#dgx-copy) и
+неё — для опции `-lut` команд [`dgx vscreen copy`](#dgx-vscreen-copy) и
 [`dgx quad`](#dgx-quad). Список даёт цвета `0xRRGGBB` некоторых значений
 от 0 до 255, по возрастанию; между двумя соседними цвет плавно переходит
 от одного к другому, через `dgx_lut_gradient()`. У значений до первого
 места его цвет, у значений после последнего — последний.
 
 ```tcl
-set gray [dgx lut {0 0x000000 255 0xffffff}]
-dgx lut &heat {0 0x000000 128 0xff0000 255 0xffff00}
-set map [dgx vscreen 32 24 -bits 8]
+set gray [dgx lut new {0 0x000000 255 0xffffff}]
+dgx lut new &heat {0 0x000000 128 0xff0000 255 0xffff00}
+set map [dgx vscreen new 32 24 -bits 8]
 dgx rect $map 8 6 16 12 0x808080 -fill
-dgx copy $map &screen 0 0 -lut &heat -scale 4
+dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 ```
 
 - Серый цвет скрипта `0x808080` — это значение 128 экрана в 8 бит,
   поэтому нарисованное там серым получает цвета таблицы.
 - Без имени таблица живёт, пока на неё ссылается хоть одно значение, с
-  именем — до `dgx destroy &heat`, как экран из
-  [`dgx vscreen`](#dgx-vscreen).
+  именем — до `dgx lut destroy &heat`, как экран из
+  [`dgx vscreen new`](#dgx-vscreen-new).
 - Таблица хранит цвета как RGB565 и занимает около 520 байт памяти
   рисования, которую программа даёт через `dgx_tcl_draw_memory()`.
 - Программа может дать под именем свою таблицу, как даёт шрифты. Скрипт
-  берёт её в `-lut`, а изменить не может.
+  берёт её в `-lut` и читает через `dgx lut get`, а изменить не может.
+
+Слова `dgx lut new` разбираются при выполнении, поэтому неверное их число —
+ошибка тогда, а не при сборке. Ошибки цветов — здесь, в `dgx lut fill` и в
+`dgx lut set`:
 
 ```
 bad colors: must be {place color ?place color ...?}
@@ -6385,53 +6462,144 @@ bad place 9 after 9: the places must grow
 no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx relut
+### dgx lut fill
 
 ```
-dgx relut lut {place color ?place color ...?}
+dgx lut fill lut {place color ?place color ...?}
 ```
 
 Даёт таблице, которую создал скрипт, другие цвета по такому же списку, как
-у [`dgx lut`](#dgx-lut), и не берёт памяти: для тени или затухания,
+у [`dgx lut new`](#dgx-lut-new), и не берёт памяти: для тени или затухания,
 которые меняются с каждым кадром. То, что уже на экране, остаётся как
-есть; новые цвета возьмёт следующая команда `dgx copy` или `dgx quad`.
+есть; новые цвета возьмёт следующая команда `dgx vscreen copy` или `dgx quad`.
 Список с ошибкой оставляет таблицу прежней.
 
 Таблица, которую дала программа, — ошибка
-`the table is the program's: dgx relut changes one of dgx lut`.
+`the table is the program's: dgx lut fill changes one of dgx lut new`.
 
-### dgx get
-
-```
-dgx get screen x y
-```
-
-Возвращает цвет точки, `0xRRGGBB`, каким его хранит экран: на экране в 16
-бит `0x123456` читается обратно как `0x103452`. Читает экран, который
-хранит свои точки: экран в памяти, дисплей DSI, дисплей, который
-сначала рисуется в память. Дисплей за шиной, как ILI9341 на CYD, — ошибка
-`the screen does not give its pixels back: a display behind a bus keeps
-them in the panel`, а точка за пределами экрана —
-`pixel 64,0 is off the screen of 64x48`.
-
-### dgx destroy
+### dgx lut get
 
 ```
-dgx destroy screen
-dgx destroy lut
+dgx lut get lut place
 ```
 
-Уничтожает экран или таблицу цветов, которые создал скрипт, и их память
+Возвращает цвет одного значения таблицы, от 0 до 255, в виде `0xRRGGBB`,
+каким его хранит таблица: `0x123456` читается обратно как `0x103452`. Если
+прочитанный цвет записать обратно, он не изменится. Таблица, которую дала
+программа, тоже читается.
+
+### dgx lut set
+
+```
+dgx lut set lut place color ?place color ...?
+```
+
+Меняет на месте таблицу, которую создал скрипт, и не берёт памяти. Одна
+пара меняет один цвет. Несколько пар задают цвета от первого места до
+последнего, с плавными переходами между ними. Цвета до первого места и
+после последнего остаются прежними, а [`dgx lut fill`](#dgx-lut-fill)
+заполняет всю таблицу. Новые цвета возьмёт следующая команда
+`dgx vscreen copy` или `dgx quad`.
+
+```tcl
+dgx lut set &heat 5 0xffffff
+dgx lut set &heat 64 0x0000ff 127 0x00ffff
+puts [format 0x%06x [dgx lut get &heat 5]]
+```
+
+```
+0xffffff
+```
+
+Ошибка оставляет таблицу прежней. Таблица, которую дала программа, —
+ошибка `the table is the program's: dgx lut set changes one of dgx lut new`.
+
+### dgx lut destroy
+
+```
+dgx lut destroy lut
+```
+
+Уничтожает таблицу цветов, которую создал скрипт, и её память
 возвращается.
 
-Без `DGX_ENABLE_VSCREEN` команд `dgx vscreen`, `dgx copy`, `dgx lut`,
-`dgx relut`, `dgx get` и `dgx destroy` в наборе нет, и скрипт, который вызывает одну из них, не
-собирается: `unknown or ambiguous subcommand "vscreen": must be arc, at,
-axis, axissize, batch, bezier, chart, circle, clip, count, delay,
-ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel,
-place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring,
-scale, scroll, sector, series, size, snapshot, text, textsize,
-texture, triangle, unclip, values,or wedge`.
+### dgx morph
+
+```
+dgx morph new from to ?-font font? ?-by order|cells|strokes?
+dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n?
+```
+
+Один символ превращается в другой, кадр за кадром. `dgx morph new`
+рассчитывает превращение и возвращает ссылку на него; `dgx morph draw`
+рисует кадр в момент `t`: от 0, где символ `from`, до 1, где символ `to`.
+Время даёт скрипт, поэтому он сам решает, сколько длится превращение, как
+оно разгоняется и тормозит и когда начинается следующая цифра. Командам
+нужен `DGX_ENABLE_MORPH`.
+
+```tcl
+set frame [dgx vscreen new 48 64]
+set digit [dgx morph new 4 5]
+set start [clock milliseconds]
+while 1 {
+    set t [expr {([clock milliseconds] - $start) / 350.0}]
+    dgx fill $frame 0
+    dgx morph draw $frame 4 56 $digit [expr {smoothstep($t)}] -scale 7 -color 0xffc040
+    dgx vscreen copy $frame &screen 100 60
+    if {$t >= 1} break
+    after 20
+}
+```
+
+`from` и `to` — по одному символу. `{}` или пробел означает, что символа
+нет: другой появляется из ничего или исчезает. Шрифт — тот, что назван
+`&font`, если `-font` не называет другой. `-by` говорит, что во что
+переходит:
+
+| `-by` | Как меняется символ |
+| --- | --- |
+| `order` | точка за точкой, в том порядке, в каком они записаны в шрифте; если шрифт для этого сделан, как CasusDotView, штрих переходит в штрих. Для шрифта из точек или пикселей; так и без `-by` |
+| `cells` | точки, которые есть у обоих символов, стоят на месте; каждая новая прилетает от ближайшей свободной, а лишние гаснут |
+| `strokes` | штрихи рукописного шрифта изгибаются в штрихи другого символа; для такого шрифта это единственный способ |
+
+`x y` — начало символа на базовой линии, как у
+[`dgx text draw`](#dgx-text-draw), поэтому при `t`, равном 0 и 1, символ
+стоит там, где его рисует `dgx text draw`. Опции `dgx morph draw`:
+
+| Опция | Что делает |
+| --- | --- |
+| `-scale n` | сколько пикселей в точке шрифта, целое от 1 до 255; у рукописного шрифта — сколько пикселей в клетке его сетки, обычно дробь, например `0.4`. По умолчанию 1 |
+| `-color color` | цвет, по умолчанию белый |
+| `-dot n` | диаметр круглых точек в пикселях, до 255; по умолчанию равен `-scale` |
+| `-width n` | толщина пера рукописного шрифта, по умолчанию 1 пиксель |
+
+- Кадр ничего не стирает: сначала очистите его место, как в примере, на
+  экране в памяти, чтобы дисплей не мерцал.
+- Круглые точки рисуются на экране в памяти в 8, 16, 18 или 24 бита. Их края
+  уходят в чёрный, поэтому на чёрном фоне они выглядят как надо. На экране в
+  8 бит точка — это её яркость, и любые цвета ей даёт `-lut` команды [`dgx
+  vscreen copy`](#dgx-vscreen-copy). Штрихи рисуются на любом экране.
+- `t` меньше 0 — это 0, больше 1 — это 1. Превращение идёт равномерно;
+  плавно начать и закончить его помогает `smoothstep($t)` из
+  [expr](#expr).
+- Одно превращение можно рисовать много раз и в разных местах. Оно
+  исчезает с последней ссылкой на него, память берёт из общей кучи, а
+  шрифт после создания ему уже не нужен.
+
+Ошибки при выполнении:
+
+```
+bad character "12": must be one character, or {} for none
+a handwritten font has no dots: its characters morph -by strokes
+the font has no strokes: its characters morph -by order or -by cells
+bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots
+-width is for a morph of strokes: the size of the dots is -dot
+a morph of dots is drawn on a screen in memory of 8, 16, 18, or 24 bits
+no memory for a morph
+```
+
+Без `DGX_ENABLE_MORPH` скрипт, который вызывает `dgx morph`, не
+собирается.
 
 ## Команды romfs
 
@@ -6454,8 +6622,8 @@ texture, triangle, unclip, values,or wedge`.
 set title [romfs font &res fonts/title.dgxf]
 set sun   [romfs picture &res pictures/sun.dgxi]
 dgx fill &screen 0x0a1430
-dgx image &screen 10 10 $sun
-dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
+dgx image draw &screen 10 10 $sun
+dgx text draw &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
 ```
 
 Две ошибки общие для всех шести команд:
@@ -6494,10 +6662,9 @@ can't read "texts/help.txt": ESP_ERR_INVALID_CRC
 romfs picture pack path
 ```
 
-Возвращает файл картинок `.dgxi` по этому пути — ссылку для `dgx image`,
-`dgx size`, `dgx count`, `dgx delay` и `dgx frame`. Картинка уходит вместе с
-последним значением, которое её держит, поэтому ту, что рисуют много раз,
-хранят в переменной.
+Возвращает файл картинок `.dgxi` по этому пути — ссылку для `dgx image draw`
+и других команд `dgx image`. Картинка уходит вместе с последним значением,
+которое её держит, поэтому ту, что рисуют много раз, хранят в переменной.
 
 Пиксели картинки остаются во flash, а из памяти рисования берётся только
 небольшая запись. Без этой памяти команда даёт ошибку
@@ -6513,9 +6680,9 @@ romfs font pack path
 ```
 
 Возвращает шрифт `.dgxf` по этому пути — ссылку для `-font` команд
-`dgx text`, `dgx textsize` и `dgx axis`. Память он берёт там же, где
-[romfs picture](#romfs-picture), и уходит так же; шрифт, которым график рисует
-ось, остаётся, пока он нужен графику. Файл другого рода — ошибка
+`dgx text draw`, `dgx text size` и `dgx chart axis`. Память он берёт там же,
+где [romfs picture](#romfs-picture), и уходит так же; шрифт, которым график
+рисует ось, остаётся, пока он нужен графику. Файл другого рода — ошибка
 `"texts/hello.txt" is not a font file DGX reads`.
 
 В шрифте есть только буквы, о которых просил его запрос. Скрипту, который

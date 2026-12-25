@@ -180,14 +180,14 @@ static void morph_draw(const dgx_hw_morph_t *m, float t, dgx_screen_t *scr, int 
     dgx_screen_batch_end(scr);
 }
 
-void dgx_hw_morph_draw_with(const dgx_hw_morph_t *m, float t, const dgx_hw_context_t *ctx, int x, int y)
+void dgx_hw_morph_draw_with(const dgx_hw_context_t *ctx, int x, int y, const dgx_hw_morph_t *m, float t)
 {
     float scale_x, scale_y;
     dgx_hw_context_scales(ctx, &scale_x, &scale_y);
     morph_draw(m, t, ctx->scr, x, y, scale_x, scale_y, dgx_hw_context_pen(ctx), ctx->color);
 }
 
-bool dgx_hw_morph_bounds(const dgx_hw_morph_t *m, const dgx_hw_context_t *ctx, int *left, int *top, int *width, int *height)
+bool dgx_hw_morph_bounds(const dgx_hw_context_t *ctx, const dgx_hw_morph_t *m, int *left, int *top, int *width, int *height)
 {
     dgx_hw_box_t box = {0, 0, 0, 0, false};
     const int    pen = dgx_hw_context_pen(ctx), thick = pen & ~DGX_HW_PEN_BITS;
@@ -431,17 +431,4 @@ int64_t dgx_hw_morph_text_duration_us(const dgx_hw_morph_text_t *text, int64_t d
 {
     if (!text || !text->changed) return 0;
     return (int64_t)(text->changed - 1) * stagger_us + duration_us;
-}
-
-/* The calls of before, deprecated until DGX 1.0: a size along each axis and the pen as arguments. */
-
-void dgx_hw_morph_draw_xy(const dgx_hw_morph_t *m, float t, dgx_screen_t *scr, int x, int y, float scale_x, float scale_y, int width,
-                          uint32_t color)
-{
-    morph_draw(m, t, scr, x, y, scale_x, scale_y, width, color);
-}
-
-void dgx_hw_morph_draw(const dgx_hw_morph_t *m, float t, dgx_screen_t *scr, int x, int y, float scale, int width, uint32_t color)
-{
-    morph_draw(m, t, scr, x, y, scale, scale, width, color);
 }

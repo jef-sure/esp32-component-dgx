@@ -20,7 +20,7 @@ extern "C" {
  * @param bus        Bus backend returned by dgx_dsi_init(): 2 data lanes at 750 Mbit/s for that panel.
  * @param rst        Reset GPIO (use GPIO_NUM_NC if the panel has no reset line).
  * @param backlight  Backlight GPIO, high for on (use GPIO_NUM_NC if the panel has no backlight control). It is on once the
- *                   panel is set up; dgx_jd9165_backlight() turns it off and on.
+ *                   panel is set up; dgx_screen_backlight() turns it off and on.
  * @param color_bits Pixel depth in bits: 16 (RGB565) or 24.
  * @param cbo        Color channel order (DgxScreenRGB or DgxScreenBGR).
  * @param frames     DgxDsiOneFrame: drawing shows at once, no memory beyond one frame, a moving picture may tear.
@@ -53,32 +53,6 @@ typedef struct {
  */
 dgx_screen_t *dgx_jd9165_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
                                  dgx_dsi_frames_t frames, const dgx_jd9165_options_t *options);
-
-/**
- * @brief Set how the screen lies on the panel (rotation/mirroring).
- *
- * The bus does it where it puts pixels into the frame buffer; what is shown
- * already stays as it is. With @p swap_xy the screen is 600x1024.
- *
- * @param scr     Screen created by dgx_jd9165_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes (landscape <-> portrait).
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_jd9165_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
- * @brief Control the backlight (if a backlight GPIO was provided at initialization).
- *
- * @param scr Screen created by dgx_jd9165_init().
- * @param on  true to turn on the backlight, false to turn it off.
- * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED when the screen was given no backlight GPIO.
- * @deprecated Use dgx_screen_backlight().
- */
-DGX_DEPRECATED("use dgx_screen_backlight()")
-esp_err_t dgx_jd9165_backlight(dgx_screen_t *scr, bool on);
 
 #ifdef __cplusplus
 // @formatter:off

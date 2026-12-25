@@ -184,7 +184,7 @@ static dgx_screen_t *make_screen(dgx_bus_protocols_t *bus)
     static dgx_panel_t panel;
     panel      = dgx_panel_nv3007_142x428;
     panel.init = table_main;
-    dgx_screen_t *scr = dgx_panel_init(bus, &panel, (gpio_num_t)DEMO_PIN_RST, (gpio_num_t)DEMO_PIN_BACKLIGHT, 16, DEMO_COLOR_ORDER);
+    dgx_screen_t *scr = dgx_panel_init(bus, (gpio_num_t)DEMO_PIN_RST, (gpio_num_t)DEMO_PIN_BACKLIGHT, 16, DEMO_COLOR_ORDER, &panel);
 #else
     dgx_screen_t *scr =
         dgx_nv3007_init(bus, (gpio_num_t)DEMO_PIN_RST, (gpio_num_t)DEMO_PIN_BACKLIGHT, 16, DEMO_COLOR_ORDER, DGX_NV3007_142X428);
@@ -202,7 +202,7 @@ void app_main(void)
              DEMO_PIN_MOSI, DEMO_PIN_SCLK, DEMO_PIN_CS, DEMO_PIN_DC, DEMO_PIN_RST, DEMO_PIN_BACKLIGHT, DEMO_SPI_MHZ, DEMO_INVERT,
              DEMO_TABLE_MAIN ? "main" : "2.79");
     dgx_bus_protocols_t *bus   = dgx_spi_init(DEMO_LCD_HOST, SPI_DMA_CH_AUTO, (gpio_num_t)DEMO_PIN_MOSI, GPIO_NUM_NC, (gpio_num_t)DEMO_PIN_SCLK,
-                                              (gpio_num_t)DEMO_PIN_CS, (gpio_num_t)DEMO_PIN_DC, DEMO_SPI_MHZ * 1000000, 0);
+                                              (gpio_num_t)DEMO_PIN_CS, (gpio_num_t)DEMO_PIN_DC, DEMO_SPI_MHZ * 1000000);
     dgx_screen_t        *aside = dgx_bw_init(96, 10);
     dgx_screen_t        *scr   = bus ? make_screen(bus) : NULL;
     if (!bus || !aside || !scr) {

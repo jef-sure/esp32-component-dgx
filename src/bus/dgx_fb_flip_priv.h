@@ -51,7 +51,7 @@ extern "C" {
 #endif
 
 /** @brief What a bus tells of its display. */
-typedef struct _dgx_fb_flip_display_t {
+typedef struct dgx_fb_flip_display_t {
     /** Tell the display which of the two frame buffers to read from the next frame on. */
     void (*show)(void *context, uint8_t frame);
     /**
@@ -90,7 +90,7 @@ typedef struct _dgx_fb_flip_display_t {
  */
 #define DGX_FB_FLIP_SWITCH_US 300u
 
-typedef struct _dgx_fb_flip_t {
+typedef struct dgx_fb_flip_t {
     const dgx_fb_flip_display_t *display;
     void                        *context;
     uint8_t  drawn;     /* which of the two frame buffers drawing goes into */

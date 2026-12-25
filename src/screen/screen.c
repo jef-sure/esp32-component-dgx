@@ -13,7 +13,9 @@
 #include <string.h>
 
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_screen.h"
+#include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "dgx_spi_area_protocol.h"
 #include "esp_heap_caps.h"
@@ -156,7 +158,7 @@ bool dgx_screen_is_readable(const dgx_screen_t *scr)
 // NOP for physical not virtually backed screens
 
 /* a drawing is done: the bus its windows held is let go of, for the other devices on it */
-DGX_HOT static void dgx_scr_update_area_sb(struct _dgx_screen_t *scr, int left, int right, int top, int bottom)
+DGX_HOT static void dgx_scr_update_area_sb(struct dgx_screen_t *scr, int left, int right, int top, int bottom)
 {
     if (scr->screen_subtype == DgxPhysicalScreenWithBus) {
         dgx_bus_protocols_t *bus = ((dgx_screen_with_bus_t *)scr)->bus;
@@ -164,7 +166,7 @@ DGX_HOT static void dgx_scr_update_area_sb(struct _dgx_screen_t *scr, int left, 
     }
 }
 
-static void dgx_scr_with_bus_destroy(struct _dgx_screen_t **pscr)
+static void dgx_scr_with_bus_destroy(struct dgx_screen_t **pscr)
 {
     if (*pscr) {
         /* the last pixel of dgx_set_pixel() is sent from the screen itself, maybe still by DMA */
@@ -251,4 +253,12 @@ void dgx_scr_init_slow_bus_optimized_funcs(dgx_screen_t *scr)
     scr->dir_x          = DgxScreenLeftRight;
     scr->dir_y          = DgxScreenTopBottom;
     scr->swap_xy        = false;
+}
+
+void dgx_screen_destroy(dgx_screen_t **_pscr)
+{
+    if (!_pscr || !*_pscr) return;
+    if ((*_pscr)->overlay) dgx_overlay_forget(*_pscr);
+    if ((*_pscr)->destroy) (*_pscr)->destroy(_pscr);
+    *_pscr = NULL;
 }

@@ -202,7 +202,7 @@ void dgx_tcl_charts_release(dgx_tcl_chart_t *c)
     dgx_tcl_draw_free(c->memory, c, sizeof *c);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_chart(dgx_tcl_call_t *call, int32_t x, int32_t y, int32_t width, int32_t height, int32_t count, int32_t paper,
+dgx_tcl_status_t dgx_tcl_charts_chart_new(dgx_tcl_call_t *call, int32_t x, int32_t y, int32_t width, int32_t height, int32_t count, int32_t paper,
                                       int32_t grid, int32_t gridx, int32_t min, int32_t max, int32_t rmin, int32_t rmax, int32_t step, bool sweep)
 {
     if (width < 1 || height < 1 || width > SIDE_MAX || height > SIDE_MAX)
@@ -240,7 +240,7 @@ dgx_tcl_status_t dgx_tcl_charts_chart(dgx_tcl_call_t *call, int32_t x, int32_t y
     return dgx_tcl_return_ref(call, &dgx_tcl_charts_chart_type, c);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_kind_t kind, int32_t color, float width,
+dgx_tcl_status_t dgx_tcl_charts_chart_series(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_kind_t kind, int32_t color, float width,
                                        int32_t area, bool right, bool hidden, bool soft, int32_t opacity, int32_t paper)
 {
     chart_view_t v;
@@ -271,7 +271,7 @@ dgx_tcl_status_t dgx_tcl_charts_series(dgx_tcl_call_t *call, dgx_tcl_value_t cha
     return dgx_tcl_return_int(call, n);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_hide(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, bool hide)
+dgx_tcl_status_t dgx_tcl_charts_chart_hide(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, bool hide)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -281,7 +281,7 @@ dgx_tcl_status_t dgx_tcl_charts_hide(dgx_tcl_call_t *call, dgx_tcl_value_t chart
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_values(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, dgx_tcl_list_t values)
+dgx_tcl_status_t dgx_tcl_charts_chart_values(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, dgx_tcl_list_t values)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -306,7 +306,7 @@ dgx_tcl_status_t dgx_tcl_charts_values(dgx_tcl_call_t *call, dgx_tcl_value_t cha
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_plot(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart)
+dgx_tcl_status_t dgx_tcl_charts_chart_draw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -318,7 +318,7 @@ dgx_tcl_status_t dgx_tcl_charts_plot(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     return drawn(call, axes_again(scr, c, true));
 }
 
-dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_list_t values)
+dgx_tcl_status_t dgx_tcl_charts_chart_push(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_list_t values)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -327,7 +327,7 @@ dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (!scr) return DGX_TCL_ERROR;
     /* a chart the program lends may have more series than the values a push holds */
     if (v.chart->series_count > SERIES_MAX)
-        return dgx_tcl_errorf(call, "dgx push takes at most %d values: the chart has %d series", SERIES_MAX, v.chart->series_count);
+        return dgx_tcl_errorf(call, "dgx chart push takes at most %d values: the chart has %d series", SERIES_MAX, v.chart->series_count);
     const size_t n = dgx_tcl_list_count(values);
     if (n != (size_t)v.chart->series_count) return dgx_tcl_errorf(call, "%u values to a chart of %d series", (unsigned)n, v.chart->series_count);
     int32_t x[SERIES_MAX];
@@ -345,7 +345,7 @@ dgx_tcl_status_t dgx_tcl_charts_push(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     return dgx_tcl_return_int(call, whole);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_redraw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, int32_t from, int32_t n)
+dgx_tcl_status_t dgx_tcl_charts_chart_redraw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, int32_t from, int32_t n)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -391,7 +391,7 @@ static bool axis_of(dgx_tcl_call_t *call, dgx_tcl_charts_side_t side, bool line,
     return true;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side,
+dgx_tcl_status_t dgx_tcl_charts_chart_axis(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side,
                                      dgx_tcl_value_t font, int32_t color, bool line, int32_t paper, int32_t tick, int32_t gap, int32_t decimals,
                                      dgx_tcl_str_t unit, int32_t every, dgx_tcl_list_t labels)
 {
@@ -449,7 +449,7 @@ dgx_tcl_status_t dgx_tcl_charts_axis(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     return drawn(call, axis_draw(scr, v.chart, kept));
 }
 
-dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side, dgx_tcl_value_t font, bool line,
+dgx_tcl_status_t dgx_tcl_charts_chart_axissize(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_side_t side, dgx_tcl_value_t font, bool line,
                                          int32_t tick, int32_t gap, int32_t decimals, dgx_tcl_str_t unit)
 {
     chart_view_t v;
@@ -467,7 +467,7 @@ dgx_tcl_status_t dgx_tcl_charts_axissize(dgx_tcl_call_t *call, dgx_tcl_value_t c
     return dgx_tcl_return_int(call, dgx_chart_axis_size(v.chart, &axis));
 }
 
-dgx_tcl_status_t dgx_tcl_charts_scale(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_which_t which)
+dgx_tcl_status_t dgx_tcl_charts_chart_scale(dgx_tcl_call_t *call, dgx_tcl_value_t chart, dgx_tcl_charts_which_t which)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -477,7 +477,7 @@ dgx_tcl_status_t dgx_tcl_charts_scale(dgx_tcl_call_t *call, dgx_tcl_value_t char
     return dgx_tcl_append_int(call, sc.step);
 }
 
-dgx_tcl_status_t dgx_tcl_charts_place(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t x)
+dgx_tcl_status_t dgx_tcl_charts_chart_place(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t x)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
@@ -490,12 +490,12 @@ static float pixels_of(int v16)
     return (float)(v16 - 8) / 16.0f;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_at(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t place, dgx_tcl_list_t args)
+dgx_tcl_status_t dgx_tcl_charts_chart_at(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t place, dgx_tcl_list_t args)
 {
     chart_view_t v;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
     const size_t n = dgx_tcl_list_count(args);
-    if (n != 0 && n != 2) return dgx_tcl_error(call, DGX_TCL_LIT("wrong # args: should be \"dgx at chart place ?left|right value?\""));
+    if (n != 0 && n != 2) return dgx_tcl_error(call, DGX_TCL_LIT("wrong # args: should be \"dgx chart at chart place ?left|right value?\""));
     if (place < 0 || place >= v.chart->count) return dgx_tcl_errorf(call, "no place %d: the chart has %d, from 0", (int)place, v.chart->count);
     if (dgx_tcl_append_float(call, pixels_of(dgx_chart_x_of(v.chart, (int)place))) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!n) return DGX_TCL_OK;
@@ -513,7 +513,7 @@ dgx_tcl_status_t dgx_tcl_charts_at(dgx_tcl_call_t *call, dgx_tcl_value_t chart, 
 /* the slices a pie may have, whose paints are on the stack */
 #define SLICES_MAX 16
 
-dgx_tcl_status_t dgx_tcl_charts_pie(dgx_tcl_call_t *call, dgx_tcl_value_t screen, float x, float y, float inner, float outer, dgx_tcl_list_t values,
+dgx_tcl_status_t dgx_tcl_charts_chart_pie(dgx_tcl_call_t *call, dgx_tcl_value_t screen, float x, float y, float inner, float outer, dgx_tcl_list_t values,
                                     dgx_tcl_list_t colors, float turn, float gap, bool soft, int32_t opacity, int32_t paper)
 {
     dgx_screen_t *scr = screen_of(call, screen);

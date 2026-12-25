@@ -3,7 +3,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "dgx_deprecated.h"
 #include "dgx_screen.h"
 #include "esp_err.h"
 
@@ -15,13 +14,6 @@ extern "C" {
 
 /** The color of a step of a gauge for its value; `user_data` is that of the options of dgx_gauge_setup(). */
 typedef uint32_t (*dgx_gauge_color_func_t)(void *user_data, int value);
-
-/** The color function of dgx_gauge_init_with(), with user_data last; deprecated with it. */
-typedef uint32_t (*dgx_gauge_color_with_fn_t)(int value, void *user_data)
-    DGX_DEPRECATED("use dgx_gauge_color_func_t, which takes user_data first, and dgx_gauge_setup()");
-
-/** The color function of dgx_gauge_init(), without user_data; deprecated with it. */
-typedef uint32_t (*dgx_gauge_color_fn_t)(int value) DGX_DEPRECATED("use dgx_gauge_color_func_t and dgx_gauge_setup()");
 
 /**
  * @brief Where the ring of a gauge is, its steps, values and colors: what dgx_gauge_setup() takes.
@@ -68,16 +60,10 @@ typedef struct {
     int                    sweep_degrees;
     float                  start_angle;
     uint32_t               background_color;
-    DGX_DEPRECATED_USE_BEGIN
-    dgx_gauge_color_fn_t   color_fn; /* of dgx_gauge_init(), NULL from dgx_gauge_init_with() */
-    DGX_DEPRECATED_USE_END
-    dgx_gauge_color_func_t    color;      /* of dgx_gauge_setup() */
-    DGX_DEPRECATED_USE_BEGIN
-    dgx_gauge_color_with_fn_t color_with; /* of dgx_gauge_init_with() and dgx_gauge_init_soft() */
-    DGX_DEPRECATED_USE_END
-    void                     *user_data;
-    bool                      soft;         /* of dgx_gauge_init_soft(): soft edges, mixed with around_color */
-    uint32_t                  around_color; /* what lies around the ring, for its soft edges */
+    dgx_gauge_color_func_t color;
+    void                  *user_data;
+    bool                   soft;         /* soft edges, mixed with around_color */
+    uint32_t               around_color; /* what lies around the ring, for its soft edges */
 } dgx_gauge_t;
 
 /**
@@ -92,35 +78,6 @@ typedef struct {
  * @return ESP_OK; ESP_ERR_INVALID_ARG for a NULL argument, with nothing drawn.
  */
 esp_err_t dgx_gauge_setup(dgx_gauge_t *gauge, dgx_screen_t *scr, const dgx_gauge_options_t *options);
-
-/*
- * The forms of 0.12.20 and before, the color function with user_data last: deprecated, they go in 1.0. Each sets
- * the gauge up as dgx_gauge_setup() does with the same values in its options.
- */
-DGX_DEPRECATED_USE_BEGIN
-/** @deprecated dgx_gauge_setup() with these values in its options. */
-DGX_DEPRECATED("use dgx_gauge_setup() with a dgx_gauge_options_t")
-void dgx_gauge_init_with(dgx_gauge_t *gauge, dgx_screen_t *scr, int center_x, int center_y, int inner_radius, int width,
-                         float start_angle, int sweep_degrees, int min_value, int max_value, uint32_t background_color,
-                         dgx_gauge_color_with_fn_t color, void *user_data);
-
-/** @deprecated dgx_gauge_setup() with soft and around_color in its options. */
-DGX_DEPRECATED("use dgx_gauge_setup() with soft and around_color in a dgx_gauge_options_t")
-void dgx_gauge_init_soft(dgx_gauge_t *gauge, dgx_screen_t *scr, int center_x, int center_y, int inner_radius, int width,
-                         float start_angle, int sweep_degrees, int min_value, int max_value, uint32_t background_color,
-                         uint32_t around_color, dgx_gauge_color_with_fn_t color, void *user_data);
-DGX_DEPRECATED_USE_END
-
-/**
- * @brief dgx_gauge_init_with() with a color function that takes no user_data.
- * @deprecated Use dgx_gauge_setup().
- */
-DGX_DEPRECATED_USE_BEGIN
-DGX_DEPRECATED("use dgx_gauge_setup(), whose color function takes user_data")
-void dgx_gauge_init(dgx_gauge_t *gauge, dgx_screen_t *scr, int center_x, int center_y, int inner_radius, int width,
-                    float start_angle, int sweep_degrees, int min_value, int max_value, uint32_t background_color,
-                    dgx_gauge_color_fn_t color_fn);
-DGX_DEPRECATED_USE_END
 
 /**
  * @brief Set the gauge value and redraw only the steps that changed.

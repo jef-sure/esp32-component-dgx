@@ -45,14 +45,14 @@ static uint8_t  command, params[8], part[2];
 static int      params_n, part_n;
 static uint16_t sc, ec, sp, ep, column, page, glass[64][64];
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     command = value, params_n = 0, part_n = 0;
     if (value == 0x2C) column = sc, page = sp;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
 {
     (void)bus;
     for (uint32_t i = 0; i < bits / 8; ++i) {
@@ -72,7 +72,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     }
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }
@@ -410,7 +410,7 @@ int main(void)
         static uint8_t      buffer[512];
         dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_command = bus_command, .write_data = bus_data, .write_data_async = bus_data,
                                    .sync_write = bus_sync, .buffer = buffer, .buffer_len = sizeof(buffer)};
-        dgx_screen_t       *lcd = dgx_panel_init(&bus, &panel64, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+        dgx_screen_t       *lcd = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &panel64);
         dgx_screen_t       *mem = dgx_vscreen_init(64, 64, 16, DgxScreenRGB);
         CHECK(lcd && !dgx_screen_is_readable(lcd));
         int differ = 0, mixed = 0, odd = 0;

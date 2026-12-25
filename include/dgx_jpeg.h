@@ -27,7 +27,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "dgx_deprecated.h"
 #include "dgx_screen.h"
 #include "dgx_vscreen.h"
 #include "esp_err.h"
@@ -62,10 +61,7 @@ typedef struct dgx_jpeg_t {
      * takes a picture so.
      */
     dgx_jpeg_read_func_t read;
-    union {
-        void *user_data;                          /**< For @c read. */
-        void *arg DGX_DEPRECATED("use user_data"); /**< The name of user_data in 0.12.20 and before. */
-    };
+    void *user_data;                          /**< For @c read. */
     uint8_t              reduce; /**< The picture made 1, 2, 4 or 8 times smaller as it is decoded; 0 is the same as 1. */
 } dgx_jpeg_t;
 

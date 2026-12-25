@@ -26,18 +26,7 @@ typedef enum dgx_st7789_resolution_t {
     DGX_ST7789_284X76  = 5, /**< the 2.25" bar turned as 320x240 is */
     DGX_ST7789_135X240 = 6, /**< the 1.14" panel, upright */
     DGX_ST7789_240X135 = 7, /**< the 1.14" panel turned as 320x240 is */
-    /* deprecated: the names of before, the same values */
-    ST7789_RESOLUTION_240x240 DGX_DEPRECATED("use DGX_ST7789_240X240") = DGX_ST7789_240X240,
-    ST7789_RESOLUTION_240x320 DGX_DEPRECATED("use DGX_ST7789_240X320") = DGX_ST7789_240X320,
-    ST7789_RESOLUTION_320x240 DGX_DEPRECATED("use DGX_ST7789_320X240") = DGX_ST7789_320X240,
-    ST7789_RESOLUTION_76x284 DGX_DEPRECATED("use DGX_ST7789_76X284") = DGX_ST7789_76X284,
-    ST7789_RESOLUTION_284x76 DGX_DEPRECATED("use DGX_ST7789_284X76") = DGX_ST7789_284X76,
-    ST7789_RESOLUTION_135x240 DGX_DEPRECATED("use DGX_ST7789_135X240") = DGX_ST7789_135X240,
-    ST7789_RESOLUTION_240x135 DGX_DEPRECATED("use DGX_ST7789_240X135") = DGX_ST7789_240X135,
 } dgx_st7789_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_st7789_resolution_t st7789_resolution_t DGX_DEPRECATED("use dgx_st7789_resolution_t");
 
 /**
  * @brief Create an ST7789 panel screen on top of a bus (SPI or P8).
@@ -45,7 +34,7 @@ typedef dgx_st7789_resolution_t st7789_resolution_t DGX_DEPRECATED("use dgx_st77
  * @param bus        Bus backend returned by dgx_spi_init() or dgx_p8_init().
  * @param rst        Reset GPIO (use GPIO_NUM_NC if the panel has no reset line).
  * @param backlight  Backlight GPIO, high for on (use GPIO_NUM_NC if the panel has no backlight control). It is on once the
- *                   panel is set up; dgx_st7789_backlight() turns it off and on.
+ *                   panel is set up; dgx_screen_backlight() turns it off and on.
  * @param color_bits Pixel depth in bits: 16 for RGB565, the usual one, 12 or 18.
  * @param cbo        Color channel order (DgxScreenRGB or DgxScreenBGR).
  * @param resolution The panel (see dgx_st7789_resolution_t).
@@ -53,30 +42,6 @@ typedef dgx_st7789_resolution_t st7789_resolution_t DGX_DEPRECATED("use dgx_st77
  */
 dgx_screen_t* dgx_st7789_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
                               dgx_st7789_resolution_t resolution);
-
-/**
- * @brief Reprogram the controller scan direction (rotation/mirroring).
- *
- * @param scr     Screen created by dgx_st7789_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes (landscape <-> portrait). On a
- *                240x320 panel the screen becomes 320x240 and back.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_st7789_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
- * @brief Control the backlight (if a backlight GPIO was provided at initialization).
- *
- * @param scr Screen created by dgx_st7789_init().
- * @param on  true to turn on the backlight, false to turn it off.
- * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED when the screen was given no backlight GPIO.
- * @deprecated Use dgx_screen_backlight().
- */
-DGX_DEPRECATED("use dgx_screen_backlight()")
-esp_err_t dgx_st7789_backlight(dgx_screen_t *scr, bool on);
 
 /**
  * @brief The panels dgx_st7789_init() makes its screen of: the panel of 240x240, of 240x320, of 76x284 and of 135x240. A copy of one with what

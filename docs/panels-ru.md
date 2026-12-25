@@ -32,12 +32,12 @@
 | SSD1309 | монохромный OLED | SPI, I2C | `dgx_ssd1309_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1309` |
 | SH1106 | монохромный OLED | SPI, I2C | `dgx_sh1106_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SH1106` |
 | ST7565R | монохромный LCD | SPI | `dgx_st7565r_init(bus, rst, backlight)` | `CONFIG_DGX_ENABLE_ST7565R` |
-| ST7920 | монохромный LCD | SPI | `dgx_st7920_init(bus, rst, backlight, cs)` | `CONFIG_DGX_ENABLE_ST7920` |
+| ST7920 | монохромный LCD | SPI | `dgx_st7920_init(bus, rst, backlight)`, шина с `cs_high` | `CONFIG_DGX_ENABLE_ST7920` |
 | SSD1680 | e-paper, чёрный, белый и красный, 128x296 и 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
 | JD9165 | цветной TFT, 1024x600 | DSI; на RGB это RGB-панель, последняя строка | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | цветной TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | цветной TFT, 480x800 | DSI; на RGB это RGB-панель, последняя строка | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| RGB-панель (EK9716, ST7262, JD9165, ST7701S, ...) | цветной TFT, описаны 800x480, 1024x600 и 480x480 | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| RGB-панель (EK9716, ST7262, JD9165, ST7701S, ...) | цветной TFT, описаны 800x480, 1024x600 и 480x480 | RGB | `dgx_rgb_panel_init(bus, rst, backlight, color_bits, cbo, &panel, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Общие параметры:
 
@@ -192,7 +192,7 @@ Guition JC4827W543 (ESP32-S3). В драйвере команды инициал
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40,
-                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_nv3041a_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB);
 ```
 
@@ -286,7 +286,7 @@ MADCTL во всех восьми ориентациях. Поворот нич�
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
-                                         GPIO_NUM_15, GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_15, GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_co5300_init(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466);
 ```
 
@@ -397,7 +397,7 @@ MADCTL остаётся в прямом положении, а драйвер с
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40,
-                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_axs15231b_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480);
 ```
 
@@ -466,7 +466,7 @@ panel               = dgx_panel_st7789_240x320;
 panel.height        = 280;
 panel.memory_height = 320;
 panel.y_offset      = 20;
-dgx_screen_t *scr = dgx_panel_init(bus, &panel, rst, GPIO_NUM_NC, 16, DgxScreenRGB);
+dgx_screen_t *scr = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, DgxScreenRGB, &panel);
 ```
 
 При повороте или отражении окно следует за панелью: когда строки идут вверх,
@@ -488,7 +488,7 @@ panel.x_offset      = 26;
 panel.y_offset      = 1;
 panel.flags        |= DGX_PANEL_CLEAR_FIRST;
 panel.on            = invert;
-dgx_screen_t *scr = dgx_panel_init(bus, &panel, rst, GPIO_NUM_NC, 16, DgxScreenBGR);
+dgx_screen_t *scr = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, DgxScreenBGR, &panel);
 ```
 
 Ни один модуль этого рода не проверялся. `dgx_screen_orientation()` и

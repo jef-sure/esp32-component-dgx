@@ -12,7 +12,7 @@
 #include "freertos/task.h"
 #include "../dgx_clip_priv.h"
 
-typedef struct _dgx_vscreen_2h_t {
+typedef struct dgx_vscreen_2h_t {
     /* first: the screen is a virtual screen to every function that takes one, its pixels and drawing are those of dgx_vscreen_init() */
     dgx_vscreen_t vscreen;
     dgx_screen_t *left_screen;

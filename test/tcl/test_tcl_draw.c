@@ -30,9 +30,15 @@
 #include "dgx_tcl_draw.h"
 #include "dgx_tcl_priv.h"
 #include "dgx_lut.h"
+#include "dgx_hw_font.h"
+#include "dgx_morph_render.h"
+#include "dgx_morph_sources.h"
+#include "dgx_morph_tcl.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
+#include "fonts/CasusDotView.h"
 #include "fonts/GLCD5x7.h"
+#include "fonts/font0ss.h"
 #include "../images/dgxi_make.h"
 
 /* ---- Interpreters ------------------------------------------------------- */
@@ -87,16 +93,18 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096], chart[8192];
-    size_t               nd, nv, ni, nc;
+    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096];
+    size_t               nd, nv, ni, nc, nm;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
     read_file("../../src/tcl/draw/dgx_image.tcmd", image, sizeof image, &ni);
     read_file("../../src/tcl/draw/dgx_chart.tcmd", chart, sizeof chart, &nc);
+    read_file("../../src/tcl/draw/dgx_morph.tcmd", morph, sizeof morph, &nm);
     dgxt_tcmd_init(&cmds, &cmem);
     CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
-          dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err));
+          dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err) &&
+          dgxt_tcmd_read(&cmds, "dgx_morph.tcmd", morph, nm, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -133,6 +141,7 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
            dgx_tcl_add_commands(tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_morphs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -202,24 +211,23 @@ static void test_picture_info(void)
     CHECK(setup(&tcl, 0));
     CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
     CHECK(dgx_tcl_ref_add(&tcl, "&anim", &dgx_tcl_image_picture_type, &anim_file) == DGX_TCL_OK);
-    CHECK(run(&tcl, "puts [dgx count &set]\n") && said("3\n"));
-    CHECK(run(&tcl, "puts [dgx delay &anim 1]\n") && said("200\n"));
-    CHECK(run(&tcl, "puts [dgx delay &set 0]\n") && said("0\n"));
-    CHECK(run(&tcl, "foreach t {0 99 100 299 300 349 350 699 5000} {lappend f [dgx frame &anim $t]}\nputs $f\n") &&
+    CHECK(run(&tcl, "puts [dgx image count &set]\n") && said("3\n"));
+    CHECK(run(&tcl, "puts [dgx image delay &anim 1]\n") && said("200\n"));
+    CHECK(run(&tcl, "puts [dgx image delay &set 0]\n") && said("0\n"));
+    CHECK(run(&tcl, "foreach t {0 99 100 299 300 349 350 699 5000} {lappend f [dgx image frame &anim $t]}\nputs $f\n") &&
           said("0 0 1 1 2 2 0 2 2\n"));
-    CHECK(run(&tcl, "puts [dgx frame &set 1234]\n") && said("0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx delay &anim 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx delay &anim -1} e]:$e\n") && said("1:no picture -1: the file holds 3, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx frame &anim -5} e]:$e\n") && said("1:a time before the start: -5\n"));
-    /* the size of a picture of a file, the first unless -index names another; that of a screen as before */
-    CHECK(run(&tcl, "puts [dgx size &set]\n") && said("4 2\n"));
-    CHECK(run(&tcl, "puts [dgx size &set -index 1]\n") && said("2 3\n"));
+    CHECK(run(&tcl, "puts [dgx image frame &set 1234]\n") && said("0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image delay &anim 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image delay &anim -1} e]:$e\n") && said("1:no picture -1: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image frame &anim -5} e]:$e\n") && said("1:a time before the start: -5\n"));
+    /* the size of a picture of a file, the first unless -index names another, and of a screen */
+    CHECK(run(&tcl, "puts [dgx image size &set]\n") && said("4 2\n"));
+    CHECK(run(&tcl, "puts [dgx image size &set -index 1]\n") && said("2 3\n"));
     CHECK(run(&tcl, "puts [dgx size &screen]\n") && said("64 48\n"));
-    CHECK(run(&tcl, "puts [catch {dgx size &set -index 9} e]:$e\n") && said("1:no picture 9: the file holds 3, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx size &screen -index 1} e]:$e\n") && said("1:-index is for a picture, not a screen\n"));
-    CHECK(run(&tcl, "puts [catch {dgx size &font} e o]:$e:[dict get $o -errorcode]\n") &&
-          said("1:expected reference to screen but \"&font\" refers to font:TCL VALUE REFERENCE\n"));
-    CHECK(run(&tcl, "puts [catch {dgx count &screen} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx image size &set -index 9} e]:$e\n") && said("1:no picture 9: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx size &set} e o]:$e:[dict get $o -errorcode]\n") &&
+          said("1:expected reference to screen but \"&set\" refers to picture:TCL VALUE REFERENCE\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image count &screen} e]:$e\n") &&
           said("1:expected reference to picture but \"&screen\" refers to screen\n"));
     done(&tcl);
 }
@@ -260,7 +268,7 @@ static bool same(const dgx_screen_t *a, const dgx_screen_t *b)
 static uint32_t pixel(dgx_screen_t *s, int x, int y)
 {
     uint32_t argb = 0;
-    CHECK(dgx_vscreen_to_argb8888(s, x, y, 1, 1, NULL, &argb, 1));
+    CHECK(dgx_vscreen_to_argb8888(s, x, y, 1, 1, NULL, &argb, 1) == ESP_OK);
     return argb & 0xffffffu;
 }
 
@@ -291,7 +299,7 @@ static void test_shapes(void)
     CHECK(run(&tcl, "dgx fill &screen 0x123456\n"));
     dgx_fill_rectangle(expect, 0, 0, expect->width, expect->height, rgb(expect, 0x123456));
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "dgx pixel &screen 3 4 0xff0000; dgx pixel &screen -1 4 0xff0000; dgx pixel &screen 63 47 0x00ff00\n"));
+    CHECK(run(&tcl, "dgx pixel set &screen 3 4 0xff0000; dgx pixel set &screen -1 4 0xff0000; dgx pixel set &screen 63 47 0x00ff00\n"));
     dgx_set_pixel(expect, 3, 4, rgb(expect, 0xff0000));
     dgx_set_pixel(expect, 63, 47, rgb(expect, 0x00ff00));
     CHECK(same(screen, expect));
@@ -321,14 +329,14 @@ static void test_colors(void)
     CHECK(setup(&tcl, 0));
     CHECK(run(&tcl, "puts [catch {dgx fill &screen 0x1000000} e]:$e\n") && said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
     CHECK(run(&tcl, "puts [catch {dgx line &screen 0 0 1 1 -1} e]:$e\n") && said("1:bad color -1: must be 0xRRGGBB, from 0 to 0xffffff\n"));
-    CHECK(run(&tcl, "set c red\nputs [catch {dgx pixel &screen 0 0 $c} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
+    CHECK(run(&tcl, "set c red\nputs [catch {dgx pixel set &screen 0 0 $c} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx circle &screen 0 0 -1 0} e]:$e\n") && said("1:bad radius -1: must be from 0 to 32767\n"));
     CHECK(run(&tcl, "puts [catch {dgx circle &screen 0 0 0x40000000 0 -fill} e]:$e\n") &&
           said("1:bad radius 1073741824: must be from 0 to 32767\n"));
     /* a color of a script stays as it is on a screen of 24 bits */
     dgx_screen_t *deep = dgx_vscreen_init(4, 4, 24, DgxScreenRGB);
     CHECK(deep && dgx_tcl_ref_add(&tcl, "&deep", &dgx_tcl_draw_screen_type, deep) == DGX_TCL_OK);
-    CHECK(run(&tcl, "dgx fill &deep 0x123456\ndgx pixel &deep 1 1 0xfedcba\n"));
+    CHECK(run(&tcl, "dgx fill &deep 0x123456\ndgx pixel set &deep 1 1 0xfedcba\n"));
     CHECK(pixel(deep, 0, 0) == 0x123456 && pixel(deep, 1, 1) == 0xfedcba);
     /* the screen of a name the program takes back leads nowhere */
     CHECK(dgx_tcl_ref_remove(&tcl, "&deep") == DGX_TCL_OK);
@@ -351,25 +359,25 @@ static void test_text(void)
     CHECK(setup(&tcl, 0));
     dgx_font_context_t ctx = {.scr = expect, .font = &GLCD5x7, .color = rgb(expect, 0xffffff)};
     char               want[64];
-    CHECK(run(&tcl, "puts [dgx text &screen 2 10 Hello]\n"));
+    CHECK(run(&tcl, "puts [dgx text draw &screen 2 10 Hello]\n"));
     snprintf(want, sizeof want, "%d\n", dgx_font_draw(&ctx, 2, 10, "Hello"));
     CHECK(said(want) && same(screen, expect));
     /* another font by its name, a color, and a paper, which fills the cell of the text */
     CHECK(dgx_tcl_ref_add(&tcl, "&small", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK);
-    CHECK(run(&tcl, "dgx text &screen 4 30 \"x = 1\" -font &small -color 0xff0000 -bg 0x000080\n"));
+    CHECK(run(&tcl, "dgx text draw &screen 4 30 \"x = 1\" -font &small -color 0xff0000 -bg 0x000080\n"));
     ctx.color = rgb(expect, 0xff0000);
     ctx.bg    = rgb(expect, 0x000080);
     ctx.flags = DGX_FONT_FILL;
     dgx_font_draw(&ctx, 4, 30, "x = 1");
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi -font \"\"} e]:$e\n") && said("1:no font: -font names one the program lends or romfs font makes\n"));
-    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi -font &screen} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx text draw &screen 0 0 hi -font \"\"} e]:$e\n") && said("1:no font: -font names one the program lends or romfs font makes\n"));
+    CHECK(run(&tcl, "puts [catch {dgx text draw &screen 0 0 hi -font &screen} e]:$e\n") &&
           said("1:expected reference to font but \"&screen\" refers to screen\n"));
     /* without &font a text needs -font */
     CHECK(dgx_tcl_ref_remove(&tcl, "&font") == DGX_TCL_OK);
-    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 hi} e]:$e\n") && said("1:can not find font named \"&font\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx text draw &screen 0 0 hi} e]:$e\n") && said("1:can not find font named \"&font\"\n"));
     snprintf(want, sizeof want, "%d\n", dgx_font_draw(&ctx, 0, 40, "hi"));
-    CHECK(run(&tcl, "puts [dgx text &screen 0 40 hi -font &small]\n") && said(want));
+    CHECK(run(&tcl, "puts [dgx text draw &screen 0 40 hi -font &small]\n") && said(want));
     CHECK(!error[0]);
     done(&tcl);
 }
@@ -546,7 +554,7 @@ static void test_text_more(void)
     clear();
     CHECK(setup(&tcl, 0));
     dgx_font_context_t ctx = {.scr = expect, .font = &GLCD5x7, .color = rgb(expect, 0xffffff)};
-    CHECK(run(&tcl, "dgx text &screen 2 10 ab -paper 0x000080 -scale 2\ndgx text &screen 2 30 7 -field 40 -align right -bg 0x800000 -hard\n"));
+    CHECK(run(&tcl, "dgx text draw &screen 2 10 ab -paper 0x000080 -scale 2\ndgx text draw &screen 2 30 7 -field 40 -align right -bg 0x800000 -hard\n"));
     ctx.bg = rgb(expect, 0x000080), ctx.flags = DGX_FONT_BG, ctx.scale = 2;
     dgx_font_draw(&ctx, 2, 10, "ab");
     ctx.bg = rgb(expect, 0x800000), ctx.flags = DGX_FONT_FILL | DGX_FONT_HARD, ctx.scale = 1, ctx.field = 40, ctx.align = DGX_FONT_ALIGN_RIGHT;
@@ -558,11 +566,11 @@ static void test_text_more(void)
         char               want[64];
         const int          advance = dgx_font_bounds(&size, "Hi!", &top, &height);
         snprintf(want, sizeof want, "%d %d %d\n", advance, top, height);
-        CHECK(run(&tcl, "puts [dgx textsize Hi! -scale 3]\n") && said(want));
+        CHECK(run(&tcl, "puts [dgx text size Hi! -scale 3]\n") && said(want));
     }
-    CHECK(run(&tcl, "puts [catch {dgx text &screen 0 0 a -bg 0 -paper 0} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx text draw &screen 0 0 a -bg 0 -paper 0} e]:$e\n") &&
           said("1:-bg fills the cell of the text and -paper is only mixed into its edges: give one of them\n"));
-    CHECK(run(&tcl, "puts [catch {dgx textsize a -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx text size a -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
     CHECK(!error[0]);
     done(&tcl);
 }
@@ -588,7 +596,7 @@ static void test_screen_ops(void)
     CHECK(same(screen, expect));
     CHECK(run(&tcl, "puts [catch {dgx clip &screen 1 2} e]:$e\n") && said("1:wrong # args: should be \"dgx clip screen ?x y width height?\"\n"));
     /* a batch is open while its body runs and closed after it, also when the body fails or pauses and the script ends */
-    CHECK(run(&tcl, "dgx batch &screen {dgx pixel &screen 1 1 0xffffff}\ndgx flush &screen\n") && screen->in_progress == 0);
+    CHECK(run(&tcl, "dgx batch &screen {dgx pixel set &screen 1 1 0xffffff}\ndgx flush &screen\n") && screen->in_progress == 0);
     CHECK(run(&tcl, "puts [catch {dgx batch &screen {error inside}} e]:$e\n") && said("1:inside\n") && screen->in_progress == 0);
     {
         dgxt_compile_error_t err;
@@ -601,7 +609,7 @@ static void test_screen_ops(void)
     /* a texture of a screen of the script laid onto a rectangle and onto a quad */
     clear();
     CHECK(setup(&tcl, 0));
-    CHECK(run(&tcl, "set t [dgx vscreen 8 8]\ndgx fill $t 0xff0000\ndgx rect $t 0 0 4 8 0x00ff00 -fill\n"
+    CHECK(run(&tcl, "set t [dgx vscreen new 8 8]\ndgx fill $t 0xff0000\ndgx rect $t 0 0 4 8 0x00ff00 -fill\n"
                     "dgx texture &screen 2 2 16 16 $t\ndgx texture &screen 20 2 8 8 $t 4 0 4 8\ndgx quad &screen {30 30 50 28 52 44 32 46} $t\n"));
     {
         dgx_screen_t *t = dgx_vscreen_init(8, 8, 16, DgxScreenRGB);
@@ -615,7 +623,7 @@ static void test_screen_ops(void)
         dgx_screen_destroy(&t);
     }
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "set d [dgx vscreen 2 2 -bits 24]\nputs [catch {dgx texture &screen 0 0 4 4 $d} e]:$e\n") &&
+    CHECK(run(&tcl, "set d [dgx vscreen new 2 2 -bits 24]\nputs [catch {dgx texture &screen 0 0 4 4 $d} e]:$e\n") &&
           said("1:bad texture: of another depth than the screen, a part outside it, or a quad that is not convex\n"));
     /* a snapshot of a corner, in the lines tools/dgx_snapshot.py reads, to the console */
     {
@@ -651,34 +659,34 @@ static void test_vscreen(void)
     dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(4000);
     CHECK(setup(&tcl, 0));
     dgx_tcl_draw_memory(NULL);
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 4 4} e]:$e\n") && said("1:no memory for screens: the program gives it by dgx_tcl_draw_memory()\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 4 4} e]:$e\n") && said("1:no memory for screens: the program gives it by dgx_tcl_draw_memory()\n"));
     dgx_tcl_draw_memory(&pixels);
     /* a screen without a name, held while a value refers to it */
-    CHECK(run(&tcl, "set s [dgx vscreen 10 10]\nputs [string range $s 0 9]\nputs [dgx size $s]\n") && said("&screen.0x\n10 10\n"));
+    CHECK(run(&tcl, "set s [dgx vscreen new 10 10]\nputs [string range $s 0 9]\nputs [dgx size $s]\n") && said("&screen.0x\n10 10\n"));
     CHECK(pixels.used == 200 && pixels.peak == 200);
     /* one with a name, held by it, of 24 bits */
-    CHECK(run(&tcl, "puts [dgx vscreen &back 20 20 -bits 24]\n") && said("&back\n") && pixels.used == 1400);
-    CHECK(run(&tcl, "puts [catch {dgx vscreen &back 1 1} e]:$e\n") && said("1:reference \"&back\" already exists\n"));
+    CHECK(run(&tcl, "puts [dgx vscreen new &back 20 20 -bits 24]\n") && said("&back\n") && pixels.used == 1400);
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new &back 1 1} e]:$e\n") && said("1:reference \"&back\" already exists\n"));
     CHECK(pixels.used == 1400);
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 50 30} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 50 30} e]:$e\n") &&
           said("1:no memory for a screen of 50x30 at 16 bits, 3000 bytes: the drawing memory holds 1400 of the 4000 bytes it may\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 0 5} e]:$e\n") && said("1:bad size 0x5: each side must be from 1 to 32767\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 5 5 -bits 7} e]:$e\n") && said("1:bad depth 7: must be 1, 4, 8, 12, 16, 18, 24, or 32 bits\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 5} e]:$e\n") && said("1:wrong # args: should be \"dgx vscreen ?name? width height ?-bits bits?\"\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen 5 five} e]:$e\n") && said("1:expected integer but got \"five\"\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen back 5 5} e]:$e\n") && said("1:bad name \"back\": a reference is named & and parts of letters, digits and _ joined by dots\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 0 5} e]:$e\n") && said("1:bad size 0x5: each side must be from 1 to 32767\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 5 5 -bits 7} e]:$e\n") && said("1:bad depth 7: must be 1, 4, 8, 12, 16, 18, 24, or 32 bits\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 5} e]:$e\n") && said("1:wrong # args: should be \"dgx vscreen new ?name? width height ?-bits bits?\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new 5 five} e]:$e\n") && said("1:expected integer but got \"five\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen new back 5 5} e]:$e\n") && said("1:bad name \"back\": a reference is named & and parts of letters, digits and _ joined by dots\n"));
     /* the screen made for it was let go */
     CHECK(pixels.used == 1400 && pixels.peak == 1450);
     /* destroyed by its name, and let go with its last value */
-    CHECK(run(&tcl, "dgx destroy &back\n") && pixels.used == 200);
+    CHECK(run(&tcl, "dgx vscreen destroy &back\n") && pixels.used == 200);
     CHECK(run(&tcl, "puts [catch {dgx fill &back 0} e]:$e\n") && said("1:can not find screen named \"&back\"\n"));
-    CHECK(run(&tcl, "puts [catch {dgx destroy &screen} e]:$e\n") && began("1:"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen destroy &screen} e]:$e\n") && began("1:"));
     CHECK(run(&tcl, "unset s\n") && pixels.used == 0);
     /* a screen of 1 bit, its bytes rounded up */
-    CHECK(run(&tcl, "set m [dgx vscreen 9 3 -bits 1]\ndgx fill $m 0xffffff\nputs [dgx get $m 8 2]\n") && said("16777215\n"));
+    CHECK(run(&tcl, "set m [dgx vscreen new 9 3 -bits 1]\ndgx fill $m 0xffffff\nputs [dgx pixel get $m 8 2]\n") && said("16777215\n"));
     CHECK(pixels.used == 4);
     /* the screens the interpreter holds go when it ends */
-    CHECK(run(&tcl, "dgx vscreen &kept 8 8\n") && pixels.used == 132);
+    CHECK(run(&tcl, "dgx vscreen new &kept 8 8\n") && pixels.used == 132);
     CHECK(!error[0]);
     done(&tcl);
     CHECK(pixels.used == 0 && pixels.peak == 1450);
@@ -693,14 +701,14 @@ static void test_copy(void)
     clear();
     CHECK(setup(&tcl, 0));
     dgx_tcl_draw_memory(&pixels);
-    CHECK(run(&tcl, "set p [dgx vscreen 8 6]\ndgx fill $p 0x00ff00\ndgx pixel $p 2 2 0\ndgx copy $p &screen 3 4\n"));
+    CHECK(run(&tcl, "set p [dgx vscreen new 8 6]\ndgx fill $p 0x00ff00\ndgx pixel set $p 2 2 0\ndgx vscreen copy $p &screen 3 4\n"));
     dgx_screen_t *p = dgx_vscreen_init(8, 6, 16, DgxScreenRGB);
     CHECK(p != NULL);
     dgx_fill_rectangle(p, 0, 0, 8, 6, rgb(p, 0x00ff00));
     dgx_set_pixel(p, 2, 2, 0);
     dgx_vscreen_to_screen(expect, 3, 4, p, 0);
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "dgx fill &screen 0xff0000\ndgx copy $p &screen 10 10 -transparent -scale 2\ndgx copy $p &screen\n"));
+    CHECK(run(&tcl, "dgx fill &screen 0xff0000\ndgx vscreen copy $p &screen 10 10 -transparent -scale 2\ndgx vscreen copy $p &screen\n"));
     dgx_fill_rectangle(expect, 0, 0, expect->width, expect->height, rgb(expect, 0xff0000));
     dgx_vscreen_to_screen(expect, 10, 10, p, DGX_VSCREEN_TRANSPARENT | DGX_VSCREEN_SCALE(2));
     dgx_vscreen_to_screen(expect, 0, 0, p, 0);
@@ -708,14 +716,16 @@ static void test_copy(void)
     /* the pixel of value 0, made 2x2, left the red under it */
     CHECK(pixel(screen, 14, 14) == 0xff0000 && pixel(screen, 15, 15) == 0xff0000 && pixel(screen, 13, 13) == 0x00ff00);
     /* screens of one depth only, a scale of a byte, and screens only */
-    CHECK(run(&tcl, "set d [dgx vscreen 2 2 -bits 24]\nputs [catch {dgx copy $d &screen} e]:$e\n") &&
+    CHECK(run(&tcl, "set d [dgx vscreen new 2 2 -bits 24]\nputs [catch {dgx vscreen copy $d &screen} e]:$e\n") &&
           said("1:the screens differ in depth: 24 bits and 16 bits\n"));
-    CHECK(run(&tcl, "puts [catch {dgx copy $p &screen 0 0 -scale 256} e]:$e\n") && said("1:bad scale 256: must be from 1 to 255\n"));
-    CHECK(run(&tcl, "puts [catch {dgx copy &font &screen} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
-    CHECK(run(&tcl, "puts [catch {dgx copy $p hello} e]:$e\n") && said("1:expected reference to screen but got \"hello\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen 0 0 -scale 256} e]:$e\n") && said("1:bad scale 256: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy &font &screen} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p hello} e]:$e\n") && said("1:expected reference to screen but got \"hello\"\n"));
     /* a pixel read back as 0xRRGGBB, at the depth of the screen */
-    CHECK(run(&tcl, "dgx pixel &screen 1 1 0x123456\nputs [format 0x%06x [dgx get &screen 1 1]]\n") && said("0x103452\n"));
-    CHECK(run(&tcl, "puts [catch {dgx get &screen 64 0} e]:$e\n") && said("1:pixel 64,0 is off the screen of 64x48\n"));
+    CHECK(run(&tcl, "dgx pixel set &screen 1 1 0x123456\nputs [format 0x%06x [dgx pixel get &screen 1 1]]\n") && said("0x103452\n"));
+    CHECK(run(&tcl, "puts [catch {dgx pixel get &screen 64 0} e]:$e\n") && said("1:pixel 64,0 is off the screen of 64x48\n"));
+    /* a negative color is a wrong one, never a pixel read */
+    CHECK(run(&tcl, "puts [catch {dgx pixel set &screen 1 1 -1} e]:$e\n") && said("1:bad color -1: must be 0xRRGGBB, from 0 to 0xffffff\n"));
     dgx_screen_destroy(&p);
     CHECK(!error[0]);
     done(&tcl);
@@ -734,13 +744,13 @@ static void test_lut(void)
     clear();
     CHECK(setup(&tcl, 8192));
     dgx_tcl_draw_memory(NULL);
-    CHECK(run(&tcl, "puts [catch {dgx lut {0 0}} e]:$e\n") && said("1:no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut new {0 0}} e]:$e\n") && said("1:no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()\n"));
     dgx_tcl_draw_memory(&pixels);
-    CHECK(run(&tcl, "set l [dgx lut {0 0x000005 255 0xffffff}]\nputs [string range $l 0 6]\n") && said("&lut.0x\n"));
+    CHECK(run(&tcl, "set l [dgx lut new {0 0x000005 255 0xffffff}]\nputs [string range $l 0 6]\n") && said("&lut.0x\n"));
     CHECK(pixels.used >= 512 && pixels.used <= 528);
-    CHECK(run(&tcl, "set p [dgx vscreen 16 10 -bits 8]\nfor {set i 0} {$i < 160} {incr i} {\n"
-                    "set v [expr {$i * 255 / 159}]\ndgx pixel $p [expr {$i % 16}] [expr {$i / 16}] [expr {$v * 0x10101}]}\n"
-                    "dgx copy $p &screen 3 4 -lut $l\n"));
+    CHECK(run(&tcl, "set p [dgx vscreen new 16 10 -bits 8]\nfor {set i 0} {$i < 160} {incr i} {\n"
+                    "set v [expr {$i * 255 / 159}]\ndgx pixel set $p [expr {$i % 16}] [expr {$i / 16}] [expr {$v * 0x10101}]}\n"
+                    "dgx vscreen copy $p &screen 3 4 -lut $l\n"));
     dgx_screen_t *p = dgx_vscreen_init(16, 10, 8, DgxScreenRGB);
     CHECK(p != NULL);
     for (int i = 0; i < 160; i++)
@@ -748,7 +758,7 @@ static void test_lut(void)
     dgx_vscreen8_to_screen16(expect, 3, 4, p, lut, 0);
     CHECK(same(screen, expect) && pixel(screen, 18, 13) == 0xffffff);
     /* the same table with other colors: three places, the first and the last color out to the ends */
-    CHECK(run(&tcl, "puts <[dgx relut $l {20 0xff0000 100 0x00ff00 200 0x0000ff}]>\ndgx copy $p &screen 30 2 -lut $l -transparent -scale 2\n") && said("<>\n"));
+    CHECK(run(&tcl, "puts <[dgx lut fill $l {20 0xff0000 100 0x00ff00 200 0x0000ff}]>\ndgx vscreen copy $p &screen 30 2 -lut $l -transparent -scale 2\n") && said("<>\n"));
     dgx_lut_gradient(lut, 0, 20, 0xff0000, 0xff0000);
     dgx_lut_gradient(lut, 20, 81, 0xff0000, 0x00ff00);
     dgx_lut_gradient(lut, 100, 101, 0x00ff00, 0x0000ff);
@@ -756,39 +766,122 @@ static void test_lut(void)
     dgx_vscreen8_to_screen16(expect, 30, 2, p, lut, DGX_VSCREEN_TRANSPARENT | DGX_VSCREEN_SCALE(2));
     CHECK(same(screen, expect));
     /* a list that is wrong leaves the table as it was */
-    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 9 0x1000000}} e]:$e\n") && said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
-    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 9 1 9 2}} e]:$e\n") && said("1:bad place 9 after 9: the places must grow\n"));
-    CHECK(run(&tcl, "puts [catch {dgx relut $l {0 0 256 1}} e]:$e\n") && said("1:bad place 256: must be from 0 to 255\n"));
-    CHECK(run(&tcl, "puts [catch {dgx lut {0 0 5}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
-    CHECK(run(&tcl, "puts [catch {dgx lut {}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
-    CHECK(run(&tcl, "puts [catch {dgx lut {0 red}} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
-    CHECK(run(&tcl, "puts [catch {dgx lut 1 2 3} e]:$e\n") && said("1:wrong # args: should be \"dgx lut ?name? colors\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut fill $l {0 0 9 0x1000000}} e]:$e\n") && said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut fill $l {0 0 9 1 9 2}} e]:$e\n") && said("1:bad place 9 after 9: the places must grow\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut fill $l {0 0 256 1}} e]:$e\n") && said("1:bad place 256: must be from 0 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut new {0 0 5}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut new {}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut new {0 red}} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut new 1 2 3} e]:$e\n") &&
+          said("1:wrong # args: should be \"dgx lut new ?name? colors\"\n"));
     clear();
-    CHECK(run(&tcl, "dgx copy $p &screen -lut $l\n"));
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen -lut $l\n"));
     dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
     CHECK(same(screen, expect));
     /* the depths a table is for, and what is no table */
-    CHECK(run(&tcl, "puts [catch {dgx copy $p &screen} e]:$e\n") && said("1:the screens differ in depth: 8 bits and 16 bits\n"));
-    CHECK(run(&tcl, "puts [catch {dgx copy $p $p -lut $l} e]:$e\n") && said("1:-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8\n"));
-    CHECK(run(&tcl, "puts [catch {dgx copy $p &screen -lut &font} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen} e]:$e\n") && said("1:the screens differ in depth: 8 bits and 16 bits\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p $p -lut $l} e]:$e\n") && said("1:-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen -lut &font} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    /* one color, and a part of a table with the rest left as it is */
+    CHECK(run(&tcl, "puts <[dgx lut set $l 7 0x123456]>\nputs [format %06x [dgx lut get $l 7]]\n") && said("<>\n103452\n"));
+    lut[7] = (uint16_t)dgx_rgb_to_16(0x12, 0x34, 0x56);
+    CHECK(run(&tcl, "dgx lut set $l 64 0xff0000 100 0x00ff00 127 0x0000ff\nset i 255\ndgx lut set $l $i 0x808080\ndgx lut set $l 0 0xffffff\n"));
+    dgx_lut_gradient(lut, 64, 37, 0xff0000, 0x00ff00);
+    dgx_lut_gradient(lut, 100, 28, 0x00ff00, 0x0000ff);
+    dgx_lut_gradient(lut, 255, 1, 0x808080, 0x808080);
+    dgx_lut_gradient(lut, 0, 1, 0xffffff, 0xffffff);
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen -lut $l\n"));
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
+    CHECK(same(screen, expect));
+    /* a color read and put back is the same color, for each of the 65536 */
+    CHECK(run(&tcl, "set bad 0\nfor {set c 0} {$c < 65536} {incr c} {\n"
+                    "dgx lut set $l 9 [expr {($c >> 11) << 19 | (($c >> 5) & 63) << 10 | ($c & 31) << 3}]\n"
+                    "set a [dgx lut get $l 9]\ndgx lut set $l 9 $a\nif {[dgx lut get $l 9] != $a} {incr bad}}\nputs $bad\n") && said("0\n"));
+    lut[9] = 0xffff;
+    /* the words of get and set, and an error that changes nothing */
+    CHECK(run(&tcl, "puts [catch {dgx lut get $l 256} e]:$e\n") && said("1:bad place 256: must be from 0 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut get $l -1} e]:$e\n") && said("1:bad place -1: must be from 0 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut get &font 1} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut get {} 1}]\n") && said("1\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut set $l 5} e]:$e\n") && said("1:wrong # args: should be \"dgx lut set lut place color ?place color ...?\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut set $l 5 1 6} e]:$e\n") && said("1:wrong # args: should be \"dgx lut set lut place color ?place color ...?\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut set $l 5 1 5 2} e]:$e\n") && said("1:bad place 5 after 5: the places must grow\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut set $l 5 1 6 0x1000000} e]:$e\n") && said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen -lut $l\n"));
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
+    CHECK(same(screen, expect));
     /* a table of the program is read, never changed nor destroyed */
     CHECK(dgx_tcl_ref_add(&tcl, "&mine", &dgx_tcl_lut_type, (void *)lent) == DGX_TCL_OK);
-    CHECK(run(&tcl, "dgx fill $p 0x050505\ndgx copy $p &screen -lut &mine\n"));
+    CHECK(run(&tcl, "dgx fill $p 0x050505\ndgx vscreen copy $p &screen -lut &mine\n"));
     dgx_fill_rectangle(p, 0, 0, 16, 10, 5);
     dgx_vscreen8_to_screen16(expect, 0, 0, p, lent, 0);
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "puts [catch {dgx relut &mine {0 0}} e]:$e\n") && said("1:the table is the program's: dgx relut changes one of dgx lut\n"));
-    CHECK(run(&tcl, "puts [catch {dgx destroy &mine} e]:$e\n") && said("1:\"&mine\" is the program's and cannot be destroyed\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut fill &mine {0 0}} e]:$e\n") && said("1:the table is the program's: dgx lut fill changes one of dgx lut new\n"));
+    CHECK(run(&tcl, "puts [format %06x [dgx lut get &mine 5]]\n") && said("1045a5\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut set &mine 5 0} e]:$e\n") && said("1:the table is the program's: dgx lut set changes one of dgx lut new\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut destroy &mine} e]:$e\n") && said("1:\"&mine\" is the program's and cannot be destroyed\n"));
     /* a name holds a table until it is destroyed; the memory comes back, also after a name that is refused */
     const size_t before = pixels.used;
-    CHECK(run(&tcl, "puts [dgx lut &heat {0 0 255 0xff0000}]\ndgx copy $p &screen -lut &heat\n") && said("&heat\n") && pixels.used > before);
-    CHECK(run(&tcl, "puts [catch {dgx lut &heat {0 0}} e]:$e\n") && said("1:reference \"&heat\" already exists\n"));
-    CHECK(run(&tcl, "dgx destroy &heat\n") && pixels.used == before);
-    CHECK(run(&tcl, "puts [catch {dgx destroy &font} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [dgx lut new &heat {0 0 255 0xff0000}]\ndgx vscreen copy $p &screen -lut &heat\n") && said("&heat\n") && pixels.used > before);
+    CHECK(run(&tcl, "puts [catch {dgx lut new &heat {0 0}} e]:$e\n") && said("1:reference \"&heat\" already exists\n"));
+    CHECK(run(&tcl, "dgx lut destroy &heat\n") && pixels.used == before);
+    /* each group destroys what it made */
+    CHECK(run(&tcl, "puts [catch {dgx vscreen destroy &font} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut destroy &font} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen destroy $l} e]\nputs [catch {dgx lut destroy $p} e]\n") && said("1\n1\n"));
     dgx_screen_destroy(&p);
     CHECK(!error[0]);
     done(&tcl);
     CHECK(pixels.used == 0);
+}
+
+/* the mask the example lends as &icon, made by make_more_pictures() */
+static dgx_image_file_t mask_file;
+static void             make_more_pictures(void);
+
+/* a picture with a palette: its colors as a table, and drawn in those of another, its opacities as they are */
+static void test_picture_lut(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_image_t      image;
+    uint32_t         colors[256];
+    uint8_t          alpha[256];
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(8192);
+    make_pictures(), make_more_pictures();
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(dgx_tcl_ref_add(&tcl, "&set", &dgx_tcl_image_picture_type, &set_file) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&mask", &dgx_tcl_image_picture_type, &mask_file) == DGX_TCL_OK);
+    CHECK(dgx_image_file_image(&set_file, 2, &image) == ESP_OK && dgx_image_file_colors(&set_file, screen, colors, alpha) == ESP_OK);
+    CHECK(set_file.first == 1 && set_file.colors == 2);
+    /* the table has the colors of the palette, and black where it has none */
+    char want[32];
+    snprintf(want, sizeof want, "0 %u %u 0\n", (unsigned)on16((uint32_t)set_file.palette[0] << 16 | (uint32_t)set_file.palette[1] << 8 | set_file.palette[2]),
+             (unsigned)on16((uint32_t)set_file.palette[4] << 16 | (uint32_t)set_file.palette[5] << 8 | set_file.palette[6]));
+    CHECK(run(&tcl, "set l [dgx image lut &set]\nputs \"[dgx lut get $l 0] [dgx lut get $l 1] [dgx lut get $l 2] [dgx lut get $l 3]\"\n") && said(want));
+    CHECK(pixels.used >= 512 && pixels.used <= 528);
+    /* drawn through its own table it is the picture as it is */
+    CHECK(run(&tcl, "dgx fill &screen 0x204060\ndgx image draw &screen 5 6 &set -index 2 -scale 3 -lut $l\n"));
+    dgx_image_blit_t how = {.scale = 3, .colors = colors, .alpha = alpha};
+    dgx_fill_rectangle(expect, 0, 0, 64, 48, rgb(expect, 0x204060));
+    CHECK(dgx_image_blit(expect, 5, 6, &image, &how) == ESP_OK && same(screen, expect));
+    /* one color changed, the value 0 as transparent as before */
+    CHECK(run(&tcl, "dgx lut set $l 0 0xffffff\ndgx lut set $l 1 0xff0000\ndgx image draw &screen 5 26 &set -index 2 -scale 3 -lut $l\n"));
+    colors[1] = rgb(expect, 0xff0000);
+    CHECK(dgx_image_blit(expect, 5, 26, &image, &how) == ESP_OK && same(screen, expect));
+    /* what has no palette */
+    static const char no[] = "1:-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors\n";
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &mask -color 0 -lut $l} e]:$e\n") && said(no));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -silhouette -color 0 -lut $l} e]:$e\n") && said(no));
+    CHECK(run(&tcl, "puts [catch {dgx image lut &mask} e]:$e\n") &&
+          said("1:the file has no palette: a mask takes one color, and a picture of colors has its own\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -lut &font} e]:$e\n") && said("1:expected reference to lut but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image lut &font} e]:$e\n") && said("1:expected reference to picture but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "unset l\n") && pixels.used == 0);
+    CHECK(!error[0]);
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
 }
 
 /* a quad with corners between pixels, soft, bilinear, through a table, without its zeros, on a paper; and of 8 bits */
@@ -804,9 +897,9 @@ static void test_quad_with(void)
     CHECK(setup(&tcl, 8192));
     dgx_tcl_draw_memory(&pixels);
     /* a card with corners cut away, of 8 bits, and one of 16 */
-    CHECK(run(&tcl, "dgx fill &screen 0x204060\nset l [dgx lut {0 0x000005 255 0x808080}]\n"
-                    "set c [dgx vscreen 20 16 -bits 8]\ndgx rect $c 0 0 20 16 0xc0c0c0 -fill -radius 4 -soft\ndgx rect $c 4 4 6 6 0x404040 -fill\n"
-                    "set d [dgx vscreen 20 16]\ndgx rect $d 3 3 14 10 0xff8000 -fill\n"
+    CHECK(run(&tcl, "dgx fill &screen 0x204060\nset l [dgx lut new {0 0x000005 255 0x808080}]\n"
+                    "set c [dgx vscreen new 20 16 -bits 8]\ndgx rect $c 0 0 20 16 0xc0c0c0 -fill -radius 4 -soft\ndgx rect $c 4 4 6 6 0x404040 -fill\n"
+                    "set d [dgx vscreen new 20 16]\ndgx rect $d 3 3 14 10 0xff8000 -fill\n"
                     "dgx quad &screen {2.5 1.25 25 3 22.75 20.5 5 20} $c 0 0 20 16 -lut $l -transparent -soft -bilinear\n"));
     dgx_fill_rectangle(expect, 0, 0, 64, 48, rgb(expect, 0x204060));
     dgx_screen_t *c = dgx_vscreen_init(20, 16, 8, DgxScreenRGB), *d = dgx_vscreen_init(20, 16, 16, DgxScreenRGB);
@@ -819,7 +912,7 @@ static void test_quad_with(void)
                             .flags = DGX_TEXTURE_SOFT | DGX_TEXTURE_BILINEAR};
     CHECK(dgx_draw_texture_quad_with(expect, &q) == ESP_OK);
     CHECK(same(screen, expect));
-    /* a part of it, whole pixels, the table alone: the pixels of dgx copy */
+    /* a part of it, whole pixels, the table alone: the pixels of dgx vscreen copy */
     CHECK(run(&tcl, "dgx quad &screen {30 2 50 2 50 10 30 10} $c 0 8 20 8 -lut $l\n"));
     dgx_vscreen8_region_to_screen16(expect, 30, 2, c, 0, 8, 20, 8, lut, 0);
     CHECK(same(screen, expect));
@@ -830,8 +923,8 @@ static void test_quad_with(void)
     CHECK(dgx_draw_texture_quad_with(expect, &q) == ESP_OK);
     CHECK(same(screen, expect));
     /* 8 bits on 8 mix as brightness */
-    CHECK(run(&tcl, "set e [dgx vscreen 30 30 -bits 8]\ndgx fill $e 0x202020\ndgx quad $e {2.5 1.25 25 3 22.75 20.5 5 20} $c -transparent -soft -bilinear\n"
-                    "dgx copy $e &screen 0 0 -lut $l\n"));
+    CHECK(run(&tcl, "set e [dgx vscreen new 30 30 -bits 8]\ndgx fill $e 0x202020\ndgx quad $e {2.5 1.25 25 3 22.75 20.5 5 20} $c -transparent -soft -bilinear\n"
+                    "dgx vscreen copy $e &screen 0 0 -lut $l\n"));
     dgx_screen_t *e = dgx_vscreen_init(30, 30, 8, DgxScreenRGB);
     dgx_fill_rectangle(e, 0, 0, 30, 30, rgb(e, 0x202020));
     q = (dgx_texture_quad_t){.x = {40, 400, 364, 80}, .y = {20, 48, 328, 320}, .texture = c, .tw = 20, .th = 16, .alpha = opaque,
@@ -862,7 +955,7 @@ static void test_unreadable(void)
     dgx_screen_t panel = {.width = 10, .height = 10, .color_bits = 16, .screen_subtype = DgxPhysicalScreenWithBus, .get_pixel = NULL};
     CHECK(setup(&tcl, 0));
     CHECK(dgx_tcl_ref_add(&tcl, "&panel", &dgx_tcl_draw_screen_type, &panel) == DGX_TCL_OK);
-    CHECK(run(&tcl, "puts [catch {dgx get &panel 1 1} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx pixel get &panel 1 1} e]:$e\n") &&
           said("1:the screen does not give its pixels back: a display behind a bus keeps them in the panel\n"));
     CHECK(!error[0]);
     done(&tcl);
@@ -893,21 +986,26 @@ static bool refused(const dgxt_tcmd_t *with, const char *text, const char *error
 /* calls laid out by the descriptions at build time, and those refused there, with the words of the descriptions */
 static void test_compile(void)
 {
-    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1 0xffffff\ndgx rect &screen 0 0 4 4 0 -fill\ndgx text &screen 0 9 hi -bg 0 -font &f\n", ""));
-    CHECK(refused(&cmds, "set s [dgx vscreen 4 4 -bits 8]\ndgx copy $s &screen -transparent 5 6\ndgx get $s 0 0\ndgx destroy $s\n", ""));
+    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1 0xffffff\ndgx rect &screen 0 0 4 4 0 -fill\ndgx text draw &screen 0 9 hi -bg 0 -font &f\n", ""));
+    CHECK(refused(&cmds, "set s [dgx vscreen new 4 4 -bits 8]\ndgx vscreen copy $s &screen -transparent 5 6\ndgx pixel get $s 0 0\ndgx vscreen destroy $s\n", ""));
     CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
     CHECK(refused(&cmds, "dgx fill &screen red\n", "expected integer but got \"red\""));
     CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill, -soft, -opacity, -paper, -linear, or -radial"));
     CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
-    CHECK(refused(&cmds, "dgx text &screen 0 0 hi -font title\n", "expected reference to font but got \"title\""));
+    CHECK(refused(&cmds, "dgx text draw &screen 0 0 hi -font title\n", "expected reference to font but got \"title\""));
     /* the options are words of the script as they are: a flag from a variable is a value, here one too many */
     CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill? ?-radius value? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
     CHECK(!strncmp(compiled(&cmds, "dgx arcs &screen\n"), "unknown or ambiguous subcommand \"arcs\": must be arc,", 52));
-    CHECK(refused(&cmds, "dgx vscreen 1 1 -bits many\n", "expected integer but got \"many\""));
+    CHECK(refused(&cmds, "dgx vscreen new 1 1 -bits many\n", "expected integer but got \"many\""));
+    /* the words of a group, told apart at build time */
+    CHECK(refused(&cmds, "set l [dgx lut new {0 0}]\ndgx lut get $l\n", "wrong # args: should be \"dgx lut get lut place\""));
+    CHECK(refused(&cmds, "dgx lut\n", "wrong # args: should be \"dgx lut subcommand ?arg ...?\""));
+    CHECK(refused(&cmds, "dgx chart plot &screen &c\n", "unknown or ambiguous subcommand \"plot\": must be at, axis, axissize, draw, hide, new, pie, place, push, redraw, scale, "
+                                                         "series, or values"));
     /* a build without screens in memory knows no command of them */
     CHECK(refused(&draw_only, "dgx fill &screen 0\n", ""));
-    CHECK(refused(&draw_only, "dgx vscreen 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, "
-                                              "polyline, quad, rect, ring, scroll, sector, size, snapshot, text, textsize, texture, triangle, unclip, or wedge"));
+    CHECK(refused(&draw_only, "dgx vscreen new 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, "
+                                              "polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge"));
 }
 
 /* ---- The script of examples/tcl_draw ------------------------------------ */
@@ -939,10 +1037,6 @@ static bool has(dgx_screen_t *s, int x, int y, int w, int h, uint32_t color)
  * picture and the gauge, then a ball that stays in its box, frame by frame, for ten
  * seconds, whose frames the log counts.
  */
-/* the mask the example lends as &icon, made by make_more_pictures() */
-static dgx_image_file_t mask_file;
-static void             make_more_pictures(void);
-
 static void test_example(void)
 {
     static char            text[8192];
@@ -1018,7 +1112,7 @@ static void gray(dgx_screen_t *a, dgx_screen_t *b)
     dgx_fill_rectangle(b, 0, 0, b->width, b->height, rgb(b, 0x404040));
 }
 
-/* what dgx image draws, made by the calls of DGX: the colors of an indexed file from its palette unless the picture
+/* what dgx image draw draws, made by the calls of DGX: the colors of an indexed file from its palette unless the picture
    is drawn in one color */
 static void blit(dgx_screen_t *s, int x, int y, const dgx_image_file_t *f, unsigned index, dgx_image_blit_t how)
 {
@@ -1059,7 +1153,7 @@ static void make_more_pictures(void)
     CHECK(dgx_image_file_open(b, dgxi_make(&deep, b), &deep_file) == ESP_OK);
 }
 
-/* each way dgx image draws, against dgx_image_blit() with the same options */
+/* each way dgx image draw draws, against dgx_image_blit() with the same options */
 static void test_picture_draw(void)
 {
     dgx_tcl_t tcl;
@@ -1078,19 +1172,19 @@ static void test_picture_draw(void)
         unsigned                index;
         dgx_image_blit_t        how;
     } cases[] = {
-        {"dgx image &screen 5 5 &set", &set_file, 0, {0}},
-        {"dgx image &screen 5 5 &set -bg 0x102030", &set_file, 0, {.flags = DGX_IMAGE_OPAQUE, .bg = 1}},
-        {"dgx image &screen 5 5 &soft -soft", &soft_file, 0, {.flags = DGX_IMAGE_SOFT}},
-        {"dgx image &screen 5 5 &soft -paper 0x102030", &soft_file, 0, {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_BG, .bg = 1}},
-        {"dgx image &screen 5 5 &set -scale 3", &set_file, 0, {.scale = 3}},
-        {"dgx image &screen 20 20 &set -turn 90", &set_file, 0, {.orientation = DgxOutputRotate90CW}},
-        {"dgx image &screen 20 20 &set -turn 270", &set_file, 0, {.orientation = DgxOutputRotate90CCW}},
-        {"dgx image &screen 20 20 &set -turn mirrorx", &set_file, 0, {.orientation = DgxOutputMirrorX}},
-        {"dgx image &screen 5 5 &set -index 2", &set_file, 2, {0}},
-        {"dgx image &screen 5 5 &mask -color 0xff8000", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
-        {"dgx image &screen 5 5 &mask -color 0xff8000 -soft", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = 2}},
-        {"dgx image &screen 5 5 &one -silhouette -color 0xff8000", &one_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
-        {"dgx image &screen 5 5 &deep -soft", &deep_file, 0, {.flags = DGX_IMAGE_SOFT}},
+        {"dgx image draw &screen 5 5 &set", &set_file, 0, {0}},
+        {"dgx image draw &screen 5 5 &set -bg 0x102030", &set_file, 0, {.flags = DGX_IMAGE_OPAQUE, .bg = 1}},
+        {"dgx image draw &screen 5 5 &soft -soft", &soft_file, 0, {.flags = DGX_IMAGE_SOFT}},
+        {"dgx image draw &screen 5 5 &soft -paper 0x102030", &soft_file, 0, {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_BG, .bg = 1}},
+        {"dgx image draw &screen 5 5 &set -scale 3", &set_file, 0, {.scale = 3}},
+        {"dgx image draw &screen 20 20 &set -turn 90", &set_file, 0, {.orientation = DgxOutputRotate90CW}},
+        {"dgx image draw &screen 20 20 &set -turn 270", &set_file, 0, {.orientation = DgxOutputRotate90CCW}},
+        {"dgx image draw &screen 20 20 &set -turn mirrorx", &set_file, 0, {.orientation = DgxOutputMirrorX}},
+        {"dgx image draw &screen 5 5 &set -index 2", &set_file, 2, {0}},
+        {"dgx image draw &screen 5 5 &mask -color 0xff8000", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
+        {"dgx image draw &screen 5 5 &mask -color 0xff8000 -soft", &mask_file, 0, {.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = 2}},
+        {"dgx image draw &screen 5 5 &one -silhouette -color 0xff8000", &one_file, 0, {.flags = DGX_IMAGE_SILHOUETTE, .color = 2}},
+        {"dgx image draw &screen 5 5 &deep -soft", &deep_file, 0, {.flags = DGX_IMAGE_SOFT}},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         char             text[128];
@@ -1111,36 +1205,36 @@ static void test_picture_draw(void)
     dgx_screen_t *a = dgx_vscreen_init(16, 16, 8, DgxScreenRGB), *b = dgx_vscreen_init(16, 16, 8, DgxScreenRGB);
     CHECK(a && b && dgx_tcl_ref_add(&tcl, "&eight", &dgx_tcl_draw_screen_type, a) == DGX_TCL_OK);
     gray(a, b);
-    CHECK(run(&tcl, "dgx image &eight 2 2 &set\n"));
+    CHECK(run(&tcl, "dgx image draw &eight 2 2 &set\n"));
     blit(b, 2, 2, &set_file, 0, (dgx_image_blit_t){0});
     CHECK(same(a, b));
-    CHECK(run(&tcl, "dgx image &eight 2 2 &mask -color 0xff8000 -soft\n"));
+    CHECK(run(&tcl, "dgx image draw &eight 2 2 &mask -color 0xff8000 -soft\n"));
     blit(b, 2, 2, &mask_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = rgb(b, 0xff8000)});
     CHECK(same(a, b));
-    CHECK(run(&tcl, "dgx image &eight 2 2 &one -silhouette -color 0x00ff00 -bg 0x102030\n"));
+    CHECK(run(&tcl, "dgx image draw &eight 2 2 &one -silhouette -color 0x00ff00 -bg 0x102030\n"));
     blit(b, 2, 2, &one_file, 0,
          (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_OPAQUE, .color = rgb(b, 0x00ff00), .bg = rgb(b, 0x102030)});
     CHECK(same(a, b));
     /* on a screen of 1 bit, a color is lit or dark: a silhouette goes there, and a picture of a palette as well */
     dgx_screen_t *c = dgx_vscreen_init(16, 16, 1, DgxScreenRGB), *d = dgx_vscreen_init(16, 16, 1, DgxScreenRGB);
     CHECK(c && d && dgx_tcl_ref_add(&tcl, "&mono", &dgx_tcl_draw_screen_type, c) == DGX_TCL_OK);
-    CHECK(run(&tcl, "dgx image &mono 1 1 &one -silhouette -color 0xffffff\n"));
+    CHECK(run(&tcl, "dgx image draw &mono 1 1 &one -silhouette -color 0xffffff\n"));
     blit(d, 1, 1, &one_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE, .color = rgb(d, 0xffffff)});
     CHECK(same(c, d));
-    CHECK(run(&tcl, "dgx image &mono 4 4 &set -bg 0\n"));
+    CHECK(run(&tcl, "dgx image draw &mono 4 4 &set -bg 0\n"));
     blit(d, 4, 4, &set_file, 0, (dgx_image_blit_t){.flags = DGX_IMAGE_OPAQUE, .bg = rgb(d, 0)});
     CHECK(same(c, d));
     /* the errors */
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -index 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &mask} e]:$e\n") && said("1:a mask is drawn in one color: give -color\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &one -silhouette} e]:$e\n") && said("1:a silhouette is drawn in one color: give -color\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &deep -color 0xff0000} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -index 3} e]:$e\n") && said("1:no picture 3: the file holds 3, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &mask} e]:$e\n") && said("1:a mask is drawn in one color: give -color\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &one -silhouette} e]:$e\n") && said("1:a silhouette is drawn in one color: give -color\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &deep -color 0xff0000} e]:$e\n") &&
           said("1:-color is the color of a mask or of a silhouette\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &deep -silhouette -color 0xff0000} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -scale 0} e]:$e\n") && said("1:bad scale 0: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &deep -silhouette -color 0xff0000} e]:$e\n") &&
           said("1:-silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0 -paper 0} e]:$e\n") && said("1:-bg and -paper exclude each other\n"));
-    CHECK(run(&tcl, "puts [catch {dgx image &screen 0 0 &set -bg 0x1000000} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -bg 0 -paper 0} e]:$e\n") && said("1:-bg and -paper exclude each other\n"));
+    CHECK(run(&tcl, "puts [catch {dgx image draw &screen 0 0 &set -bg 0x1000000} e]:$e\n") &&
           said("1:bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff\n"));
     done(&tcl);
     dgx_screen_destroy(&a);
@@ -1158,14 +1252,14 @@ static void test_chart_make(void)
     dgx_tcl_memory_t draws = DGX_TCL_MEMORY_HEAP(0);
     clear();
     CHECK(setup(&tcl, 0));
-    CHECK(run(&tcl, "puts [catch {dgx chart 10 10 40 20 8} e]:$e\n") && said("1:no memory for charts: the program gives it by dgx_tcl_draw_memory()\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart new 10 10 40 20 8} e]:$e\n") && said("1:no memory for charts: the program gives it by dgx_tcl_draw_memory()\n"));
     dgx_tcl_draw_memory(&draws);
-    CHECK(run(&tcl, "set c [dgx chart 10 10 40 20 8 -paper 0x102030 -grid 0x404040]\n"
-                    "puts [dgx series $c curve 0xff8000]\n"
-                    "puts [dgx series $c bars 0x4080ff -right]\n"
-                    "dgx values $c 0 {1 5 3 {} 7 2 6 4}\n"
-                    "dgx values $c 1 {10 20 30 40 50 60 70 80}\n"
-                    "dgx plot &screen $c\n") &&
+    CHECK(run(&tcl, "set c [dgx chart new 10 10 40 20 8 -paper 0x102030 -grid 0x404040]\n"
+                    "puts [dgx chart series $c curve 0xff8000]\n"
+                    "puts [dgx chart series $c bars 0x4080ff -right]\n"
+                    "dgx chart values $c 0 {1 5 3 {} 7 2 6 4}\n"
+                    "dgx chart values $c 1 {10 20 30 40 50 60 70 80}\n"
+                    "dgx chart draw &screen $c\n") &&
           said("0\n1\n"));
     int32_t            a[8] = {1, 5, 3, DGX_CHART_GAP, 7, 2, 6, 4}, b[8] = {10, 20, 30, 40, 50, 60, 70, 80};
     dgx_chart_series_t two[2] = {{.values = a, .kind = DGX_CHART_CURVE, .paint = {.color = rgb(expect, 0xff8000)}},
@@ -1184,13 +1278,13 @@ static void test_chart_make(void)
     CHECK(same(screen, expect));
     /* a series hidden, a line of a width with soft edges and an area under it, a scale the chart is given */
     clear();
-    CHECK(run(&tcl, "set d [dgx chart 4 4 50 30 8 -min 0 -max 100]\n"
-                    "dgx series $d line 0xffffff -width 2.5 -soft -area 0x203040\n"
-                    "dgx series $d bars 0xff0000\n"
-                    "dgx values $d 0 {10 90 40 60 20 80 30 70}\n"
-                    "dgx values $d 1 {5 5 5 5 5 5 5 5}\n"
-                    "dgx hide $d 1 yes\n"
-                    "dgx plot &screen $d\n"));
+    CHECK(run(&tcl, "set d [dgx chart new 4 4 50 30 8 -min 0 -max 100]\n"
+                    "dgx chart series $d line 0xffffff -width 2.5 -soft -area 0x203040\n"
+                    "dgx chart series $d bars 0xff0000\n"
+                    "dgx chart values $d 0 {10 90 40 60 20 80 30 70}\n"
+                    "dgx chart values $d 1 {5 5 5 5 5 5 5 5}\n"
+                    "dgx chart hide $d 1 yes\n"
+                    "dgx chart draw &screen $d\n"));
     int32_t            l[8] = {10, 90, 40, 60, 20, 80, 30, 70}, h[8] = {5, 5, 5, 5, 5, 5, 5, 5};
     dgx_chart_series_t more[2] = {{.values = l,
                                    .kind   = DGX_CHART_LINE,
@@ -1203,14 +1297,14 @@ static void test_chart_make(void)
     CHECK(dgx_chart_draw(expect, &d) == ESP_OK);
     CHECK(same(screen, expect));
     /* the errors */
-    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 4 4 0} e]:$e\n") && said("1:bad count 0: a chart has at least one place\n"));
-    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 2 4 40} e]:$e\n") && said("1:40 values do not fit 2 pixels: at most 16 a pixel\n"));
-    CHECK(run(&tcl, "puts [catch {dgx chart 0 0 0 4 4} e]:$e\n") && said("1:bad field 0x4: each side must be from 1 to 32767\n"));
-    CHECK(run(&tcl, "puts [catch {dgx values $c 0 {1 2 3}} e]:$e\n") && said("1:3 values to a chart of 8 places\n"));
-    CHECK(run(&tcl, "puts [catch {dgx values $c 2 {1 2 3 4 5 6 7 8}} e]:$e\n") && said("1:no series 2: the chart has 2, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx values $c 0 {1 2 3 4 5 6 7 x}} e]:$e\n") && said("1:expected integer but got \"x\"\n"));
-    CHECK(run(&tcl, "set e [dgx chart 0 0 40 20 4]\nfor {set i 0} {$i < 8} {incr i} {dgx series $e line 0}\n"
-                    "puts [catch {dgx series $e line 0} m]:$m\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart new 0 0 4 4 0} e]:$e\n") && said("1:bad count 0: a chart has at least one place\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart new 0 0 2 4 40} e]:$e\n") && said("1:40 values do not fit 2 pixels: at most 16 a pixel\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart new 0 0 0 4 4} e]:$e\n") && said("1:bad field 0x4: each side must be from 1 to 32767\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart values $c 0 {1 2 3}} e]:$e\n") && said("1:3 values to a chart of 8 places\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart values $c 2 {1 2 3 4 5 6 7 8}} e]:$e\n") && said("1:no series 2: the chart has 2, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart values $c 0 {1 2 3 4 5 6 7 x}} e]:$e\n") && said("1:expected integer but got \"x\"\n"));
+    CHECK(run(&tcl, "set e [dgx chart new 0 0 40 20 4]\nfor {set i 0} {$i < 8} {incr i} {dgx chart series $e line 0}\n"
+                    "puts [catch {dgx chart series $e line 0} m]:$m\n") &&
           said("1:a chart has at most 8 series\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
@@ -1243,14 +1337,14 @@ static void test_chart_push(void)
                                      .flags        = DGX_CHART_GRID,
                                      .mode         = mode ? DGX_CHART_SWEEP : DGX_CHART_SHIFT};
         for (int i = 0; i < 8; ++i) a[i] = b[i] = DGX_CHART_GAP;
-        snprintf(text, sizeof text, "set c [dgx chart 2 %d 40 20 8 -paper 0x102030 -grid 0x404040 -gridx 2%s]\n"
-                 "dgx series $c line 0xffffff\ndgx series $c bars 0xff0000 -right\n", 2 + 24 * mode, mode ? " -sweep" : "");
+        snprintf(text, sizeof text, "set c [dgx chart new 2 %d 40 20 8 -paper 0x102030 -grid 0x404040 -gridx 2%s]\n"
+                 "dgx chart series $c line 0xffffff\ndgx chart series $c bars 0xff0000 -right\n", 2 + 24 * mode, mode ? " -sweep" : "");
         CHECK(run(&tcl, text));
         for (int i = 0; i < 20; ++i) {
             const int32_t v[2] = {(i * 7) % 11 + (i > 12 ? 40 : 0), i % 3 ? i * 5 : DGX_CHART_GAP};
             bool          whole;
-            snprintf(text, sizeof text, "puts [dgx push &screen $c %d %s]\n", (int)v[0], i % 3 ? "" : "{}");
-            if (i % 3) snprintf(text, sizeof text, "puts [dgx push &screen $c %d %d]\n", (int)v[0], (int)v[1]);
+            snprintf(text, sizeof text, "puts [dgx chart push &screen $c %d %s]\n", (int)v[0], i % 3 ? "" : "{}");
+            if (i % 3) snprintf(text, sizeof text, "puts [dgx chart push &screen $c %d %d]\n", (int)v[0], (int)v[1]);
             CHECK(run(&tcl, text));
             CHECK(dgx_chart_push(expect, &c, v, &whole) == ESP_OK);
             snprintf(want, sizeof want, "%d\n", whole ? 1 : 0);
@@ -1259,15 +1353,15 @@ static void test_chart_push(void)
             CHECK(ok);
         }
         /* places drawn again after their values have changed */
-        CHECK(run(&tcl, "dgx values $c 0 {1 2 3 4 5 6 7 8}\nputs [dgx redraw &screen $c 2 3]\n"));
+        CHECK(run(&tcl, "dgx chart values $c 0 {1 2 3 4 5 6 7 8}\nputs [dgx chart redraw &screen $c 2 3]\n"));
         for (int i = 0; i < 8; ++i) a[(c.first + i) % 8] = i + 1;
         bool whole;
         CHECK(dgx_chart_redraw(expect, &c, 2, 3, &whole) == ESP_OK);
         snprintf(want, sizeof want, "%d\n", whole ? 1 : 0);
         CHECK(said(want) && same(screen, expect));
     }
-    CHECK(run(&tcl, "puts [catch {dgx push &screen $c 1} e]:$e\n") && said("1:1 values to a chart of 2 series\n"));
-    CHECK(run(&tcl, "puts [catch {dgx redraw &screen $c 6 5} e]:$e\n") && said("1:bad places from 6, 5 of them: the chart has 8, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart push &screen $c 1} e]:$e\n") && said("1:1 values to a chart of 2 series\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart redraw &screen $c 6 5} e]:$e\n") && said("1:bad places from 6, 5 of them: the chart has 8, from 0\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
     CHECK(draws.used == 0);
@@ -1307,16 +1401,16 @@ static void test_chart_axes(void)
                                           .unit     = "c"};
     const dgx_chart_axis_t   low = {.side = DGX_CHART_AXIS_BOTTOM, .color = rgb(expect, 0xffff00), .tick = 2, .gap = 1, .text = &low_text,
                                     .every = 2, .label = abc_label};
-    CHECK(run(&tcl, "set c [dgx chart 20 4 36 26 6 -paper 0x102030]\ndgx series $c line 0xffffff\n"
-                    "dgx axis &screen $c left -color 0xc0c0c0 -line -paper 0 -tick 3 -gap 1 -decimals 1 -unit c\n"
-                    "dgx axis &screen $c bottom -color 0xffff00 -tick 2 -gap 1 -every 2 -labels {a bb c}\n"));
+    CHECK(run(&tcl, "set c [dgx chart new 20 4 36 26 6 -paper 0x102030]\ndgx chart series $c line 0xffffff\n"
+                    "dgx chart axis &screen $c left -color 0xc0c0c0 -line -paper 0 -tick 3 -gap 1 -decimals 1 -unit c\n"
+                    "dgx chart axis &screen $c bottom -color 0xffff00 -tick 2 -gap 1 -every 2 -labels {a bb c}\n"));
     CHECK(dgx_chart_axis_draw(expect, &c, &left) == ESP_OK && dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
     CHECK(same(screen, expect));
     /* pushes: the chart drawn whole draws both axes again, a push that moves the values the bottom one */
     for (int i = 0; i < 14; ++i) {
         const int32_t v = i < 8 ? i * 3 : 100 + i * 40;
         bool          whole;
-        snprintf(text, sizeof text, "dgx push &screen $c %d\n", (int)v);
+        snprintf(text, sizeof text, "dgx chart push &screen $c %d\n", (int)v);
         CHECK(run(&tcl, text));
         CHECK(dgx_chart_push(expect, &c, &v, &whole) == ESP_OK);
         if (whole) CHECK(dgx_chart_axis_draw(expect, &c, &left) == ESP_OK);
@@ -1325,18 +1419,18 @@ static void test_chart_axes(void)
         if (!ok) fprintf(stderr, "    push %d\n", i);
         CHECK(ok);
     }
-    /* dgx plot draws the chart whole, and its axes with it */
+    /* dgx chart draw draws the chart whole, and its axes with it */
     clear();
-    CHECK(run(&tcl, "dgx plot &screen $c\n"));
+    CHECK(run(&tcl, "dgx chart draw &screen $c\n"));
     CHECK(dgx_chart_draw(expect, &c) == ESP_OK && dgx_chart_axis_draw(expect, &c, &left) == ESP_OK &&
           dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
     CHECK(same(screen, expect));
     /* how far an axis reaches out of the field */
     snprintf(text, sizeof text, "%d %d\n", dgx_chart_axis_size(&c, &left), dgx_chart_axis_size(&c, &low));
-    CHECK(run(&tcl, "puts \"[dgx axissize $c left -line -tick 3 -gap 1 -decimals 1 -unit c] [dgx axissize $c bottom -tick 2 -gap 1]\"\n") &&
+    CHECK(run(&tcl, "puts \"[dgx chart axissize $c left -line -tick 3 -gap 1 -decimals 1 -unit c] [dgx chart axissize $c bottom -tick 2 -gap 1]\"\n") &&
           said(text));
-    CHECK(run(&tcl, "puts [catch {dgx axis &screen $c left -decimals 10} e]:$e\n") && said("1:bad decimals 10: must be from 0 to 9\n"));
-    CHECK(run(&tcl, "puts [catch {dgx axis &screen $c left -font &screen} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart axis &screen $c left -decimals 10} e]:$e\n") && said("1:bad decimals 10: must be from 0 to 9\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart axis &screen $c left -font &screen} e]:$e\n") &&
           said("1:expected reference to font but \"&screen\" refers to screen\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
@@ -1359,15 +1453,15 @@ static void test_chart_more(void)
     dgx_chart_scale(&c, DGX_CHART_LEFT_SCALE, &sc);
     snprintf(want, sizeof want, "%d %d %d\n%d\n%.4f\n%.4f %.4f\n", (int)sc.min, (int)sc.max, (int)sc.step, dgx_chart_place_at(&c, 30),
              (dgx_chart_x_of(&c, 3) - 8) / 16.0, (dgx_chart_x_of(&c, 3) - 8) / 16.0, (dgx_chart_y_of(&sc, &c, 12) - 8) / 16.0);
-    CHECK(run(&tcl, "set c [dgx chart 10 10 40 20 8]\ndgx series $c line 0xffffff\ndgx values $c 0 {3 9 4 12 7 1 8 5}\n"
-                    "puts [dgx scale $c left]\nputs [dgx place $c 30]\nputs [format %.4f [dgx at $c 3]]\n"
-                    "puts [format {%.4f %.4f} {*}[dgx at $c 3 left 12]]\n") &&
+    CHECK(run(&tcl, "set c [dgx chart new 10 10 40 20 8]\ndgx chart series $c line 0xffffff\ndgx chart values $c 0 {3 9 4 12 7 1 8 5}\n"
+                    "puts [dgx chart scale $c left]\nputs [dgx chart place $c 30]\nputs [format %.4f [dgx chart at $c 3]]\n"
+                    "puts [format {%.4f %.4f} {*}[dgx chart at $c 3 left 12]]\n") &&
           said(want));
-    CHECK(run(&tcl, "puts [catch {dgx at $c 8} e]:$e\n") && said("1:no place 8: the chart has 8, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx at $c 1 left} e]:$e\n") &&
-          said("1:wrong # args: should be \"dgx at chart place ?left|right value?\"\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart at $c 8} e]:$e\n") && said("1:no place 8: the chart has 8, from 0\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart at $c 1 left} e]:$e\n") &&
+          said("1:wrong # args: should be \"dgx chart at chart place ?left|right value?\"\n"));
     /* a pie: a slice for every value, by its share of their sum */
-    CHECK(run(&tcl, "dgx pie &screen 30 24 5 15 {3 1 2} {0xff0000 0x00ff00 0x0000ff} -turn 30 -gap 1 -soft\n"));
+    CHECK(run(&tcl, "dgx chart pie &screen 30 24 5 15 {3 1 2} {0xff0000 0x00ff00 0x0000ff} -turn 30 -gap 1 -soft\n"));
     const dgx_paint_t     paints[3] = {{.color = rgb(expect, 0xff0000), .flags = DGX_PAINT_SOFT},
                                        {.color = rgb(expect, 0x00ff00), .flags = DGX_PAINT_SOFT},
                                        {.color = rgb(expect, 0x0000ff), .flags = DGX_PAINT_SOFT}};
@@ -1376,7 +1470,7 @@ static void test_chart_more(void)
               .x = 30 * 16 + 8, .y = 24 * 16 + 8, .r_inner = 5 * 16 - 8, .r_outer = 15 * 16 + 8, .values = slices, .count = 3, .paints = paints, .turn = 30, .gap = 16};
     CHECK(dgx_chart_pie_draw(expect, &pie) == ESP_OK);
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "puts [catch {dgx pie &screen 30 24 0 15 {1 2} {0xff0000}} e]:$e\n") && said("1:2 values and 1 colors: a color for every value\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart pie &screen 30 24 0 15 {1 2} {0xff0000}} e]:$e\n") && said("1:2 values and 1 colors: a color for every value\n"));
     /* a chart the program lends: its own series and values, pushed and drawn as the same calls of C */
     clear();
     int32_t            lv[6], tv[6];
@@ -1390,17 +1484,17 @@ static void test_chart_more(void)
     for (int i = 0; i < 9; ++i) {
         const int32_t x = i * 4 + 1;
         char          text[64];
-        snprintf(text, sizeof text, "dgx push &screen &lent %d\n", (int)x);
+        snprintf(text, sizeof text, "dgx chart push &screen &lent %d\n", (int)x);
         CHECK(run(&tcl, text));
         CHECK(dgx_chart_push(expect, &tc, &x, NULL) == ESP_OK);
         CHECK(same(screen, expect));
     }
-    CHECK(run(&tcl, "puts [catch {dgx series &lent line 0} e]:$e\n") && said("1:the program set up this chart: its series are its own\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart series &lent line 0} e]:$e\n") && said("1:the program set up this chart: its series are its own\n"));
     /* values and hiding go to the program's own series */
-    CHECK(run(&tcl, "dgx values &lent 0 {1 2 3 4 5 6}\ndgx hide &lent 0 yes\n"));
+    CHECK(run(&tcl, "dgx chart values &lent 0 {1 2 3 4 5 6}\ndgx chart hide &lent 0 yes\n"));
     for (int i = 0; i < 6; ++i) CHECK(lv[(lc.first + i) % 6] == i + 1);
     CHECK(ls.flags & DGX_CHART_HIDDEN);
-    CHECK(run(&tcl, "puts [catch {dgx plot &screen &font} e]:$e\n") && said("1:expected reference to chart but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart draw &screen &font} e]:$e\n") && said("1:expected reference to chart but \"&font\" refers to font\n"));
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
     CHECK(draws.used == 0);
@@ -1468,38 +1562,38 @@ static void test_chart_edges(void)
     }
     dgx_chart_t lc = {.x = 2, .y = 2, .w = 20, .h = 10, .series = many, .series_count = 10, .count = 4};
     CHECK(dgx_tcl_ref_add(&tcl, "&many", &dgx_tcl_chart_type, &lc) == DGX_TCL_OK);
-    CHECK(run(&tcl, "puts [catch {dgx push &screen &many 1 2 3 4 5 6 7 8 9 10} e]:$e\n") &&
-          said("1:dgx push takes at most 8 values: the chart has 10 series\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart push &screen &many 1 2 3 4 5 6 7 8 9 10} e]:$e\n") &&
+          said("1:dgx chart push takes at most 8 values: the chart has 10 series\n"));
     /* an axis of a lent chart needs no drawing memory, and remembers nothing */
-    CHECK(run(&tcl, "dgx axis &screen &many bottom -labels {a b c} -unit s\n") && !error[0]);
+    CHECK(run(&tcl, "dgx chart axis &screen &many bottom -labels {a b c} -unit s\n") && !error[0]);
     /* memory changed under a chart: its series and labels go back to the memory they came from */
     dgx_tcl_draw_memory(&m1);
-    CHECK(run(&tcl, "set c [dgx chart 2 2 40 20 8]\n"));
+    CHECK(run(&tcl, "set c [dgx chart new 2 2 40 20 8]\n"));
     dgx_tcl_draw_memory(&m2);
-    CHECK(run(&tcl, "dgx series $c line 0xffffff\ndgx axis &screen $c bottom -labels {a b c}\nunset c\n"));
+    CHECK(run(&tcl, "dgx chart series $c line 0xffffff\ndgx chart axis &screen $c bottom -labels {a b c}\nunset c\n"));
     CHECK(m1.used == 0 && m2.used == 0);
     dgx_tcl_draw_memory(NULL);
-    CHECK(run(&tcl, "puts [catch {dgx series [dgx chart 2 2 40 20 8] line 0} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart series [dgx chart new 2 2 40 20 8] line 0} e]:$e\n") &&
           said("1:no memory for charts: the program gives it by dgx_tcl_draw_memory()\n"));
     dgx_tcl_draw_memory(&m1);
     /* the field and the words */
-    CHECK(run(&tcl, "puts [catch {dgx chart 200000000 0 10 10 4} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart new 200000000 0 10 10 4} e]:$e\n") &&
           said("1:bad field at 200000000 0 of 10x10: a chart must lie within 2047 pixels\n"));
-    CHECK(run(&tcl, "puts [catch {dgx chart 2040 0 10 10 4} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart new 2040 0 10 10 4} e]:$e\n") &&
           said("1:bad field at 2040 0 of 10x10: a chart must lie within 2047 pixels\n"));
-    CHECK(run(&tcl, "set d [dgx chart 2 2 40 20 8]\nputs [catch {dgx values $d 0 {}} e]:$e\n") && said("1:the chart has no series\n"));
-    CHECK(run(&tcl, "dgx series $d line 0\nputs [catch {dgx redraw &screen $d 5 2147483647} e]:$e\n") &&
+    CHECK(run(&tcl, "set d [dgx chart new 2 2 40 20 8]\nputs [catch {dgx chart values $d 0 {}} e]:$e\n") && said("1:the chart has no series\n"));
+    CHECK(run(&tcl, "dgx chart series $d line 0\nputs [catch {dgx chart redraw &screen $d 5 2147483647} e]:$e\n") &&
           said("1:bad places from 5, 2147483647 of them: the chart has 8, from 0\n"));
-    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d left -every 2} e]:$e\n") && said("1:-every is of a bottom axis\n"));
-    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d left -unit 0123456789abcdef} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart axis &screen $d left -every 2} e]:$e\n") && said("1:-every is of a bottom axis\n"));
+    CHECK(run(&tcl, "puts [catch {dgx chart axis &screen $d left -unit 0123456789abcdef} e]:$e\n") &&
           said("1:a unit of 16 bytes: at most 15\n"));
-    CHECK(run(&tcl, "puts [catch {dgx axis &screen $d bottom -labels {abcdefghijabcdefghijabcdefghijabcdefghijabcdefghij}} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx chart axis &screen $d bottom -labels {abcdefghijabcdefghijabcdefghijabcdefghijabcdefghij}} e]:$e\n") &&
           said("1:a label of 50 bytes: at most 47\n"));
     /* an axis replaced near the limit: the old labels go back before the new ones are taken */
     dgx_tcl_draw_memory(&tight);
-    CHECK(run(&tcl, "set e [dgx chart 2 2 40 20 8]\ndgx series $e line 0\n"));
+    CHECK(run(&tcl, "set e [dgx chart new 2 2 40 20 8]\ndgx chart series $e line 0\n"));
     tight.limit = tight.used + 40;
-    CHECK(run(&tcl, "dgx axis &screen $e bottom -labels {aaaaaaaaaa bbbbbbbbbb}\ndgx axis &screen $e bottom -labels {cccccccccc dddddddddd}\n"));
+    CHECK(run(&tcl, "dgx chart axis &screen $e bottom -labels {aaaaaaaaaa bbbbbbbbbb}\ndgx chart axis &screen $e bottom -labels {cccccccccc dddddddddd}\n"));
     CHECK(!error[0]);
     tight.limit = 0;
     CHECK(run(&tcl, "unset e\n") && tight.used == 0);
@@ -1513,13 +1607,13 @@ static void test_chart_edges(void)
     const dgx_font_context_t text = {.scr = expect, .font = &GLCD5x7, .color = rgb(expect, 0xffffff)};
     const dgx_chart_axis_t   low  = {.side = DGX_CHART_AXIS_BOTTOM, .color = rgb(expect, 0xffffff), .tick = 4, .gap = 2, .text = &text,
                                      .every = 3, .label = xyz_label};
-    CHECK(run(&tcl, "set w [dgx chart 10 4 40 26 8 -sweep]\ndgx series $w line 0xffffff\ndgx axis &screen $w bottom -every 3 -labels {x yy z}\n"));
+    CHECK(run(&tcl, "set w [dgx chart new 10 4 40 26 8 -sweep]\ndgx chart series $w line 0xffffff\ndgx chart axis &screen $w bottom -every 3 -labels {x yy z}\n"));
     CHECK(dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
     for (int i = 0; i < 11; ++i) {
         const int32_t v = i * 5 % 13;
         bool          whole;
         char          text2[64];
-        snprintf(text2, sizeof text2, "dgx push &screen $w %d\n", (int)v);
+        snprintf(text2, sizeof text2, "dgx chart push &screen $w %d\n", (int)v);
         CHECK(run(&tcl, text2));
         CHECK(dgx_chart_push(expect, &c, &v, &whole) == ESP_OK);
         if (whole) CHECK(dgx_chart_axis_draw(expect, &c, &low) == ESP_OK);
@@ -1529,6 +1623,212 @@ static void test_chart_edges(void)
     done(&tcl);
     dgx_tcl_draw_memory(NULL);
     CHECK(m1.used == 0 && m2.used == 0);
+}
+
+/* ---- Morphs ------------------------------------------------------------- */
+
+/* the dot of a morph in a color of a screen, as dgx morph draw makes it */
+static dgx_morph_sprite_t *dot_on(dgx_screen_t *s, int diameter, uint32_t color)
+{
+    uint32_t            lut[256];
+    dgx_morph_sprite_t *dot = dgx_morph_sprite_create(diameter);
+    const uint32_t      r = color >> 16, g = color >> 8 & 0xff, b = color & 0xff;
+    CHECK(dot != NULL);
+    for (uint32_t i = 0; i < 256; i++)
+        lut[i] = rgb(s, r * i / 255 << 16 | g * i / 255 << 8 | b * i / 255);
+    dgx_morph_sprite_set_lut(dot, lut);
+    dgx_morph_sprite_set_target(dot, s);
+    return dot;
+}
+
+/* a morph in the order of the dots, drawn by the functions of DGX */
+static void order_on(dgx_screen_t *s, const dgx_font_t *font, uint32_t from, uint32_t to, float t, int x, int y, int cell, int diameter, uint32_t color)
+{
+    dgx_morph_glyph_t  *m   = dgx_morph_glyph_create(font, from, to);
+    dgx_morph_sprite_t *dot = dot_on(s, diameter, color);
+    dgx_morph_glyph_draw(m, t, x, y, cell, dgx_morph_sprite_dot, dot);
+    dgx_morph_sprite_destroy(&dot);
+    dgx_morph_glyph_destroy(&m);
+}
+
+/* the leftmost and topmost pixel that is not black */
+static void corner(dgx_screen_t *s, int *left, int *top)
+{
+    *left = s->width, *top = s->height;
+    for (int y = 0; y < s->height; y++)
+        for (int x = 0; x < s->width; x++) {
+            if (!pixel(s, x, y)) continue;
+            if (x < *left) *left = x;
+            if (y < *top) *top = y;
+        }
+}
+
+/* a frame of a morph of dots is that of the functions of DGX, and at its ends both kinds draw the character itself */
+static void test_morph_dots(void)
+{
+    dgx_tcl_t tcl;
+    int       l1, t1, l2, t2;
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(dgx_tcl_ref_add(&tcl, "&dots", &dgx_tcl_draw_font_type, (void *)&CasusDotView) == DGX_TCL_OK);
+    CHECK(run(&tcl, "set m [dgx morph new 4 5]\ndgx morph draw &screen 5 40 $m 0.4 -scale 4 -color 0xff8040\n"));
+    order_on(expect, &GLCD5x7, '4', '5', 0.4f, 5, 40, 4, 4, 0xff8040);
+    CHECK(same(screen, expect));
+    /* a frame goes over what is there: nothing is erased; a dot of its own size; a font of dots */
+    CHECK(run(&tcl, "dgx morph draw &screen 30 40 [dgx morph new 2 7 -font &dots -by order] 0.75 -dot 5\n"));
+    order_on(expect, &CasusDotView, '2', '7', 0.75f, 30, 40, 1, 5, 0xffffff);
+    CHECK(same(screen, expect));
+    /* out of nothing and into nothing, {} and a space alike; a minus is a character, not an option */
+    clear();
+    CHECK(run(&tcl, "dgx morph draw &screen 2 30 [dgx morph new {} 5] 0.5 -scale 3\n"
+                    "dgx morph draw &screen 22 30 [dgx morph new 5 { }] 0.25 -scale 3\n"
+                    "dgx morph draw &screen 42 30 [dgx morph new - 5] 0.5 -scale 3\n"));
+    order_on(expect, &GLCD5x7, ' ', '5', 0.5f, 2, 30, 3, 3, 0xffffff);
+    order_on(expect, &GLCD5x7, '5', ' ', 0.25f, 22, 30, 3, 3, 0xffffff);
+    order_on(expect, &GLCD5x7, '-', '5', 0.5f, 42, 30, 3, 3, 0xffffff);
+    CHECK(same(screen, expect));
+    /* the time is held within 0 and 1 */
+    clear();
+    CHECK(run(&tcl, "set m [dgx morph new 1 8]\ndgx morph draw &screen 5 30 $m -3 -scale 2\ndgx morph draw &screen 30 30 $m 9 -scale 2\n"));
+    order_on(expect, &GLCD5x7, '1', '8', 0.0f, 5, 30, 2, 2, 0xffffff);
+    order_on(expect, &GLCD5x7, '1', '8', 1.0f, 30, 30, 2, 2, 0xffffff);
+    CHECK(same(screen, expect));
+
+    /* to the nearest cells: at either end the same dots as in the order of the font, in the same place */
+    static const char *const fonts[] = {"&font", "&dots"};
+    for (int f = 0; f < 2; f++)
+        for (int t = 0; t < 2; t++) {
+            char text[256];
+            clear();
+            snprintf(text, sizeof text,
+                     "dgx morph draw &screen 20 40 [dgx morph new 3 9 -font %s -by cells] %d -scale %d\n", fonts[f], t, f ? 1 : 4);
+            CHECK(run(&tcl, text));
+            order_on(expect, f ? &CasusDotView : &GLCD5x7, '3', '9', (float)t, 20, 40, f ? 1 : 4, f ? 1 : 4, 0xffffff);
+            CHECK(same(screen, expect));
+        }
+    /* and where dgx text draw puts the character */
+    clear();
+    CHECK(run(&tcl, "dgx text draw &screen 20 40 3 -scale 4\n"));
+    corner(screen, &l1, &t1);
+    clear();
+    CHECK(run(&tcl, "dgx morph draw &screen 20 40 [dgx morph new 3 9 -by cells] 0 -scale 4\n"));
+    corner(screen, &l2, &t2);
+    CHECK(l1 < 64 && l1 == l2 && t1 == t2);
+    /* between the ends it is a plan of its own */
+    clear();
+    CHECK(run(&tcl, "dgx morph draw &screen 20 40 [dgx morph new 3 9 -by cells] 0.5 -scale 4\n"));
+    {
+        dgx_bit_matrix_t   *a = dgx_morph_glyph_matrix(&GLCD5x7, '3'), *b = dgx_morph_glyph_matrix(&GLCD5x7, '9');
+        dgx_morph_t        *m   = dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL);
+        dgx_morph_sprite_t *dot = dot_on(expect, 4, 0xffffff);
+        dgx_morph_draw(m, 0.5f, 20 + GLCD5x7.x_offset_lowest * 4, 40 + GLCD5x7.y_offset_lowest * 4, 4, false, dgx_morph_sprite_dot, dot);
+        dgx_morph_sprite_destroy(&dot);
+        dgx_morph_destroy(&m);
+        dgx_matrix_destroy(&a);
+        dgx_matrix_destroy(&b);
+    }
+    CHECK(same(screen, expect));
+    /* off the screen, however far, nothing is drawn */
+    clear();
+    CHECK(run(&tcl, "set m [dgx morph new 3 9]\nset c [dgx morph new 3 9 -by cells]\n"
+                    "foreach x {-2147483648 -40000 40000 2147483647} {\n  foreach k [list $m $c] {\n"
+                    "    dgx morph draw &screen $x 10 $k 0.5 -scale 255\n    dgx morph draw &screen 10 $x $k 0.5 -scale 255\n  }\n}\n"));
+    CHECK(same(screen, expect) && !error[0]);
+    done(&tcl);
+}
+
+/* a screen of 8 bits takes the brightness, which a table of colors makes colors; 18 and 24 bits take the color */
+static void test_morph_depths(void)
+{
+    dgx_tcl_t tcl;
+    CHECK(setup(&tcl, 0));
+    static const int depths[] = {8, 18, 24};
+    for (int i = 0; i < 3; i++) {
+        dgx_screen_t *got = dgx_vscreen_init(40, 40, depths[i], DgxScreenRGB), *want = dgx_vscreen_init(40, 40, depths[i], DgxScreenRGB);
+        char          name[8], text[160];
+        snprintf(name, sizeof name, "&s%d", depths[i]);
+        CHECK(got && want && dgx_tcl_ref_add(&tcl, name, &dgx_tcl_draw_screen_type, got) == DGX_TCL_OK);
+        snprintf(text, sizeof text, "dgx morph draw %s 5 35 [dgx morph new 2 3] 0.5 -scale 4 -color 0x80ff20\n", name);
+        CHECK(run(&tcl, text));
+        order_on(want, &GLCD5x7, '2', '3', 0.5f, 5, 35, 4, 4, 0x80ff20);
+        CHECK(same(got, want));
+        dgx_screen_destroy(&got);
+        dgx_screen_destroy(&want);
+    }
+    done(&tcl);
+}
+
+/* the strokes of a handwritten font, drawn by its pen */
+static void test_morph_strokes(void)
+{
+    dgx_tcl_t tcl;
+    clear();
+    CHECK(setup(&tcl, 0));
+    CHECK(dgx_tcl_ref_add(&tcl, "&pen", &dgx_tcl_draw_font_type, (void *)&font0ss) == DGX_TCL_OK);
+    CHECK(run(&tcl, "set m [dgx morph new 4 5 -font &pen]\ndgx morph draw &screen 5 40 $m 0.3 -scale 0.4 -width 3 -color 0x40ff80\n"
+                    "dgx morph draw &screen 35 40 [dgx morph new {} 7 -font &pen -by strokes] 0.6 -scale 0.4\n"));
+    dgx_hw_morph_t  *a = dgx_hw_morph_create(&font0ss, "4", "5", false), *b = dgx_hw_morph_create(&font0ss, "", "7", false);
+    dgx_hw_context_t ctx = {.scr = expect, .scale_x = 0.4f, .width = 3, .color = rgb(expect, 0x40ff80)};
+    CHECK(a && b);
+    dgx_hw_morph_draw_with(&ctx, 5, 40, a, 0.3f);
+    ctx.width = 1, ctx.color = rgb(expect, 0xffffff);
+    dgx_hw_morph_draw_with(&ctx, 35, 40, b, 0.6f);
+    dgx_hw_morph_destroy(&a);
+    dgx_hw_morph_destroy(&b);
+    int l, t;
+    corner(screen, &l, &t);
+    CHECK(l < 64 && same(screen, expect));
+    /* nothing into nothing draws nothing, and a screen of any depth takes strokes */
+    CHECK(run(&tcl, "dgx morph draw &screen 5 40 [dgx morph new {} { } -font &pen] 0.5\n"
+                    "dgx morph draw &screen 5 40 [dgx morph new {} {}] 0.5\ndgx morph draw &screen 5 40 [dgx morph new {} {} -by cells] 0.5\n"));
+    CHECK(same(screen, expect));
+    dgx_screen_t *bw = dgx_vscreen_init(40, 40, 1, DgxScreenRGB);
+    CHECK(bw && dgx_tcl_ref_add(&tcl, "&bw", &dgx_tcl_draw_screen_type, bw) == DGX_TCL_OK);
+    CHECK(run(&tcl, "dgx morph draw &bw 5 35 $m 0.5 -scale 0.3\n") && !error[0]);
+    corner(bw, &l, &t);
+    CHECK(l < 40);
+#define SAYS(command, message) CHECK(run(&tcl, "puts [catch {" command "} e]:$e\n") && said("1:" message "\n"))
+    SAYS("dgx morph new 4 5 -font &pen -by order", "a handwritten font has no dots: its characters morph -by strokes");
+    SAYS("dgx morph new 4 5 -font &pen -by cells", "a handwritten font has no dots: its characters morph -by strokes");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -scale 0", "bad scale 0.0: must be above 0 and up to 255");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -scale -1", "bad scale -1.0: must be above 0 and up to 255");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -dot 3", "-dot is for a morph of dots: the pen of strokes is -width");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -width 2000", "bad width 2000: must be from 1 to 1436");
+    dgx_screen_destroy(&bw);
+    done(&tcl);
+}
+
+/* the errors, those of the build and those of a run */
+static void test_morph_errors(void)
+{
+    dgx_tcl_t tcl;
+    CHECK(setup(&tcl, 0));
+    dgx_screen_t *bw = dgx_vscreen_init(8, 8, 1, DgxScreenRGB);
+    CHECK(bw && dgx_tcl_ref_add(&tcl, "&bw", &dgx_tcl_draw_screen_type, bw) == DGX_TCL_OK);
+    CHECK(run(&tcl, "set m [dgx morph new 1 2]\n"));
+    SAYS("dgx morph new 12 3", "bad character \"12\": must be one character, or {} for none");
+    SAYS("dgx morph new 1 abc", "bad character \"abc\": must be one character, or {} for none");
+    SAYS("dgx morph new 1 2 -by strokes", "the font has no strokes: its characters morph -by order or -by cells");
+    SAYS("dgx morph new 1 2 -font &screen", "expected reference to font but \"&screen\" refers to screen");
+    SAYS("dgx morph draw &font 0 0 $m 0", "expected reference to screen but \"&font\" refers to font");
+    SAYS("dgx morph draw &screen 0 0 &screen 0", "expected reference to morph but \"&screen\" refers to screen");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -scale 2.5", "bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -scale 0", "bad scale 0.0: must be a whole number from 1 to 255 for a morph of dots");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -scale 256", "bad scale 256.0: must be a whole number from 1 to 255 for a morph of dots");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -dot 256", "bad dot 256: must be from 1 to 255");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -width 2", "-width is for a morph of strokes: the size of the dots is -dot");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -color 0x1000000", "bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff");
+    SAYS("dgx morph draw &bw 0 0 $m 0", "a morph of dots is drawn on a screen in memory of 8, 16, 18, or 24 bits");
+#undef SAYS
+    CHECK(refused(&cmds, "dgx morph\n", "wrong # args: should be \"dgx morph subcommand ?arg ...?\""));
+    CHECK(refused(&cmds, "dgx morph nwe 4 5\n", "unknown or ambiguous subcommand \"nwe\": must be draw, or new"));
+    CHECK(refused(&cmds, "dgx morph new 4\n", "wrong # args: should be \"dgx morph new from to ?-font value? ?-by value?\""));
+    CHECK(refused(&cmds, "dgx morph new 4 5 -scale 2\n", "bad option \"-scale\": must be -font or -by"));
+    CHECK(refused(&cmds, "dgx morph new 4 5 -by dots\n", "bad by \"dots\": must be order, cells, or strokes"));
+    dgx_screen_destroy(&bw);
+    /* a morph goes with its last reference, and with the interpreter */
+    CHECK(run(&tcl, "proc f {} { set m [dgx morph new 1 2 -by cells]; return $m }\nfor {set i 0} {$i < 20} {incr i} {set k [f]}\nunset k\n") && !error[0]);
+    done(&tcl);
 }
 
 int main(void)
@@ -1547,6 +1847,7 @@ int main(void)
     test_vscreen();
     test_copy();
     test_lut();
+    test_picture_lut();
     test_quad_with();
     test_unreadable();
     test_screen_ops();
@@ -1560,6 +1861,10 @@ int main(void)
     test_chart_more();
     test_chart_example();
     test_chart_edges();
+    test_morph_dots();
+    test_morph_depths();
+    test_morph_strokes();
+    test_morph_errors();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

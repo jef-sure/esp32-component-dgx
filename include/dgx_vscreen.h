@@ -17,7 +17,7 @@ extern "C" {
 
 #include "dgx_screen.h"
 
-typedef struct _dgx_vscreen_t {
+typedef struct dgx_vscreen_t {
     dgx_screen_t base;
     uint8_t *v_array;
     struct {
@@ -166,10 +166,10 @@ dgx_screen_t *dgx_vscreen_clone(dgx_screen_t *_scr_src);
  * @param lut           256-entry RGB565 table for an 8-bit screen, or NULL.
  * @param dst           Where the colors go.
  * @param dst_stride    Pixels from the start of a row of @p dst to the start of the next, at least @p width.
- * @return false, and nothing written, when the rectangle is not within the screen or the screen does not give its
- *         pixels back.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG when the rectangle is not within the screen, ESP_ERR_NOT_SUPPORTED when the screen
+ *         does not give its pixels back; nothing is written then.
  */
-bool dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int height, const uint16_t *lut, uint32_t *dst,
+esp_err_t dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int height, const uint16_t *lut, uint32_t *dst,
                              int dst_stride);
 
 /*
@@ -259,7 +259,7 @@ bool dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int hei
  * once: pass a value, not an expression with side effects such as `s++`.
  */
 #define DGX_VSCREEN_SCALE(n) \
-    ((uint32_t)(n) > 255u ? 0xff00u : (((uint32_t)(n) & 0xffu) << 8 | DGX_VSCREEN_SCALE_PART_OF_((uint32_t)((n) * 65536) & 0xffffu)))
+    ((uint32_t)(n) >> 8 ? 0xff00u : (((uint32_t)(n) & 0xffu) << 8 | DGX_VSCREEN_SCALE_PART_OF_((uint32_t)((n) * 65536) & 0xffffu)))
 /* of DGX_VSCREEN_SCALE(): the bits of what is over a whole number, given here in parts of 65536: 0 none, 1 a half, 3 anything else */
 #define DGX_VSCREEN_SCALE_PART_       (3u << 19)
 #define DGX_VSCREEN_SCALE_PART_OF_(p) ((p) == 0 ? 0u : ((p) == 0x8000u ? 1u : 3u) << 19)
@@ -311,15 +311,6 @@ bool dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, int hei
  * no_bus of 24 bits, get an error in the log and no picture.
  */
 #define DGX_VSCREEN_MASK 0x10u
-
-/* The names of these flags in release 0.6, when only the transfers through a table had them; deprecated until DGX 1.0. */
-enum {
-    DGX_LUT_TRANSPARENT DGX_DEPRECATED("use DGX_VSCREEN_TRANSPARENT") = DGX_VSCREEN_TRANSPARENT,
-    DGX_LUT_EXACT DGX_DEPRECATED("use DGX_VSCREEN_EXACT")             = DGX_VSCREEN_EXACT,
-    DGX_LUT_SMOOTH DGX_DEPRECATED("use DGX_VSCREEN_SMOOTH")           = DGX_VSCREEN_SMOOTH,
-};
-DGX_DEPRECATED("use DGX_VSCREEN_SCALE(n)")
-static inline uint32_t DGX_LUT_SCALE(int n) { return DGX_VSCREEN_SCALE(n); }
 
 /**
  * @brief Put a virtual screen on a screen of the same depth: a display, or another virtual screen.
@@ -433,49 +424,10 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
 
 /**
  * @brief Copy the whole source virtual screen into a same-sized destination.
- * @return true on success, false if geometry/format are incompatible.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG when the sizes or the depths differ or one of them is not a virtual screen,
+ *         ESP_ERR_NOT_SUPPORTED when the memory of one is not laid out row by row.
  */
-bool dgx_vscreen_copy(dgx_screen_t *_scr_dst, dgx_screen_t *_scr_src);
-
-/*
- * The calls of release 0.6 and before, kept for the programs written for
- * them and deprecated until DGX 1.0: dgx_vscreen_to_screen() and
- * dgx_vscreen_region_to_screen() without flags get 0, and
- * dgx_vscreen_to_vscreen() is dgx_vscreen_to_screen() with
- * DGX_VSCREEN_TRANSPARENT or without it. The call is chosen by the number of
- * its arguments; any other number does not build.
- */
-DGX_DEPRECATED("the call of 0.6: give dgx_vscreen_to_screen() its flags, 0 for none")
-static inline esp_err_t dgx_vscreen_to_screen_without_flags(dgx_screen_t *dst, int x, int y, dgx_screen_t *src)
-{
-    return dgx_vscreen_to_screen(dst, x, y, src, 0u);
-}
-DGX_DEPRECATED("the call of 0.6: give dgx_vscreen_region_to_screen() its flags, 0 for none")
-static inline esp_err_t dgx_vscreen_region_to_screen_without_flags(dgx_screen_t *dst, int x, int y, dgx_screen_t *src, int x_src, int y_src,
-                                                                   int width, int height)
-{
-    return dgx_vscreen_region_to_screen(dst, x, y, src, x_src, y_src, width, height, 0u);
-}
-DGX_DEPRECATED("use dgx_vscreen_to_screen() with DGX_VSCREEN_TRANSPARENT or 0")
-static inline esp_err_t dgx_vscreen_to_vscreen(dgx_screen_t *dst, int x, int y, dgx_screen_t *src, bool has_transparency)
-{
-    return dgx_vscreen_to_screen(dst, x, y, src, has_transparency ? DGX_VSCREEN_TRANSPARENT : 0u);
-}
-#define DGX_VSCREEN_PICK5_(_1, _2, _3, _4, _5, _6, _7, _8, _9, name, ...) name
-#define DGX_VSCREEN_TO_SCREEN_4_(dst, x, y, src)                          dgx_vscreen_to_screen_without_flags(dst, x, y, src)
-#define dgx_vscreen_to_screen(...)                                                                                                           \
-    DGX_VSCREEN_PICK5_(__VA_ARGS__, dgx_vscreen_to_screen_takes_4_or_5_arguments, dgx_vscreen_to_screen_takes_4_or_5_arguments,              \
-                       dgx_vscreen_to_screen_takes_4_or_5_arguments, dgx_vscreen_to_screen_takes_4_or_5_arguments, dgx_vscreen_to_screen,    \
-                       DGX_VSCREEN_TO_SCREEN_4_, dgx_vscreen_to_screen_takes_4_or_5_arguments, dgx_vscreen_to_screen_takes_4_or_5_arguments, \
-                       dgx_vscreen_to_screen_takes_4_or_5_arguments, dgx_vscreen_to_screen_takes_4_or_5_arguments)(__VA_ARGS__)
-#define DGX_VSCREEN_PICK9_(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, name, ...) name
-#define DGX_VSCREEN_REGION_TO_SCREEN_8_(dst, x, y, src, x_src, y_src, width, height) \
-    dgx_vscreen_region_to_screen_without_flags(dst, x, y, src, x_src, y_src, width, height)
-#define DGX_VSCREEN_WRONG9_ dgx_vscreen_region_to_screen_takes_8_or_9_arguments
-#define dgx_vscreen_region_to_screen(...)                                                                                                            \
-    DGX_VSCREEN_PICK9_(__VA_ARGS__, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_,                              \
-                       dgx_vscreen_region_to_screen, DGX_VSCREEN_REGION_TO_SCREEN_8_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, \
-                       DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_, DGX_VSCREEN_WRONG9_)(__VA_ARGS__)
+esp_err_t dgx_vscreen_copy(dgx_screen_t *_scr_dst, dgx_screen_t *_scr_src);
 
 #ifdef __cplusplus
 // @formatter:off

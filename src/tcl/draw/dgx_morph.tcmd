@@ -1,0 +1,16 @@
+# The commands dgx morph of DGX, one character turning into another, built with DGX_ENABLE_MORPH: their functions are in
+# dgx_morph.c. A morph is a reference; the script gives the time from 0 to 1 with every frame, eased as it likes, and
+# clears the place of the frame itself. dgx_tcl_init() adds the set when the scripts of the build call one of its
+# commands.
+prefix dgx_tcl_morphs_
+include dgx_tcl_draw.h
+
+# a morph a script made, let go by dgx_tcl_morphs_release()
+type morph {dgx_tcl_morph_t *} dgx_tcl_morphs_release
+
+# from and to are one character each, or {} for none; without -by the font tells: strokes for a handwritten one, else order
+subcommand dgx morph new  {from any} {to any} {-font value &font} {-by {enum order cells strokes} order} {given given}
+# -scale is the pixels of a dot of the font, or of a cell of a handwritten one; -dot is of dots, 0 for as wide as the
+# scale, and -width of strokes, 0 for 1 pixel
+subcommand dgx morph draw {screen value} {x int} {y int} {morph morph} {t float} {-scale float 1} {-color int 0xffffff} \
+                          {-dot int 0} {-width int 0}

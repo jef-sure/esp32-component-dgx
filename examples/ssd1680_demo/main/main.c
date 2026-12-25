@@ -60,7 +60,7 @@ static void landscape(dgx_screen_t *scr)
 
 void app_main(void)
 {
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI3_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, GPIO_NUM_NC, PIN_SCK, PIN_CS, PIN_DC, SPI_CLOCK_HZ, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI3_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, GPIO_NUM_NC, PIN_SCK, PIN_CS, PIN_DC, SPI_CLOCK_HZ);
     if (!bus) {
         ESP_LOGE(TAG, "SPI bus initialization failed");
         return;

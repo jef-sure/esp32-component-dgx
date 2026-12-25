@@ -54,7 +54,7 @@ static void pixel(const uint8_t *b)
     }
 }
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     command = value, params_n = 0, part_n = 0, ++commands;
@@ -66,7 +66,7 @@ static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
     if (value == 0x28 || value == 0x29) display_on = value == 0x29;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
 {
     (void)bus;
     for (uint32_t i = 0; i < bits / 8; ++i) {
@@ -88,7 +88,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     if (writing && (part_n || column != sc)) ++bad_pieces;
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }
@@ -169,7 +169,7 @@ int main(void)
 
     for (size_t w = 0; w < sizeof(ways) / sizeof(ways[0]); ++w) {
         memset(glass, 0x55, sizeof(glass));
-        dgx_screen_t *ref = dgx_panel_init(&bus, &turned, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+        dgx_screen_t *ref = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &turned);
         CHECK(ref != NULL);
         if (!ref) continue;
         CHECK(dgx_screen_orientation(ref, ways[w].x, ways[w].y, ways[w].swap) == ESP_OK);

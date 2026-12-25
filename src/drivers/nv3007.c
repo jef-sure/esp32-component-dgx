@@ -191,7 +191,7 @@ dgx_screen_t *dgx_nv3007_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
         ESP_LOGE(TAG, "Unsupported NV3007 resolution %d", (int)resolution);
         return NULL;
     }
-    dgx_screen_t *scr = dgx_panel_init(bus, &dgx_panel_nv3007_142x428, rst, backlight, color_bits, cbo);
+    dgx_screen_t *scr = dgx_panel_init(bus, rst, backlight, color_bits, cbo, &dgx_panel_nv3007_142x428);
     /* landscape is the portrait picture turned a quarter, MADCTL MX and MV as rotation 1 of Arduino_GFX */
     if (scr && resolution == DGX_NV3007_428X142) dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
     return scr;

@@ -61,7 +61,7 @@ extern "C" {
 #endif
 
 /** @brief The pins of a parallel RGB display. */
-typedef struct _dgx_rgb_pins_t {
+typedef struct dgx_rgb_pins_t {
     gpio_num_t pclk;     /*!< pixel clock */
     gpio_num_t hsync;    /*!< horizontal sync */
     gpio_num_t vsync;    /*!< vertical sync */
@@ -135,7 +135,7 @@ dgx_bus_protocols_t *dgx_rgb_init_with(const dgx_rgb_pins_t *pins, uint32_t pclk
  * while the program runs mean the pixel clock is too high for what it does
  * in PSRAM. The numbers of the copies are 0.
  */
-typedef struct _dgx_rgb_counters_t {
+typedef struct dgx_rgb_counters_t {
     uint32_t frames;       /*!< frames started */
     uint32_t copies;       /*!< bounce buffers filled */
     uint32_t copy_us;      /*!< the time of all copies, in microseconds */
@@ -149,7 +149,7 @@ typedef struct _dgx_rgb_counters_t {
 void dgx_rgb_counters(dgx_bus_protocols_t *bus, dgx_rgb_counters_t *counters);
 
 /** @brief How the bus did at one pixel clock of dgx_rgb_bench(). */
-typedef struct _dgx_rgb_bench_step_t {
+typedef struct dgx_rgb_bench_step_t {
     uint32_t pclk_hz;     /*!< the clock tried, as asked */
     uint16_t frames_x10;  /*!< frames a second it gave, ten times */
     uint16_t period_us;   /*!< the time a copy has */
@@ -181,7 +181,7 @@ typedef struct _dgx_rgb_bench_step_t {
  * NVS for one, and ask dgx_rgb_advise() at a later start instead of
  * measuring again.
  */
-typedef struct _dgx_rgb_bench_t {
+typedef struct dgx_rgb_bench_t {
     uint16_t             version;      /*!< DGX_RGB_BENCH_VERSION */
     uint16_t             size;         /*!< sizeof(dgx_rgb_bench_t) */
     uint16_t             width;        /*!< the panel: pixels in a row */
@@ -218,9 +218,10 @@ typedef struct _dgx_rgb_bench_t {
  * The bus runs at its own clock again at the end: give the one
  * dgx_rgb_advise() names to dgx_rgb_init() at the next start.
  *
- * @return false when there is no display yet, or no memory for the bench.
+ * @return ESP_OK; ESP_ERR_INVALID_STATE when there is no display yet, ESP_ERR_NO_MEM when there is no memory for the bench,
+ *         ESP_ERR_INVALID_ARG for a NULL argument.
  */
-bool dgx_rgb_bench(dgx_bus_protocols_t *bus, dgx_rgb_bench_t *bench);
+esp_err_t dgx_rgb_bench(dgx_bus_protocols_t *bus, dgx_rgb_bench_t *bench);
 
 /**
  * @brief The pixel clock to give dgx_rgb_init(): the highest that held in dgx_rgb_bench(); 0 when none did.
@@ -248,12 +249,8 @@ uint32_t dgx_rgb_advise(const dgx_rgb_bench_t *bench);
  */
 int dgx_rgb_bench_text(const dgx_rgb_bench_t *bench, char *text, size_t size);
 
-/*
- * The rest is for panel drivers.
- */
-
 /** @brief The picture a panel takes: its size, the timing of a frame and how its lines are driven. */
-typedef struct _dgx_rgb_video_t {
+typedef struct dgx_rgb_video_t {
     uint16_t width;             /*!< pixels in a row of the panel */
     uint16_t height;            /*!< rows of the panel */
     uint16_t hsync_pulse_width; /*!< horizontal sync, in pixel clocks */
@@ -267,39 +264,6 @@ typedef struct _dgx_rgb_video_t {
     bool     de_idle_high;    /*!< DE is high while no pixel is sent */
     bool     pclk_active_neg; /*!< the panel takes the data on the falling edge of the pixel clock */
 } dgx_rgb_video_t;
-
-/**
- * @brief Make the frame buffers of a display and start sending them; they are black.
- *
- * Called by a panel driver once.
- *
- * @param bus     Bus from dgx_rgb_init().
- * @param video   Size and timing of the picture.
- * @param swap_rb The panel takes red and blue the other way round.
- * @param frames  1, or 2: drawing goes into the one the panel is not sent, and a batch is shown whole.
- * @return false on failure; the bus then takes a display again.
- */
-bool dgx_rgb_video_setup(dgx_bus_protocols_t *bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames);
-
-/** @brief The wires of the commands as a bus, for dgx_lcd_init() and commands of a panel; NULL when the program gave none. */
-dgx_bus_protocols_t *dgx_rgb_spi_bus(dgx_bus_protocols_t *bus);
-
-/** @brief The pixel clock the bus was made with. */
-uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus);
-
-/**
- * @brief Set how the screen lies on the panel, as the MX, MY and MV bits of a display controller do.
- *
- * It is done by the bus where pixels are put. What the frame buffer holds
- * stays as it is. The window becomes the whole screen.
- */
-void dgx_rgb_orientation(dgx_bus_protocols_t *bus, bool mirror_x, bool mirror_y, bool swap_xy);
-
-/** @brief The pixel clocks the sheet of the panel allows, for dgx_rgb_bench() to start from. */
-void dgx_rgb_clock_range(dgx_bus_protocols_t *bus, uint32_t min_hz, uint32_t max_hz);
-
-/** @brief Give a screen on this bus the drawing functions of a screen whose pixels are memory. */
-void dgx_rgb_screen_functions(dgx_screen_t *scr);
 
 #ifdef __cplusplus
 // @formatter:off

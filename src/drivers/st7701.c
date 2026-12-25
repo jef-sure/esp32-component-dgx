@@ -1,5 +1,6 @@
 #include <stdlib.h>
 
+#include "bus/dgx_dsi_driver.h"
 #include "bus/dgx_dsi_esp32.h"
 #include "dgx_arch.h"
 #include "drivers/dgx_lcd_init.h"
@@ -23,7 +24,7 @@
 #define ST7701_WIDTH  480
 #define ST7701_HEIGHT 800
 
-typedef struct _dgx_st7701_t {
+typedef struct dgx_st7701_t {
     dgx_screen_with_bus_t base;
     gpio_num_t            rst;
     gpio_num_t            backlight;
@@ -55,14 +56,14 @@ static const dgx_dsi_video_t st7701_video = {
     .vsync_front_porch = 166,
 };
 
-static uint8_t *dgx_st7701_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_st7701_adj_madctl(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.rgb_order == DgxScreenBGR ? ST7701_MADCTL_BGR : 0x00;
     return adj_data;
 }
 
-static uint8_t *dgx_st7701_adj_colmod(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_st7701_adj_colmod(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.color_bits == 24 ? 0x77 : 0x55;
@@ -206,7 +207,7 @@ dgx_screen_t *dgx_st7701_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     scr->base.scr.control         = &dgx_st7701_control;
     dgx_screen_with_bus_init_area(&scr->base, ST7701_CASET, ST7701_RASET, ST7701_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
     // the frame buffer first: it is black until something is drawn. The display itself knows the order of colors.
-    if (!dgx_dsi_video_setup(bus, &st7701_video, color_bits, false, frames)) {
+    if (dgx_dsi_video_setup(bus, &st7701_video, color_bits, false, frames) != ESP_OK) {
         free(scr);
         return NULL;
     }
@@ -222,7 +223,7 @@ dgx_screen_t *dgx_st7701_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     }
     // Send all the commands, then the picture
     dgx_lcd_init(&scr->base, st7701_init_cmds);
-    if (!dgx_dsi_video_start(bus)) {
+    if (dgx_dsi_video_start(bus) != ESP_OK) {
         free(scr);
         return NULL;
     }

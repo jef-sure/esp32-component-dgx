@@ -2,7 +2,7 @@
  * draw_memory.c
  *
  *  The drawing memory of the commands dgx, which the program gives by dgx_tcl_draw_memory(): the screens of
- *  dgx vscreen take their pixels from it, the charts of dgx chart their records and values, and the pictures and
+ *  dgx vscreen new take their pixels from it, the charts of dgx chart new their records and values, and the pictures and
  *  fonts of romfs their records, apart from the memory of the interpreter, with a limit of their own.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -156,4 +156,21 @@ void dgx_tcl_draw_record_release(const void *object)
     if (!r) return;
     dgx_tcl_draw_free(r->memory, r->bytes, r->length);
     dgx_tcl_draw_free(r->memory, r, RECORD_HEAD + r->size);
+}
+
+/*
+ * The reader of the tables of colors, weak: it lies in dgx_vscreen.c, which a firmware without DGX_ENABLE_VSCREEN does
+ * not have. A script that makes a table and a program that lends one bring it with them.
+ */
+#pragma weak dgx_tcl_draw_lut_of
+
+bool dgx_tcl_draw_table_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut)
+{
+    dgx_tcl_str_t t;
+    if (dgx_tcl_draw_lut_of) return dgx_tcl_draw_lut_of(call, word, lut);
+    *lut = NULL;
+    if (dgx_tcl_value_str(call, word, &t) != DGX_TCL_OK) return false;
+    if (!t.len) return true;
+    dgx_tcl_error(call, DGX_TCL_LIT("-lut names a table of dgx lut new, or one the program lends"));
+    return false;
 }

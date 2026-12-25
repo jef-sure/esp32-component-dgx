@@ -17,13 +17,7 @@ extern "C" {
 typedef enum dgx_sh1106_resolution_t {
     DGX_SH1106_128X64 = 256,
     DGX_SH1106_64X32,
-    /* deprecated: the names of before, the same values */
-    SH1106_128X64 DGX_DEPRECATED("use DGX_SH1106_128X64") = DGX_SH1106_128X64,
-    SH1106_64X32 DGX_DEPRECATED("use DGX_SH1106_64X32") = DGX_SH1106_64X32,
 } dgx_sh1106_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_sh1106_resolution_t sh1106_resolution_t DGX_DEPRECATED("use dgx_sh1106_resolution_t");
 
 /**
  * @brief Set the SH1106 contrast/brightness.
@@ -45,27 +39,6 @@ void dgx_sh1106_contrast(dgx_screen_t *scr, uint8_t contrast);
  * @param offset Segment of the first column, 0 to 131.
  */
 void dgx_sh1106_column_offset(dgx_screen_t *scr, uint8_t offset);
-
-/**
- * @brief Set how the screen lies on the panel (rotation/mirroring).
- *
- * The driver turns the picture in software as it sends it, as on the
- * ST7920: the controller mirrors by its segments and rows only as a module
- * wires its panel. With @p swap_xy the screen has its sides exchanged, 64x128
- * for 128x64, and what was drawn before the call is cleared, for its rows are of
- * another length; without a change of size the picture stays and is sent
- * again as it lies now. A turned screen is gathered bit by bit as it is
- * sent. (DgxScreenLeftRight, DgxScreenTopBottom, false) is the picture the
- * driver starts with.
- *
- * @param scr     Screen created by dgx_sh1106_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_sh1106_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
 
 /**
  * @brief Create an SH1106 monochrome OLED screen on top of a bus (SPI or I2C).

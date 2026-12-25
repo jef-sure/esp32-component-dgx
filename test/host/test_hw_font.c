@@ -8,9 +8,6 @@
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 /* a font as font2c writes it: "1", "7" with a postponed bar, a lowercase letter with both connections */
 static const dgx_hw_element_t elements[] = {
     {DGX_HW_LINE, 1, 12000, 120, {{110, 67}, {110, 187}}},
@@ -74,7 +71,7 @@ static dgx_font_t font = {
 int main(void)
 {
     /* a handwritten symbol is found as any glyph and leads to its path and measures */
-    int16_t        advance = 0;
+    int            advance = 0;
     const dgx_glyph_t *g = dgx_font_glyph(&font, 0x430, &advance);
     CHECK(g == glyphs + 2 && advance == 56);
     CHECK(dgx_hw_glyph_symbol(&font, g)->begin_connection == 1 && dgx_hw_glyph_symbol(&font, g)->main_segments == 2 && dgx_hw_glyph_symbol(&font, g)->end_connection == 1 && dgx_hw_glyph_symbol(&font, g)->post_segments == 0);
@@ -99,7 +96,7 @@ int main(void)
     dgx_font_t in_order = font;
     in_order.number_of_ranges = 0;
     for (uint32_t cp = 0; cp < 0x500; ++cp) {
-        int16_t        a1 = -1, a2 = -1;
+        int            a1 = -1, a2 = -1;
         const dgx_glyph_t *g1 = dgx_font_glyph(&font, cp, &a1);
         const dgx_glyph_t *g2 = dgx_font_glyph(&in_order, cp, &a2);
         CHECK(g1 == g2 && a1 == a2);
@@ -109,14 +106,14 @@ int main(void)
     dgx_font_t  halved = *bitmap_font;
     for (const dgx_glyph_array_t *r = bitmap_font->glyph_ranges; r->number; ++r) ++halved.number_of_ranges;
     for (uint32_t cp = 0; cp < 0x3000; ++cp) {
-        int16_t a1 = -1, a2 = -1;
+        int a1 = -1, a2 = -1;
         CHECK(dgx_font_glyph(bitmap_font, cp, &a1) == dgx_font_glyph(&halved, cp, &a2) && a1 == a2);
     }
 
     /* the functions of bitmap and dot fonts leave it alone */
     dgx_screen_t *s = dgx_vscreen_init(64, 64, 8, DgxScreenRGB);
-    CHECK(dgx_font_char_to_screen(s, 10, 40, 0x31, 0xff, DgxOutputNormal, 1, &font, NULL, NULL) == 17);
-    dgx_font_string_utf8_screen(s, 10, 40, "17", 0xff, DgxOutputNormal, 1, &font, NULL, NULL);
+    CHECK(dgx_font_draw_char(&(dgx_font_context_t){.scr = s, .font = &font, .color = 0xff}, 10, 40, 0x31) == 17);
+    dgx_font_draw(&(dgx_font_context_t){.scr = s, .font = &font, .color = 0xff}, 10, 40, "17");
     int set = 0;
     for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) set += dgx_get_pixel(s, x, y) != 0;
@@ -131,5 +128,3 @@ int main(void)
     dgx_screen_destroy(&s);
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

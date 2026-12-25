@@ -52,8 +52,8 @@ dgx_bus_protocols_t *dgx_p8_init(gpio_num_t lcd_d0, gpio_num_t lcd_d1, gpio_num_
  * program's to delete, after the backend.
  *
  * Put one DGX display on such a bus. A panel the program drives on it through
- * esp_lcd is sent to only after the DGX screen has sent its pixels, its
- * wait_buffer(), or a command for one panel cuts off the pixels of the other.
+ * esp_lcd is sent to only after the DGX screen has sent its pixels,
+ * dgx_screen_wait(), or a command for one panel cuts off the pixels of the other.
  *
  * @param i80_bus  I80 bus made by the program.
  * @param lcd_rd   Read strobe GPIO (GPIO_NUM_NC if unused).

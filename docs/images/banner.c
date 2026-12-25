@@ -41,7 +41,7 @@
 #include "dgx_morph_render.h"
 #include "dgx_morph_sources.h"
 #include "dgx_overlay.h"
-#include "drivers/vscreen.h"
+#include "dgx_vscreen.h"
 #include "fonts/CasusDotView.h"
 #include "fonts/CozetteRegular13.h"
 #include "fonts/GLCD5x7.h"
@@ -87,14 +87,14 @@ static void ink_clear(void)
 /* a handwritten text as large as fits a box, its middle in the middle of the box; returns the scale */
 static float written(const char *text, int x, int y, int w, int h, int pen, float most)
 {
-    dgx_font_t *font = font0ss();
+    const dgx_font_t *font = &font0ss;
     int         left, top, right, bottom;
     if (!dgx_hw_text_box(font, text, &left, &top, &right, &bottom)) return 0;
     const float cw = right - left + 1, ch = bottom - top + 1;
     float       scale = (w - pen) / cw < (h - pen) / ch ? (w - pen) / cw : (h - pen) / ch;
     if (most > 0 && scale > most) scale = most;
     const int tx = (int)lroundf(x + (w - cw * scale) / 2 - left * scale), ty = (int)lroundf(y + (h - ch * scale) / 2 - top * scale);
-    dgx_hw_draw_text(ink, tx, ty, font, text, scale, DGX_PEN_SOFT | pen, 255, true);
+    dgx_hw_draw(&(dgx_hw_context_t){.scr = ink, .font = font, .scale_x = scale, .width = DGX_PEN_SOFT | pen, .color = 255, .joined = true}, tx, ty, text);
     return scale;
 }
 
@@ -109,10 +109,10 @@ static void figures(int x, int y, int r, uint32_t line, uint32_t rest, bool dark
 {
     const uint32_t red = rgb(215, 70, 55), green = rgb(45, 160, 95), blue = rgb(50, 110, 225), yellow = rgb(240, 195, 50);
     /* a pie */
-    dgx_solid_sector(canvas, x, y, r, r, 0, 100, red);
-    dgx_solid_sector(canvas, x, y, r, r, 100, 190, green);
-    dgx_solid_sector(canvas, x, y, r, r, 190, 300, blue);
-    dgx_solid_sector(canvas, x, y, r, r, 300, 360, yellow);
+    dgx_fill_sector(canvas, x, y, r, r, 0, 100, red);
+    dgx_fill_sector(canvas, x, y, r, r, 100, 190, green);
+    dgx_fill_sector(canvas, x, y, r, r, 190, 300, blue);
+    dgx_fill_sector(canvas, x, y, r, r, 300, 360, yellow);
     for (int k = 0; k < 3; ++k) dgx_draw_ellipse(canvas, x, y, r + k, r + k, line);
     /* a gauge */
     static dgx_gauge_t gauge;
@@ -129,12 +129,12 @@ static void figures(int x, int y, int r, uint32_t line, uint32_t rest, bool dark
 }
 
 /* a UTF-8 text in glowing dots, the pixels or the dots of a font, the top of its cells at y; returns its width */
-static int glowing_in(dgx_font_t *font, const char *text, int x, int y, int cell, const uint32_t *colors)
+static int glowing_in(const dgx_font_t *font, const char *text, int x, int y, int cell, const uint32_t *colors)
 {
     const int radius = cell / 2 + cell / 4;
     int       at = x;
     for (size_t idx = 0; text[idx];) {
-        const uint32_t    cp   = decodeUTF8next(text, &idx);
+        const uint32_t    cp   = dgx_utf8_next(text, &idx);
         dgx_bit_matrix_t *from = dgx_morph_glyph_matrix(font, cp), *to = dgx_morph_glyph_matrix(font, cp);
         dgx_morph_t      *morph = dgx_morph_plan(from, to, dgx_morph_from_cells, NULL, NULL);
         const int         w = from->width * cell + 2 * radius, h = from->height * cell + 2 * radius;
@@ -154,7 +154,7 @@ static int glowing_in(dgx_font_t *font, const char *text, int x, int y, int cell
 /* a word in glowing dots, the dots of a bitmap font; returns its width */
 static int glowing(const char *text, int x, int y, int cell, const uint32_t *colors)
 {
-    return glowing_in(TerminusTTFMedium12(), text, x, y, cell, colors);
+    return glowing_in(&TerminusTTFMedium12, text, x, y, cell, colors);
 }
 
 /* an 8-bit screen of ink amounts put into the ink of the picture n times as large, by squares; 0 is no ink */
@@ -167,9 +167,9 @@ static void zoom_ink(dgx_screen_t *small, int x, int y, int n)
         }
 }
 
-static void text(dgx_font_t *font, int x, int y, int scale, uint32_t color, const char *str)
+static void text(const dgx_font_t *font, int x, int y, int scale, uint32_t color, const char *str)
 {
-    dgx_font_string_utf8_screen(canvas, (int16_t)x, (int16_t)y, str, color, DgxOutputNormal, scale, font, NULL, NULL);
+    dgx_font_draw(&(dgx_font_context_t){.scr = canvas, .font = font, .color = color, .scale = scale}, (int16_t)x, (int16_t)y, str);
 }
 
 /* the first picture of the recipes of alpha: a sky from deep blue to pale, a sun and two hills */
@@ -179,9 +179,9 @@ static void landscape(dgx_screen_t *pic, uint16_t *lut)
     dgx_lut_gradient(lut, 0, 64, 0x102a6a, 0xb4dcff);
     lut[64] = (uint16_t)rgb(255, 216, 74), lut[65] = (uint16_t)rgb(47, 107, 42), lut[66] = (uint16_t)rgb(79, 154, 60);
     for (int y = 0; y < ph; ++y) dgx_fill_rectangle(pic, 0, y, pw, 1, (uint32_t)(y * 63 / (ph - 1)));
-    dgx_solid_circle(pic, pw * 3 / 4, ph / 3, ph / 7, 64);
-    dgx_solid_circle(pic, pw / 4, ph + ph / 3, ph * 3 / 5, 65);
-    dgx_solid_circle(pic, pw * 4 / 5, ph + ph / 2, ph * 3 / 4, 66);
+    dgx_fill_circle(pic, pw * 3 / 4, ph / 3, ph / 7, 64);
+    dgx_fill_circle(pic, pw / 4, ph + ph / 3, ph * 3 / 5, 65);
+    dgx_fill_circle(pic, pw * 4 / 5, ph + ph / 2, ph * 3 / 4, 66);
 }
 
 /* the second: tiles of two colors under rings of warm ones */
@@ -224,26 +224,26 @@ static void recipe(char variant, bool dark)
         for (int i = 0; i < 256; ++i) brightness[i] = rgb(i, i, i);
         if (!dark) glow_color[0] = 70, glow_color[1] = 140, glow_color[2] = 245, glow_core[0] = 30, glow_core[1] = 90, glow_core[2] = 215;
         int y = 44;
-        text(TerminusTTFMedium12(), 24, y, 2, line, "TerminusTTFMedium12  Привет, мир! Grüße"), y += 50;
-        text(LiberationSansRegular12(), 24, y, 2, line, "LiberationSansRegular12  Hello, world! ¿Qué tal?"), y += 50;
-        text(CozetteRegular13(), 24, y, 2, line, "CozetteRegular13  Съешь же ещё этих булок № 5 €"), y += 46;
-        text(DroidSansRegular9(), 24, y, 2, dim, "DroidSansRegular9  the quick brown fox jumps over the lazy dog"), y += 44;
-        text(GLCD5x7(), 24, y, 3, cold, "GLCD5x7  READY."), y += 30;
-        text(IBMCGALight8x16Light8x1616(), 24, y + 22, 2, cold, "IBMCGALight8x16  C:\\> dir /w"), y += 94;
-        text(DejaVuSansBook32(), 24, y, 2, warm, "DejaVu Sans 32"), text(DejaVuSansBook32(), 560, y, 1, warm, "DejaVuSansBook32"), y += 84;
-        text(IBMPlexMonoMedium28(), 24, y, 2, line, "12:34"), text(IBMPlexMonoMedium28(), 360, y, 1, line, "IBMPlexMonoMedium28"),
-            text(NotoMonoRegular28(), 760, y, 1, dim, "NotoMonoRegular28"), y += 40;
+        text(&TerminusTTFMedium12, 24, y, 2, line, "TerminusTTFMedium12  Привет, мир! Grüße"), y += 50;
+        text(&LiberationSansRegular12, 24, y, 2, line, "LiberationSansRegular12  Hello, world! ¿Qué tal?"), y += 50;
+        text(&CozetteRegular13, 24, y, 2, line, "CozetteRegular13  Съешь же ещё этих булок № 5 €"), y += 46;
+        text(&DroidSansRegular9, 24, y, 2, dim, "DroidSansRegular9  the quick brown fox jumps over the lazy dog"), y += 44;
+        text(&GLCD5x7, 24, y, 3, cold, "GLCD5x7  READY."), y += 30;
+        text(&IBMCGALight8x16Light8x1616, 24, y + 22, 2, cold, "IBMCGALight8x16  C:\\> dir /w"), y += 94;
+        text(&DejaVuSansBook32, 24, y, 2, warm, "DejaVu Sans 32"), text(&DejaVuSansBook32, 560, y, 1, warm, "DejaVuSansBook32"), y += 84;
+        text(&IBMPlexMonoMedium28, 24, y, 2, line, "12:34"), text(&IBMPlexMonoMedium28, 360, y, 1, line, "IBMPlexMonoMedium28"),
+            text(&NotoMonoRegular28, 760, y, 1, dim, "NotoMonoRegular28"), y += 40;
         /* a dot font of a clock and the weather symbols a clock shows, in its dots and in two bitmap fonts */
-        const int dots = glowing_in(CasusDotView(), "12:34 21°", 24, y, 6, brightness);
-        text(TerminusTTFMedium12(), 24 + dots + 24, y + 56, 2, dim, "CasusDotView");
+        const int dots = glowing_in(&CasusDotView, "12:34 21°", 24, y, 6, brightness);
+        text(&TerminusTTFMedium12, 24 + dots + 24, y + 56, 2, dim, "CasusDotView");
         static const char *weather = "\xef\x80\x8d \xef\x80\x82 \xef\x80\x93 \xef\x80\x99 \xef\x80\x9e \xef\x80\x9b \xef\x80\x94";
         static const char *dotted  = "\xef\x80\x8d\xef\x80\x82\xef\x80\x90\xef\x80\x94\xef\x80\xa1\xef\x80\xae";
         y += 162;
-        text(WeatherIconsRegular27(), 24, y, 2, cold, weather), text(TerminusTTFMedium12(), 1000, y - 16, 2, dim, "WeatherIconsRegular27"), y += 40;
-        const int glyphs = glowing_in(WeatherDotView25(), dotted, 24, y, 3, brightness);
-        text(TerminusTTFMedium12(), 24 + glyphs + 24, y + 56, 2, dim, "WeatherDotView25");
-        text(WeatherIconsRegular13(), 1000, y + 64, 2, cold, dotted);
-        text(TerminusTTFMedium12(), 1000, y + 112, 2, dim, "WeatherIconsRegular13"), y += 124;
+        text(&WeatherIconsRegular27, 24, y, 2, cold, weather), text(&TerminusTTFMedium12, 1000, y - 16, 2, dim, "WeatherIconsRegular27"), y += 40;
+        const int glyphs = glowing_in(&WeatherDotView25, dotted, 24, y, 3, brightness);
+        text(&TerminusTTFMedium12, 24 + glyphs + 24, y + 56, 2, dim, "WeatherDotView25");
+        text(&WeatherIconsRegular13, 1000, y + 64, 2, cold, dotted);
+        text(&TerminusTTFMedium12, 1000, y + 112, 2, dim, "WeatherIconsRegular13"), y += 124;
         /* the handwritten font, by a soft pen */
         written("font0ss  Привет, мир!", 24, y, 700, 90, 4, 0);
         break;
@@ -255,7 +255,7 @@ static void recipe(char variant, bool dark)
          */
         dgx_screen_t *small = dgx_vscreen_init(300, 24, 8, DgxScreenRGB);
         const char   *line_text = "Привет, мир! Quick fox 0123", *word = "Мир!";
-        dgx_font_t   *fonts[2] = {hard16(), soft16()};
+        const dgx_font_t   *fonts[2] = {&hard16, &soft16};
         static const char *names[2] = {"1 bit", "4 bits"};
         for (int i = 0; i < 2; ++i) {
             /* a pixel of the display is two of the file, one of the page */
@@ -263,12 +263,12 @@ static void recipe(char variant, bool dark)
             const dgx_font_context_t ctx = {.scr = small, .font = fonts[i], .color = 255};
             dgx_font_draw(&ctx, 2, 18, line_text);
             zoom_ink(small, 170, 24 + i * 56, 2);
-            text(TerminusTTFMedium12(), 24, 56 + i * 56, 2, dim, names[i]);
+            text(&TerminusTTFMedium12, 24, 56 + i * 56, 2, dim, names[i]);
             /* and a word four times as large on the page */
             dgx_fill_rectangle(small, 0, 0, small->width, small->height, 0);
             dgx_font_draw(&ctx, 2, 18, word);
             zoom_ink(small, 170 + i * 400, 150, 8);
-            text(TerminusTTFMedium12(), 170 + i * 400, 150 + 24 * 8 + 30, 2, dim, i ? "4 bits, four times" : "1 bit, four times");
+            text(&TerminusTTFMedium12, 170 + i * 400, 150 + 24 * 8 + 30, 2, dim, i ? "4 bits, four times" : "1 bit, four times");
         }
         dgx_screen_destroy(&small);
         break;
@@ -278,23 +278,23 @@ static void recipe(char variant, bool dark)
         dgx_fill_rectangle(small, 0, 0, small->width, small->height, 0);
         static const int radii[] = {1, 2, 3, 5, 8, 12, 18};
         for (int i = 0, x = 6; i < 7; x += 2 * radii[i] + 12, ++i) {
-            dgx_solid_circle(small, x + radii[i], 20, radii[i], 255);
-            dgx_solid_circle(small, x + radii[i], 62, DGX_PEN_SOFT | radii[i], 255);
+            dgx_fill_circle(small, x + radii[i], 20, radii[i], 255);
+            dgx_fill_circle(small, x + radii[i], 62, DGX_PEN_SOFT | radii[i], 255);
         }
         /* covering: a soft circle takes the place of what is under it, its edge mixed; ink 0 a circle of paper */
         dgx_fill_rectangle(small, 210, 4, 116, 112, 110);
         static const int inks[] = {255, 60, 180, 0};
-        for (int i = 0; i < 4; ++i) dgx_solid_circle(small, 236 + (i % 2) * 34, 32 + (i / 2) * 34 + (i % 2) * 12, DGX_PEN_SOFT | 20, (uint32_t)inks[i]);
+        for (int i = 0; i < 4; ++i) dgx_fill_circle(small, 236 + (i % 2) * 34, 32 + (i / 2) * 34 + (i % 2) * 12, DGX_PEN_SOFT | 20, (uint32_t)inks[i]);
         zoom_ink(small, 24, 24, 2);
-        text(TerminusTTFMedium12(), 24, 24 + 2 * 120 + 34, 2, dim, "hard over soft");
-        text(TerminusTTFMedium12(), 24 + 2 * 210, 24 + 2 * 120 + 34, 2, dim, "covering, ink 0 a hole");
+        text(&TerminusTTFMedium12, 24, 24 + 2 * 120 + 34, 2, dim, "hard over soft");
+        text(&TerminusTTFMedium12, 24 + 2 * 210, 24 + 2 * 120 + 34, 2, dim, "covering, ink 0 a hole");
         /* one of each four times as large on the page */
         dgx_screen_t *two = dgx_vscreen_init(40, 20, 8, DgxScreenRGB);
         dgx_fill_rectangle(two, 0, 0, 40, 20, 0);
-        dgx_solid_circle(two, 9, 9, 7, 255);
-        dgx_solid_circle(two, 29, 9, DGX_PEN_SOFT | 7, 255);
+        dgx_fill_circle(two, 9, 9, 7, 255);
+        dgx_fill_circle(two, 29, 9, DGX_PEN_SOFT | 7, 255);
         zoom_ink(two, 740, 24, 8);
-        text(TerminusTTFMedium12(), 740, 24 + 20 * 8 + 34, 2, dim, "hard and soft, r 7, four times");
+        text(&TerminusTTFMedium12, 740, 24 + 20 * 8 + 34, 2, dim, "hard and soft, r 7, four times");
         dgx_screen_destroy(&two), dgx_screen_destroy(&small);
         break;
     }
@@ -311,7 +311,7 @@ static void recipe(char variant, bool dark)
             dgx_vscreen8_to_screen16(canvas, x, TOP, a, lut_a, DGX_VSCREEN_SCALE(SHOW));
             dgx_vscreen8_to_screen16(canvas, x, TOP, b, lut_b, DGX_VSCREEN_SCALE(SHOW) | DGX_VSCREEN_ALPHA(alphas[i]));
             snprintf(label, sizeof(label), "a = %d", alphas[i]);
-            text(TerminusTTFMedium12(), x, TOP + SHOW * PH + 36, 2, dim, label);
+            text(&TerminusTTFMedium12, x, TOP + SHOW * PH + 36, 2, dim, label);
         }
         dgx_screen_destroy(&a), dgx_screen_destroy(&b);
         break;
@@ -321,12 +321,12 @@ static void recipe(char variant, bool dark)
         dgx_screen_t *shape = dgx_vscreen_init(SW, SH, 8, DgxScreenRGB), *scene = dgx_vscreen_init(PW, PH, 16, DgxScreenRGB);
         dgx_screen_t *pic   = dgx_vscreen_init(PW, PH, 8, DgxScreenRGB);
         dgx_fill_rectangle(shape, 0, 0, SW, SH, 0);
-        dgx_solid_circle(shape, 17, 18, DGX_PEN_SOFT | 15, 255);
-        const dgx_font_context_t word = {.scr = shape, .font = soft16(), .color = 255};
+        dgx_fill_circle(shape, 17, 18, DGX_PEN_SOFT | 15, 255);
+        const dgx_font_context_t word = {.scr = shape, .font = &soft16, .color = 255};
         dgx_font_draw(&word, 37, 24, "DGX");
         /* the shape twice as large on the page, its ink as it is: the page shows through where there is little */
         zoom_ink(shape, LEFT, TOP, 4);
-        text(TerminusTTFMedium12(), LEFT, TOP + SH * 4 + 34, 2, dim, "the shape: amounts of ink");
+        text(&TerminusTTFMedium12, LEFT, TOP + SH * 4 + 34, 2, dim, "the shape: amounts of ink");
         static uint16_t lut[256], inks[4][256];
         landscape(pic, lut);
         dgx_vscreen8_to_screen16(scene, 0, 0, pic, lut, 0);
@@ -359,8 +359,8 @@ static void recipe(char variant, bool dark)
         dgx_fill_rectangle(layer, 0, 0, lw, lh, 0);
         for (int i = 0; i < 3; ++i) {
             const int cx = lw * (1 + 2 * i) / 6, cy = lh / 2;
-            dgx_solid_circle(layer, cx + r / 4, cy + r / 4, r, 2);
-            dgx_solid_circle(layer, cx, cy, r, 1);
+            dgx_fill_circle(layer, cx + r / 4, cy + r / 4, r, 2);
+            dgx_fill_circle(layer, cx, cy, r, 1);
             dgx_draw_circle(layer, cx, cy, r / 2, 3);
             dgx_draw_circle(layer, cx, cy, r / 2 - 1, 3);
         }
@@ -377,7 +377,7 @@ static void recipe(char variant, bool dark)
             dgx_overlay_clear(scene);
             dgx_vscreen_to_screen(canvas, x, TOP, scene, DGX_VSCREEN_SCALE(SHOW));
             snprintf(label, sizeof(label), "the layer at %d", alphas[i]);
-            text(TerminusTTFMedium12(), x, TOP + SHOW * PH + 36, 2, dim, label);
+            text(&TerminusTTFMedium12, x, TOP + SHOW * PH + 36, 2, dim, label);
         }
         dgx_screen_destroy(&layer), dgx_screen_destroy(&scene), dgx_screen_destroy(&pic);
         break;
@@ -393,14 +393,14 @@ static void recipe(char variant, bool dark)
             dgx_gauge_setup(&gauge[i], canvas, &ring);
             dgx_gauge_set_value(&gauge[i], values[i]);
             snprintf(label, sizeof(label), "%d", values[i]);
-            int16_t   yc, hh;
-            const int w = dgx_font_string_bounds(label, DejaVuSansBook32(), &yc, &hh) * 2;
-            text(DejaVuSansBook32(), cx - w / 2, cy + 22, 2, line, label);
+            int       yc, hh;
+            const int w = dgx_font_bounds(&(dgx_font_context_t){.font = &DejaVuSansBook32, .scale = 1}, label, &yc, &hh) * 2;
+            text(&DejaVuSansBook32, cx - w / 2, cy + 22, 2, line, label);
         }
         break;
     }
     case 'h': { /* a text written by hand: finished, and the pen half way through it */
-        dgx_font_t *font = font0ss();
+        const dgx_font_t *font = &font0ss;
         const char *words = "Hello, World";
         int         left, top, right, bottom;
         dgx_hw_text_box(font, words, &left, &top, &right, &bottom);
@@ -408,10 +408,10 @@ static void recipe(char variant, bool dark)
         const float cw = right - left + 1, ch = bottom - top + 1;
         const float scale = (W - 80 - pen) / cw < (row - 36 - pen) / ch ? (W - 80 - pen) / cw : (row - 36 - pen) / ch;
         const int   x = (int)lroundf((W - cw * scale) / 2 - left * scale), y = (int)lroundf((row - ch * scale) / 2 - top * scale);
-        dgx_hw_draw_text(ink, x, y, font, words, scale, DGX_PEN_SOFT | pen, 255, true);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = ink, .font = font, .scale_x = scale, .width = DGX_PEN_SOFT | pen, .color = 255, .joined = true}, x, y, words);
         dgx_hw_pace_t    pace = dgx_hw_pace(font, 6);
         dgx_hw_writing_t writing;
-        dgx_hw_writing_begin(&writing, ink, x, y + row, font, words, scale, DGX_PEN_SOFT | pen, 255, true, &pace);
+        dgx_hw_writing_begin_with(&writing, &(dgx_hw_context_t){.scr = ink, .font = font, .scale_x = scale, .width = DGX_PEN_SOFT | pen, .color = 255, .joined = true, .pace = pace}, x, y + row, words);
         dgx_hw_writing_draw_to(&writing, 0.56f * dgx_hw_text_effort(font, words, true, &pace));
         break;
     }
@@ -428,8 +428,8 @@ static void recipe(char variant, bool dark)
         dgx_draw_line(pic, 3, PH - 4, 33, 26, 3);
         /* a ring with a dot, and a word in a bitmap font */
         dgx_draw_circle(pic, 50, 12, 9, 3);
-        dgx_solid_circle(pic, 50, 12, 3, 2);
-        dgx_font_string_utf8_screen(pic, 36, PH - 2, "DGX", 1, DgxOutputNormal, 1, TerminusTTFMedium12(), NULL, NULL);
+        dgx_fill_circle(pic, 50, 12, 3, 2);
+        dgx_font_draw(&(dgx_font_context_t){.scr = pic, .font = &TerminusTTFMedium12, .color = 1, .scale = 1}, 36, PH - 2, "DGX");
         static const uint32_t ways[3]  = {0, DGX_VSCREEN_SMOOTH, DGX_VSCREEN_SMOOTH_SFX};
         static const char    *names[3] = {"squares", "Scale3x", "Scale3xSFX"};
         for (int i = 0; i < 3; ++i) {
@@ -438,7 +438,7 @@ static void recipe(char variant, bool dark)
             dgx_fill_rectangle(big, 0, 0, big->width, big->height, NOTHING);
             dgx_vscreen8_to_screen16(big, 0, 0, pic, lut, DGX_VSCREEN_SCALE(N) | ways[i]);
             dgx_vscreen_to_screen(canvas, x, TOP, big, DGX_VSCREEN_SCALE(SHOW));
-            text(TerminusTTFMedium12(), x, TOP + SHOW * N * PH + 40, 2, dim, names[i]);
+            text(&TerminusTTFMedium12, x, TOP + SHOW * N * PH + 40, 2, dim, names[i]);
         }
         dgx_screen_destroy(&pic), dgx_screen_destroy(&big);
         break;
@@ -473,9 +473,9 @@ static void recipe(char variant, bool dark)
         };
         for (int i = 0; i < 3; ++i) dgx_chart_axis_draw(canvas, &chart, &axes[i]);
         /* the units over the scales: the font has no sign of a degree, a small circle stands for it */
-        text(DejaVuSansBook32(), 62, 54, 1, dim, "C");
+        text(&DejaVuSansBook32, 62, 54, 1, dim, "C");
         for (int k = 0; k < 2; ++k) dgx_draw_circle(canvas, 52, 36, 5 + k, dim);
-        text(DejaVuSansBook32(), 990, 54, 1, dim, "mm");
+        text(&DejaVuSansBook32, 990, 54, 1, dim, "mm");
         /* the share of each kind of weather in a month, a ring of soft slices with gaps */
         static const int32_t share[] = {11, 7, 5, 4, 3};
         const dgx_paint_t    slices[] = {{.color = warm, .flags = DGX_PAINT_SOFT},
@@ -492,17 +492,17 @@ static void recipe(char variant, bool dark)
         const uint32_t red = rgb(215, 70, 55), green = rgb(45, 160, 95), blue = rgb(50, 110, 225), yellow = rgb(240, 195, 50);
         const int      y = H / 2, r = 110;
         int            x = 150;
-        dgx_solid_sector(canvas, x, y, r, r, 0, 100, red);
-        dgx_solid_sector(canvas, x, y, r, r, 100, 190, green);
-        dgx_solid_sector(canvas, x, y, r, r, 190, 300, blue);
-        dgx_solid_sector(canvas, x, y, r, r, 300, 360, yellow);
+        dgx_fill_sector(canvas, x, y, r, r, 0, 100, red);
+        dgx_fill_sector(canvas, x, y, r, r, 100, 190, green);
+        dgx_fill_sector(canvas, x, y, r, r, 190, 300, blue);
+        dgx_fill_sector(canvas, x, y, r, r, 300, 360, yellow);
         for (int k = 0; k < 3; ++k) dgx_draw_ellipse(canvas, x, y, r + k, r + k, line);
         x += 300; /* a sector over a half turn, and one taken out of it */
-        dgx_solid_sector(canvas, x, y, r, r, 30, 330, yellow);
-        dgx_solid_sector(canvas, x + 26, y, r, r, -30, 30, red);
+        dgx_fill_sector(canvas, x, y, r, r, 30, 330, yellow);
+        dgx_fill_sector(canvas, x + 26, y, r, r, -30, 30, red);
         x += 330; /* sectors and the outline of an ellipse */
-        dgx_solid_sector(canvas, x, y, 150, 80, 20, 160, green);
-        dgx_solid_sector(canvas, x, y, 150, 80, 200, 340, blue);
+        dgx_fill_sector(canvas, x, y, 150, 80, 20, 160, green);
+        dgx_fill_sector(canvas, x, y, 150, 80, 200, 340, blue);
         for (int k = 0; k < 3; ++k) dgx_draw_ellipse(canvas, x, y, 150 + k, 80 + k, line);
         x += 330; /* arcs by hard pens */
         dgx_draw_arc(canvas, x, y, 110, 110, 0, 270, 4, line);
@@ -510,7 +510,7 @@ static void recipe(char variant, bool dark)
         dgx_draw_arc(canvas, x, y, 54, 54, 200, 520, 16, blue);
         dgx_draw_arc(canvas, x, y, 24, 24, 0, 360, 6, green);
         x += 300; /* the sign of Wi-Fi by a soft pen */
-        dgx_solid_circle(ink, x, y + 80, 16, 255);
+        dgx_fill_circle(ink, x, y + 80, 16, 255);
         for (int i = 1; i <= 3; ++i) dgx_draw_arc(ink, x, y + 80, i * 52, i * 52, 45, 135, DGX_PEN_SOFT | 20, 255);
         break;
     }
@@ -553,7 +553,7 @@ int main(int argc, char **argv)
         figures(742, 150, 76, rgb(40, 105, 225), rgb(160, 164, 172), false);
         ink_clear();
         const int wx = 742 + 76 * 3, wy = 150 + 76 * 3 / 5, step = 76 * 2 / 5, pen = 76 / 6;
-        dgx_solid_circle(ink, wx, wy, pen, 255);
+        dgx_fill_circle(ink, wx, wy, pen, 255);
         for (int i = 1; i <= 3; ++i) dgx_draw_arc(ink, wx, wy, i * step, i * step, 45, 135, DGX_PEN_SOFT | pen, 255);
         written(words, 660, 270, 900, 110, 6, 0);
         ink_color[0] = 40, ink_color[1] = 105, ink_color[2] = 225;
@@ -566,7 +566,7 @@ int main(int argc, char **argv)
         figures(742, 150, 76, rgb(225, 230, 240), rgb(84, 90, 104), true);
         ink_clear();
         const int wx = 742 + 76 * 3, wy = 150 + 76 * 3 / 5, step = 76 * 2 / 5, pen = 76 / 6;
-        dgx_solid_circle(ink, wx, wy, pen, 255);
+        dgx_fill_circle(ink, wx, wy, pen, 255);
         for (int i = 1; i <= 3; ++i) dgx_draw_arc(ink, wx, wy, i * step, i * step, 45, 135, DGX_PEN_SOFT | pen, 255);
         written(words, 660, 270, 900, 110, 6, 0);
         ink_color[0] = 230, ink_color[1] = 235, ink_color[2] = 245;

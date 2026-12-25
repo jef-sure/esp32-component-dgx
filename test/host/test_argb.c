@@ -26,7 +26,7 @@ static void check_depth(uint8_t bits, uint32_t color, uint32_t want)
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
     dgx_fill_rectangle(s, 3, 1, 5, 3, color);
     uint32_t out[W * H];
-    CHECK(dgx_vscreen_to_argb8888(s, 0, 0, W, H, NULL, out, W));
+    CHECK(dgx_vscreen_to_argb8888(s, 0, 0, W, H, NULL, out, W) == ESP_OK);
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
             int      in = x >= 3 && x < 8 && y >= 1 && y < 4;
@@ -66,17 +66,17 @@ int main(void)
         dgx_set_pixel(s, 6, 2, 9);
         uint32_t out[4 * 8];
         for (int i = 0; i < 4 * 8; ++i) out[i] = 0x12345678u;
-        CHECK(dgx_vscreen_to_argb8888(s, 5, 1, 3, 4, lut, out, 8));
+        CHECK(dgx_vscreen_to_argb8888(s, 5, 1, 3, 4, lut, out, 8) == ESP_OK);
         CHECK(out[1 * 8 + 1] == 0xffff00ffu);
         CHECK(out[0] == 0xff000000u && out[3 * 8 + 2] == 0xff000000u);
         CHECK(out[3] == 0x12345678u && out[3 * 8 + 7] == 0x12345678u); /* past the width of each row: untouched */
         /* rectangles not within the screen, a stride too short: nothing written */
-        CHECK(!dgx_vscreen_to_argb8888(s, -1, 0, 3, 3, lut, out, 8));
-        CHECK(!dgx_vscreen_to_argb8888(s, W - 2, 0, 3, 3, lut, out, 8));
-        CHECK(!dgx_vscreen_to_argb8888(s, 0, H - 1, 3, 2, lut, out, 8));
-        CHECK(!dgx_vscreen_to_argb8888(s, 0, 0, 3, 3, lut, out, 2));
+        CHECK(dgx_vscreen_to_argb8888(s, -1, 0, 3, 3, lut, out, 8) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen_to_argb8888(s, W - 2, 0, 3, 3, lut, out, 8) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen_to_argb8888(s, 0, H - 1, 3, 2, lut, out, 8) == ESP_ERR_INVALID_ARG);
+        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, 3, 3, lut, out, 2) == ESP_ERR_INVALID_ARG);
         CHECK(out[3] == 0x12345678u);
-        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, 0, 0, lut, out, 0)); /* an empty rectangle is no error */
+        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, 0, 0, lut, out, 0) == ESP_OK); /* an empty rectangle is no error */
         dgx_screen_destroy(&s);
     }
 
@@ -87,7 +87,7 @@ int main(void)
         dgx_set_pixel(s, 0, 3, 1);
         dgx_set_pixel(s, 12, 2, 1);
         uint32_t out[W * H];
-        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, W, H, NULL, out, W));
+        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, W, H, NULL, out, W) == ESP_OK);
         int on = 0;
         for (int i = 0; i < W * H; ++i) on += out[i] == 0xffffffffu;
         CHECK(on == 2 && out[3 * W] == 0xffffffffu && out[2 * W + 12] == 0xffffffffu);
@@ -101,7 +101,7 @@ int main(void)
         dgx_fill_rectangle(s, 0, 0, 16, 16, 0);
         dgx_set_pixel(s, 5, 9, 1);
         uint32_t out[16 * 16];
-        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, 16, 16, NULL, out, 16));
+        CHECK(dgx_vscreen_to_argb8888(s, 0, 0, 16, 16, NULL, out, 16) == ESP_OK);
         CHECK(out[9 * 16 + 5] == 0xffffffffu && out[9 * 16 + 4] == 0xff000000u);
         dgx_screen_destroy(&s);
     }

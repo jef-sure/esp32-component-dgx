@@ -19,7 +19,6 @@
 #include "dgx_font.h"
 #include "dgx_snapshot.h"
 #include "dgx_tcl_draw.h"
-#include "dgx_image_file.h"
 #include "dgx_vscreen.h"
 
 #include "draw_memory.h"
@@ -194,7 +193,7 @@ dgx_tcl_status_t dgx_tcl_draw_fill(dgx_tcl_call_t *call, dgx_screen_t *screen, i
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_draw_pixel(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t color)
+dgx_tcl_status_t dgx_tcl_draw_pixel_set(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t color)
 {
     uint32_t c;
     if (color_of(call, screen, color, &c) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -476,7 +475,7 @@ static dgx_tcl_status_t scale_ok(dgx_tcl_call_t *call, int32_t scale)
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_draw_text(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, dgx_tcl_str_t text, const dgx_font_t *font,
+dgx_tcl_status_t dgx_tcl_draw_text_draw(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, dgx_tcl_str_t text, const dgx_font_t *font,
                                    int32_t color, int32_t bg, int32_t paper, bool mono, bool hard, int32_t scale, int32_t field,
                                    dgx_tcl_draw_align_t align)
 {
@@ -502,7 +501,7 @@ dgx_tcl_status_t dgx_tcl_draw_text(dgx_tcl_call_t *call, dgx_screen_t *screen, i
     return dgx_tcl_return_int(call, dgx_font_draw(&ctx, (int)x, (int)y, text.text));
 }
 
-dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text, const dgx_font_t *font, int32_t scale)
+dgx_tcl_status_t dgx_tcl_draw_text_size(dgx_tcl_call_t *call, dgx_tcl_str_t text, const dgx_font_t *font, int32_t scale)
 {
     const dgx_font_context_t ctx = {.font = font, .scale = (int)scale};
     int                      top = 0, height = 0;
@@ -515,36 +514,8 @@ dgx_tcl_status_t dgx_tcl_draw_textsize(dgx_tcl_call_t *call, dgx_tcl_str_t text,
 
 /* ---- The screen ----------------------------------------------------------- */
 
-/*
- * The type of the pictures and the reading of their sizes, weak: a firmware whose program lends no picture links
- * neither, both are NULL there, and dgx size takes screens alone. A program that lends a picture opens its file by
- * dgx_image_file_open(), which brings dgx_image_file_picture() with it.
- */
-#pragma weak dgx_tcl_image_picture_type
-#pragma weak dgx_image_file_picture
-
-dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_tcl_value_t of, int32_t index)
+dgx_tcl_status_t dgx_tcl_draw_size(dgx_tcl_call_t *call, dgx_screen_t *screen)
 {
-    void *object;
-    /*
-     * A picture first, where the program can lend one, and then a screen: a value tried one way may be tried another,
-     * and a word that is neither keeps the error of a screen, with its -errorcode.
-     */
-    if (&dgx_tcl_image_picture_type && dgx_image_file_picture &&
-        dgx_tcl_value_ref(call, of, &dgx_tcl_image_picture_type, &object) == DGX_TCL_OK) {
-        const dgx_image_file_t  *file = object;
-        dgx_image_file_picture_t one;
-        if (index == -1) index = 0;
-        if (index < 0 || index >= (int32_t)file->count)
-            return dgx_tcl_errorf(call, "no picture %d: the file holds %d, from 0", (int)index, (int)file->count);
-        if (dgx_image_file_picture(file, (unsigned)index, &one) != ESP_OK)
-            return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
-        if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        return dgx_tcl_append_int(call, one.height);
-    }
-    if (dgx_tcl_value_ref(call, of, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    const dgx_screen_t *screen = object;
-    if (index != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-index is for a picture, not a screen"));
     if (dgx_tcl_append_int(call, screen->width) != DGX_TCL_OK) return DGX_TCL_ERROR;
     return dgx_tcl_append_int(call, screen->height);
 }
@@ -583,12 +554,6 @@ dgx_tcl_status_t dgx_tcl_draw_texture(dgx_tcl_call_t *call, dgx_screen_t *screen
     texture_part(texture, tx, ty, &tw, &th);
     return texture_done(call, dgx_draw_texture_rect(screen, (int)x, (int)y, (int)width, (int)height, texture, (int)tx, (int)ty, (int)tw, (int)th));
 }
-
-/*
- * The reader of the tables of colors, weak: it lies in dgx_vscreen.c, which a firmware without DGX_ENABLE_VSCREEN does
- * not have. A script that makes a table and a program that lends one bring it with them.
- */
-#pragma weak dgx_tcl_draw_lut_of
 
 /* the opacities of the values of a texture of 8 bits whose value 0 is not drawn */
 static const uint8_t all_but_0[256] = {[1 ... 255] = 255};
@@ -630,13 +595,7 @@ dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, d
     points_t pts;
     if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK) return DGX_TCL_ERROR;
     texture_part(texture, tx, ty, &tw, &th);
-    if (dgx_tcl_draw_lut_of) {
-        if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
-    } else {
-        dgx_tcl_str_t t;
-        if (dgx_tcl_value_str(call, lut, &t) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        if (t.len) return dgx_tcl_error(call, DGX_TCL_LIT("-lut names a table of dgx lut, or one the program lends"));
-    }
+    if (!dgx_tcl_draw_table_of(call, lut, &colors)) return DGX_TCL_ERROR;
     if (colors || transparent || soft || bilinear || paper != -1) {
         dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors};
         return quad_with(call, screen, points, &q, transparent, soft, bilinear, paper);
@@ -711,7 +670,7 @@ void dgx_tcl_draw_screen_release(dgx_screen_t *screen)
         dgx_screen_destroy(&screen);
         return;
     }
-    /* a screen of dgx vscreen: its pixels lie in the memory of the record, which the screen does not free */
+    /* a screen of dgx vscreen new: its pixels lie in the memory of the record, which the screen does not free */
     uint8_t     *pixels = ((dgx_vscreen_t *)screen)->v_array;
     const size_t size   = dgx_color_points_to_bytes(screen->color_bits, (uint32_t)screen->width * (uint32_t)screen->height);
     dgx_screen_destroy(&screen);

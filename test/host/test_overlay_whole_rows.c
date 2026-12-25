@@ -13,6 +13,7 @@
 
 #include "dgx_draw.h"
 #include "dgx_overlay.h"
+#include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "dgx_vscreen.h"
 
@@ -130,7 +131,7 @@ int main(void)
         /* the bus: the same picture through the halves, the layer mixed in on the way; as a frame sends its
          * dirty rectangles, in parts that touch and parts that do not, one after another under the same layer */
         for (int i = 0; i < DW * DH; ++i) panel[i] = MARK;
-        if (!dgx_overlay_set(lcd, layer, lx, ly, layer_lut, alpha)) return 1;
+        if (dgx_overlay_set(lcd, layer, lx, ly, layer_lut, alpha) != ESP_OK) return 1;
         dgx_vscreen8_region_to_screen16(lcd, 0, 0, src, 0, 0, DW, DH, lut, 0);
         for (int part = 0; part < 5; ++part) {
             int px = rnd(0, DW - 1), py = rnd(0, DH - 1), pw = rnd(1, DW - px), ph = rnd(1, DH - py);

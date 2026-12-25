@@ -107,9 +107,6 @@ def calls(out_dir, sources):
     headers, names, failed = [], [], []
     for header in public_headers():
         text = read(os.path.join(ROOT, "include", header))
-        # a header deprecated as a whole only warns that it is: its calls are in the header it includes
-        if re.search(r"\b\w+_h_is_deprecated\b", text):
-            continue
         inline = set(definitions(text))
         declared = declarations(text)
         own = [n for n, _ in declared if n in defined]
@@ -117,8 +114,8 @@ def calls(out_dir, sources):
         if header.startswith(("bus/", "drivers/")) and own and not any(defined[n] for n in own):
             continue
         headers.append(header)
-        for name, head in declared:
-            if "DGX_DEPRECATED" in head or name in names:
+        for name, _ in declared:
+            if name in names:
                 continue
             if name in inline or defined.get(name):
                 names.append(name)

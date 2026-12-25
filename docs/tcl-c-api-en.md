@@ -208,18 +208,17 @@ What makes up the figures:
   firmware whose scripts call them, take 1.4 KB of flash, 134 bytes of IRAM
   for their interrupt handler, and 128 bytes of RAM on an ESP32 with
   `-Os`, besides the functions of the ESP-IDF GPIO driver they call.
-- The [`dgx` commands](#the-gpio-dgx-and-romfs-sets) take 1.8 KB
-  of flash on an ESP32 with `-Os` in a firmware whose scripts call one of
-  them, `dgx line`, and 13.6 KB with all twenty-nine; the screens in
-  memory add 4 bytes of RAM. The four commands of pictures, `dgx image`,
-  `dgx count`, `dgx delay` and `dgx frame`, take 1.8 KB more, besides the
-  functions of DGX that read the files and draw the pictures. The commands
-  of charts take 8.3 KB, besides the 8.4 KB of the charts of DGX they
-  call; a command's frame of the stack is at most 224 bytes, 768 for
-  `dgx pie`. The DGX functions they call cost the same as
-  when called from C. A command keeps every function its options may
-  call: `dgx line` brings the strokes of a pen and the shapes of DGX for
-  `-width` and paint, 19 KB more, though its script gives neither.
+- The [`dgx` commands](#the-gpio-dgx-and-romfs-sets) take 1.8 KB of flash on
+  an ESP32 with `-Os` in a firmware whose scripts call one of them, `dgx
+  line`, and 16 KB with all thirty-five; the screens in memory add 4 bytes
+  of RAM. The five commands of pictures, `dgx image`, take 2.3 KB more,
+  besides the functions of DGX that read the files and draw the pictures.
+  The commands of charts take 8.3 KB, besides the 8.4 KB of the charts of
+  DGX they call; a command's frame of the stack is at most 224 bytes, 768
+  for `dgx chart pie`. The DGX functions they call cost the same as when
+  called from C. A command keeps every function its options may call: `dgx
+  line` brings the strokes of a pen and the shapes of DGX for `-width` and
+  paint, 19 KB more, though its script gives neither.
 - [Byte strings](#bytes-from-c) take 1.6 KB of flash on an ESP32 with
   `-Os` in every firmware: their kind of value, words of the kind
   `bytes`, `append` and `puts` of bytes. `binary`, in a firmware whose
@@ -252,11 +251,11 @@ piece is left to drawing: its cache has two ways in each set, and the
 interpreter's code would push the drawing code out. There only the
 executor's loop and the functions it calls most lie together, in a piece
 of their own of about 21 KB, so that they do not push each other out: the
-instructions scripts seldom run lie at its end. The piece and the
-executor's table of instructions begin at addresses divisible by 16 KB,
-the size of a way, so the time of a script depends less on what else the
-firmware holds; the gaps before them take about 16 KB of flash on
-average. A firmware built with `-Os` goes without them.
+instructions scripts seldom run lie at its end. The executor's table of
+instructions, 1 KB, is in the firmware 16 times, one after another, and the
+executor reads the one that shares its cache sets with code run less often.
+So the time of a script depends less on what else the firmware holds. The
+tables take 16 KB of flash; a firmware built with `-Os` has one.
 
 The ESP32-S3 has a 16 KB instruction cache by default. A step of an actor
 uses 4.5 to 6.6 KB of cache lines, and a script that does a lot of work with
@@ -680,6 +679,29 @@ installs it, gives one). A firmware with `DGX_ENABLE_TCL` builds
 compiler too. A changed script, description file or library compiles its
 module again, and the firmware is linked again. The generated C files
 change only when the set of commands the scripts call changes.
+
+### Scripts run on the computer
+
+`dgx_tclc -r` compiles files into one module and runs it on the computer
+in place of writing it, after the modules `-m` names. A build may so
+compute a table, or a header in C, with the procedures the firmware has:
+
+```tcl
+for {set n 0} {$n < 100} {incr n} { lappend t [form $n] }
+puts "static const uint8_t forms\[\] = {[join $t ,]};"
+```
+
+```bash
+dgx_tclc -r plural.tcl table.tcl > forms.h
+```
+
+`puts` writes to the standard output. The program ends when no script is
+ready and none waits for a time, with the exit code 0; an error that no
+script intercepts goes to the standard error with its file and line, and
+the exit code is 1. The scripts have up to 256 MB of memory, and no limit
+of time. The commands in C are not in `dgx_tclc`: with `-c` the scripts
+see the constants and the enums of a description file, and a call of one
+of its commands is an error.
 
 ### What the firmware keeps
 
@@ -1421,6 +1443,12 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
   comes from a variable is checked when the call runs:
   `unknown or ambiguous subcommand "x": must be atten, or read`. As in
   Tcl, any unambiguous prefix of a subcommand will do: `adc rea 6`.
+- `subcommand name group subcommand` is followed by the words of a command
+  of three words, as [`dgx morph new`](tcl-reference-en.md#dgx-morph): the
+  line `subcommand adc scan start {ms int}` describes `adc scan start 20`.
+  The third word is checked as the second is, and the function has all the
+  words in its name, `tcl_adc_scan_start()`. A command may have groups and
+  subcommands of one word side by side, but one word cannot be both.
 - `{name}` is a word of the kind `any`. `{name kind}` is a word that must
   be given. `{name kind value}` is a word that may be left out, and then
   has that value. The words that may be left out come after those that
@@ -1482,6 +1510,7 @@ What each kind of word gives the C function:
 | --- | --- | --- |
 | `any`, or no kind | `dgx_tcl_str_t` | the text: a pointer to the bytes of the value itself, its length, and a NUL after it. Nothing is copied; for a literal word of the script the bytes lie in flash. Valid until the command finishes, over all its entries |
 | `bytes` | `dgx_tcl_bytes_t` | bytes: a pointer to them, their count, and a NUL after them, as `binary format` makes them or as a text gives them, each character from U+0000 to U+00FF one byte. Bytes and a text of ASCII are read where they lie; any other text gets bytes made for the call. A character above U+00FF is an error before the call, and in a literal word at build time. Valid until the command finishes, over all its entries; see [Bytes from C](#bytes-from-c) |
+| `phrase` | `int32_t` | the number of a phrase in the module: a text the call has written as it is, which a program shows in the language it is set to. -1 for the empty text and for a word left out; see [Phrases](#phrases) |
 | `int`, `float`, `bool` | `int32_t`, `float`, `bool` | the number, checked before the call; a literal word is checked at build time |
 | `uint32` | `uint32_t` | an integer from -2147483648 to 4294967295 taken as 32 bits, as the operands of `<<<` and `>>>` are: a register, a mask |
 | `enum a b c` | an `enum` generated from the description | the number of the word in its list. A literal word is checked at build time; a wrong word is `bad atten "db7": must be db0, db2_5, db6, or db12` |
@@ -1850,6 +1879,85 @@ binary scan [sensor read 2] S raw
 puts [expr {($raw >> 4) * 0.0625}]
 ```
 
+### Phrases
+
+A word of the kind `phrase` is a text for people that the program
+translates. A call has it written as it is, the function gets its number
+in the module, and `dgx_tclc` lists the phrases, for a tool of the build
+to find their translations:
+
+```tcl
+prefix tcl_talk_
+command say {text phrase} {-hint phrase}
+```
+
+```tcl
+oo::class create guard {
+    method greet {} { say "Halt!" -hint "Put the sword away" }
+}
+```
+
+```c
+dgx_tcl_status_t tcl_talk_say(dgx_tcl_call_t *call, int32_t text, int32_t hint);
+```
+
+`dgx_tclc -P phrases.txt`, with the other options of the module, writes a
+line for each phrase, a Tcl list of five elements: its number, the class,
+the text, and the file and the line of the first call that has it:
+
+```
+0 guard Halt! main/guard.tcl 2
+1 guard {Put the sword away} main/guard.tcl 2
+call guard say main/guard.tcl 2 {text 0 hint 1} {}
+```
+
+After the phrases comes a line for each call that has one, a list of
+seven elements: `call`, the class, the command, the file, the line, and
+two lists of names and values. The first has the words of the kind
+`phrase` and their numbers, so a tool knows which phrases go together, as
+the singular and the plural of a text do. The second has the other words
+that are written as they are, but for scripts, bodies, expressions and
+callbacks:
+
+```tcl
+command tell {who role} {text phrase} {plural phrase {}} {-loud}
+```
+
+```tcl
+tell guard "{hp} minute" "{hp} minutes" -loud
+```
+
+```
+call {} tell main/guard.tcl 7 {text 2 plural 3} {who 1 loud 1}
+```
+
+- A command with a subcommand is one element, `{actor tell}`. An option
+  has its name without the `-`, a flag the value 1, a member of an enum of
+  numbers its number, and `args` a list of its words.
+- A word left out, or one known only when the script runs, is in neither
+  list. A call whose phrases are all the empty text has no line.
+- Each call has a line of its own, in the order they are compiled.
+
+- The class is that whose method or constructor has the call, a script
+  for later in it included; the empty string outside of classes. The same
+  text in one class is one phrase, and in two classes it is two, as a
+  translation may differ by who says it.
+- The numbers go from 0 in the order the compiler meets the phrases, so
+  they may change with any change of the scripts: the list and the module
+  come from one run of `dgx_tclc`.
+- A call has the number and not the text. The program keeps the texts
+  itself, as many languages as it needs.
+- -1 is the empty text and a word left out, `{yes phrase {}}` or an
+  option. No other value of its own can be given to the word.
+
+A text the build cannot list is an error of the build: one with a
+substitution, `say "Halt, $name!"`, and any call of such a command with
+`{*}` or `-options`. A callback and `tailcall` cannot call such a
+command. A command named only when the script runs, `$cmd "Halt!"`, gives
+the error as it runs, and so does a text compiled on the chip. A phrase
+with a value in it is given in parts: the phrase with a mark for the
+value, and the value as a word of its own.
+
 ### Adding a set
 
 A component declares its description file in its `CMakeLists.txt`, after
@@ -1945,7 +2053,7 @@ see [Kinds of words](#kinds-of-words):
 | `DGX_TCL_ENUM`, `DGX_TCL_LIST`, `DGX_TCL_ARGS`, `DGX_TCL_VALUE`, `DGX_TCL_VAR` | `enum`, `list`, `args`, `value`, `var` |
 | `DGX_TCL_BODY`, `DGX_TCL_SCRIPT`, `DGX_TCL_EXPR`, `DGX_TCL_CALLBACK` | `body`, `script`, `expr`, `callback` |
 | `DGX_TCL_REF`, `DGX_TCL_NEW`, `DGX_TCL_SELF` | a type of the file, `new` and a class, the first word of a subcommand of a class |
-| `DGX_TCL_GIVEN`, `DGX_TCL_PROC`, `DGX_TCL_METHOD`, `DGX_TCL_BYTES` | `given`, `proc`, `method`, `bytes` |
+| `DGX_TCL_GIVEN`, `DGX_TCL_PROC`, `DGX_TCL_METHOD`, `DGX_TCL_BYTES`, `DGX_TCL_PHRASE` | `given`, `proc`, `method`, `bytes`, `phrase` |
 
 An adapter reads each word by its kind with the calls below and passes it
 to the function of the command. They are for adapters, generated or
@@ -1953,7 +2061,7 @@ written by hand, not for a program:
 
 | Call | Gives |
 | --- | --- |
-| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | the number of a word of the kind `int`, `uint32`, `float`, `bool` or a flag |
+| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | the number of a word of the kind `int`, `uint32`, `float`, `bool` or a flag; `dgx_tcl_word_int(w)` also the number of a word of the kind `phrase` |
 | `dgx_tcl_word_enum(w)` | the number of the word of an enum in its list, an `int` |
 | `dgx_tcl_word_str(w)`, `dgx_tcl_word_path(w)` | the text of a word of the kind `any`; the path of the instance a word of the kind `new` makes, both `dgx_tcl_str_t` |
 | `dgx_tcl_word_bytes(w)` | a word of the kind `bytes`, `dgx_tcl_bytes_t` |
@@ -4549,7 +4657,8 @@ program this way.
 the build makes its own copy, see [Modules](#modules).
 
 ```
-dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] file.tcl ...
+dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] [-P phrases.txt] file.tcl ...
+dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... file.tcl ...
 dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
 dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
 dgx_tclc -w module.lines [-w module.lines]... [error.txt]
@@ -4566,6 +4675,8 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 | `-w file` | a file of line tables written by `-l`, one for each module; may be given several times. `dgx_tclc` then reads the text of an error, from the file named after the options or from the standard input, and prints it with each place of a module without lines turned into the line; then each place as `file:line:` with the text of that line |
 | `-S` | prints the listing of the instructions |
 | `-p file` | writes a line for each procedure of the module, in the order of its table: a Tcl list of its name, its number and the number of its local variables, including the procedures whose names the module leaves out. The name is quoted as a list element, `{b c}`, `{#f}`, with a newline in it written `\n`, so each procedure takes one line; see [Light contexts](#light-contexts). Then the lines of the classes and of the declarations, see [Classes and objects from C](#classes-and-objects-from-c); then a line for each member of an enum a file gives: `enum`, the file, the enum, the member and its number, `enum guard.tcl game distance 3`, see [Constants and enums](tcl-reference-en.md#constants-and-enums) |
+| `-P file` | writes a line for each phrase of the module, a text its calls give to a word of the kind `phrase`: its number, the class, the text, the file and the line; then a line for each call with phrases, see [Phrases](#phrases) |
+| `-r` | runs the module on the computer instead of writing it; goes only with `-c` and `-m`, see [Scripts run on the computer](#scripts-run-on-the-computer) |
 | `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `core dict get` for a subcommand the module calls directly, which the firmware keeps with the whole command, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
 | `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
 | `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
@@ -4818,11 +4929,12 @@ in memory a script makes. In a build that compiles scripts,
 a firmware whose scripts call none holds nothing of it. A program without
 needs adds it itself with `dgx_tcl_add_commands()` of
 `dgx_tcl_draw_commands`, of `dgx_tcl_image_commands` for pictures, of
-`dgx_tcl_charts_commands` for charts and, with `DGX_ENABLE_VSCREEN`, of
-`dgx_tcl_vscreen_commands`, which the headers generated by the build
-declare, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h` and
-`dgx_vscreen_tcl.h`. The calls of the
-program are in `dgx_tcl_draw.h`.
+`dgx_tcl_charts_commands` for charts, with `DGX_ENABLE_VSCREEN` of
+`dgx_tcl_vscreen_commands` and with `DGX_ENABLE_MORPH` of
+`dgx_tcl_morphs_commands`, which the headers generated by the build
+declare, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h`,
+`dgx_vscreen_tcl.h` and `dgx_morph_tcl.h`. The calls of the program are
+in `dgx_tcl_draw.h`.
 
 The program lends the scripts what they draw on and with:
 
@@ -4854,21 +4966,21 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   CMakeLists with `dgx_font_need()`, lent under a name. A font is a
   constant, so the call casts it to `void *`. There is no table of all the
   fonts of DGX by name, and a font the program does not lend is not in
-  the firmware. `dgx text` takes the font named `&font` unless `-font`
+  the firmware. `dgx text draw` takes the font named `&font` unless `-font`
   names another.
 - A picture is a reference too: a file of pictures the program asks for
   with `dgx_image_need()` and opens with `dgx_image_file_open()`. The file
   lives as long as the scripts may use it; a static one, as above, does.
-- A chart is a reference: one a script makes by `dgx chart`, or the
+- A chart is a reference: one a script makes by `dgx chart new`, or the
   program's own `dgx_chart_t`, set up with its series and values and lent
   as `dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart)`.
   The commands push values into a lent chart and draw it as one of a
-  script; `dgx series` refuses it, and its axes are drawn when a script
+  script; `dgx chart series` refuses it, and its axes are drawn when a script
   asks, not again by the chart, as a program in C draws them, and take no
-  drawing memory. `dgx push` takes at most 8 values, so a lent chart of
+  drawing memory. `dgx chart push` takes at most 8 values, so a lent chart of
   more series is pushed from C.
 - A table of colors for screens of 8 bits is a reference: one a script
-  makes by `dgx lut`, or the program's own `uint16_t [256]` of RGB565, as
+  makes by `dgx lut new`, or the program's own `uint16_t [256]` of RGB565, as
   [dgx_lut.h](../include/dgx_lut.h) fills it, lent as
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. The scripts
   only read a lent table, so it may be a constant, cast to `void *`. It
@@ -4887,7 +4999,8 @@ firmware keeps every function of DGX a command it calls may take:
 | Command | Function of DGX |
 | --- | --- |
 | `dgx fill` | `dgx_fill_rectangle()` |
-| `dgx pixel` | `dgx_set_pixel()` |
+| `dgx pixel set` | `dgx_set_pixel()` |
+| `dgx pixel get` | `dgx_vscreen_to_argb8888()` |
 | `dgx line` | `dgx_draw_line()`; with `-width` or `-round`, `dgx_draw_thick_segment()`; with paint, `dgx_draw_polyline_with()` |
 | `dgx rect` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()`, `dgx_draw_round_rectangle()`, `dgx_fill_round_rectangle()`; with paint or a fraction, `dgx_fill_round_rectangle_with()` |
 | `dgx circle` | `dgx_draw_circle()`, `dgx_fill_circle()`; with paint, `dgx_fill_ring_with()`, `dgx_fill_ellipse_with()` |
@@ -4900,40 +5013,44 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx polygon` | `dgx_draw_polyline()`, `dgx_fill_polygon_with()`, `dgx_draw_polyline_with()` |
 | `dgx polyline` | `dgx_draw_polyline()`; with a fraction, `-smooth`, `-monotone` or paint, `dgx_draw_polyline_with()` |
 | `dgx bezier` | `dgx_draw_bezier3()`, `dgx_draw_bezier4()` |
-| `dgx text` | `dgx_font_draw()` |
-| `dgx textsize` | `dgx_font_bounds()` |
-| `dgx size` | none; of a picture, `dgx_image_file_picture()` |
+| `dgx text draw` | `dgx_font_draw()` |
+| `dgx text size` | `dgx_font_bounds()` |
+| `dgx size` | none |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
 | `dgx quad` | `dgx_draw_texture_quad()`; with an option, `dgx_draw_texture_quad_with()` |
-| `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
-| `dgx count` | none |
-| `dgx delay` | `dgx_image_file_delay()` |
-| `dgx frame` | `dgx_image_file_frame()` |
-| `dgx chart`, `dgx series`, `dgx hide`, `dgx values` | none: the record of a chart and its arrays |
-| `dgx plot` | `dgx_chart_draw()` |
-| `dgx push` | `dgx_chart_push()` |
-| `dgx redraw` | `dgx_chart_redraw()` |
-| `dgx axis` | `dgx_chart_axis_draw()` |
-| `dgx axissize` | `dgx_chart_axis_size()` |
-| `dgx scale` | `dgx_chart_scale()` |
-| `dgx place` | `dgx_chart_place_at()` |
-| `dgx at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
-| `dgx pie` | `dgx_chart_pie_draw()` |
+| `dgx image draw` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
+| `dgx image size` | `dgx_image_file_picture()` |
+| `dgx image lut`, `dgx image count` | none |
+| `dgx image delay` | `dgx_image_file_delay()` |
+| `dgx image frame` | `dgx_image_file_frame()` |
+| `dgx chart new`, `dgx chart series`, `dgx chart hide`, `dgx chart values` | none: the record of a chart and its arrays |
+| `dgx chart draw` | `dgx_chart_draw()` |
+| `dgx chart push` | `dgx_chart_push()` |
+| `dgx chart redraw` | `dgx_chart_redraw()` |
+| `dgx chart axis` | `dgx_chart_axis_draw()` |
+| `dgx chart axissize` | `dgx_chart_axis_size()` |
+| `dgx chart scale` | `dgx_chart_scale()` |
+| `dgx chart place` | `dgx_chart_place_at()` |
+| `dgx chart at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
+| `dgx chart pie` | `dgx_chart_pie_draw()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
-| `dgx vscreen` | `dgx_vscreen_from_array()` |
-| `dgx copy` | `dgx_vscreen_to_screen()`; with `-lut`, `dgx_vscreen8_to_screen16()` |
-| `dgx lut`, `dgx relut` | `dgx_lut_gradient()` |
-| `dgx get` | `dgx_vscreen_to_argb8888()` |
-| `dgx destroy` | none |
+| `dgx vscreen new` | `dgx_vscreen_from_array()` |
+| `dgx vscreen copy` | `dgx_vscreen_to_screen()`; with `-lut`, `dgx_vscreen8_to_screen16()` |
+| `dgx vscreen destroy` | `dgx_screen_destroy()` |
+| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
+| `dgx lut get`, `dgx lut destroy` | none |
+| `dgx morph new` | `dgx_morph_glyph_create()`; with `-by cells`, `dgx_morph_plan()`; of a handwritten font, `dgx_hw_morph_create()` |
+| `dgx morph draw` | `dgx_morph_glyph_draw()`, `dgx_morph_draw()` with `dgx_morph_sprite_dot()`; of a handwritten font, `dgx_hw_morph_draw_with()` |
 
-The last six, the screens in memory and their tables of colors, exist only with
-`DGX_ENABLE_VSCREEN`. Without it they are not described, and a script
-that calls one does not build:
-`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
+The commands `dgx vscreen` and `dgx lut`, of the screens in memory and
+their tables of colors, exist only with `DGX_ENABLE_VSCREEN`, and
+`dgx morph` only with `DGX_ENABLE_MORPH`. Without the option they are not
+described, and a script that calls one does not build:
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge`.
 
 The pixels of the screens the scripts make, their tables of colors, the
 records and values of their charts, and the pictures and fonts they take from
@@ -4960,12 +5077,12 @@ a large picture does not take the room of the variables, nor they its.
   long as the screens, charts, pictures and fonts it gave memory to.
   Interpreters of different tasks may take from it at once, if its
   allocator allows that, as the common heap does.
-- The pixels go back when the screen goes: with its last reference, by
-  `dgx destroy`, or when the interpreter ends. What DGX keeps of a screen
+- The pixels go back when the screen goes: with its last reference, by `dgx
+  vscreen destroy`, or when the interpreter ends. What DGX keeps of a screen
   besides its pixels, about 150 bytes, comes from the common heap.
 - `dgx_tcl_draw_screen_release()` is the release function of the type of
   the screens, which the program does not call. It destroys a screen of
-  `dgx vscreen` and gives its pixels back. A screen made by DGX without
+  `dgx vscreen new` and gives its pixels back. A screen made by DGX without
   `user_data`, by `dgx_vscreen_init()`, that a command of the program
   gave the scripts to hold is destroyed by `dgx_screen_destroy()`. The
   screens the program lends with `dgx_tcl_ref_add()` are never released.

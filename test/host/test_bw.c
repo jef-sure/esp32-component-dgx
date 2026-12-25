@@ -4,16 +4,15 @@
 #include "area_walk_ref.h"
 #include "check.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_bw_screen.h"
+#include "dgx_bw_screen_functions.h"
 #include "vscreen/dgx_bw_screen_priv.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
 #include "dgx_morph_sources.h"
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
-
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
 
 static int count_set(dgx_screen_t *s)
 {
@@ -137,15 +136,15 @@ static void test_bw_text(void)
         dgx_screen_t *ref = dgx_vscreen_init(width, 24, 8, DgxScreenRGB);
         CHECK(dgx_vscreen_is_linear(lin));
         for (int x = -6; x <= width - 6; x += 9) {
-            dgx_font_string_utf8_screen(bw, x, 14, "Ag", 1, DgxOutputNormal, 1, &TerminusTTFMedium12, NULL, NULL);
-            dgx_font_string_utf8_screen(lin, x, 14, "Ag", 1, DgxOutputNormal, 1, &TerminusTTFMedium12, NULL, NULL);
-            dgx_font_string_utf8_screen(ref, x, 14, "Ag", 1, DgxOutputNormal, 1, &TerminusTTFMedium12, NULL, NULL);
+            dgx_font_draw(&(dgx_font_context_t){.scr = bw, .font = &TerminusTTFMedium12, .color = 1}, x, 14, "Ag");
+            dgx_font_draw(&(dgx_font_context_t){.scr = lin, .font = &TerminusTTFMedium12, .color = 1}, x, 14, "Ag");
+            dgx_font_draw(&(dgx_font_context_t){.scr = ref, .font = &TerminusTTFMedium12, .color = 1}, x, 14, "Ag");
         }
         CHECK(count_set(ref) > 20);
         CHECK(same_pixels(ref, bw));
         CHECK(same_pixels(ref, lin));
         /* raw copies between the two layouts are refused */
-        CHECK(!dgx_vscreen_copy(bw, lin) || bw->height % 8 != 0);
+        CHECK(dgx_vscreen_copy(bw, lin) != ESP_OK || bw->height % 8 != 0);
         CHECK(dgx_vscreen_clone(bw) == NULL);
         dgx_screen_destroy(&bw);
         dgx_screen_destroy(&lin);
@@ -191,7 +190,7 @@ static int reference_char(dgx_screen_t *scr, int x, int y, uint32_t cp, dgx_outp
     dgx_orientation_t xdir = dgx_output_orientation_xdir(o);
     dgx_orientation_t ydir = dgx_output_orientation_ydir(o);
     bool              swap = dgx_output_orientation_swap_xy(o);
-    int16_t           advance;
+    int               advance;
     const dgx_glyph_t    *g = dgx_font_glyph(font, cp, &advance);
     if (!g) return advance;
     dgx_bw_bitmap_t bmap   = dgx_bw_bitmap_make_of((uint8_t *)dgx_font_glyph_data(font, g), g->width, g->height, font->f_type == DGX_FONT_BITMAP_STREAM);
@@ -228,7 +227,7 @@ static void test_text_orientations(void)
         for (int scale = 1; scale <= 3; ++scale) {
             dgx_screen_t *got = dgx_vscreen_init(90, 90, 8, DgxScreenRGB);
             dgx_screen_t *ref = dgx_vscreen_init(90, 90, 8, DgxScreenRGB);
-            dgx_font_string_utf8_screen(got, 45, 45, "Ag#1", 1, (dgx_output_orientation_t)o, scale, font, NULL, NULL);
+            dgx_font_draw(&(dgx_font_context_t){.scr = got, .font = font, .color = 1, .orientation = (dgx_output_orientation_t)o, .scale = scale}, 45, 45, "Ag#1");
             int  x = 45, y = 45;
             bool swap = dgx_output_orientation_swap_xy((dgx_output_orientation_t)o);
             for (const char *c = "Ag#1"; *c; ++c) {
@@ -262,7 +261,7 @@ static void test_utf8(void)
             ++n;
         }
         CHECK(idx == len);
-        dgx_font_string_bounds(str, &TerminusTTFMedium12, NULL, NULL);
+        dgx_font_bounds(&(dgx_font_context_t){.font = &TerminusTTFMedium12}, str, NULL, NULL);
         free(str);
     }
     /* a character after a broken sequence is not swallowed */
@@ -324,7 +323,7 @@ static void count_dot(void *user_data, const dgx_point_2d_t *p, uint8_t intensit
 static void test_font_morph(void)
 {
     const dgx_font_t *font = &TerminusTTFMedium12;
-    int16_t     adv;
+    int         adv;
     CHECK(dgx_font_glyph(font, 'A', &adv) != NULL);
     CHECK(dgx_font_glyph(font, 0x10ffff, &adv) == NULL);
 
@@ -469,5 +468,3 @@ int main(void)
     test_tall_pages();
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

@@ -41,20 +41,20 @@ static void put(const uint8_t *data, uint32_t bytes)
         if (++at_x > window_r) at_x = window_l, ++at_y;
     }
 }
-static void bus_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void bus_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     window_begun = false;
     pending_command = cmd;
     if (cmd == RAMWR) at_x = window_l, at_y = window_t;
 }
-static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
+static void bus_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
 {
     if (pending_command == CASET) window_l = data[0] << 8 | data[1], window_r = data[2] << 8 | data[3];
     else if (pending_command == RASET) window_t = data[0] << 8 | data[1], window_b = data[2] << 8 | data[3];
     else if (pending_command == RAMWR) put(data, lenbits / 8u);
     pending_command = 0;
 }
-static void bus_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
+static void bus_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
 {
     /* with RAMWR held the pixels begin at the window, with no command they go on, as 0x3C does */
     if (pending_command == RAMWR) {
@@ -65,7 +65,7 @@ static void bus_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t
     }
     put(data, lenbits / 8u);
 }
-static void bus_sync_write(struct _dgx_bus_protocols_t *bus) { pending_command = 0; }
+static void bus_sync_write(struct dgx_bus_protocols_t *bus) { pending_command = 0; }
 
 typedef dgx_bit_matrix_t *(*seed_func_t)(void);
 

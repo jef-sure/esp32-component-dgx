@@ -16,9 +16,6 @@
 #include "fonts/TerminusTTFMedium12.h"
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 #define W 640
 #define H 440
 
@@ -101,7 +98,7 @@ static void record(dgx_screen_t *scr, int left, int right, int top, int bottom)
 static const char *const texts[] = {"Ёжик, 15!", "соревнований", "привет\nёж", "у", "08", "её ёж"};
 #define TEXTS ((int)(sizeof(texts) / sizeof(*texts)))
 
-/* a size across, a size down as the context takes them (0: as across), and the two as the calls with arguments take them */
+/* a size across, a size down as the context takes them (0: as across), and the two given in full */
 static const struct
 {
     float cx, cy, sx, sy;
@@ -119,7 +116,7 @@ static const struct
 static const int pens[] = {1, 2, 3, 4, 7, 10, DGX_PEN_SOFT | 1, DGX_PEN_SOFT | 2, DGX_PEN_SOFT | 3, DGX_PEN_SOFT | 6, DGX_PEN_SOFT | 9};
 #define PENS ((int)(sizeof(pens) / sizeof(*pens)))
 
-/* dgx_hw_draw() against dgx_hw_draw_text_xy(), on a screen of ink (a soft pen is soft there) and on one of colors */
+/* a size down left out against both sizes given, on a screen of ink (a soft pen is soft there) and on one of colors */
 static void draws_the_same(void)
 {
     const dgx_font_t *font = &font0ss;
@@ -140,7 +137,7 @@ static void draws_the_same(void)
                                                       .joined  = joined != 0};
                         wipe(a), wipe(b);
                         dgx_hw_draw(&ctx, 30, 150, texts[k]);
-                        dgx_hw_draw_text_xy(b, 30, 150, font, texts[k], sizes[z].sx, sizes[z].sy, pens[p], color, joined != 0);
+                        dgx_hw_draw(&(dgx_hw_context_t){.scr = b, .font = font, .scale_x = sizes[z].sx, .scale_y = sizes[z].sy, .width = pens[p], .color = color, .joined = joined != 0}, 30, 150, texts[k]);
                         const int differ = same(a, b);
                         if (differ)
                             fprintf(stderr, "%d bits, text %d size %d pen %#x joined %d: %d rows differ\n", bits, k, z, pens[p], joined, differ);
@@ -154,14 +151,14 @@ static void draws_the_same(void)
             const dgx_hw_context_t zero = {.scr = a, .font = font, .color = color};
             wipe(a), wipe(b);
             dgx_hw_draw(&zero, 20, 200, "ёж");
-            dgx_hw_draw_text(b, 20, 200, font, "ёж", 1.0f, 1, color, false);
+            dgx_hw_draw(&(dgx_hw_context_t){.scr = b, .font = font, .scale_x = 1.0f, .width = 1, .color = color}, 20, 200, "ёж");
             CHECK(same(a, b) == 0 && ink(a) > 200);
             const dgx_hw_context_t soft = {.scr = a, .font = font, .scale_y = 0.5f, .width = DGX_PEN_SOFT, .color = color, .joined = true};
             wipe(a), wipe(b);
             dgx_hw_draw(&soft, 20, 200, "ёж");
-            dgx_hw_draw_text_xy(b, 20, 200, font, "ёж", 1.0f, 0.5f, DGX_PEN_SOFT | 1, color, true);
+            dgx_hw_draw(&(dgx_hw_context_t){.scr = b, .font = font, .scale_x = 1.0f, .scale_y = 0.5f, .width = DGX_PEN_SOFT | 1, .color = color, .joined = true}, 20, 200, "ёж");
             CHECK(same(a, b) == 0 && ink(a) > 200);
-            /* what is below nothing stays nothing, as in the calls with arguments */
+            /* what is below nothing stays nothing */
             const dgx_hw_context_t none = {.scr = a, .font = font, .scale_x = 0.4f, .width = -3, .color = color};
             wipe(a);
             dgx_hw_draw(&none, 20, 200, "ёж");
@@ -172,7 +169,7 @@ static void draws_the_same(void)
     }
 }
 
-/* a text written from a context goes as one begun with arguments, step for step; the context may go once it is begun */
+/* a text written with the size down left out goes as one with both given, step for step; the context may go once it is begun */
 static void writes_the_same(void)
 {
     const dgx_font_t         *font = &font0ss;
@@ -189,7 +186,7 @@ static void writes_the_same(void)
             const float all = dgx_hw_text_effort(font, text, true, paced ? &pace : NULL);
             wipe(a), wipe(b);
             dgx_hw_writing_begin_with(&wa, &ctx, 12, 160, text);
-            dgx_hw_writing_begin_xy(&wb, b, 12, 160, font, text, 0.45f, k ? 0.3f : 0.45f, widths[k], 0xff, true, paced ? &pace : NULL);
+            dgx_hw_writing_begin_with(&wb, &(dgx_hw_context_t){.scr = b, .font = font, .scale_x = 0.45f, .scale_y = k ? 0.3f : 0.45f, .width = widths[k], .color = 0xff, .joined = true, .pace = paced ? pace : (dgx_hw_pace_t){0}}, 12, 160, text);
             memset(&ctx, 0x55, sizeof(ctx)); /* nothing of it is kept */
             CHECK(ink(a) == 0);              /* begun, nothing drawn */
             int  differ = 0, steps = 0;
@@ -208,7 +205,7 @@ static void writes_the_same(void)
     dgx_screen_destroy(&b);
 }
 
-/* a frame of a morph from a context is the frame drawn with arguments */
+/* a frame of a morph with the size down left out is the frame with both given */
 static void morphs_the_same(void)
 {
     const dgx_font_t     *font = &font0ss;
@@ -221,19 +218,19 @@ static void morphs_the_same(void)
             const dgx_hw_context_t ctx = {
                 .scr = a, .scale_x = 0.5f, .scale_y = k & 1 ? 0.8f : 0, .width = k & 2 ? DGX_PEN_SOFT | 5 : 3, .color = 0xff};
             wipe(a), wipe(b);
-            dgx_hw_morph_draw_with(m, ts[k], &ctx, 40, 200);
-            dgx_hw_morph_draw_xy(m, ts[k], b, 40, 200, 0.5f, k & 1 ? 0.8f : 0.5f, k & 2 ? DGX_PEN_SOFT | 5 : 3, 0xff);
+            dgx_hw_morph_draw_with(&ctx, 40, 200, m, ts[k]);
+            dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = b, .scale_x = 0.5f, .scale_y = k & 1 ? 0.8f : 0.5f, .width = k & 2 ? DGX_PEN_SOFT | 5 : 3, .color = 0xff}, 40, 200, m, ts[k]);
             CHECK(same(a, b) == 0 && ink(a) > 100);
         }
         /* the defaults are those of a text */
         const dgx_hw_context_t zero = {.scr = a, .color = 0xff};
         wipe(a), wipe(b);
-        dgx_hw_morph_draw_with(m, 0.5f, &zero, 20, 200);
-        dgx_hw_morph_draw(m, 0.5f, b, 20, 200, 1.0f, 1, 0xff);
+        dgx_hw_morph_draw_with(&zero, 20, 200, m, 0.5f);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = b, .scale_x = 1.0f, .width = 1, .color = 0xff}, 20, 200, m, 0.5f);
         CHECK(same(a, b) == 0 && ink(a) > 100);
         /* no morph, nothing drawn */
         wipe(a);
-        dgx_hw_morph_draw_with(NULL, 0.5f, &zero, 20, 200);
+        dgx_hw_morph_draw_with(&zero, 20, 200, NULL, 0.5f);
         CHECK(ink(a) == 0);
     }
     dgx_hw_morph_destroy(&m);
@@ -384,13 +381,13 @@ static void morph_bounds_hold_the_frames(void)
             for (int p = 0; p < PENS; p += 2) {
                 const dgx_hw_context_t ctx = {.scr = s, .scale_x = sizes[z].cx, .scale_y = sizes[z].cy, .width = pens[p], .color = 0xff};
                 int                    l, t, w, h;
-                CHECK(dgx_hw_morph_bounds(m, &ctx, &l, &t, &w, &h) && w > 0 && h > 0);
+                CHECK(dgx_hw_morph_bounds(&ctx, m, &l, &t, &w, &h) && w > 0 && h > 0);
                 if (w + 24 > W || h + 24 > H) continue;
                 const int x = 11 - l, y = 12 - t;
                 for (int i = 0; i <= 8; ++i) {
                     int il = 0, it = 0, ir = 0, ib = 0;
                     wipe(s);
-                    dgx_hw_morph_draw_with(m, i / 8.0f, &ctx, x, y);
+                    dgx_hw_morph_draw_with(&ctx, x, y, m, i / 8.0f);
                     if (!ink_box(s, &il, &it, &ir, &ib)) continue; /* a text out of nothing has no first frame */
                     ++frames;
                     if (il < x + l || it < y + t || ir > x + l + w - 1 || ib > y + t + h - 1) {
@@ -411,7 +408,7 @@ static void morph_bounds_hold_the_frames(void)
     if (m) {
         const dgx_hw_context_t ctx = {.font = font, .scale_x = 0.5f, .width = 3};
         int                    l, t, w, h, l1, t1, w1, h1, l2, t2, w2, h2;
-        CHECK(dgx_hw_morph_bounds(m, &ctx, &l, &t, &w, &h));
+        CHECK(dgx_hw_morph_bounds(&ctx, m, &l, &t, &w, &h));
         CHECK(dgx_hw_bounds(&ctx, "15", &l1, &t1, &w1, &h1) && dgx_hw_bounds(&ctx, "08", &l2, &t2, &w2, &h2));
         CHECK(l <= l1 && t <= t1 && l + w >= l1 + w1 && t + h >= t1 + h1);
         CHECK(l <= l2 && t <= t2 && l + w >= l2 + w2 && t + h >= t2 + h2);
@@ -420,18 +417,18 @@ static void morph_bounds_hold_the_frames(void)
         const int ur = l1 + w1 > l2 + w2 ? l1 + w1 : l2 + w2, ub = t1 + h1 > t2 + h2 ? t1 + h1 : t2 + h2;
         CHECK(w <= (ur - ul) * 2 && h <= (ub - ut) * 2);
         /* any output may be left out; a pen below nothing paints nothing */
-        CHECK(dgx_hw_morph_bounds(m, &ctx, NULL, NULL, &w1, NULL) && w1 == w);
+        CHECK(dgx_hw_morph_bounds(&ctx, m, NULL, NULL, &w1, NULL) && w1 == w);
         const dgx_hw_context_t penless = {.scale_x = 0.5f, .width = -2};
-        CHECK(!dgx_hw_morph_bounds(m, &penless, &l, &t, &w, &h) && l == 0 && t == 0 && w == 0 && h == 0);
+        CHECK(!dgx_hw_morph_bounds(&penless, m, &l, &t, &w, &h) && l == 0 && t == 0 && w == 0 && h == 0);
         /* the defaults are those of a text */
         const dgx_hw_context_t zero = {0}, one = {.scale_x = 1, .scale_y = 1, .width = 1};
-        CHECK(dgx_hw_morph_bounds(m, &zero, &l, &t, &w, &h) && dgx_hw_morph_bounds(m, &one, &l1, &t1, &w1, &h1));
+        CHECK(dgx_hw_morph_bounds(&zero, m, &l, &t, &w, &h) && dgx_hw_morph_bounds(&one, m, &l1, &t1, &w1, &h1));
         CHECK(l == l1 && t == t1 && w == w1 && h == h1);
     }
     dgx_hw_morph_destroy(&m);
     int                    l = 7, t = 7, w = 7, h = 7;
     const dgx_hw_context_t ctx = {.scale_x = 0.5f, .width = 3};
-    CHECK(!dgx_hw_morph_bounds(NULL, &ctx, &l, &t, &w, &h) && l == 0 && t == 0 && w == 0 && h == 0);
+    CHECK(!dgx_hw_morph_bounds(&ctx, NULL, &l, &t, &w, &h) && l == 0 && t == 0 && w == 0 && h == 0);
 
     /* letter by letter: every letter is a morph, drawn from the same context at the same place */
     dgx_hw_morph_text_t *text = dgx_hw_morph_text_create(font, "15:08", "23:59", false);
@@ -440,7 +437,7 @@ static void morph_bounds_hold_the_frames(void)
         const dgx_hw_context_t c  = {.scr = s, .scale_x = 0.4f, .width = DGX_PEN_SOFT | 4, .color = 0xff};
         int                    bl = 0, bt = 0, br = 0, bb = 0, n = 0;
         for (size_t i = 0; i < text->length; ++i) {
-            if (!dgx_hw_morph_bounds(text->letters[i], &c, &l, &t, &w, &h)) continue;
+            if (!dgx_hw_morph_bounds(&c, text->letters[i], &l, &t, &w, &h)) continue;
             if (!n || l < bl) bl = l;
             if (!n || t < bt) bt = t;
             if (!n || l + w - 1 > br) br = l + w - 1;
@@ -454,7 +451,7 @@ static void morph_bounds_hold_the_frames(void)
             int il = 0, it = 0, ir = 0, ib = 0;
             wipe(s);
             for (size_t i = 0; i < text->length; ++i)
-                dgx_hw_morph_draw_with(text->letters[i], (step + (int)i) % 7 / 6.0f, &c, x, y);
+                dgx_hw_morph_draw_with(&c, x, y, text->letters[i], (step + (int)i) % 7 / 6.0f);
             if (!ink_box(s, &il, &it, &ir, &ib)) ++wrong;
             else wrong += il < x + bl || it < y + bt || ir > x + br || ib > y + bb;
         }
@@ -490,9 +487,9 @@ static void one_update_a_call(void)
     dgx_hw_morph_t *m = dgx_hw_morph_create(font, "15", "08", false);
     CHECK(m != NULL);
     if (m) {
-        CHECK(dgx_hw_morph_bounds(m, &ctx, &l, &t, &w, &h));
+        CHECK(dgx_hw_morph_bounds(&ctx, m, &l, &t, &w, &h));
         updates = 0;
-        dgx_hw_morph_draw_with(m, 0.5f, &ctx, 20, 150);
+        dgx_hw_morph_draw_with(&ctx, 20, 150, m, 0.5f);
         CHECK(updates == 1);
         CHECK(up_left >= 20 + l && up_top >= 150 + t && up_right <= 20 + l + w - 1 && up_bottom <= 150 + t + h - 1);
     }
@@ -521,5 +518,3 @@ int main(void)
     one_update_a_call();
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

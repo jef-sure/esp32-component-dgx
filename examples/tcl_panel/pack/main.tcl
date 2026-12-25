@@ -16,17 +16,17 @@ set icon [romfs picture &res pictures/icon.dgxi]
 # behind a bus cannot be read back
 proc say {y text color} {
     global font paper width
-    dgx text &screen 0 $y $text -font $font -color $color -bg $paper -field $width -align center
+    dgx text draw &screen 0 $y $text -font $font -color $color -bg $paper -field $width -align center
 }
 
-lassign [dgx size $icon] icon_width icon_height
-dgx image &screen [expr {($width - $icon_width) / 2}] 30 $icon -color $yellow -paper $paper
+lassign [dgx image size $icon] icon_width icon_height
+dgx image draw &screen [expr {($width - $icon_width) / 2}] 30 $icon -color $yellow -paper $paper
 
 # the first line of a text of the pack, in lines as wide as the display
 set y 112
 set line ""
 foreach word [split [lindex [split [romfs read &res texts/hello.txt] \n] 0]] {
-    if {[lindex [dgx textsize "$line $word" -font $font] 0] > $width - 20} {
+    if {[lindex [dgx text size "$line $word" -font $font] 0] > $width - 20} {
         say $y $line $ink
         incr y 24
         set line ""

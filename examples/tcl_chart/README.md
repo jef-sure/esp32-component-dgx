@@ -1,6 +1,6 @@
 # DGX Tcl Chart
 
-A Tcl script draws a chart on the display of a CYD (ESP32-2432S028R, a 320x240 ILI9341 on SPI). The program in C sets up the display and the [Tcl interpreter of DGX](../../docs/tcl-en.md), lends the script what it draws on and with, and runs it; the chart is made and drawn by the script, `main/chart.tcl`, with [the commands `dgx` of charts](../../docs/tcl-reference-en.md#dgx-chart).
+A Tcl script draws a chart on the display of a CYD (ESP32-2432S028R, a 320x240 ILI9341 on SPI). The program in C sets up the display and the [Tcl interpreter of DGX](../../docs/tcl-en.md), lends the script what it draws on and with, and runs it; the chart is made and drawn by the script, `main/chart.tcl`, with [the commands `dgx` of charts](../../docs/tcl-reference-en.md#dgx-chart-new).
 
 What the program gives the script:
 
@@ -14,7 +14,7 @@ What the screen shows:
 2. A chart of the last 60 seconds: the humidity as translucent blue bars on the scale on the right, in %, and over them the temperature as a soft orange curve on the scale on the left, in degrees with one decimal. A grid crosses the field at the steps of the left scale and at every tenth second, and the seconds are written under it.
 3. Every second a new value of each comes in at the right and the others move to the left. When the values leave the range of a scale, the scale changes, the chart is drawn whole and its axes with it.
 
-The values are made up by the script from sines; a program with a sensor gives them as commands of its own, as `[temperature]` in the [reference](../../docs/tcl-reference-en.md#dgx-pie) does.
+The values are made up by the script from sines; a program with a sensor gives them as commands of its own, as `[temperature]` in the [reference](../../docs/tcl-reference-en.md#dgx-chart-pie) does.
 
 The chart keeps the values in tenths of a degree, as integers, and the left axis writes them with `-decimals 1`. The series are drawn in the order the script adds them, each over the ones before, so the bars come first. A display behind a bus cannot be read back: `-paper` gives the soft edges of the curve and the translucent bars the color they are mixed with, and the axes take it too, so that their labels drawn again when a scale changes leave nothing of the old ones.
 

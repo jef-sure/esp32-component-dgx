@@ -18,22 +18,6 @@ extern "C" {
 // @formatter:on
 #endif
 
-typedef struct _dgx_i2c_bus_t
-{
-    dgx_bus_protocols_t     protocols;
-    uint8_t                 i2c_address;
-    i2c_port_t              i2c_num;
-    gpio_num_t              sda;
-    gpio_num_t              sclk;
-    int                     clock_speed_hz;
-    i2c_master_dev_handle_t dev_handle;
-    i2c_master_bus_handle_t bus_handle;
-    uint8_t                 cmd_single;
-    uint8_t                 cmd_stream;
-    uint8_t                 data_stream;
-    bool                    owns_master_bus; /* the master bus is DGX's, shared by its displays on the port */
-} dgx_i2c_bus_t;
-
 /**
  * @brief Initialize an I2C bus backend for a display panel, on a master bus DGX owns.
  *

@@ -1,6 +1,5 @@
 /*
- * The filled figures under one scheme of names, dgx_fill_*, and the names of before, deprecated until DGX 1.0,
- * which draw the same; dgx_draw_thick_line() and dgx_draw_line_thick() likewise. dgx_fill_ellipse() is the whole
+ * The filled figures against each other. dgx_fill_ellipse() is the whole
  * turn of dgx_fill_sector() and, with equal radii, the circle of dgx_fill_circle(); it is the outline of
  * dgx_draw_ellipse() and all within it. dgx_draw_triangle() is three lines of dgx_draw_line().
  */
@@ -11,9 +10,6 @@
 #include "check.h"
 #include "dgx_draw.h"
 #include "dgx_vscreen.h"
-
-/* the names of before are what this test calls: they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
 
 #define W 96
 #define H 80
@@ -66,64 +62,6 @@ static void record(dgx_screen_t *scr, int left, int right, int top, int bottom)
 {
     (void)scr, (void)left, (void)right, (void)top, (void)bottom;
     ++calls;
-}
-
-/* the types the calls have, by either name */
-typedef void (*circle_func)(dgx_screen_t *scr, int x, int y, int r, uint32_t color);
-typedef void (*sector_func)(dgx_screen_t *scr, int x, int y, int rx, int ry, float from, float to, uint32_t color);
-typedef void (*triangle_func)(dgx_screen_t *scr, int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
-typedef void (*polygon4_func)(dgx_screen_t *scr, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, uint32_t color);
-typedef void (*line_func)(dgx_screen_t *scr, int x1, int y1, int x2, int y2, int width, uint32_t color);
-
-/*
- * A name of before takes the arguments of its function of now, taken as a pointer of its type, and
- * called, it draws the same picture. A program written with the old names compiles as it did.
- */
-static void test_names(dgx_screen_t *a, dgx_screen_t *b)
-{
-    const circle_func   circle_old = dgx_solid_circle, circle_new = dgx_fill_circle;
-    const sector_func   sector_old = dgx_solid_sector, sector_new = dgx_fill_sector;
-    const triangle_func triangle_old = dgx_draw_triangle_solid, triangle_new = dgx_fill_triangle;
-    const polygon4_func polygon4_old = dgx_draw_polygon4_solid, polygon4_new = dgx_fill_polygon4;
-    const line_func     line_old = dgx_draw_line_thick, line_new = dgx_draw_thick_line;
-    CHECK(circle_old && circle_new && sector_old && sector_new && triangle_old && triangle_new && polygon4_old && polygon4_new && line_old &&
-          line_new);
-
-    int bad = 0;
-    for (int i = 0; i < 300; ++i) {
-        const int x = rnd(-10, W + 10), y = rnd(-10, H + 10), r = rnd(0, 30), rx = rnd(0, 30), ry = rnd(0, 30);
-        const int x1 = rnd(-10, W + 10), y1 = rnd(-10, H + 10), x2 = rnd(-10, W + 10), y2 = rnd(-10, H + 10), x3 = rnd(0, W), y3 = rnd(0, H);
-        const float from = (float)rnd(-360, 360), to = (float)rnd(-360, 720);
-        const int   soft = a->color_bits == 8 && (i & 1) ? DGX_PEN_SOFT : 0;
-        clear(a), clear(b);
-        dgx_solid_circle(a, x, y, r | soft, color_of(a));
-        dgx_fill_circle(b, x, y, r | soft, color_of(b));
-        bad += differ(a, b) != 0;
-        clear(a), clear(b);
-        dgx_solid_sector(a, x, y, rx, ry, from, to, color_of(a));
-        dgx_fill_sector(b, x, y, rx, ry, from, to, color_of(b));
-        bad += differ(a, b) != 0;
-        clear(a), clear(b);
-        dgx_draw_triangle_solid(a, x, y, x1, y1, x2, y2, color_of(a));
-        dgx_fill_triangle(b, x, y, x1, y1, x2, y2, color_of(b));
-        bad += differ(a, b) != 0;
-        clear(a), clear(b);
-        dgx_draw_polygon4_solid(a, x, y, x1, y1, x2, y2, x3, y3, color_of(a));
-        dgx_fill_polygon4(b, x, y, x1, y1, x2, y2, x3, y3, color_of(b));
-        bad += differ(a, b) != 0;
-    }
-    CHECK(bad == 0);
-
-    /* the thick line by both names, with the same arguments */
-    bad = 0;
-    for (int i = 0; i < 300; ++i) {
-        const int x1 = rnd(-10, W + 10), y1 = rnd(-10, H + 10), x2 = rnd(-10, W + 10), y2 = rnd(-10, H + 10), width = rnd(1, 11);
-        clear(a), clear(b);
-        dgx_draw_line_thick(a, x1, y1, x2, y2, width, color_of(a));
-        dgx_draw_thick_line(b, x1, y1, x2, y2, width, color_of(b));
-        bad += differ(a, b) != 0;
-    }
-    CHECK(bad == 0);
 }
 
 /*
@@ -327,8 +265,6 @@ int main(void)
     dgx_screen_t *a8 = dgx_vscreen_init(W, H, 8, DgxScreenRGB), *b8 = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
     CHECK(a16 && b16 && a8 && b8);
 
-    test_names(a16, b16);
-    test_names(a8, b8);
     test_ellipse(a16, b16);
     test_ellipse(a8, b8);
     test_ellipse_outline(a16, b16);
@@ -342,5 +278,3 @@ int main(void)
     dgx_screen_destroy(&a16), dgx_screen_destroy(&b16), dgx_screen_destroy(&a8), dgx_screen_destroy(&b8);
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

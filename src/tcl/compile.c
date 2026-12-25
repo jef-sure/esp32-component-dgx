@@ -436,6 +436,20 @@ typedef struct
     int32_t  number;
 } fmember_t;
 
+/* a phrase, a word of the kind phrase: the name of its class, or NONE, and its text, of the pool, and where it is first */
+typedef struct
+{
+    uint32_t cls, text, file, line;
+} cphrase_t;
+
+/* a call that has phrases: the name of its class, or NONE, its place, and the lists of its words, for opts.phrase_calls */
+typedef struct
+{
+    const dgx_tcl_command_t *d;
+    const char              *phrases, *words;
+    uint32_t                 cls, file, line;
+} cpcall_t;
+
 struct dgxt_comp
 {
     dgxt_mem_t           *m;
@@ -519,6 +533,14 @@ struct dgxt_comp
     uint32_t const_why; /* a text of the pool */
     /* the enums the files give (fenum_t), and their members (fmember_t) */
     vec_t fenums, fmembers;
+    /*
+     * The phrases (cphrase_t) by their numbers, and how many words have
+     * been one so far. pclass is the class whose method or constructor is
+     * compiled, or NONE: the scripts in it, which run at the global level,
+     * have its phrases too.
+     */
+    vec_t    phrases, phcalls; /* cphrase_t, cpcall_t */
+    uint32_t pwritten, pclass;
     const char *const *ofields;
     uint32_t           nofields, onparams;
     bool               owned;
@@ -3710,20 +3732,26 @@ bool dgxt_comp_c_named(const dgxt_comp_t *c, const char *name, size_t len, bool 
     return false;
 }
 
-/* the subcommands the descriptions give a name, in the order of their texts, in memory of the compiler; NULL without it */
-static const char **sorted_subs(dgxt_comp_t *c, const char *name, size_t len, uint32_t *count)
+/*
+ * The subcommands the descriptions give a name, of the group m looks in, in
+ * the order of their texts, in memory of the compiler for *room of them;
+ * NULL without it.
+ */
+static const char **sorted_subs(dgxt_comp_t *c, const char *name, size_t len, const dgxt_sub_match_t *m, uint32_t *count, uint32_t *room)
 {
+    size_t   wlen;
     uint32_t n = 0, all = c_count(c);
     for (uint32_t i = 0; i < all; i++) {
         const dgx_tcl_command_t *d = c_at(c, i);
-        n += d->sub && strlen(d->name) == len && !memcmp(d->name, name, len);
+        n += d->sub && same_name(d->name, name, len);
     }
-    const char **subs = dgxt_alloc(c->m, (n ? n : 1) * sizeof *subs);
+    *room             = n ? n : 1;
+    const char **subs = dgxt_alloc(c->m, *room * sizeof *subs);
     if (!subs) return oom(c), NULL;
     *count = 0;
     for (uint32_t i = 0; i < all; i++) {
         const dgx_tcl_command_t *d = c_at(c, i);
-        if (!d->sub || strlen(d->name) != len || memcmp(d->name, name, len)) continue;
+        if (!d->sub || !same_name(d->name, name, len) || !dgxt_cdesc_sub_word(m, d->sub, &wlen)) continue;
         uint32_t at = (*count)++;
         while (at && strcmp(subs[at - 1], d->sub) > 0) {
             subs[at] = subs[at - 1];
@@ -3735,29 +3763,38 @@ static const char **sorted_subs(dgxt_comp_t *c, const char *name, size_t len, ui
 }
 
 /*
- * The subcommand of a command in C a text names: the whole name, or any
+ * The subcommand of a command in C a text names: the whole word, or any
  * unambiguous prefix, as Tcl takes the subcommand of an ensemble; NULL with
  * the error of Tcl at place pos.
  */
-const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t len, const char *sub, size_t slen, uint32_t pos)
+const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t len, const char *group, size_t skip, const char *sub, size_t slen,
+                                       uint32_t pos)
 {
-    const dgx_tcl_command_t *found = dgxt_comp_c_find(c, name, len, sub, slen);
-    uint32_t                 count = 0, all = c_count(c);
-    if (found) return found;
+    dgxt_sub_match_t m = {.text = sub, .len = slen, .group = group, .skip = skip};
+    uint32_t         count, room, all = c_count(c);
     /* an empty text begins every subcommand: it names the only one, as Tcl takes it */
     for (uint32_t i = 0; i < all; i++) {
         const dgx_tcl_command_t *d = c_at(c, i);
-        if (d->sub && strlen(d->name) == len && !memcmp(d->name, name, len) && strlen(d->sub) > slen && !memcmp(d->sub, sub, slen)) {
-            found = d;
-            count++;
-        }
+        if (d->sub && same_name(d->name, name, len)) dgxt_cdesc_sub_try(&m, d);
     }
-    if (count == 1) return found;
-    const char **subs = sorted_subs(c, name, len, &count);
+    if (m.matches == 1) return m.found;
+    const char **subs = sorted_subs(c, name, len, &m, &count, &room);
     if (!subs) return NULL;
-    if (err_begin(c, pos)) dgxt_cdesc_sub_error(subs, count, sub, slen, c->err->text, DGXT_COMPILE_ERROR_MAX);
-    dgxt_free(c->m, subs, (count ? count : 1) * sizeof *subs);
+    if (err_begin(c, pos)) dgxt_cdesc_sub_error(subs, count, skip, sub, slen, c->err->text, DGXT_COMPILE_ERROR_MAX);
+    dgxt_free(c->m, subs, room * sizeof *subs);
     return NULL;
+}
+
+/* the error of a call with no word after its name, or after the word of a group, the first skip bytes of group; false */
+static bool no_sub(dgxt_comp_t *c, const char *written, size_t wlen, const char *group, size_t skip, uint32_t pos)
+{
+    if (!err_begin(c, pos)) return false;
+    err_put(c, "wrong # args: should be \"", 25);
+    err_put(c, written, wlen);
+    err_put(c, " ", 1);
+    err_put(c, group, skip);
+    err_put(c, "subcommand ?arg ...?\"", 21);
+    return false;
 }
 
 /*
@@ -3767,23 +3804,22 @@ const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t 
  */
 static bool compile_c(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const char *name, size_t len, bool subs, const char *written, size_t wlen)
 {
-    const char *sub;
-    size_t      slen;
+    const char *sub, *group = "";
+    size_t      slen, skip = 0;
     if (!subs) return dgxt_compile_ccall(c, cmd, dgxt_comp_c_find(c, name, len, NULL, 0), 1);
-    if (cmd->nwords < 2) {
-        if (!err_begin(c, dgxt_comp_pos(c, cmd, 0))) return false;
-        err_put(c, "wrong # args: should be \"", 25);
-        err_put(c, written, wlen);
-        err_put(c, " subcommand ?arg ...?\"", 22);
-        return false;
+    /* the word of a subcommand, and after the word of a group one more */
+    for (uint32_t at = 1;; at++) {
+        if (cmd->nwords <= at) return no_sub(c, written, wlen, group, skip, dgxt_comp_pos(c, cmd, 0));
+        if (!dgxt_comp_const(c, cmd, at, &sub, &slen)) {
+            if (c->failed) return false;
+            dgxt_comp_by_name(c, name, len, NULL, 0, dgxt_comp_pos(c, cmd, at));
+            return invoke_named(c, cmd, name, len, written, wlen);
+        }
+        const dgx_tcl_command_t *d = dgxt_comp_sub(c, name, len, group, skip, sub, slen, dgxt_comp_pos(c, cmd, at));
+        if (!d) return false;
+        group = d->sub;
+        if (!(skip = dgxt_cdesc_sub_group(d->sub, skip))) return dgxt_compile_ccall(c, cmd, d, at + 1);
     }
-    if (!dgxt_comp_const(c, cmd, 1, &sub, &slen)) {
-        if (c->failed) return false;
-        dgxt_comp_by_name(c, name, len, NULL, 0, dgxt_comp_pos(c, cmd, 1));
-        return invoke_named(c, cmd, name, len, written, wlen);
-    }
-    const dgx_tcl_command_t *d = dgxt_comp_sub(c, name, len, sub, slen, dgxt_comp_pos(c, cmd, 1));
-    return d && dgxt_compile_ccall(c, cmd, d, 2);
 }
 
 /* ---- Instances ---------------------------------------------------------- */
@@ -3917,6 +3953,63 @@ static bool has_options_word(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t fi
     return false;
 }
 
+bool dgxt_comp_phrase_fixed(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first)
+{
+    const char *name = NULL;
+    for (uint32_t k = 0; k < d->nwords && !name; k++)
+        if (d->words[k].kind == DGX_TCL_PHRASE) name = d->words[k].name;
+    for (uint32_t i = first; name && i < cmd->nwords; i++) {
+        bool spread = word_at(c, cmd->word + i)->expand;
+        if (spread || dgxt_comp_is(c, cmd, i, "-options"))
+            return dgxt_comp_fail(c, dgxt_comp_pos(c, cmd, i), "a call of a command that takes a phrase has no ", spread ? "{*}" : "-options", ": word \"",
+                                  name, DGXT_PHRASE_TEXT, NULL);
+    }
+    return !c->failed;
+}
+
+bool dgxt_comp_phrase(dgxt_comp_t *c, const char *text, size_t len, uint32_t pos, int32_t *number)
+{
+    uint32_t s, cls = c->pclass == NONE ? NONE : AT(c->classes, cclass_t, c->pclass).name;
+    *number = -1;
+    if (!len) return true;
+    /* the program knows the phrases of the modules made on the computer, by the list written with them */
+    if (c->opts.dynamic) return dgxt_comp_fail(c, pos, "a text compiled while the scripts run has no phrases, which dgx_tclc lists with a module", NULL);
+    if (!intern(c, text, len, &s)) return false;
+    c->pwritten++;
+    for (uint32_t i = 0; i < c->phrases.len; i++)
+        if (AT(c->phrases, cphrase_t, i).text == s && AT(c->phrases, cphrase_t, i).cls == cls) {
+            *number = (int32_t)i;
+            return true;
+        }
+    *number = (int32_t)c->phrases.len;
+    return PUSH(c, c->phrases, cphrase_t, ((cphrase_t){cls, s, c->file, line_of(c, pos)}));
+}
+
+bool dgxt_comp_phrase_calls(const dgxt_comp_t *c)
+{
+    return c->opts.phrase_calls != NULL;
+}
+
+bool dgxt_comp_phrase_call(dgxt_comp_t *c, const dgx_tcl_command_t *d, const char *phrases, const char *words, uint32_t pos)
+{
+    uint32_t cls = c->pclass == NONE ? NONE : AT(c->classes, cclass_t, c->pclass).name;
+    return PUSH(c, c->phcalls, cpcall_t, ((cpcall_t){d, phrases, words, cls, c->file, line_of(c, pos)}));
+}
+
+/* the phrases of the module, for opts.phrases, then its calls that have them */
+static void tell_phrases(dgxt_comp_t *c)
+{
+    for (uint32_t i = 0; c->opts.phrases && i < c->phrases.len; i++) {
+        const cphrase_t *p = &AT(c->phrases, cphrase_t, i);
+        const str_t     *t = &AT(c->strs, str_t, p->text);
+        c->opts.phrases(c->opts.phrases_arg, p->cls == NONE ? "" : AT(c->strs, str_t, p->cls).bytes, t->bytes, t->len, p->file, p->line);
+    }
+    for (uint32_t i = 0; c->opts.phrase_calls && i < c->phcalls.len; i++) {
+        const cpcall_t *p = &AT(c->phcalls, cpcall_t, i);
+        c->opts.phrase_calls(c->opts.phrases_arg, p->cls == NONE ? "" : AT(c->strs, str_t, p->cls).bytes, p->d, p->file, p->line, p->phrases, p->words);
+    }
+}
+
 /* a call of a path by its name, its subcommand found when it runs: the words as written, the first the subcommand */
 static bool invoke_path(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const char *path, size_t len)
 {
@@ -3954,6 +4047,7 @@ static bool compile_path(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const char *path, siz
     if (!d) return false;
     /* words of {*} and pairs after -options are told apart when the call runs, as those of a call by its name are, as Tk tells them */
     if (expands(c, cmd) || has_options_word(c, cmd, 2)) {
+        if (!dgxt_comp_phrase_fixed(c, cmd, d, 2)) return false;
         by_instance(c, cls, d->sub, strlen(d->sub), dgxt_comp_pos(c, cmd, 1));
         return invoke_path(c, cmd, path, len);
     }
@@ -4053,10 +4147,11 @@ static bool decl_table(dgxt_comp_t *c)
  * not be known to a build that keeps only those its modules call. So a
  * command that may take code is no command for tailcall, but in a text the
  * compiler on the chip compiles, which may call the commands of the core
- * so, as their words are compiled when they run there.
+ * so, as their words are compiled when they run there. A phrase is numbered
+ * when the call is compiled, so a command that takes one is none either.
  */
 
-/* the code a description takes among its words, for a message: "a body", "a script"; NULL when it takes none */
+/* the code a description takes among its words, or a phrase, for a message: "a body", "a script"; NULL when it takes none */
 static const char *code_word(const dgx_tcl_command_t *d)
 {
     for (uint32_t i = 0; d && i < d->nwords; i++)
@@ -4069,6 +4164,8 @@ static const char *code_word(const dgx_tcl_command_t *d)
             return "a script";
         case DGX_TCL_CALLBACK:
             return "a callback";
+        case DGX_TCL_PHRASE:
+            return "a phrase";
         default:
             break;
         }
@@ -4205,14 +4302,19 @@ static bool tail_name(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t at, const
     if (dgxt_comp_c_named(c, name, len, &subs)) {
         /* a command in C, its words laid out when it runs; a subcommand written as it is checked now */
         const dgx_tcl_command_t *d = NULL;
-        if (subs && cmd->nwords < at + 2) {
-            if (!err_begin(c, pos)) return false;
-            err_put(c, "wrong # args: should be \"", 25);
-            err_put(c, written, wlen);
-            err_put(c, " subcommand ?arg ...?\"", 22);
-            return false;
+        const char *group = "";
+        size_t      skip  = 0;
+        for (uint32_t i = at + 1; subs; i++) {
+            if (cmd->nwords <= i) return no_sub(c, written, wlen, group, skip, pos);
+            d = NULL;
+            if (!sub_known) break;
+            if (!(d = dgxt_comp_sub(c, name, len, group, skip, sub, slen, dgxt_comp_pos(c, cmd, i)))) return false;
+            group = d->sub;
+            if (!(skip = dgxt_cdesc_sub_group(d->sub, skip))) break;
+            /* the word after that of a group */
+            sub_known = tail_word(c, cmd, i + 1, &sub, &slen);
+            if (c->failed) return false;
         }
-        if (subs && sub_known && !(d = dgxt_comp_sub(c, name, len, sub, slen, dgxt_comp_pos(c, cmd, at + 1)))) return false;
         if (!subs) d = dgxt_comp_c_find(c, name, len, NULL, 0);
         /* a subcommand known only when it runs may be any of the command */
         for (uint32_t i = 0, all = c_count(c); !d && i < all; i++) {
@@ -4855,12 +4957,14 @@ bool dgxt_comp_script_block(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t fro
         uint32_t start = one && source_of(c, cmd->word + from, &a, &b) ? a : pos, mdef = c->mdef, sight = c->sight;
         if (!new_block(c, &block) || !builder_begin(c, block, DGXT_BLOCK_SCRIPT, start)) return false;
         c->mdef = c->sight = NONE;
-        bool ok            = one ? compile_word_as(c, cmd->word + from, cmd->depth + 1, AS_SCRIPT, NONE, &raw)
+        uint32_t phrases   = c->pwritten;
+        bool     ok        = one ? compile_word_as(c, cmd->word + from, cmd->depth + 1, AS_SCRIPT, NONE, &raw)
                                  : compile_text(c, AT(c->strs, str_t, s).bytes, len, pos, cmd->depth + 1, AS_SCRIPT, NONE, &raw);
         c->mdef            = mdef;
         c->sight           = sight;
         if (!ok || !dgxt_comp_emit(c, DGXT_I_DONE) || !builder_end(c, NONE) || !new_const(c, DGXT_CONST_CODE, block, &k)) return false;
-        AT(c->strs, str_t, s).script = k;
+        /* a script with phrases is that of its class alone: the same text elsewhere is compiled again */
+        if (c->pwritten == phrases) AT(c->strs, str_t, s).script = k;
     }
     return dgxt_comp_emit16(c, DGXT_I_PUSH_CONST, (uint16_t)k) && str_const(c, s, &t) && dgxt_comp_emit16(c, DGXT_I_PUSH_CONST, t);
 }
@@ -5228,11 +5332,16 @@ bool dgxt_comp_callback(dgxt_comp_t *c, const char **text, size_t *len, uint32_t
         uint32_t                 first = 1;
         size_t                   slen;
         if (!subs) d = dgxt_comp_c_find(c, name, nlen, NULL, 0);
-        else if (count > 1) {
-            const char *sub = dgxt_comp_split_item(c, list, 1, &slen);
-            if (!(d = dgxt_comp_sub(c, name, nlen, sub, slen, pos))) return false;
-            first = 2;
-        } else return fail_quoting(c, pos, "wrong # args: should be \"", name, nlen, " subcommand ?arg ...?\"");
+        else {
+            const char *group = "";
+            size_t      skip  = 0;
+            do {
+                if (count <= first) return no_sub(c, name, nlen, group, skip, pos);
+                const char *sub = dgxt_comp_split_item(c, list, first++, &slen);
+                if (!(d = dgxt_comp_sub(c, name, nlen, group, skip, sub, slen, pos))) return false;
+                group = d->sub;
+            } while ((skip = dgxt_cdesc_sub_group(d->sub, skip)));
+        }
         if (d) dgxt_comp_by_name(c, d->name, strlen(d->name), d->sub, d->sub ? strlen(d->sub) : 0, pos);
         return dgxt_comp_callback_words(c, d, list, first, pos, text, len);
     }
@@ -5844,6 +5953,7 @@ static bool compile_object(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const decl_t *d, co
             return false;
         }
         if (expands(c, cmd) || has_options_word(c, cmd, 2)) {
+            if (!dgxt_comp_phrase_fixed(c, cmd, m, 2)) return false;
             by_instance(c, d->cls, m->sub, strlen(m->sub), dgxt_comp_pos(c, cmd, 1));
             return invoke_path(c, cmd, name, len);
         }
@@ -5854,6 +5964,7 @@ static bool compile_object(dgxt_comp_t *c, dgxt_ccmd_t *cmd, const decl_t *d, co
     /* a method in C of the class above the family, which no class of the files hides: laid out by its description, as of an object of the class */
     const dgx_tcl_command_t *m = c_method(c, d->k, s);
     if (m && !expands(c, cmd) && !has_options_word(c, cmd, 2)) return dgxt_compile_ccall(c, cmd, m, 2);
+    if (m && !dgxt_comp_phrase_fixed(c, cmd, m, 2)) return false;
     if (m) by_instance(c, family_c(c, d->k), m->sub, strlen(m->sub), dgxt_comp_pos(c, cmd, 1));
     return invoke_path(c, cmd, name, len);
 }
@@ -6444,12 +6555,13 @@ static bool class_compile_method(dgxt_comp_t *c, const dgxt_ccmd_t *dc, uint32_t
     size_t      plen;
     if (!dgxt_comp_const(c, dc, 2, &params, &plen)) return c->failed ? false : not_braced(c, dc, 2, "argument list");
     if (!callback_fits(c, dc, k, d, params, plen)) return false;
-    uint32_t mdef = c->mdef, sight = c->sight, index;
+    uint32_t mdef = c->mdef, sight = c->sight, pclass = c->pclass, index;
     c->mdef  = d;
-    c->sight = k;
+    c->sight = c->pclass = k;
     bool ok  = proc_body(c, dc, AT(c->cdefs, cdef_t, d).name, params, plen, 3, d, &index);
     c->mdef  = mdef;
     c->sight = sight;
+    c->pclass = pclass;
     if (ok) AT(c->cdefs, cdef_t, d).proc = index;
     return ok;
 }
@@ -6471,12 +6583,13 @@ static bool class_special_proc(dgxt_comp_t *c, const dgxt_ccmd_t *dc, uint32_t k
     size_t      plen   = 0;
     uint32_t    index;
     if (ctor && !dgxt_comp_const(c, dc, 1, &params, &plen)) return c->failed ? false : not_braced(c, dc, 1, "argument list");
-    uint32_t mdef = c->mdef, sight = c->sight;
+    uint32_t mdef = c->mdef, sight = c->sight, pclass = c->pclass;
     c->mdef  = d;
-    c->sight = k;
+    c->sight = c->pclass = k;
     bool ok  = proc_body(c, dc, AT(c->cdefs, cdef_t, d).name, params, plen, ctor ? 2 : 1, d, &index);
     c->mdef  = mdef;
     c->sight = sight;
+    c->pclass = pclass;
     if (ok) AT(c->cdefs, cdef_t, d).proc = index;
     return ok;
 }
@@ -6619,6 +6732,7 @@ static bool compile_cself(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_
 {
     uint16_t link;
     if (!expands(c, cmd) && !has_options_word(c, cmd, first)) return dgxt_compile_cself(c, cmd, d, first, next);
+    if (!dgxt_comp_phrase_fixed(c, cmd, d, first)) return false;
     return c_name(c, d, &link) && dgxt_comp_emit8(c, DGXT_I_LOAD_L, 0) && dgxt_comp_emit8(c, DGXT_I_LIST, 1) &&
            push_word_list(c, cmd, first, 0, false) && dgxt_comp_emit8(c, DGXT_I_LIST_CONCAT, 2) && dgxt_comp_emit16(c, DGXT_I_INVOKE_X, link);
 }
@@ -7756,6 +7870,8 @@ static void comp_free(dgxt_comp_t *c)
     vec_free(c, &c->buckets, sizeof(uint32_t));
     vec_free(c, &c->lists, sizeof(lst_t));
     vec_free(c, &c->items, sizeof(uint32_t));
+    vec_free(c, &c->phrases, sizeof(cphrase_t));
+    vec_free(c, &c->phcalls, sizeof(cpcall_t));
     vec_free(c, &c->cellsets, sizeof(ccells_t));
     vec_free(c, &c->cells, sizeof(dgxt_ucell_t));
     vec_free(c, &c->consts, sizeof(konst_t));
@@ -7891,6 +8007,7 @@ static bool compile_once(dgxt_comp_t *c, const dgxt_source_t *files, size_t nfil
     ok = ok && check_calls(c) && check_proc_words(c) && ext_names(c) && decl_table(c) && layout(c, module, size) && !c->failed;
     if (ok) tell_enums(c);
     if (ok) tell_classes(c);
+    if (ok) tell_phrases(c);
     return ok && !c->failed;
 }
 
@@ -7906,7 +8023,7 @@ static void comp_init(dgxt_comp_t *c, dgxt_mem_t *m, const dgxt_source_t *files,
     c->line_fixed = NONE;
     c->source     = NONE;
     c->top_pos = c->top_stop = c->body_pos = NONE;
-    c->mdef = c->sight = c->last_class = c->const_why = NONE;
+    c->mdef = c->sight = c->last_class = c->const_why = c->pclass = NONE;
     if (opts) c->opts = *opts;
     /* the owner the classes are compiled for: of the descriptions, or of a set added */
     const dgxt_tcmd_t *t = c->opts.cmds;

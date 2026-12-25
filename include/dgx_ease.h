@@ -21,8 +21,6 @@
 
 #include <stdint.h>
 
-#include "dgx_deprecated.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -41,11 +39,6 @@ typedef enum {
     DGX_EASE_IN_OUT_3,  ///< cubic variant
     DGX_EASE_SMOOTHSTEP, ///< t²(3-2t)
 
-    /* The names of 0.12.20 and before. */
-    DGX_MORPH_LINEAR DGX_DEPRECATED("use DGX_EASE_LINEAR")                 = DGX_EASE_LINEAR,
-    DGX_MORPH_EASE_IN_OUT DGX_DEPRECATED("use DGX_EASE_IN_OUT")            = DGX_EASE_IN_OUT,
-    DGX_MORPH_EASE_IN_OUT_3 DGX_DEPRECATED("use DGX_EASE_IN_OUT_3")        = DGX_EASE_IN_OUT_3,
-    DGX_MORPH_SMOOTHSTEP DGX_DEPRECATED("use DGX_EASE_SMOOTHSTEP")         = DGX_EASE_SMOOTHSTEP,
 } dgx_easing_t;
 
 /** @return t, a progress from 0 to 1, eased: slow at both ends for every easing but the linear one. */
@@ -63,18 +56,6 @@ static inline float dgx_ease(dgx_easing_t easing, float t)
         return t;
     }
 }
-
-/** @deprecated The names dgx_ease_progress(), dgx_easing_t and dgx_ease() had before. */
-DGX_DEPRECATED("use dgx_ease_progress()")
-static inline float dgx_morph_progress(int64_t start_us, int64_t now_us, int64_t duration_us)
-{
-    return dgx_ease_progress(start_us, now_us, duration_us);
-}
-
-typedef dgx_easing_t dgx_morph_easing_t DGX_DEPRECATED("use dgx_easing_t");
-
-DGX_DEPRECATED("use dgx_ease()")
-static inline float dgx_morph_ease(dgx_easing_t easing, float t) { return dgx_ease(easing, t); }
 
 #ifdef __cplusplus
 }

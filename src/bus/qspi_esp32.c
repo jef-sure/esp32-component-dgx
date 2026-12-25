@@ -39,7 +39,7 @@ static const char TAG[] = "DGX QSPI BUS";
 /* transfers the device may hold at once, as on the SPI bus: two of pixels are queued at most */
 #define DGX_QSPI_QUEUE_SIZE 7
 
-typedef struct _dgx_qspi_bus_t
+typedef struct dgx_qspi_bus_t
 {
     dgx_spi_dev_t dev;
     /*
@@ -125,7 +125,7 @@ DGX_HOT static void dgx_qspi_flush_command(dgx_qspi_bus_t *bus)
     dgx_qspi_send_command_with(bus, bus->command, NULL, 0);
 }
 
-DGX_HOT static void dgx_qspi_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
+DGX_HOT static void dgx_qspi_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd)
 {
     dgx_qspi_bus_t *bus = (dgx_qspi_bus_t *)_bus;
     dgx_qspi_flush_command(bus);
@@ -134,7 +134,7 @@ DGX_HOT static void dgx_qspi_send_command(struct _dgx_bus_protocols_t *_bus, uin
 }
 
 /* every byte a command of its own with no parameters: a panel that takes its window as commands with the bounds in them cannot be on this bus */
-static void dgx_qspi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
+static void dgx_qspi_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
 {
     dgx_qspi_bus_t *bus      = (dgx_qspi_bus_t *)_bus;
     uint32_t        byte_len = (len + 7u) / 8u;
@@ -144,7 +144,7 @@ static void dgx_qspi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint
     dgx_qspi_flush_command(bus);
 }
 
-DGX_HOT static void dgx_qspi_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_qspi_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_qspi_bus_t *bus = (dgx_qspi_bus_t *)_bus;
     if (len == 0) return;
@@ -166,7 +166,7 @@ DGX_HOT static void dgx_qspi_send_data(struct _dgx_bus_protocols_t *_bus, const 
  * host, those after the first with 0x3C; a longer one goes to the queue of
  * the driver, see dgx_spi_dev_to_queue().
  */
-DGX_HOT static void dgx_qspi_send_piece(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_qspi_send_piece(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_qspi_bus_t *bus = (dgx_qspi_bus_t *)_bus;
     if (bus->dev.held) {
@@ -192,7 +192,7 @@ DGX_HOT static void dgx_qspi_send_piece(struct _dgx_bus_protocols_t *_bus, const
 }
 
 /* pixels, in pieces no longer than the buffer of the bus, see dgx_spi_send_pieces(); the pieces after the first go on with 0x3C */
-DGX_HOT static void dgx_qspi_send_data_async(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_qspi_send_data_async(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     if (len == 0) {
         ESP_LOGE(TAG, "dgx_qspi_send_data_async len == 0!");
@@ -207,26 +207,26 @@ DGX_HOT static void dgx_qspi_send_data_async(struct _dgx_bus_protocols_t *_bus, 
  * that a window set and then waited for still sends them with it, not as
  * 0x3C after a 0x2C alone. Another command sends it bare, as before.
  */
-DGX_HOT static void dgx_qspi_sync_write(struct _dgx_bus_protocols_t *_bus)
+DGX_HOT static void dgx_qspi_sync_write(struct dgx_bus_protocols_t *_bus)
 {
     dgx_qspi_bus_t *bus = (dgx_qspi_bus_t *)_bus;
     if (bus->command != DGX_QSPI_RAMWR) dgx_qspi_flush_command(bus);
     dgx_spi_dev_sync(&bus->dev);
 }
 
-static bool dgx_qspi_sync_sends(struct _dgx_bus_protocols_t *_bus)
+static bool dgx_qspi_sync_sends(struct dgx_bus_protocols_t *_bus)
 {
     const dgx_qspi_bus_t *bus = (const dgx_qspi_bus_t *)_bus;
     return bus->command_pending && bus->command != DGX_QSPI_RAMWR;
 }
 
-static void dgx_qspi_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
+static void dgx_qspi_dispose_bus_func(struct dgx_bus_protocols_t *_bus)
 {
     dgx_qspi_sync_write(_bus); // a command held back goes first, but for 0x2C, which has nothing to go with
     dgx_spi_dev_dispose(_bus);
 }
 
-static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns_host, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode,
+static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns_host, gpio_num_t cs, int clock_speed_hz,
                                             const dgx_spi_options_t *options)
 {
     dgx_qspi_bus_t *bus = (dgx_qspi_bus_t *)heap_caps_calloc(1, sizeof(dgx_qspi_bus_t), MALLOC_CAP_DMA);
@@ -252,7 +252,7 @@ static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns
     memset(&devcfg, 0, sizeof(devcfg));
     devcfg.command_bits   = 8;
     devcfg.address_bits   = 24;
-    devcfg.mode           = cpolpha_mode ? cpolpha_mode : options ? options->spi_mode : 0;
+    devcfg.mode           = options ? options->spi_mode : 0;
     devcfg.clock_speed_hz = clock_speed_hz;
     devcfg.spics_io_num   = cs;
     /*
@@ -264,7 +264,7 @@ static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns
      */
     devcfg.cs_ena_pretrans  = 1;
     devcfg.cs_ena_posttrans = 2;
-    devcfg.flags          = SPI_DEVICE_HALFDUPLEX;
+    devcfg.flags          = SPI_DEVICE_HALFDUPLEX | (options && options->cs_high ? SPI_DEVICE_POSITIVE_CS : 0);
     devcfg.queue_size     = DGX_QSPI_QUEUE_SIZE;
     /* four lines send a buffer four times as long as one line in the same time */
     if (!dgx_spi_dev_attach(&bus->dev, host_id, owns_host, &devcfg, 4, options)) return NULL;
@@ -277,14 +277,14 @@ static dgx_bus_protocols_t *dgx_qspi_attach(spi_host_device_t host_id, bool owns
 }
 
 dgx_bus_protocols_t *dgx_qspi_init_with(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t d0, gpio_num_t d1, gpio_num_t d2, gpio_num_t d3,
-                                        gpio_num_t sclk, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode, const dgx_spi_options_t *options)
+                                        gpio_num_t sclk, gpio_num_t cs, int clock_speed_hz, const dgx_spi_options_t *options)
 {
     if (!GPIO_IS_VALID_OUTPUT_GPIO(d0) || !GPIO_IS_VALID_OUTPUT_GPIO(d1) || !GPIO_IS_VALID_OUTPUT_GPIO(d2) || !GPIO_IS_VALID_OUTPUT_GPIO(d3)) {
         ESP_LOGE(TAG, "a QSPI bus needs all four data lines, on pins that can drive them");
         return NULL;
     }
     if (dgx_spi_take_host(host_id, dma_chan, d0, d1, sclk, d2, d3) != ESP_OK) return NULL;
-    dgx_bus_protocols_t *bus = dgx_qspi_attach(host_id, true, cs, clock_speed_hz, cpolpha_mode, options);
+    dgx_bus_protocols_t *bus = dgx_qspi_attach(host_id, true, cs, clock_speed_hz, options);
     if (!bus) {
         dgx_spi_release_host(host_id);
         return NULL;
@@ -294,12 +294,12 @@ dgx_bus_protocols_t *dgx_qspi_init_with(spi_host_device_t host_id, spi_dma_chan_
 }
 
 dgx_bus_protocols_t *dgx_qspi_init(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t d0, gpio_num_t d1, gpio_num_t d2, gpio_num_t d3,
-                                   gpio_num_t sclk, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode)
+                                   gpio_num_t sclk, gpio_num_t cs, int clock_speed_hz)
 {
-    return dgx_qspi_init_with(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz, cpolpha_mode, NULL);
+    return dgx_qspi_init_with(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz, NULL);
 }
 
-dgx_bus_protocols_t *dgx_qspi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode,
+dgx_bus_protocols_t *dgx_qspi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, int clock_speed_hz,
                                                const dgx_spi_options_t *options)
 {
     if (host_id < 0 || host_id >= SOC_SPI_PERIPH_NUM) {
@@ -308,12 +308,12 @@ dgx_bus_protocols_t *dgx_qspi_init_on_bus_with(spi_host_device_t host_id, gpio_n
     }
     /* a host DGX has set up stays DGX's: see dgx_spi_init_on_bus_with() */
     const bool dgx_host = dgx_spi_host_is_dgx(host_id);
-    dgx_bus_protocols_t *bus = dgx_qspi_attach(host_id, dgx_host, cs, clock_speed_hz, cpolpha_mode, options);
+    dgx_bus_protocols_t *bus = dgx_qspi_attach(host_id, dgx_host, cs, clock_speed_hz, options);
     if (bus && dgx_host) dgx_spi_host_join(host_id);
     return bus;
 }
 
-dgx_bus_protocols_t *dgx_qspi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, int clock_speed_hz, uint8_t cpolpha_mode)
+dgx_bus_protocols_t *dgx_qspi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, int clock_speed_hz)
 {
-    return dgx_qspi_init_on_bus_with(host_id, cs, clock_speed_hz, cpolpha_mode, NULL);
+    return dgx_qspi_init_on_bus_with(host_id, cs, clock_speed_hz, NULL);
 }

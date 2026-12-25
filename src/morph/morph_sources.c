@@ -19,8 +19,8 @@ static bool dgx_morph_glyph_set(void *user_data, int x, int y)
     return true;
 }
 
-/* Fonts generated before yBottomMax/xOffsetLowest/xRightMax fall back to a glyph scan. */
-static bool dgx_morph_font_box(const dgx_font_t *font, int *left, int *top, int *right, int *bottom)
+/* Fonts generated before y_bottom_max/x_offset_lowest/x_right_max fall back to a glyph scan. */
+bool dgx_morph_font_box(const dgx_font_t *font, int *left, int *top, int *right, int *bottom)
 {
     if (font->x_right_max > font->x_offset_lowest && font->y_bottom_max > font->y_offset_lowest) {
         *left = font->x_offset_lowest;
@@ -54,7 +54,7 @@ dgx_bit_matrix_t *dgx_morph_glyph_matrix(const dgx_font_t *font, uint32_t code_p
     dgx_bit_matrix_t *m = dgx_matrix_create((uint16_t)(right - left), (uint16_t)(bottom - top));
     if (!m) return NULL;
 
-    int16_t x_advance;
+    int x_advance;
     const dgx_glyph_t *g = dgx_font_glyph(font, code_point, &x_advance);
     if (!g) return m;
     dgx_morph_glyph_ctx_t ctx = {
@@ -136,40 +136,6 @@ dgx_morph_text_t *dgx_morph_text_plan(
     return text;
 }
 
-/* sources of the old form, called through one of the new, as dgx_morph_create_with() calls them */
-DGX_DEPRECATED_USE_BEGIN
-typedef struct {
-    dgx_morph_sources_func_t sources;
-    void                    *user_data;
-} dgx_morph_text_old_sources_t;
-
-static int dgx_morph_text_old_sources(
-    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
-{
-    const dgx_morph_text_old_sources_t *old = (const dgx_morph_text_old_sources_t *)user_data;
-    return old->sources(ctx, x, y, pass, out, old->user_data);
-}
-
-dgx_morph_text_t *dgx_morph_text_create(
-    const dgx_font_t        *font,
-    const char              *from,
-    const char              *to,
-    size_t                   length,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data)
-{
-    /* the sources of DGX as their new forms, so that the planner knows them and searches on words of bits */
-    if (!sources) return dgx_morph_text_plan(font, from, to, length, NULL, user_data, NULL);
-    if (sources == dgx_morph_sources_life) return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_life, user_data, NULL);
-    if (sources == dgx_morph_sources_cells) return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_cells, user_data, NULL);
-    if (sources == dgx_morph_sources_cells_within)
-        return dgx_morph_text_plan(font, from, to, length, dgx_morph_from_cells_within, user_data, NULL);
-    dgx_morph_text_old_sources_t old = {.sources = sources, .user_data = user_data};
-    return dgx_morph_text_plan(font, from, to, length, dgx_morph_text_old_sources, &old, NULL);
-}
-DGX_DEPRECATED_USE_END
-
 void dgx_morph_text_destroy(dgx_morph_text_t **text)
 {
     if (!text || !*text) return;
@@ -217,30 +183,6 @@ void dgx_morph_glyph_draw(const dgx_morph_glyph_t *morph, float t, int x, int y,
         dot(user_data, &p, intensity);
     }
 }
-
-DGX_DEPRECATED_USE_BEGIN
-void dgx_morph_symbol_draw(const dgx_font_symbol_morph_t *morph, float t, dgx_morph_dot_func_t dot, void *user_data)
-{
-    if (!morph || !dot || morph->number_of_dots <= 0) return;
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-    /* a glyph out of nothing comes out of its middle and lights up; one into nothing goes there and fades */
-    float   lit = morph->is_to_empty ? 1.0f - t : morph->is_from_empty ? t : 1.0f;
-    uint8_t intensity = (uint8_t)(255.0f * lit + 0.5f);
-    if (!intensity) return;
-    int            half = morph->scale / 2;
-    dgx_point_2d_t last = { 0 };
-    for (int i = 0; i < morph->number_of_dots; ++i) {
-        int x = dgx_morph_symbol_step(morph->m_start[i].x, morph->m_end[i].x, t) + half;
-        int y = dgx_morph_symbol_step(morph->m_start[i].y, morph->m_end[i].y, t) + half;
-        if (x < INT16_MIN || x > INT16_MAX || y < INT16_MIN || y > INT16_MAX) continue;
-        dgx_point_2d_t p = { .x = (int16_t)x, .y = (int16_t)y };
-        if (i && p.x == last.x && p.y == last.y) continue;
-        last = p;
-        dot(user_data, &p, intensity);
-    }
-}
-DGX_DEPRECATED_USE_END
 
 int64_t dgx_morph_text_duration_us(const dgx_morph_text_t *text, int64_t duration_us, int64_t stagger_us)
 {

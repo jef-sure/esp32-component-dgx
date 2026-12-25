@@ -1162,7 +1162,7 @@ static void sent(host_window_t *w)
     if (now - pumped_us >= HOST_SHOW_BUSY_US && (waited || now - made_us >= HOST_SHOW_BUSY_US)) show(HOST_SHOW_BUSY_US);
 }
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t command)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t command)
 {
     host_window_t *w = (host_window_t *)bus;
     panel_command(w, command);
@@ -1176,7 +1176,7 @@ static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t command)
 }
 
 /* SPI: the bytes in one transfer of the driver; QSPI: every byte a command of its own */
-static void bus_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_commands(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     host_window_t *w = (host_window_t *)bus;
     for (uint32_t i = 0; i < len / 8; ++i) {
@@ -1194,7 +1194,7 @@ static void bus_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, 
  * the command held back, all on one line, by the registers up to 64 bytes;
  * with no command they are dropped, as on the board.
  */
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     host_window_t *w     = (host_window_t *)bus;
     const uint32_t bytes = len / 8;
@@ -1218,7 +1218,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     sent(w);
 }
 
-static void bus_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     host_window_t *w = (host_window_t *)bus;
     panel_data(w, data, len / 8);
@@ -1227,7 +1227,7 @@ static void bus_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data
 }
 
 /* QSPI: a command held back goes alone now, but for the memory write, which waits for its pixels */
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     host_window_t *w = (host_window_t *)bus;
     if (quad(w) && w->held >= 0 && w->held != HOST_RAMWR) flush_held(w);
@@ -1251,7 +1251,7 @@ static bool read_only(const void *p)
  * of the program, a picture kept as a const array, lies in flash there, which DMA does not read: the
  * transfer copies it through the buffer of the bus, and its time is counted so here too.
  */
-static bool bus_sends_from(struct _dgx_bus_protocols_t *bus, const void *pixels)
+static bool bus_sends_from(struct dgx_bus_protocols_t *bus, const void *pixels)
 {
     (void)bus;
     return ((uintptr_t)pixels & 3u) == 0 && !read_only(pixels);
@@ -1279,7 +1279,7 @@ static void window_free(host_window_t *w)
     __real_free(w);
 }
 
-static void bus_dispose(struct _dgx_bus_protocols_t *bus)
+static void bus_dispose(struct dgx_bus_protocols_t *bus)
 {
     window_free((host_window_t *)bus);
 }
@@ -1488,7 +1488,7 @@ dgx_screen_t *dgx_host_screen_init(int width, int height, uint8_t color_bits, co
                                    .scroll_area_cmd  = HOST_VSCRDEF,
                                    .scroll_start_cmd = HOST_VSCRSADD,
                                    .init             = host_init};
-    dgx_screen_t *scr = bus->buffer ? dgx_panel_init(bus, &w->description, GPIO_NUM_NC, GPIO_NUM_NC, color_bits, DgxScreenRGB) : NULL;
+    dgx_screen_t *scr = bus->buffer ? dgx_panel_init(bus, GPIO_NUM_NC, GPIO_NUM_NC, color_bits, DgxScreenRGB, &w->description) : NULL;
     if (!scr) {
         window_free(w);
         return NULL;

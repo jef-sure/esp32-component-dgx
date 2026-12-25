@@ -181,7 +181,7 @@ static void test_descriptions(void)
     CHECK(reads_as("type a x f(\n", "1: the function \"f(\" of type \"a\" is no name in C"));
     CHECK(reads_as("command c {v a}\ntype a {x *}\n",
                    "1: bad kind \"a\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, callback, new, "
-                   "given, proc, method, bytes, @ and a group of options, a type described before, or an enum of numbers described before"));
+                   "given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("type a {x *}\ncommand c {v a hello}\n",
                    "2: bad name \"hello\" of word \"v\": a reference is named & and parts of letters, digits and _ joined by dots"));
     CHECK(reads_as("type a {x *}\ncommand c {v a &d.0x1}\n",
@@ -215,7 +215,7 @@ static void test_descriptions(void)
     CHECK(reads_as("type t {x *}\nbind d f {a t} {b out t}\n", ""));
     CHECK(reads_as("kind a\n",
                    "1: unknown line \"kind\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, include, "
-                   "instance, options, owner, prefix, struct, or type"));
+                   "instance, options, owner, prefix, struct, subcommand, or type"));
     /* a type is of the file that describes it */
     dgxt_tcmd_init(&set, &cmem);
     CHECK(dgxt_tcmd_read(&set, "p.tcmd", "type a {x *}\n", 13, &err));

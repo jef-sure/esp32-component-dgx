@@ -5,10 +5,10 @@
 
 The script blink.tcl calls one command of the core, puts, two commands lamp of the extension, and the command bulb with
 the subcommand configure of its class; the firmware keeps only those of the core and of the set lamp, not the
-subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls two commands dgx, a line and the size of the screen and
-of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
+subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls three commands dgx, a line, the size of the screen and
+the size of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
 the set lamp, and of the rest of DGX no font, no JPEG, no curve, no chart and nothing that draws a picture, whatever the program
-and the line take of it. dgx size reaches the size of a picture through a weak symbol, which the firmware must hold. The commands of the core are those of DGXT_CORES
+and the line take of it. The commands of the core are those of DGXT_CORES
 of src/tcl/code.h; the build lists those the module calls in dgx_tcl/<module>.used. Neither script uses
 the fields of an owner, classes or objects, classes below classes in C or the methods C calls, and the firmware keeps nothing of them,
 nor of the ring of their messages; neither calls eval or uplevel, and the firmware keeps
@@ -52,22 +52,21 @@ EVAL = ("run_text", "run_up", "list_run")
 # what runs the traces of variables, which only trace add leads to (dgxt_trace_ops_t), and neither script calls trace
 TRACE = ("trace_written", "trace_go", "run_traces")
 
-# the same of draw.tcl: the command dgx it calls, and the function of DGX that draws a line
-DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size", "dgx_image_file_picture"}
-DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel", "dgx_tcl_draw_rect", "dgx_tcl_draw_circle", "dgx_tcl_draw_text",
-                   "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_textsize", "dgx_tcl_draw_batch",
-                   "dgx_tcl_vscreen_vscreen", "dgx_tcl_vscreen_copy", "dgx_tcl_vscreen_get",
-                   "dgx_tcl_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
+# the same of draw.tcl: the commands dgx it calls, and the functions of DGX that draw a line and read a picture
+DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size", "dgx_tcl_image_image_size", "dgx_image_file_picture"}
+DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel_set", "dgx_tcl_draw_rect", "dgx_tcl_draw_circle", "dgx_tcl_draw_text_draw",
+                   "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_text_size", "dgx_tcl_draw_batch",
+                   "dgx_tcl_vscreen_vscreen_new", "dgx_tcl_vscreen_vscreen_copy", "dgx_tcl_vscreen_pixel_get",
+                   "dgx_tcl_vscreen_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
                    "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
-# what a script of dgx line and dgx size must not bring: fonts and text, handwriting, JPEG, curves, the strokes of the pen,
-# the other commands of pictures and what draws them, for dgx size reaches the size of a picture through a weak symbol,
-# and charts
+# what a script of dgx line, dgx size and dgx image size must not bring: fonts and text, handwriting, JPEG, curves, the strokes of the pen,
+# the other commands of pictures and what draws them, and charts
 # A line of a width or with paint is drawn by the strokes of the pen and the shapes of DGX, which dgx line keeps for its
 # options, so those are not among them.
 DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
               "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_blit", "dgx_image_file_image",
-              "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image", "dgx_tcl_image_count",
-              "dgx_tcl_image_delay", "dgx_tcl_image_frame", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
+              "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image_draw",
+              "dgx_tcl_image_image_count", "dgx_tcl_image_image_delay", "dgx_tcl_image_image_frame", "dgx_tcl_morphs_", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
 
 
 def symbols(build):
@@ -168,7 +167,7 @@ def main(argv):
                      for m in re.findall(r"^extern const dgx_font_t (\w+);", open(e.path, encoding="utf-8").read(), re.M)}
         brought = sorted(n for n in names if n.startswith(DRAW_NEVER) or n in fonts)
         if brought:
-            failed.append("a script of dgx line and dgx size brought: " + ", ".join(brought[:20]))
+            failed.append("a script of dgx line, dgx size and dgx image size brought: " + ", ".join(brought[:20]))
     else:
         # nothing else of DGX: its functions and data all begin with dgx_, and those of the commands dgx with dgx_tcl_
         others = sorted(n for n in names if (n.startswith("dgx_") and not n.startswith(("dgx_tcl_", "dgx_asset_")))

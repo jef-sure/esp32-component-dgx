@@ -100,14 +100,14 @@ DGX_HOT static bool dgx_p8_take_command(dgx_p8_bus_t *bus, int *command) {
 #endif
 }
 
-DGX_HOT static void dgx_p8_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd) {
+DGX_HOT static void dgx_p8_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     dgx_p8_flush_command(bus);
     bus->command = cmd;
     bus->command_pending = true;
 }
 
-static void dgx_p8_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len) {
+static void dgx_p8_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     uint32_t byte_len = (len + 7u) / 8u;
     for (uint32_t i = 0; i < byte_len; i++) {
@@ -146,7 +146,7 @@ DGX_HOT static const uint8_t *dgx_p8_even(dgx_p8_bus_t *bus, const uint8_t *data
 }
 #endif
 
-DGX_HOT static void dgx_p8_send_data_async(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len) {
+DGX_HOT static void dgx_p8_send_data_async(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     uint32_t byte_len = (len + 7u) / 8u;
     int command;
@@ -168,7 +168,7 @@ DGX_HOT static void dgx_p8_send_data_async(struct _dgx_bus_protocols_t *_bus, co
     }
 }
 
-DGX_HOT static void dgx_p8_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len) {
+DGX_HOT static void dgx_p8_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     uint32_t byte_len = (len + 7u) / 8u;
     if (byte_len == 0) return;
@@ -185,7 +185,7 @@ DGX_HOT static void dgx_p8_send_data(struct _dgx_bus_protocols_t *_bus, const ui
     if (ret != ESP_OK) ESP_LOGE(TAG, "command 0x%02x with %u bytes failed: %s", (unsigned)(command & 0xff), (unsigned)byte_len, esp_err_to_name(ret));
 }
 
-DGX_HOT static void dgx_p8_sync_write_func(struct _dgx_bus_protocols_t *_bus) {
+DGX_HOT static void dgx_p8_sync_write_func(struct dgx_bus_protocols_t *_bus) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     dgx_p8_flush_command(bus);
     dgx_p8_wait_pending(bus);
@@ -230,7 +230,7 @@ static void dgx_p8_release_made(dgx_p8_made_t *s)
     s->handle = NULL;
 }
 
-static void dgx_p8_dispose_bus_func(struct _dgx_bus_protocols_t *_bus) {
+static void dgx_p8_dispose_bus_func(struct dgx_bus_protocols_t *_bus) {
     dgx_p8_bus_t *bus = (dgx_p8_bus_t *)_bus;
     if (bus->io) dgx_p8_flush_command(bus);
     dgx_p8_wait_pending(bus);

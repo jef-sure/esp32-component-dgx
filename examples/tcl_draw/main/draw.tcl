@@ -18,12 +18,12 @@ dgx rect &screen 0 0 $width $height $edge
 # the title, and the free heap in the font the program lends as &font. The
 # letters have soft edges, and -bg gives them their paper: a display behind a
 # bus cannot be read, so they would be hard without it
-dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg $paper
-dgx text &screen 10 52 "$heap_kb kb of heap free" -color $ink -bg $paper
+dgx text draw &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg $paper
+dgx text draw &screen 10 52 "$heap_kb kb of heap free" -color $ink -bg $paper
 # an icon made at build time from a PNG, the program lends it as &icon: a mask
 # of how much of each pixel it covers, drawn in yellow, its soft edges mixed
 # with the paper
-dgx image &screen 200 32 &icon -color 0xffc828 -paper $paper
+dgx image draw &screen 200 32 &icon -color 0xffc828 -paper $paper
 
 # a rectangle, filled, in a frame
 dgx rect &screen 14 70 56 40 0xe04848 -fill
@@ -41,12 +41,12 @@ for {set i 0} {$i <= 8} {incr i} {
 # a square of pixels, one by one: red grows to the right, green down
 for {set y 0} {$y < 40} {incr y} {
     for {set x 0} {$x < 40} {incr x} {
-        dgx pixel &screen [expr {256 + $x}] [expr {70 + $y}] [expr {$x * 6 << 16 | $y * 6 << 8 | 0x60}]
+        dgx pixel set &screen [expr {256 + $x}] [expr {70 + $y}] [expr {$x * 6 << 16 | $y * 6 << 8 | 0x60}]
     }
 }
 # what each one is
 foreach {x word} {28 rect 104 circle 182 line 260 pixel} {
-    dgx text &screen $x 132 $word -color $ink -bg $paper
+    dgx text draw &screen $x 132 $word -color $ink -bg $paper
 }
 puts "tcl_draw: the picture drawn in [uptime since $start] ms"
 
@@ -55,7 +55,7 @@ puts "tcl_draw: the picture drawn in [uptime since $start] ms"
 # what lies under them, which the display behind its bus cannot do. The
 # needle stands where the value is, by less than a pixel at a time
 set gside 56
-set gauge [dgx vscreen $gside $gside]
+set gauge [dgx vscreen new $gside $gside]
 proc gauge {value} {
     global gauge gside paper
     set c [expr {$gside / 2}]
@@ -65,7 +65,7 @@ proc gauge {value} {
     dgx ring $gauge $c $c 21 25 0x303848 -from 225 -to -45 -round -soft
     dgx ring $gauge $c $c 21 25 0x40c0ff -from 225 -to $to -round -soft
     dgx wedge $gauge $c $c [expr {$c + 18 * cos($a)}] [expr {$c - 18 * sin($a)}] 5 1.5 0xff4040 -round -soft
-    dgx copy $gauge &screen 256 8
+    dgx vscreen copy $gauge &screen 256 8
 }
 
 # the box the ball flies in, and the places of its centre inside the frame
@@ -81,7 +81,7 @@ set dy 2
 # each side: it covers the old place of the ball and the new one, and the
 # display gets both at once, so the ball does not blink
 set side [expr {2 * $r + 2 * 3 + 2}]
-set piece [dgx vscreen $side $side]
+set piece [dgx vscreen new $side $side]
 set x [expr {$left0 + $r + 20}]
 set y [expr {$top0 + $r + 10}]
 gauge [expr {100.0 * ($x - $left0) / ($right0 - $left0)}]
@@ -108,7 +108,7 @@ while {1} {
     set top  [expr {min(max(min($y, $oy) - $r - 1, $top0), $bottom0 + 1 - $side)}]
     dgx fill $piece $paper
     dgx circle $piece [expr {$x - $left}] [expr {$y - $top}] $r 0xff7828 -fill
-    dgx copy $piece &screen $left $top
+    dgx vscreen copy $piece &screen $left $top
     # the gauge five times a second
     if {$frames % 5 == 0} {
         gauge [expr {100.0 * ($x - $left0) / ($right0 - $left0)}]

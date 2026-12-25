@@ -117,7 +117,7 @@ static bool same_glyphs(const dgx_font_t *c, const dgx_font_t *file)
 {
     for (const dgx_glyph_array_t *r = c->glyph_ranges; r->number; ++r)
         for (uint32_t k = 0; k < r->number; ++k) {
-            int16_t            a1, a2;
+            int                a1, a2;
             const dgx_glyph_t *g1 = dgx_font_glyph(c, r->first + k, &a1), *g2 = dgx_font_glyph(file, r->first + k, &a2);
             if (!g1 || !g2 || a1 != a2 || memcmp(g1, g2, sizeof *g1)) return false;
             const size_t bytes = c->f_type == DGX_FONT_HW ? g1->count * sizeof(dgx_hw_element_t) : c->f_type == DGX_FONT_DOTS ? g1->count * 2u
@@ -240,7 +240,7 @@ static void use(const dgx_font_t *font)
         dgx_hw_bounds(&ctx, "17а", &l, &t, &w, &h);
         dgx_hw_morph_t *m = dgx_hw_morph_create(font, "17", "а1", true);
         if (m) {
-            dgx_hw_morph_draw_with(m, 0.5f, &ctx, 2, 40);
+            dgx_hw_morph_draw_with(&ctx, 2, 40, m, 0.5f);
             dgx_hw_morph_destroy(&m);
         }
         return;

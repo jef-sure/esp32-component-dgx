@@ -11,7 +11,7 @@
  * functions of dgx_spi_dev_* are written once, in spi_esp32.c; the two buses
  * differ only in what goes before the pixels of a transfer, dgx_spi_head_t.
  */
-typedef struct _dgx_spi_dev_t
+typedef struct dgx_spi_dev_t
 {
     dgx_bus_protocols_t protocols;
     spi_host_device_t   host_id;
@@ -36,7 +36,7 @@ typedef struct _dgx_spi_dev_t
     dgx_bus_write_data_func       write_data;
     dgx_bus_write_data_async_func write_data_async;
     dgx_bus_sync_write_func       sync_write;
-    bool (*sync_sends)(struct _dgx_bus_protocols_t *bus); /* whether sync_write() would send a command held back; NULL for a bus that holds none */
+    bool (*sync_sends)(struct dgx_bus_protocols_t *bus); /* whether sync_write() would send a command held back; NULL for a bus that holds none */
 } dgx_spi_dev_t;
 
 /* what a transfer of pixels carries before them: the D/C line of SPI in `user`; the lines, the opcode and the command of QSPI */
@@ -103,11 +103,11 @@ bool dgx_spi_dev_send_piece(dgx_spi_dev_t *dev, const uint8_t *data, uint32_t le
  * the driver lets go of the bus first, unless the display keeps it. sync is
  * sync_write of both: nothing of the display is on its way when it returns.
  */
-void  dgx_spi_dev_hold(struct _dgx_bus_protocols_t *bus);
+void  dgx_spi_dev_hold(struct dgx_bus_protocols_t *bus);
 /* pixels by the registers go in transfers of whole pixels of 2, 3 and 4 bytes, as the pieces of DMA do: 60 bytes of the 64 of the buffer */
 #define DGX_SPI_DIRECT_PIECE (SOC_SPI_MAXIMUM_BUFFER_SIZE - SOC_SPI_MAXIMUM_BUFFER_SIZE % 12u)
 
-void  dgx_spi_dev_release(struct _dgx_bus_protocols_t *bus);
+void  dgx_spi_dev_release(struct dgx_bus_protocols_t *bus);
 void *dgx_spi_dev_direct_begin(dgx_spi_dev_t *dev);
 void  dgx_spi_dev_direct_start(dgx_spi_dev_t *dev, const uint8_t *bytes, uint32_t len);
 void  dgx_spi_dev_direct_end(dgx_spi_dev_t *dev);
@@ -115,9 +115,9 @@ void  dgx_spi_dev_to_queue(dgx_spi_dev_t *dev);
 void  dgx_spi_dev_sync(dgx_spi_dev_t *dev);
 
 /* sends_from, memory_allocator and dispose of both buses */
-bool     dgx_spi_dev_sends_from(struct _dgx_bus_protocols_t *bus, const void *pixels);
+bool     dgx_spi_dev_sends_from(struct dgx_bus_protocols_t *bus, const void *pixels);
 uint8_t *dgx_spi_dev_memory(uint32_t len);
-void     dgx_spi_dev_dispose(struct _dgx_bus_protocols_t *bus);
+void     dgx_spi_dev_dispose(struct dgx_bus_protocols_t *bus);
 
 /*
  * Pixels sent by `send_piece` in pieces no longer than the buffer of the bus:
@@ -131,5 +131,5 @@ void     dgx_spi_dev_dispose(struct _dgx_bus_protocols_t *bus);
  * 12. Pixels no longer than the buffer go whole, the buffer itself above
  * all. The SPI and QSPI buses each send a piece their own way.
  */
-typedef void (*dgx_spi_piece_func)(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
-void dgx_spi_send_pieces(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len, dgx_spi_piece_func send_piece);
+typedef void (*dgx_spi_piece_func)(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
+void dgx_spi_send_pieces(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len, dgx_spi_piece_func send_piece);

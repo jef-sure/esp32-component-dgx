@@ -8,7 +8,6 @@ extern "C" {
 
 #include "bus/dgx_bus_protocols.h"
 #include "bus/dgx_rgb_esp32.h"
-#include "dgx_deprecated.h"
 #include "driver/gpio.h"
 #include "drivers/dgx_lcd_init.h"
 
@@ -22,7 +21,7 @@ extern "C" {
  * way a panel is a description, and another panel is another description: a
  * program may have one of its own.
  */
-typedef struct _dgx_rgb_panel_t {
+typedef struct dgx_rgb_panel_t {
     const char     *name;        /*!< the panel, as the log and the screen name it */
     dgx_rgb_video_t video;       /*!< size, timing and the levels of its lines */
     uint32_t        pclk_min_hz; /*!< the pixel clock its sheet allows; 0 when it is not known */
@@ -64,11 +63,6 @@ extern const dgx_rgb_panel_t dgx_rgb_panel_jd9165_1024x600;
  */
 extern const dgx_rgb_panel_t dgx_rgb_panel_st7701_480x480;
 
-/** @deprecated Use dgx_rgb_panel_ek9716_800x480 */
-extern const dgx_rgb_panel_t dgx_rgb_panel_jc8048b070n DGX_DEPRECATED("use dgx_rgb_panel_ek9716_800x480");
-/** @deprecated Use dgx_rgb_panel_jd9165_1024x600 */
-extern const dgx_rgb_panel_t dgx_rgb_panel_jc1060f570 DGX_DEPRECATED("use dgx_rgb_panel_jd9165_1024x600");
-
 /** @brief How many frame buffers the display has. */
 typedef enum {
     DgxRgbOneFrame  = 1, /*!< drawing shows at the next pass of the scan, and a moving picture may tear */
@@ -84,17 +78,17 @@ typedef enum {
  * boards run their panel below it, as fast as their PSRAM brings the pixels.
  *
  * @param bus        Bus from dgx_rgb_init().
- * @param panel      The panel, such as &dgx_rgb_panel_ek9716_800x480. One with commands needs a bus with the wires for them.
  * @param rst        Reset GPIO, low for reset (GPIO_NUM_NC when the panel has none, as on most RGB modules, or when the program resets it itself,
  *                   through a port expander for one, before this call).
  * @param backlight  Backlight GPIO, high for on (GPIO_NUM_NC when it is not under control). dgx_screen_backlight() turns it off and on.
  * @param color_bits 16: the bus has 16 data lines of RGB565.
  * @param cbo        Color channel order (DgxScreenRGB or DgxScreenBGR); BGR exchanges red and blue where pixels are put.
+ * @param panel      The panel, such as &dgx_rgb_panel_ek9716_800x480. One with commands needs a bus with the wires for them.
  * @param frames     DgxRgbOneFrame, or DgxRgbTwoFrames for a picture shown whole.
  * @return Newly allocated screen, or NULL on failure. Free with dgx_screen_destroy().
  */
-dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, const dgx_rgb_panel_t *panel, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
-                                 dgx_color_order_t cbo, dgx_rgb_frames_t frames);
+dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
+                                 dgx_color_order_t cbo, const dgx_rgb_panel_t *panel, dgx_rgb_frames_t frames);
 
 #ifdef __cplusplus
 // @formatter:off

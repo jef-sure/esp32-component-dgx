@@ -12,9 +12,6 @@
 /* font0-ss: the numbers below are of the font as it is in src/fonts */
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 #define W 300
 #define H 160
 
@@ -29,7 +26,7 @@ static int strokes_of(const dgx_font_t *font, const char *text, bool joined, dgx
 
 static const dgx_hw_symbol_t *symbol(uint32_t cp)
 {
-    int16_t advance;
+    int advance;
     return dgx_hw_glyph_symbol(&font0ss, dgx_font_glyph(&font0ss, cp, &advance));
 }
 
@@ -132,7 +129,7 @@ int main(void)
     const dgx_hw_symbol_t *hyphen = symbol('-');
     CHECK(hyphen->main_segments == 1 && pace.piece == 5);
     {
-        int16_t        adv;
+        int            adv;
         const dgx_glyph_t *g = dgx_font_glyph(font, '-', &adv);
         const dgx_hw_element_t *e = dgx_hw_glyph_elements(font, g);
         CHECK(fabsf(pace.least - (e[0].length * 0.01f + 5 * e[0].pieces)) < 0.001f);
@@ -170,12 +167,12 @@ int main(void)
     static const int steps[] = {1, 3, 50, 700};
     for (int width = 1; width <= 4; ++width) {
         dgx_screen_t *whole = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
-        dgx_hw_draw_text(whole, 5, 100, font, text, 0.4f, width, 0xff, true);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = whole, .font = font, .scale_x = 0.4f, .width = width, .color = 0xff, .joined = true}, 5, 100, text);
         CHECK(ink(whole) > 500);
         for (unsigned k = 0; k < sizeof(steps) / sizeof(steps[0]); ++k) {
             dgx_screen_t    *scr = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
             dgx_hw_writing_t w;
-            dgx_hw_writing_begin(&w, scr, 5, 100, font, text, 0.4f, width, 0xff, true, &pace);
+            dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = 0.4f, .width = width, .color = 0xff, .joined = true, .pace = pace}, 5, 100, text);
             CHECK(!dgx_hw_writing_draw_to(&w, 0) && ink(scr) == 0);
             int before = 0, outside = 0;
             for (int i = 1; i <= steps[k]; ++i) {
@@ -200,7 +197,7 @@ int main(void)
         /* at half the effort about half the ink is there, and the pen is in the middle of the text */
         dgx_screen_t    *half = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
         dgx_hw_writing_t w;
-        dgx_hw_writing_begin(&w, half, 5, 100, font, text, 0.4f, width, 0xff, true, &pace);
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = half, .font = font, .scale_x = 0.4f, .width = width, .color = 0xff, .joined = true, .pace = pace}, 5, 100, text);
         CHECK(!dgx_hw_writing_draw_to(&w, total / 2));
         CHECK(ink(half) > ink(whole) / 4 && ink(half) < ink(whole) * 3 / 4);
         dgx_screen_destroy(&half);
@@ -216,7 +213,7 @@ int main(void)
                 CHECK(dgx_hw_text_box(font, texts[k], &left, &top, &right, &bottom));
                 int           bw = right - left + 1, bh = bottom - top + 1;
                 dgx_screen_t *scr = dgx_vscreen_init(bw + 20, bh + 20, 8, DgxScreenRGB);
-                dgx_hw_draw_text(scr, 10 - left, 10 - top, font, texts[k], 1.0f, 1, 0xff, joined);
+                dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = 1.0f, .width = 1, .color = 0xff, .joined = joined}, 10 - left, 10 - top, texts[k]);
                 int il = bw + 20, it = bh + 20, ir = -1, ib = -1;
                 for (int y = 0; y < bh + 20; ++y) {
                     for (int x = 0; x < bw + 20; ++x) {
@@ -252,16 +249,16 @@ int main(void)
         int              left = 7, top, right, bottom;
         CHECK(!dgx_hw_text_box(other, "abc", &left, &top, &right, &bottom) && left == 7);
         CHECK(dgx_hw_text_effort(other, "abc", true, NULL) == 0 && strokes_of(other, "abc", true, s, 64) == 0);
-        dgx_hw_draw_text(scr, 5, 100, other, "abc", 0.4f, 3, 0xff, true);
-        dgx_hw_writing_begin(&w, scr, 5, 100, other, "abc", 0.4f, 3, 0xff, true, NULL);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = other, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true}, 5, 100, "abc");
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = scr, .font = other, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true}, 5, 100, "abc");
         CHECK(dgx_hw_writing_draw_to(&w, 1));
         CHECK(ink(scr) == 0);
         static const float sizes[] = {0, -1, 1e9f, INFINITY, NAN};
         for (unsigned k = 0; k < sizeof(sizes) / sizeof(sizes[0]); ++k) {
-            dgx_hw_draw_text(scr, 5, 100, font, text, sizes[k], 3, 0xff, true);
-            dgx_hw_draw_text(scr, 2000000000, -2000000000, font, text, 0.4f, 3, 0xff, true);
+            dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = sizes[k], .width = 3, .color = 0xff, .joined = true}, 5, 100, text);
+            dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true}, 2000000000, -2000000000, text);
         }
-        dgx_hw_writing_begin(&w, scr, 5, 100, font, text, 0.4f, 3, 0xff, true, &pace);
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true, .pace = pace}, 5, 100, text);
         CHECK(!dgx_hw_writing_draw_to(&w, NAN) && !dgx_hw_writing_draw_to(&w, -5));
         CHECK(dgx_hw_writing_draw_to(&w, INFINITY));
         dgx_screen_destroy(&scr);
@@ -270,8 +267,8 @@ int main(void)
     /* a size of its own along each axis: the same sizes are the plain call, different ones stretch the text and not the pen */
     {
         dgx_screen_t *plain = dgx_vscreen_init(W, H, 8, DgxScreenRGB), *xy = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
-        dgx_hw_draw_text(plain, 5, 100, font, text, 0.4f, 3, 0xff, true);
-        dgx_hw_draw_text_xy(xy, 5, 100, font, text, 0.4f, 0.4f, 3, 0xff, true);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = plain, .font = font, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true}, 5, 100, text);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = xy, .font = font, .scale_x = 0.4f, .width = 3, .color = 0xff, .joined = true}, 5, 100, text);
         int differ = 0;
         for (int y = 0; y < H; ++y) {
             for (int x = 0; x < W; ++x) differ += dgx_get_pixel(plain, x, y) != dgx_get_pixel(xy, x, y);
@@ -286,7 +283,7 @@ int main(void)
         CHECK(dgx_hw_text_box(font, "08", &left, &top, &right, &bottom));
         dgx_screen_t *scr = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
         int           x0 = 20, y0 = 110;
-        dgx_hw_draw_text_xy(scr, x0, y0, font, "08", sx, sy, pen, 0xff, false);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = sx, .scale_y = sy, .width = pen, .color = 0xff}, x0, y0, "08");
         int il = W, it = H, ir = -1, ib = -1;
         for (int y = 0; y < H; ++y) {
             for (int x = 0; x < W; ++x) {
@@ -305,7 +302,7 @@ int main(void)
         dgx_screen_t    *paced = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
         dgx_hw_writing_t w;
         float            all = dgx_hw_text_effort(font, "08", false, &pace);
-        dgx_hw_writing_begin_xy(&w, paced, x0, y0, font, "08", sx, sy, pen, 0xff, false, &pace);
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = paced, .font = font, .scale_x = sx, .scale_y = sy, .width = pen, .color = 0xff, .pace = pace}, x0, y0, "08");
         for (int i = 1; i <= 40; ++i) dgx_hw_writing_draw_to(&w, all * i / 40 + (i == 40));
         differ = 0;
         for (int y = 0; y < H; ++y) {
@@ -320,11 +317,9 @@ int main(void)
     {
         dgx_screen_t *scr = dgx_vscreen_init(W, H, 8, DgxScreenRGB);
         CHECK(scr->in_progress == 0);
-        dgx_hw_draw_text(scr, 5, 100, font, text, 0.4f, 3, 0xff, false);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = scr, .font = font, .scale_x = 0.4f, .width = 3, .color = 0xff}, 5, 100, text);
         CHECK(scr->in_progress == 0 && ink(scr) > 500);
         dgx_screen_destroy(&scr);
     }
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

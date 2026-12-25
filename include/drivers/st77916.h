@@ -34,26 +34,6 @@ extern "C" {
 dgx_screen_t *dgx_st77916_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo);
 
 /**
- * @brief Reprogram the controller scan direction (rotation/mirroring).
- *
- * @param scr     Screen created by dgx_st77916_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_st77916_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
- * @brief Control the backlight (if a backlight GPIO was provided at initialization).
- * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED when the screen was given no backlight GPIO.
- * @deprecated Use dgx_screen_backlight().
- */
-DGX_DEPRECATED("use dgx_screen_backlight()")
-esp_err_t dgx_st77916_backlight(dgx_screen_t *scr, bool on);
-
-/**
  * @brief The panel dgx_st77916_init() makes its screen of: a copy of it with what a module has otherwise, the table of its own
  * panel above all, goes to dgx_panel_init().
  */

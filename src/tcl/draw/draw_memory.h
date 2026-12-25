@@ -2,7 +2,7 @@
  * draw_memory.h
  *
  *  The drawing memory the program gives the commands dgx by dgx_tcl_draw_memory(): the pixels of the screens of
- *  dgx vscreen, the tables of colors of dgx lut, the records and values of the charts of dgx chart and the pictures and
+ *  dgx vscreen new, the tables of colors of dgx lut new, the records and values of the charts of dgx chart new and the pictures and
  *  fonts of romfs, counted against one limit.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -15,11 +15,24 @@
 #include "dgx_tcl.h"
 
 /**
- * The 256 colors of RGB565 of a table a word refers to, one a script made by dgx lut or one the program lends; NULL
+ * The 256 colors of RGB565 of a table a word refers to, one a script made by dgx lut new or one the program lends; NULL
  * for {}. False with the error of Tcl set for a word that is neither. In dgx_vscreen.c, which a firmware without
  * DGX_ENABLE_VSCREEN does not have.
  */
 bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
+
+/**
+ * The same for the option -lut of a command that is built without DGX_ENABLE_VSCREEN too: a word that is not {} is an
+ * error there.
+ */
+bool dgx_tcl_draw_table_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
+
+/** A color of a table as 0xRRGGBB, the high bits of each channel repeated below, as dgx pixel get gives one of 16 bits. */
+static inline int32_t dgx_tcl_draw_rgb_of_16(uint16_t color)
+{
+    const uint32_t r = color >> 11, g = (color >> 5) & 0x3fu, b = color & 0x1fu;
+    return (int32_t)((r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2));
+}
 
 /** The drawing memory given now, NULL for none. */
 dgx_tcl_memory_t *dgx_tcl_draw_memory_of(void);

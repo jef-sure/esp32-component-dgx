@@ -75,8 +75,8 @@ is an error):
 
 A font gets only the characters that were asked for: those of its texts and its `letters`. The needs are passed to
 font2c as one list (-jo), one line per need, with -n dgx_font_<need> and a file of its characters: font2c renders
-one font per face and size with the characters of every need that uses it, and every need gets its own function,
-dgx_font_<need>(). An existing font must contain the characters of its need, or the build stops; a space is never
+one font per face and size with the characters of every need that uses it, and every need gets its own constant,
+dgx_font_<need>. An existing font must contain the characters of its need, or the build stops; a space is never
 required of it, every DGX font handles spaces. A need declared twice, by two components say, is one need when both
 resolve to the same font, with the characters of both; two different fonts under one name stop the build, and the
 message names both places.
@@ -88,9 +88,8 @@ puts it into the pack as fonts/<name>.dgxf. dgx_fonts.c has nothing of it and dg
 a program naming it does not compile; the macros DGX_FONT_<NAME>_MADE, _PX and _MM stay, for the program to lay out
 its pages by, and DGX_FONT_NEEDS names only the needs of the firmware. Needs share a font only within one place, the
 firmware or one partition; a need declared twice must name the same place both times. Every kind of need may go to a
-pack but a font of the program that font2c made before DGX 0.12, which is a function and not a constant. A font of DGX
-is compiled on the computer to be written as a file, unless src/fonts has that file beside its .c, <font>.dgxf, as the
-kit for making packs does (tools/dgx_kit.py).
+pack. A font of DGX is compiled on the computer to be written as a file, unless src/fonts has that file beside its .c,
+<font>.dgxf, as the kit for making packs does (tools/dgx_kit.py).
 
 A font rendered from a face takes the fixes made to it in the font editor of DGX, a patch, when there is one: the
 one its need names with patch, or else the first .patch.json found with a part for the font, which names it by the
@@ -598,9 +597,8 @@ def header_names(h_text):
 
 
 def declare(h, name):
-    """The constant of a font in a header, and the call it was taken by before DGX 0.12."""
+    """The constant of a font in a header."""
     h.append(f"extern const dgx_font_t {name};")
-    h.append(f"#define {name}() DGX_FONT_CALLED({name})")
 
 
 def hw_code_points(path, where):
@@ -838,9 +836,6 @@ def write_pack(dgx, outdir, work, packed, made_files, cache):
         source = made_files.get(name)
         if isinstance(w, AsIs):
             told = f"{w.need.place}: the need {name} goes into the pack of the partition {partition}, and {w.path} cannot be written as a file"
-            if not is_constant(open(w.path, encoding="utf-8", errors="replace").read(), w.function):
-                raise FontsError(f"{told}: {w.function} is a function, as font2c wrote fonts before DGX 0.12; rewrite it with: "
-                                 f"dgx_fonts.py upgrade {w.path}")
             ready = os.path.splitext(w.path)[0] + ".dgxf"
             if w.how == "dgx" and os.path.exists(ready):
                 compiled[w.path, w.how] = ready
@@ -1230,6 +1225,9 @@ def resolve(declared, board, rules, dgx, cache):
         except OSError as e:
             raise FontsError(f"{where}: {path}: {e.strerror}")
         function = accessor(c_text, f"{where}: {path}")
+        if not is_constant(c_text, function):
+            raise FontsError(f"{where}: {path}: {function} is a function, as font2c wrote fonts before DGX 0.12, and a font is a constant; "
+                             f"rewrite it with: dgx_fonts.py upgrade {path} (from font2c of DGX), or make it again with font2c")
         if not is_upgraded(c_text):
             # the program compiles the file itself: it is not rewritten here, the program is told how
             raise FontsError(f"{where}: {path}: its glyphs hold pointers, as fonts did before DGX 0.12.1, and it does not build with this "
@@ -1597,7 +1595,7 @@ def upgrade_h(h_text, constants, aliases):
         name = m.group(1)
         if name in aliases:
             return f"#define {name} {aliases[name]}"
-        return f"extern const dgx_font_t {name};\n#define {name}() DGX_FONT_CALLED({name})"
+        return f"extern const dgx_font_t {name};"
     return re.sub(r"^\s*(?:const\s+)?dgx_font_t\s*\*\s*(\w+)\s*\(\s*(?:void)?\s*\)\s*;[^\n]*$", one, h_text, flags=re.M)
 
 
@@ -1932,21 +1930,13 @@ def build(needs_path, outdir, scale=None, pixels=None, mm=None, rules=None, comp
         else:
             what = f"{w.function} of DGX" if w.how == "dgx" else f"{os.path.basename(w.path)} of the program"
             h.append(f"/* {w.need.name}: {what}, used as is{where} */")
-            old = w.how == "file" and not is_constant(open(w.path, encoding="utf-8", errors="replace").read(), w.function)
-            if partition:
-                old = False  # write_pack() refuses such a font
-            elif old:
-                # a font made by font2c before DGX 0.12 is a function: the need is taken by the call of then
-                h.append(f"dgx_font_t *{w.function}(void); /* compiled by the program, made by font2c before DGX 0.12 */")
-                h.append(f"#define {name}() {w.function}()")
-            else:
+            if not partition:
                 if w.how == "file":
                     h.append("/* compiled by the program */")
                     declare(h, w.function)
                 h.append(f"#define {name} {w.function}")
             h.append(f"#define DGX_FONT_{upper}_MADE 0")
-            told.append(f"{w.need.name}: {what}, used as is{where}"
-                        + (f"; made by font2c before DGX 0.12, it is {name}() until it is made again, then &{name}" if old else ""))
+            told.append(f"{w.need.name}: {what}, used as is{where}")
         h.append("")
     others = [f for f in functions if f not in own_names]
     if others:

@@ -292,12 +292,12 @@ static const char *const kind_names[DGX_TCL_KINDS + 1] = {
     [DGX_TCL_ENUM] = "enum",   [DGX_TCL_LIST] = "list",   [DGX_TCL_VAR] = "var",     [DGX_TCL_BODY] = "body",         [DGX_TCL_SCRIPT] = "script",
     [DGX_TCL_EXPR] = "expr",   [DGX_TCL_VALUE] = "value", [DGX_TCL_ARGS] = "args",   [DGX_TCL_CALLBACK] = "callback", [DGX_TCL_REF] = "reference",
     [DGX_TCL_NEW] = "new",     [DGX_TCL_SELF] = "self",   [DGX_TCL_GIVEN] = "given", [DGX_TCL_PROC] = "proc",         [DGX_TCL_METHOD] = "method",
-    [DGX_TCL_BYTES] = "bytes",
+    [DGX_TCL_BYTES] = "bytes", [DGX_TCL_PHRASE] = "phrase",
 };
 
 #define KINDS_TEXT                                                                                                                             \
     "\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, callback, new, given, proc, method, bytes, " \
-    "@ and a group of options, a type described before, or an enum of numbers described before"
+    "phrase, @ and a group of options, a type described before, or an enum of numbers described before"
 
 /* a kind of its name, but a reference, which a type names, and the object of an instance, which no description names */
 static int kind_of(const char *text)
@@ -565,6 +565,9 @@ static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t 
     if (kind == DGX_TCL_METHOD && (option || n == 3))
         return fail(r, "a word of the kind method is the name of a method the call gives, never left out and no option: {", w->name, " method}",
                     NULL);
+    /* a phrase is one of the module that calls the command, numbered there */
+    if (kind == DGX_TCL_PHRASE && n == 3 && *e[2])
+        return fail(r, "a word of the kind phrase that may be left out has the empty value, which is none: {", w->name, " phrase {}}", NULL);
     /* a procedure is one of the module that calls the command, which a description shared by modules cannot name */
     if (kind == DGX_TCL_PROC && n == 3 && *e[2])
         return fail(r, "a word of the kind proc that may be left out has the empty value, which names none: {", w->name, " proc {}}", NULL);
@@ -645,11 +648,14 @@ static bool check_name(reader_t *r, const char *name)
     return true;
 }
 
-/* the name and the subcommand of a command: not of the core, nor described before; false with the error */
+/*
+ * The name and the subcommand of a command, each word of them checked by
+ * check_name(): not of the core, nor described before; false with the
+ * error.
+ */
 static bool command_name(reader_t *r, const char *name, const char *sub)
 {
     dgxt_tcmd_t *set = r->set;
-    if (!check_name(r, name) || (sub && !check_name(r, sub))) return false;
     if (dgxt_core_find(name, strlen(name)) >= 0) return fail(r, "\"", name, "\" is a core command and cannot be redefined", NULL);
     const dgxt_tcmd_decl_t *d = dgxt_tcmd_decl(set, name, strlen(name));
     if (d) return fail(r, "\"", name, "\" is a declaration of ", set->files[d->file], NULL);
@@ -664,6 +670,11 @@ static bool command_name(reader_t *r, const char *name, const char *sub)
         if (strcmp(o->cmd.name, name)) continue;
         if ((o->cmd.sub != NULL) != (sub != NULL))
             return fail(r, "\"", name, "\" is described both with subcommands and without, in ", set->files[o->file], NULL);
+        /* the word of a group names no subcommand of its own */
+        size_t word = sub ? strcspn(sub, " ") : 0;
+        if (sub && strcspn(o->cmd.sub, " ") == word && !memcmp(o->cmd.sub, sub, word) && (o->cmd.sub[word] != 0) != (sub[word] != 0))
+            return fail(r, "\"", name, " ", sub[word] ? o->cmd.sub : sub, "\" is described both as a subcommand and as a group of them, in ",
+                        set->files[o->file], NULL);
         if (sub && strcmp(o->cmd.sub, sub)) continue;
         const char *at = sub ? " " : "";
         if (o->file == r->file) return fail(r, "command \"", name, at, sub ? sub : "", "\" is described twice", NULL);
@@ -766,10 +777,33 @@ static bool line_command(reader_t *r, const dgxt_word_t *words, const char *cons
         sub   = texts[2];
         first = 3;
     }
-    if (!command_name(r, name, sub)) return false;
+    if (!check_name(r, name) || (sub && !check_name(r, sub)) || !command_name(r, name, sub)) return false;
     const char *specs[DGX_TCL_WORDS_MAX];
     uint32_t    count;
     if (!expand_specs(r, texts + first, n - first, specs, &count, DGX_TCL_WORDS_MAX)) return false;
+    return add_command(r, name, sub, specs, count, NULL) != NULL;
+}
+
+/*
+ * subcommand name group subcommand ?word ...?: a command of three words, as
+ * dgx morph new, whose subcommand is kept as both words with a space.
+ */
+static bool line_subcommand(reader_t *r, const dgxt_word_t *words, const char *const *texts, uint32_t n)
+{
+    if (n < 4 || words[2].kind != DGXT_WORD_BARE || words[3].kind != DGXT_WORD_BARE)
+        return fail(r, "wrong # args: should be \"subcommand name group subcommand ?word ...?\"", NULL);
+    const char *name = texts[1], *group = texts[2], *last = texts[3];
+    if (!check_name(r, name) || !check_name(r, group) || !check_name(r, last)) return false;
+    size_t glen = strlen(group), llen = strlen(last);
+    char  *sub = keep(r->set, glen + llen + 2);
+    if (!sub) return nomem(r);
+    memcpy(sub, group, glen);
+    sub[glen] = ' ';
+    memcpy(sub + glen + 1, last, llen + 1);
+    if (!command_name(r, name, sub)) return false;
+    const char *specs[DGX_TCL_WORDS_MAX];
+    uint32_t    count;
+    if (!expand_specs(r, texts + 4, n - 4, specs, &count, DGX_TCL_WORDS_MAX)) return false;
     return add_command(r, name, sub, specs, count, NULL) != NULL;
 }
 
@@ -1184,7 +1218,7 @@ static bool line_bind(reader_t *r, const dgxt_word_t *words, const char *const *
     if (bare > 2) return fail(r, "the words of a bound function are written in braces: {", texts[4], "}", NULL);
     const char *name = texts[1], *sub = bare == 2 ? texts[2] : NULL, *fn = texts[1 + bare];
     uint32_t    first = 2 + bare, nspecs = n - first, nin = 0, nout = 0, at = 0;
-    if (!command_name(r, name, sub)) return false;
+    if (!check_name(r, name) || (sub && !check_name(r, sub)) || !command_name(r, name, sub)) return false;
     if (!identifier(fn)) return fail(r, "the function \"", fn, "\" is no name in C", NULL);
     if (nspecs > DGX_TCL_WORDS_MAX) return fail(r, "too many words: a bound function takes at most 64", NULL);
 
@@ -1508,12 +1542,13 @@ static const struct
     {"owner",       line_owner      },
     {"prefix",      line_prefix     },
     {"struct",      line_struct     },
+    {"subcommand",  line_subcommand },
     {"type",        line_type       },
 };
 
 #define LINES_TEXT                                                                                                                              \
     "\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, include, instance, options, owner, prefix, " \
-    "struct, "                                                                                                                                  \
+    "struct, subcommand, "                                                                                                                      \
     "or type"
 
 /* the prefix a file has without a line prefix: tcl_, the name of the file without its folder and its extension, _ */

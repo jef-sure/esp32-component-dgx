@@ -63,7 +63,7 @@ typedef struct {
  * An open pack. The fields are the reader's own. While it is open it is neither copied nor moved: a dgx_romfs_dir_t points
  * to it, and closing two copies would release the same mapping or file twice.
  */
-typedef struct dgx_romfs {
+typedef struct dgx_romfs_t {
     dgx_romfs_source_t source;
     uint32_t           size, root, align; /* image size, first header of the root, alignment (16 without a block) */
     uint32_t           block;             /* offset of the block, 0 for none */
@@ -71,7 +71,7 @@ typedef struct dgx_romfs {
     char               program[32];       /* what the pack is made for, "" for nothing named */
     uint32_t           program_number;
     uint32_t           end;               /* bytes of the image and its block */
-    void (*release)(struct dgx_romfs *fs); /* what close() calls, set by what took something at open; NULL for nothing */
+    void (*release)(struct dgx_romfs_t *fs); /* what close() calls, set by what took something at open; NULL for nothing */
     uintptr_t own;                         /* what it releases: a FILE *, a mapping or a copy of a partition */
 } dgx_romfs_t;
 

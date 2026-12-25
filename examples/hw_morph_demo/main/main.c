@@ -104,7 +104,7 @@ void app_main(void)
         EXAMPLE_LCD_HOST, SPI_DMA_CH_AUTO,
         (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MOSI, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MISO,
         (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CLK, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CS,
-        (gpio_num_t)EXAMPLE_LCD_PIN_NUM_DC, EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000, 0);
+        (gpio_num_t)EXAMPLE_LCD_PIN_NUM_DC, EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000);
     if (!bus) {
         ESP_LOGE(TAG, "dgx_spi_init failed");
         return;
@@ -188,11 +188,11 @@ void app_main(void)
             if (by_letters) {
                 for (size_t i = 0; i < letters->length; ++i) {
                     float t = dgx_ease_progress(start_us + (int64_t)i * EXAMPLE_LETTER_STAGGER_US, now_us, EXAMPLE_LETTER_MORPH_US);
-                    dgx_hw_morph_draw_with(letters->letters[i], dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hand, 0, base_y);
+                    dgx_hw_morph_draw_with(&hand, 0, base_y, letters->letters[i], dgx_ease(DGX_EASE_SMOOTHSTEP, t));
                 }
             } else {
                 float t = dgx_ease_progress(start_us, now_us, duration_us);
-                dgx_hw_morph_draw_with(line, dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hand, 0, base_y);
+                dgx_hw_morph_draw_with(&hand, 0, base_y, line, dgx_ease(DGX_EASE_SMOOTHSTEP, t));
             }
             drawing_us += esp_timer_get_time() - now_us;
             present();

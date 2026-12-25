@@ -161,7 +161,7 @@ typedef struct {
     long                  from_read_only, in_place, by_rows, by_bands, refused;
 } panel_t;
 
-static panel_t *panel_of_bus(struct _dgx_bus_protocols_t *bus)
+static panel_t *panel_of_bus(struct dgx_bus_protocols_t *bus)
 {
     return (panel_t *)(void *)((uint8_t *)bus - offsetof(panel_t, bus));
 }
@@ -215,7 +215,7 @@ static void quiet(dgx_screen_t *scr, int left, int right, int top, int bottom)
 }
 
 /* a bus that sends by DMA from RAM where the pixels lie, from a whole word: not from read-only memory */
-static bool sends_from_ram(struct _dgx_bus_protocols_t *bus, const void *pixels)
+static bool sends_from_ram(struct dgx_bus_protocols_t *bus, const void *pixels)
 {
     (void)bus;
     return !in_picture(pixels) && ((uintptr_t)pixels & 3u) == 0;
@@ -228,7 +228,7 @@ static bool sends_from_ram(struct _dgx_bus_protocols_t *bus, const void *pixels)
  * way. A picture of indices or of 16-bit colors is made into rows of the
  * panel by the processor, by the code the DSI bus makes its bands with.
  */
-static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool panel_write_rows(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                              uint32_t pitch)
 {
     panel_t *p = panel_of_bus(bus);
@@ -248,7 +248,7 @@ static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, ui
     return true;
 }
 
-static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool panel_write_indexed(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                 const dgx_bus_indexed_t *picture)
 {
     panel_t *p = panel_of_bus(bus);
@@ -449,7 +449,7 @@ static void test_reading(void)
             for (int x = -1; x <= SW; ++x) CHECK(dgx_get_pixel(fixed, x, y) == dgx_get_pixel(twin, x, y));
 
         dgx_screen_t *copy = dgx_vscreen_init(SW, SH, bits, DgxScreenRGB);
-        CHECK(copy && dgx_vscreen_copy(copy, fixed));
+        CHECK(copy && dgx_vscreen_copy(copy, fixed) == ESP_OK);
         if (copy) CHECK(memcmp(((dgx_vscreen_t *)copy)->v_array, picture_of(bits), size) == 0);
         dgx_screen_destroy(&copy);
 
@@ -464,7 +464,7 @@ static void test_reading(void)
         dgx_screen_destroy(&clone);
 
         static uint32_t argb_a[SW * SH], argb_b[SW * SH];
-        CHECK(dgx_vscreen_to_argb8888(fixed, 0, 0, SW, SH, NULL, argb_a, SW) && dgx_vscreen_to_argb8888(twin, 0, 0, SW, SH, NULL, argb_b, SW));
+        CHECK(dgx_vscreen_to_argb8888(fixed, 0, 0, SW, SH, NULL, argb_a, SW) == ESP_OK && dgx_vscreen_to_argb8888(twin, 0, 0, SW, SH, NULL, argb_b, SW) == ESP_OK);
         CHECK(memcmp(argb_a, argb_b, sizeof argb_a) == 0);
 
         if (bits >= 8) {

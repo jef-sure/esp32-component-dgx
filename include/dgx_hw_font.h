@@ -48,7 +48,7 @@ typedef enum {
 } dgx_hw_element_type_t;
 
 /* An element: a piece of the pen path, from points[0] to its last point. */
-typedef struct dgx_hw_element_ {
+typedef struct dgx_hw_element_t {
     uint8_t        type;   /* dgx_hw_element_type_t */
     uint8_t        pieces; /* straight pieces it takes on the grid; ceil(pieces * sqrt(scale)) at a scale */
     uint16_t       length; /* "length" in 1/100 of a cell */
@@ -70,7 +70,7 @@ typedef struct dgx_hw_element_ {
  * elements of the four segments together: the symbol stands with its
  * line_left space_before cells after the cursor of a line, on the base line.
  */
-typedef struct dgx_hw_symbol_ {
+typedef struct dgx_hw_symbol_t {
     uint8_t begin_connection; /* how many elements each segment has */
     uint8_t main_segments;
     uint8_t end_connection;
@@ -83,7 +83,7 @@ typedef struct dgx_hw_symbol_ {
     int16_t space_after;                       /* "spaceAfter", symbol_space of the font if the file has none */
 } dgx_hw_symbol_t;
 
-typedef struct dgx_hw_font_ {
+typedef struct dgx_hw_font_t {
     const char *name;
     uint8_t     format_version;                   /* "formatVersion" of the file it was made from */
     int16_t     base_line;                        /* from symbol_offset_y */
@@ -171,17 +171,6 @@ void dgx_hw_line_begin(dgx_hw_line_t *line, const dgx_font_t *font);
  * @return The glyph, or NULL for a space and for a code point not in the font.
  */
 const dgx_glyph_t *dgx_hw_line_place(dgx_hw_line_t *line, uint32_t code_point, int *shift);
-
-/*
- * A place on a screen: a point of a curve is a whole pixel within the range
- * of dgx_point_2d_t, whatever the size and the place of a text are.
- */
-static inline int16_t dgx_hw_pixel(float v)
-{
-    if (!(v > -32767.0f)) return -32767; /* and what is not a number */
-    if (v > 32767.0f) return 32767;
-    return (int16_t)(v < 0 ? v - 0.5f : v + 0.5f);
-}
 
 /**
  * @brief The box the drawing of a text takes, to choose its size and place.
@@ -308,9 +297,7 @@ float dgx_hw_text_effort(const dgx_font_t *font, const char *text, bool joined, 
  * a text at once. dgx_hw_writing_begin_with() and dgx_hw_writing_draw_to()
  * write it stroke by stroke at the pace of a pen. dgx_hw_morph_draw_with()
  * draws a frame of a morph. dgx_hw_bounds() and dgx_hw_morph_bounds() give
- * the pixels these paint. The calls that take every setting as an argument,
- * dgx_hw_draw_text() and the others, are the earlier form of the same,
- * deprecated: they work as they did.
+ * the pixels these paint.
  */
 
 /**
@@ -433,65 +420,6 @@ void dgx_hw_writing_begin_with(dgx_hw_writing_t *writing, const dgx_hw_context_t
 bool dgx_hw_writing_draw_to(dgx_hw_writing_t *writing, float effort);
 
 /*
- * The earlier form of dgx_hw_writing_begin_with() and dgx_hw_draw(), with
- * every setting as an argument, deprecated. These calls draw the same. Zero is
- * no default here: a scale of 0 is a text of no size, and a width of 0 draws
- * nothing.
- */
-
-/**
- * @brief Prepares a text for writing on a screen by the pace of a pen; draws nothing.
- *
- * @param writing The state.
- * @param scr     The screen.
- * @param x,y     Where the line starts: its left end on the base line.
- * @param font    A font of type DGX_FONT_HW.
- * @param text    UTF-8 text; it must live as long as the writing goes.
- * @param scale   Pixels in a cell of the grid of the font; its line is symbol_size_y cells high.
- * @param width   Thickness of the pen in pixels; with DGX_PEN_SOFT added its edge is soft, see dgx_draw.h.
- * @param color   Color of the ink; for a soft pen the amount of ink, and 0 takes ink off.
- * @param joined  Joined writing, see dgx_hw_writer_begin().
- * @param pace    How the effort is counted, see dgx_hw_pace(); NULL: by the length alone.
- * @deprecated Use dgx_hw_writing_begin_with() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_writing_begin_with() with a dgx_hw_context_t")
-void dgx_hw_writing_begin(dgx_hw_writing_t *writing, dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale,
-                          int width, uint32_t color, bool joined, const dgx_hw_pace_t *pace);
-
-/**
- * @brief Writes a text of a handwritten font on a screen at once.
- *
- * The parameters are those of dgx_hw_writing_begin().
- * @deprecated Use dgx_hw_draw() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_draw() with a dgx_hw_context_t")
-void dgx_hw_draw_text(dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale, int width, uint32_t color,
-                      bool joined);
-
-/**
- * @brief The same with a size of its own along each axis.
- *
- * A text may be drawn narrow and tall or wide and low: @p scale_x is pixels
- * in a cell across, @p scale_y pixels in a cell down. The pen stays round and
- * @p width pixels thick, it is not stretched. The measures of a text,
- * dgx_hw_text_box(), are in cells: multiply columns by @p scale_x and rows by
- * @p scale_y. How letters are placed and joined and what effort they take
- * does not depend on the sizes.
- * @deprecated Use dgx_hw_draw() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_draw() with a dgx_hw_context_t")
-void dgx_hw_draw_text_xy(dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale_x, float scale_y, int width,
-                         uint32_t color, bool joined);
-
-/**
- * @brief dgx_hw_writing_begin() with a size of its own along each axis, see dgx_hw_draw_text_xy().
- * @deprecated Use dgx_hw_writing_begin_with() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_writing_begin_with() with a dgx_hw_context_t")
-void dgx_hw_writing_begin_xy(dgx_hw_writing_t *writing, dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text,
-                             float scale_x, float scale_y, int width, uint32_t color, bool joined, const dgx_hw_pace_t *pace);
-
-/*
  * Morphing. Every stroke is a cubic curve, so a text is a list of cubic
  * curves in the order of writing, and a morph is a list of pairs of them: a
  * frame is every pair with its four points taken between the two curves.
@@ -554,13 +482,13 @@ void dgx_hw_morph_shift(dgx_hw_morph_t *morph, float from_x, float from_y, float
  * screen. Every curve of the frame is drawn like a stroke of dgx_hw_draw(),
  * and the frame reaches the screen as one update.
  *
- * @param morph The morph; NULL draws nothing.
- * @param t     0: the first text, 1: the second one; put through an easing if needed.
  * @param ctx   Its scr, scale_x, scale_y, width and color are read.
  * @param x,y   Where (0, 0) of the two texts is: the left end of the first
  *              line on its base line, unless dgx_hw_morph_shift() has moved them.
+ * @param morph The morph; NULL draws nothing.
+ * @param t     0: the first text, 1: the second one; put through an easing if needed.
  */
-void dgx_hw_morph_draw_with(const dgx_hw_morph_t *morph, float t, const dgx_hw_context_t *ctx, int x, int y);
+void dgx_hw_morph_draw_with(const dgx_hw_context_t *ctx, int x, int y, const dgx_hw_morph_t *morph, float t);
 
 /**
  * @brief The pixels no frame of a morph leaves, as dgx_hw_bounds() gives them for a text.
@@ -572,36 +500,14 @@ void dgx_hw_morph_draw_with(const dgx_hw_morph_t *morph, float t, const dgx_hw_c
  * dgx_hw_morph_text_t are morphs: the box of such a text is the box that
  * holds the boxes of them all.
  *
- * @param morph The morph.
  * @param ctx   Its scale_x, scale_y and width are read.
+ * @param morph The morph.
  * @param left,top     Out, each may be NULL: the top left corner of the box,
  *                     from the x, y given to dgx_hw_morph_draw_with().
  * @param width,height Out, each may be NULL: its size in pixels.
  * @return false for NULL or a morph of no curves; the outputs are zeros then.
  */
-bool dgx_hw_morph_bounds(const dgx_hw_morph_t *morph, const dgx_hw_context_t *ctx, int *left, int *top, int *width, int *height);
-
-/**
- * @brief dgx_hw_morph_draw_with() in its earlier form, with every setting as an argument.
- *
- * It stays and draws the same. Zero is no default here: a scale of 0 is a
- * frame of no size, and a width of 0 draws nothing.
- *
- * @param morph The morph; NULL draws nothing.
- * @param t     0: the first text, 1: the second one; put through an easing if needed.
- * @param scr,x,y,scale,width,color As for dgx_hw_draw_text().
- * @deprecated Use dgx_hw_morph_draw_with() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_morph_draw_with() with a dgx_hw_context_t")
-void dgx_hw_morph_draw(const dgx_hw_morph_t *morph, float t, dgx_screen_t *scr, int x, int y, float scale, int width, uint32_t color);
-
-/**
- * @brief dgx_hw_morph_draw() with a size of its own along each axis, see dgx_hw_draw_text_xy().
- * @deprecated Use dgx_hw_morph_draw_with() with a dgx_hw_context_t.
- */
-DGX_DEPRECATED("use dgx_hw_morph_draw_with() with a dgx_hw_context_t")
-void dgx_hw_morph_draw_xy(const dgx_hw_morph_t *morph, float t, dgx_screen_t *scr, int x, int y, float scale_x, float scale_y,
-                          int width, uint32_t color);
+bool dgx_hw_morph_bounds(const dgx_hw_context_t *ctx, const dgx_hw_morph_t *morph, int *left, int *top, int *width, int *height);
 
 /**
  * @brief The box no frame of a morph leaves, in cells, as dgx_hw_text_box().

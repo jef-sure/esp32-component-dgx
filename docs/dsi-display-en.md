@@ -2414,13 +2414,13 @@ the numbers of the JD9165 (7"), on which the bus was written.
 
 ```c
 dgx_dsi_tuning_t tuning;
-if (dgx_dsi_bench(bus, &tuning)) dgx_dsi_tune(bus, &tuning);
+if (dgx_dsi_bench(bus, &tuning) == ESP_OK) dgx_dsi_tune(bus, &tuning);
 ```
 
 | Function | What it does |
 | --- | --- |
 | `dgx_dsi_bench(bus, &tuning)` | measures the board and gives the numbers. The bus keeps its old ones meanwhile |
-| `dgx_dsi_tune(bus, &tuning)` | gives the numbers to the bus. It takes nothing before the display exists, nor numbers of another version of the structure, another panel, another colour depth, another PSRAM clock or another bit rate of the DSI lanes, nor numbers that make no sense; it returns `false` and logs the reason |
+| `dgx_dsi_tune(bus, &tuning)` | gives the numbers to the bus. It takes nothing before the display exists, nor numbers of another version of the structure, another panel, another colour depth, another PSRAM clock or another bit rate of the DSI lanes, nor numbers that make no sense; it returns `ESP_ERR_INVALID_STATE` or `ESP_ERR_INVALID_ARG` and logs the reason |
 | `dgx_dsi_tuning(bus, &tuning)` | reads the numbers the bus works with now |
 | `dgx_dsi_advise(&tuning)` | says from the measured numbers whether the display needs two buffers, see "Advice from the numbers" |
 | `dgx_dsi_tuning_text(&tuning, text, size)` | puts in words what the numbers say about the board, for the developer; `dgx_dsi_bench()` logs the same |

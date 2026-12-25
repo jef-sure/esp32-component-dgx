@@ -90,7 +90,7 @@ static const char TAG[] = "DGX SPI BUS";
  */
 #define DGX_SPI_PSRAM_DMA_KBITS 106667u
 
-typedef struct _dgx_spi_bus_t
+typedef struct dgx_spi_bus_t
 {
     dgx_spi_dev_t    dev;
     gpio_num_t       dcio;   /* the D/C line of the display */
@@ -239,7 +239,7 @@ DGX_HOT void dgx_spi_dev_sync(dgx_spi_dev_t *dev)
     if (dev->direct) dgx_spi_direct_wait(dev);
 }
 
-DGX_HOT static void dgx_spi_sync_write(struct _dgx_bus_protocols_t *_bus)
+DGX_HOT static void dgx_spi_sync_write(struct dgx_bus_protocols_t *_bus)
 {
     dgx_spi_dev_sync((dgx_spi_dev_t *)_bus);
 }
@@ -252,7 +252,7 @@ DGX_HOT static void dgx_spi_sync_write(struct _dgx_bus_protocols_t *_bus)
  * displays of DGX on the host, the bus is let go of at the end of every
  * drawing. Acquiring it costs 6.9 us on the CYD.
  */
-DGX_HOT void dgx_spi_dev_hold(struct _dgx_bus_protocols_t *_bus)
+DGX_HOT void dgx_spi_dev_hold(struct dgx_bus_protocols_t *_bus)
 {
     dgx_spi_dev_t *dev = (dgx_spi_dev_t *)_bus;
     if (dev->held) return;
@@ -268,7 +268,7 @@ DGX_HOT void dgx_spi_dev_hold(struct _dgx_bus_protocols_t *_bus)
 }
 
 /* the end of a drawing: the bus let go of for the other devices on the host, kept where there are none */
-DGX_HOT void dgx_spi_dev_release(struct _dgx_bus_protocols_t *_bus)
+DGX_HOT void dgx_spi_dev_release(struct dgx_bus_protocols_t *_bus)
 {
     dgx_spi_dev_t *dev = (dgx_spi_dev_t *)_bus;
     if (dev->held && !dgx_spi_keeps(dev)) dgx_spi_let_go(dev);
@@ -303,14 +303,14 @@ static inline __attribute__((always_inline)) void dgx_spi_send_short(dgx_spi_bus
     if (ret != ESP_OK) ESP_LOGE(TAG, "%s of %u bits failed: %s", is_data ? "parameters" : "a command", (unsigned)len, esp_err_to_name(ret));
 }
 
-DGX_HOT static void dgx_spi_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
+DGX_HOT static void dgx_spi_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
     dgx_spi_dev_wait(&bus->dev);
     dgx_spi_send_short(bus, false, &cmd, 8);
 }
 
-static void dgx_spi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
+static void dgx_spi_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
     dgx_spi_dev_direct_end(&bus->dev);
@@ -325,7 +325,7 @@ static void dgx_spi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8
     }
 }
 
-DGX_HOT static void dgx_spi_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
     if (len == 0) return;
@@ -415,7 +415,7 @@ DGX_HOT bool dgx_spi_dev_send_piece(dgx_spi_dev_t *dev, const uint8_t *data, uin
  * longer one is queued for DMA as before, so that the processor fills what
  * comes next while it goes: see dgx_spi_dev_to_queue().
  */
-DGX_HOT static void dgx_spi_send_piece(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_spi_send_piece(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
     if (bus->dev.held) {
@@ -431,7 +431,7 @@ DGX_HOT static void dgx_spi_send_piece(struct _dgx_bus_protocols_t *_bus, const 
     dgx_spi_dev_send_piece(&bus->dev, data, len, &head);
 }
 
-DGX_HOT void dgx_spi_send_pieces(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len, dgx_spi_piece_func send_piece)
+DGX_HOT void dgx_spi_send_pieces(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len, dgx_spi_piece_func send_piece)
 {
     /* a piece no longer than the buffer goes whole, the buffer itself above all */
     if (len <= bus->buffer_len * 8u) {
@@ -451,7 +451,7 @@ DGX_HOT void dgx_spi_send_pieces(struct _dgx_bus_protocols_t *bus, const uint8_t
 }
 
 /* pixels, in pieces no longer than the buffer of the bus, see dgx_spi_send_pieces() */
-DGX_HOT static void dgx_spi_send_data_async(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_spi_send_data_async(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     if (len == 0) {
         ESP_LOGE(TAG, "dgx_spi_send_data_async len == 0!");
@@ -639,7 +639,7 @@ static unsigned dgx_spi_psram_align(void)
 #endif
 }
 
-DGX_HOT bool dgx_spi_dev_sends_from(struct _dgx_bus_protocols_t *bus, const void *pixels)
+DGX_HOT bool dgx_spi_dev_sends_from(struct dgx_bus_protocols_t *bus, const void *pixels)
 {
     const dgx_spi_dev_t *dev = (const dgx_spi_dev_t *)bus;
     return !(dev->psram_late && esp_ptr_external_ram(pixels)) && dgx_spi_dma_reaches(dev->host_id, pixels);
@@ -692,7 +692,7 @@ static void dgx_spi_host_leave(spi_host_device_t host_id)
     dgx_spi_release_host(host_id);
 }
 
-void dgx_spi_dev_dispose(struct _dgx_bus_protocols_t *bus)
+void dgx_spi_dev_dispose(struct dgx_bus_protocols_t *bus)
 {
     dgx_spi_dev_t *dev = (dgx_spi_dev_t *)bus;
     dgx_spi_let_go(dev);
@@ -790,7 +790,7 @@ static bool dgx_spi_two_begin(dgx_spi_dev_t *dev, bool slow)
     return taken;
 }
 
-static void dgx_spi_two_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void dgx_spi_two_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
     const bool     taken = dgx_spi_two_begin(dev, dev->slow);
@@ -798,7 +798,7 @@ static void dgx_spi_two_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
     if (taken) dgx_spi_dev_release(bus);
 }
 
-static void dgx_spi_two_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void dgx_spi_two_commands(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
     const bool     taken = dgx_spi_two_begin(dev, dev->slow);
@@ -806,7 +806,7 @@ static void dgx_spi_two_commands(struct _dgx_bus_protocols_t *bus, const uint8_t
     if (taken) dgx_spi_dev_release(bus);
 }
 
-static void dgx_spi_two_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void dgx_spi_two_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
     const bool     taken = dgx_spi_two_begin(dev, dev->slow);
@@ -814,7 +814,7 @@ static void dgx_spi_two_data(struct _dgx_bus_protocols_t *bus, const uint8_t *da
     if (taken) dgx_spi_dev_release(bus);
 }
 
-static void dgx_spi_two_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void dgx_spi_two_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     dgx_spi_dev_t *dev = (dgx_spi_dev_t *)bus;
     dgx_spi_two_begin(dev, false);
@@ -822,7 +822,7 @@ static void dgx_spi_two_data_async(struct _dgx_bus_protocols_t *bus, const uint8
 }
 
 /* a command held back, as QSPI holds them, goes with it; most of the time there is none, and nothing to choose a clock for */
-static void dgx_spi_two_sync(struct _dgx_bus_protocols_t *bus)
+static void dgx_spi_two_sync(struct dgx_bus_protocols_t *bus)
 {
     dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;
     const bool     sends = dev->sync_sends && dev->sync_sends(bus);
@@ -832,7 +832,7 @@ static void dgx_spi_two_sync(struct _dgx_bus_protocols_t *bus)
 }
 
 /* what is held back belongs to what was sent before: it goes at the clock of that */
-static void dgx_spi_two_init_clock(struct _dgx_bus_protocols_t *bus, bool on)
+static void dgx_spi_two_init_clock(struct dgx_bus_protocols_t *bus, bool on)
 {
     dgx_spi_dev_t *dev = (dgx_spi_dev_t *)bus;
     dgx_spi_two_sync(bus);
@@ -863,7 +863,7 @@ static void dgx_spi_two_clocks(dgx_spi_dev_t *dev, const dgx_spi_options_t *opti
 }
 
 /* the display's device added to an initialized host: the part both constructors share */
-static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_host, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode,
+static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_host, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz,
                                            const dgx_spi_options_t *options)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)heap_caps_calloc(1, sizeof(dgx_spi_bus_t), MALLOC_CAP_DMA);
@@ -897,7 +897,7 @@ static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_
      * full-duplex device that would need them, one faster than 26.7 MHz on
      * pins of the GPIO matrix (spi_hal_cal_clock_conf() of IDF).
      */
-    devcfg.flags = SPI_DEVICE_NO_DUMMY;
+    devcfg.flags = SPI_DEVICE_NO_DUMMY | (options && options->cs_high ? SPI_DEVICE_POSITIVE_CS : 0);
     if (dc >= 0) {
         dgx_gpio_set_direction(dc, GPIO_MODE_OUTPUT);
         if (dc > 31) {
@@ -907,15 +907,15 @@ static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_
         }
         bus->set_dc = devcfg.pre_cb;
     }
-    devcfg.mode = cpolpha_mode ? cpolpha_mode : options ? options->spi_mode : 0;
+    devcfg.mode = options ? options->spi_mode : 0;
     return dgx_spi_dev_attach(&bus->dev, host_id, owns_host, &devcfg, 1, options);
 }
 
 dgx_bus_protocols_t *dgx_spi_init_with(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t mosi, gpio_num_t miso, gpio_num_t sclk,
-                                       gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode, const dgx_spi_options_t *options)
+                                       gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, const dgx_spi_options_t *options)
 {
     if (dgx_spi_take_host(host_id, dma_chan, mosi, miso, sclk, GPIO_NUM_NC, GPIO_NUM_NC) != ESP_OK) return NULL;
-    dgx_bus_protocols_t *bus = dgx_spi_attach(host_id, true, cs, dc, clock_speed_hz, cpolpha_mode, options);
+    dgx_bus_protocols_t *bus = dgx_spi_attach(host_id, true, cs, dc, clock_speed_hz, options);
     if (!bus) {
         dgx_spi_release_host(host_id);
         return NULL;
@@ -925,12 +925,12 @@ dgx_bus_protocols_t *dgx_spi_init_with(spi_host_device_t host_id, spi_dma_chan_t
 }
 
 dgx_bus_protocols_t *dgx_spi_init(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t mosi, gpio_num_t miso, gpio_num_t sclk,
-                                  gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t /* default = 0 */ cpolpha_mode)
+                                  gpio_num_t cs, gpio_num_t dc, int clock_speed_hz)
 {
-    return dgx_spi_init_with(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz, cpolpha_mode, NULL);
+    return dgx_spi_init_with(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz, NULL);
 }
 
-dgx_bus_protocols_t *dgx_spi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode,
+dgx_bus_protocols_t *dgx_spi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz,
                                               const dgx_spi_options_t *options)
 {
     if (host_id < 0 || host_id >= SOC_SPI_PERIPH_NUM) {
@@ -943,12 +943,12 @@ dgx_bus_protocols_t *dgx_spi_init_on_bus_with(spi_host_device_t host_id, gpio_nu
      * keeps the bus there would keep this one waiting for ever.
      */
     const bool dgx_host = dgx_spi_host_is_dgx(host_id);
-    dgx_bus_protocols_t *bus = dgx_spi_attach(host_id, dgx_host, cs, dc, clock_speed_hz, cpolpha_mode, options);
+    dgx_bus_protocols_t *bus = dgx_spi_attach(host_id, dgx_host, cs, dc, clock_speed_hz, options);
     if (bus && dgx_host) dgx_spi_host_join(host_id);
     return bus;
 }
 
-dgx_bus_protocols_t *dgx_spi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode)
+dgx_bus_protocols_t *dgx_spi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz)
 {
-    return dgx_spi_init_on_bus_with(host_id, cs, dc, clock_speed_hz, cpolpha_mode, NULL);
+    return dgx_spi_init_on_bus_with(host_id, cs, dc, clock_speed_hz, NULL);
 }

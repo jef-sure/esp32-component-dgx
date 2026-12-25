@@ -209,7 +209,7 @@ esp_err_t dgx_font_file_load(const void *bytes, size_t length, void *memory, siz
     if (l.glyphs) glyphs = memcpy(m + l.glyphs, glyphs, (size_t)f.number_of_glyphs * sizeof(dgx_glyph_t));
     if (l.symbols) symbols = memcpy(m + l.symbols, symbols, (size_t)f.number_of_glyphs * sizeof(dgx_hw_symbol_t));
     if (l.elements) data = memcpy(m + l.elements, data, f.data_length);
-    const struct dgx_hw_font_ *hw = NULL;
+    const struct dgx_hw_font_t *hw = NULL;
     if (f.model == DGX_FONT_HW) {
         const uint8_t *p  = b + f.hw;
         dgx_hw_font_t *h  = (dgx_hw_font_t *)(m + l.hw);

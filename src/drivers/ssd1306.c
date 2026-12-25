@@ -3,6 +3,7 @@
 
 #include "bus/dgx_i2c_esp32.h"
 #include "dgx_bw_screen.h"
+#include "dgx_bw_screen_functions.h"
 #include "drivers/ssd1306.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -11,6 +12,7 @@
 #include "../vscreen/dgx_bw_screen_priv.h"
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "dgx_oled_level_priv.h"
+#include "../bus/dgx_i2c_esp32_priv.h"
 #include "../dgx_clip_priv.h"
 
 // Control byte
@@ -62,7 +64,7 @@ typedef struct
     uint8_t data[16];
 } lcd_init_cmd_t;
 
-typedef struct _dgx_ssd1306_t
+typedef struct dgx_ssd1306_t
 {
     dgx_bw_vscreen_t     base;
     dgx_bus_protocols_t *bus;
@@ -343,10 +345,4 @@ dgx_screen_t *dgx_ssd1306_init(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_ssd
         }
     }
     return (dgx_screen_t *)scr;
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() */
-void dgx_ssd1306_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    ssd1306_orientation(scr, dir_x, dir_y, swap_xy);
 }

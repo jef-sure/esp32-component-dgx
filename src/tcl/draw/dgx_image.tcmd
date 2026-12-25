@@ -3,6 +3,7 @@
 # dgx_image_file_open(), one the program lends or one romfs picture takes from a pack; a file holds one picture, a set
 # of them, or the frames of an animation with their delays.
 # dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
+# dgx image lut, which makes a table of colors, is in dgx_vscreen.tcmd.
 prefix dgx_tcl_image_
 include dgx_tcl_draw.h
 
@@ -10,9 +11,10 @@ include dgx_tcl_draw.h
 # dgx_tcl_image_picture_release() gives back
 type picture {const dgx_image_file_t *} dgx_tcl_image_picture_release
 
-command dgx count {picture picture}
-command dgx delay {picture picture} {index int}
-command dgx frame {picture picture} {ms int}
-command dgx image {screen value} {x int} {y int} {picture picture} {-index int 0} {-scale int 1} \
-                  {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} {-color int -1} {-bg int -1} \
-                  {-paper int -1} {-soft} {-silhouette}
+subcommand dgx image count {picture picture}
+subcommand dgx image size {picture picture} {-index int 0}
+subcommand dgx image delay {picture picture} {index int}
+subcommand dgx image frame {picture picture} {ms int}
+subcommand dgx image draw {screen value} {x int} {y int} {picture picture} {-index int 0} {-scale int 1} \
+                          {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} {-color int -1} {-bg int -1} \
+                          {-paper int -1} {-soft} {-silhouette} {-lut value {}}

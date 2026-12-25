@@ -131,16 +131,57 @@ size_t dgxt_cdesc_option_error(const dgx_tcl_command_t *c, const char *text, siz
     return done(&p);
 }
 
-size_t dgxt_cdesc_sub_error(const char *const *subs, uint32_t count, const char *text, size_t len, char *out, size_t cap)
+const char *dgxt_cdesc_sub_word(const dgxt_sub_match_t *m, const char *sub, size_t *len)
 {
+    if (m->skip && strncmp(sub, m->group, m->skip)) return NULL;
+    sub += m->skip;
+    const char *space = strchr(sub, ' ');
+    *len              = space ? (size_t)(space - sub) : strlen(sub);
+    return sub;
+}
+
+bool dgxt_cdesc_sub_try(dgxt_sub_match_t *m, const dgx_tcl_command_t *d)
+{
+    size_t      len, flen;
+    const char *word = d->sub ? dgxt_cdesc_sub_word(m, d->sub, &len) : NULL, *found;
+    if (!word || m->whole || len < m->len || memcmp(word, m->text, m->len)) return false;
+    /* another subcommand of the group found */
+    if (m->found && (found = dgxt_cdesc_sub_word(m, m->found->sub, &flen)) && flen == len && !memcmp(found, word, len)) return false;
+    m->whole   = len == m->len;
+    m->matches = m->whole ? 1 : m->matches + 1;
+    if (m->matches > 1) return false;
+    m->found = d;
+    return true;
+}
+
+size_t dgxt_cdesc_sub_group(const char *sub, size_t skip)
+{
+    const char *space = strchr(sub + skip, ' ');
+    return space ? (size_t)(space + 1 - sub) : 0;
+}
+
+size_t dgxt_cdesc_sub_error(const char *const *subs, uint32_t count, size_t skip, const char *text, size_t len, char *out, size_t cap)
+{
+    /* the subcommands of a group stand together in the order of the names, and its word is told once */
+    uint32_t words = 0;
+    size_t   n, last = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        n = strcspn(subs[i] + skip, " ");
+        words += !i || n != last || memcmp(subs[i - 1] + skip, subs[i] + skip, n);
+        last = n;
+    }
     put_t p = {out, cap, 0};
     put_str(&p, "unknown or ambiguous subcommand \"");
     put(&p, text, len);
     put_str(&p, "\": must be ");
     /* as Tcl lists the subcommands of an ensemble: a comma before the or, even of two */
-    for (uint32_t i = 0; i < count; i++) {
-        if (i) put_str(&p, i + 1 == count ? ", or " : ", ");
-        put_str(&p, subs[i]);
+    for (uint32_t i = 0, told = 0; i < count; i++) {
+        n = strcspn(subs[i] + skip, " ");
+        if (i && n == last && !memcmp(subs[i - 1] + skip, subs[i] + skip, n)) continue;
+        if (told) put_str(&p, told + 1 == words ? ", or " : ", ");
+        put(&p, subs[i] + skip, n);
+        last = n;
+        told++;
     }
     return done(&p);
 }

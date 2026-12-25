@@ -244,7 +244,7 @@ static void test_overlay_keeps_its_hold(void)
     dgx_screen_t   *layer   = dgx_vscreen_from_array(layer_memory, 8, 4, 8, DgxScreenRGB);
     CHECK(display && layer);
     if (display && layer) {
-        CHECK(dgx_overlay_set(display, layer, 0, 0, lut, 255));
+        CHECK(dgx_overlay_set(display, layer, 0, 0, lut, 255) == ESP_OK);
         dgx_vscreen_array_set(layer, other, 4, 2);
         CHECK(((dgx_vscreen_t *)layer)->v_array == layer_memory && layer->width == 8);
         dgx_vscreen_array_set(display, display_other, 4, 2);
@@ -262,7 +262,7 @@ static void test_overlay_keeps_its_hold(void)
         /* and one may be let go of while it lies over a screen */
         dgx_vscreen_array_set(layer, layer_memory, 8, 4);
         dgx_vscreen_array_set(display, display_memory, 8, 4);
-        CHECK(dgx_overlay_set(display, layer, 0, 0, lut, 255));
+        CHECK(dgx_overlay_set(display, layer, 0, 0, lut, 255) == ESP_OK);
     }
     dgx_screen_destroy(&layer);
     dgx_screen_destroy(&display);

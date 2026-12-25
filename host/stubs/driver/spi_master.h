@@ -56,8 +56,9 @@ typedef struct {
 typedef struct spi_transaction_t spi_transaction_t;
 typedef void (*transaction_cb_t)(spi_transaction_t *trans);
 
-#define SPI_DEVICE_HALFDUPLEX (1u << 4)
-#define SPI_DEVICE_NO_DUMMY   (1u << 6)
+#define SPI_DEVICE_POSITIVE_CS (1u << 3)
+#define SPI_DEVICE_HALFDUPLEX  (1u << 4)
+#define SPI_DEVICE_NO_DUMMY    (1u << 6)
 
 typedef struct {
     uint8_t          command_bits;

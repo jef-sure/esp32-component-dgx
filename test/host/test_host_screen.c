@@ -45,7 +45,7 @@ static void scene(dgx_screen_t *s, uint8_t bits)
     dgx_fill_circle(s, 50, 30, 6, rgb(255, 0, 255));
     const dgx_point_2d_t curve[3] = {{2, 20}, {20, 0}, {40, 30}};
     dgx_draw_bezier3(s, curve, 0, 2, rgb(0, 255, 255));
-    dgx_font_string_utf8_screen(s, 2, 46, "Ab", rgb(255, 255, 255), DgxOutputNormal, 1, &TerminusTTFMedium12, NULL, NULL);
+    dgx_font_draw(&(dgx_font_context_t){.scr = s, .font = &TerminusTTFMedium12, .color = rgb(255, 255, 255)}, 2, 46, "Ab");
     dgx_screen_t *sprite = dgx_vscreen_init(10, 6, bits, DgxScreenRGB);
     CHECK(sprite != NULL);
     if (sprite) {
@@ -91,7 +91,7 @@ static void band(dgx_screen_t *s, uint8_t bits, bool swap)
     }
     dgx_fill_rectangle(s, 3, 3, s->width / 2, s->height / 2, rgb_of(bits, 0, 128, 255));
     dgx_draw_line(s, s->width - 1, 0, 0, s->height - 1, rgb_of(bits, 255, 128, 0));
-    dgx_font_string_utf8_screen(s, 4, 14, "Cut", rgb_of(bits, 255, 255, 255), DgxOutputNormal, 1, &TerminusTTFMedium12, NULL, NULL);
+    dgx_font_draw(&(dgx_font_context_t){.scr = s, .font = &TerminusTTFMedium12, .color = rgb_of(bits, 255, 255, 255)}, 4, 14, "Cut");
 }
 
 /* what the panel shows against a virtual screen as large as the screen on it, the screen lying so on the glass */
@@ -100,7 +100,7 @@ static void compare(host_window_t *w, dgx_screen_t *v, uint8_t bits, dgx_orienta
 {
     const int gw = w->width, gh = w->height, sw = v->width, sh = v->height;
     uint32_t *want = (uint32_t *)malloc(sizeof(uint32_t) * sw * sh);
-    CHECK(want && dgx_vscreen_to_argb8888(v, 0, 0, sw, sh, NULL, want, sw));
+    CHECK(want && dgx_vscreen_to_argb8888(v, 0, 0, sw, sh, NULL, want, sw) == ESP_OK);
     const uint32_t *glass = visible(w);
     int             wrong = 0;
     for (int y = 0; want && y < sh; ++y)
@@ -483,10 +483,10 @@ void app_main(void)
     check_every_way(bar, 16);
 
     /* 18 bits: another screen of the same panel, as a program cannot make it, with three bytes a pixel */
-    dgx_screen_t *deep = dgx_panel_init(&one->protocols, &one->description, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB);
+    dgx_screen_t *deep = dgx_panel_init(&one->protocols, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB, &one->description);
     CHECK(deep != NULL && one->colmod == 0x66);
     if (deep) check_every_way(deep, 18);
-    CHECK(dgx_panel_init(&one->protocols, &one->description, GPIO_NUM_NC, GPIO_NUM_NC, 12, DgxScreenRGB) == NULL);
+    CHECK(dgx_panel_init(&one->protocols, GPIO_NUM_NC, GPIO_NUM_NC, 12, DgxScreenRGB, &one->description) == NULL);
 
     /* a program that does not wait: a window made later is shown by its pixels once no window has been made for a while */
     dgx_screen_t *late = dgx_host_screen_init(8, 8, 16, NULL);

@@ -22,7 +22,7 @@ static const dgx_rgb_pins_t pins = {
              GPIO_NUM_1, GPIO_NUM_14, GPIO_NUM_21, GPIO_NUM_47, GPIO_NUM_48, GPIO_NUM_45},
 };
 dgx_bus_protocols_t *bus = dgx_rgb_init(&pins, 33000000);
-dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_ek9716_800x480, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, &dgx_rgb_panel_ek9716_800x480, DgxRgbTwoFrames);
 ```
 
 These are the pins of a Sunton ESP32-8048S070. The pixel clock belongs to
@@ -62,7 +62,7 @@ static const dgx_rgb_pins_t pins = {
 dgx_bus_protocols_t *bus = dgx_rgb_init_with(&pins, 16000000, &(dgx_rgb_options_t){
     .spi = &(dgx_rgb_spi_pins_t){.cs = GPIO_NUM_16, .sck = GPIO_NUM_2, .sda = GPIO_NUM_1},
 });
-dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_st7701_480x480, GPIO_NUM_NC, GPIO_NUM_6, 16, DgxScreenRGB, DgxRgbTwoFrames);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, GPIO_NUM_NC, GPIO_NUM_6, 16, DgxScreenRGB, &dgx_rgb_panel_st7701_480x480, DgxRgbTwoFrames);
 ```
 
 The processor sets the levels of the three wires itself, so they may be any
@@ -405,9 +405,9 @@ void app_main(void)
     const bool           kept = rgb_bench_kept(&bench);
     const uint32_t       hz   = kept ? dgx_rgb_advise(&bench) : 0;
     dgx_bus_protocols_t *bus  = dgx_rgb_init(&pins, hz ? hz : 16000000);
-    dgx_screen_t        *lcd  = dgx_rgb_panel_init(bus, &dgx_rgb_panel_ek9716_800x480, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
+    dgx_screen_t        *lcd  = dgx_rgb_panel_init(bus, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, &dgx_rgb_panel_ek9716_800x480, DgxRgbTwoFrames);
     /* ... the rest of the program started: Wi-Fi, its other tasks ... */
-    if (!kept && dgx_rgb_bench(bus, &bench)) {
+    if (!kept && dgx_rgb_bench(bus, &bench) == ESP_OK) {
         rgb_bench_keep(&bench);
         if (dgx_rgb_advise(&bench)) esp_restart();
     }
@@ -499,7 +499,7 @@ static const dgx_rgb_pins_t pins = {
              GPIO_NUM_51, GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_0, GPIO_NUM_1, GPIO_NUM_6},
 };
 dgx_bus_protocols_t *bus = dgx_rgb_init(&pins, 44000000);
-dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jd9165_1024x600, GPIO_NUM_NC, GPIO_NUM_52, 16, DgxScreenRGB, DgxRgbTwoFrames);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, GPIO_NUM_NC, GPIO_NUM_52, 16, DgxScreenRGB, &dgx_rgb_panel_jd9165_1024x600, DgxRgbTwoFrames);
 ```
 
 ESP-IDF 6.1 has the chip as a preview target: `idf.py --preview set-target

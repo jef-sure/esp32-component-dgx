@@ -46,7 +46,7 @@ static void bus_flush(void)
     bus_data_now(data, pending_bits);
 }
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     bus_flush();
@@ -55,14 +55,14 @@ static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
     if (value == 0x2C) column = sc, page = sp;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
 {
     (void)bus;
     bus_flush();
     bus_data_now(data, bits);
 }
 
-static void bus_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
+static void bus_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
 {
     (void)bus;
     bus_flush();
@@ -89,7 +89,7 @@ static void bus_data_now(const uint8_t *data, uint32_t bits)
     }
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
     bus_flush();
@@ -276,7 +276,7 @@ int main(void)
         static uint8_t      buffer[4096];
         dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_command = bus_command, .write_data = bus_data, .write_data_async = bus_data_async,
                                    .sync_write = bus_sync, .buffer = buffer, .buffer_len = sizeof(buffer)};
-        dgx_screen_t       *lcd = dgx_panel_init(&bus, &panel64, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+        dgx_screen_t       *lcd = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &panel64);
         CHECK(lcd && !dgx_screen_is_readable(lcd));
         fill_now(lcd, 0, 0, 64, 64, GRAY);
         CHECK(blit_now(lcd, 10, 10, &mask8, &(dgx_image_blit_t){.flags = DGX_IMAGE_SILHOUETTE | DGX_IMAGE_SOFT, .color = WHITE}) == ESP_OK);
@@ -303,7 +303,7 @@ int main(void)
         dgx_bus_protocols_t one    = bus;
         static uint8_t      row[20];
         one.buffer = row, one.buffer_len = sizeof row; /* a row of the box, 8 pixels of 16 bits, and not two */
-        dgx_screen_t       *narrow = dgx_panel_init(&one, &panel64, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+        dgx_screen_t       *narrow = dgx_panel_init(&one, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &panel64);
         dgx_screen_t       *ref    = dgx_vscreen_init(64, 64, 16, DgxScreenRGB);
         CHECK(narrow && ref);
         for (int screen = 0; screen < 2; ++screen)
@@ -498,7 +498,7 @@ int main(void)
             const dgx_image_t *const pics[] = {&eight, &four, &mask};
             static const uint32_t ways[] = {0, DGX_IMAGE_OPAQUE, DGX_IMAGE_SOFT | DGX_IMAGE_BG, DGX_IMAGE_SOFT | DGX_IMAGE_OPAQUE};
             pixel_bytes = 3;
-            dgx_screen_t *p18 = dgx_panel_init(&bus, &panel64, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB);
+            dgx_screen_t *p18 = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB, &panel64);
             dgx_screen_t *r18 = dgx_vscreen_init(64, 64, 18, DgxScreenRGB);
             CHECK(p18 && p18->color_bits == 18 && r18);
             const uint32_t none = DGX_RGB_18(16, 32, 48);

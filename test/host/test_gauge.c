@@ -68,29 +68,24 @@ static int pixels_of(dgx_screen_t *scr, uint32_t color)
     return n;
 }
 
-/* the user_data of the options reaches the color function with the values; the deprecated dgx_gauge_init() with a
- * function of the value alone draws the same ring */
+/* the user_data of the options reaches the color function with the values */
 static uint32_t counted_color(void *user_data, int value)
 {
     ++*(int *)user_data;
     return gauge_color(NULL, value);
 }
 
-static uint32_t value_alone(int value) { return value < 70 ? LOW : HIGH; }
-
 static void test_user_data(void)
 {
     dgx_screen_t *a = dgx_vscreen_init(W, H, 16, DgxScreenRGB), *b = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
     int           calls = 0;
-    dgx_gauge_t   with, before;
+    dgx_gauge_t   with, without;
     ring_setup(&with, a, 30, 10, 225.0f, 270, 100, counted_color, &calls, false);
     CHECK(calls == 0); /* the empty ring needs no color of a value */
     dgx_gauge_set_value(&with, 80);
     CHECK(calls > 0);
-    DGX_DEPRECATED_USE_BEGIN
-    dgx_gauge_init(&before, b, W / 2, H / 2, 30, 10, 225.0f, 270, 0, 100, BACK, value_alone);
-    DGX_DEPRECATED_USE_END
-    dgx_gauge_set_value(&before, 80);
+    ring_setup(&without, b, 30, 10, 225.0f, 270, 100, gauge_color, NULL, false);
+    dgx_gauge_set_value(&without, 80);
     int differ = 0;
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) differ += dgx_get_pixel(a, x, y) != dgx_get_pixel(b, x, y);
@@ -114,7 +109,7 @@ static double green_of(dgx_screen_t *scr)
 }
 
 /*
- * dgx_gauge_init_soft(): the edges of the ring mixed with the color around it.
+ * A soft gauge: the edges of the ring mixed with the color around it.
  * Its ink is the area of the ring to a fraction of a pixel, the edge between
  * two colors of the value is mixed of both, and each pixel is still written
  * once and is the same whichever value the gauge came from.
@@ -194,43 +189,6 @@ static void test_soft(void)
     dgx_screen_destroy(&scr), dgx_screen_destroy(&again);
 }
 
-/*
- * dgx_gauge_init_with() and dgx_gauge_init_soft(), deprecated, with the color function of before, user_data last: the
- * ring of dgx_gauge_setup() with the same values, hard and soft, empty and at a value.
- */
-DGX_DEPRECATED_USE_BEGIN
-static uint32_t old_color(int value, void *user_data)
-{
-    ++*(int *)user_data;
-    return gauge_color(NULL, value);
-}
-
-static void test_old_forms(void)
-{
-    for (int soft = 0; soft < 2; ++soft) {
-        dgx_screen_t *a = dgx_vscreen_init(W, H, 16, DgxScreenRGB), *b = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
-        int           calls = 0, old_calls = 0;
-        dgx_gauge_t   now, before;
-        const dgx_gauge_options_t o = {.center_x = W / 2, .center_y = H / 2, .inner_radius = 30, .width = 10, .start_angle = 200.0f,
-                                       .sweep_degrees = -250, .min_value = -20, .max_value = 120, .background_color = BACK,
-                                       .color = counted_color, .user_data = &calls, .soft = soft, .around_color = 0x1234};
-        CHECK(dgx_gauge_setup(&now, a, &o) == ESP_OK);
-        if (soft) dgx_gauge_init_soft(&before, b, W / 2, H / 2, 30, 10, 200.0f, -250, -20, 120, BACK, 0x1234, old_color, &old_calls);
-        else dgx_gauge_init_with(&before, b, W / 2, H / 2, 30, 10, 200.0f, -250, -20, 120, BACK, old_color, &old_calls);
-        for (int v = -20; v <= 120; v += 35) {
-            dgx_gauge_set_value(&now, v);
-            dgx_gauge_set_value(&before, v);
-            int differ = 0;
-            for (int y = 0; y < H; ++y)
-                for (int x = 0; x < W; ++x) differ += dgx_get_pixel(a, x, y) != dgx_get_pixel(b, x, y);
-            CHECK(differ == 0);
-        }
-        CHECK(calls > 0 && calls == old_calls);
-        dgx_screen_destroy(&a), dgx_screen_destroy(&b);
-    }
-}
-DGX_DEPRECATED_USE_END
-
 /* a NULL argument is refused, and nothing is drawn */
 static void test_setup_refused(void)
 {
@@ -248,7 +206,6 @@ static void test_setup_refused(void)
 
 int main(void)
 {
-    test_old_forms();
     test_setup_refused();
     test_user_data();
     test_soft();

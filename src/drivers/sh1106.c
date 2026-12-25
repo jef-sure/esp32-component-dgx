@@ -18,6 +18,7 @@
 
 #include "bus/dgx_i2c_esp32.h"
 #include "dgx_bw_screen.h"
+#include "dgx_bw_screen_functions.h"
 #include "drivers/sh1106.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -26,6 +27,7 @@
 #include "../vscreen/dgx_bw_screen_priv.h"
 #include "../vscreen/dgx_soft_turn_priv.h"
 #include "dgx_oled_level_priv.h"
+#include "../bus/dgx_i2c_esp32_priv.h"
 #include "../dgx_clip_priv.h"
 
 // Control byte of the I2C protocol, the same as the SSD1306
@@ -74,7 +76,7 @@ typedef struct
     uint8_t data[2];
 } lcd_init_cmd_t;
 
-typedef struct _dgx_sh1106_t
+typedef struct dgx_sh1106_t
 {
     dgx_bw_vscreen_t     base;
     dgx_bus_protocols_t *bus;
@@ -295,10 +297,4 @@ dgx_screen_t *dgx_sh1106_init(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_sh11
         }
     }
     return (dgx_screen_t *)scr;
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() */
-void dgx_sh1106_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    sh1106_orientation(scr, dir_x, dir_y, swap_xy);
 }

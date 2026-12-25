@@ -62,14 +62,14 @@ static const uint8_t *dma_reach;
 static bool           dma_falls_behind, dma_late;
 static uint8_t        lost[DW * DH * 2];
 
-static bool bus_sends_from(struct _dgx_bus_protocols_t *bus, const void *pixels)
+static bool bus_sends_from(struct dgx_bus_protocols_t *bus, const void *pixels)
 {
     (void)bus;
     return !dma_late && (!dma_reach || (const uint8_t *)pixels < dma_reach);
 }
 static uint8_t pending_command;
 
-static void bus_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void bus_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     window_begun = false;
@@ -80,7 +80,7 @@ static void bus_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
     }
 }
 
-static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
+static void bus_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
 {
     (void)bus;
     const uint32_t bytes = lenbits / 8u;
@@ -97,7 +97,7 @@ static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data
     pending_command = 0;
 }
 
-static void bus_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
+static void bus_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t lenbits)
 {
     if (data >= in_place_from && data < in_place_to) {
         ++in_place;
@@ -122,7 +122,7 @@ static void bus_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t
     }
 }
 
-static void bus_sync_write(struct _dgx_bus_protocols_t *bus)
+static void bus_sync_write(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
     if (pending_command == RAMWR) ++ramwr_bare;
@@ -244,7 +244,7 @@ int main(void)
             }
         for (int i = 0; i < DW * DH; ++i) panel[i] = MARK;
 
-        if (!dgx_overlay_set(lcd, layer, lx, ly, layer_lut, alpha)) return 1;
+        if (dgx_overlay_set(lcd, layer, lx, ly, layer_lut, alpha) != ESP_OK) return 1;
         /* the frame: the whole picture once, then parts of it again, as dirty rectangles come */
         dgx_vscreen8_region_to_screen16(lcd, 0, 0, src, 0, 0, DW, DH, lut, 0);
         for (int part = 0; part < 5; ++part) {

@@ -52,6 +52,7 @@
 #include "sdkconfig.h"
 #include "esp_private/esp_clk.h"
 
+#include "bus/dgx_rgb_driver.h"
 #include "bus/dgx_rgb_esp32.h"
 #include "dgx_fb_area_priv.h"
 #if ESP_IDF_VERSION_MAJOR >= 6
@@ -117,7 +118,7 @@
 #define DGX_RGB_ABORT_US 100
 #endif
 
-typedef struct _dgx_rgb_bus_t {
+typedef struct dgx_rgb_bus_t {
     dgx_bus_protocols_t    protocols;
     dgx_rgb_pins_t         pins;
     dgx_rgb_spi_t          spi;         /* the wires of the commands of the panel */
@@ -413,7 +414,7 @@ static void dgx_rgb_tiles_ready(dgx_rgb_bus_t *bus, int left, int right, int top
  * The window of the frame buffer answers the commands of the window; the
  * panel itself takes none, so anything else goes nowhere.
  */
-static void dgx_rgb_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
+static void dgx_rgb_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;
     /* the window is about to change, or to be written from its first pixel again */
@@ -422,13 +423,13 @@ static void dgx_rgb_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
     ESP_LOGD(TAG, "command 0x%02x: an RGB panel takes no commands", cmd);
 }
 
-static void dgx_rgb_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
+static void dgx_rgb_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
 {
     const uint32_t byte_len = (len + 7u) / 8u;
     for (uint32_t i = 0; i < byte_len; i++) dgx_rgb_send_command(_bus, cmds[i]);
 }
 
-static void dgx_rgb_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+static void dgx_rgb_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_rgb_bus_t *bus      = (dgx_rgb_bus_t *)_bus;
     const uint32_t byte_len = (len + 7u) / 8u;
@@ -452,7 +453,7 @@ static void dgx_rgb_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *
     dgx_fb_area_data(&bus->area, data, byte_len);
 }
 
-static void dgx_rgb_sync_write(struct _dgx_bus_protocols_t *_bus)
+static void dgx_rgb_sync_write(struct dgx_bus_protocols_t *_bus)
 {
 }
 
@@ -484,7 +485,7 @@ static void dgx_rgb_video_drop(dgx_rgb_bus_t *bus)
     bus->area.fb   = NULL;
 }
 
-static void dgx_rgb_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
+static void dgx_rgb_dispose_bus_func(struct dgx_bus_protocols_t *_bus)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;
     dgx_rgb_video_drop(bus);
@@ -554,7 +555,7 @@ uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus)
  * the screen: with the frame buffer in the same order a row is one copy,
  * when the screen lies on the panel as it is.
  */
-static bool dgx_rgb_write_rows(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool dgx_rgb_write_rows(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                                uint32_t pitch)
 {
     dgx_rgb_bus_t *bus  = (dgx_rgb_bus_t *)_bus;
@@ -656,16 +657,16 @@ static esp_err_t dgx_rgb_scan_begin(dgx_rgb_bus_t *bus)
 
 #endif
 
-bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames)
+esp_err_t dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;
     if (bus->panel) {
         ESP_LOGE(TAG, "the bus already has a display");
-        return false;
+        return ESP_ERR_INVALID_STATE;
     }
     if (frames != 1 && frames != 2) {
         ESP_LOGE(TAG, "%u frame buffers: 1 or 2", frames);
-        return false;
+        return ESP_ERR_INVALID_ARG;
     }
     const size_t fb_bytes = (size_t)video->width * video->height * 2u;
     bus->frame[0]         = dgx_rgb_frame_alloc(fb_bytes);
@@ -673,7 +674,7 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
     if (!bus->frame[0] || (frames == 2 && !bus->frame[1])) {
         ESP_LOGE(TAG, "no memory for %u frame buffers of %u bytes", frames, (unsigned)fb_bytes);
         dgx_rgb_video_drop(bus);
-        return false;
+        return ESP_ERR_NO_MEM;
     }
     bus->frames     = frames;
     bus->shown      = 0;
@@ -692,7 +693,7 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
         if (!bus->refreshed || !dgx_fb_tiles_init(&bus->tiles, video->width, video->height, 2, DGX_RGB_TILE_SHIFT_X, DGX_RGB_TILE_SHIFT_Y)) {
             ESP_LOGE(TAG, "no memory for the maps of two frame buffers");
             dgx_rgb_video_drop(bus);
-            return false;
+            return ESP_ERR_NO_MEM;
         }
     }
     /* the copy starts with the first one: with two, drawing goes into the second */
@@ -758,7 +759,7 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
         ESP_LOGE(TAG, "esp_lcd_new_rgb_panel failed: %s", esp_err_to_name(ret));
         bus->panel = NULL;
         dgx_rgb_video_drop(bus);
-        return false;
+        return ret;
     }
 #if DGX_RGB_DIRECT
     const esp_lcd_rgb_panel_event_callbacks_t callbacks = {.on_vsync = dgx_rgb_vsync};
@@ -780,7 +781,7 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "the RGB panel did not start: %s", esp_err_to_name(ret));
         dgx_rgb_video_drop(bus);
-        return false;
+        return ret;
     }
 #if CONFIG_IDF_TARGET_ESP32S3
     /* from the next frame on; the frame buffer is black either way */
@@ -800,7 +801,7 @@ bool dgx_rgb_video_setup(dgx_bus_protocols_t *_bus, const dgx_rgb_video_t *video
     ESP_LOGW(TAG, "CONFIG_LCD_RGB_RESTART_IN_VSYNC is set: with this IDF, after a copy that comes a period late the picture keeps short stripes until "
                   "the display is made again; leave it off, see include/bus/dgx_rgb_esp32.h");
 #endif
-    return true;
+    return ESP_OK;
 }
 
 void dgx_rgb_counters(dgx_bus_protocols_t *_bus, dgx_rgb_counters_t *counters)
@@ -875,10 +876,11 @@ static void dgx_rgb_bench_step(dgx_rgb_bus_t *bus, uint8_t *a, uint8_t *b, size_
     step->holds          = !under && gap <= 2u * c1.period_us;
 }
 
-bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
+esp_err_t dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;
-    if (!bus || !bench || !bus->panel) return false;
+    if (!bus || !bench) return ESP_ERR_INVALID_ARG;
+    if (!bus->panel) return ESP_ERR_INVALID_STATE;
     memset(bench, 0, sizeof(*bench));
     bench->version      = DGX_RGB_BENCH_VERSION;
     bench->size         = sizeof(*bench);
@@ -907,7 +909,7 @@ bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
         ESP_LOGE(TAG, "no memory for the bench: two buffers of %u bytes in PSRAM", (unsigned)bytes);
         heap_caps_free(a);
         heap_caps_free(b);
-        return false;
+        return ESP_ERR_NO_MEM;
     }
     const uint32_t own = bus->pclk_hz;
     /* from the top of the glass, or from the clock of the bus, an eighth lower at a time, down to the one that holds */
@@ -937,7 +939,7 @@ bool dgx_rgb_bench(dgx_bus_protocols_t *_bus, dgx_rgb_bench_t *bench)
     dgx_rgb_bench_text(bench, text, sizeof(text));
     if (dgx_rgb_advise(bench) && !(bench->flags & (DGX_RGB_BENCH_OTHER_CORE | DGX_RGB_BENCH_RESTART))) ESP_LOGI(TAG, "%s", text);
     else ESP_LOGW(TAG, "%s", text);
-    return true;
+    return ESP_OK;
 }
 
 void dgx_rgb_orientation(dgx_bus_protocols_t *_bus, bool mirror_x, bool mirror_y, bool swap_xy)
@@ -1031,7 +1033,7 @@ static void dgx_rgb_scr_fill_rectangle(dgx_screen_t *scr, int x, int y, int w, i
  * drawing goes into gets what it lacks first, where the picture is taken
  * from and where it goes.
  */
-static bool dgx_rgb_move(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
+static bool dgx_rgb_move(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
                          uint16_t to_top)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;

@@ -101,7 +101,7 @@ void app_main(void)
     ESP_LOGI(TAG, "ST7796S demo, test %d: MOSI %d, SCLK %d, CS %d, DC %d, RST %d, backlight %d, SPI %d MHz", DEMO_TEST, DEMO_PIN_MOSI,
              DEMO_PIN_SCLK, DEMO_PIN_CS, DEMO_PIN_DC, DEMO_PIN_RST, DEMO_PIN_BACKLIGHT, DEMO_SPI_MHZ);
     dgx_bus_protocols_t *bus = dgx_spi_init(DEMO_LCD_HOST, SPI_DMA_CH_AUTO, (gpio_num_t)DEMO_PIN_MOSI, GPIO_NUM_NC, (gpio_num_t)DEMO_PIN_SCLK,
-                                            (gpio_num_t)DEMO_PIN_CS, (gpio_num_t)DEMO_PIN_DC, DEMO_SPI_MHZ * 1000000, 0);
+                                            (gpio_num_t)DEMO_PIN_CS, (gpio_num_t)DEMO_PIN_DC, DEMO_SPI_MHZ * 1000000);
     dgx_screen_t        *aside = dgx_bw_init(160, 10);
     if (!bus || !aside) {
         ESP_LOGE(TAG, "dgx_spi_init() or dgx_bw_init() failed");

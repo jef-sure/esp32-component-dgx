@@ -1,5 +1,6 @@
 #include <stdlib.h>
 
+#include "bus/dgx_dsi_driver.h"
 #include "bus/dgx_dsi_esp32.h"
 #include "dgx_arch.h"
 #include "drivers/dgx_lcd_init.h"
@@ -24,7 +25,7 @@
 #define JD9365_WIDTH  800
 #define JD9365_HEIGHT 1280
 
-typedef struct _dgx_jd9365_t {
+typedef struct dgx_jd9365_t {
     dgx_screen_with_bus_t base;
     gpio_num_t            rst;
     gpio_num_t            backlight;
@@ -52,14 +53,14 @@ static const dgx_dsi_video_t jd9365_video = {
     .vsync_front_porch = 30,
 };
 
-static uint8_t *dgx_jd9365_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_jd9365_adj_madctl(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.rgb_order == DgxScreenBGR ? JD9365_MADCTL_BGR : 0x00;
     return adj_data;
 }
 
-static uint8_t *dgx_jd9365_adj_colmod(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_jd9365_adj_colmod(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[1];
     adj_data[0] = scr->scr.color_bits == 24 ? 0x77 : 0x55;
@@ -74,7 +75,7 @@ static uint8_t *dgx_jd9365_adj_colmod(dgx_screen_with_bus_t *scr, const struct _
  * as 0x10 and 0x11, binary numbers written as hex. Only two lanes have been
  * tried on a panel.
  */
-static uint8_t *dgx_jd9365_adj_lanes(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_jd9365_adj_lanes(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static const uint8_t lanes[] = {0x00, 0x01, 0x02, 0x03};
     static uint8_t       adj_data[1];
@@ -383,7 +384,7 @@ dgx_screen_t *dgx_jd9365_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     scr->base.scr.control         = &dgx_jd9365_control;
     dgx_screen_with_bus_init_area(&scr->base, JD9365_CASET, JD9365_RASET, JD9365_RAMWR, DGX_SCREEN_AREA_PROTO_STD16);
     // the frame buffer first: it is black until something is drawn. The display itself knows the order of colors.
-    if (!dgx_dsi_video_setup(bus, &jd9365_video, color_bits, false, frames)) {
+    if (dgx_dsi_video_setup(bus, &jd9365_video, color_bits, false, frames) != ESP_OK) {
         free(scr);
         return NULL;
     }
@@ -399,7 +400,7 @@ dgx_screen_t *dgx_jd9365_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     }
     // Send all the commands, then the picture
     dgx_lcd_init(&scr->base, jd9365_init_cmds);
-    if (!dgx_dsi_video_start(bus)) {
+    if (dgx_dsi_video_start(bus) != ESP_OK) {
         free(scr);
         return NULL;
     }
@@ -428,15 +429,4 @@ static void jd9365_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_
 static esp_err_t jd9365_backlight(dgx_screen_t *scr, bool on)
 {
     return dgx_backlight_set(((dgx_jd9365_t *)scr)->backlight, on);
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() and dgx_screen_backlight() */
-void dgx_jd9365_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    jd9365_orientation(scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_jd9365_backlight(dgx_screen_t *scr, bool on)
-{
-    return jd9365_backlight(scr, on);
 }

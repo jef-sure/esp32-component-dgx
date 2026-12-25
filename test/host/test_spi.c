@@ -302,7 +302,8 @@ esp_err_t spi_bus_free(spi_host_device_t host_id)
     return ESP_OK;
 }
 
-static uint8_t last_mode; /* the SPI mode of the device added last */
+static uint8_t  last_mode;  /* the SPI mode of the device added last */
+static uint32_t last_flags; /* and its flags */
 
 esp_err_t spi_bus_add_device(spi_host_device_t host_id, const spi_device_interface_config_t *dev_config, spi_device_handle_t *handle)
 {
@@ -315,6 +316,7 @@ esp_err_t spi_bus_add_device(spi_host_device_t host_id, const spi_device_interfa
     d->host               = host_id;
     d->cfg                = *dev_config;
     last_mode             = dev_config->mode;
+    last_flags            = dev_config->flags;
     ++h->devices;
     *handle = d;
     return ESP_OK;
@@ -724,7 +726,7 @@ static void test_spi(int bits, size_t buffer_max, int dc)
     panel_reset(bits == 16 ? 2 : 3);
     dc_pin                          = dc;
     const dgx_spi_options_t options = {.buffer_max = buffer_max};
-    dgx_bus_protocols_t *bus = dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, dc, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t *bus = dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, dc, 40 * 1000 * 1000, &options);
     CHECK(bus && bus->bus_type == DGX_BUS_SPI && model_hosts[SPI2_HOST].initialized);
     if (!bus) return;
     CHECK(bus->buffer_len == (buffer_max ? buffer_max - buffer_max % 16u : 4736u)); /* 40 MHz: 4750 bytes, in multiples of 16 */
@@ -739,26 +741,23 @@ static void test_spi(int bits, size_t buffer_max, int dc)
     CHECK(!model_hosts[SPI2_HOST].initialized); /* the host DGX set up goes with its last display */
 }
 
-/* the SPI mode from the options, or from the argument cpolpha_mode while that is not 0 */
+/* the SPI mode and the chip select that is high, both from the options; mode 0 and a low one without them */
 static void test_spi_mode(void)
 {
-    static const struct {
-        uint8_t arg, option, mode;
-    } cases[] = {{0, 0, 0}, {0, 3, 3}, {2, 0, 2}, {1, 3, 1}};
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
-        const dgx_spi_options_t options = {.spi_mode = cases[i].option};
+    static const dgx_spi_options_t cases[] = {{0}, {.spi_mode = 3}, {.cs_high = true}, {.spi_mode = 2, .cs_high = true}};
+    for (size_t i = 0; i <= sizeof(cases) / sizeof(cases[0]); ++i) {
+        const dgx_spi_options_t *options = i ? &cases[i - 1] : NULL;
         for (int qspi = 0; qspi < 2; ++qspi) {
             last_mode                = 0xff;
-            dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, cases[i].arg, &options)
-                                            : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, cases[i].arg, &options);
-            CHECK(bus && last_mode == cases[i].mode);
+            last_flags               = 0;
+            dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, options)
+                                            : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, options);
+            CHECK(bus && last_mode == (options ? options->spi_mode : 0));
+            CHECK(((last_flags & SPI_DEVICE_POSITIVE_CS) != 0) == (options && options->cs_high));
+            CHECK(last_flags & (qspi ? SPI_DEVICE_HALFDUPLEX : SPI_DEVICE_NO_DUMMY));
             if (bus) bus->dispose_bus(bus);
         }
     }
-    last_mode                = 0xff;
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 3);
-    CHECK(bus && last_mode == 3);
-    if (bus) bus->dispose_bus(bus);
 }
 
 /* a QSPI display: commands on one line, pixels on four */
@@ -766,7 +765,7 @@ static void test_qspi(int bits, size_t buffer_max)
 {
     panel_reset(bits == 16 ? 2 : 3);
     const dgx_spi_options_t options = {.buffer_max = buffer_max};
-    dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, &options);
     CHECK(bus && bus->bus_type == DGX_BUS_QSPI);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -789,8 +788,8 @@ static void test_whole_frame(bool qspi)
     panel_reset(2);
     dc_pin                          = 2;
     const dgx_spi_options_t options = {.buffer_max = 1000};
-    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0, &options)
-                                           : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, &options)
+                                           : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &options);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -845,8 +844,8 @@ static void test_short_buffer(bool qspi)
     const spi_bus_config_t cfg = {.mosi_io_num = 13, .miso_io_num = 12, .sclk_io_num = 14, .quadwp_io_num = 27, .quadhd_io_num = 26, .max_transfer_sz = 4092};
     CHECK(spi_bus_initialize(SPI3_HOST, &cfg, SPI_DMA_CH_AUTO) == ESP_OK);
     const dgx_spi_options_t options = {.buffer_max = 5};
-    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_on_bus_with(SPI3_HOST, 45, 40 * 1000 * 1000, 0, &options)
-                                           : dgx_spi_init_on_bus_with(SPI3_HOST, 15, 2, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_on_bus_with(SPI3_HOST, 45, 40 * 1000 * 1000, &options)
+                                           : dgx_spi_init_on_bus_with(SPI3_HOST, 15, 2, 40 * 1000 * 1000, &options);
     CHECK(bus && bus->buffer_len == 4);
     if (bus) {
         static dgx_screen_with_bus_t s;
@@ -876,7 +875,7 @@ static void test_small_host_max(bool qspi)
     dc_pin                     = 2;
     const spi_bus_config_t cfg = {.mosi_io_num = 13, .miso_io_num = 12, .sclk_io_num = 14, .quadwp_io_num = 27, .quadhd_io_num = 26, .max_transfer_sz = 2048};
     CHECK(spi_bus_initialize(SPI3_HOST, &cfg, SPI_DMA_CH_AUTO) == ESP_OK);
-    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_on_bus(SPI3_HOST, 45, 40 * 1000 * 1000, 0) : dgx_spi_init_on_bus(SPI3_HOST, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_on_bus(SPI3_HOST, 45, 40 * 1000 * 1000) : dgx_spi_init_on_bus(SPI3_HOST, 15, 2, 40 * 1000 * 1000);
     /* SPI at 40 MHz would take 4736 bytes and QSPI 18992: both get what the host takes, in multiples of 16 */
     CHECK(bus && bus->buffer_len == 4080u);
     if (bus) {
@@ -901,7 +900,7 @@ static void test_small_host_max(bool qspi)
 static void test_wait_after_window(void)
 {
     panel_reset(2);
-    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -941,8 +940,8 @@ static void test_psram_pieces(bool qspi)
     dc_pin                          = 2;
     const dgx_spi_options_t options = {.buffer_max = 1000};
     /* QSPI at 26.7 MHz, where DMA from PSRAM keeps up with its four lines */
-    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 26666667, 0, &options)
-                                    : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 26666667, &options)
+                                    : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &options);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -978,8 +977,8 @@ static void test_psram_late(bool qspi)
     dc_pin                          = 2;
     const dgx_spi_options_t options = {.buffer_max = 1000};
     /* QSPI at 26.7 MHz, where DMA from PSRAM is taken to keep up with its four lines */
-    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 26666667, 0, &options)
-                                    : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 26666667, &options)
+                                    : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &options);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -1023,8 +1022,8 @@ static void test_refused(bool qspi)
     panel_reset(2);
     dc_pin                          = 2;
     const dgx_spi_options_t options = {.buffer_max = 1000};
-    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0, &options)
-                                           : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &options);
+    dgx_bus_protocols_t    *bus     = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, &options)
+                                           : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &options);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -1070,7 +1069,7 @@ static void test_refused(bool qspi)
  */
 static void test_sends_from(void)
 {
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000);
     CHECK(bus && bus->sends_from);
     if (!bus) return;
     static uint32_t words[4];
@@ -1099,7 +1098,7 @@ static void test_hold(void)
     dc_pin                     = 2;
     const spi_bus_config_t hcfg = {.mosi_io_num = 13, .miso_io_num = 12, .sclk_io_num = 14, .quadwp_io_num = -1, .quadhd_io_num = -1};
     CHECK(spi_bus_initialize(SPI3_HOST, &hcfg, SPI_DMA_CH_AUTO) == ESP_OK);
-    dgx_bus_protocols_t *bus = dgx_spi_init_on_bus(SPI3_HOST, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init_on_bus(SPI3_HOST, 15, 2, 40 * 1000 * 1000);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -1158,7 +1157,7 @@ static void test_keep(void)
 {
     panel_reset(2);
     dc_pin                   = 2;
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -1175,7 +1174,7 @@ static void test_keep(void)
     CHECK(panel_wrong(model) == 0);
 
     /* a second display on the host: the first lets go of the bus, and then takes it for each drawing */
-    dgx_bus_protocols_t *second = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 16, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *second = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 16, 2, 40 * 1000 * 1000);
     CHECK(second != NULL && model_hosts[SPI2_HOST].holder == NULL);
     const long a1 = acquires;
     dgx_set_pixel(lcd, 50, 40, 0x5555), dgx_set_pixel(model, 50, 40, 0x5555);
@@ -1194,11 +1193,11 @@ static void test_keep(void)
 
 static void test_shared_host(void)
 {
-    dgx_bus_protocols_t *q = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0);
-    dgx_bus_protocols_t *s = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 47, 10, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *q = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000);
+    dgx_bus_protocols_t *s = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 47, 10, 2, 40 * 1000 * 1000);
     CHECK(q && s && model_hosts[SPI2_HOST].devices == 2);
     /* a QSPI display does not go on a host of one data line, nor on other lines */
-    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 38, 47, 11, 40 * 1000 * 1000, 0) == NULL);
+    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 38, 47, 11, 40 * 1000 * 1000) == NULL);
     if (q) q->dispose_bus(q);
     CHECK(model_hosts[SPI2_HOST].initialized);
     if (s) s->dispose_bus(s);
@@ -1210,8 +1209,8 @@ static void test_no_dma_host(bool qspi)
 {
     panel_reset(2);
     dc_pin                   = 2;
-    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init(SPI2_HOST, SPI_DMA_DISABLED, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0)
-                                    : dgx_spi_init(SPI2_HOST, SPI_DMA_DISABLED, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = qspi ? dgx_qspi_init(SPI2_HOST, SPI_DMA_DISABLED, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000)
+                                    : dgx_spi_init(SPI2_HOST, SPI_DMA_DISABLED, 13, 12, 14, 15, 2, 40 * 1000 * 1000);
     CHECK(bus != NULL);
     if (!bus) return;
     CHECK(bus->buffer_len == SOC_SPI_MAXIMUM_BUFFER_SIZE);
@@ -1250,8 +1249,8 @@ static void test_on_bus_on_dgx_host(bool qspi)
 {
     panel_reset(2);
     dc_pin                     = 2;
-    dgx_bus_protocols_t *first = qspi ? dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0)
-                                      : dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *first = qspi ? dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000)
+                                      : dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000);
     CHECK(first != NULL);
     if (!first) return;
     static dgx_screen_with_bus_t s1, s2;
@@ -1259,7 +1258,7 @@ static void test_on_bus_on_dgx_host(bool qspi)
     dgx_fill_rectangle(&s1.scr, 0, 0, 10, 10, 0x1234);
     s1.scr.wait(&s1.scr);
     CHECK(model_hosts[SPI2_HOST].holder != NULL); /* kept, alone on the host */
-    dgx_bus_protocols_t *second = qspi ? dgx_qspi_init_on_bus(SPI2_HOST, 46, 40 * 1000 * 1000, 0) : dgx_spi_init_on_bus(SPI2_HOST, 16, 2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *second = qspi ? dgx_qspi_init_on_bus(SPI2_HOST, 46, 40 * 1000 * 1000) : dgx_spi_init_on_bus(SPI2_HOST, 16, 2, 40 * 1000 * 1000);
     CHECK(second != NULL && model_hosts[SPI2_HOST].holder == NULL);
     if (!second) return;
     screen_on(&s2, second, 16);
@@ -1280,7 +1279,7 @@ static void test_on_bus_on_dgx_host(bool qspi)
 static void test_qspi_bare_command(void)
 {
     panel_reset(2);
-    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000);
     CHECK(bus != NULL);
     if (!bus) return;
     static dgx_screen_with_bus_t s;
@@ -1302,12 +1301,12 @@ static void test_qspi_bare_command(void)
  */
 static void test_quad_host_flags(void)
 {
-    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 11, 13, 14, 9, 12, 10, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 11, 13, 14, 9, 12, 10, 40 * 1000 * 1000);
     CHECK(bus && !(model_hosts[SPI2_HOST].flags & SPICOMMON_BUSFLAG_OCTAL));
     if (bus) bus->dispose_bus(bus);
     /* so the driver does not check D0 and D1, DGX does */
-    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_NC, 13, 14, 9, 12, 10, 40 * 1000 * 1000, 0) == NULL);
-    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 11, GPIO_NUM_NC, 14, 9, 12, 10, 40 * 1000 * 1000, 0) == NULL);
+    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_NC, 13, 14, 9, 12, 10, 40 * 1000 * 1000) == NULL);
+    CHECK(dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 11, GPIO_NUM_NC, 14, 9, 12, 10, 40 * 1000 * 1000) == NULL);
     CHECK(!model_hosts[SPI2_HOST].initialized);
 }
 
@@ -1337,12 +1336,12 @@ static void test_two_clocks(bool qspi, bool programs_host, bool always, int apb)
     if (programs_host) {
         const spi_bus_config_t hcfg = {.mosi_io_num = 21, .miso_io_num = 48, .sclk_io_num = 47, .quadwp_io_num = 40, .quadhd_io_num = 39};
         CHECK(spi_bus_initialize(SPI2_HOST, &hcfg, SPI_DMA_CH_AUTO) == ESP_OK);
-        bus = qspi ? dgx_qspi_init_on_bus_with(SPI2_HOST, 45, fast, 0, &options) : dgx_spi_init_on_bus_with(SPI2_HOST, 15, 2, fast, 0, &options);
+        bus = qspi ? dgx_qspi_init_on_bus_with(SPI2_HOST, 45, fast, &options) : dgx_spi_init_on_bus_with(SPI2_HOST, 15, 2, fast, &options);
         const spi_device_interface_config_t cfg = {.clock_speed_hz = 1000 * 1000, .spics_io_num = 5, .queue_size = 2};
         CHECK(spi_bus_add_device(SPI2_HOST, &cfg, &model_other) == ESP_OK);
     } else {
-        bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, fast, 0, &options)
-                   : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, fast, 0, &options);
+        bus = qspi ? dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, fast, &options)
+                   : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, fast, &options);
     }
     CHECK(bus && bus->init_clock);
     if (!bus) return;
@@ -1399,10 +1398,10 @@ static void test_one_clock(void)
 {
     const dgx_spi_options_t none[] = {{.commands_at_init_hz = true}, {.init_hz = 40 * 1000 * 1000, .commands_at_init_hz = true}, {.init_hz = 80 * 1000 * 1000}};
     for (unsigned i = 0; i < sizeof(none) / sizeof(none[0]); ++i) {
-        dgx_bus_protocols_t *bus = dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, 0, &none[i]);
+        dgx_bus_protocols_t *bus = dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &none[i]);
         CHECK(bus && bus->init_clock == NULL);
         if (bus) bus->dispose_bus(bus);
-        bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, 0, &none[i]);
+        bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000, &none[i]);
         CHECK(bus && bus->init_clock == NULL);
         if (bus) bus->dispose_bus(bus);
     }

@@ -19,7 +19,7 @@ extern "C" {
  * LUT on the way. No frame of colors is kept: the renderer takes two bytes a
  * pixel, the two brightness maps, at any color depth.
  */
-typedef struct dgx_morph_glow dgx_morph_glow_t;
+typedef struct dgx_morph_glow_t dgx_morph_glow_t;
 
 /**
  * @param width,height Pixel size, usually morph grid * cell_width.
@@ -62,10 +62,11 @@ typedef void (*dgx_morph_glow_filter_t)(void *user_data, uint8_t *brightness, in
  * the same. @p user_data is read anew for every frame, so the number of its
  * passes may change on the go, and the copy is made when it is first needed.
  *
- * @return false when there is no memory for what the filter needs; the
- *         frames are then shown unfiltered.
+ * @return ESP_OK; ESP_ERR_NO_MEM when there is no memory for what the
+ *         filter needs, and the frames are then shown unfiltered;
+ *         ESP_ERR_INVALID_ARG for no glow.
  */
-bool dgx_morph_glow_set_filter(dgx_morph_glow_t *glow, dgx_morph_glow_filter_t filter, void *user_data);
+esp_err_t dgx_morph_glow_set_filter(dgx_morph_glow_t *glow, dgx_morph_glow_filter_t filter, void *user_data);
 
 /**
  * @brief A ready filter: blurs the frame.
@@ -95,7 +96,7 @@ esp_err_t dgx_morph_glow_present(dgx_morph_glow_t *glow, float t, dgx_screen_t *
  * LUT, scaled by dot intensity. Black pixels are transparent; the others are
  * put over what is there, so dots that meet are one dot.
  */
-typedef struct dgx_morph_sprite dgx_morph_sprite_t;
+typedef struct dgx_morph_sprite_t dgx_morph_sprite_t;
 
 /** Gray until dgx_morph_sprite_set_lut() is called. */
 dgx_morph_sprite_t *dgx_morph_sprite_create(int diameter);

@@ -98,25 +98,5 @@ const dgx_panel_t dgx_panel_gc9a01 = {
 
 dgx_screen_t *dgx_gc9a01_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo)
 {
-    return dgx_panel_init(bus, &dgx_panel_gc9a01, rst, backlight, color_bits, cbo);
-}
-
-void dgx_gc9a01_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    dgx_screen_orientation(scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_gc9a01_backlight(dgx_screen_t *scr, bool on)
-{
-    return dgx_screen_backlight(scr, on);
-}
-
-void dgx_gc9a01_display_off(dgx_screen_t *scr)
-{
-    dgx_screen_display(scr, false);
-}
-
-void dgx_gc9a01_display_on(dgx_screen_t *scr)
-{
-    dgx_screen_display(scr, true);
+    return dgx_panel_init(bus, rst, backlight, color_bits, cbo, &dgx_panel_gc9a01);
 }

@@ -87,36 +87,16 @@ typedef struct dgx_panel_t {
 /**
  * @brief A screen of a panel on a bus.
  * @param bus        The bus of the panel.
- * @param panel      Its description, kept by the pointer.
  * @param rst        The reset line, GPIO_NUM_NC for none.
  * @param backlight  The backlight line, GPIO_NUM_NC for none.
  * @param color_bits 12, 16, 18 or 24, as `panel` sets it up. The panels of DGX on SPI, QSPI and the
  *                   parallel bus have none for 24: their controllers take 24 bits only over RGB and DSI.
  * @param cbo        The order of the colors.
+ * @param panel      The description of the panel, kept by the pointer.
  * @return The screen, or NULL for a depth the panel does not take or without memory.
  */
-dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
-                             dgx_color_order_t cbo);
-
-/**
- * @brief How the screen lies on the panel, by MADCTL; the window follows the panel in the memory of the controller.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_panel_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
- * @brief The backlight on or off; ESP_ERR_NOT_SUPPORTED for a screen made without its line.
- * @deprecated Use dgx_screen_backlight().
- */
-DGX_DEPRECATED("use dgx_screen_backlight()")
-esp_err_t dgx_panel_backlight(dgx_screen_t *scr, bool on);
-
-/** @brief For MADCTL in the commands of `init`: the upright picture of the panel in the order of colors of the screen. */
-uint8_t *dgx_panel_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd);
-
-/** @brief For COLMOD in the commands of `init`: the pixel format of the depth of the screen. */
-uint8_t *dgx_panel_adj_colmod(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd);
+dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                             const dgx_panel_t *panel);
 
 #ifdef __cplusplus
 }

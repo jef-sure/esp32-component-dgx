@@ -1239,13 +1239,11 @@ static void cpr_free(cp_ranges_t **head)
 }
 
 /*
- * The declaration of a font in a header: the constant, and the call a program took it by before DGX 0.12, kept with a
- * warning until 1.0; an alias is the same font by another name.
+ * The declaration of a font in a header; an alias is the same font by another name.
  */
 static void write_declaration(FILE *out, const char *name)
 {
     fprintf(out, "extern const dgx_font_t %s;\n", name);
-    fprintf(out, "#define %s() DGX_FONT_CALLED(%s)\n", name, name);
 }
 
 static void write_alias(FILE *out, const char *alias, const char *name)

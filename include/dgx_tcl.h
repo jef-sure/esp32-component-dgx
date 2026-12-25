@@ -972,6 +972,7 @@ typedef enum
     DGX_TCL_PROC,     /**< dgx_tcl_proc_t: a procedure, {target proc}, checked when the script is compiled (Light contexts below) */
     DGX_TCL_METHOD,   /**< dgx_tcl_proc_t: a method of the class of the object, {target method}, in a method only (Classes below) */
     DGX_TCL_BYTES,    /**< dgx_tcl_bytes_t: bytes, a character above U+00FF being an error */
+    DGX_TCL_PHRASE,   /**< int32_t: the number of a phrase of the module, a text the call has written as it is; -1 for the empty one */
     DGX_TCL_KINDS
 } dgx_tcl_kind_t;
 
@@ -1027,7 +1028,7 @@ typedef dgx_tcl_status_t (*dgx_tcl_adapter_t)(dgx_tcl_call_t *call, const dgx_tc
 typedef struct
 {
     const char           *name; /**< "gpio" */
-    const char           *sub;  /**< "set", or NULL for a command without subcommands */
+    const char           *sub;  /**< "set", "scan start" for a command of three words, or NULL for a command without subcommands */
     const dgx_tcl_word_t *words;
     dgx_tcl_adapter_t     fn;
     uint32_t              sig;    /**< The signature of the description, which a module compiled with it keeps. */

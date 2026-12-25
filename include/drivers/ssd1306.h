@@ -20,16 +20,7 @@ typedef enum dgx_ssd1306_resolution_t {
     DGX_SSD1306_96X16,
     DGX_SSD1306_64X48,
     DGX_SSD1306_72X40,
-    /* deprecated: the names of before, the same values */
-    SSD1306_128X32 DGX_DEPRECATED("use DGX_SSD1306_128X32") = DGX_SSD1306_128X32,
-    SSD1306_128X64 DGX_DEPRECATED("use DGX_SSD1306_128X64") = DGX_SSD1306_128X64,
-    SSD1306_96X16 DGX_DEPRECATED("use DGX_SSD1306_96X16") = DGX_SSD1306_96X16,
-    SSD1306_64X48 DGX_DEPRECATED("use DGX_SSD1306_64X48") = DGX_SSD1306_64X48,
-    SSD1306_72X40 DGX_DEPRECATED("use DGX_SSD1306_72X40") = DGX_SSD1306_72X40,
 } dgx_ssd1306_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_ssd1306_resolution_t ssd1306_resolution_t DGX_DEPRECATED("use dgx_ssd1306_resolution_t");
 
 /**
  * @brief Set the SSD1306 contrast/brightness.
@@ -37,27 +28,6 @@ typedef dgx_ssd1306_resolution_t ssd1306_resolution_t DGX_DEPRECATED("use dgx_ss
  * @param contrast Contrast value, 0 (dim) to 255 (bright).
  */
 void dgx_ssd1306_contrast(dgx_screen_t *scr, uint8_t contrast);
-
-/**
- * @brief Set how the screen lies on the panel (rotation/mirroring).
- *
- * The driver turns the picture in software as it sends it, as on the
- * ST7920: the controller mirrors by its segments and rows only as a module
- * wires its panel. With @p swap_xy the screen has its sides exchanged, 64x128
- * for 128x64, and what was drawn before the call is cleared, for its rows are of
- * another length; without a change of size the picture stays and is sent
- * again as it lies now. A turned screen is gathered bit by bit as it is
- * sent. (DgxScreenLeftRight, DgxScreenTopBottom, false) is the picture the
- * driver starts with.
- *
- * @param scr     Screen created by dgx_ssd1306_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_ssd1306_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
 
 /**
  * @brief Create an SSD1306 monochrome OLED screen on top of a bus (SPI or I2C).

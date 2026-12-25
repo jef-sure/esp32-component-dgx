@@ -56,12 +56,6 @@ dgx_hw_draw(&hw, 10, 80, "Привет, мир!");
 | `.joined` | Слитное письмо. Без него каждая буква пишется отдельно. |
 | `10, 80` | Начало строки: её левый край на базовой линии, на которой стоят буквы. Хвосты букв уходят ниже неё. |
 
-`dgx_hw_draw_text(scr, 10, 80, &font0ss, "Привет, мир!", 0.3f, 3, color, true)` —
-прежняя форма того же вызова, где всё задано аргументами. Она устарела:
-до DGX 1.0 работает как раньше, но компилятор предупреждает о ней, как и о
-`dgx_hw_writing_begin()` с `dgx_hw_morph_draw()` рядом с вызовами ниже,
-которые берут контекст.
-
 `\n` в тексте начинает следующую строку, ниже на `symbol_size_y` клеток.
 Символ, которого нет в шрифте, занимает место целой ячейки и ничего не рисует.
 
@@ -625,7 +619,7 @@ const dgx_hw_context_t ink = {.scr = band, .scale_x = scale, .width = pen, .colo
 for (;;) {
     float t = dgx_ease_progress(start, esp_timer_get_time(), duration);
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
-    dgx_hw_morph_draw_with(morph, t, &ink, 0, base_y);
+    dgx_hw_morph_draw_with(&ink, 0, base_y, morph, t);
     dgx_vscreen8_to_screen16(screen, 0, band_y, band, lut, false);
     if (t >= 1) break;
     vTaskDelay(1);
@@ -643,7 +637,7 @@ dgx_hw_morph_destroy(&morph);
 ```c
 for (size_t i = 0; i < text->length; ++i) {
     float t = dgx_ease_progress(start + i * stagger, now, letter_duration);
-    dgx_hw_morph_draw_with(text->letters[i], t, &ink, 0, base_y);
+    dgx_hw_morph_draw_with(&ink, 0, base_y, text->letters[i], t);
 }
 ```
 

@@ -20,9 +20,6 @@
 #include "fonts/WeatherIconsRegular27.h"
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 /* Generated metrics must match a scan over the glyphs. */
 static void check_metrics(const char *name, const dgx_font_t *font)
 {
@@ -55,7 +52,7 @@ static void check_covers(const dgx_font_t *font, const char *text)
     size_t len = strlen(text), idx = 0;
     while (idx < len) {
         uint32_t cp = dgx_utf8_next(text, &idx);
-        int16_t advance;
+        int advance;
         if (!dgx_font_glyph(font, cp, &advance)) {
             fprintf(stderr, "missing U+%04X in \"%s\"\n", (unsigned)cp, text);
             ++check_failures;
@@ -64,20 +61,20 @@ static void check_covers(const dgx_font_t *font, const char *text)
 }
 
 /*
- * Drawing a string moves the pen as far as dgx_font_string_bounds() measures
+ * Drawing a string moves the pen as far as dgx_font_bounds() measures
  * it times the scale (0 counts as 1), a character the font lacks included.
  */
 static void check_advance(const char *name, const dgx_font_t *font, const char *text)
 {
     dgx_screen_t *scr = dgx_vscreen_init(64, 64, 16, DgxScreenRGB);
     CHECK(scr != NULL);
-    int width = dgx_font_string_bounds(text, font, NULL, NULL);
+    int width = dgx_font_bounds(&(dgx_font_context_t){.font = font}, text, NULL, NULL);
     for (int scale = 0; scale <= 4; ++scale) {
         int pen = 0;
         size_t idx = 0;
         while (text[idx]) {
             uint32_t cp = dgx_utf8_next(text, &idx);
-            pen += dgx_font_char_to_screen(scr, 0, 32, cp, 0xffff, DgxOutputNormal, scale, font, NULL, NULL);
+            pen += dgx_font_draw_char(&(dgx_font_context_t){.scr = scr, .font = font, .color = 0xffff, .scale = scale}, 0, 32, cp);
         }
         int want = width * (scale ? scale : 1);
         if (pen != want) {
@@ -124,10 +121,10 @@ static void check_turns(const char *name, const dgx_font_t *font, const char *te
     dgx_screen_t *drawn   = dgx_vscreen_init(SIDE, SIDE, 16, DgxScreenRGB);
     dgx_screen_t *moved   = dgx_vscreen_init(SIDE, SIDE, 16, DgxScreenRGB);
     dgx_fill_rectangle(upright, 0, 0, SIDE, SIDE, 0);
-    dgx_font_string_utf8_screen(upright, SIDE / 2, SIDE / 2, text, 0xffff, DgxOutputNormal, scale, font, NULL, NULL);
+    dgx_font_draw(&(dgx_font_context_t){.scr = upright, .font = font, .color = 0xffff, .scale = scale}, SIDE / 2, SIDE / 2, text);
     for (int o = DgxOutputNormal; o <= DgxOutputTransverse; ++o) {
         dgx_fill_rectangle(drawn, 0, 0, SIDE, SIDE, 0), dgx_fill_rectangle(moved, 0, 0, SIDE, SIDE, 0);
-        dgx_font_string_utf8_screen(drawn, SIDE / 2, SIDE / 2, text, 0xffff, (dgx_output_orientation_t)o, scale, font, NULL, NULL);
+        dgx_font_draw(&(dgx_font_context_t){.scr = drawn, .font = font, .color = 0xffff, .orientation = (dgx_output_orientation_t)o, .scale = scale}, SIDE / 2, SIDE / 2, text);
         dgx_vscreen_to_screen(moved, 0, 0, upright, DGX_VSCREEN_ORIENTED(o));
         const lit_box_t a = lit_box(drawn), b = lit_box(moved);
         int             wrong = a.width != b.width || a.height != b.height || a.width <= 0;
@@ -202,7 +199,7 @@ int main(void)
 {
     test_utf8();
     test_soft_dots();
-#define FONT(f) check_metrics(#f, f())
+#define FONT(f) check_metrics(#f, &f)
     FONT(CasusDotView);
     FONT(DejaVuSansBook32);
     FONT(DroidSansRegular9);
@@ -262,5 +259,3 @@ int main(void)
     }
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

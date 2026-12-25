@@ -18,6 +18,9 @@ extern "C" {
 
 void dgx_scr_init_slow_bus_optimized_funcs(dgx_screen_t *scr);
 
+/* the overlay layer the screen has, or is, let go of: see dgx_overlay.h */
+void dgx_overlay_forget(dgx_screen_t *scr);
+
 #ifdef __cplusplus
 // @formatter:off
 }

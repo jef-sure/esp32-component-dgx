@@ -39,6 +39,7 @@
 #include "soc/mipi_dsi_bridge_struct.h"
 #include "soc/soc_caps.h"
 
+#include "bus/dgx_dsi_driver.h"
 #include "bus/dgx_dsi_esp32.h"
 #include "dgx_fb_area_priv.h"
 #include "dgx_fb_flip_priv.h"
@@ -190,7 +191,7 @@
 #endif
 #endif
 
-typedef struct _dgx_dsi_bus_t dgx_dsi_bus_t;
+typedef struct dgx_dsi_bus_t dgx_dsi_bus_t;
 /*
  * What writes behind the scan of the display, each at a speed of its own,
  * which the bus measures as it goes: the 2D DMA copying from PSRAM and from
@@ -311,7 +312,7 @@ static bool dgx_dsi_ppa_turned(ppa_client_handle_t client, ppa_event_data_t *eve
 #endif
 #endif
 
-struct _dgx_dsi_bus_t {
+struct dgx_dsi_bus_t {
     dgx_bus_protocols_t       protocols;
     esp_lcd_dsi_bus_handle_t  dsi;
     esp_lcd_panel_io_handle_t io;
@@ -406,7 +407,7 @@ struct _dgx_dsi_bus_t {
     /* what a finished picture lacks and is given after the display has taken it; NULL when nothing is left for later */
     dgx_dsi_late_t *late;
     /* dgx_dsi_bench(): a transfer by the 2D DMA is waited for by looking at the FIFO of the bridge */
-    struct _dgx_dsi_fifo_watch_t *watch;
+    struct dgx_dsi_fifo_watch_t *watch;
 #endif
     /* the numbers the bus decides by: those of the board it was written on, until a program gives its own */
     dgx_dsi_tuning_t tuning;
@@ -530,7 +531,7 @@ static void dgx_dsi_send_pending(dgx_dsi_bus_t *bus)
 #define DGX_DSI_DMA2D_ROWS_FROM 16384u
 
 #if DGX_DSI_PPA_MIX
-static bool dgx_dsi_write_ink(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
+static bool dgx_dsi_write_ink(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
                               uint32_t pitch, uint32_t paper, uint32_t color);
 #endif
 
@@ -850,7 +851,7 @@ static void dgx_dsi_dma_describe(dma2d_descriptor_t *desc, const uint8_t *first,
  * vertical blank. A drop to empty besides that one is data the display came
  * short of, and a blank drop longer than usual is a frame that started short.
  */
-typedef struct _dgx_dsi_fifo_watch_t {
+typedef struct dgx_dsi_fifo_watch_t {
     uint32_t looks;   /* times the FIFO was looked at */
     uint32_t drops;   /* times it was found empty after being not */
     uint32_t run;     /* looks in a row it is empty now */
@@ -1678,7 +1679,7 @@ static inline void dgx_dsi_late_idle(dgx_dsi_bus_t *bus)
  * the window does, several times as fast, when the screen lies on the panel
  * as it is and the rectangle is not small; the pixels are of 16 or 24 bits.
  */
-static bool dgx_dsi_write_rows(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool dgx_dsi_write_rows(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                                uint32_t pitch)
 {
     dgx_dsi_bus_t *bus   = (dgx_dsi_bus_t *)_bus;
@@ -1784,7 +1785,7 @@ static void dgx_dsi_mask_band(const dgx_dsi_bus_t *bus, uint8_t *band, uint32_t 
  * colors are to be exact, and under an overlay layer, which is mixed over
  * the result.
  */
-static bool dgx_dsi_write_indexed(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool dgx_dsi_write_indexed(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                   const dgx_bus_indexed_t *picture)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
@@ -1898,7 +1899,7 @@ static inline void dgx_dsi_written(dgx_dsi_bus_t *bus)
     if (dgx_fb_area_take_dirty(&bus->area, &from, &length)) dgx_dsi_bring_out(bus->area.fb + from, length);
 }
 
-static void dgx_dsi_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
+static void dgx_dsi_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
     dgx_dsi_send_pending(bus);
@@ -1915,7 +1916,7 @@ static void dgx_dsi_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
     bus->command_pending = true;
 }
 
-static void dgx_dsi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
+static void dgx_dsi_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
 {
     uint32_t byte_len = (len + 7u) / 8u;
     for (uint32_t i = 0; i < byte_len; i++) {
@@ -1924,7 +1925,7 @@ static void dgx_dsi_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8
     dgx_dsi_send_pending((dgx_dsi_bus_t *)_bus);
 }
 
-static void dgx_dsi_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+static void dgx_dsi_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_dsi_bus_t *bus      = (dgx_dsi_bus_t *)_bus;
     uint32_t       byte_len = (len + 7u) / 8u;
@@ -1966,7 +1967,7 @@ static void dgx_dsi_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *
     }
 }
 
-static void dgx_dsi_sync_write(struct _dgx_bus_protocols_t *_bus)
+static void dgx_dsi_sync_write(struct dgx_bus_protocols_t *_bus)
 {
     dgx_dsi_send_pending((dgx_dsi_bus_t *)_bus);
 }
@@ -2032,7 +2033,7 @@ static void dgx_dsi_video_drop(dgx_dsi_bus_t *bus)
     bus->protocols.write_ink     = NULL;
 }
 
-static void dgx_dsi_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
+static void dgx_dsi_dispose_bus_func(struct dgx_bus_protocols_t *_bus)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
     dgx_dsi_video_drop(bus);
@@ -2237,20 +2238,20 @@ dgx_bus_protocols_t *dgx_dsi_init(int bus_id, uint8_t data_lanes, uint32_t lane_
     return (dgx_bus_protocols_t *)bus;
 }
 
-bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video, uint8_t color_bits, bool swap_rb, dgx_dsi_frames_t frames)
+esp_err_t dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video, uint8_t color_bits, bool swap_rb, dgx_dsi_frames_t frames)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
     if (bus->panel) {
         ESP_LOGE(TAG, "the bus already has a display");
-        return false;
+        return ESP_ERR_INVALID_STATE;
     }
     if (color_bits != 16 && color_bits != 24) {
         ESP_LOGE(TAG, "%u bits a pixel: only 16 and 24 are supported", color_bits);
-        return false;
+        return ESP_ERR_INVALID_ARG;
     }
     if (frames != DgxDsiOneFrame && frames != DgxDsiTwoFrames && frames != DgxDsiOneFrameAfterScan) {
         ESP_LOGE(TAG, "%d is not a way to update the display", (int)frames);
-        return false;
+        return ESP_ERR_INVALID_ARG;
     }
     const bool two = frames == DgxDsiTwoFrames, after_scan = frames == DgxDsiOneFrameAfterScan;
     esp_lcd_dpi_panel_config_t dpi_config = {
@@ -2274,7 +2275,7 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "esp_lcd_new_panel_dpi failed: %s", esp_err_to_name(ret));
         bus->panel = NULL;
-        return false;
+        return ret;
     }
     void *fb = NULL, *fb2 = NULL;
     if (two) {
@@ -2302,7 +2303,7 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
     if (ret != ESP_OK || !fb || (two && !fb2)) {
         ESP_LOGE(TAG, "the frame buffers of the display: %s", esp_err_to_name(ret));
         dgx_dsi_video_drop(bus);
-        return false;
+        return ret != ESP_OK ? ret : ESP_FAIL;
     }
     bus->frames             = two ? 2 : 1;
     bus->after_scan         = after_scan;
@@ -2414,15 +2415,15 @@ bool dgx_dsi_video_setup(dgx_bus_protocols_t *_bus, const dgx_dsi_video_t *video
     const size_t rows_size = two ? 0 : dgx_fb_area_rows_size(&bus->area);
     if (rows_size) bus->dirty_rows = (dgx_fb_area_rows_t *)heap_caps_malloc(rows_size, MALLOC_CAP_INTERNAL);
     dgx_fb_area_count_rows(&bus->area, bus->dirty_rows);
-    return true;
+    return ESP_OK;
 }
 
-bool dgx_dsi_video_start(dgx_bus_protocols_t *_bus)
+esp_err_t dgx_dsi_video_start(dgx_bus_protocols_t *_bus)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
     if (!bus->panel) {
         ESP_LOGE(TAG, "dgx_dsi_video_start before dgx_dsi_video_setup");
-        return false;
+        return ESP_ERR_INVALID_STATE;
     }
     dgx_dsi_send_pending(bus);
     esp_err_t ret = esp_lcd_panel_init(bus->panel);
@@ -2430,10 +2431,10 @@ bool dgx_dsi_video_start(dgx_bus_protocols_t *_bus)
         ESP_LOGE(TAG, "esp_lcd_panel_init failed: %s", esp_err_to_name(ret));
         /* the display is let go: its constructor may be called again on this bus */
         dgx_dsi_video_drop(bus);
-        return false;
+        return ret;
     }
     bus->started = true;
-    return true;
+    return ESP_OK;
 }
 
 void dgx_dsi_orientation(dgx_bus_protocols_t *_bus, bool mirror_x, bool mirror_y, bool swap_xy)
@@ -2615,7 +2616,7 @@ static color_pixel_rgb888_data_t dgx_dsi_color_888(const dgx_dsi_bus_t *bus, uin
  * been done; the rectangle may be left filled with paper then, and is to be
  * sent whole another way.
  */
-static bool dgx_dsi_write_ink(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
+static bool dgx_dsi_write_ink(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
                               uint32_t pitch, uint32_t paper, uint32_t color)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;
@@ -3124,7 +3125,7 @@ esp_err_t dgx_dsi_tiles(dgx_bus_protocols_t *_bus, uint16_t width, uint16_t heig
     return ESP_OK;
 }
 
-bool dgx_dsi_tune(dgx_bus_protocols_t *_bus, const dgx_dsi_tuning_t *tuning)
+esp_err_t dgx_dsi_tune(dgx_bus_protocols_t *_bus, const dgx_dsi_tuning_t *tuning)
 {
     dgx_dsi_bus_t          *bus = (dgx_dsi_bus_t *)_bus;
     const dgx_dsi_tuning_t *has = &bus->tuning;
@@ -3149,7 +3150,7 @@ bool dgx_dsi_tune(dgx_bus_protocols_t *_bus, const dgx_dsi_tuning_t *tuning)
     }
     if (why) {
         ESP_LOGW(TAG, "dgx_dsi_tune: the numbers are not taken, %s", why);
-        return false;
+        return bus->panel ? ESP_ERR_INVALID_ARG : ESP_ERR_INVALID_STATE;
     }
     bus->tuning        = *tuning;
     bus->flip.guard_us = tuning->guard_us;
@@ -3159,7 +3160,7 @@ bool dgx_dsi_tune(dgx_bus_protocols_t *_bus, const dgx_dsi_tuning_t *tuning)
     /* and behind the scan, until a copy there has been timed */
     if (tuning->dma_kb_a_ms && !(bus->scan_timed & 1u << DGX_DSI_SCAN_COPY)) bus->scan_mb_us[DGX_DSI_SCAN_COPY] = 1024000u / tuning->dma_kb_a_ms;
 #endif
-    return true;
+    return ESP_OK;
 }
 
 /*
@@ -3355,11 +3356,11 @@ static inline uint32_t dgx_dsi_bench_within(int64_t value, uint32_t from, uint32
 }
 
 /* the pictures of the bench, in memory of the kind the frame buffer is in */
-static bool dgx_dsi_bench_open(dgx_dsi_bus_t *bus, dgx_dsi_bench_t *bench, const char *who)
+static esp_err_t dgx_dsi_bench_open(dgx_dsi_bus_t *bus, dgx_dsi_bench_t *bench, const char *who)
 {
     if (!bus->panel || !bus->started) {
         ESP_LOGE(TAG, "%s before dgx_dsi_video_start", who);
-        return false;
+        return ESP_ERR_INVALID_STATE;
     }
     *bench              = (dgx_dsi_bench_t){.bus = bus, .width = bus->area.fb_width, .bytes = bus->area.pixel_bytes};
     bench->pitch        = (size_t)bench->width * bench->bytes;
@@ -3373,7 +3374,7 @@ static bool dgx_dsi_bench_open(dgx_dsi_bus_t *bus, dgx_dsi_bench_t *bench, const
         heap_caps_free(bench->from);
         heap_caps_free(bench->to);
         heap_caps_free(bench->pixels);
-        return false;
+        return ESP_ERR_NO_MEM;
     }
     /* what a finished picture still lacks is not copied in the middle of the measuring */
     dgx_dsi_late_idle(bus);
@@ -3381,7 +3382,7 @@ static bool dgx_dsi_bench_open(dgx_dsi_bus_t *bus, dgx_dsi_bench_t *bench, const
     memset(bench->to, 0, bench->size);
     memset(bench->pixels, 0xa5, DGX_DSI_BUFFER_LEN);
     dgx_fb_area_init(&bench->area, bench->to, (uint16_t)bench->width, DGX_DSI_BENCH_ROWS, (uint8_t)bench->bytes, bus->area.swap_rb);
-    return true;
+    return ESP_OK;
 }
 
 static void dgx_dsi_bench_close(dgx_dsi_bench_t *bench)
@@ -3553,11 +3554,12 @@ static void dgx_dsi_bench_fill_numbers(dgx_dsi_bench_t *bench, dgx_dsi_tuning_t 
 }
 #endif
 
-bool dgx_dsi_bench(dgx_bus_protocols_t *_bus, dgx_dsi_tuning_t *tuning)
+esp_err_t dgx_dsi_bench(dgx_bus_protocols_t *_bus, dgx_dsi_tuning_t *tuning)
 {
     dgx_dsi_bus_t  *bus = (dgx_dsi_bus_t *)_bus;
     dgx_dsi_bench_t bench;
-    if (!dgx_dsi_bench_open(bus, &bench, "dgx_dsi_bench")) return false;
+    const esp_err_t ret = dgx_dsi_bench_open(bus, &bench, "dgx_dsi_bench");
+    if (ret != ESP_OK) return ret;
     *tuning                  = bus->tuning;
     const uint32_t window_us = dgx_dsi_bench_window_numbers(&bench, tuning);
 #if DGX_DSI_DMA2D
@@ -3577,7 +3579,7 @@ bool dgx_dsi_bench(dgx_bus_protocols_t *_bus, dgx_dsi_tuning_t *tuning)
     } else {
         ESP_LOGI(TAG, "%s", text);
     }
-    return true;
+    return ESP_OK;
 }
 
 /*
@@ -3826,7 +3828,7 @@ static void dgx_dsi_scr_fill_rectangle(dgx_screen_t *scr, int x, int y, int w, i
  * buffers the one drawing goes into gets what it lacks first, where the
  * picture is taken from and where it goes.
  */
-static bool dgx_dsi_move(struct _dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
+static bool dgx_dsi_move(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
                          uint16_t to_top)
 {
     dgx_dsi_bus_t *bus = (dgx_dsi_bus_t *)_bus;

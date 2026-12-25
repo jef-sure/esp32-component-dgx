@@ -122,7 +122,7 @@ static void panel_update(dgx_screen_t *scr, int left, int right, int top, int bo
 /* a bus with faster ways, as a DSI one: rows put as they lie, and indices through a table with the layer it is given */
 static int rows_taken, indexed_taken, indexed_mixed;
 
-static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool panel_write_rows(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                              uint32_t pitch)
 {
     (void)bus;
@@ -133,7 +133,7 @@ static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, ui
     return true;
 }
 
-static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool panel_write_indexed(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                 const dgx_bus_indexed_t *picture)
 {
     (void)bus;
@@ -212,14 +212,14 @@ static void test_transfers(void)
         else dgx_vscreen_region_to_screen(plain, x + left, y + top, src16, left, top, w, h, flags);
         dgx_fill_rectangle(mixed, 0, 0, DW, DH, MARK);
         for (int i = 0; i < DW * DH; ++i) panel[i] = MARK;
-        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, alpha));
+        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, alpha) == ESP_OK);
         /* every third round each index its own share, 0 and 255 among them */
         static uint8_t alphas[256];
         index_alphas = round % 3 == 2 ? alphas : NULL;
         if (index_alphas) {
             /* not from rnd(): the rounds stay the ones the counts below were set for */
             for (int i = 0; i < 256; ++i) alphas[i] = (uint8_t)(i % 7 == 0 ? 0 : i % 7 == 1 ? 255 : 1 + (i * 37 + round * 101) % 254);
-            CHECK(dgx_overlay_set_alphas(dst, alphas));
+            CHECK(dgx_overlay_set_alphas(dst, alphas) == ESP_OK);
         }
         if (kind < 3) dgx_vscreen8_region_to_screen16(dst, x + n * left, y + n * top, src8, left, top, w, h, lut, flags);
         else dgx_vscreen_region_to_screen(dst, x + left, y + top, src16, left, top, w, h, flags);
@@ -261,7 +261,7 @@ static void test_changes(void)
     for (int i = 0; i < 256; ++i) layer_lut[i] = (uint16_t)i;
     /* nothing yet, and an empty layer changes nothing when laid */
     CHECK(!dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 0 && w == 0);
-    CHECK(dgx_overlay_set(display, layer, 5, 6, layer_lut, 128));
+    CHECK(dgx_overlay_set(display, layer, 5, 6, layer_lut, 128) == ESP_OK);
     CHECK(!dgx_overlay_take_dirty(display, &x, &y, &w, &h));
     /* drawn into: that place of the display, outside a batch and inside one */
     dgx_fill_rectangle(layer, 2, 3, 4, 2, 7);
@@ -273,10 +273,10 @@ static void test_changes(void)
     dgx_screen_batch_end(layer);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 5 && y == 6 && w == 11 && h == 13);
     /* moved: where it has something, before and after */
-    CHECK(dgx_overlay_set(display, layer, 20, 6, layer_lut, 128));
+    CHECK(dgx_overlay_set(display, layer, 20, 6, layer_lut, 128) == ESP_OK);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 5 && y == 6 && w == 26 && h == 13);
     /* a part outside the display is cut off */
-    CHECK(dgx_overlay_set(display, layer, 35, 25, layer_lut, 128));
+    CHECK(dgx_overlay_set(display, layer, 35, 25, layer_lut, 128) == ESP_OK);
     dgx_overlay_take_dirty(display, &x, &y, &w, &h);
     dgx_fill_rectangle(layer, 0, 0, LW, LH, 3);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 35 && y == 25 && w == DW - 35 && h == DH - 25);
@@ -284,7 +284,7 @@ static void test_changes(void)
     {
         dgx_screen_t *big = dgx_vscreen_init(100, 70, 8, DgxScreenRGB), *src = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB);
         dgx_fill_rectangle(src, 0, 0, DW, DH, 0x1234);
-        CHECK(dgx_overlay_set(display, big, -50, -40, layer_lut, 255));
+        CHECK(dgx_overlay_set(display, big, -50, -40, layer_lut, 255) == ESP_OK);
         dgx_set_pixel(big, 75, 55, 9); /* far from everything, in a tile that had nothing */
         /* by the window of the display, which looks at the layer's tiles; and pixel by pixel, which does not */
         dgx_vscreen_region_to_screen(display, 0, 0, src, 0, 0, DW, DH, 0);
@@ -298,7 +298,7 @@ static void test_changes(void)
         dgx_screen_destroy(&src);
     }
     /* taken away: its place is kept until taken, then the display has nothing of it */
-    CHECK(dgx_overlay_set(display, layer, 1, 2, layer_lut, 200));
+    CHECK(dgx_overlay_set(display, layer, 1, 2, layer_lut, 200) == ESP_OK);
     dgx_overlay_take_dirty(display, &x, &y, &w, &h);
     dgx_overlay_clear(display);
     CHECK(display->overlay != NULL && layer->overlay == NULL);
@@ -307,22 +307,22 @@ static void test_changes(void)
     CHECK(display->overlay == NULL && !dgx_overlay_take_dirty(display, &x, &y, &w, &h));
     /* one layer a display, a display a layer; not an 8-bit layer or a 16-bit display: refused */
     dgx_screen_t *other = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB), *deep = dgx_vscreen_init(8, 8, 16, DgxScreenRGB);
-    CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, 255));
-    CHECK(!dgx_overlay_set(other, layer, 0, 0, layer_lut, 255));
-    CHECK(!dgx_overlay_set(other, deep, 0, 0, layer_lut, 255));
-    CHECK(!dgx_overlay_set(layer, deep, 0, 0, layer_lut, 255));
+    CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, 255) == ESP_OK);
+    CHECK(dgx_overlay_set(other, layer, 0, 0, layer_lut, 255) == ESP_ERR_INVALID_ARG);
+    CHECK(dgx_overlay_set(other, deep, 0, 0, layer_lut, 255) == ESP_ERR_INVALID_ARG);
+    CHECK(dgx_overlay_set(layer, deep, 0, 0, layer_lut, 255) == ESP_ERR_INVALID_ARG);
     /* another layer in its place: the first one's place is changed, the first one is free */
     dgx_screen_t *second = dgx_vscreen_init(4, 4, 8, DgxScreenRGB);
     dgx_fill_rectangle(second, 0, 0, 4, 4, 1);
     dgx_overlay_take_dirty(display, &x, &y, &w, &h);
-    CHECK(dgx_overlay_set(display, second, 30, 20, layer_lut, 255));
+    CHECK(dgx_overlay_set(display, second, 30, 20, layer_lut, 255) == ESP_OK);
     CHECK(layer->overlay == NULL && second->overlay == display->overlay);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 0 && y == 0 && w == 34 && h == 24);
     /* the layer destroyed while it lies over the display: its place is changed, the display goes on */
     dgx_screen_destroy(&second);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 30 && y == 20 && w == 4 && h == 4);
     /* the display destroyed while it has a layer: the layer draws as before */
-    CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, 255));
+    CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, 255) == ESP_OK);
     dgx_screen_destroy(&display);
     CHECK(layer->overlay == NULL);
     dgx_set_pixel(layer, 1, 1, 2);
@@ -427,7 +427,7 @@ static void test_margins(void)
         dgx_fill_rectangle(layer, 2, 12, 6, 6, 1);
         dgx_fill_rectangle(layer, 32, 12, 6, 6, 2);
         dgx_fill_rectangle(layer, 8, 10, 4, 4, 3);
-        CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, alpha));
+        CHECK(dgx_overlay_set(display, layer, 0, 0, layer_lut, alpha) == ESP_OK);
         dgx_vscreen8_to_screen16(display, PX, PY, frame, lut, 0);
         /* the four sides around the picture */
         const int sides[4][4] = {{0, 0, SW, PY}, {0, PY + PH2, SW, SH - PY - PH2}, {0, PY, PX, PH2}, {PX + PW2, PY, SW - PX - PW2, PH2}};
@@ -469,11 +469,11 @@ static void test_alphas(void)
     dgx_fill_rectangle(src, 0, 0, DW, DH, 0x07E0);
     for (int i = 1; i < 6; ++i) dgx_set_pixel(layer, i, 0, (uint32_t)(i * 50));
     /* no layer: refused */
-    CHECK(!dgx_overlay_set_alphas(display, alphas));
+    CHECK(dgx_overlay_set_alphas(display, alphas) == ESP_ERR_INVALID_STATE);
     const uint8_t layer_alphas[2] = {255, 128};
     for (int a = 0; a < 2; ++a) {
-        CHECK(dgx_overlay_set(display, layer, 3, 4, layer_lut, layer_alphas[a]));
-        if (a == 0) CHECK(dgx_overlay_set_alphas(display, alphas));
+        CHECK(dgx_overlay_set(display, layer, 3, 4, layer_lut, layer_alphas[a]) == ESP_OK);
+        if (a == 0) CHECK(dgx_overlay_set_alphas(display, alphas) == ESP_OK);
         dgx_overlay_take_dirty(display, &x, &y, &w, &h);
         dgx_vscreen_to_screen(display, 0, 0, src, 0);
         index_alphas = alphas;
@@ -483,16 +483,16 @@ static void test_alphas(void)
     }
     /* NULL: the alpha of the layer alone, and the place of the layer changed */
     dgx_overlay_take_dirty(display, &x, &y, &w, &h);
-    CHECK(dgx_overlay_set_alphas(display, NULL));
+    CHECK(dgx_overlay_set_alphas(display, NULL) == ESP_OK);
     CHECK(dgx_overlay_take_dirty(display, &x, &y, &w, &h) && x == 4 && y == 4 && w == 5 && h == 1);
     dgx_vscreen_to_screen(display, 0, 0, src, 0);
     index_alphas = NULL;
     for (int i = 1; i < 6; ++i) CHECK(dgx_get_pixel(display, 3 + i, 4) == expected_over(layer, 3, 4, 128, 3 + i, 4, 0x07E0));
     /* forgotten with the layer: laid again, it has the alpha alone */
     index_alphas = alphas;
-    CHECK(dgx_overlay_set_alphas(display, alphas));
+    CHECK(dgx_overlay_set_alphas(display, alphas) == ESP_OK);
     dgx_overlay_clear(display);
-    CHECK(dgx_overlay_set(display, layer, 3, 4, layer_lut, 200));
+    CHECK(dgx_overlay_set(display, layer, 3, 4, layer_lut, 200) == ESP_OK);
     dgx_vscreen_to_screen(display, 0, 0, src, 0);
     index_alphas = NULL;
     for (int i = 1; i < 6; ++i) CHECK(dgx_get_pixel(display, 3 + i, 4) == expected_over(layer, 3, 4, 200, 3 + i, 4, 0x07E0));

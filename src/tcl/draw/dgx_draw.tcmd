@@ -1,5 +1,5 @@
 # The commands dgx of DGX that draw on a screen: their functions are in dgx_draw.c and dgx_shape.c. A screen is a
-# reference, a display or a screen in memory the program lends, or one a script made by dgx vscreen (dgx_vscreen.tcmd);
+# reference, a display or a screen in memory the program lends, or one a script made by dgx vscreen new (dgx_vscreen.tcmd);
 # a color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color of the screen. dgx_tcl_init() adds the set when
 # the scripts of the build call one of its commands, and a firmware whose scripts call none holds nothing of it.
 prefix dgx_tcl_draw_
@@ -7,7 +7,7 @@ include dgx_tcl_draw.h
 
 # a screen; one a script made is let go by dgx_tcl_draw_screen_release(), with its pixels
 type screen {dgx_screen_t *} dgx_tcl_draw_screen_release
-# a font the program asks for in its CMakeLists and lends: dgx text takes the one named &font unless -font names another;
+# a font the program asks for in its CMakeLists and lends: dgx text draw takes the one named &font unless -font names another;
 # one a command took from a pack, romfs font, is given back by dgx_tcl_draw_font_release()
 type font {const dgx_font_t *} dgx_tcl_draw_font_release
 
@@ -16,7 +16,8 @@ type font {const dgx_font_t *} dgx_tcl_draw_font_release
 # A shape given none of them is drawn by the call of DGX of whole pixels, where there is one.
 
 command dgx fill     {screen screen} {color int}
-command dgx pixel    {screen screen} {x int} {y int} {color int}
+# dgx pixel get is in dgx_vscreen.tcmd
+subcommand dgx pixel set {screen screen} {x int} {y int} {color int}
 command dgx line     {screen screen} {x0 int} {y0 int} {x1 int} {y1 int} {color int} {-width int 1} {-round} \
                      {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
 command dgx rect     {screen screen} {x float} {y float} {width float} {height float} {color int} {-fill} \
@@ -37,12 +38,11 @@ command dgx polygon  {screen screen} {points list} {color int} {-fill} \
 command dgx polyline {screen screen} {points list} {color int} {-width float 1} {-closed} {-round} {-smooth} \
                      {-monotone} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
 command dgx bezier   {screen screen} {points list} {color int} {-width int 1} {-pieces int 0}
-command dgx text     {screen screen} {x int} {y int} {text any} {-font font &font} {-color int 0xffffff} \
+subcommand dgx text draw     {screen screen} {x int} {y int} {text any} {-font font &font} {-color int 0xffffff} \
                      {-bg int -1} {-paper int -1} {-mono} {-hard} {-scale int 1} {-field int 0} \
                      {-align {enum left center right} left}
-command dgx textsize {text any} {-font font &font} {-scale int 1}
-# dgx size of a screen, or of a picture of dgx_image.tcmd, the first of its file unless -index names another
-command dgx size     {of value} {-index int -1}
+subcommand dgx text size {text any} {-font font &font} {-scale int 1}
+command dgx size     {screen screen}
 command dgx scroll   {screen screen} {x int} {y int} {width int} {height int} {dx int} {dy int} {-fill int -1}
 command dgx texture  {screen screen} {x int} {y int} {width int} {height int} {texture screen} \
                      {tx int 0} {ty int 0} {tw int 0} {th int 0}

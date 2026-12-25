@@ -11,11 +11,19 @@ include dgx_tcl_draw.h
 # or one the program lends as a reference of dgx_tcl_lut_type
 type lut {dgx_tcl_lut_t *} dgx_tcl_vscreen_lut_release
 
-# dgx vscreen ?name? width height: a name before the size, which a description cannot say, so the words come as args
-command dgx vscreen {args} {-bits int 16}
-command dgx copy    {from value} {to value} {x int 0} {y int 0} {-transparent} {-scale int 1} {-lut value {}}
-# dgx lut ?name? colors: a name before the colors, as that of dgx vscreen before the size
-command dgx lut     {args}
-command dgx relut   {lut value} {colors list}
-command dgx get     {screen value} {x int} {y int}
-command dgx destroy {object value}
+# dgx vscreen new ?name? width height: a name before the size, which a description cannot say, so the words come as args
+subcommand dgx vscreen new {args} {-bits int 16}
+subcommand dgx vscreen copy {from value} {to value} {x int 0} {y int 0} {-transparent} {-scale int 1} {-lut value {}}
+subcommand dgx vscreen destroy {screen value}
+
+# dgx lut new ?name? colors: a name before the colors, as that of dgx vscreen new before the size
+subcommand dgx lut new {args}
+subcommand dgx lut get {lut value} {place int}
+# colors are place color ?place color ...?
+subcommand dgx lut set {lut value} {colors args}
+subcommand dgx lut fill {lut value} {colors list}
+subcommand dgx lut destroy {lut value}
+# the palette of a picture of dgx_image.tcmd as a new table
+subcommand dgx image lut {picture value}
+
+subcommand dgx pixel get {screen value} {x int} {y int}

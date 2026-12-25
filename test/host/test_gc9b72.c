@@ -53,7 +53,7 @@ static void pixel(const uint8_t *b)
     }
 }
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     command = value, params_n = 0, part_n = 0, ++commands;
@@ -64,7 +64,7 @@ static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
     if (value == 0x29) display_on = true;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
 {
     (void)bus;
     for (uint32_t i = 0; i < bits / 8; ++i) {
@@ -85,7 +85,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     }
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }

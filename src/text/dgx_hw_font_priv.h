@@ -53,6 +53,17 @@ static inline int dgx_hw_context_pen(const dgx_hw_context_t *ctx)
 }
 
 /*
+ * A place on a screen: a point of a curve is a whole pixel within the range
+ * of dgx_point_2d_t, whatever the size and the place of a text are.
+ */
+static inline int16_t dgx_hw_pixel(float v)
+{
+    if (!(v > -32767.0f)) return -32767; /* and what is not a number */
+    if (v > 32767.0f) return 32767;
+    return (int16_t)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+/*
  * The pixels a pen paints, found without drawing: dgx_hw_bounds() and
  * dgx_hw_morph_bounds().
  *

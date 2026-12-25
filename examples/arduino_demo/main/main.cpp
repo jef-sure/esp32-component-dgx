@@ -36,7 +36,7 @@ void setup()
 {
     Serial.begin(115200);
     dgx_bus_protocols_t *bus =
-        dgx_spi_init(LCD_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, PIN_MISO, PIN_CLK, PIN_CS, PIN_DC, 40 * 1000 * 1000, 0);
+        dgx_spi_init(LCD_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, PIN_MISO, PIN_CLK, PIN_CS, PIN_DC, 40 * 1000 * 1000);
     if (!bus) {
         Serial.println("dgx_spi_init failed");
         return;

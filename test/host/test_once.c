@@ -277,7 +277,7 @@ static void test_fields(void)
         fx += x, fy += y;
         int advance = 0;
         for (const char *c = text; *c; ++c) {
-            int16_t step;
+            int step;
             dgx_font_glyph(font, (uint32_t)(unsigned char)*c, &step);
             advance += step * scale;
         }

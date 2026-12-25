@@ -55,7 +55,7 @@ static void test_user_data(void)
 
 static int disposed;
 
-static void bus_gone(struct _dgx_bus_protocols_t *bus)
+static void bus_gone(struct dgx_bus_protocols_t *bus)
 {
     ++disposed;
 }
@@ -107,7 +107,7 @@ int main(void)
             dgx_set_pixel(v, 0, 0, white), dgx_set_pixel(v, 1, 0, black), dgx_set_pixel(v, 2, 0, gray);
             CHECK(dgx_get_pixel(v, 0, 0) == white && dgx_get_pixel(v, 1, 0) == black && dgx_get_pixel(v, 2, 0) == gray);
             uint32_t argb[3];
-            CHECK(dgx_vscreen_to_argb8888(v, 0, 0, 3, 1, NULL, argb, 3));
+            CHECK(dgx_vscreen_to_argb8888(v, 0, 0, 3, 1, NULL, argb, 3) == ESP_OK);
             CHECK(argb[0] == 0xFFFFFFFFu && argb[1] == 0xFF000000u);
             const uint32_t r = argb[2] >> 16 & 0xFF, g = argb[2] >> 8 & 0xFF, b = argb[2] & 0xFF;
             if (depths[i] == 1) CHECK(argb[2] == 0xFFFFFFFFu); /* from a mid gray on, light */

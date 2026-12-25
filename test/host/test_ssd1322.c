@@ -182,13 +182,13 @@ static void data(uint8_t value)
 
 /* ---- the bus: the commands and the data of one transfer ---- */
 
-static void line_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void line_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     command(cmd);
 }
 
-static void line_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *cmds, uint32_t len)
+static void line_write_commands(struct dgx_bus_protocols_t *bus, const uint8_t *cmds, uint32_t len)
 {
     (void)bus;
     const uint32_t bytes = len / 8;
@@ -196,7 +196,7 @@ static void line_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t 
     for (uint32_t i = 0; i < bytes; ++i) command(cmds[i]);
 }
 
-static void line_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
+static void line_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
 {
     (void)bus;
     const uint32_t bytes = len / 8;
@@ -204,14 +204,14 @@ static void line_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *d, 
     for (uint32_t i = 0; i < bytes; ++i) data(d[i]);
 }
 
-static void line_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
+static void line_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
 {
     /* the I2S bus of an ESP32 pads an odd number of bytes with one more */
     if ((len / 8) & 1) ++odd_pixel_transfers;
     line_write_data(bus, d, len);
 }
 
-static void line_sync_write(struct _dgx_bus_protocols_t *bus)
+static void line_sync_write(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }
@@ -405,13 +405,13 @@ int main(void)
     CHECK(scr2 != NULL);
     if (scr2) {
         const long before = data_bytes;
-        CHECK(dgx_ssd1322_grayscale(scr2, levels));
+        CHECK(dgx_ssd1322_grayscale(scr2, levels) == ESP_OK);
         CHECK(data_bytes - before == 15); /* GS1..GS15: level 0 is not set */
         CHECK(pending_cmd == 0x00);       /* the table went in force by 00h */
         levels[7] = levels[6];
-        CHECK(!dgx_ssd1322_grayscale(scr2, levels));
+        CHECK(dgx_ssd1322_grayscale(scr2, levels) == ESP_ERR_INVALID_ARG);
         levels[7] = 200;
-        CHECK(!dgx_ssd1322_grayscale(scr2, levels));
+        CHECK(dgx_ssd1322_grayscale(scr2, levels) == ESP_ERR_INVALID_ARG);
         dgx_ssd1322_contrast(scr2, 0x80);
         dgx_ssd1322_brightness(scr2, 20);
         dgx_ssd1322_display_mode(scr2, DGX_SSD1322_MODE_INVERSE);

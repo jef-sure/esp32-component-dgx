@@ -6,7 +6,7 @@
  *      Author: Anton Petrusevich
  *
  *     dgx fill screen color                        the whole screen
- *     dgx pixel screen x y color                   one pixel
+ *     dgx pixel set screen x y color               one pixel
  *     dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
  *     dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
  *     dgx circle screen x y radius color ?-fill? ?paint?
@@ -19,12 +19,11 @@
  *     dgx polygon screen points color ?-fill? ?paint?
  *     dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?paint?
  *     dgx bezier screen points color ?-width w? ?-pieces n?
- *     dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n?
+ *     dgx text draw screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n?
  *              ?-field width? ?-align left|center|right?
  *                                                  gives how far the text goes along its line
- *     dgx textsize text ?-font font? ?-scale n?    gives {advance top height}
+ *     dgx text size text ?-font font? ?-scale n?   gives {advance top height}
  *     dgx size screen                              gives {width height}
- *     dgx size picture ?-index n?                  gives {width height} of a picture of a file
  *     dgx scroll screen x y width height dx dy ?-fill color?
  *     dgx texture screen x y width height texture ?tx ty tw th?
  *     dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
@@ -36,31 +35,33 @@
  *
  *   Pictures of .dgxi files, which the program makes by dgx_image_need() and lends:
  *
- *     dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft?
- *               ?-silhouette?
- *     dgx count picture                            gives how many pictures the file holds
- *     dgx delay picture index                      gives the milliseconds a frame of an animation is shown
- *     dgx frame picture ms                         gives the frame an animation shows ms after it began
+ *     dgx image draw screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft?
+ *              ?-silhouette? ?-lut lut?
+ *     dgx image size picture ?-index n?            gives {width height}, of the first unless -index names another
+ *     dgx image count picture                      gives how many pictures the file holds
+ *     dgx image delay picture index                gives the milliseconds a frame of an animation is shown
+ *     dgx image frame picture ms                   gives the frame an animation shows ms after it began
  *
  *   Charts of values, dgx_chart.h: a chart a script makes, its values in the drawing memory, or one the program lends:
  *
- *     dgx chart x y width height count ?-paper c? ?-grid c? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px?
+ *     dgx chart new x y width height count ?-paper c? ?-grid c? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px?
  *               ?-sweep?                           gives a chart of count places
- *     dgx series chart line|curve|bars color ?-width w? ?-area c? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper c?
+ *     dgx chart series chart line|curve|bars color ?-width w? ?-area c? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper c?
  *                                                  gives the number of the series
- *     dgx hide chart series on
- *     dgx values chart series list                 a value a place, {} for a gap
- *     dgx plot screen chart                        the chart whole, and its axes
- *     dgx push screen chart value ?value ...?      gives 1 when the chart was drawn whole
- *     dgx redraw screen chart from n               gives 1 when the chart was drawn whole
- *     dgx axis screen chart left|right|bottom ?-font f? ?-color c? ?-line? ?-paper c? ?-tick n? ?-gap n? ?-decimals n?
+ *     dgx chart hide chart series on
+ *     dgx chart values chart series list           a value a place, {} for a gap
+ *     dgx chart draw screen chart                  the chart whole, and its axes
+ *     dgx chart push screen chart value ?value ...?
+ *                                                  gives 1 when the chart was drawn whole
+ *     dgx chart redraw screen chart from n         gives 1 when the chart was drawn whole
+ *     dgx chart axis screen chart left|right|bottom ?-font f? ?-color c? ?-line? ?-paper c? ?-tick n? ?-gap n? ?-decimals n?
  *              ?-unit text? ?-every n? ?-labels list?
  *                                                  remembered and drawn again by the chart
- *     dgx axissize chart side ?…?                  gives how far the axis reaches out of the field
- *     dgx scale chart left|right                   gives {min max step}
- *     dgx place chart x                            gives the place under column x
- *     dgx at chart place ?left|right value?        gives x, or {x y}
- *     dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper c?
+ *     dgx chart axissize chart side ?…?            gives how far the axis reaches out of the field
+ *     dgx chart scale chart left|right             gives {min max step}
+ *     dgx chart place chart x                      gives the place under column x
+ *     dgx chart at chart place ?left|right value?  gives x, or {x y}
+ *     dgx chart pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper c?
  *
  *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
@@ -68,14 +69,28 @@
  *
  *   With DGX_ENABLE_VSCREEN, screens in memory:
  *
- *     dgx vscreen ?name? width height ?-bits bits? gives a new screen, of 16 bits a pixel unless -bits says
- *     dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
+ *     dgx vscreen new ?name? width height ?-bits bits?
+ *                                                  gives a new screen, of 16 bits a pixel unless -bits says
+ *     dgx vscreen copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
  *                                                  puts a screen in memory on another screen, a display
- *     dgx get screen x y                           the color of a pixel of a screen that gives its pixels back
- *     dgx lut ?name? {place color ?place color …?} gives a new table of 256 colors for screens of 8 bits, even ramps
+ *     dgx pixel get screen x y                     the color of a pixel of a screen that gives its pixels back
+ *     dgx lut new ?name? {place color ?place color …?}
+ *                                                  gives a new table of 256 colors for screens of 8 bits, even ramps
  *                                                  between the places
- *     dgx relut lut {place color ?place color …?}  the colors of a table a script made, anew
- *     dgx destroy screen|lut                       what a script made, before its last reference goes
+ *     dgx lut get lut place                        the color of one value of a table
+ *     dgx lut set lut place color ?place color …?  the colors from the first place to the last, even ramps between them
+ *     dgx lut fill lut {place color ?place color …?}
+ *                                                  the colors of a table a script made, anew
+ *     dgx image lut picture                        the palette of a picture as a new table
+ *     dgx lut destroy lut                          a table a script made, before its last reference goes
+ *     dgx vscreen destroy screen                   a screen a script made, before its last reference goes
+ *
+ *   With DGX_ENABLE_MORPH, one character turning into another:
+ *
+ *     dgx morph new from to ?-font font? ?-by order|cells|strokes?
+ *                                                  gives a morph; {} for no character
+ *     dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n?
+ *                                                  its frame at t, from 0 to 1, over what is there
  *
  * A screen, a font and a picture are references. The program lends the scripts its display, or any screen of its own,
  * the fonts its CMakeLists asks for, which dgx_fonts.h declares as constants, and the files of pictures it asks for by
@@ -87,7 +102,7 @@
  *     dgx_tcl_ref_add(&tcl, "&title", &dgx_tcl_draw_font_type, (void *)title);
  *     dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &file);
  *
- * dgx text takes the font named &font unless -font names another; there is no table of fonts by name, so a font the
+ * dgx text draw takes the font named &font unless -font names another; there is no table of fonts by name, so a font the
  * program does not lend is not in the firmware. A color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color
  * of the screen it is drawn on.
  *
@@ -101,9 +116,9 @@
  *
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
- * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands and
- * dgx_tcl_vscreen_commands, declared in the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h and
- * dgx_vscreen_tcl.h.
+ * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands,
+ * dgx_tcl_vscreen_commands and dgx_tcl_morphs_commands, declared in the headers the build makes, dgx_draw_tcl.h,
+ * dgx_image_tcl.h, dgx_chart_tcl.h, dgx_vscreen_tcl.h and dgx_morph_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
@@ -128,7 +143,8 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 
 /**
  * @brief The references to tables of colors a program lends, 256 colors of RGB565 for screens of 8 bits as dgx_lut.h
- * fills them, for the option -lut of dgx copy and dgx quad; with DGX_ENABLE_VSCREEN:
+ * fills them, for the option -lut of dgx vscreen copy, dgx quad and
+ * dgx image draw; with DGX_ENABLE_VSCREEN:
  *
  *     static uint16_t heat[256];
  *     dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat);
@@ -138,7 +154,7 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
  */
 extern const dgx_tcl_type_t dgx_tcl_lut_type;
 
-/** @brief A table of colors of dgx lut, which a script made. */
+/** @brief A table of colors of dgx lut new, which a script made. */
 typedef struct dgx_tcl_lut_t dgx_tcl_lut_t;
 
 /**
@@ -170,8 +186,8 @@ void dgx_tcl_image_picture_release(const dgx_image_file_t *file);
  * @brief Give the commands dgx their drawing memory: the common heap, PSRAM or a block, as the memory of the
  * interpreter is given, in a record of its own.
  *
- * dgx vscreen takes the pixels of a screen from it, dgx chart the record of a chart and the values of its series, 4 bytes
- * a place, dgx lut a table of colors, about 520 bytes, and romfs picture and romfs font their records, with the file
+ * dgx vscreen new takes the pixels of a screen from it, dgx chart new the record of a chart and the values of its series, 4 bytes
+ * a place, dgx lut new a table of colors, about 520 bytes, and romfs picture and romfs font their records, with the file
  * from a source that is not mapped; the counters of the record count them. What would pass the limit is the error of Tcl
  * "no memory for a screen …", "… a chart …", "… a table of colors …", "… the picture …" or "… the font …", and so is what
  * the allocator refuses. The bytes go back when what they were taken for is let go; what DGX keeps of a screen besides
@@ -192,13 +208,13 @@ void dgx_tcl_draw_memory(dgx_tcl_memory_t *memory);
  * @brief Let go of a screen the scripts held, when its last reference goes: the function of the type of the screens,
  * which the program does not call.
  *
- * A screen of dgx vscreen is destroyed and its pixels go back to their memory. A screen made by DGX with no user_data,
+ * A screen of dgx vscreen new is destroyed and its pixels go back to their memory. A screen made by DGX with no user_data,
  * one of dgx_vscreen_init() that a command of the program gave the scripts to hold, is destroyed by
  * dgx_screen_destroy(). The screens the program lends with dgx_tcl_ref_add() are never let go.
  */
 void dgx_tcl_draw_screen_release(dgx_screen_t *screen);
 
-/** @brief A chart of the commands dgx: one a script makes by dgx chart, or one the program lends. */
+/** @brief A chart of the commands dgx: one a script makes by dgx chart new, or one the program lends. */
 typedef struct dgx_tcl_chart_t dgx_tcl_chart_t;
 
 /**
@@ -206,8 +222,8 @@ typedef struct dgx_tcl_chart_t dgx_tcl_chart_t;
  *
  *     dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart);
  *
- * The commands push values into it and draw it as a chart of a script; dgx series refuses it, and its axes are drawn
- * when a script asks, not again by the chart, and take no drawing memory. dgx push takes at most 8 values, so a chart
+ * The commands push values into it and draw it as a chart of a script; dgx chart series refuses it, and its axes are drawn
+ * when a script asks, not again by the chart, and take no drawing memory. dgx chart push takes at most 8 values, so a chart
  * of more series is pushed from C. The chart lives as long as the scripts may use it.
  */
 extern const dgx_tcl_type_t dgx_tcl_chart_type;
@@ -217,6 +233,15 @@ extern const dgx_tcl_type_t dgx_tcl_chart_type;
  * when the last reference to it goes. The program does not call it.
  */
 void dgx_tcl_charts_release(dgx_tcl_chart_t *chart);
+
+/** @brief A morph of dgx morph new, from the common heap; it keeps nothing of its font. */
+typedef struct dgx_tcl_morph_t dgx_tcl_morph_t;
+
+/**
+ * @brief Let a morph a script made go: what the type morph calls when the last reference to it goes. The program does
+ * not call it.
+ */
+void dgx_tcl_morphs_release(dgx_tcl_morph_t *morph);
 
 #ifdef __cplusplus
 // @formatter:off

@@ -470,7 +470,7 @@ static dgx_screen_t *display_init(void)
 static dgx_screen_t *display_init(void)
 {
     dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40, GPIO_NUM_39, GPIO_NUM_47, GPIO_NUM_45,
-                                             40 * 1000 * 1000, 0);
+                                             40 * 1000 * 1000);
     dgx_screen_t *scr = bus ? dgx_nv3041a_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB) : NULL;
     if (scr) dgx_screen_orientation(scr, DgxScreenLeftRight, DgxScreenBottomTop, true); /* upright, 272x480 */
     return scr;
@@ -482,7 +482,7 @@ static dgx_screen_t *display_init(void)
 /* CYD: MOSI 13, MISO 12, CLK 14, CS 15, DC 2, the backlight 21, SPI at 40 MHz */
 static dgx_screen_t *display_init(void)
 {
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_13, GPIO_NUM_12, GPIO_NUM_14, GPIO_NUM_15, GPIO_NUM_2, 40 * 1000 * 1000, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_13, GPIO_NUM_12, GPIO_NUM_14, GPIO_NUM_15, GPIO_NUM_2, 40 * 1000 * 1000);
     dgx_screen_t        *scr = bus ? dgx_ili9341_init(bus, GPIO_NUM_NC, GPIO_NUM_21, 16, DgxScreenRGB) : NULL;
     if (scr) dgx_screen_orientation(scr, DgxScreenLeftRight, DgxScreenTopBottom, false); /* upright, 240x320 */
     return scr;

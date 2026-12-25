@@ -22,9 +22,6 @@
 #include "dgx_vscreen.h"
 #include "scale_ref.h"
 
-/* the calls of 0.6 are checked here beside those of now; they warn everywhere else, until DGX 1.0 takes them away */
-DGX_DEPRECATED_USE_BEGIN
-
 #define DW 37
 #define DH 29
 #define SW 9
@@ -158,7 +155,7 @@ static uint32_t panel_get_pixel(dgx_screen_t *scr, int x, int y)
 /* the faster ways of a DSI display: rows put as they lie, and indices through a table; each refuses now and then */
 static int rows_taken, indexed_taken, indexed_turned, indexed_smoothed, refuse_every, calls;
 
-static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool panel_write_rows(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                              uint32_t pitch)
 {
     (void)bus;
@@ -178,7 +175,7 @@ static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, ui
 static uint32_t source_values[SW * SH];
 
 /* the pixels of the rectangle as the picture tells them: its point (x, y) of the turned larger picture at the corner */
-static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool panel_write_indexed(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                 const dgx_bus_indexed_t *picture)
 {
     (void)bus;
@@ -405,39 +402,6 @@ static void test_pages(void)
     }
 }
 
-/* the calls of release 0.6 the header keeps: the pixels of the calls they stand for, and the names still functions */
-static void test_old_calls(void)
-{
-    esp_err_t (*const whole)(dgx_screen_t *, int, int, dgx_screen_t *, uint32_t) = dgx_vscreen_to_screen;
-    esp_err_t (*const region)(dgx_screen_t *, int, int, dgx_screen_t *, int, int, int, int, uint32_t) = dgx_vscreen_region_to_screen;
-    dgx_screen_t *src = dgx_vscreen_init(SW, SH, 16, DgxScreenRGB);
-    dgx_screen_t *old = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB), *now = dgx_vscreen_init(DW, DH, 16, DgxScreenRGB);
-    for (int round = 0; round < 200; ++round) {
-        for (int i = 0; i < SW * SH; ++i) dgx_set_pixel(src, i % SW, i / SW, (uint32_t)rnd(0, 2) * 0x1234u);
-        dgx_fill_rectangle(old, 0, 0, DW, DH, 0x5555), dgx_fill_rectangle(now, 0, 0, DW, DH, 0x5555);
-        const int  x = rnd(-SW, DW), y = rnd(-SH, DH), rx = rnd(0, SW - 1), ry = rnd(0, SH - 1), rw = rnd(1, SW), rh = rnd(1, SH);
-        const bool holes = rnd(0, 1);
-        switch (round % 3) {
-        case 0:
-            dgx_vscreen_to_screen(old, x, y, src);
-            whole(now, x, y, src, 0);
-            break;
-        case 1:
-            dgx_vscreen_region_to_screen(old, x, y, src, rx, ry, rw, rh);
-            region(now, x, y, src, rx, ry, rw, rh, 0);
-            break;
-        default:
-            dgx_vscreen_to_vscreen(old, x, y, src, holes);
-            whole(now, x, y, src, holes ? DGX_VSCREEN_TRANSPARENT : 0);
-            break;
-        }
-        int wrong = 0;
-        for (int i = 0; i < DW * DH; ++i) wrong += dgx_get_pixel(old, i % DW, i / DW) != dgx_get_pixel(now, i % DW, i / DW);
-        CHECK(wrong == 0);
-    }
-    dgx_screen_destroy(&src), dgx_screen_destroy(&old), dgx_screen_destroy(&now);
-}
-
 /* regions and places far off any screen, at every turn and the largest scale: no int overflows under UBSan, and nothing is drawn */
 static void test_far(void)
 {
@@ -581,7 +545,7 @@ static void test_onto_itself(void)
             for (int i = 0; i < 20 * 15; ++i) dgx_set_pixel(layer, i % 20, i / 20, rnd(0, 1) ? (uint32_t)rnd(1, 255) : 0u);
             layer_too        = dgx_vscreen_clone(layer);
             const int lx = rnd(-5, width - 10), ly = rnd(-5, height - 8), alpha = rnd(0, 255);
-            CHECK(dgx_overlay_set(self, layer, lx, ly, layer_lut, (uint8_t)alpha) && dgx_overlay_set(dst, layer_too, lx, ly, layer_lut, (uint8_t)alpha));
+            CHECK(dgx_overlay_set(self, layer, lx, ly, layer_lut, (uint8_t)alpha) == ESP_OK && dgx_overlay_set(dst, layer_too, lx, ly, layer_lut, (uint8_t)alpha) == ESP_OK);
             ++layered;
         }
         const bool     half_again = n == 3 && rnd(0, 1);
@@ -817,7 +781,7 @@ static void test_3_2_over(void)
         layers[1]          = dgx_vscreen_clone(layers[0]);
         const bool layered = round & 1;
         const int  lx = rnd(0, 20), ly = rnd(0, 15);
-        if (layered) CHECK(dgx_overlay_set(at_once, layers[0], lx, ly, lut, 128) && dgx_overlay_set(in_two, layers[1], lx, ly, lut, 128));
+        if (layered) CHECK(dgx_overlay_set(at_once, layers[0], lx, ly, lut, 128) == ESP_OK && dgx_overlay_set(in_two, layers[1], lx, ly, lut, 128) == ESP_OK);
         const uint32_t made = DGX_VSCREEN_SCALE(1.5) | smooth_flag[rnd(0, 2)], put = DGX_VSCREEN_ALPHA(rnd(0, 255));
         const int      x = rnd(-5, DW - 5), y = rnd(-5, DH - 5);
         dgx_vscreen8_to_screen16(at_once, x, y, src, lut, made | put);
@@ -875,7 +839,6 @@ int main(void)
     test_same_depth();
     test_lut();
     test_pages();
-    test_old_calls();
     test_far();
     test_no_buffer();
     test_odd_address();
@@ -885,5 +848,3 @@ int main(void)
     test_3_2_over();
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

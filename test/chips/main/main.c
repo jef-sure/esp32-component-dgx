@@ -76,8 +76,8 @@ void app_main(void)
     dgx_hw_writing_begin_with(&writing, &hw, 0, 12, "ab");
     dgx_hw_writing_draw_to(&writing, 100);
     dgx_hw_morph_t *hm = dgx_hw_morph_create(&font0ss, "a", "b", true);
-    dgx_hw_morph_draw_with(hm, dgx_ease(DGX_EASE_SMOOTHSTEP, 0.5f), &hw, 0, 12);
-    printf("%d\n", dgx_hw_morph_bounds(hm, &hw, &l, &t, &w, &h));
+    dgx_hw_morph_draw_with(&hw, 0, 12, hm, dgx_ease(DGX_EASE_SMOOTHSTEP, 0.5f));
+    printf("%d\n", dgx_hw_morph_bounds(&hw, hm, &l, &t, &w, &h));
     dgx_hw_morph_destroy(&hm);
     static const uint8_t     bits[2] = {0xA5, 0x5A};
     static const dgx_image_t icon    = {.width = 8, .height = 2, .format = DGX_IMAGE_1BPP, .data = bits};

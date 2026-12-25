@@ -31,12 +31,12 @@ board does not wire.
 | SSD1309 | mono OLED | SPI, I2C | `dgx_ssd1309_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1309` |
 | SH1106 | mono OLED | SPI, I2C | `dgx_sh1106_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SH1106` |
 | ST7565R | mono LCD | SPI | `dgx_st7565r_init(bus, rst, backlight)` | `CONFIG_DGX_ENABLE_ST7565R` |
-| ST7920 | mono LCD | SPI | `dgx_st7920_init(bus, rst, backlight, cs)` | `CONFIG_DGX_ENABLE_ST7920` |
+| ST7920 | mono LCD | SPI | `dgx_st7920_init(bus, rst, backlight)`, its bus with `cs_high` | `CONFIG_DGX_ENABLE_ST7920` |
 | SSD1680 | e-paper of black, white and red, 128x296 and 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
 | JD9165 | color TFT, 1024x600 | DSI; on RGB it is an RGB panel, the last row | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | color TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | color TFT, 480x800 | DSI; on RGB it is an RGB panel, the last row | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| an RGB panel (EK9716, ST7262, JD9165, ST7701S, ...) | color TFT, 800x480, 1024x600 and 480x480 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| an RGB panel (EK9716, ST7262, JD9165, ST7701S, ...) | color TFT, 800x480, 1024x600 and 480x480 described | RGB | `dgx_rgb_panel_init(bus, rst, backlight, color_bits, cbo, &panel, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Common parameters:
 
@@ -190,7 +190,7 @@ for the panel (`GPIO_NUM_NC`) and its backlight on GPIO1:
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40,
-                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_nv3041a_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB);
 ```
 
@@ -279,7 +279,7 @@ brightness of the panel, 0 to 255. On that board:
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
-                                         GPIO_NUM_15, GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_15, GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_co5300_init(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466);
 ```
 
@@ -385,7 +385,7 @@ not supported. On that board:
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40,
-                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *scr = dgx_axs15231b_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480);
 ```
 
@@ -449,7 +449,7 @@ panel               = dgx_panel_st7789_240x320;
 panel.height        = 280;
 panel.memory_height = 320;
 panel.y_offset      = 20;
-dgx_screen_t *scr = dgx_panel_init(bus, &panel, rst, GPIO_NUM_NC, 16, DgxScreenRGB);
+dgx_screen_t *scr = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, DgxScreenRGB, &panel);
 ```
 
 Turned or mirrored, the window follows the panel: with the rows going up it
@@ -471,7 +471,7 @@ panel.x_offset      = 26;
 panel.y_offset      = 1;
 panel.flags        |= DGX_PANEL_CLEAR_FIRST;
 panel.on            = invert;
-dgx_screen_t *scr = dgx_panel_init(bus, &panel, rst, GPIO_NUM_NC, 16, DgxScreenBGR);
+dgx_screen_t *scr = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, DgxScreenBGR, &panel);
 ```
 
 No module of this kind has been tried. `dgx_screen_orientation()` and

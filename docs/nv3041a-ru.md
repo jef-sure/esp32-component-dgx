@@ -51,7 +51,7 @@ Guition JC4827W543 — плата 4,3 дюйма с ESP32-S3 и IPS-панель
 
 ```c
 dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40,
-                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0);
+                                         GPIO_NUM_39, GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000);
 dgx_screen_t *lcd = dgx_nv3041a_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB);
 /* картинка целиком: 480 x 272 x 2 = 261 120 байт, в PSRAM */
 dgx_screen_t *frame = dgx_vscreen_init(lcd->width, lcd->height, 16, DgxScreenRGB);

@@ -54,7 +54,7 @@
  */
 #define SSD1351_REMAP_UPRIGHT 0b01110100
 
-typedef struct _dgx_ssd1351_t {
+typedef struct dgx_ssd1351_t {
     dgx_screen_with_bus_t base;
     gpio_num_t rst;
     /* at 18 bits: the bytes of the pixels on their way, and how a screen with a bus sends them and is destroyed */
@@ -100,7 +100,7 @@ static void dgx_ssd1351_destroy(dgx_screen_t **pscr)
     scr->destroy(pscr);
 }
 
-static uint8_t *dgx_ssd1351_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd) {
+static uint8_t *dgx_ssd1351_adj_madctl(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd) {
     static uint8_t adj_data[1];
     if (scr->scr.rgb_order == DgxScreenBGR)
         adj_data[0] = init_cmd->data[0] & ~0x4;
@@ -279,10 +279,4 @@ void dgx_ssd1351_brightness(dgx_screen_t *_scr, uint8_t brightness) {
     uint8_t adj_data[1] = {brightness >> 4};
     scr->base.bus->write_command(scr->base.bus, cmd);
     scr->base.bus->write_data(scr->base.bus, adj_data, 8);
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() */
-void dgx_ssd1351_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    ssd1351_orientation(scr, dir_x, dir_y, swap_xy);
 }

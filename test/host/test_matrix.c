@@ -46,10 +46,10 @@ static void test_helpers(void)
 
     dgx_matrix_set_point(b, 4, 1, false);
     CHECK(!dgx_matrix_equals(a, b));
-    CHECK(dgx_matrix_copy(b, a) && dgx_matrix_equals(a, b));
+    CHECK(dgx_matrix_copy(b, a) == ESP_OK && dgx_matrix_equals(a, b));
 
     dgx_bit_matrix_t *other = dgx_matrix_create(3, 9);
-    CHECK(!dgx_matrix_copy(other, a));
+    CHECK(dgx_matrix_copy(other, a) == ESP_ERR_INVALID_ARG);
     CHECK(!dgx_matrix_equals(other, a));
     CHECK(other->number_of_set_cells == 0);
 
@@ -84,24 +84,8 @@ static void test_from_bw_bitmap(void)
     CHECK(dgx_matrix_from_bw_bitmap(NULL) == NULL);
 }
 
-/* the name a matrix is made by now, and the one of before, deprecated until DGX 1.0, which makes the same */
-static void test_names(void)
-{
-    dgx_bit_matrix_t *m = dgx_matrix_create(5, 3);
-    CHECK(m && m->width == 5 && m->height == 3 && m->number_of_set_cells == 0);
-    DGX_DEPRECATED_USE_BEGIN
-    dgx_bit_matrix_t *(*make)(uint16_t, uint16_t) = dgx_matrix_init;
-    DGX_DEPRECATED_USE_END
-    dgx_bit_matrix_t *old = make(5, 3);
-    CHECK(old && old->width == 5 && old->height == 3 && old->number_of_set_cells == 0);
-    dgx_matrix_destroy(&old);
-    dgx_matrix_destroy(&m);
-    CHECK(m == NULL);
-}
-
 int main(void)
 {
-    test_names();
     test_basics();
     test_helpers();
     test_from_bw_bitmap();

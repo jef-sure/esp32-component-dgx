@@ -7,7 +7,7 @@
 #define DGX_MORPH_MIN_PASSES 8
 #define DGX_MORPH_FAR (1 << 20)
 
-struct dgx_morph_ctx {
+struct dgx_morph_ctx_t {
     const dgx_bit_matrix_t *from;
     int width;
     int height;
@@ -308,7 +308,7 @@ static void dgx_morph_bits_box(const uint32_t *rows, const uint16_t *in_row, int
 }
 
 /* a cell begins to feed a new one */
-static void dgx_morph_take(struct dgx_morph_ctx *ctx, int x, int y)
+static void dgx_morph_take(struct dgx_morph_ctx_t *ctx, int x, int y)
 {
     ctx->used[y * ctx->width + x] = 1;
     uint32_t *word = &ctx->rows[(size_t)y * ctx->row_words + (x >> 5)];
@@ -351,7 +351,7 @@ static inline bool dgx_morph_bit_at(const uint32_t *rows, int row_words, int w, 
  * The radius bounds the way of a flight in cells, along the figure as well as
  * across; 0 is no bound, and then nothing is left for C while `to` has a cell.
  */
-static bool dgx_morph_merge_orphans(struct dgx_morph_ctx *ctx, const uint32_t *target, dgx_morph_t *m, int radius)
+static bool dgx_morph_merge_orphans(struct dgx_morph_ctx_t *ctx, const uint32_t *target, dgx_morph_t *m, int radius)
 {
     int    w = ctx->width, h = ctx->height, rw = ctx->row_words;
     size_t cells = (size_t)w * h, n_orphans = 0, n_goals = 0;
@@ -362,7 +362,7 @@ static bool dgx_morph_merge_orphans(struct dgx_morph_ctx *ctx, const uint32_t *t
     if (!n_orphans || !n_goals) return true;
 
     /* the cells of `to` as bits by rows and by columns: the same looks at rings as at the sources */
-    struct dgx_morph_ctx goals = *ctx;
+    struct dgx_morph_ctx_t goals = *ctx;
     goals.rows = (uint32_t *)target;
     goals.columns = calloc((size_t)w * ctx->column_words, sizeof(uint32_t));
     int32_t *goal = malloc(cells * sizeof(*goal)); /* the cell an orphan flows into, -1 for none yet */
@@ -492,7 +492,7 @@ dgx_morph_t *dgx_morph_plan(
     if (w == 0 || h == 0) return m;
 
     /* both matrices are read once, into rows of bits; everything after works on words of them */
-    struct dgx_morph_ctx ctx = {
+    struct dgx_morph_ctx_t ctx = {
         .from = from,
         .width = w,
         .height = h,
@@ -783,68 +783,3 @@ void dgx_morph_draw(
         }
     }
 }
-
-/* The forms of 0.12.20 and before: sources that take user_data last. */
-DGX_DEPRECATED_USE_BEGIN
-
-int dgx_morph_sources_life(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
-{
-    return dgx_morph_from_life(user_data, ctx, x, y, pass, out);
-}
-
-int dgx_morph_sources_cells(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
-{
-    return dgx_morph_from_cells(user_data, ctx, x, y, pass, out);
-}
-
-int dgx_morph_sources_cells_within(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
-{
-    return dgx_morph_from_cells_within(user_data, ctx, x, y, pass, out);
-}
-
-/* sources of the old form, called through one of the new */
-typedef struct {
-    dgx_morph_sources_func_t sources;
-    void                    *user_data;
-} dgx_morph_old_sources_t;
-
-static int dgx_morph_old_sources(
-    void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
-{
-    const dgx_morph_old_sources_t *old = (const dgx_morph_old_sources_t *)user_data;
-    return old->sources(ctx, x, y, pass, out, old->user_data);
-}
-
-dgx_morph_t *dgx_morph_create_with(
-    const dgx_bit_matrix_t    *from,
-    const dgx_bit_matrix_t    *to,
-    dgx_morph_sources_func_t   sources,
-    void                      *user_data,
-    const dgx_morph_options_t *options)
-{
-    /* the sources of DGX as their new forms, so that the planner knows them and searches on words of bits */
-    if (!sources) return dgx_morph_plan(from, to, NULL, user_data, options);
-    if (sources == dgx_morph_sources_life) return dgx_morph_plan(from, to, dgx_morph_from_life, user_data, options);
-    if (sources == dgx_morph_sources_cells) return dgx_morph_plan(from, to, dgx_morph_from_cells, user_data, options);
-    if (sources == dgx_morph_sources_cells_within) return dgx_morph_plan(from, to, dgx_morph_from_cells_within, user_data, options);
-    dgx_morph_old_sources_t old = {.sources = sources, .user_data = user_data};
-    return dgx_morph_plan(from, to, dgx_morph_old_sources, &old, options);
-}
-
-dgx_morph_t *dgx_morph_create(
-    const dgx_bit_matrix_t  *from,
-    const dgx_bit_matrix_t  *to,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data)
-{
-    return dgx_morph_create_with(from, to, sources, user_data, NULL);
-}
-
-DGX_DEPRECATED_USE_END

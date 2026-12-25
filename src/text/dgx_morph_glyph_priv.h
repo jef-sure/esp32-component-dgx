@@ -22,3 +22,10 @@ struct dgx_morph_glyph_t {
     dgx_point_2d_t  middle_at;   /* the corner of the glyph that has dots, the one an empty glyph comes out of or goes into */
     dgx_point_2d_t  middle_size; /* its width and height less 1: the middle is at middle_at + middle_size * cell / 2 */
 };
+
+/*
+ * The box that holds every glyph of a font, which dgx_morph_glyph_matrix() makes the matrices of: from its left column
+ * and its top row, counted from the origin of a glyph on the base line, to those past its right and its bottom. false
+ * for a font of no glyphs. In morph/morph_sources.c.
+ */
+bool dgx_morph_font_box(const dgx_font_t *font, int *left, int *top, int *right, int *bottom);

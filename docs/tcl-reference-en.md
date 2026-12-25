@@ -50,7 +50,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx at`](#dgx-at), [`dgx axis`](#dgx-axis), [`dgx axissize`](#dgx-axissize), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart`](#dgx-chart), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx copy`](#dgx-copy), [`dgx count`](#dgx-count), [`dgx delay`](#dgx-delay), [`dgx destroy`](#dgx-destroy), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx frame`](#dgx-frame), [`dgx get`](#dgx-get), [`dgx hide`](#dgx-hide), [`dgx image`](#dgx-image), [`dgx line`](#dgx-line), [`dgx lut`](#dgx-lut), [`dgx pie`](#dgx-pie), [`dgx pixel`](#dgx-pixel), [`dgx place`](#dgx-place), [`dgx plot`](#dgx-plot), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx push`](#dgx-push), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx redraw`](#dgx-redraw), [`dgx relut`](#dgx-relut), [`dgx ring`](#dgx-ring), [`dgx scale`](#dgx-scale), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx series`](#dgx-series), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text`](#dgx-text), [`dgx textsize`](#dgx-textsize), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx values`](#dgx-values), [`dgx vscreen`](#dgx-vscreen), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5385,6 +5385,20 @@ no fonts, no JPEG decoder and no curves. How a program adds the set and
 lends its screens and fonts is in
 [C API: The gpio, dgx and romfs sets](tcl-c-api-en.md#the-gpio-dgx-and-romfs-sets).
 
+The first word after `dgx` is either what to draw on a screen,
+`dgx circle &screen ...`, or the kind of thing the command works with,
+followed by what to do with it:
+
+| Group | Commands |
+| --- | --- |
+| `dgx pixel` | [`set`](#dgx-pixel-set), [`get`](#dgx-pixel-get) |
+| `dgx text` | [`draw`](#dgx-text-draw), [`size`](#dgx-text-size) |
+| `dgx image` | [`draw`](#dgx-image-draw), [`size`](#dgx-image-size), [`lut`](#dgx-image-lut), [`count`](#dgx-image-count), [`delay`](#dgx-image-delay), [`frame`](#dgx-image-frame) |
+| `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
+| `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
+| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`destroy`](#dgx-lut-destroy) |
+| `dgx morph` | [`new`, `draw`](#dgx-morph) |
+
 The words the commands take:
 
 - **A screen** is a reference, see [Values](#values):
@@ -5397,15 +5411,15 @@ The words the commands take:
   its CMakeLists with `dgx_font_need()` and lends under a name, such as
   `&title`. There is no table of all the fonts of DGX by name, and a font
   the program does not lend is not in the firmware. A script may also take a
-  font from a pack of files, by [romfs font](#romfs-font). `dgx text` takes
-  the font named `&font` unless `-font` names another.
+  font from a pack of files, by [romfs font](#romfs-font). `dgx text draw`
+  takes the font named `&font` unless `-font` names another.
 - **A picture** is a reference too: a file of pictures, which the program
   makes from PNG, SVG or GIF files with `dgx_image_need()`, opens with
   `dgx_image_file_open()` and lends under a name, such as `&icon`, or one a
   script takes from a pack of files, by [romfs picture](#romfs-picture). A
   file holds one picture, a set of them, such as the icons of the weather,
   or the frames of an animation with their delays.
-- **A chart** is a reference too: one a script makes by `dgx chart`, its
+- **A chart** is a reference too: one a script makes by `dgx chart new`, its
   record and values in the drawing memory the program gives by
   `dgx_tcl_draw_memory()`, or the program's own `dgx_chart_t`, lent under a
   name such as `&weather`. A chart is drawn on the screen a command names,
@@ -5459,14 +5473,14 @@ that covers its old place and its new one, and put on the display whole:
 ```tcl
 set paper 0x0a1430
 dgx fill &screen $paper
-dgx text &screen 10 30 "Hello" -font &title -color 0xffc828 -bg $paper
+dgx text draw &screen 10 30 "Hello" -font &title -color 0xffc828 -bg $paper
 lassign [dgx size &screen] width height
-set piece [dgx vscreen 40 40]
+set piece [dgx vscreen new 40 40]
 for {set x 0} {$x <= $width - 40} {incr x 2} {
     after next 40
     dgx fill $piece $paper
     dgx circle $piece 20 20 15 0xff7828 -fill
-    dgx copy $piece &screen $x 100
+    dgx vscreen copy $piece &screen $x 100
 }
 ```
 
@@ -5480,13 +5494,29 @@ dgx fill screen color
 
 Fills the whole screen with the color, by `dgx_fill_rectangle()`.
 
-### dgx pixel
+### dgx pixel set
 
 ```
-dgx pixel screen x y color
+dgx pixel set screen x y color
 ```
 
 Sets one pixel, by `dgx_set_pixel()`.
+
+### dgx pixel get
+
+```
+dgx pixel get screen x y
+```
+
+Returns the color of a pixel as `0xRRGGBB`, as the screen keeps it: on a
+screen of 16 bits, `0x123456` reads back as `0x103452`. It reads a screen
+that keeps its pixels: a screen in memory, a DSI display, a display drawn
+into memory first. A display behind a bus, as the ILI9341 of the CYD, is
+the error
+`the screen does not give its pixels back: a display behind a bus keeps them in the panel`,
+and a pixel outside the screen is
+`pixel 64,0 is off the screen of 64x48`. The command needs
+`DGX_ENABLE_VSCREEN`.
 
 ### dgx line
 
@@ -5718,10 +5748,10 @@ four, by `dgx_draw_bezier4()`, as wide as `-width` says, with round ends.
 The curve is drawn as `-pieces` straight pieces, from 0 to 1000; 0, the
 default, takes as many as keep it within half a pixel of the curve.
 
-### dgx text
+### dgx text draw
 
 ```
-dgx text screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
+dgx text draw screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n? ?-field width? ?-align left|center|right?
 ```
 
 Draws `text` from the start of its base line at `x y`, by
@@ -5756,41 +5786,33 @@ width of the field.
 A word of a font that is not one is the error
 `expected reference to font but "&screen" refers to screen`.
 
-### dgx textsize
+### dgx text size
 
 ```
-dgx textsize text ?-font font? ?-scale n?
+dgx text size text ?-font font? ?-scale n?
 ```
 
-Returns the size of the text as `dgx text` draws it, by
+Returns the size of the text as `dgx text draw` draws it, by
 `dgx_font_bounds()`, as a list: how far it goes along its line, the top
 of its highest letter from the base line, negative above it, and the
 height from there to the bottom of its lowest letter. A text in the
 middle of a screen of 320x240:
 
 ```tcl
-lassign [dgx textsize $s -font &title] width top height
-dgx text &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
+lassign [dgx text size $s -font &title] width top height
+dgx text draw &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2 - $top}] $s -font &title
 ```
 
 ### dgx size
 
 ```
 dgx size screen
-dgx size picture ?-index n?
 ```
 
-Returns the width and the height of the screen, or of a picture of a
-file, the first unless `-index` names another, as a list.
-
-```
--index is for a picture, not a screen
-no picture 9: the file holds 3, from 0
-expected reference to screen but "&font" refers to font
-```
-
-A firmware whose program lends no picture holds no code of pictures for
-`dgx size`: it reaches them through weak symbols.
+Returns the width and the height of a screen in pixels as a list, of a
+display as of a screen in memory. The size of a picture is
+[`dgx image size`](#dgx-image-size), that of a text
+[`dgx text size`](#dgx-text-size).
 
 ### dgx scroll
 
@@ -5880,7 +5902,7 @@ than a pixel a frame wants `-soft`.
 
 | Option | What it does |
 | --- | --- |
-| `-lut lut` | puts a texture of 8 bits on a screen of 16, each value as its color in the table of [`dgx lut`](#dgx-lut) |
+| `-lut lut` | puts a texture of 8 bits on a screen of 16, each value as its color in the table of [`dgx lut new`](#dgx-lut-new) |
 | `-transparent` | leaves out the pixels of value 0 |
 | `-soft` | soft edges: a pixel on the edge is mixed with what lies under it by how much of it the quadrangle covers |
 | `-bilinear` | takes the four nearest pixels of the texture, mixed by distance, instead of the nearest one |
@@ -5894,12 +5916,12 @@ A flap of a flip clock on its way down: the card is a screen of 8 bits,
 and a table with a darker last color puts it in shadow.
 
 ```tcl
-set card [dgx vscreen 60 50 -bits 8]
+set card [dgx vscreen new 60 50 -bits 8]
 dgx rect $card 0 0 60 50 0xc0c0c0 -fill -radius 6 -soft
-set frame [dgx vscreen 80 60]
-set shade [dgx lut {0 0x000005 255 0x909090}]
+set frame [dgx vscreen new 80 60]
+set shade [dgx lut new {0 0x000005 255 0x909090}]
 dgx quad $frame {6.5 12.25 73.5 12.25 70 30 10 30} $card 0 0 60 25 -lut $shade -transparent -soft -bilinear
-dgx copy $frame &screen 100 100
+dgx vscreen copy $frame &screen 100 100
 ```
 
 ```
@@ -5909,10 +5931,10 @@ a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
 ```
 
-### dgx image
+### dgx image draw
 
 ```
-dgx image screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette?
+dgx image draw screen x y picture ?-index n? ?-scale n? ?-turn way? ?-color color? ?-bg color? ?-paper color? ?-soft? ?-silhouette? ?-lut lut?
 ```
 
 Draws a picture of a file with its origin at `x y`, by
@@ -5932,12 +5954,17 @@ display behind a bus does not blink, and the frames of an animation go in
 place one after another. `-soft` mixes the edges with what lies on the
 screen by their opacity; `-paper` mixes them with that color instead and
 leaves the pixels around the picture as they are, as `-paper` of
-`dgx text` does.
+`dgx text draw` does.
 
 `-scale` draws every pixel as a square of `n` by `n`, from 1 to 255.
 `-turn` turns the picture around its origin: `none`, `90`, `180` and
 `270` degrees clockwise, `mirrorx`, `mirrory`, `transpose` and
 `transverse`.
+
+`-lut` draws a picture of 1, 4 or 8 bits in the colors of a table instead of
+those of its file, each value in its color; the opacities are still those of
+the file. The table is one of [`dgx image lut`](#dgx-image-lut) or of
+[`dgx lut new`](#dgx-lut-new), or one the program lends.
 
 ```
 no picture 3: the file holds 3, from 0
@@ -5946,6 +5973,7 @@ a silhouette is drawn in one color: give -color
 -color is the color of a mask or of a silhouette
 -silhouette is for a picture of 1, 4 or 8 bits, which holds values, not colors
 -bg and -paper exclude each other
+-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors
 bad scale 0: must be from 1 to 255
 no memory for a row of the picture on its way to the display
 the picture can not be drawn on this screen
@@ -5954,29 +5982,66 @@ the picture can not be drawn on this screen
 The last two are refusals of `dgx_image_blit()`, with the `-errorcode`
 of its code, such as `ESP_ERR ESP_ERR_NO_MEM 257`.
 
-### dgx count
+### dgx image size
 
 ```
-dgx count picture
+dgx image size picture ?-index n?
+```
+
+Returns the width and the height of a picture of a file in pixels as a
+list: of the first picture of the file unless `-index` names another. An
+index past the last is `no picture 9: the file holds 3, from 0`.
+
+### dgx image lut
+
+```
+dgx image lut picture
+```
+
+Returns the palette of a picture of 1, 4 or 8 bits as a new table of
+colors, like one of [`dgx lut new`](#dgx-lut-new). All the pictures of a
+file have one palette. A script changes colors of the table and draws the
+picture with it, and the file stays as it is:
+
+```tcl
+set night [dgx image lut &map]
+dgx lut set $night 3 0x202840
+dgx image draw &screen 0 0 &map -lut $night
+```
+
+- The place in the table is the value of the pixel. In a palette that is not
+  full, the value 0 has no entry and is transparent, and the colors begin
+  at 1. A value without an entry is black in the table.
+- A table keeps colors alone, as RGB565. The opacities stay in the file.
+- The command needs `DGX_ENABLE_VSCREEN` and takes the memory of the table,
+  about 520 bytes, from the drawing memory.
+
+A mask has no palette, nor has a picture that keeps a color in each pixel:
+`the file has no palette: a mask takes one color, and a picture of colors has its own`.
+
+### dgx image count
+
+```
+dgx image count picture
 ```
 
 Returns how many pictures the file holds: 1 for one picture, more for a
 set or an animation.
 
-### dgx delay
+### dgx image delay
 
 ```
-dgx delay picture index
+dgx image delay picture index
 ```
 
 Returns how many milliseconds picture `index` of an animation is shown,
 by `dgx_image_file_delay()`; 0 for a file that is not an animation. The
 time of a whole round is the sum of the delays.
 
-### dgx frame
+### dgx image frame
 
 ```
-dgx frame picture ms
+dgx image frame picture ms
 ```
 
 Returns the picture of an animation to show `ms` milliseconds after it
@@ -5986,7 +6051,7 @@ file that is not an animation. An animation of three pictures of 100,
 200 and 50 ms, played twice:
 
 ```tcl
-foreach t {0 100 300 350 699 5000} {lappend f [dgx frame &spinner $t]}
+foreach t {0 100 300 350 699 5000} {lappend f [dgx image frame &spinner $t]}
 puts $f
 ```
 
@@ -6001,8 +6066,8 @@ grow past the 24.8 days `uptime since` holds:
 
 ```tcl
 set round 0
-for {set i 0} {$i < [dgx count &spinner]} {incr i} {
-    incr round [dgx delay &spinner $i]
+for {set i 0} {$i < [dgx image count &spinner]} {incr i} {
+    incr round [dgx image delay &spinner $i]
 }
 set start [uptime]
 set shown -1
@@ -6012,24 +6077,24 @@ while {1} {
         set start [uptime]
         set t 0
     }
-    set f [dgx frame &spinner $t]
+    set f [dgx image frame &spinner $t]
     if {$f != $shown} {
-        dgx image &screen 100 80 &spinner -index $f -bg 0x0a1430
+        dgx image draw &screen 100 80 &spinner -index $f -bg 0x0a1430
         set shown $f
     }
     after next 20
 }
 ```
 
-### dgx chart
+### dgx chart new
 
 ```
-dgx chart x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px? ?-sweep?
+dgx chart new x y width height count ?-paper color? ?-grid color? ?-gridx n? ?-min v -max v? ?-rmin v -rmax v? ?-step px? ?-sweep?
 ```
 
 Makes a chart of `count` places across a field of `width` by `height`
-pixels at `x y`, and returns a reference to it, as `dgx vscreen` does. The
-chart has no series yet; `dgx series` adds them. `-paper` is the color of
+pixels at `x y`, and returns a reference to it, as `dgx vscreen new` does. The
+chart has no series yet; `dgx chart series` adds them. `-paper` is the color of
 the field, black unless given. `-grid` draws lines across the field at the
 steps of the scale, and `-gridx` a line down it at every `n`-th place.
 `-min` and `-max` give the left scale, `-rmin` and `-rmax` the right one;
@@ -6053,10 +6118,10 @@ bad count 0: a chart has at least one place
 no memory for charts: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx series
+### dgx chart series
 
 ```
-dgx series chart line|curve|bars color ?-width w? ?-area color? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper color?
+dgx chart series chart line|curve|bars color ?-width w? ?-area color? ?-right? ?-hidden? ?-soft? ?-opacity n? ?-paper color?
 ```
 
 Adds a series to a chart a script made and returns its number, from 0; a
@@ -6074,26 +6139,26 @@ a chart has at most 8 series
 the program set up this chart: its series are its own
 ```
 
-### dgx hide
+### dgx chart hide
 
 ```
-dgx hide chart series on
+dgx chart hide chart series on
 ```
 
 Hides a series, `on` true, or shows it again, false. A hidden series is
 not drawn, nor counted in a scale found from the values. The chart shows
 the change when it is drawn next.
 
-### dgx values
+### dgx chart values
 
 ```
-dgx values chart series list
+dgx chart values chart series list
 ```
 
 Sets the values of a series place by place from the left: a value for
 every place, `{}` for a gap. The values are integers: a temperature kept
 in tenths of a degree reads in degrees on an axis with `-decimals 1`.
-Nothing is drawn; `dgx plot` or `dgx redraw` draws the chart.
+Nothing is drawn; `dgx chart draw` or `dgx chart redraw` draws the chart.
 
 ```
 3 values to a chart of 8 places
@@ -6101,19 +6166,19 @@ no series 2: the chart has 2, from 0
 the chart has no series
 ```
 
-### dgx plot
+### dgx chart draw
 
 ```
-dgx plot screen chart
+dgx chart draw screen chart
 ```
 
 Draws the chart whole by `dgx_chart_draw()`: the paper, the grid and every
 series that is not hidden, and then the axes the chart remembers.
 
-### dgx push
+### dgx chart push
 
 ```
-dgx push screen chart value ?value ...?
+dgx chart push screen chart value ?value ...?
 ```
 
 Puts a value into every series, in their order, `{}` for a gap, and draws
@@ -6125,29 +6190,29 @@ after every push that moves the values, as its marks move with them.
 
 ```
 1 values to a chart of 2 series
-dgx push takes at most 8 values: the chart has 10 series
+dgx chart push takes at most 8 values: the chart has 10 series
 ```
 
 The last one is of a chart the program lends with more than 8 series.
 
-### dgx redraw
+### dgx chart redraw
 
 ```
-dgx redraw screen chart from n
+dgx chart redraw screen chart from n
 ```
 
 Draws again `n` places from `from`, counted from 0 at the left, after
-`dgx values` has changed them, by `dgx_chart_redraw()`. Returns as
-`dgx push` does.
+`dgx chart values` has changed them, by `dgx_chart_redraw()`. Returns as
+`dgx chart push` does.
 
 ```
 bad places from 6, 5 of them: the chart has 8, from 0
 ```
 
-### dgx axis
+### dgx chart axis
 
 ```
-dgx axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-paper color? ?-tick n? ?-gap n? ?-decimals n? ?-unit text? ?-every n? ?-labels list?
+dgx chart axis screen chart left|right|bottom ?-font font? ?-color color? ?-line? ?-paper color? ?-tick n? ?-gap n? ?-decimals n? ?-unit text? ?-every n? ?-labels list?
 ```
 
 Draws an axis outside an edge of the field by `dgx_chart_axis_draw()`, and
@@ -6179,10 +6244,10 @@ a unit of 16 bytes: at most 15
 a label of 50 bytes: at most 47
 ```
 
-### dgx axissize
+### dgx chart axissize
 
 ```
-dgx axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-decimals n? ?-unit text?
+dgx chart axissize chart left|right|bottom ?-font font? ?-line? ?-tick n? ?-gap n? ?-decimals n? ?-unit text?
 ```
 
 Returns how far the axis reaches out of the field, in pixels, by
@@ -6190,29 +6255,29 @@ Returns how far the axis reaches out of the field, in pixels, by
 of a bottom one. The labels of a side axis also stand half their height
 above and below the field: leave room for that.
 
-### dgx scale
+### dgx chart scale
 
 ```
-dgx scale chart left|right
+dgx chart scale chart left|right
 ```
 
 Returns the scale of a side as a list: the value at the bottom of the
 field, the one at its top, and the step of the grid and the marks, by
 `dgx_chart_scale()`.
 
-### dgx place
+### dgx chart place
 
 ```
-dgx place chart x
+dgx chart place chart x
 ```
 
 Returns the place nearest column `x` of the screen, from 0 at the left, by
 `dgx_chart_place_at()`: the value under a finger or a cursor.
 
-### dgx at
+### dgx chart at
 
 ```
-dgx at chart place ?left|right value?
+dgx chart at chart place ?left|right value?
 ```
 
 Returns where a place is across the screen, the middle of its value; with
@@ -6220,12 +6285,12 @@ a side and a value, the list of that x and the y of the value on that
 scale. They are pixels with a fraction, by `dgx_chart_x_of()` and
 `dgx_chart_y_of()`, and a whole number is the middle of a pixel, as in the
 words of the shapes: a dot on the newest value is
-`dgx circle &screen {*}[dgx at $c 59 left $t] 3 0xffffff -fill`.
+`dgx circle &screen {*}[dgx chart at $c 59 left $t] 3 0xffffff -fill`.
 
-### dgx pie
+### dgx chart pie
 
 ```
-dgx pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper color?
+dgx chart pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper color?
 ```
 
 Draws a pie, or a ring of one with an inner radius above 0, by
@@ -6245,14 +6310,14 @@ series are drawn in their order, each over the ones before, so the bars
 come first:
 
 ```tcl
-set c [dgx chart 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
-dgx series $c bars 0x4080ff -right
-dgx series $c curve 0xff8040 -width 2 -soft
-dgx axis &screen $c left -decimals 1 -unit ° -paper 0
-dgx axis &screen $c right -unit " %" -paper 0
-dgx axis &screen $c bottom -every 10 -paper 0
+set c [dgx chart new 40 10 260 150 60 -paper 0x0a1430 -grid 0x303848 -gridx 10]
+dgx chart series $c bars 0x4080ff -right
+dgx chart series $c curve 0xff8040 -width 2 -soft
+dgx chart axis &screen $c left -decimals 1 -unit ° -paper 0
+dgx chart axis &screen $c right -unit " %" -paper 0
+dgx chart axis &screen $c bottom -every 10 -paper 0
 while {1} {
-    dgx push &screen $c [humidity] [temperature]
+    dgx chart push &screen $c [humidity] [temperature]
     after 60000
 }
 ```
@@ -6270,34 +6335,35 @@ of letters, digits, `-`, `_` and `.`, and the screen is one whose pixels
 can be read. The lines go to the console of the chip, not to the output
 of `puts`.
 
-### dgx vscreen
+### dgx vscreen new
 
 ```
-dgx vscreen ?name? width height ?-bits bits?
+dgx vscreen new ?name? width height ?-bits bits?
 ```
 
-Makes a screen in memory and returns its reference. The screen has 16
-bits a pixel unless `-bits` gives 1, 4, 8, 12, 16, 18, 24 or 32, and all
-its pixels are 0. The screens in memory need `DGX_ENABLE_VSCREEN`; see
-[dgx destroy](#dgx-destroy) for what a firmware without it says.
+Makes a screen in memory and returns its reference. The screen has 16 bits a
+pixel unless `-bits` gives 1, 4, 8, 12, 16, 18, 24 or 32, and all its pixels
+are 0. The screens in memory need `DGX_ENABLE_VSCREEN`; see
+[dgx vscreen destroy](#dgx-vscreen-destroy) for what a firmware without it
+says.
 
-- Without a name, `dgx vscreen 28 28`, the reference has none,
+- Without a name, `dgx vscreen new 28 28`, the reference has none,
   `&screen.0x3ffb2a10`, and the screen lives while a value refers to it.
-  With a name, `dgx vscreen &back 320 240`, it lives until
-  `dgx destroy &back`.
+  With a name, `dgx vscreen new &back 320 240`, it lives until
+  `dgx vscreen destroy &back`.
 - A screen put on a display has the depth of the display: 16 bits on the
   CYD, `-bits 24` for a DSI display of 24 bits.
-- Since a name may come before the size, the words of `dgx vscreen` are
+- Since a name may come before the size, the words of `dgx vscreen new` are
   read when the command runs, and a wrong number of them is an error then,
   not at build time.
 
 The pixels come from the drawing memory the program gives by
-`dgx_tcl_draw_memory()`, not from the memory of the interpreter. Its
-limit bounds the pixels of all the screens the scripts make and the
-values of their charts, and its counters `used` and `peak` count them. The pixels go back when the screen
-goes: with its last reference, by `dgx destroy`, or when the interpreter
-ends. What DGX keeps of a screen besides its pixels, about 150 bytes,
-comes from the common heap.
+`dgx_tcl_draw_memory()`, not from the memory of the interpreter. Its limit
+bounds the pixels of all the screens the scripts make and the values of
+their charts, and its counters `used` and `peak` count them. The pixels go
+back when the screen goes: with its last reference, by
+`dgx vscreen destroy`, or when the interpreter ends. What DGX keeps of a
+screen besides its pixels, about 150 bytes, comes from the common heap.
 
 Errors when the command runs:
 
@@ -6309,10 +6375,10 @@ no memory for a screen of 320x240 at 16 bits, 153600 bytes: the drawing memory h
 no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx copy
+### dgx vscreen copy
 
 ```
-dgx copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
+dgx vscreen copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
 ```
 
 Puts the screen in memory `from` on the screen `to`, a display or another
@@ -6322,10 +6388,10 @@ in memory first does not flicker on the display. `-transparent` leaves
 out the pixels of value 0, and `-scale n` makes each pixel a square of
 `n` by `n`, from 1 to 255.
 
-`-lut` puts a screen of 8 bits on one of 16, each value as its color in
-the table of [`dgx lut`](#dgx-lut), by `dgx_vscreen8_to_screen16()`. The
-picture takes a byte a pixel, and shows in other colors with another
-table, without being drawn again.
+`-lut` puts a screen of 8 bits on one of 16, each value as its color in the
+table of [`dgx lut new`](#dgx-lut-new), by `dgx_vscreen8_to_screen16()`. The
+picture takes a byte a pixel, and shows in other colors with another table,
+without being drawn again.
 
 `from` must be a screen in memory. Screens of different depths are the
 error `the screens differ in depth: 16 bits and 24 bits`, and a scale
@@ -6333,14 +6399,26 @@ out of range is `bad scale 256: must be from 1 to 255`. `-lut` with other
 depths is
 `-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8`.
 
-### dgx lut
+### dgx vscreen destroy
 
 ```
-dgx lut ?name? {place color ?place color ...?}
+dgx vscreen destroy screen
+```
+
+Destroys a screen a script made, and its memory goes back.
+
+Without `DGX_ENABLE_VSCREEN` the commands `dgx vscreen` and `dgx lut` are
+not in the set, and a script that calls one does not build:
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge`.
+
+### dgx lut new
+
+```
+dgx lut new ?name? {place color ?place color ...?}
 ```
 
 Makes a table of 256 colors for screens of 8 bits and returns its
-reference, for the option `-lut` of [`dgx copy`](#dgx-copy) and
+reference, for the option `-lut` of [`dgx vscreen copy`](#dgx-vscreen-copy) and
 [`dgx quad`](#dgx-quad). The list gives the colors, `0xRRGGBB`, of some
 of the values from 0 to 255, in growing order; between two of them the
 colors go evenly from one to the other, by `dgx_lut_gradient()`. The
@@ -6348,22 +6426,27 @@ values before the first place have its color, those after the last one
 the last.
 
 ```tcl
-set gray [dgx lut {0 0x000000 255 0xffffff}]
-dgx lut &heat {0 0x000000 128 0xff0000 255 0xffff00}
-set map [dgx vscreen 32 24 -bits 8]
+set gray [dgx lut new {0 0x000000 255 0xffffff}]
+dgx lut new &heat {0 0x000000 128 0xff0000 255 0xffff00}
+set map [dgx vscreen new 32 24 -bits 8]
 dgx rect $map 8 6 16 12 0x808080 -fill
-dgx copy $map &screen 0 0 -lut &heat -scale 4
+dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 ```
 
 - A gray of the script, `0x808080`, is the value 128 of a screen of 8
   bits, so what is drawn there in grays takes the colors of the table.
 - Without a name the table lives while a value refers to it, with one
-  until `dgx destroy &heat`, as a screen of
-  [`dgx vscreen`](#dgx-vscreen) does.
+  until `dgx lut destroy &heat`, as a screen of
+  [`dgx vscreen new`](#dgx-vscreen-new) does.
 - A table keeps its colors as RGB565 and takes about 520 bytes of the
   drawing memory, which the program gives by `dgx_tcl_draw_memory()`.
 - The program may lend a table of its own under a name, as it lends
-  fonts. A script uses it in `-lut` and cannot change it.
+  fonts. A script uses it in `-lut` and reads it by `dgx lut get`, but
+  cannot change it.
+
+The words of `dgx lut new` are read when it runs, so a wrong number of them
+is an error then, not in the build. The errors of the colors, here and in
+`dgx lut fill` and `dgx lut set`:
 
 ```
 bad colors: must be {place color ?place color ...?}
@@ -6372,53 +6455,141 @@ bad place 9 after 9: the places must grow
 no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
 ```
 
-### dgx relut
+### dgx lut fill
 
 ```
-dgx relut lut {place color ?place color ...?}
+dgx lut fill lut {place color ?place color ...?}
 ```
 
 Gives a table a script made other colors, by a list as that of
-[`dgx lut`](#dgx-lut), and takes no memory: for a shade or a fade that
+[`dgx lut new`](#dgx-lut-new), and takes no memory: for a shade or a fade that
 changes with every frame. What is already on the screen stays as it is;
-the next `dgx copy` or `dgx quad` uses the new colors. A list with an
+the next `dgx vscreen copy` or `dgx quad` uses the new colors. A list with an
 error leaves the table as it was.
 
 A table the program lends is the error
-`the table is the program's: dgx relut changes one of dgx lut`.
+`the table is the program's: dgx lut fill changes one of dgx lut new`.
 
-### dgx get
-
-```
-dgx get screen x y
-```
-
-Returns the color of a pixel as `0xRRGGBB`, as the screen keeps it: on a
-screen of 16 bits, `0x123456` reads back as `0x103452`. It reads a screen
-that keeps its pixels: a screen in memory, a DSI display, a display drawn
-into memory first. A display behind a bus, as the ILI9341 of the CYD, is
-the error `the screen does not give its pixels back: a display behind a
-bus keeps them in the panel`, and a pixel outside the screen is
-`pixel 64,0 is off the screen of 64x48`.
-
-### dgx destroy
+### dgx lut get
 
 ```
-dgx destroy screen
-dgx destroy lut
+dgx lut get lut place
 ```
 
-Destroys a screen or a table of colors a script made, and its memory goes
-back.
+Returns the color of one value of a table, from 0 to 255, as `0xRRGGBB`
+the way the table keeps it: `0x123456` reads back as `0x103452`. A color
+read and put back does not change. A table the program lends is read too.
 
-Without `DGX_ENABLE_VSCREEN`, `dgx vscreen`, `dgx copy`, `dgx lut`,
-`dgx relut`, `dgx get` and `dgx destroy` are not in the set, and a script that calls one does not
-build: `unknown or ambiguous subcommand "vscreen": must be arc, at,
-axis, axissize, batch, bezier, chart, circle, clip, count, delay,
-ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel,
-place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring,
-scale, scroll, sector, series, size, snapshot, text, textsize,
-texture, triangle, unclip, values,or wedge`.
+### dgx lut set
+
+```
+dgx lut set lut place color ?place color ...?
+```
+
+Changes a table a script made, in place, and takes no memory. One pair
+changes one color. Several give the colors from the first place to the
+last, with even ramps between them. The colors before the first place and
+after the last stay as they were, while [`dgx lut fill`](#dgx-lut-fill)
+fills the whole table. The next `dgx vscreen copy` or `dgx quad` uses the
+new colors.
+
+```tcl
+dgx lut set &heat 5 0xffffff
+dgx lut set &heat 64 0x0000ff 127 0x00ffff
+puts [format 0x%06x [dgx lut get &heat 5]]
+```
+
+```
+0xffffff
+```
+
+An error leaves the table as it was. A table the program lends is the
+error `the table is the program's: dgx lut set changes one of dgx lut new`.
+
+### dgx lut destroy
+
+```
+dgx lut destroy lut
+```
+
+Destroys a table of colors a script made, and its memory goes back.
+
+### dgx morph
+
+```
+dgx morph new from to ?-font font? ?-by order|cells|strokes?
+dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n?
+```
+
+One character turning into another, frame by frame. `dgx morph new` plans
+the morph and returns its reference; `dgx morph draw` draws the frame at
+the time `t`, from 0, the character `from`, to 1, the character `to`. The
+script gives the time, so it chooses how long a morph lasts, how it speeds
+up and slows down, and when the next digit starts. The commands need
+`DGX_ENABLE_MORPH`.
+
+```tcl
+set frame [dgx vscreen new 48 64]
+set digit [dgx morph new 4 5]
+set start [clock milliseconds]
+while 1 {
+    set t [expr {([clock milliseconds] - $start) / 350.0}]
+    dgx fill $frame 0
+    dgx morph draw $frame 4 56 $digit [expr {smoothstep($t)}] -scale 7 -color 0xffc040
+    dgx vscreen copy $frame &screen 100 60
+    if {$t >= 1} break
+    after 20
+}
+```
+
+`from` and `to` are one character each. `{}` or a space is no character:
+the other one appears out of nothing, or goes into it. The font is the one
+named `&font` unless `-font` names another. `-by` tells what goes into
+what:
+
+| `-by` | How the character changes |
+| --- | --- |
+| `order` | dot by dot in the order the font lists them, so a font made for it, as CasusDotView, turns stroke into stroke; for a font of dots or pixels, and what it takes without `-by` |
+| `cells` | dots both characters have stay where they are; each new dot flies in from the nearest one that is free, and those left over fade |
+| `strokes` | the strokes of a handwritten font bend into those of the other character; the only way for such a font |
+
+`x y` is where the character starts on its base line, as in
+[`dgx text draw`](#dgx-text-draw), so at `t` 0 and 1 it stands where
+`dgx text draw` draws it. The options of `dgx morph draw`:
+
+| Option | What it does |
+| --- | --- |
+| `-scale n` | pixels in a dot of the font, a whole number from 1 to 255; for a handwritten font, pixels in a cell of its grid, as a rule a fraction such as `0.4`. 1 by default |
+| `-color color` | the color, white by default |
+| `-dot n` | the diameter of the round dots in pixels, up to 255; as wide as `-scale` by default |
+| `-width n` | the thickness of the pen of a handwritten font, 1 pixel by default |
+
+- A frame erases nothing: clear its place first, as above, on a screen in
+  memory, so that the display does not flicker.
+- The round dots are drawn on a screen in memory of 8, 16, 18 or 24 bits.
+  Their edges go to black, so they look right on a black ground. On a screen
+  of 8 bits a dot is its brightness, and `-lut` of
+  [`dgx vscreen copy`](#dgx-vscreen-copy) gives it any colors. Strokes are
+  drawn on any screen.
+- A `t` below 0 is 0 and one above 1 is 1. The morph moves evenly;
+  `smoothstep($t)` of [expr](#expr) makes it start and stop gently.
+- A morph may be drawn many times and in several places. It is let go with
+  the last value that refers to it, takes its memory from the common heap,
+  and does not need the font once it is made.
+
+Errors when the command runs:
+
+```
+bad character "12": must be one character, or {} for none
+a handwritten font has no dots: its characters morph -by strokes
+the font has no strokes: its characters morph -by order or -by cells
+bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots
+-width is for a morph of strokes: the size of the dots is -dot
+a morph of dots is drawn on a screen in memory of 8, 16, 18, or 24 bits
+no memory for a morph
+```
+
+Without `DGX_ENABLE_MORPH` a script that calls `dgx morph` does not build.
 
 ## The romfs commands
 
@@ -6441,8 +6612,8 @@ otherwise; how a program adds it and lends a pack is in
 set title [romfs font &res fonts/title.dgxf]
 set sun   [romfs picture &res pictures/sun.dgxi]
 dgx fill &screen 0x0a1430
-dgx image &screen 10 10 $sun
-dgx text &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
+dgx image draw &screen 10 10 $sun
+dgx text draw &screen 60 40 [string trim [romfs read &res texts/hello.txt]] -font $title -color 0xffc828 -bg 0x0a1430
 ```
 
 Two errors are common to all six commands:
@@ -6481,9 +6652,9 @@ romfs picture pack path
 ```
 
 Returns the file of pictures at the path, a `.dgxi` file, as a reference for
-`dgx image`, `dgx size`, `dgx count`, `dgx delay` and `dgx frame`. The
-picture is let go with the last value that refers to it, so a script that draws
-one again and again keeps it in a variable.
+`dgx image draw` and the other commands `dgx image`. The picture is let go
+with the last value that refers to it, so a script that draws one again and
+again keeps it in a variable.
 
 Its pixels stay in the flash, and only a small record is taken from the
 drawing memory; without that memory it is the error
@@ -6499,7 +6670,7 @@ romfs font pack path
 ```
 
 Returns the font at the path, a `.dgxf` file, as a reference for `-font` of
-`dgx text`, `dgx textsize` and `dgx axis`. Its memory is that of
+`dgx text draw`, `dgx text size` and `dgx chart axis`. Its memory is that of
 [romfs picture](#romfs-picture), and it is let go in the same way; a font that
 a chart draws its axis with stays as long as the chart has it. A file of
 another kind is `"texts/hello.txt" is not a font file DGX reads`.

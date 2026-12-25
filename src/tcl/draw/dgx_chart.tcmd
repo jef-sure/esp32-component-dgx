@@ -1,5 +1,5 @@
 # The commands dgx of DGX for charts of values, dgx_chart.h: their functions are in dgx_chart.c. A chart is a reference:
-# one a script makes by dgx chart, its record and its values in the drawing memory the program gives by
+# one a script makes by dgx chart new, its record and its values in the drawing memory the program gives by
 # dgx_tcl_draw_memory(), or the program's own dgx_chart_t lent as a reference of dgx_tcl_chart_type. The commands that
 # draw take the screen first, as a value checked by the type screen of dgx_draw.tcmd, so a chart is drawn on any
 # screen. dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
@@ -10,25 +10,25 @@ include dgx_tcl_draw.h
 # one or one the program lends as a reference of dgx_tcl_chart_type, its own dgx_chart_t
 type chart {dgx_tcl_chart_t *} dgx_tcl_charts_release
 
-command dgx chart  {x int} {y int} {width int} {height int} {count int} {-paper int 0} {-grid int -1} {-gridx int 0} \
+subcommand dgx chart new  {x int} {y int} {width int} {height int} {count int} {-paper int 0} {-grid int -1} {-gridx int 0} \
                    {-min int 0} {-max int 0} {-rmin int 0} {-rmax int 0} {-step int 0} {-sweep}
-command dgx series {chart value} {kind {enum line curve bars}} {color int} {-width float 0} {-area int -1} {-right} \
+subcommand dgx chart series {chart value} {kind {enum line curve bars}} {color int} {-width float 0} {-area int -1} {-right} \
                    {-hidden} {-soft} {-opacity int 255} {-paper int -1}
-command dgx hide   {chart value} {series int} {on bool}
-command dgx values {chart value} {series int} {values list}
-command dgx plot   {screen value} {chart value}
-command dgx push   {screen value} {chart value} {values args}
-command dgx redraw {screen value} {chart value} {from int} {n int}
+subcommand dgx chart hide   {chart value} {series int} {on bool}
+subcommand dgx chart values {chart value} {series int} {values list}
+subcommand dgx chart draw   {screen value} {chart value}
+subcommand dgx chart push   {screen value} {chart value} {values args}
+subcommand dgx chart redraw {screen value} {chart value} {from int} {n int}
 # an axis: its labels in a font, &font unless -font names another, one the program lends or romfs font makes, {} for
 # none; -labels gives the labels of a bottom axis, by the place counted with the values, round the list
-command dgx axis     {screen value} {chart value} {side {enum left right bottom}} {-font value &font} {-color int 0xffffff} \
+subcommand dgx chart axis     {screen value} {chart value} {side {enum left right bottom}} {-font value &font} {-color int 0xffffff} \
                      {-line} {-paper int -1} {-tick int 4} {-gap int 2} {-decimals int 0} {-unit any {}} {-every int 0} \
                      {-labels list {}}
-command dgx axissize {chart value} {side {enum left right bottom}} {-font value &font} {-line} {-tick int 4} {-gap int 2} \
+subcommand dgx chart axissize {chart value} {side {enum left right bottom}} {-font value &font} {-line} {-tick int 4} {-gap int 2} \
                      {-decimals int 0} {-unit any {}}
-command dgx scale {chart value} {which {enum left right}}
-command dgx place {chart value} {x int}
-# dgx at chart place ?left|right value?: the side and the value come together or not at all, so the words come as args
-command dgx at    {chart value} {place int} {args}
-command dgx pie   {screen value} {x float} {y float} {inner float} {outer float} {values list} {colors list} {-turn float 0} \
+subcommand dgx chart scale {chart value} {which {enum left right}}
+subcommand dgx chart place {chart value} {x int}
+# dgx chart at chart place ?left|right value?: the side and the value come together or not at all, so the words come as args
+subcommand dgx chart at    {chart value} {place int} {args}
+subcommand dgx chart pie {screen value} {x float} {y float} {inner float} {outer float} {values list} {colors list} {-turn float 0} \
                   {-gap float 0} {-soft} {-opacity int 255} {-paper int -1}

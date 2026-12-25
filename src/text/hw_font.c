@@ -23,7 +23,7 @@ const dgx_glyph_t *dgx_hw_line_place(dgx_hw_line_t *line, uint32_t code_point, i
     /* a font of another kind has nothing to place */
     if (!line->font || line->font->f_type != DGX_FONT_HW || !line->font->hw) return 0;
     const dgx_hw_font_t *hw = line->font->hw;
-    int16_t              advance;
+    int                  advance;
     const dgx_glyph_t       *g = dgx_font_glyph(line->font, code_point, &advance);
     bool                 first = line->first;
     line->first = false;
@@ -85,7 +85,7 @@ bool dgx_hw_text_box(const dgx_font_t *font, const char *text, int *left, int *t
 dgx_hw_pace_t dgx_hw_pace(const dgx_font_t *font, float k)
 {
     dgx_hw_pace_t  pace = {.piece = k, .least = 0};
-    int16_t        advance;
+    int            advance;
     if (!font || font->f_type != DGX_FONT_HW || !font->hw) return pace;
     const dgx_glyph_t *hyphen = dgx_font_glyph(font, '-', &advance);
     if (hyphen) {
@@ -318,7 +318,7 @@ bool dgx_hw_writer_next(dgx_hw_writer_t *w, dgx_hw_stroke_t *stroke)
         }
         size_t         next = w->idx;
         uint32_t       cp = dgx_utf8_next(w->text, &next);
-        int16_t        advance;
+        int            advance;
         const dgx_glyph_t *g = cp == '\n' ? 0 : dgx_font_glyph(w->font, cp, &advance);
         /* two symbols are joined only when the first has an end connection and the second a begin connection */
         bool joined_prev = w->joined && g && w->prev && dgx_hw_glyph_symbol(w->font, w->prev)->end_connection &&
@@ -490,34 +490,4 @@ bool dgx_hw_bounds(const dgx_hw_context_t *ctx, const char *text, int *left, int
         }
     }
     return dgx_hw_box_give(&box, left, top, width, height);
-}
-
-/* The calls of before, deprecated until DGX 1.0: a size along each axis and the pen as arguments. */
-
-void dgx_hw_writing_begin_xy(dgx_hw_writing_t *w, dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale_x,
-                             float scale_y, int width, uint32_t color, bool joined, const dgx_hw_pace_t *pace)
-{
-    writing_begin(w, scr, x, y, font, text, scale_x, scale_y, width, color, joined, pace);
-}
-
-void dgx_hw_writing_begin(dgx_hw_writing_t *w, dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale,
-                          int width, uint32_t color, bool joined, const dgx_hw_pace_t *pace)
-{
-    writing_begin(w, scr, x, y, font, text, scale, scale, width, color, joined, pace);
-}
-
-void dgx_hw_draw_text_xy(dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale_x, float scale_y, int width,
-                         uint32_t color, bool joined)
-{
-    dgx_hw_writing_t w;
-    writing_begin(&w, scr, x, y, font, text, scale_x, scale_y, width, color, joined, 0);
-    dgx_hw_writing_draw_to(&w, INFINITY);
-}
-
-void dgx_hw_draw_text(dgx_screen_t *scr, int x, int y, const dgx_font_t *font, const char *text, float scale, int width, uint32_t color,
-                      bool joined)
-{
-    dgx_hw_writing_t w;
-    writing_begin(&w, scr, x, y, font, text, scale, scale, width, color, joined, 0);
-    dgx_hw_writing_draw_to(&w, INFINITY);
 }

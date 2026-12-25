@@ -1290,17 +1290,18 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
  * are to take 5 KB at most, and an instruction run often goes to the front
  * of the loop. The piece as a whole may be longer than 16 KB.
  *
- * DGXT_TABLE marks the table of handlers, 1 KB that every instruction
- * reads. The linker fragment begins the piece and the table each at an
- * address divisible by 16 KB, so that the table always lies across the
- * first KB of the piece and the instructions scripts seldom run 16 KB on.
- * Left where the linker puts it, it lies across the common instructions or
- * the functions before them in some builds, and a third line there costs a
- * script up to its double time. DGXT_NEAR_FEW, 1 KB of functions fewer
- * scripts run, goes first for that. The two addresses take some 16 KB of
- * flash on average, 32 KB at most, and no RAM; a firmware built with -Os
- * goes without them. The table stays among the
- * constants: read from flash mapped for code, it costs some 6 cycles more
+ * The table of handlers, 1 KB, is read at every instruction. Left where the
+ * linker puts it, it lies across the common instructions or the functions
+ * before them in some builds, and a third line there costs a script up to
+ * its double time. So there are DGXT_TABLES of it one after another, 16 KB,
+ * and DGXT_TABLE_OF() is the number of the one the loop reads: the last
+ * that begins no later in the way of the cache than the piece does. It lies
+ * across the first KB of the piece, the instructions scripts seldom run
+ * 16 KB on, and the end of what the linker put before the piece.
+ * DGXT_NEAR_FEW, 1 KB of functions fewer scripts run, goes first for that.
+ * The linker cannot be asked for addresses that fit: see CMakeLists.txt. A
+ * firmware built with -Os has one table. The tables stay among the
+ * constants: read from flash mapped for code, one costs some 6 cycles more
  * at every instruction of a script.
  *
  * DGXT_NEAR_STEP is DGXT_NEAR for a function that is not DGXT_HOT. On the
@@ -1334,7 +1335,12 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
 #define DGXT_NEAR                 DGXT_PIECE(1)
 #define DGXT_NEAR_STEP            DGXT_NEAR
 #define DGXT_LOOP                 DGXT_PIECE(2)
-#define DGXT_TABLE                __attribute__((section(".dgxt_table")))
+#if !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
+/* where the piece begins, by the linker fragment */
+extern const char _dgxt_loop_start[];
+#define DGXT_TABLES       16u
+#define DGXT_TABLE_OF(go) ((((uintptr_t)_dgxt_loop_start - (uintptr_t)(go)) >> 10) % DGXT_TABLES)
+#endif
 #else
 #if defined(DGX_HOT_SECTION) && defined(CONFIG_IDF_TARGET_ESP32S3) && !defined(CONFIG_DGX_TCL_IN_IRAM)
 #define DGXT_NEAR_FEW  DGXT_HOT
@@ -1345,7 +1351,10 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
 #endif
 #define DGXT_NEAR
 #define DGXT_LOOP
-#define DGXT_TABLE
+#endif
+#ifndef DGXT_TABLES
+#define DGXT_TABLES       1u
+#define DGXT_TABLE_OF(go) 0u
 #endif
 
 /*
@@ -1666,6 +1675,26 @@ typedef struct
      */
     void (*classes)(void *classes_arg, const char *line, size_t len);
     void *classes_arg;
+    /*
+     * The phrases of the module, the words of the kind phrase its calls
+     * have as their numbers alone: when it is not NULL, called with
+     * phrases_arg for each once the module is made, in the order of their
+     * numbers from 0: the class whose method or constructor has it, the
+     * empty text for none, its text of len bytes, and the file and the line
+     * of the first call that has it.
+     */
+    void (*phrases)(void *phrases_arg, const char *cls, const char *text, size_t len, uint32_t file, uint32_t line);
+    void *phrases_arg;
+    /*
+     * The calls that have phrases, those with the empty text alone left
+     * out: when it is not NULL, called with phrases_arg after the phrases,
+     * for each call in the order compiled, with its class as above, its
+     * command, its place, and two lists of Tcl of names and values: of its
+     * words of the kind phrase with their numbers, and of its other words
+     * that are written as they are, but for those of code.
+     */
+    void (*phrase_calls)(void *phrases_arg, const char *cls, const dgx_tcl_command_t *d, uint32_t file, uint32_t line, const char *phrases,
+                         const char *words);
 } dgxt_compile_opts_t;
 
 /*
@@ -1867,6 +1896,22 @@ bool dgxt_comp_not_member(dgxt_comp_t *c, const char *name, size_t len, uint32_t
  * calls it in *index (code.h, DGXT_NAME_OWN and DGXT_NAME_SLOT).
  */
 bool dgxt_comp_method_word(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos, uint16_t *index);
+/*
+ * A word of the kind phrase written as it is, at pos: the number of its
+ * phrase, one for each text of a class, in *number, -1 for the empty text.
+ */
+bool dgxt_comp_phrase(dgxt_comp_t *c, const char *text, size_t len, uint32_t pos, int32_t *number);
+/*
+ * Whether the words of a call of d, from first on, have their places known
+ * when it is compiled, as a command that takes a phrase needs: an error
+ * for a word of {*} or -options of a call of such a one.
+ */
+bool dgxt_comp_phrase_fixed(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first);
+/* whether the calls with phrases are wanted (dgxt_compile_opts_t::phrase_calls), and one of them, at pos: its two lists, texts of the compiler */
+bool dgxt_comp_phrase_calls(const dgxt_comp_t *c);
+bool dgxt_comp_phrase_call(dgxt_comp_t *c, const dgx_tcl_command_t *d, const char *phrases, const char *words, uint32_t pos);
+/* what is wrong with a word of the kind phrase that no call has written, after its name in quotes */
+#define DGXT_PHRASE_TEXT "\" is a phrase, a text written in the call as it is and numbered when the call is compiled into a module"
 /* my name ?arg ...?, its words from first on; with tail, tailcall my that ends the procedure (compile.c) */
 bool dgxt_comp_my(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t first, bool tail);
 /* the slot of a local of the procedure being compiled, made when new; false when there is no frame of locals */
@@ -2396,7 +2441,8 @@ const dgxt_tcmd_cmd_t   *dgxt_tcmd_isub(const dgxt_tcmd_t *set, const char *cls,
  *                          several
  *   dgxt_cdesc_option_error bad option "-x": must be -pad or -color
  *   dgxt_cdesc_sub_error   unknown or ambiguous subcommand "x": must be get,
- *                          set, or wait, the names given in their order
+ *                          set, or wait, the words of the names given in
+ *                          their order, past the skip bytes of a group
  */
 size_t dgxt_cdesc_usage(const dgx_tcl_command_t *c, char *out, size_t cap);
 /*
@@ -2415,7 +2461,32 @@ size_t dgxt_cdesc_usage_self(const dgx_tcl_command_t *c, bool next, char *out, s
 size_t dgxt_cdesc_usage_as(const dgx_tcl_command_t *c, const char *name, size_t nlen, char *out, size_t cap);
 size_t dgxt_cdesc_enum_error(const dgx_tcl_word_t *w, const char *text, size_t len, bool ambiguous, char *out, size_t cap);
 size_t dgxt_cdesc_option_error(const dgx_tcl_command_t *c, const char *text, size_t len, char *out, size_t cap);
-size_t dgxt_cdesc_sub_error(const char *const *subs, uint32_t count, const char *text, size_t len, char *out, size_t cap);
+size_t dgxt_cdesc_sub_error(const char *const *subs, uint32_t count, size_t skip, const char *text, size_t len, char *out, size_t cap);
+
+/*
+ * A subcommand of two words, "morph new", is one of a group, whose word is
+ * the first: it is looked for word by word, first among the first words of
+ * the subcommands, then, past the skip bytes of the word of the group and
+ * its space, among the second words of that group. A word names a word of
+ * them whole or by any unambiguous prefix.
+ */
+typedef struct
+{
+    const char              *text;    /* the word written, of len bytes */
+    size_t                   len;
+    const char              *group;   /* a subcommand of the group looked in, its first skip bytes; skip 0 for the first word */
+    size_t                   skip;
+    const dgx_tcl_command_t *found;   /* a subcommand whose word is the one named */
+    uint32_t                 matches; /* how many words begin with the text; 1 when one is named whole */
+    bool                     whole;
+} dgxt_sub_match_t;
+
+/* the word of a subcommand a search looks at, and its length; NULL when the subcommand is not of the group */
+const char *dgxt_cdesc_sub_word(const dgxt_sub_match_t *m, const char *sub, size_t *len);
+/* looks at one more subcommand; true when it is the one found so far. The word names it when matches is 1 in the end */
+bool dgxt_cdesc_sub_try(dgxt_sub_match_t *m, const dgx_tcl_command_t *d);
+/* the bytes of the word of the group of a subcommand after the skip bytes, with its space; 0 when the subcommand ends there */
+size_t dgxt_cdesc_sub_group(const char *sub, size_t skip);
 
 /* the word of an enum a text names: its number, the whole word or any unambiguous prefix; -1 for none, -2 for several */
 int dgxt_cdesc_enum_find(const dgx_tcl_word_t *w, const char *text, size_t len);
@@ -2575,8 +2646,13 @@ bool dgxt_comp_code_block(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dg
 /* the memory of the compiler, and the place of the command being compiled, for an error of its own */
 dgxt_mem_t *dgxt_comp_mem(const dgxt_comp_t *c);
 uint32_t    dgxt_comp_here_pos(const dgxt_comp_t *c);
-/* the subcommand a text names, the whole name or any unambiguous prefix; NULL with the error of Tcl at place pos */
-const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t len, const char *sub, size_t slen, uint32_t pos);
+/*
+ * The subcommand a text names, the whole word or any unambiguous prefix;
+ * NULL with the error of Tcl at place pos. With group, a subcommand found
+ * before whose first skip bytes are the word of a group, one of that group.
+ */
+const dgx_tcl_command_t *dgxt_comp_sub(dgxt_comp_t *c, const char *name, size_t len, const char *group, size_t skip, const char *sub, size_t slen,
+                                       uint32_t pos);
 /*
  * Checks the words of a callback, elements first .. of list, which the
  * command d is to take with one more; when names of members of enums of

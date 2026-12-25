@@ -11,6 +11,7 @@
 
 #include "check.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_bw_screen.h"
 #include "dgx_draw.h"
 #include "dgx_vscreen.h"

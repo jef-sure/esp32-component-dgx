@@ -36,6 +36,7 @@
 #include "drivers/dgx_lcd_init.h"
 #include "drivers/dgx_panel.h"
 #include "dgx_screen_with_bus.h"
+#include "dgx_pixels.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
@@ -126,7 +127,7 @@ typedef struct {
     dgx_screen_t        *panel; /* the screen of the panel it is sent to, by windows of whole pairs of columns and rows */
     const dgx_panel_t   *desc;  /* the glass */
     dgx_bus_protocols_t *bus;
-    void (*destroy_vscreen)(struct _dgx_screen_t **pscr);
+    void (*destroy_vscreen)(struct dgx_screen_t **pscr);
     dgx_scr_fill_rectangle_func fill_vscreen; /* the fill of the picture alone */
     /* tear_free: what is sent goes in the order of the scan of the panel, from a time the scan allows */
     bool             tear_free;
@@ -531,7 +532,7 @@ static const dgx_screen_control_t dgx_co5300_control = {
     .brightness  = dgx_co5300_brightness,
 };
 
-static void dgx_co5300_destroy(struct _dgx_screen_t **pscr)
+static void dgx_co5300_destroy(struct dgx_screen_t **pscr)
 {
     dgx_co5300_t *scr = (dgx_co5300_t *)*pscr;
     if (!scr) return;
@@ -583,7 +584,7 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
         }
     }
     /* the panel is reset, set up and cleared black, as the picture starts */
-    scr->panel = dgx_panel_init(bus, panel, rst, GPIO_NUM_NC, color_bits, cbo);
+    scr->panel = dgx_panel_init(bus, rst, GPIO_NUM_NC, color_bits, cbo, panel);
     if (!scr->panel) {
         for (int i = 0; i < 3; ++i) heap_caps_free(scr->rows[i]);
         free(scr->base.v_array);

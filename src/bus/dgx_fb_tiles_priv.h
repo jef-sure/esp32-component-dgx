@@ -75,7 +75,7 @@ typedef bool (*dgx_fb_tiles_copier_t)(void *context, uint8_t *to, const uint8_t 
  */
 typedef uint32_t (*dgx_fb_tiles_later_t)(void *context, uint32_t left, uint32_t top, uint32_t width, uint32_t rows);
 
-typedef struct _dgx_fb_tiles_t {
+typedef struct dgx_fb_tiles_t {
     uint32_t *owed;        /* a word a row of tiles, a bit a tile: what the frame buffer drawn into lacks */
     uint32_t *fresh;       /* the tiles drawn in since the frame buffers last changed places */
     uint16_t  width;       /* of the panel, in pixels */

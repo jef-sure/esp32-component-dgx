@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "dgx_deprecated.h"
+#include "esp_err.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,10 +35,6 @@ dgx_bit_matrix_t *dgx_matrix_create(
     uint16_t height
 );
 
-/** @deprecated The name dgx_matrix_create() had before. */
-DGX_DEPRECATED("use dgx_matrix_create()")
-static inline dgx_bit_matrix_t *dgx_matrix_init(uint16_t width, uint16_t height) { return dgx_matrix_create(width, height); }
-
 /**
  * @brief Release a matrix and set its pointer to NULL.
  * @param matrix Address of a matrix pointer. NULL and pointers to NULL are valid.
@@ -56,9 +52,9 @@ dgx_bit_matrix_t *dgx_matrix_clone(const dgx_bit_matrix_t *src);
 
 /**
  * @brief Copy cells between matrices of equal size.
- * @return false for NULL arguments or different sizes; dst is then unchanged.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG for NULL arguments or different sizes, and dst is unchanged then.
  */
-bool dgx_matrix_copy(dgx_bit_matrix_t *dst, const dgx_bit_matrix_t *src);
+esp_err_t dgx_matrix_copy(dgx_bit_matrix_t *dst, const dgx_bit_matrix_t *src);
 
 /**
  * @brief Compare size and cells.

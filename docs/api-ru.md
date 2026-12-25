@@ -346,9 +346,6 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 | `dgx_font_file_memory(bytes, length, &memory)`, `dgx_font_file_load(bytes, length, memory, size, &font)` | Из [include/dgx_font_file.h](../include/dgx_font_file.h): шрифт из байтов файла `.dgxf`, который делают `font2c -bin` и `dgx_fonts_files()`; первая говорит, сколько памяти нужно второй. См. [Шрифт файлом байтов](fonts-ru.md#шрифт-файлом-байтов). |
 | `dgx_utf8_next(str, idx)` | Декодирует следующую кодовую точку UTF-8 и передвигает индекс байта `idx` за неё: `for (size_t i = 0; str[i];) cp = dgx_utf8_next(str, &i);` проходит строку. Байт, с которого не начинается правильная последовательность, даёт U+FFFD. |
 | `dgx_utf8_length(str)` | Число кодовых точек в строке UTF-8; 0 для `NULL`. |
-| `dgx_font_string_utf8_screen(scr, x, y, str, color, orientation, scale, font, draw_func, param)` | Устарела: прежняя форма `dgx_font_draw()`, где всё передаётся аргументами. Для обычного рисования последние два — `NULL, NULL`. Рисует так же, как контекст без флагов. |
-| `dgx_font_char_to_screen(scr, x, y, codePoint, color, orientation, scale, font, draw_func, param)` | Устарела: прежняя форма `dgx_font_draw_char()`. |
-| `dgx_font_string_bounds(str, font, ycorner, height)` | Устарела: прежняя форма `dgx_font_bounds()`, при масштабе 1: возвращает ширину, заполняет смещение верха и высоту. |
 | `dgx_bw_bitmap_foreach_set(bmap, func, user_data)` | Из [include/dgx_bitmap.h](../include/dgx_bitmap.h): обходит поставленные пиксели битовой карты в 1 бит на пиксель; нулевые байты пропускают 8 пикселей сразу (формат LINES). |
 | `dgx_bw_bitmap_make_of(bytes, width, height, is_stream)` | `dgx_bw_bitmap_t` поверх байтов в один бит на пиксель, старший бит первым: строки, каждая с начала байта, или, с `is_stream`, пиксели подряд без пропуска в конце строки, как в битовых картах Arduino. |
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | Один пиксель битовой карты; `x` и `y` должны лежать внутри неё, они не проверяются. |
@@ -457,8 +454,8 @@ dgx_font_draw(&value, 150, 40, "7"); // the 1234 is gone, the 7 stands where the
 | `dgx_hw_pace(font, k)` | Как считается трудоёмкость: элемент стоит `length + k * pieces`, точка и перенос пера по воздуху — столько же, сколько дефис шрифта. Темп из нулей считает одну длину. |
 | `dgx_hw_morph_create(font, from, to, joined)` / `dgx_hw_morph_destroy(&morph)` | Готовит морф строки в строку целиком: весь путь пера во весь путь пера. |
 | `dgx_hw_morph_text_create(font, from, to, joined)` / `dgx_hw_morph_text_destroy(&text)` | Готовит его буква за буквой: `text->letters[i]` — морф для каждой позиции, каждый со своим `t`. |
-| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Рисует кадр в момент `t` от 0 до 1 на очищенном месте. `t` по часам дают `dgx_ease_progress()` и `dgx_ease()`, см. [Морфинг точек](#морфинг-точек). |
-| `dgx_hw_morph_bounds(morph, ctx, &left, &top, &width, &height)` | Пиксели, за которые не выходит ни один кадр, отсчитанные так же, как у `dgx_hw_bounds()`. |
+| `dgx_hw_morph_draw_with(ctx, x, y, morph, t)` | Рисует кадр в момент `t` от 0 до 1 на очищенном месте. `t` по часам дают `dgx_ease_progress()` и `dgx_ease()`, см. [Морфинг точек](#морфинг-точек). |
+| `dgx_hw_morph_bounds(ctx, morph, &left, &top, &width, &height)` | Пиксели, за которые не выходит ни один кадр, отсчитанные так же, как у `dgx_hw_bounds()`. |
 | `dgx_hw_morph_shift(morph, from_x, from_y, to_x, to_y)` / `dgx_hw_morph_text_shift(...)` | Сдвигает оба текста, каждый на свой сдвиг в клетках: например, чтобы поставить оба посередине. |
 | `dgx_hw_text_box(font, text, left, top, right, bottom)`, `dgx_hw_morph_box(morph, left, top, right, bottom)` | Те же прямоугольники в клетках сетки, до выбора размера: для раскладки в клетках. |
 | `dgx_hw_writer_begin(writer, font, text, joined)` / `dgx_hw_writer_next(writer, stroke)` | Штрихи текста по одному, в порядке письма, в клетках: для своего рисования. |
@@ -466,7 +463,6 @@ dgx_font_draw(&value, 150, 40, "7"); // the 1234 is gone, the 7 stands where the
 | `dgx_hw_morph_text_duration_us(text, duration_us, stagger_us)` | Сколько длится морф текста по буквам, если буква `i` начинается в `i * stagger_us` и каждая длится `duration_us`: до конца последней меняющейся буквы; 0, если ни одна не меняется. |
 | `dgx_hw_line_begin(line, font)` / `dgx_hw_line_place(line, code_point, shift)` | Где встаёт каждый следующий символ строки. |
 | `dgx_hw_glyph_symbol(font, glyph)`, `dgx_hw_glyph_elements(font, glyph)` | Символ глифа, его отрезки и размеры, `font->hw->symbols` с тем же номером, что у глифа; и его путь пера, `glyph->count` элементов. |
-| `dgx_hw_draw_text(scr, x, y, font, text, scale, width, color, joined)`, `dgx_hw_writing_begin(writing, scr, x, y, font, text, scale, width, color, joined, pace)`, `dgx_hw_morph_draw(morph, t, scr, x, y, scale, width, color)` и их двойники `_xy` с `scale_x, scale_y` | Устарели: прежняя форма трёх вызовов рисования, где каждая настройка — аргумент; рисуют они то же самое. Масштаб или ширина 0 там ничего не рисуют. |
 
 ```c
 dgx_hw_context_t pen = {.scr = scr, .font = &font0ss, .scale_x = 0.4f, .width = 3, .color = ink, .joined = true};
@@ -535,7 +531,7 @@ README есть два рецепта:
 | --- | --- |
 | `dgx_matrix_create(width, height)`, `dgx_matrix_destroy(&matrix)` | Матрица со всеми пустыми клетками и её освобождение. |
 | `dgx_matrix_get_point(matrix, x, y)`, `dgx_matrix_set_point(matrix, x, y, on)` | Одна клетка, inline; вне матрицы get даёт false, а set ничего не делает и даёт false. |
-| `dgx_matrix_clear(matrix)`, `dgx_matrix_clone(src)`, `dgx_matrix_copy(dst, src)`, `dgx_matrix_equals(a, b)` | Все клетки очищены; новая копия; клетки одной матрицы скопированы в другую того же размера, false для другого размера; true, если обе одного размера с одинаковыми клетками или обе NULL. |
+| `dgx_matrix_clear(matrix)`, `dgx_matrix_clone(src)`, `dgx_matrix_copy(dst, src)`, `dgx_matrix_equals(a, b)` | Все клетки очищены; новая копия; клетки одной матрицы скопированы в другую того же размера, `ESP_ERR_INVALID_ARG` для другого размера; true, если обе одного размера с одинаковыми клетками или обе NULL. |
 | `dgx_matrix_foreach_set(matrix, func, user_data)` | `func(user_data, x, y)` для каждой поставленной клетки, строка за строкой. |
 | `dgx_morph_destroy(&morph)`, `dgx_morph_text_destroy(&text)` | Освобождение плана. |
 | `dgx_morph_was_set(ctx, x, y)`, `dgx_morph_is_used(ctx, x, y)`, `dgx_morph_ctx_width(ctx)`, `dgx_morph_ctx_height(ctx)` | Для своей функции источников: поставлена ли клетка в `from`, питает ли она уже новую клетку, и размер сетки. |
@@ -1004,10 +1000,10 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
 
 | Функция | Описание |
 | --- | --- |
-| `dgx_spi_init(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz, cpolpha_mode)` | Шина SPI, ведущий. |
-| `dgx_spi_init_on_bus(host_id, cs, dc, clock_speed_hz, cpolpha_mode)` | Дисплей на хосте SPI, который инициализировала программа. |
-| `dgx_qspi_init(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz, cpolpha_mode)` | Шина QSPI на хосте SPI: команды по одной линии, пиксели по четырём, без линии D/C. |
-| `dgx_qspi_init_on_bus(host_id, cs, clock_speed_hz, cpolpha_mode)` | Дисплей QSPI на хосте SPI, который программа инициализировала с четырьмя линиями данных. |
+| `dgx_spi_init(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz)` | Шина SPI, ведущий. |
+| `dgx_spi_init_on_bus(host_id, cs, dc, clock_speed_hz)` | Дисплей на хосте SPI, который инициализировала программа. |
+| `dgx_qspi_init(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz)` | Шина QSPI на хосте SPI: команды по одной линии, пиксели по четырём, без линии D/C. |
+| `dgx_qspi_init_on_bus(host_id, cs, clock_speed_hz)` | Дисплей QSPI на хосте SPI, который программа инициализировала с четырьмя линиями данных. |
 | `dgx_spi_init_with(..., options)`, `dgx_spi_init_on_bus_with(..., options)`, `dgx_qspi_init_with(..., options)`, `dgx_qspi_init_on_bus_with(..., options)` | Те же четыре с выбором программы в `dgx_spi_options_t`: наибольший буфер, более медленная частота для настройки панели или для всех команд; NULL — по умолчанию. |
 | `dgx_i2c_init(i2c_num, i2c_address, sda, sclk, clock_speed_hz)` | Шина I2C, ведущий. |
 | `dgx_i2c_init_on_bus(i2c_bus, i2c_address, clock_speed_hz)` | Дисплей на ведущей шине I2C, которой владеет программа. |
@@ -1021,19 +1017,19 @@ dgx_jpeg_draw(frame, 0, 0, &jpeg, 0);
 | `dgx_rgb_advise(&bench)` | Частота пикселей для `dgx_rgb_init()`: самая высокая, которая выдержала бенч; 0, если ни одна. |
 | `dgx_rgb_bench_text(&bench, text, size)` | Что нашёл бенч, словами, и что исправить: ядро дисплея, работа другого ядра в PSRAM, выключенный XIP, перезапуск, счётчик которого продолжает расти. |
 
-Для драйвера панели RGB в `bus/dgx_rgb_esp32.h` есть
+Драйвер панели RGB пишут с помощью
+[include/bus/dgx_rgb_driver.h](../include/bus/dgx_rgb_driver.h):
 `dgx_rgb_video_setup()`, `dgx_rgb_screen_functions()`,
 `dgx_rgb_orientation()`, `dgx_rgb_pixel_clock()` — частота пикселей, с
-которой создана шина, — и `dgx_rgb_clock_range()` — частоты, которые
-допускает документация на панель и с которых начинает бенч; DGX 1.0
-переносит их в заголовок для драйверов, см.
-[Changes planned for DGX 1.0](changes-1.0-en.md).
+которой создана шина, `dgx_rgb_clock_range()` — частоты, которые допускает
+документация на панель и с которых начинает бенч, и `dgx_rgb_spi_bus()` —
+провода команд в виде шины. Программе со своей панелью драйвер не нужен: она
+описывает панель, см. [дисплей на шине RGB](rgb-display-ru.md).
 
 Каждая возвращает `dgx_bus_protocols_t *`, которую передают конструктору
 драйвера. Программа освобождает шину вызовом `dgx_bus_dispose(&bus)` после
 того, как уничтожены экраны на ней; вызов обнуляет указатель, как
-`dgx_screen_destroy(&scr)` обнуляет указатель экрана. `bus->dispose(bus)`,
-поле, через которое идёт вызов, — прежний способ это записать.
+`dgx_screen_destroy(&scr)` обнуляет указатель экрана.
 
 Дисплей часто делит шину с другими устройствами: контроллером касаний или
 микросхемой часов на I2C, SD-картой или контроллером касаний на SPI. Кто
@@ -1106,7 +1102,7 @@ dgx_screen_t *scr = dgx_ssd1306_init(bus, GPIO_NUM_NC, DGX_SSD1306_128X64, false
 // the QSPI display of the JC4827W543 with a buffer of 8000 bytes instead of about 19000
 const dgx_spi_options_t options = {.buffer_max = 8000};
 dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40, GPIO_NUM_39,
-                                              GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0, &options);
+                                              GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, &options);
 ```
 
 С более коротким буфером пиксели уходят большим числом кусков. Буфер никогда
@@ -1122,7 +1118,7 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 // a CO5300 set up at 40 MHz, its pixels sent at 80
 const dgx_spi_options_t options = {.init_hz = 40 * 1000 * 1000};
 dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
-                                              GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 80 * 1000 * 1000, 0, &options);
+                                              GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 80 * 1000 * 1000, &options);
 ```
 
 - `init_hz`: команды, которые настраивают панель, идут на этой частоте, а
@@ -1143,11 +1139,9 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 `bus->init_clock(bus, true)` и `bus->init_clock(bus, false)` там, где у
 шины есть это поле.
 
-Режим SPI, от 0 до 3, — тоже поле опций, `spi_mode`; для большинства
-панелей это 0. Конструкторы пока принимают его и аргументом `cpolpha_mode`:
-если он не 0, берётся он. В 1.0 этого аргумента не будет, см.
-[Constructors](changes-1.0-en.md#constructors). Программа, которая задаёт
-режим в опциях и передаёт 0, соберётся и с 1.0.
+Ещё два поля говорят, что панели нужно от шины: `spi_mode` — режим SPI, от 0
+до 3, для большинства панелей 0, и `cs_high` — для панели, которая слушает,
+пока линия CS высокая, как ST7920.
 
 Виртуальный экран глубины дисплея, отправляемый без поворота и без слоя
 наложения, строки которого лежат в памяти одна за другой (вся его ширина или
@@ -1174,12 +1168,13 @@ I2S, каждая передача начинается с байта коман
 дисплея доходит только первый блок окна, а журнал один раз сообщает, что
 остальное отброшено. 12 бит на этой шине — для ESP32-S3 или ESP32-P4.
 
-В [include/bus/dgx_dsi_esp32.h](../include/bus/dgx_dsi_esp32.h) есть и то,
+В [include/bus/dgx_dsi_driver.h](../include/bus/dgx_dsi_driver.h) есть то,
 чем пишется драйвер другого дисплея DSI: `dgx_dsi_video_setup()` делает
 кадровый буфер по размеру и таймингам изображения, `dgx_dsi_video_start()`
 начинает его отправку после команд дисплея, `dgx_dsi_orientation()` задаёт,
 как экран лежит на панели, а `dgx_dsi_screen_functions()` даёт экрану его
-функции рисования, в том числе те, что пишут прямо в кадровый буфер. Окно и
+функции рисования, в том числе те, что пишут прямо в кадровый буфер;
+`dgx_dsi_data_lanes()` — число линий данных, с которым создана шина. Окно и
 пиксели идут через шину так же, как на любой дисплей, командами 0x2A, 0x2B и
 0x2C из набора команд дисплеев MIPI. Начиная с `dgx_dsi_video_start()` шина
 отвечает на них сама; до этого всё идёт на дисплей, так что контроллер, у
@@ -1192,12 +1187,8 @@ I2S, каждая передача начинается с байта коман
 бесплатно; `dgx_screen_orientation()` поворачивает то, что рисуется дальше,
 в кадровом буфере.
 
-Для драйвера в заголовке есть `dgx_dsi_video_setup()`,
-`dgx_dsi_video_start()`, `dgx_dsi_screen_functions()`,
-`dgx_dsi_orientation()` и `dgx_dsi_data_lanes()` — число линий данных, с
-которым создана шина; DGX 1.0 переносит их в заголовок для драйверов, см.
-[Changes planned for DGX 1.0](changes-1.0-en.md). Для программы в том же
-заголовке есть `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
+Для программы в [include/bus/dgx_dsi_esp32.h](../include/bus/dgx_dsi_esp32.h)
+есть `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
 `dgx_dsi_frame_ended()`, `dgx_dsi_tiles()`, а также `dgx_dsi_bench()`,
 `dgx_dsi_tune()`, `dgx_dsi_tuning()`, `dgx_dsi_advise()` и
 `dgx_dsi_tuning_text()` со структурой `dgx_dsi_tuning_t`.
@@ -1207,9 +1198,7 @@ I2S, каждая передача начинается с байта коман
 Объявлено в [include/dgx_screen.h](../include/dgx_screen.h). Одни и те же
 пять вызовов работают для любого дисплея; каждый драйвер отвечает через свою
 таблицу, а вызов, который дисплею не нужен, возвращает
-`ESP_ERR_NOT_SUPPORTED`. Вызовы с именем драйвера,
-`dgx_ili9341_orientation()`, `dgx_st7789_backlight()` и подобные, делают то
-же самое и устарели.
+`ESP_ERR_NOT_SUPPORTED`.
 
 | Функция | Описание |
 | --- | --- |
@@ -1321,8 +1310,8 @@ dgx_screen_clip(scr, x, y, w, h);         // the clip as it was
 
 | API | Описание |
 | --- | --- |
-| `dgx_screen_batch_begin(scr)` | Открывает пакет; пакеты вкладываются друг в друга. Возвращает новую глубину. `dgx_screen_progress_up()` — его устаревшее имя. |
-| `dgx_screen_batch_end(scr)` | Закрывает пакет; самый внешний отправляет ожидающую изменённую область. Возвращает новую глубину. `dgx_screen_progress_down()` — его устаревшее имя. |
+| `dgx_screen_batch_begin(scr)` | Открывает пакет; пакеты вкладываются друг в друга. Возвращает новую глубину. |
+| `dgx_screen_batch_end(scr)` | Закрывает пакет; самый внешний отправляет ожидающую изменённую область. Возвращает новую глубину. |
 | `dgx_screen_touch(scr, left, right, top, bottom)` | Отмечает область изменённой (границы включительно, с урезкой по обрезке экрана). Для кода, который пишет пиксели сам, например в `v_array`. |
 | `dgx_screen_flush(scr)` | Отправляет ожидающую изменённую область сейчас. |
 | `dgx_screen_take_dirty(scr, &left, &top, &width, &height)` | Забирает ожидающую изменённую область и очищает её, не отправляя; `false`, если ничего не изменилось. Для виртуального экрана, который показывают по частям: откройте пакет до того, как что-либо нарисовано, и не закрывайте его, см. [Animation without flicker](../README.md#animation-without-flicker). |
@@ -1688,48 +1677,6 @@ IRAM на ESP32 не входит в кучу, но её всего 128 КБ, и
 
 ## Устаревшие имена
 
-Вызовы, типы, константы и заголовок, которые получили другое имя или другую
-форму. Устаревшее имя собирается как раньше и делает то же самое, а
-компилятор предупреждает в каждом месте, где программа его использует, и
-называет, что взять вместо него. ESP-IDF, который превращает большинство
-предупреждений в ошибки, эти предупреждения оставляет предупреждениями. DGX
-1.0 убирает их все. test/host/test_deprecated.c использует каждое из них и
-проверяет его предупреждение, на C и на C++.
-
-Что ещё меняет 1.0 и что остаётся — в
-[Changes planned for DGX 1.0](changes-1.0-en.md).
-
-Таблица 6. Устаревшие имена и что использовать вместо них.
-
-| Устаревшее | Что вместо |
-| --- | --- |
-| `dgx_solid_circle()`, `dgx_solid_sector()` | `dgx_fill_circle()`, `dgx_fill_sector()` |
-| `dgx_draw_triangle_solid()`, `dgx_draw_polygon4_solid()` | `dgx_fill_triangle()`, `dgx_fill_polygon4()` |
-| `dgx_draw_line_thick()` | `dgx_draw_thick_line()` |
-| `dgx_screen_progress_up()`, `dgx_screen_progress_down()` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
-| `scr->wait_buffer(scr)` | `dgx_screen_wait(scr)` |
-| `bus->dispose(bus)` | `dgx_bus_dispose(&bus)` |
-| `dgx_ili9341_orientation()`, `dgx_st7789_backlight()` и другие с именем драйвера, а также `dgx_panel_orientation()` и `dgx_panel_backlight()`; `dgx_gc9a01_display_off()`, `dgx_gc9a01_display_on()` | `dgx_screen_orientation()`, `dgx_screen_backlight()`, `dgx_screen_display()` |
-| `dgx_font_string_utf8_screen()`, `dgx_font_char_to_screen()`, `dgx_font_string_bounds()`, вместе с их `dgx_font_draw_sym_func_t`, `dgx_font_dot_func_t` и `dgx_font_sym8_params_t` | `dgx_font_draw()`, `dgx_font_draw_char()`, `dgx_font_bounds()` с `dgx_font_context_t`, для точечного шрифта — его `dot_func` |
-| `dgx_hw_draw_text()`, `dgx_hw_writing_begin()`, `dgx_hw_morph_draw()` и их двойники `_xy` | `dgx_hw_draw()`, `dgx_hw_writing_begin_with()`, `dgx_hw_morph_draw_with()` с `dgx_hw_context_t` |
-| `decodeUTF8next()`, `dgx_morph_text_length()` | `dgx_utf8_next()`, `dgx_utf8_length()` |
-| `dgx_font_make_morph_struct()`, `dgx_font_make_morph_struct_destroy()` и сменившие их `dgx_font_morph_create()`, `dgx_font_morph_destroy()` с `dgx_font_symbol_morph_t` и `dgx_morph_symbol_draw()`: морф глифа, место и размер которого задаются при создании | `dgx_morph_glyph_create()`, `dgx_morph_glyph_destroy()` и `dgx_morph_glyph_draw()` из `dgx_morph_sources.h`, который задаёт место и размер |
-| `dgx_matrix_init()` | `dgx_matrix_create()` |
-| `dgx_rgb_panel_jc8048b070n`, `dgx_rgb_panel_jc1060f570` | `dgx_rgb_panel_ek9716_800x480`, `dgx_rgb_panel_jd9165_1024x600` |
-| `dgx_morph_create()`, `dgx_morph_create_with()`, `dgx_morph_text_create()` с `dgx_morph_sources_func_t`, у которой `user_data` последним, и `dgx_morph_sources_life()`, `dgx_morph_sources_cells()`, `dgx_morph_sources_cells_within()` | `dgx_morph_plan()`, `dgx_morph_text_plan()`, которые принимают и настройки, с `dgx_morph_from_func_t`, `user_data` первым, и `dgx_morph_from_life()`, `dgx_morph_from_cells()`, `dgx_morph_from_cells_within()` |
-| `dgx_font_make_point8(vpoint)` | `dgx_morph_make_dot8(vpoint)` из `dgx_morph_render.h`, возвращает `esp_err_t` |
-| `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t`, `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP` | `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t`, `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP` |
-| `glyph_t`, `glyph_array_t` | `dgx_glyph_t`, `dgx_glyph_array_t` |
-| `yAdvance`, `yOffsetLowest`, `xWidest`, `xWidthAverage`, `yBottomMax`, `xOffsetLowest`, `xRightMax` в `dgx_font_t` | `y_advance`, `y_offset_lowest`, `x_widest`, `x_width_average`, `y_bottom_max`, `x_offset_lowest`, `x_right_max` |
-| `fromCP`, `toCP` в `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
-| `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
-| `TerminusTTFMedium12()`, `dgx_font_text()` и любой другой шрифт, который получают вызовом | `&TerminusTTFMedium12`, `&dgx_font_text`: шрифт — это константа |
-| `dgx_gauge_init()` вместе с её `dgx_gauge_color_fn_t` | `dgx_gauge_setup()`, функция цвета которой принимает `user_data` |
-| `dgx_gauge_init_with()`, `dgx_gauge_init_soft()` с их `dgx_gauge_color_with_fn_t`, у которой `user_data` последним | `dgx_gauge_setup()` с `dgx_gauge_options_t`, где для мягких краёв `soft` и `around_color`; её `dgx_gauge_color_func_t` принимает `user_data` первым |
-| `arg` у `dgx_jpeg_t` | `user_data` |
-| `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` и подобные, вместе с `ssd1306_resolution_t` и подобными | то же с `DGX_` и `dgx_` впереди: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
-| `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` и подобные, вместе с `st7789_resolution_t` и `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |
-| `DGX_LUT_TRANSPARENT`, `DGX_LUT_EXACT`, `DGX_LUT_SMOOTH`, `DGX_LUT_SCALE(n)`, имена версии 0.6 | `DGX_VSCREEN_TRANSPARENT`, `DGX_VSCREEN_EXACT`, `DGX_VSCREEN_SMOOTH`, `DGX_VSCREEN_SCALE(n)` |
-| `dgx_vscreen_to_screen()` с четырьмя аргументами и `dgx_vscreen_region_to_screen()` с восемью, вызовы версии 0.6 | те же с `flags` в конце, 0 — без флагов |
-| `dgx_vscreen_to_vscreen(dst, x, y, src, transparent)` | `dgx_vscreen_to_screen(dst, x, y, src, DGX_VSCREEN_TRANSPARENT)` или 0 |
-| `#include "drivers/vscreen.h"` | `#include "dgx_vscreen.h"` |
+Их нет. Имена, объявленные устаревшими в DGX 0.12, убраны в 0.13; что писать
+вместо каждого — в таблице
+[Names that went](changes-1.0-en.md#names-that-went).

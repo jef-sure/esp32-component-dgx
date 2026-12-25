@@ -70,21 +70,21 @@ static void test_glow_filter(void)
         uint32_t          white = bits == 16 ? DGX_RGB_16(255, 255, 255) : DGX_RGB_24(255, 255, 255);
         int               seen = -1;
         filter_calls = 0;
-        CHECK(dgx_morph_glow_set_filter(glow, filter_black, &seen));
+        CHECK(dgx_morph_glow_set_filter(glow, filter_black, &seen) == ESP_OK);
         dgx_morph_glow_dot(glow, &(dgx_point_2d_t){ .x = 2, .y = 2 }, 255);
         dgx_morph_glow_present(glow, 1.0f, target, 0, 0);
         /* called once with the whole frame, the dot was in it, and the black it left is what is shown */
         CHECK(filter_calls == 1 && filter_width == 5 && filter_height == 5 && seen == 255);
         CHECK(dgx_get_pixel(target, 2, 2) == 0);
         /* the glow still has the dot: without the filter the frame kept by the phosphor is shown */
-        CHECK(dgx_morph_glow_set_filter(glow, NULL, NULL));
+        CHECK(dgx_morph_glow_set_filter(glow, NULL, NULL) == ESP_OK);
         dgx_morph_glow_present(glow, 0.0f, target, 0, 0);
         CHECK(filter_calls == 1);
         CHECK(dgx_get_pixel(target, 2, 2) == white);
         dgx_screen_destroy(&target);
         dgx_morph_glow_destroy(&glow);
     }
-    CHECK(!dgx_morph_glow_set_filter(NULL, filter_black, NULL));
+    CHECK(dgx_morph_glow_set_filter(NULL, filter_black, NULL) == ESP_ERR_INVALID_ARG);
 }
 
 /* the ready blur spreads a dot over its neighbours and takes nothing from the next frame */
@@ -115,7 +115,7 @@ static void test_glow_blur(void)
     /* in a renderer: the shown dot is softer, the frames after it are as without the filter */
     dgx_morph_glow_t *plain = dgx_morph_glow_create(9, 9, 1, 16), *soft = dgx_morph_glow_create(9, 9, 1, 16);
     dgx_screen_t     *a = dgx_vscreen_init(9, 9, 16, DgxScreenRGB), *b = dgx_vscreen_init(9, 9, 16, DgxScreenRGB);
-    CHECK(dgx_morph_glow_set_filter(soft, dgx_morph_glow_blur, NULL));
+    CHECK(dgx_morph_glow_set_filter(soft, dgx_morph_glow_blur, NULL) == ESP_OK);
     dgx_morph_glow_dot(plain, &(dgx_point_2d_t){ .x = 4, .y = 4 }, 255);
     dgx_morph_glow_dot(soft, &(dgx_point_2d_t){ .x = 4, .y = 4 }, 255);
     dgx_morph_glow_present(plain, 1.0f, a, 0, 0);
@@ -280,9 +280,9 @@ static void test_glow_rows(void)
         CHECK(rows && copy && by_rows && by_copy && to_panel);
         bool blurred = round % 4 != 3;
         if (blurred) {
-            CHECK(dgx_morph_glow_set_filter(by_rows, dgx_morph_glow_blur, round & 1 ? (void *)&one : NULL));
-            CHECK(dgx_morph_glow_set_filter(by_copy, blur_on_a_copy, NULL));
-            CHECK(dgx_morph_glow_set_filter(to_panel, dgx_morph_glow_blur, NULL));
+            CHECK(dgx_morph_glow_set_filter(by_rows, dgx_morph_glow_blur, round & 1 ? (void *)&one : NULL) == ESP_OK);
+            CHECK(dgx_morph_glow_set_filter(by_copy, blur_on_a_copy, NULL) == ESP_OK);
+            CHECK(dgx_morph_glow_set_filter(to_panel, dgx_morph_glow_blur, NULL) == ESP_OK);
         }
         memset(panel, 0, sizeof(panel));
         for (int frame = 0; frame < 4; ++frame) {

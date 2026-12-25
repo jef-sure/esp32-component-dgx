@@ -83,12 +83,11 @@ Address counter will automatically increase by one for the next two-byte data. T
 #define ST7920_ADDRESSES_PER_ROW  8  // 128 pixels / 16 pixels per address = 8 addresses
 #define ST7920_PIXELS_PER_ADDRESS 16 // Each address = 2 bytes = 16 pixels
 
-typedef struct _dgx_st7920_t
+typedef struct dgx_st7920_t
 {
     dgx_vscreen_t        base;
     dgx_bus_protocols_t *bus;
     gpio_num_t           rst;
-    gpio_num_t           cs;
     gpio_num_t           backlight;
 } dgx_st7920_t;
 
@@ -112,26 +111,16 @@ static const struct
 
 // END OF COMMAND LIST
 
-/* the chip select around a transfer, when it is wired: a panel with its CS tied high takes every transfer */
-static void dgx_st7920_select(const dgx_st7920_t *scr, uint32_t level)
-{
-    if (scr->cs >= 0) dgx_gpio_set_level(scr->cs, level);
-}
-
 /*
- * A transfer with the panel selected. Its chip select is high for "selected",
- * which the SPI driver cannot give, so it is a pin of its own; the bus is
- * taken before it goes up and let go of after it is down, so a transfer of
- * another device on the bus never reaches the panel selected.
+ * One transfer, with the chip select of the bus around it: the controller
+ * begins a sequence of bytes where it is selected.
  */
 static void dgx_st7920_send(dgx_st7920_t *scr, const uint8_t *data, uint32_t bits)
 {
     dgx_bus_protocols_t *bus = scr->bus;
     if (bus->hold) bus->hold(bus);
-    dgx_st7920_select(scr, 1);
     bus->write_data(bus, data, bits);
     if (bus->sync_write) bus->sync_write(bus);
-    dgx_st7920_select(scr, 0);
     if (bus->release) bus->release(bus);
 }
 
@@ -245,7 +234,7 @@ static const dgx_screen_control_t dgx_st7920_control = {
     .display     = dgx_st7920_display,
 };
 
-dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, gpio_num_t cs)
+dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight)
 {
     dgx_st7920_t *scr = (dgx_st7920_t *)calloc(1, sizeof(dgx_st7920_t));
     if (!scr) {
@@ -253,7 +242,6 @@ dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
         return NULL;
     }
 
-    scr->cs        = cs;
     scr->rst       = rst;
     scr->backlight = backlight;
     scr->bus       = bus;
@@ -272,11 +260,6 @@ dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     scr->base.base.screen_subtype = DgxVirtualBackScreen;
     dgx_screen_dirty_clear(&scr->base.base); /* nothing changed yet */
     scr->base.base.screen_name    = "ST7920";
-    // Setup GPIO
-    if (cs >= 0) {
-        dgx_gpio_set_direction(cs, GPIO_MODE_OUTPUT);
-        dgx_gpio_set_level(cs, 0);
-    }
 
     // Reset the display
     if (rst >= 0) {
@@ -301,7 +284,7 @@ dgx_screen_t *dgx_st7920_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
 
     // Wire up function pointers - only override what's needed
     // vscreen already provides: set_area, write_area, set_pixel, get_pixel,
-    //                            fill_rectangle, draw_line, circle, solid_circle, wait_buffer, destroy
+    //                            fill_rectangle, draw_line, circle, fill_circle, wait, destroy
     scr->base.base.update_screen = dgx_st7920_update_screen;
     scr->base.base.control       = &dgx_st7920_control;
     dgx_backlight_on_start(backlight);
@@ -318,15 +301,4 @@ static void st7920_orientation(dgx_screen_t *scr_, dgx_orientation_t dir_x, dgx_
 static esp_err_t st7920_backlight(dgx_screen_t *scr, bool on)
 {
     return dgx_backlight_set(((dgx_st7920_t *)scr)->backlight, on);
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() and dgx_screen_backlight() */
-void dgx_st7920_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    st7920_orientation(scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_st7920_backlight(dgx_screen_t *scr, bool on)
-{
-    return st7920_backlight(scr, on);
 }

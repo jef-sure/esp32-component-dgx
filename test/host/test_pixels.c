@@ -3,6 +3,7 @@
 
 #include "check.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 
 /*
  * A run of pixels filled at once has to leave the bytes a pixel set after

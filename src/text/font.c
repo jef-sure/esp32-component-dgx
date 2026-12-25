@@ -4,6 +4,7 @@
 
 #include "dgx_bitmap.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
 #include "dgx_font_priv.h"
@@ -89,7 +90,7 @@ size_t dgx_utf8_length(const char *str)
  *
  * @note The xAdvance value is only valid if the glyph is found.
  */
-const dgx_glyph_t *dgx_font_glyph(const dgx_font_t *font, uint32_t codePoint, int16_t *xAdvance)
+const dgx_glyph_t *dgx_font_glyph(const dgx_font_t *font, uint32_t codePoint, int *xAdvance)
 {
     const dgx_glyph_t *g = 0, *fg = 0;
     if (font->glyph_ranges[0].number) fg = font->glyphs + font->glyph_ranges[0].glyph;
@@ -186,8 +187,6 @@ esp_err_t dgx_morph_make_dot8(dgx_screen_t *vpoint)
     paint_dot8(vpoint);
     return ESP_OK;
 }
-
-void dgx_font_make_point8(dgx_screen_t *vpoint) { paint_dot8(vpoint); }
 
 /*
  * The coverage of a glyph of 2 or 4 bits a pixel as the alpha of its color: the levels bent by a^(1/1.45). Mixed in
@@ -467,9 +466,9 @@ static int font_char(const dgx_font_context_t *ctx, int x, int y, uint32_t codeP
     dgx_orientation_t        xdir        = dgx_output_orientation_xdir(orientation);
     dgx_orientation_t        ydir        = dgx_output_orientation_ydir(orientation);
     bool                     swap_xy     = dgx_output_orientation_swap_xy(orientation);
-    int16_t                  xAdvance;
+    int                      xAdvance;
     const dgx_glyph_t           *g = dgx_font_glyph(font, codePoint, &xAdvance);
-    /* a missing glyph advances by the first glyph of the font, as dgx_font_string_bounds() counts it */
+    /* a missing glyph advances by the first glyph of the font, as dgx_font_bounds() counts it */
     if (!g) return xAdvance * scale;
     /* a handwritten font is not drawn symbol by symbol, see dgx_hw_font.h */
     if (font->f_type == DGX_FONT_HW) return xAdvance * scale;
@@ -600,116 +599,6 @@ static int font_char(const dgx_font_context_t *ctx, int x, int y, uint32_t codeP
     return xAdvance * scale;
 }
 
-/* The calls of before, deprecated until DGX 1.0, to the end of dgx_font_string_utf8_screen(). */
-DGX_DEPRECATED_USE_BEGIN
-
-/* the dot function of the parameters an old call passes for a dot font, dgx_font_sym8_params_t */
-static void sym8_dot(const dgx_font_context_t *ctx, int x, int y)
-{
-    dgx_font_sym8_params_t *params = (dgx_font_sym8_params_t *)ctx->user_data;
-    params->dot_func(ctx->scr, x, y, params);
-}
-
-/*
- * @brief Draws a single character to the screen
- *
- * @param scr
- * @param x
- * @param y
- * @param codePoint
- * @param color
- * @param orientation
- * @param scale
- * @param font
- * @param draw_func
- * @param param
- * @return x-offset for next character
- */
-
-int dgx_font_char_to_screen(            //
-    dgx_screen_t            *scr,       //
-    int16_t                  x,         //
-    int16_t                  y,         //
-    uint32_t                 codePoint, //
-    uint32_t                 color,     //
-    dgx_output_orientation_t orientation, //
-    int                      scale,     //
-    const struct dgx_font_        *font,      //
-    dgx_font_draw_sym_func_t draw_func, //
-    void                    *param      //
-)
-{
-    if (draw_func) return draw_func(scr, x, y, codePoint, color, orientation, scale, (struct dgx_font_ *)font, param); /* the callback of before takes it so */
-    const dgx_font_context_t ctx = {.scr         = scr,
-                                    .font        = font,
-                                    .color       = color,
-                                    .orientation = orientation,
-                                    .scale       = scale,
-                                    .dot_func    = param ? sym8_dot : NULL,
-                                    .user_data   = param};
-    return font_char(&ctx, x, y, codePoint, NULL);
-}
-
-int dgx_font_string_bounds(const char *str, const dgx_font_t *font, int16_t *ycorner, int16_t *height)
-{
-    size_t  idx   = 0;
-    int16_t width = 0, yb = 0, yt = 0;
-    bool    is_first = true;
-    while (str[idx]) {
-        uint32_t       cp = dgx_utf8_next(str, &idx);
-        int16_t        xAdvance;
-        const dgx_glyph_t *g = dgx_font_glyph(font, cp, &xAdvance);
-        width += xAdvance;
-        if (g) {
-            int16_t bl = g->y_offset;
-            int16_t bh = g->height + g->y_offset;
-            if (is_first || bl < yt) yt = bl;
-            if (is_first || bh > yb) yb = bh;
-            is_first = false;
-        }
-    }
-    if (ycorner) {
-        *ycorner = yt;
-    }
-    if (height) {
-        *height = yb - yt;
-    }
-    return width;
-}
-
-void dgx_font_string_utf8_screen(       //
-    dgx_screen_t            *scr,       //
-    int16_t                  x,         //
-    int16_t                  y,         //
-    const char              *str,       //
-    uint32_t                 color,     //
-    dgx_output_orientation_t orientation, //
-    int                      scale,     //
-    const struct dgx_font_        *font,      //
-    dgx_font_draw_sym_func_t draw_func, //
-    void                    *param      //
-)
-{
-    dgx_orientation_t xdir    = dgx_output_orientation_xdir(orientation);
-    dgx_orientation_t ydir    = dgx_output_orientation_ydir(orientation);
-    bool              swap_xy = dgx_output_orientation_swap_xy(orientation);
-    size_t idx = 0;
-    dgx_screen_batch_begin(scr);
-    while (str[idx]) {
-        uint32_t cp = dgx_utf8_next(str, &idx);
-        int16_t  offset =
-            dgx_font_char_to_screen(scr, x, y, cp, color, orientation, scale, font, draw_func, param);
-        if (swap_xy) {
-            y += offset * ydir;
-        } else {
-            x += offset * xdir;
-        }
-    }
-    dgx_screen_batch_end(scr);
-}
-
-DGX_DEPRECATED_USE_END
-
 /*
  * A rectangle of the upright text, ox, oy from the start of its base line and w x h, as it lies on the screen when
  * the text is turned: the same turn as of the box of a glyph in font_char().
@@ -728,7 +617,7 @@ static void text_rect(dgx_output_orientation_t orientation, int ox, int oy, int 
 }
 
 /*
- * The cell of a text, DGX_FONT_FILL, filled with the paper: as high as the font, yOffsetLowest to yBottomMax, from the
+ * The cell of a text, DGX_FONT_FILL, filled with the paper: as high as the font, y_offset_lowest to y_bottom_max, from the
  * start of the line to the end of its advances, wider where a letter sticks out on either side.
  */
 static void fill_cell(const dgx_font_context_t *ctx, int x, int y, const char *str)
@@ -737,7 +626,7 @@ static void fill_cell(const dgx_font_context_t *ctx, int x, int y, const char *s
     int       pen = 0, left = 0, right = 0;
     size_t    idx = 0;
     while (str[idx]) {
-        int16_t        advance;
+        int            advance;
         const dgx_glyph_t *g = dgx_font_glyph(ctx->font, dgx_utf8_next(str, &idx), &advance);
         if (g && ctx->font->f_type != DGX_FONT_DOTS && ctx->font->f_type != DGX_FONT_HW && g->width > 0) {
             if (pen + g->x_offset * scale < left) left = pen + g->x_offset * scale;
@@ -807,7 +696,7 @@ static bool fill_in_one_pass(const dgx_font_context_t *ctx, int x, int y, const 
     int    pen = 0, left = 0, right = 0;
     size_t idx = 0;
     while (str[idx]) {
-        int16_t        step;
+        int            step;
         const dgx_glyph_t *g = dgx_font_glyph(font, dgx_utf8_next(str, &idx), &step);
         if (g && g->width > 0) {
             if (pen + g->x_offset < left) left = pen + g->x_offset;
@@ -847,7 +736,7 @@ static bool fill_in_one_pass(const dgx_font_context_t *ctx, int x, int y, const 
         int at = 0;
         idx    = 0;
         while (str[idx]) {
-            int16_t        step;
+            int            step;
             const dgx_glyph_t *g = dgx_font_glyph(font, dgx_utf8_next(str, &idx), &step);
             const uint8_t *data = g ? dgx_glyph_bits(font, g) : NULL;
             if (g && g->width > 0 && data) {
@@ -912,7 +801,7 @@ static int font_field(const dgx_font_context_t *field_ctx, int x, int y, const c
     int    pen = 0;
     size_t idx = 0;
     while (str[idx]) {
-        int16_t advance;
+        int advance;
         dgx_font_glyph(ctx.font, dgx_utf8_next(str, &idx), &advance);
         pen += advance;
     }
@@ -1019,7 +908,7 @@ int dgx_font_bounds(const dgx_font_context_t *ctx, const char *str, int *top, in
     bool      first = true;
     size_t    idx   = 0;
     while (str[idx]) {
-        int16_t        advance;
+        int            advance;
         const dgx_glyph_t *g = dgx_font_glyph(ctx->font, dgx_utf8_next(str, &idx), &advance);
         width += advance * scale;
         if (g) {

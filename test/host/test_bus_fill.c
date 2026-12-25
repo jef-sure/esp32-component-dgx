@@ -3,6 +3,7 @@
 
 #include "check.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_draw.h"
 #include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"

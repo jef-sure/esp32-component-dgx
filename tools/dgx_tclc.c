@@ -6,7 +6,8 @@
  *  of commands in C from its file of descriptions.
  *
  *    dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]...
- *             [-p procs.txt] a.tcl b.tcl ...
+ *             [-p procs.txt] [-P phrases.txt] a.tcl b.tcl ...
+ *    dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... a.tcl b.tcl ...
  *    dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
  *    dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
  *    dgx_tclc -w module.lines [-w module.lines]... [error.txt]
@@ -41,6 +42,28 @@
  *  needs a cell for each local. The name is written as Tcl writes an
  *  element of a list, in braces or with backslashes where it needs them, a
  *  newline in it as \n, so the line of each procedure is one.
+ *
+ *  -P writes the phrases of the module, the words of the kind phrase that
+ *  its calls of commands in C have, a line each, a list of Tcl of five
+ *  elements, written as those of -p: the number of the phrase, which the
+ *  command gets in place of the text; the class whose method or
+ *  constructor has the call, the empty string outside of classes; the
+ *  text; and the file and the line of the first call that has it. The same
+ *  text in two classes is two phrases. A call has the number, not the text.
+ *  Then a line for each call that has a phrase, a list of seven elements:
+ *  call; its class; its command, with its subcommand in the same element;
+ *  the file and the line; a list of the names of its words of the kind
+ *  phrase and their numbers; and a list of the names and the values of its
+ *  other words that are written as they are, but for those of code.
+ *
+ *  -r compiles the files as one module, and runs it on this computer
+ *  instead of writing it, after the modules of -m: what puts prints goes
+ *  to the standard output, so a build may take a table or a header a
+ *  script computes. The run lasts until no script is ready and none waits
+ *  for a time. An error that no script intercepts, or of compiling, goes to
+ *  the standard error with its place, and the exit code is 1. The commands
+ *  in C are not in this program: -c gives the constants and the enums of a
+ *  description, and a call of a command of it is an error.
  *
  *  -u writes the commands of the core and in C that the module calls, a
  *  line each: core lsort, command gpio set, and command gpio for any
@@ -107,6 +130,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "dgx_tcl_priv.h"
@@ -115,7 +139,8 @@ static void usage(void)
 {
     fprintf(stderr,
             "usage: dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... "
-            "[-p procs.txt] file.tcl ...\n"
+            "[-p procs.txt] [-P phrases.txt] file.tcl ...\n"
+            "       dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... file.tcl ...\n"
             "       dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]\n"
             "       dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...\n"
             "       dgx_tclc -w module.lines [-w module.lines]... [error.txt]\n");
@@ -436,6 +461,7 @@ static const char *const kind_names[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "DGX_TCL_ARGS",     [DGX_TCL_CALLBACK] = "DGX_TCL_CALLBACK", [DGX_TCL_REF] = "DGX_TCL_REF",
     [DGX_TCL_NEW] = "DGX_TCL_NEW",       [DGX_TCL_SELF] = "DGX_TCL_SELF",   [DGX_TCL_GIVEN] = "DGX_TCL_GIVEN",
     [DGX_TCL_PROC] = "DGX_TCL_PROC",     [DGX_TCL_METHOD] = "DGX_TCL_METHOD", [DGX_TCL_BYTES] = "DGX_TCL_BYTES",
+    [DGX_TCL_PHRASE] = "DGX_TCL_PHRASE",
 };
 
 /* the type in C of a word, and how its adapter reads it, by its kind */
@@ -447,6 +473,7 @@ static const char *const c_types[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "dgx_tcl_list_t",      [DGX_TCL_CALLBACK] = "dgx_tcl_callback_t", [DGX_TCL_REF] = NULL,
     [DGX_TCL_NEW] = "dgx_tcl_str_t",        [DGX_TCL_SELF] = NULL,               [DGX_TCL_GIVEN] = "uint32_t",
     [DGX_TCL_PROC] = "dgx_tcl_proc_t",      [DGX_TCL_METHOD] = "dgx_tcl_proc_t",     [DGX_TCL_BYTES] = "dgx_tcl_bytes_t",
+    [DGX_TCL_PHRASE] = "int32_t",
 };
 
 static const char *const c_reads[DGX_TCL_KINDS] = {
@@ -457,6 +484,7 @@ static const char *const c_reads[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "dgx_tcl_word_list",      [DGX_TCL_CALLBACK] = "dgx_tcl_word_callback", [DGX_TCL_REF] = "dgx_tcl_word_ref",
     [DGX_TCL_NEW] = "dgx_tcl_word_path",       [DGX_TCL_SELF] = "dgx_tcl_word_ref",          [DGX_TCL_GIVEN] = "dgx_tcl_word_uint32",
     [DGX_TCL_PROC] = "dgx_tcl_word_proc",      [DGX_TCL_METHOD] = "dgx_tcl_word_proc",   [DGX_TCL_BYTES] = "dgx_tcl_word_bytes",
+    [DGX_TCL_PHRASE] = "dgx_tcl_word_int",
 };
 
 /* the keywords of C and C++, which a parameter cannot be named; call is the first parameter of every function */
@@ -2246,10 +2274,153 @@ static bool write_procs(const char *path, const dgxt_unit_t *u, const dgxt_lines
     return out_close(&o);
 }
 
+/* the lines of -P, as the compiler tells the phrases */
+typedef struct
+{
+    const dgxt_source_t *files;
+    enums_t              lines;
+    uint32_t             count;
+} phrases_t;
+
+/* a text as an element of a list on a line of its own, a newline in it with a backslash */
+static void add_line_element(enums_t *e, const char *text, size_t len)
+{
+    bool         lines = memchr(text, '\n', len) || memchr(text, '\r', len);
+    dgxt_quote_t quote = lines ? DGXT_QUOTE_ESCAPE : dgxt_quote_scan(text, len, true);
+    char        *elem  = malloc(dgxt_quote_write(text, len, quote, true, NULL) + 1);
+    if (!elem) {
+        e->failed = true;
+        return;
+    }
+    add_text(e, elem, dgxt_quote_write(text, len, quote, true, elem));
+    free(elem);
+}
+
+static void add_phrase(void *arg, const char *cls, const char *text, size_t len, uint32_t file, uint32_t line)
+{
+    phrases_t *p = arg;
+    char       num[16];
+    add_text(&p->lines, num, (size_t)snprintf(num, sizeof num, "%u ", (unsigned)p->count++));
+    add_line_element(&p->lines, cls, strlen(cls));
+    add_text(&p->lines, " ", 1);
+    add_line_element(&p->lines, text, len);
+    add_text(&p->lines, " ", 1);
+    add_line_element(&p->lines, p->files[file].name, strlen(p->files[file].name));
+    add_text(&p->lines, num, (size_t)snprintf(num, sizeof num, " %u\n", (unsigned)line));
+}
+
+static void add_phrase_call(void *arg, const char *cls, const dgx_tcl_command_t *d, uint32_t file, uint32_t line, const char *phrases,
+                            const char *words)
+{
+    phrases_t  *p = arg;
+    char        num[16];
+    enums_t     command = {0};
+    const char *all[]   = {cls, NULL, p->files[file].name, num, phrases, words};
+    add_text(&command, d->name, strlen(d->name));
+    if (d->sub) add_text(&command, " ", 1), add_text(&command, d->sub, strlen(d->sub));
+    add_text(&command, "", 1);
+    snprintf(num, sizeof num, "%u", (unsigned)line);
+    all[1] = command.text;
+    if (command.failed) p->lines.failed = true;
+    add_text(&p->lines, "call", 4);
+    for (int i = 0; i < 6 && !p->lines.failed; i++) {
+        add_text(&p->lines, " ", 1);
+        add_line_element(&p->lines, all[i], strlen(all[i]));
+    }
+    add_text(&p->lines, "\n", 1);
+    free(command.text);
+}
+
+/* -P: a line for each phrase, then one for each call that has any; an empty file for a module without them */
+static bool write_phrases(const char *path, const phrases_t *p)
+{
+    out_t o;
+    FILE *f = out_open(&o, path);
+    if (!f) return false;
+    if (p->lines.len && fwrite(p->lines.text, 1, p->lines.len, f) != p->lines.len) {
+        perror(path);
+        out_drop(&o);
+        return false;
+    }
+    return out_close(&o);
+}
+
+/* ---- -r: a module run on this computer ---- */
+
+static bool run_failed;
+
+static void run_error(void *arg, const char *message, const char *file, int line, const char *info)
+{
+    size_t n = strlen(message);
+    (void)arg;
+    fflush(stdout);
+    if (*file) fprintf(stderr, "%s:%d: %s\n", file, line, message);
+    else fprintf(stderr, "%s\n", message);
+    /* the chain of calls, after the message when it begins with it */
+    if (!strncmp(info, message, n) && info[n] == '\n') fprintf(stderr, "%s\n", info + n + 1);
+    else if (strcmp(info, message)) fprintf(stderr, "%s\n", info);
+    run_failed = true;
+}
+
+static int64_t run_uptime(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+
+/* runs a module loaded until no script is ready and none waits for a time; false without memory */
+static bool run_unit(dgx_tcl_t *tcl, const uint8_t *module, size_t size)
+{
+    dgx_tcl_unit_t unit;
+    if (dgx_tcl_load(tcl, module, size, &unit) != DGX_TCL_OK) {
+        run_failed = true;
+        return false;
+    }
+    if (dgx_tcl_start(tcl, &unit, 0) != DGX_TCL_OK) {
+        fprintf(stderr, "dgx_tclc: out of memory\n");
+        run_failed = true;
+        return false;
+    }
+    for (;;) {
+        int32_t wait = dgx_tcl_step(tcl, (uint32_t)(run_uptime() / 1000), 1u << 20);
+        if (wait < 0) return !run_failed;
+        if (wait > 0) {
+            struct timespec ts = {wait / 1000, (long)(wait % 1000) * 1000000L};
+            nanosleep(&ts, NULL);
+        }
+    }
+}
+
+/* runs the modules of -m, then the module made; the exit code */
+static int run_module(const uint8_t *module, size_t size)
+{
+    /* bounded, so that a script that grows without end ends with "out of memory" */
+    dgx_tcl_memory_t       memory = DGX_TCL_MEMORY_HEAP(256u << 20);
+    const dgx_tcl_config_t config = {.memory = &memory, .stack_cells = 10000, .uptime_us = run_uptime, .output = put_stdout, .error = run_error};
+    dgx_tcl_t             *tcl    = calloc(1, sizeof *tcl);
+    if (!tcl) {
+        fprintf(stderr, "dgx_tclc: out of memory\n");
+        return 1;
+    }
+    dgx_tcl_init(tcl, &config);
+    bool ok = true;
+    for (uint32_t i = 0; ok && i < nlibraries; i++)
+        ok = run_unit(tcl, (const uint8_t *)libraries[i].bytes, libraries[i].unit.size);
+    if (ok) run_unit(tcl, module, size);
+    dgx_tcl_deinit(tcl);
+    free(tcl);
+    if (fflush(stdout) || ferror(stdout)) {
+        perror("dgx_tclc: the standard output");
+        return 1;
+    }
+    return run_failed ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
-    const char         *output = NULL, *header = NULL, *table = NULL, *calls_out = NULL, *lines_out = NULL, *procs_out = NULL;
-    bool                listing = false;
+    const char         *output = NULL, *header = NULL, *table = NULL, *calls_out = NULL, *lines_out = NULL, *procs_out = NULL, *phrases_out = NULL;
+    bool                listing = false, run = false;
     texts_t             tables  = {0};
     int                 first = 1, status = 0;
     dgxt_compile_opts_t opts   = {0};
@@ -2275,6 +2446,8 @@ int main(int argc, char **argv)
         else if (!strcmp(opt, "-l") && first + 1 < argc) lines_out = argv[++first];
         else if (!strcmp(opt, "-L")) opts.all_names = true;
         else if (!strcmp(opt, "-p") && first + 1 < argc) procs_out = argv[++first];
+        else if (!strcmp(opt, "-P") && first + 1 < argc) phrases_out = argv[++first];
+        else if (!strcmp(opt, "-r")) run = true;
         else if (!strcmp(opt, "-w") && first + 1 < argc) texts_add(&tables, argv[++first]);
         else if (!strcmp(opt, "-o") && first + 1 < argc) output = argv[++first];
         else if (!strcmp(opt, "-H") && first + 1 < argc) header = argv[++first];
@@ -2319,8 +2492,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: the lines field describe the fields of an owner, which no line owner describes\n", cmds.files[cmds.fields_file]);
         status = 1;
     }
-    if (!status && ((header && table) || ((header || table) && procs_out) ||
-                    (tables.count && (header || table || output || lines_out || listing || procs_out || argc - first > 1)))) {
+    if (!status && ((header && table) || ((header || table) && (procs_out || phrases_out)) ||
+                    (tables.count && (header || table || output || lines_out || listing || procs_out || phrases_out || argc - first > 1)) ||
+                    (run && (header || table || tables.count || output || lines_out || listing || procs_out || phrases_out || calls_in.count)))) {
         usage();
         status = 1;
     }
@@ -2381,6 +2555,14 @@ int main(int argc, char **argv)
         opts.classes     = class_line;
         opts.classes_arg = &classes;
     }
+    phrases_t phrases = {.files = files};
+    if (phrases_out) {
+        opts.phrases      = add_phrase;
+        opts.phrases_arg  = &phrases;
+        opts.phrase_calls = add_phrase_call;
+    }
+    /* the text of the files, for an error of a script run to quote its commands */
+    opts.source |= run;
     if (calls_out) {
         opts.by_name     = by_name;
         opts.by_instance = by_instance;
@@ -2426,13 +2608,14 @@ int main(int argc, char **argv)
             if (listing) dgxt_unit_listing(&unit, put_stdout, NULL);
             if (calls_out) module_calls(&unit, &calls);
             if (lines_out && !write_lines(lines_out, &unit, &made, files, (uint32_t)nfiles)) status = 1;
-            if (enums.failed || classes.failed) {
+            if (enums.failed || classes.failed || phrases.lines.failed) {
                 fprintf(stderr, "dgx_tclc: out of memory\n");
                 status = 1;
             } else if (made.failed) {
                 fprintf(stderr, "dgx_tclc: out of memory\n");
                 status = 1;
             } else if (procs_out && !write_procs(procs_out, &unit, &made, &classes, &enums)) status = 1;
+            if (!status && phrases_out && !write_phrases(phrases_out, &phrases)) status = 1;
             for (uint32_t i = 0; i < kept.count && !status; i++)
                 if (!kept_known(kept.items[i], &cmds, &unit)) {
                     fprintf(stderr,
@@ -2462,10 +2645,12 @@ int main(int argc, char **argv)
             status = 1;
         } else if (!out_close(&o)) status = 1;
     }
+    if (!status && run) status = run_module(module, size);
     if (module) dgxt_free(&memory, module, size);
     dgxt_lines_made_free(&made);
     free(enums.text);
     free(classes.text);
+    free(phrases.lines.text);
     for (size_t i = 0; i < nfiles; i++)
         free((void *)files[i].text);
     free(files);

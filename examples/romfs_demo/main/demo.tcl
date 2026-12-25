@@ -19,10 +19,10 @@ set icon [romfs picture &res pictures/icon.dgxi]
 # read back
 proc say {x y text color} {
     global font paper
-    dgx text &screen $x $y $text -font $font -color $color -bg $paper
+    dgx text draw &screen $x $y $text -font $font -color $color -bg $paper
 }
 
-dgx image &screen 12 10 $icon -color $yellow -paper $paper
+dgx image draw &screen 12 10 $icon -color $yellow -paper $paper
 say 54 31 "All of this comes from a romfs pack" $yellow
 dgx line &screen 12 50 307 50 $edge
 
@@ -52,7 +52,7 @@ set found [files ""]
 proc fitted {name} {
     global font
     set shown $name
-    while {[lindex [dgx textsize $shown -font $font] 0] > 204} {
+    while {[lindex [dgx text size $shown -font $font] 0] > 204} {
         set name [string range $name 0 end-1]
         set shown $name...
     }
@@ -71,7 +71,7 @@ foreach name $found {
         set y 240
     } elseif {$y < 240} {
         say 24 $y [fitted $name] $ink
-        dgx text &screen 236 $y $size -font $font -color $ink -bg $paper -field 60 -align right
+        dgx text draw &screen 236 $y $size -font $font -color $ink -bg $paper -field 60 -align right
         incr y 18
     }
     incr left -1

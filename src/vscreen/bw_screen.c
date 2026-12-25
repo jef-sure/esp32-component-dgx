@@ -3,6 +3,7 @@
 
 #include "dgx_bits.h"
 #include "dgx_bw_screen.h"
+#include "dgx_bw_screen_functions.h"
 #include "dgx_bw_screen_priv.h"
 #include "dgx_screen_functions.h"
 #include "../dgx_clip_priv.h"

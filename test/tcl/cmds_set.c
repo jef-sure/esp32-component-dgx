@@ -147,6 +147,15 @@ dgx_tcl_status_t tcmd_label(dgx_tcl_call_t *call, dgx_tcl_str_t text, int32_t pa
     return DGX_TCL_OK;
 }
 
+/* the commands of three words: what each was called with */
+dgx_tcl_status_t tcmd_beep_start(dgx_tcl_call_t *call, int32_t hz, bool soft) { return dgx_tcl_return_int(call, soft ? -hz : hz); }
+
+dgx_tcl_status_t tcmd_beep_stop(dgx_tcl_call_t *call) { return dgx_tcl_return_str(call, "stopped", 7); }
+
+dgx_tcl_status_t tcmd_bell(dgx_tcl_call_t *call, int32_t hz) { return dgx_tcl_return_int(call, hz + 1); }
+
+dgx_tcl_status_t tcmd_rest(dgx_tcl_call_t *call) { return dgx_tcl_return_str(call, "rest", 4); }
+
 dgx_tcl_status_t tcmd_collect(dgx_tcl_call_t *call, int32_t first, dgx_tcl_list_t args)
 {
     if (dgx_tcl_append_int(call, first) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -661,4 +670,19 @@ dgx_tcl_status_t tcmd_pad(dgx_tcl_call_t *call, dgx_tcl_bytes_t data, dgx_tcl_by
     dgx_tcl_status_t st = dgx_tcl_return_bytes(call, out, data.len + fill.len);
     free(out);
     return st;
+}
+
+/* ---- Phrases ------------------------------------------------------------ */
+
+dgx_tcl_status_t tcmd_one(dgx_tcl_call_t *call, int32_t text)
+{
+    return dgx_tcl_return_int(call, text);
+}
+
+dgx_tcl_status_t tcmd_three(dgx_tcl_call_t *call, int32_t text, int32_t n, int32_t t, int32_t last)
+{
+    const int32_t all[] = {text, n, t, last};
+    for (int i = 0; i < 4; i++)
+        if (dgx_tcl_append_int(call, all[i]) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return DGX_TCL_OK;
 }

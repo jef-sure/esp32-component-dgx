@@ -498,13 +498,13 @@ static void demo_tune(dgx_bus_protocols_t *bus, dgx_screen_t *screen, const dgx_
     demo_tuning_t *n = &demo_numbers;
     dgx_dsi_tuning(bus, &n->built_in);
     n->tuning = n->built_in;
-    if (kept && dgx_dsi_tune(bus, kept)) {
+    if (kept && dgx_dsi_tune(bus, kept) == ESP_OK) {
         n->tuning   = *kept;
         n->from_nvs = true;
         ESP_LOGI(TAG, "the bus has the numbers kept in NVS");
     } else {
         const int64_t from = esp_timer_get_time();
-        if (dgx_dsi_bench(bus, &n->tuning)) {
+        if (dgx_dsi_bench(bus, &n->tuning) == ESP_OK) {
             n->bench_ms = (uint32_t)((esp_timer_get_time() - from) / 1000);
             n->measured = true;
             /* the same piece with the built-in numbers, then with the measured ones */

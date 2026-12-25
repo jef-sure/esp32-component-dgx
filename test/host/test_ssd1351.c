@@ -32,14 +32,14 @@ static uint32_t gddram[SIDE][SIDE]; /* [row][column] */
 static int      col_start, col_end, row_start, row_end, col, row;
 static uint8_t  last_cmd, remap, start_line, args[4], arg_count, part[3], parts;
 
-static void bus_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void bus_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     last_cmd = cmd, arg_count = 0, parts = 0;
     if (cmd == 0x5C) col = col_start, row = row_start;
 }
 
-static void bus_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_write_commands(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     for (uint32_t i = 0; i < len / 8; ++i) bus_write_command(bus, data[i]);
 }
@@ -60,7 +60,7 @@ static void pixel(uint32_t value)
     }
 }
 
-static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     CHECK(len % 8 == 0);
@@ -83,12 +83,12 @@ static void bus_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data
     }
 }
 
-static void bus_write_data_async(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     bus_write_data(bus, data, len);
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }

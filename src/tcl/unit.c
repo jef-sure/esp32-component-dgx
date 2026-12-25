@@ -1624,6 +1624,7 @@ static bool good_cells(const dgx_tcl_command_t *d, uint32_t first, const dgxt_uc
         case DGX_TCL_INT:
         case DGX_TCL_UINT32:
         case DGX_TCL_GIVEN:
+        case DGX_TCL_PHRASE:
             if (cell[j].kind != DGXT_CELL_INT) return false;
             break;
         case DGX_TCL_BOOL:

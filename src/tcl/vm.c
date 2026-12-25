@@ -4598,11 +4598,25 @@ int32_t dgxt_get_bytes(dgxt_ctx_t *x, dgxt_value_t v, dgxt_bin_t *t, dgxt_value_
     return c;
 }
 
-/* dgxt_convert() of the words of instances: a path to make one at, the instance itself at each call of a path, the options given */
-static int32_t convert_instance(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, dgxt_value_t *out)
+/* a phrase: its number, which the compiler gave when index is set; the empty text, none; no text made while a script runs is one */
+static COLD int32_t convert_phrase(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out)
+{
+    dgxt_text_t t;
+    if (index && v->kind == DGXT_INT) return DGX_TCL_OK;
+    if (dgxt_text_peek(*v, &t) && !t.len) {
+        dgxt_drop(mem_of(x), *v);
+        *v = dgxt_value_int(-1);
+        return DGX_TCL_OK;
+    }
+    return dgxt_fail(x, out, "word \"", w->name, strlen(w->name), DGXT_PHRASE_TEXT);
+}
+
+/* dgxt_convert() of the words of instances and of phrases: a path to make one at, the instance itself at each call of a path, the options given */
+static int32_t convert_instance(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out)
 {
     if (w->kind == DGX_TCL_NEW) return dgxt_object_path(x, w, v, out);
     if (w->kind == DGX_TCL_SELF) return dgxt_object_self(x, w, v, out);
+    if (w->kind == DGX_TCL_PHRASE) return convert_phrase(x, w, v, index, out);
     /* the integer the compiler or the executor made, which a spoiled module may have of another kind */
     return w->kind == DGX_TCL_GIVEN && v->kind == DGXT_INT ? DGX_TCL_OK : fail_text(x, out, "invoke.c: a word given is spoiled");
 }
@@ -4642,7 +4656,8 @@ static NOINLINE int32_t convert_ints(dgxt_ctx_t *x, dgxt_value_t *v, dgxt_value_
  * Converts the value of word w of a description, in *v, to what the
  * adapter of its command reads (dgx_tcl.h): a number checked, a text that
  * stays while the command runs, a list read. index: an integer of an enum
- * is the number of its word, as INVOKE_C has it, else the text is read.
+ * is the number of its word, as INVOKE_C has it, else the text is read;
+ * one of a phrase is its number, else the word is none.
  */
 DGXT_STEP NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out)
 {
@@ -4760,7 +4775,7 @@ DGXT_STEP NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, 
     default:
         /* a reference is told apart here, not by a case of its own, which would add a comparison to the switch for the other kinds */
         if (w->kind == DGX_TCL_REF) return dgxt_object_word(x, w, v, out);
-        return w->kind >= DGX_TCL_NEW ? convert_instance(x, w, v, out) : DGX_TCL_OK;
+        return w->kind >= DGX_TCL_NEW ? convert_instance(x, w, v, index, out) : DGX_TCL_OK;
     }
     dgxt_drop(m, *v);
     *v = r;
@@ -4998,7 +5013,8 @@ static NOINLINE int32_t call_laid_out(dgxt_ctx_t *x, const dgxt_native_t *f, uin
             else if (w->kind == DGX_TCL_ENUM) l.o[i] = dgxt_value_ctext(w->values, (uint32_t)strlen(w->values));
             else l.o[i] = dgxt_value_empty();
         }
-        if ((c = dgxt_convert(x, w, &l.o[i], false, out))) return c;
+        /* a phrase in a call of INVOKE_C_X is the number the compiler gave: such a call has no {*} and no -options */
+        if ((c = dgxt_convert(x, w, &l.o[i], shape && w->kind == DGX_TCL_PHRASE, out))) return c;
     }
     /* the words given go, those laid out take their place */
     drop_cells(x, first, first + n);
@@ -5028,53 +5044,61 @@ static bool c_exact(const dgx_tcl_t *tcl, const char *name, size_t len, const ch
 }
 
 /*
- * The subcommand of a command in C of a name, from any set, that a text
- * names: the whole name, or any unambiguous prefix. false when none does,
- * then with the subcommands in the order of their names in subs, at most
- * DGX_TCL_WORDS_MAX of them, and their count in *count.
+ * The subcommand of a command in C of a name, from any set, that the text
+ * of m names in its group: the whole word, or any unambiguous prefix. false
+ * when none does, then with the subcommands of the group in the order of
+ * their names in subs, at most DGX_TCL_WORDS_MAX of them, and their count
+ * in *count.
  */
-static COLD bool c_sub(const dgx_tcl_t *tcl, const char *name, size_t len, const char *text, size_t tlen, dgxt_native_t *f, const char **subs,
-                       uint32_t *count)
+static COLD bool c_sub(const dgx_tcl_t *tcl, const char *name, size_t len, dgxt_sub_match_t *m, dgxt_native_t *f, const char **subs, uint32_t *count)
 {
-    uint32_t first, n, matches = 0;
+    uint32_t first, n;
+    size_t   wlen;
     /* the first pass looks for it, the second, after none was found, gathers the subcommands for the error */
     for (int pass = 0; pass < 2; pass++) {
         *count = 0;
         for (const dgxt_set_t *s = tcl->sets; s; s = s->next)
             for (n = set_range(s, name, len, &first); n--; first++) {
                 const dgx_tcl_command_t *d = set_command(s, first);
-                size_t                   k = d->sub ? strlen(d->sub) : 0;
-                if (!d->sub) continue;
+                if (!d->sub || !dgxt_cdesc_sub_word(m, d->sub, &wlen)) continue;
                 if (pass && *count < DGX_TCL_WORDS_MAX) {
                     uint32_t at = (*count)++;
                     for (; at && strcmp(subs[at - 1], d->sub) > 0; at--)
                         subs[at] = subs[at - 1];
                     subs[at] = d->sub;
                 }
-                if (pass || tlen > k || memcmp(d->sub, text, tlen)) continue;
-                if (tlen == k || !matches) *f = (dgxt_native_t){d, s->ctx};
-                if (tlen == k) return true;
-                matches++;
+                if (!pass && dgxt_cdesc_sub_try(m, d)) *f = (dgxt_native_t){d, s->ctx};
             }
-        if (matches == 1) return true;
+        if (m->matches == 1) return true;
     }
     return false;
 }
 
-/* a command in C with subcommands called by a name, its first word the subcommand: the n words from cell words, its result to go to cell result */
+/*
+ * a command in C with subcommands called by a name, its first word the subcommand, or the group and then the
+ * subcommand: the n words from cell words, its result to go to cell result
+ */
 static COLD int32_t call_group(dgxt_ctx_t *x, uint32_t words, uint32_t n, uint32_t result, const char *name, size_t len, dgxt_value_t *out)
 {
-    dgxt_text_t   t;
-    dgxt_native_t f;
-    const char   *subs[DGX_TCL_WORDS_MAX];
-    uint32_t      count;
-    if (!n) return coded(x, dgxt_fail(x, out, "wrong # args: should be \"", name, len, " subcommand ?arg ...?\""), out, DGXT_EC_WRONGARGS);
-    if (dgxt_text_of(mem_of(x), x->cells[words], &t) != DGXT_OK) return dgxt_fail_nomem(out);
-    if (c_sub(x->tcl, name, len, t.bytes, t.len, &f, subs, &count)) return call_laid_out(x, &f, words + 1, n - 1, result, NULL, NULL, out);
-    size_t      size = dgxt_cdesc_sub_error(subs, count, t.bytes, t.len, NULL, 0);
+    dgxt_text_t      t;
+    dgxt_native_t    f;
+    dgxt_sub_match_t m = {.group = "", .skip = 0};
+    const char      *subs[DGX_TCL_WORDS_MAX];
+    uint32_t         count;
+    for (;; words++, n--) {
+        if (!n)
+            return coded(x, dgxt_failf(x, out, "wrong # args: should be \"%.*s %.*ssubcommand ?arg ...?\"", (int)len, name, (int)m.skip, m.group), out,
+                         DGXT_EC_WRONGARGS);
+        if (dgxt_text_of(mem_of(x), x->cells[words], &t) != DGXT_OK) return dgxt_fail_nomem(out);
+        m = (dgxt_sub_match_t){.text = t.bytes, .len = t.len, .group = m.group, .skip = m.skip};
+        if (!c_sub(x->tcl, name, len, &m, &f, subs, &count)) break;
+        m.group = f.desc->sub;
+        if (!(m.skip = dgxt_cdesc_sub_group(m.group, m.skip))) return call_laid_out(x, &f, words + 1, n - 1, result, NULL, NULL, out);
+    }
+    size_t      size = dgxt_cdesc_sub_error(subs, count, m.skip, t.bytes, t.len, NULL, 0);
     dgxt_str_t *s    = size < SIZE_MAX / 2 ? dgxt_str_alloc(mem_of(x), size) : NULL;
     if (!s) return dgxt_fail_nomem(out);
-    dgxt_cdesc_sub_error(subs, count, t.bytes, t.len, s->bytes, size + 1);
+    dgxt_cdesc_sub_error(subs, count, m.skip, t.bytes, t.len, s->bytes, size + 1);
     *out = (dgxt_value_t){.kind = DGXT_STR, .str = s};
     dgxt_error_code(x, out, DGXT_EC_SUBCOMMAND, t.bytes, t.len, false);
     return DGX_TCL_ERROR;
@@ -9351,7 +9375,8 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
     /* a byte that is no opcode, and an opcode left out of the list by mistake, lead to the error, never to address 0 */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Woverride-init"
-    static const void *const go[256] DGXT_TABLE = {
+    /* DGXT_TABLES of the same: dgx_tcl_priv.h tells why */
+    static const void *const go[DGXT_TABLES][256] = {[0 ... DGXT_TABLES - 1] = {
         [0 ... 255]                                 = &&l_invalid,
         [DGXT_I_PUSH_EMPTY]                         = &&l_push_empty,
         [DGXT_I_PUSH_CONST]                         = &&l_push_const,
@@ -9507,7 +9532,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_JUMP_CMP_SF]                        = &&l_jump_cmp_sf,
         [DGXT_I_JUMP_CMP_SL]                        = &&l_jump_cmp_sl,
         [DGXT_I_FOREACH_NEXT_LL]                    = &&l_foreach_next_ll,
-    };
+    }};
 #pragma GCC diagnostic pop
 
 #define NEXT() goto *table[*pc]
@@ -9729,7 +9754,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_GE - DGXT_I_LT] = 6, [DGXT_I_EQ - DGXT_I_LT] = 2, [DGXT_I_NE - DGXT_I_LT] = 5,
     };
 
-    __asm__("" : "=r"(table) : "0"(go));
+    __asm__("" : "=r"(table) : "0"(go[DGXT_TABLE_OF(go)]));
     if (f_kind(frame_at(x, x->frame)) == DGXT_FRAME_NATIVE) goto resume;
     LOAD();
     NEXT();

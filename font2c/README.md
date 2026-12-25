@@ -43,9 +43,9 @@ It writes a `.c` and a matching `.h` named after the font family, style and
 size, or after `-n name`: the font, its files and its static arrays
 (`name_bitmaps` and so on) then take that name, so that several fonts made
 this way can share one C file. The font is a constant, `const dgx_font_t
-Name = {...};`, declared in the header as `extern const dgx_font_t Name;`
-with `#define Name() DGX_FONT_CALLED(Name)`, the call fonts were taken by
-before DGX 0.12, kept with a warning until 1.0. To use the generated font:
+Name = {...};`, declared in the header as `extern const dgx_font_t Name;`,
+and a program gives `&Name` where a font is asked for. To use the generated
+font:
 
 1. Move the `.c` file into `src/fonts/` and the `.h` file into
    `include/fonts/`. The next build picks the new file up by itself: the

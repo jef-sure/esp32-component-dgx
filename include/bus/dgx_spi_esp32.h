@@ -44,7 +44,6 @@ extern "C" {
  * @param cs             Chip-select GPIO.
  * @param dc             Data/command select GPIO.
  * @param clock_speed_hz SPI clock in Hz (e.g. 40 * 1000 * 1000).
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
 dgx_bus_protocols_t* dgx_spi_init(          //
@@ -55,8 +54,7 @@ dgx_bus_protocols_t* dgx_spi_init(          //
     gpio_num_t sclk,                        //
     gpio_num_t cs,                          //
     gpio_num_t dc,                          //
-    int clock_speed_hz,                     //
-    uint8_t /* default = 0 */ cpolpha_mode  //
+    int clock_speed_hz                      //
 );
 
 /**
@@ -79,10 +77,9 @@ dgx_bus_protocols_t* dgx_spi_init(          //
  * @param cs             Chip-select GPIO of the panel.
  * @param dc             Data/command select GPIO.
  * @param clock_speed_hz SPI clock of this device in Hz.
- * @param cpolpha_mode   SPI mode 0..3 (CPOL/CPHA); pass 0 for most panels. Goes in 1.0, see dgx_spi_options_t::spi_mode.
  * @return Bus backend usable by panel drivers, or NULL on failure.
  */
-dgx_bus_protocols_t *dgx_spi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode);
+dgx_bus_protocols_t *dgx_spi_init_on_bus(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz);
 
 /**
  * @brief Choices of the program for an SPI or QSPI display; the constructors without _with take the defaults.
@@ -119,11 +116,14 @@ typedef struct {
     bool commands_at_init_hz;
     /*!
      * The SPI mode, 0 to 3: the clock low or high at rest (CPOL) and the
-     * edge that takes a bit (CPHA); 0 for most panels. Until 1.0 the
-     * constructors take it as the argument cpolpha_mode too, which, when not
-     * 0, is taken in its place; 1.0 takes the argument away.
+     * edge that takes a bit (CPHA); 0 for most panels.
      */
     uint8_t spi_mode;
+    /*!
+     * The chip select is high while the panel is selected, as that of an
+     * ST7920; false for low, as that of nearly every other panel.
+     */
+    bool cs_high;
 } dgx_spi_options_t;
 
 /**
@@ -131,13 +131,13 @@ typedef struct {
  * @param options NULL for the defaults, as dgx_spi_init().
  */
 dgx_bus_protocols_t *dgx_spi_init_with(spi_host_device_t host_id, spi_dma_chan_t dma_chan, gpio_num_t mosi, gpio_num_t miso, gpio_num_t sclk,
-                                       gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode, const dgx_spi_options_t *options);
+                                       gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, const dgx_spi_options_t *options);
 
 /**
  * @brief dgx_spi_init_on_bus() with choices of the program.
  * @param options NULL for the defaults, as dgx_spi_init_on_bus().
  */
-dgx_bus_protocols_t *dgx_spi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz, uint8_t cpolpha_mode,
+dgx_bus_protocols_t *dgx_spi_init_on_bus_with(spi_host_device_t host_id, gpio_num_t cs, gpio_num_t dc, int clock_speed_hz,
                                               const dgx_spi_options_t *options);
 
 #ifdef __cplusplus

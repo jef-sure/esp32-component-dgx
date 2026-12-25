@@ -53,9 +53,9 @@ static uint32_t pattern(uint8_t bits, int x, int y)
     }
 }
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value) { (void)bus, (void)value; }
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits) { (void)bus, (void)data, (void)bits; }
-static void bus_sync(struct _dgx_bus_protocols_t *bus) { (void)bus; }
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value) { (void)bus, (void)value; }
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits) { (void)bus, (void)data, (void)bits; }
+static void bus_sync(struct dgx_bus_protocols_t *bus) { (void)bus; }
 
 static const dgx_lcd_init_cmd_t no_init[] = {
     {0, 0, 0xff, 0, {0}}
@@ -139,7 +139,7 @@ int main(void)
         static uint8_t      buf[256];
         dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_command = bus_command, .write_data = bus_data, .write_data_async = bus_data,
                                    .sync_write = bus_sync, .buffer = buf, .buffer_len = sizeof(buf)};
-        dgx_screen_t       *lcd = dgx_panel_init(&bus, &panel, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+        dgx_screen_t       *lcd = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &panel);
         buffer_t            b   = {0};
         CHECK(lcd && dgx_screen_snapshot(lcd, 0, 0, 0, 0, NULL, collect, &b) == ESP_ERR_NOT_SUPPORTED && b.n == 0);
         dgx_screen_destroy(&lcd);

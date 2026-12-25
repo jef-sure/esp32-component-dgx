@@ -209,13 +209,17 @@ if(CONFIG_DGX_ENABLE_TCL)
 		list(APPEND srcs "src/tcl/gpio.c")
 	endif()
 	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
-	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_romfs.tcmd and, with DGX_ENABLE_VSCREEN,
-	# dgx_vscreen.tcmd, which dgx_tcl_commands() below declares; dgx_romfs.c holds the commands romfs, of a pack
+	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_romfs.tcmd, with DGX_ENABLE_VSCREEN
+	# dgx_vscreen.tcmd and with DGX_ENABLE_MORPH dgx_morph.tcmd, which dgx_tcl_commands() below declares; dgx_romfs.c
+	# holds the commands romfs, of a pack
 	if(NOT DGX_FONTS_TOO_OLD)
 		list(APPEND srcs "src/tcl/draw/dgx_draw.c" "src/tcl/draw/dgx_image.c" "src/tcl/draw/dgx_chart.c" "src/tcl/draw/dgx_romfs.c"
 			"src/tcl/draw/draw_memory.c")
 		if(CONFIG_DGX_ENABLE_VSCREEN)
 			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c")
+		endif()
+		if(CONFIG_DGX_ENABLE_MORPH)
+			list(APPEND srcs "src/tcl/draw/dgx_morph.c")
 		endif()
 	endif()
 	# With -O2 the Tcl sources also get two passes of -O3 that do not grow the code: partial redundancy elimination on
@@ -314,7 +318,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 	set(dgx_lf_entries "    * (dgx_hot_flash)\n")
 	if(CONFIG_DGX_HW_FONT_IN_IRAM)
 		string(APPEND dgx_lf_entries "    hw_font (noflash_text)\n")
-		string(APPEND dgx_lf_entries "    font:dgx_font_find_glyph (noflash_text)\n")
+		string(APPEND dgx_lf_entries "    font:dgx_font_glyph (noflash_text)\n")
 		string(APPEND dgx_lf_entries "    font:dgx_utf8_next (noflash_text)\n")
 	endif()
 	if(CONFIG_DGX_BEZIER_IN_IRAM)
@@ -330,19 +334,12 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 		set(dgx_lf_step "[sections:dgxt_step]\nentries:\n    .dgxt_step+\n\n[scheme:dgxt_step_iram]\nentries:\n    dgxt_step -> iram0_text\n\n")
 		string(APPEND dgx_lf_entries "    * (dgxt_step_iram)\n")
 	elseif(CONFIG_DGX_ENABLE_TCL AND CONFIG_IDF_TARGET_ESP32)
-		# the sections of DGXT_NEAR_FEW, DGXT_NEAR and DGXT_LOOP, in the order of their names, and that of DGXT_TABLE, both from the
-		# first set of the cache on
-		set(dgx_lf_step "[sections:dgxt_loop]\nentries:\n    .dgxt_loop+\n\n[sections:dgxt_table]\nentries:\n    .dgxt_table+\n\n[scheme:dgxt_loop_flash]\nentries:\n    dgxt_loop -> flash_text\n    dgxt_table -> flash_rodata\n\n")
-		# a firmware built for size goes without the gaps before the two addresses, 16 KB on average
-		set(dgx_lf_align " ALIGN(16384)")
-		if(CONFIG_COMPILER_OPTIMIZATION_SIZE)
-			set(dgx_lf_align "")
-		endif()
-		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text${dgx_lf_align} SORT(name)")
-		if(dgx_lf_align)
-			string(APPEND dgx_lf_entries ",\n        dgxt_table -> flash_rodata${dgx_lf_align}")
-		endif()
-		string(APPEND dgx_lf_entries "\n")
+		# The sections of DGXT_NEAR_FEW, DGXT_NEAR and DGXT_LOOP, in the order of their names, and a symbol where they
+		# begin. No ALIGN() here: the Xtensa linker merges equal constants of functions up to 256 KB apart, and then
+		# shrinks the code between them. A gap before an aligned address does not shrink with it, so a constant that
+		# was just within reach is out of it at the end, and the firmware does not link.
+		set(dgx_lf_step "[sections:dgxt_loop]\nentries:\n    .dgxt_loop+\n\n[scheme:dgxt_loop_flash]\nentries:\n    dgxt_loop -> flash_text\n\n")
+		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text SORT(name) SURROUND(dgxt_loop)\n")
 	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
 	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")
@@ -362,8 +359,8 @@ if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
 endif()
 # The commands dgx, which draw, those of the pictures of .dgxi files and those of charts, and the commands romfs of a
 # pack of files: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose scripts call
-# none holds nothing of them. The commands of the screens in memory come with DGX_ENABLE_VSCREEN alone: without it a
-# script that calls one does not build.
+# none holds nothing of them. The commands of the screens in memory come with DGX_ENABLE_VSCREEN alone, and
+# dgx morph with DGX_ENABLE_MORPH: without it a script that calls one does not build.
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/draw/dgx_draw.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_image.tcmd)
@@ -371,6 +368,9 @@ if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/draw/dgx_romfs.tcmd)
 	if(CONFIG_DGX_ENABLE_VSCREEN)
 		dgx_tcl_commands(src/tcl/draw/dgx_vscreen.tcmd)
+	endif()
+	if(CONFIG_DGX_ENABLE_MORPH)
+		dgx_tcl_commands(src/tcl/draw/dgx_morph.tcmd)
 	endif()
 endif()
 if(dgx_ldfragments)

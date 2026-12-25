@@ -151,7 +151,7 @@ static void test_layer_over_a_panel(void)
     static uint16_t lut[256];
     lut[1] = 0xf800;
     dgx_fill_rectangle(layer, 0, 0, 10, 10, 1);
-    CHECK(dgx_overlay_set(left, layer, 5, 5, lut, 255));
+    CHECK(dgx_overlay_set(left, layer, 5, 5, lut, 255) == ESP_OK);
     int x, y, w, h;
     dgx_overlay_take_dirty(left, &x, &y, &w, &h);
     dgx_fill_rectangle(both, 0, 0, both->width, both->height, 0x001f);

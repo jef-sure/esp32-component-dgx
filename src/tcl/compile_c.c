@@ -458,6 +458,9 @@ static bool push_const(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *text
         uint16_t n;
         return dgxt_comp_method_word(c, text, len, pos, &n) && push_int(c, n);
     }
+    case DGX_TCL_PHRASE:
+        /* its number, however the words are laid out */
+        return dgxt_comp_phrase(c, text, len, pos, &i) && push_int(c, i);
     default:
         /* text that a command reads as text is kept a string, which needs no memory when it runs */
         return dgxt_comp_push_string(c, text, len);
@@ -505,6 +508,10 @@ static bool cell_of(const dgx_tcl_word_t *w, const char *text, size_t len, dgxt_
         if (e < 0) return false;
         cell->bits = (uint32_t)e;
         return true;
+    case DGX_TCL_PHRASE:
+        /* none; the number of a phrase written is pushed */
+        cell->bits = (uint32_t)-1;
+        return !len;
     default:
         return false;
     }
@@ -549,6 +556,8 @@ static bool push_default(dgxt_comp_t *c, const dgx_tcl_word_t *w, uint32_t pos)
     case DGX_TCL_BOOL:
     case DGX_TCL_ENUM:
         return push_int(c, 0);
+    case DGX_TCL_PHRASE:
+        return push_int(c, -1);
     case DGX_TCL_FLOAT:
         return push_float(c, 0.0f);
     default:
@@ -573,6 +582,7 @@ static bool push_word(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, const 
     if (cw->text && w && w->kind == DGX_TCL_VAR && !dgxt_comp_check_var(c, cw->text, cw->len, false, pos)) return false;
     if (!cw->text && w && w->kind == DGX_TCL_METHOD)
         return dgxt_comp_fail(c, pos, "word \"", w->name, "\" of the kind method is the name of a method written as it is", NULL);
+    if (!cw->text && w && w->kind == DGX_TCL_PHRASE) return dgxt_comp_fail(c, pos, "word \"", w->name, DGXT_PHRASE_TEXT, NULL);
     if (cw->text && w) return push_const(c, w, cw->text, cw->len, enum_text, pos);
     if (cw->text) return dgxt_comp_push_text(c, cw->text, cw->len);
     /* a callback made while a script runs names its command then, and a procedure made so may be any of them */
@@ -726,6 +736,74 @@ static bool compile_packed(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl
     return dgxt_comp_invoke_c(c, d, (uint8_t)cells, shape);
 }
 
+/*
+ * The names and values of the words of a call laid out in l as the text of
+ * a list: of its phrases, their numbers, or of its other words written as
+ * they are, code left out, a flag 1, the words left over a list of them
+ * unless one of them is known only when the call runs. *found tells of a
+ * phrase that is not the empty text.
+ */
+static bool call_words(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t first, const call_layout_t *l, bool phrases, bool *found, const char **text)
+{
+    size_t       size  = (2 * (size_t)l->nitems + 1) * (sizeof(const char *) + sizeof(size_t)), len;
+    const char **items = dgxt_alloc(dgxt_comp_mem(c), size);
+    uint32_t     n     = 0;
+    bool         ok    = true;
+    if (!items) return dgxt_comp_fail(c, dgxt_comp_pos(c, cmd, 0), "out of memory", NULL);
+    size_t *lens = (size_t *)(void *)(items + 2 * (size_t)l->nitems + 1);
+    for (uint32_t i = 0; ok && i < l->nitems; i++) {
+        const item_t *item = &l->items[i];
+        if (item->slot < 0) continue;
+        const dgx_tcl_word_t *w  = &l->d->words[item->slot];
+        const cword_t        *cw = &l->words[item->word];
+        if ((w->kind == DGX_TCL_PHRASE) != phrases || is_code(w) || (!item->flag && w->kind != DGX_TCL_ARGS && !cw->text)) continue;
+        items[n]     = w->name;
+        lens[n]      = strlen(w->name);
+        items[n + 1] = item->flag ? "1" : cw->text;
+        lens[n + 1]  = item->flag ? 1 : cw->len;
+        if (phrases) {
+            char    num[DGXT_NUM_TEXT_MAX];
+            int32_t k;
+            /* a list of one number is its text, which the compiler keeps */
+            const char *one = num;
+            ok              = dgxt_comp_phrase(c, cw->text, cw->len, dgxt_comp_pos(c, cmd, first + item->word), &k);
+            size_t m        = dgxt_num_int_text(k, num);
+            ok              = ok && dgxt_comp_list_join(c, &one, &m, 1, &items[n + 1], &lens[n + 1]);
+            *found          = *found || k >= 0;
+        } else if (w->kind == DGX_TCL_ARGS) {
+            /* the words left over: those from here to the end of their run, in the place of items not used yet */
+            uint32_t m   = 0;
+            bool     all = true;
+            for (; i + m < l->nitems && l->items[i + m].slot == item->slot; m++) {
+                const cword_t *a = &l->words[l->items[i + m].word];
+                all              = all && a->text;
+                items[n + 1 + m] = a->text;
+                lens[n + 1 + m]  = a->len;
+            }
+            i += m - 1;
+            if (!all) continue;
+            ok = dgxt_comp_list_join(c, &items[n + 1], &lens[n + 1], m, &items[n + 1], &lens[n + 1]);
+        }
+        n += 2;
+    }
+    ok = ok && dgxt_comp_list_join(c, items, lens, n, text, &len);
+    dgxt_free(dgxt_comp_mem(c), items, size);
+    return ok;
+}
+
+/* tells of a call that has phrases, once it is compiled, when the calls are wanted */
+static bool phrase_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t first, const call_layout_t *l)
+{
+    const char *phrases, *words;
+    bool        found = false, takes = false;
+    for (uint32_t k = 0; k < l->d->nwords; k++)
+        takes = takes || l->d->words[k].kind == DGX_TCL_PHRASE;
+    if (!takes || !dgxt_comp_phrase_calls(c)) return true;
+    if (!call_words(c, cmd, first, l, true, &found, &phrases)) return false;
+    return !found ||
+           (call_words(c, cmd, first, l, false, &found, &words) && dgxt_comp_phrase_call(c, l->d, phrases, words, dgxt_comp_pos(c, cmd, 0)));
+}
+
 /* compiles the call whose words are in l, from word first of the command on */
 static bool compile_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first, call_layout_t *l, char *shape)
 {
@@ -837,6 +915,7 @@ static bool ccall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_
     uint32_t n = cmd->nwords - first;
     size_t   size;
     char    *shape;
+    if (!dgxt_comp_phrase_fixed(c, cmd, d, first)) return false;
     void    *p = call_room(c, n + 1, &l, &shape, &size);
     if (!p) return false;
     cword_t *words = l.words;
@@ -853,7 +932,7 @@ static bool ccall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_
             words[i].text = NULL;
         }
     }
-    ok = ok && compile_call(c, cmd, d, first, &l, shape);
+    ok = ok && compile_call(c, cmd, d, first, &l, shape) && phrase_call(c, cmd, first, &l);
     dgxt_free(dgxt_comp_mem(c), p, size);
     return ok;
 }
@@ -924,6 +1003,9 @@ bool dgxt_comp_callback_words(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32
         /* a method is one of the class of the object whose method runs, and a callback runs in no method */
         if (w->kind == DGX_TCL_METHOD)
             ok = dgxt_comp_fail(c, pos, "a callback cannot give a command a method, which only a method of a class names", NULL);
+        /* a phrase is numbered when the call is compiled, and a callback is a list of texts */
+        else if (w->kind == DGX_TCL_PHRASE)
+            ok = dgxt_comp_fail(c, pos, "a callback cannot give a command its phrase, which only a call written in a script has", NULL);
         /* a body or an expression is compiled where the command is written, which a callback is not */
         else if (w->kind == DGX_TCL_BODY || w->kind == DGX_TCL_EXPR)
             ok = dgxt_comp_fail(c, pos, "a callback cannot give a command its ", w->kind == DGX_TCL_BODY ? "body" : "expression",

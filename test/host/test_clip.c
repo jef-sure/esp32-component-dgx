@@ -376,7 +376,7 @@ static void op_copy(dgx_screen_t *s)
     dgx_screen_t *other = dgx_vscreen_init(W, H, s->color_bits, DgxScreenRGB);
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) dgx_set_pixel(other, x, y, ink(s, x ^ y));
-    CHECK(dgx_vscreen_copy(s, other));
+    CHECK(dgx_vscreen_copy(s, other) == ESP_OK);
     dgx_screen_destroy(&other);
 }
 

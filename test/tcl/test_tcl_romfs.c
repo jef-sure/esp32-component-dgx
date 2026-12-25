@@ -273,8 +273,8 @@ static void test_picture(const dgx_romfs_t *fs, bool copied)
     CHECK(setup(&tcl, fs));
     clear_screens();
     picture_releases = 0;
-    CHECK(run(&tcl, "set icon [romfs picture &res pictures/icon.dgxi]\ndgx image &screen 3 4 $icon\n"
-                    "dgx image &screen 40 20 $icon -index 1\nputs [dgx size $icon]:[dgx count $icon]"));
+    CHECK(run(&tcl, "set icon [romfs picture &res pictures/icon.dgxi]\ndgx image draw &screen 3 4 $icon\n"
+                    "dgx image draw &screen 40 20 $icon -index 1\nputs [dgx image size $icon]:[dgx image count $icon]"));
     CHECK(said("12 9:2\n"));
     draw_icon(3, 4, 0), draw_icon(40, 20, 1);
     CHECK(screen_drawn() && screens_equal());
@@ -284,7 +284,7 @@ static void test_picture(const dgx_romfs_t *fs, bool copied)
     CHECK(run(&tcl, "unset icon"));
     CHECK(picture_releases == 1 && drawing.used == 0 && drawing_live == 0);
     /* one that no variable holds goes with its command, and one held to the end goes with the interpreter */
-    CHECK(run(&tcl, "puts [dgx size [romfs picture &res pictures/icon.dgxi]]\nset held [romfs picture &res pictures/icon.dgxi]"));
+    CHECK(run(&tcl, "puts [dgx image size [romfs picture &res pictures/icon.dgxi]]\nset held [romfs picture &res pictures/icon.dgxi]"));
     CHECK(said("12 9\n"));
     CHECK(drawing.used > 0);
     done(&tcl);
@@ -300,15 +300,15 @@ static void test_font(const dgx_romfs_t *fs, bool copied)
     clear_screens();
     font_releases = 0;
     /* the font of the pack draws as the font of C it was made of */
-    CHECK(run(&tcl, "set f [romfs font &res fonts/f.dgxf]\ndgx text &screen 3 20 {Hello, pack 12} -font $f\n"
-                    "puts [dgx textsize Hello -font $f]:[dgx textsize Hello -font &terminus]"));
+    CHECK(run(&tcl, "set f [romfs font &res fonts/f.dgxf]\ndgx text draw &screen 3 20 {Hello, pack 12} -font $f\n"
+                    "puts [dgx text size Hello -font $f]:[dgx text size Hello -font &terminus]"));
     char *colon = strchr(out, ':');
     CHECK(colon && !strncmp(out, colon + 1, (size_t)(colon - out)));
     out[0] = 0;
     dgx_screen_t *lent = screen;
     screen             = expect;
     dgx_tcl_t c;
-    CHECK(setup(&c, fs) && run(&c, "dgx text &screen 3 20 {Hello, pack 12} -font &terminus"));
+    CHECK(setup(&c, fs) && run(&c, "dgx text draw &screen 3 20 {Hello, pack 12} -font &terminus"));
     dgx_tcl_deinit(&c);
     screen = lent;
     CHECK(screen_drawn() && screens_equal());
@@ -324,23 +324,23 @@ static void test_font_of_axis(const dgx_romfs_t *fs)
     dgx_tcl_t tcl;
     CHECK(setup(&tcl, fs));
     font_releases = 0;
-    CHECK(run(&tcl, "set c [dgx chart 30 4 80 40 8]\ndgx series $c line 0xffffff\n"
+    CHECK(run(&tcl, "set c [dgx chart new 30 4 80 40 8]\ndgx chart series $c line 0xffffff\n"
                     "set f [romfs font &res fonts/f.dgxf]\n"
-                    "dgx axis &screen $c left -font $f\ndgx axis &screen $c bottom -font $f -labels {a b}\n"
-                    "dgx axis &screen $c left -font $f\nunset f\n"));
+                    "dgx chart axis &screen $c left -font $f\ndgx chart axis &screen $c bottom -font $f -labels {a b}\n"
+                    "dgx chart axis &screen $c left -font $f\nunset f\n"));
     CHECK(font_releases == 1);
     clear_screens();
-    CHECK(run(&tcl, "dgx push &screen $c 1 ; dgx plot &screen $c"));
+    CHECK(run(&tcl, "dgx chart push &screen $c 1 ; dgx chart draw &screen $c"));
     CHECK(screen_drawn() && drawing.used > 0);
     /* another font in place of one axis, none for the other: the font of the pack goes with its last holder */
-    CHECK(run(&tcl, "dgx axis &screen $c left\ndgx axis &screen $c bottom -font {}\ndgx plot &screen $c"));
+    CHECK(run(&tcl, "dgx chart axis &screen $c left\ndgx chart axis &screen $c bottom -font {}\ndgx chart draw &screen $c"));
     const size_t without = drawing.used;
-    CHECK(run(&tcl, "dgx axis &screen $c right -font [romfs font &res fonts/f.dgxf]\ndgx plot &screen $c"));
+    CHECK(run(&tcl, "dgx chart axis &screen $c right -font [romfs font &res fonts/f.dgxf]\ndgx chart draw &screen $c"));
     CHECK(drawing.used > without);
     CHECK(run(&tcl, "unset c"));
     CHECK(drawing.used == 0 && drawing_live == 0);
     /* a chart and its font still there at the end of the interpreter */
-    CHECK(run(&tcl, "set c [dgx chart 30 4 80 40 8]\ndgx axis &screen $c left -font [romfs font &res fonts/f.dgxf]"));
+    CHECK(run(&tcl, "set c [dgx chart new 30 4 80 40 8]\ndgx chart axis &screen $c left -font [romfs font &res fonts/f.dgxf]"));
     done(&tcl);
 }
 
@@ -358,11 +358,11 @@ static void test_read(const dgx_romfs_t *fs)
     CHECK(said(want));
     /* the text is drawn as the same text of the script */
     clear_screens();
-    CHECK(run(&tcl, "dgx text &screen 0 20 [string trim [romfs read &res texts/help.txt]]"));
+    CHECK(run(&tcl, "dgx text draw &screen 0 20 [string trim [romfs read &res texts/help.txt]]"));
     dgx_screen_t *lent = screen;
     screen             = expect;
     dgx_tcl_t c;
-    CHECK(setup(&c, fs) && run(&c, "dgx text &screen 0 20 {Привет, DGX!}"));
+    CHECK(setup(&c, fs) && run(&c, "dgx text draw &screen 0 20 {Привет, DGX!}"));
     dgx_tcl_deinit(&c);
     screen = lent;
     CHECK(screen_drawn() && screens_equal());
@@ -528,9 +528,9 @@ static void test_charts_of_two_fonts(const dgx_romfs_t *fs)
     for (int i = 0; i < 2; ++i) {
         dgx_tcl_t tcl;
         CHECK(setup(&tcl, fs));
-        CHECK(run(&tcl, "set lent [dgx chart 2 2 40 20 8]\ndgx series $lent line 0xffffff\ndgx axis &screen $lent left -font &font\n"
-                        "set packed [dgx chart 50 2 40 20 8]\ndgx series $packed line 0xffffff\n"
-                        "dgx axis &screen $packed left -font [romfs font &res fonts/f.dgxf]\n"));
+        CHECK(run(&tcl, "set lent [dgx chart new 2 2 40 20 8]\ndgx chart series $lent line 0xffffff\ndgx chart axis &screen $lent left -font &font\n"
+                        "set packed [dgx chart new 50 2 40 20 8]\ndgx chart series $packed line 0xffffff\n"
+                        "dgx chart axis &screen $packed left -font [romfs font &res fonts/f.dgxf]\n"));
         CHECK(run(&tcl, orders[i]));
         CHECK(drawing.used == 0 && drawing_live == 0);
         done(&tcl);
@@ -539,7 +539,7 @@ static void test_charts_of_two_fonts(const dgx_romfs_t *fs)
 
 #define HOLD_ONE                                                                                                        \
     "set p [romfs picture &res pictures/icon.dgxi]\nset f [romfs font &res fonts/f.dgxf]\n"                             \
-    "set c [dgx chart 2 2 40 20 8]\ndgx series $c line 0xffffff\ndgx axis &screen $c left -font $f\n"
+    "set c [dgx chart new 2 2 40 20 8]\ndgx chart series $c line 0xffffff\ndgx chart axis &screen $c left -font $f\n"
 
 /* two interpreters with records of both at once, dropped in either order */
 static void test_two_interpreters(const dgx_romfs_t *fs)
@@ -553,7 +553,7 @@ static void test_two_interpreters(const dgx_romfs_t *fs)
         dgx_tcl_deinit(&tcl[first]);
         CHECK(drawing.used == one);
         clear_screens();
-        CHECK(run(&tcl[!first], "dgx image &screen 0 0 $p ; dgx text &screen 20 20 x -font $f ; dgx plot &screen $c"));
+        CHECK(run(&tcl[!first], "dgx image draw &screen 0 0 $p ; dgx text draw &screen 20 20 x -font $f ; dgx chart draw &screen $c"));
         CHECK(screen_drawn());
         done(&tcl[!first]);
     }
@@ -615,7 +615,7 @@ static void test_lent(void)
     CHECK(setup(&tcl, &mapped));
     CHECK(dgx_tcl_ref_add(&tcl, "&icon", &dgx_tcl_image_picture_type, &file) == DGX_TCL_OK);
     picture_releases = font_releases = 0;
-    CHECK(run(&tcl, "set i &icon ; set f &font\ndgx image &screen 0 0 $i\ndgx text &screen 0 20 x -font $f\nunset i f"));
+    CHECK(run(&tcl, "set i &icon ; set f &font\ndgx image draw &screen 0 0 $i\ndgx text draw &screen 0 20 x -font $f\nunset i f"));
     CHECK(dgx_tcl_ref_remove(&tcl, "&icon") == DGX_TCL_OK);
     done(&tcl);
     CHECK(picture_releases == 0 && font_releases == 0);

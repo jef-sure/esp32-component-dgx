@@ -10,9 +10,6 @@
 /* font0-ss: the numbers below are of the font as it is in src/fonts */
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 #define W 330
 #define H 110
 #define X 8
@@ -124,33 +121,33 @@ int main(void)
     const dgx_font_t  *font = &font0ss;
     const char  *from = "привет", *to = "участникам";
     dgx_screen_t *a = screen(), *b = screen();
-    dgx_hw_draw_text(a, X, Y, font, from, SCALE, 3, 0xff, true);
-    dgx_hw_draw_text(b, X, Y, font, to, SCALE, 3, 0xff, true);
+    dgx_hw_draw(&(dgx_hw_context_t){.scr = a, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff, .joined = true}, X, Y, from);
+    dgx_hw_draw(&(dgx_hw_context_t){.scr = b, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff, .joined = true}, X, Y, to);
 
     /* a line as a whole: as many pairs as the longer way has strokes, the ends are the two texts */
     dgx_hw_morph_t *m = dgx_hw_morph_create(font, from, to, true);
     int             na = strokes_of(font, from, true), nb = strokes_of(font, to, true);
     CHECK(m && m->number == (na > nb ? na : nb) && m->changes);
     dgx_screen_t *s = screen();
-    dgx_hw_morph_draw(m, 0, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 0);
     CHECK(same(s, a) && in_box(m, s, 3));
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 1, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 1);
     CHECK(same(s, b) && in_box(m, s, 3));
     /* the curves follow one another as the pen goes: every pair begins where the one before ended, or after a lift */
     for (int i = 0; i < m->number; ++i) CHECK(m->nothing[i] == 0);
     /* between the texts: a line of its own, of about as much ink, inside the box, and t outside 0 .. 1 is an end */
     for (int k = 1; k < 10; ++k) {
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(m, k / 10.0f, s, X, Y, SCALE, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, k / 10.0f);
         CHECK(in_box(m, s, 3));
         CHECK(ink(s) > ink(a) / 3 && ink(s) < ink(a) + ink(b));
     }
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 0.5f, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 0.5f);
     CHECK(apart(s, a) > 50 && apart(s, b) > 50);
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, -3, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, -3);
     CHECK(same(s, a));
     dgx_hw_morph_destroy(&m);
     CHECK(m == NULL);
@@ -160,7 +157,7 @@ int main(void)
     m = dgx_hw_morph_create(font, to, from, true);
     CHECK(m && m->number == (na > nb ? na : nb));
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 1, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 1);
     CHECK(same(s, a));
     dgx_hw_morph_destroy(&m);
     m = dgx_hw_morph_create(font, from, from, true);
@@ -171,22 +168,22 @@ int main(void)
     m = dgx_hw_morph_create(font, "", to, true);
     CHECK(m && m->number == nb && m->changes && m->nothing[0] == DGX_HW_MORPH_FROM_NOTHING);
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 0, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 0);
     CHECK(ink(s) == 0);
-    dgx_hw_morph_draw(m, 0.5f, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 0.5f);
     CHECK(ink(s) > 0 && ink(s) < ink(b));
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 1, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 1);
     CHECK(same(s, b));
     dgx_hw_morph_destroy(&m);
     m = dgx_hw_morph_create(font, to, " ", true);
     CHECK(m && m->nothing[0] == DGX_HW_MORPH_TO_NOTHING);
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    dgx_hw_morph_draw(m, 1, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 1);
     CHECK(ink(s) == 0);
     dgx_hw_morph_destroy(&m);
     CHECK(dgx_hw_morph_create(font, "", " @", true) == NULL);
-    dgx_hw_morph_draw(NULL, 0.5f, s, X, Y, SCALE, 3, 0xff);
+    dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, NULL, 0.5f);
     int l, t, r, bt;
     CHECK(!dgx_hw_morph_box(NULL, &l, &t, &r, &bt));
 
@@ -209,12 +206,12 @@ int main(void)
     }
     for (int end = 0; end < 2; ++end) {
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        for (size_t i = 0; i < text->length; ++i) dgx_hw_morph_draw(text->letters[i], end, s, X, Y, SCALE, 3, 0xff);
+        for (size_t i = 0; i < text->length; ++i) dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, text->letters[i], end);
         CHECK(same(s, end ? b : a));
     }
     /* one after another: the first letters are already of the second text while the last ones are still of the first */
     dgx_fill_rectangle(s, 0, 0, W, H, 0);
-    for (size_t i = 0; i < text->length; ++i) dgx_hw_morph_draw(text->letters[i], i < 3 ? 1 : 0, s, X, Y, SCALE, 3, 0xff);
+    for (size_t i = 0; i < text->length; ++i) dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, text->letters[i], i < 3 ? 1 : 0);
     CHECK(ink(s) > 0 && apart(s, a) > 20 && apart(s, b) > 20);
     CHECK(dgx_hw_morph_text_duration_us(text, 1000, 250) == 9 * 250 + 1000);
     dgx_hw_morph_text_destroy(&text);
@@ -225,14 +222,14 @@ int main(void)
     dgx_hw_morph_shift(m, 40, -10, -5, 20);
     {
         dgx_screen_t *moved = screen();
-        dgx_hw_draw_text(moved, X + 16, Y - 4, font, from, SCALE, 3, 0xff, true);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = moved, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff, .joined = true}, X + 16, Y - 4, from);
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(m, 0, s, X, Y, SCALE, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 0);
         CHECK(same(s, moved) && in_box(m, s, 3));
         dgx_fill_rectangle(moved, 0, 0, W, H, 0);
-        dgx_hw_draw_text(moved, X - 2, Y + 8, font, to, SCALE, 3, 0xff, true);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = moved, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff, .joined = true}, X - 2, Y + 8, to);
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(m, 1, s, X, Y, SCALE, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, m, 1);
         CHECK(same(s, moved));
         dgx_screen_destroy(&moved);
     }
@@ -252,15 +249,15 @@ int main(void)
         dgx_screen_t *digit = screen();
         for (int end = 0; end < 2; ++end) {
             dgx_fill_rectangle(digit, 0, 0, W, H, 0);
-            dgx_hw_draw_text_xy(digit, 30, 100, font, end ? "8" : "3", 0.33f, 0.7f, 3, 0xff, false);
+            dgx_hw_draw(&(dgx_hw_context_t){.scr = digit, .font = font, .scale_x = 0.33f, .scale_y = 0.7f, .width = 3, .color = 0xff}, 30, 100, end ? "8" : "3");
             dgx_fill_rectangle(s, 0, 0, W, H, 0);
-            dgx_hw_morph_draw_xy(m, end, s, 30, 100, 0.33f, 0.7f, 3, 0xff);
+            dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = 0.33f, .scale_y = 0.7f, .width = 3, .color = 0xff}, 30, 100, m, end);
             CHECK(same(s, digit));
         }
         dgx_fill_rectangle(digit, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(m, 0.4f, digit, 30, 100, 0.5f, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = digit, .scale_x = 0.5f, .width = 3, .color = 0xff}, 30, 100, m, 0.4f);
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw_xy(m, 0.4f, s, 30, 100, 0.5f, 0.5f, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = 0.5f, .width = 3, .color = 0xff}, 30, 100, m, 0.4f);
         CHECK(apart(s, digit) == 0 && apart(digit, s) == 0 && ink(s) > 0);
         dgx_screen_destroy(&digit);
     }
@@ -293,13 +290,13 @@ int main(void)
         CHECK(way_of(text->letters[0]) < way_in_order(font, "2", "9") * 0.5f);
         /* the ends are the digits themselves, whichever way their curves were taken */
         dgx_screen_t *two = screen(), *nine = screen();
-        dgx_hw_draw_text(two, X, Y, font, "2", SCALE, 3, 0xff, false);
-        dgx_hw_draw_text(nine, X, Y, font, "9", SCALE, 3, 0xff, false);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = two, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, "2");
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = nine, .font = font, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, "9");
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(text->letters[0], 0, s, X, Y, SCALE, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, text->letters[0], 0);
         CHECK(same(s, two));
         dgx_fill_rectangle(s, 0, 0, W, H, 0);
-        dgx_hw_morph_draw(text->letters[0], 1, s, X, Y, SCALE, 3, 0xff);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = SCALE, .width = 3, .color = 0xff}, X, Y, text->letters[0], 1);
         CHECK(same(s, nine));
         dgx_screen_destroy(&two);
         dgx_screen_destroy(&nine);
@@ -337,5 +334,3 @@ int main(void)
     dgx_screen_destroy(&b);
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

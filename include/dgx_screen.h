@@ -11,26 +11,24 @@ extern "C"
 
 #include "bus/dgx_bus_protocols.h"
 #include "dgx_bits.h"
-#include "dgx_deprecated.h"
 #include "esp_err.h"
 
-struct _dgx_screen_t;
+struct dgx_screen_t;
 struct dgx_screen_control_t;
 
-typedef void (*dgx_scr_set_area_func)(struct _dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom);
-typedef void (*dgx_scr_update_area_func)(struct _dgx_screen_t *scr, int left, int right, int top, int bottom);
-typedef void (*dgx_scr_write_area_func)(struct _dgx_screen_t *scr, uint8_t *data, uint32_t lenbits);
-typedef void (*dgx_scr_draw_pixel_func)(struct _dgx_screen_t *scr, int x, int y, uint32_t color);
-typedef uint32_t (*dgx_scr_read_pixel_func)(struct _dgx_screen_t *scr, int x, int y);
-typedef void (*dgx_scr_screen_wait_buffer_func)(struct _dgx_screen_t *scr);
-typedef void (*dgx_scr_screen_destroy_func)(struct _dgx_screen_t **pscr);
-// typedef void (*dgx_scr_wait_buffer_func)(struct _dgx_screen_t *scr);
+typedef void (*dgx_scr_set_area_func)(struct dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom);
+typedef void (*dgx_scr_update_area_func)(struct dgx_screen_t *scr, int left, int right, int top, int bottom);
+typedef void (*dgx_scr_write_area_func)(struct dgx_screen_t *scr, uint8_t *data, uint32_t lenbits);
+typedef void (*dgx_scr_draw_pixel_func)(struct dgx_screen_t *scr, int x, int y, uint32_t color);
+typedef uint32_t (*dgx_scr_read_pixel_func)(struct dgx_screen_t *scr, int x, int y);
+typedef void (*dgx_scr_screen_wait_buffer_func)(struct dgx_screen_t *scr);
+typedef void (*dgx_scr_screen_destroy_func)(struct dgx_screen_t **pscr);
 
 /* optimized functions <!-- */
-typedef void (*dgx_scr_fill_rectangle_func)(struct _dgx_screen_t *scr, int x, int y, int w, int h, uint32_t color);
-typedef void (*dgx_scr_line_func)(struct _dgx_screen_t *scr, int x1, int y1, int x2, int y2, uint32_t color);
-typedef void (*dgx_scr_circle_func)(struct _dgx_screen_t *scr, int x, int y, int r, uint32_t color);
-typedef void (*dgx_scr_solid_circle_func)(struct _dgx_screen_t *scr, int x, int y, int r, uint32_t color);
+typedef void (*dgx_scr_fill_rectangle_func)(struct dgx_screen_t *scr, int x, int y, int w, int h, uint32_t color);
+typedef void (*dgx_scr_line_func)(struct dgx_screen_t *scr, int x1, int y1, int x2, int y2, uint32_t color);
+typedef void (*dgx_scr_circle_func)(struct dgx_screen_t *scr, int x, int y, int r, uint32_t color);
+typedef void (*dgx_scr_solid_circle_func)(struct dgx_screen_t *scr, int x, int y, int r, uint32_t color);
 /* optimized functions --> */
 
 typedef enum
@@ -128,7 +126,7 @@ typedef enum
     DgxVirtualBackScreen      //
 } dgx_screen_subtype_t;
 
-typedef struct _dgx_screen_t
+typedef struct dgx_screen_t
 {
     const char          *screen_name;
     int                  screen_submodel;
@@ -175,10 +173,7 @@ typedef struct _dgx_screen_t
     /* basic functions */
     dgx_scr_set_area_func           set_area;
     dgx_scr_write_area_func         write_area;
-    union {
-        dgx_scr_screen_wait_buffer_func wait; /* called by dgx_screen_wait() */
-        dgx_scr_screen_wait_buffer_func wait_buffer DGX_DEPRECATED("use dgx_screen_wait(scr)");
-    };
+    dgx_scr_screen_wait_buffer_func wait; /* called by dgx_screen_wait() */
     dgx_scr_draw_pixel_func         set_pixel;
     dgx_scr_read_pixel_func         get_pixel;
     /*
@@ -197,7 +192,7 @@ typedef struct _dgx_screen_t
     dgx_scr_circle_func         circle;
     dgx_scr_solid_circle_func   solid_circle;
     /* the overlay layer of the screen, or of the screen this one is the layer of; NULL when none: see dgx_overlay.h */
-    struct _dgx_overlay_t *overlay;
+    struct dgx_overlay_t *overlay;
     /*
      * The program's own: what its functions given to the screen need, such as an update_screen of its
      * own. DGX neither reads nor writes it, and it is NULL when the screen is made.
@@ -230,33 +225,23 @@ typedef struct dgx_screen_control_t
     esp_err_t (*brightness)(dgx_screen_t *scr, uint8_t level);
 } dgx_screen_control_t;
 
-typedef struct dgx_point_2d
+typedef struct dgx_point_2d_t
 {
     int16_t x;
     int16_t y;
 } dgx_point_2d_t;
 
-/* the overlay layer the screen has, or is, let go of: see dgx_overlay.h */
-void dgx_overlay_forget(dgx_screen_t *scr);
-
 /**
  * @brief Destroy a screen allocated by a driver or virtual-screen constructor.
  * @param _pscr In/out pointer to the screen pointer. Set to NULL on return. NULL, or a pointer to NULL, does nothing.
  */
-static inline void dgx_screen_destroy(dgx_screen_t **_pscr)
-{
-    if (!_pscr || !*_pscr) return;
-    if ((*_pscr)->overlay) dgx_overlay_forget(*_pscr);
-    if ((*_pscr)->destroy) (*_pscr)->destroy(_pscr);
-    *_pscr = NULL;
-}
+void dgx_screen_destroy(dgx_screen_t **_pscr);
 
 /**
  * @brief Turn or mirror the picture of a display: the same call for every driver.
  *
- * The three arguments are those of the driver's own call, dgx_ili9341_orientation()
- * and the like, which stay: the direction of x, the direction of y, and whether
- * the axes are swapped. The width and height of the screen follow. What is on
+ * dir_x is the direction of x, dir_y that of y, and swap_xy tells whether the
+ * axes are swapped. The width and height of the screen follow. What is on
  * the screen is not redrawn for a color display: turn it before drawing.
  *
  * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED for a screen that is not turned: a
@@ -521,24 +506,6 @@ static inline uint32_t dgx_screen_rgb(const dgx_screen_t *_scr, uint8_t r, uint8
     const uint32_t gray = (r * 77u + g * 150u + b * 29u) >> 8;
     if (_scr->color_bits == 1) return gray >= 128;
     return _scr->color_bits == 4 ? gray & 0xf0u : gray;
-}
-
-/**
- * @deprecated The name dgx_screen_batch_begin() had before.
- */
-DGX_DEPRECATED("use dgx_screen_batch_begin()")
-static inline int dgx_screen_progress_up(dgx_screen_t *_scr)
-{
-    return dgx_screen_batch_begin(_scr);
-}
-
-/**
- * @deprecated The name dgx_screen_batch_end() had before.
- */
-DGX_DEPRECATED("use dgx_screen_batch_end()")
-static inline int dgx_screen_progress_down(dgx_screen_t *_scr)
-{
-    return dgx_screen_batch_end(_scr);
 }
 
 #ifdef __cplusplus

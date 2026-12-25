@@ -67,11 +67,11 @@ static dgx_bus_protocols_t rgb = {.bus_type = DGX_BUS_RGB, .bus_name = "RGB"};
 static dgx_rgb_spi_t       spi;
 static bool                has_spi, video_works;
 
-bool dgx_rgb_video_setup(dgx_bus_protocols_t *bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames)
+esp_err_t dgx_rgb_video_setup(dgx_bus_protocols_t *bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames)
 {
     (void)bus, (void)video, (void)swap_rb, (void)frames;
     video_after = words_n;
-    return video_works;
+    return video_works ? ESP_OK : ESP_FAIL;
 }
 dgx_bus_protocols_t *dgx_rgb_spi_bus(dgx_bus_protocols_t *bus) { return bus == &rgb && has_spi ? &spi.protocols : NULL; }
 uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus) { (void)bus; return 16000000u; }
@@ -94,7 +94,7 @@ static void begin(bool with_spi)
 
 static dgx_screen_t *make(const dgx_rgb_panel_t *panel)
 {
-    return dgx_rgb_panel_init(&rgb, panel, GPIO_NUM_NC, LIGHT, 16, DgxScreenRGB, DgxRgbOneFrame);
+    return dgx_rgb_panel_init(&rgb, GPIO_NUM_NC, LIGHT, 16, DgxScreenRGB, panel, DgxRgbOneFrame);
 }
 
 /* the words from `at` on are those of the table; the place after them, or -1 */
@@ -182,21 +182,10 @@ static void test_without(void)
     CHECK(level[LIGHT] != 1); /* and no backlight */
 }
 
-/* the names of before are the same panels */
-static void test_names(void)
-{
-    DGX_DEPRECATED_USE_BEGIN
-    const dgx_rgb_panel_t *volatile before[] = {&dgx_rgb_panel_jc8048b070n, &dgx_rgb_panel_jc1060f570};
-    DGX_DEPRECATED_USE_END
-    CHECK(before[0] == &dgx_rgb_panel_ek9716_800x480);
-    CHECK(before[1] == &dgx_rgb_panel_jd9165_1024x600);
-}
-
 int main(void)
 {
     test_words();
     test_st7701();
     test_without();
-    test_names();
     CHECK_DONE();
 }

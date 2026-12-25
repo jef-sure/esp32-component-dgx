@@ -134,7 +134,7 @@ static dgx_screen_t *display_init(void)
 {
     dgx_bus_protocols_t *bus = dgx_spi_init(EXAMPLE_LCD_HOST, SPI_DMA_CH_AUTO, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MOSI, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MISO,
                                             (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CLK, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CS, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_DC,
-                                            EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000, 0);
+                                            EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000);
     if (!bus) {
         ESP_LOGE(TAG, "dgx_spi_init failed");
         return NULL;

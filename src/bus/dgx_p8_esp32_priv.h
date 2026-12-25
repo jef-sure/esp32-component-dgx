@@ -10,7 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
-typedef struct _dgx_p8_bus_t {
+typedef struct dgx_p8_bus_t {
     dgx_bus_protocols_t       protocols;
     esp_lcd_i80_bus_handle_t  i80_bus;
     bool                      owns_i80_bus; /* the bus was created by DGX for this display */

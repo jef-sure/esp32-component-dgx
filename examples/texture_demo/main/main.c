@@ -129,7 +129,7 @@ static void draw_card(dgx_screen_t *card)
     write_in(card, "DGX", 8, 10, CARD_W - 32, CARD_H - 18, 3, ink);
     uint32_t       red = dgx_rgb_to_16(240, 70, 70);
     int            cx = CARD_W - 13, cy = 14, r = 6;
-    int16_t        advance;
+    int            advance;
     const dgx_glyph_t *c = dgx_font_glyph(&DroidSansRegular9, 'C', &advance);
     if (c) {
         /* the letter is put by its base line: its box goes around the middle of the circle */
@@ -146,7 +146,7 @@ void app_main(void)
         EXAMPLE_LCD_HOST, SPI_DMA_CH_AUTO,
         (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MOSI, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_MISO,
         (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CLK, (gpio_num_t)EXAMPLE_LCD_PIN_NUM_CS,
-        (gpio_num_t)EXAMPLE_LCD_PIN_NUM_DC, EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000, 0);
+        (gpio_num_t)EXAMPLE_LCD_PIN_NUM_DC, EXAMPLE_LCD_SPI_CLOCK_MHZ * 1000 * 1000);
     if (!bus) {
         ESP_LOGE(TAG, "dgx_spi_init failed");
         return;

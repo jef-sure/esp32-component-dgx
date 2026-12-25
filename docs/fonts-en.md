@@ -609,13 +609,11 @@ the fonts and their licenses (see
 ```c
 /* text: DejaVu Sans Mono Book at 48 px (12 pt x 4), made for this board */
 extern const dgx_font_t dgx_font_text;
-#define dgx_font_text() DGX_FONT_CALLED(dgx_font_text)
 #define DGX_FONT_TEXT_MADE 1
 #define DGX_FONT_TEXT_PX 48
 
 /* keys: DejaVu Sans Book at 24 px (4 mm), made for this board */
 extern const dgx_font_t dgx_font_keys;
-#define dgx_font_keys() DGX_FONT_CALLED(dgx_font_keys)
 #define DGX_FONT_KEYS_MADE 1
 #define DGX_FONT_KEYS_PX 24
 #define DGX_FONT_KEYS_MM 4
@@ -646,8 +644,6 @@ extern const dgx_font_t dgx_font_keys;
   whose glyphs hold pointers, as every font font2c made before DGX 0.12.1,
   does not build with this DGX: the build refuses it and names the command
   that rewrites it (see [Fonts of C made before 0.12.1](#fonts-of-c-made-before-0121)).
-- `dgx_font_<need>()`, the call of before 0.12, still builds until DGX 1.0,
-  with a warning, and gives the font without `const`, as the function did.
 - `DGX_FONT_<NEED>_MADE` is 1 if the font was made for this board (its size
   is already in display pixels; draw text with `scale` 1) and 0 if it is a
   handwritten font, whose size is chosen when text is drawn, or an existing

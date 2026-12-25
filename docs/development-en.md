@@ -36,10 +36,8 @@ A new function on that way gets the mark. The piece has to stay shorter than
 
 ## How calls are named and shaped
 
-The rules a new call follows. Calls written before some of them differ and
-keep working; where a call got a new name or form, the earlier one is
-deprecated and works as it did, see
-[Deprecated names](api-en.md#deprecated-names).
+The rules a new call follows. What DGX 1.0 promises to keep, and how to move
+to it from an earlier version, is in [The API of DGX 1.0](changes-1.0-en.md).
 
 - **Names.** `dgx_<thing>_<verb>()`. A filled figure is `dgx_fill_*()`, an
   outline or a line `dgx_draw_*()`. A call that takes its choices in a
@@ -85,7 +83,7 @@ Table 1. Which headers a program includes and which only a driver of a new displ
 | For | Headers |
 | --- | --- |
 | a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_romfs.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
-| a driver | `dgx_screen_with_bus.h`, `dgx_screen_functions.h`, `dgx_spi_area_protocol.h`, `drivers/dgx_lcd_init.h`, `bus/dgx_bus_protocols.h`, `dgx_arch.h`; what they declare is not kept stable between versions as the calls of a program are |
+| a driver | `dgx_screen_with_bus.h`, `dgx_screen_functions.h`, `dgx_bw_screen_functions.h`, `dgx_pixels.h`, `dgx_spi_area_protocol.h`, `drivers/dgx_lcd_init.h`, `bus/dgx_bus_protocols.h`, `bus/dgx_dsi_driver.h`, `bus/dgx_rgb_driver.h`, `dgx_arch.h`; what they declare is not kept stable between versions as the calls of a program are |
 
 ## Host tests
 
@@ -172,9 +170,7 @@ flashes nothing.
 The documents are checked against the code by `make -C test/docs`: every
 function the headers of a program declare, those of Table 1, is named in
 [the API reference](api-en.md), or for a panel or a bus in
-[Supported panels](panels-en.md); a deprecated one and one that
-[Changes planned for DGX 1.0](changes-1.0-en.md) takes out of those headers
-are left out. In a checkout of git every link of the documents to a file of
+[Supported panels](panels-en.md). In a checkout of git every link of the documents to a file of
 the repository, by a relative path or by its address on GitHub, has to find
 the file and the heading. A new call fails it until it is written down. It
 needs Python 3.

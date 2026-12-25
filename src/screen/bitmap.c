@@ -3,6 +3,7 @@
 
 #include "dgx_bitmap.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 
 int dgx_bw_bitmap_foreach_set(dgx_bw_bitmap_t *bmap, dgx_bw_bitmap_pixel_func_t func, void *user_data)
 {

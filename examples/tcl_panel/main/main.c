@@ -245,7 +245,7 @@ void app_main(void)
     if (card_bus() != ESP_OK) ESP_LOGE(TAG, "the bus of the card is not set up: a pack comes only by cable");
 
     dgx_bus_protocols_t *bus = dgx_spi_init(LCD_HOST, SPI_DMA_CH_AUTO, (gpio_num_t)PIN_MOSI, (gpio_num_t)PIN_MISO, (gpio_num_t)PIN_CLK,
-                                            (gpio_num_t)PIN_CS, (gpio_num_t)PIN_DC, SPI_CLOCK_MHZ * 1000 * 1000, 0);
+                                            (gpio_num_t)PIN_CS, (gpio_num_t)PIN_DC, SPI_CLOCK_MHZ * 1000 * 1000);
     if (!bus) {
         ESP_LOGE(TAG, "dgx_spi_init failed");
         return;

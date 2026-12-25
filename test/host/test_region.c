@@ -11,9 +11,6 @@
 #include "dgx_vscreen.h"
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 /*
  * A part of an 8-bit virtual screen sent to a 16-bit one, and the area a
  * screen has changed in: what a program that shows a virtual screen by parts
@@ -100,7 +97,6 @@ static void panel_piece(const uint8_t *data, uint32_t lenbits)
     if (lenbits / 8 > piece_most) piece_most = lenbits / 8;
 }
 
-
 static void panel_set_area(dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom)
 {
     (void)scr;
@@ -136,7 +132,7 @@ static void panel_wait(dgx_screen_t *scr)
  */
 static int indexed_calls, indexed_taken, indexed_refuse_every, indexed_least, indexed_scaled;
 
-static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool panel_write_indexed(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                 const dgx_bus_indexed_t *picture)
 {
     (void)bus;
@@ -297,7 +293,7 @@ static void test_region(void)
 static int      ink_calls, ink_taken, ink_refuse_every;
 static uint16_t ink_colors[256];
 
-static bool panel_write_ink(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
+static bool panel_write_ink(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
                             uint32_t pitch, uint32_t paper, uint32_t color)
 {
     (void)bus;
@@ -509,8 +505,8 @@ static void test_marks(void)
         dgx_hw_writing_t writing;
         const char      *text = texts[k % 3];
         float            effort = dgx_hw_text_effort(font, text, true, &pace);
-        if (k < 3) dgx_hw_writing_begin(&writing, s, 6, 70, font, text, 0.25f + 0.05f * k, 2 + k, 200, true, &pace);
-        else dgx_hw_writing_begin_xy(&writing, s, 6, 70, font, text, 0.2f, 0.45f, 3, 200, k & 1, &pace);
+        if (k < 3) dgx_hw_writing_begin_with(&writing, &(dgx_hw_context_t){.scr = s, .font = font, .scale_x = 0.25f + 0.05f * k, .width = 2 + k, .color = 200, .joined = true, .pace = pace}, 6, 70, text);
+        else dgx_hw_writing_begin_with(&writing, &(dgx_hw_context_t){.scr = s, .font = font, .scale_x = 0.2f, .scale_y = 0.45f, .width = 3, .color = 200, .joined = k & 1, .pace = pace}, 6, 70, text);
         int  steps = 0, written = 0;
         bool finished = false;
         for (float at = 0; !finished && steps < 5000; at += effort / 173, ++steps) {
@@ -530,7 +526,7 @@ static void test_marks(void)
         int l, t, w, h;
         dgx_screen_take_dirty(s, &l, &t, &w, &h);
         snapshot(s);
-        dgx_hw_morph_draw_xy(m, k / 20.0f, s, 4, 80, 0.3f, 0.4f, 3, 255);
+        dgx_hw_morph_draw_with(&(dgx_hw_context_t){.scr = s, .scale_x = 0.3f, .scale_y = 0.4f, .width = 3, .color = 255}, 4, 80, m, k / 20.0f);
         CHECK(changed_outside(s, &changed) == 0 && changed > 300);
     }
     dgx_hw_morph_destroy(&m);
@@ -547,5 +543,3 @@ int main(void)
     test_marks();
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_colors.h"
 #include "dgx_font.h"
 #include "dgx_morph_render.h"
@@ -53,7 +54,7 @@ typedef uint32_t __attribute__((may_alias)) dgx_glow_word_t;
 /* a 16-bit pixel in the buffer a screen sends from */
 typedef uint16_t __attribute__((may_alias)) dgx_glow_color16_t;
 
-struct dgx_morph_glow {
+struct dgx_morph_glow_t {
     int width, height;
     int radius;
     int *rlut;          /* falloff by squared distance */
@@ -233,17 +234,18 @@ static bool glow_filter_room(dgx_morph_glow_t *glow)
     return glow->shown != NULL;
 }
 
-bool dgx_morph_glow_set_filter(dgx_morph_glow_t *glow, dgx_morph_glow_filter_t filter, void *user_data)
+esp_err_t dgx_morph_glow_set_filter(dgx_morph_glow_t *glow, dgx_morph_glow_filter_t filter, void *user_data)
 {
-    if (!glow) return false;
+    if (!glow) return ESP_ERR_INVALID_ARG;
     free(glow->shown);
     free(glow->rows);
     glow->shown = glow->rows = NULL;
     glow->filter = filter;
     glow->filter_data = user_data;
-    if (!filter) return true;
-    if (!glow_filter_room(glow)) glow->filter = NULL;
-    return glow->filter != NULL;
+    if (!filter) return ESP_OK;
+    if (glow_filter_room(glow)) return ESP_OK;
+    glow->filter = NULL;
+    return ESP_ERR_NO_MEM;
 }
 
 /* a row of the frame as dgx_morph_glow_blur() in one pass leaves it; rows asked for in turn are each blurred across once */
@@ -439,7 +441,7 @@ esp_err_t dgx_morph_glow_present(dgx_morph_glow_t *glow, float t, dgx_screen_t *
 /* Sprite                                                               */
 /* ------------------------------------------------------------------ */
 
-struct dgx_morph_sprite {
+struct dgx_morph_sprite_t {
     dgx_screen_t *vpoint;  /* 8-bit dot sprite */
     dgx_screen_t *target;
     bool has_lut;

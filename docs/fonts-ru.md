@@ -597,13 +597,11 @@ Guition JC1060P470: обе панели показывают промежуто�
 ```c
 /* text: DejaVu Sans Mono Book at 48 px (12 pt x 4), made for this board */
 extern const dgx_font_t dgx_font_text;
-#define dgx_font_text() DGX_FONT_CALLED(dgx_font_text)
 #define DGX_FONT_TEXT_MADE 1
 #define DGX_FONT_TEXT_PX 48
 
 /* keys: DejaVu Sans Book at 24 px (4 mm), made for this board */
 extern const dgx_font_t dgx_font_keys;
-#define dgx_font_keys() DGX_FONT_CALLED(dgx_font_keys)
 #define DGX_FONT_KEYS_MADE 1
 #define DGX_FONT_KEYS_PX 24
 #define DGX_FONT_KEYS_MM 4
@@ -634,8 +632,6 @@ extern const dgx_font_t dgx_font_keys;
   указатели, как у всех шрифтов font2c до DGX 0.12.1, с этим DGX не
   собирается: сборка его отвергает и называет команду, которая его
   переписывает (см. [Шрифты на C, сделанные до 0.12.1](#шрифты-на-c-сделанные-до-0121)).
-- `dgx_font_<запрос>()`, вызов до 0.12, собирается до DGX 1.0 с
-  предупреждением и даёт шрифт без `const`, как давала функция.
 - `DGX_FONT_<ЗАПРОС>_MADE` — 1, если шрифт сделан под эту плату (его
   размер уже в пикселях дисплея, текст рисуется с `scale` 1); 0, если это
   рукописный шрифт, размер которого выбирается при выводе текста, или шрифт,

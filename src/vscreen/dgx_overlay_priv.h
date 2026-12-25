@@ -22,7 +22,7 @@ extern "C" {
 // @formatter:on
 #endif
 
-typedef struct _dgx_overlay_t {
+typedef struct dgx_overlay_t {
     dgx_bus_overlay_t        bus;     /* what the transfers mix in */
     dgx_screen_t            *display; /* the screen it lies over */
     dgx_screen_t            *layer;

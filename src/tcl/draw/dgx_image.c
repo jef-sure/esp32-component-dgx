@@ -2,9 +2,9 @@
  * dgx_image.c
  *
  *  The commands dgx of the Tcl interpreter for pictures of .dgxi files,
- *  described in dgx_image.tcmd: a picture drawn on a screen, how many
- *  pictures a file holds, how long a picture of an animation is shown, and
- *  which picture a time shows.
+ *  described in dgx_image.tcmd: a picture drawn on a screen, its size, how
+ *  many pictures a file holds, how long a picture of an animation is shown,
+ *  and which picture a time shows.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
@@ -29,18 +29,28 @@ static bool index_ok(dgx_tcl_call_t *call, const dgx_image_file_t *file, int32_t
     return false;
 }
 
-dgx_tcl_status_t dgx_tcl_image_count(dgx_tcl_call_t *call, const dgx_image_file_t *picture)
+dgx_tcl_status_t dgx_tcl_image_image_count(dgx_tcl_call_t *call, const dgx_image_file_t *picture)
 {
     return dgx_tcl_return_int(call, picture->count);
 }
 
-dgx_tcl_status_t dgx_tcl_image_delay(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t index)
+dgx_tcl_status_t dgx_tcl_image_image_size(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t index)
+{
+    dgx_image_file_picture_t one;
+    if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
+    if (dgx_image_file_picture(picture, (unsigned)index, &one) != ESP_OK)
+        return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no such picture"));
+    if (dgx_tcl_append_int(call, one.width) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return dgx_tcl_append_int(call, one.height);
+}
+
+dgx_tcl_status_t dgx_tcl_image_image_delay(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t index)
 {
     if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
     return dgx_tcl_return_int(call, (int32_t)dgx_image_file_delay(picture, (unsigned)index));
 }
 
-dgx_tcl_status_t dgx_tcl_image_frame(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t ms)
+dgx_tcl_status_t dgx_tcl_image_image_frame(dgx_tcl_call_t *call, const dgx_image_file_t *picture, int32_t ms)
 {
     if (ms < 0) return dgx_tcl_errorf(call, "a time before the start: %d", (int)ms);
     return dgx_tcl_return_int(call, (int32_t)dgx_image_file_frame(picture, (uint64_t)ms));
@@ -66,23 +76,29 @@ static const dgx_output_orientation_t turns[] = {
 };
 
 /*
- * A picture of a palette drawn in the colors of its file: the colors and the opacities, 1.25 KB, are on the stack of
- * this call alone, not of the command, so that a mask, a silhouette or a picture of 16 bits does not take them.
+ * A picture of a palette drawn in the colors of its file, or in those of a table, the opacities being those of the file.
+ * The colors and the opacities, 1.25 KB, are on the stack of this call alone, not of the command, so that a mask, a
+ * silhouette or a picture of 16 bits does not take them.
  */
 static __attribute__((noinline)) esp_err_t blit_in_colors(dgx_screen_t *scr, int x, int y, const dgx_image_file_t *file, const dgx_image_t *image,
-                                                          dgx_image_blit_t how)
+                                                          const uint16_t *lut, dgx_image_blit_t how)
 {
     uint32_t colors[256];
     uint8_t  alpha[256];
     if (dgx_image_file_colors(file, scr, colors, alpha) != ESP_OK) return ESP_ERR_INVALID_ARG;
+    for (int i = 0; lut && i < 256; i++) {
+        const int32_t rgb = dgx_tcl_draw_rgb_of_16(lut[i]);
+        colors[i]         = dgx_screen_rgb(scr, (uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb);
+    }
     how.colors = colors, how.alpha = alpha;
     return dgx_image_blit(scr, x, y, image, &how);
 }
 
-dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t screen, int32_t x, int32_t y, const dgx_image_file_t *picture,
-                                     int32_t index, int32_t scale, dgx_tcl_image_turn_t turn, int32_t color, int32_t bg, int32_t paper, bool soft,
-                                     bool silhouette)
+dgx_tcl_status_t dgx_tcl_image_image_draw(dgx_tcl_call_t *call, dgx_tcl_value_t screen, int32_t x, int32_t y, const dgx_image_file_t *picture,
+                                          int32_t index, int32_t scale, dgx_tcl_image_turn_t turn, int32_t color, int32_t bg, int32_t paper, bool soft,
+                                          bool silhouette, dgx_tcl_value_t lut)
 {
+    const uint16_t  *table = NULL;
     void            *ref;
     dgx_image_t      image;
     dgx_image_blit_t how = {.orientation = turns[turn], .scale = (uint8_t)scale};
@@ -90,6 +106,9 @@ dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     dgx_screen_t *scr = ref;
     if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
     if (scale < 1 || scale > 255) return dgx_tcl_errorf(call, "bad scale %d: must be from 1 to 255", (int)scale);
+    if (!dgx_tcl_draw_table_of(call, lut, &table)) return DGX_TCL_ERROR;
+    if (table && (silhouette || picture->kind != DGX_IMAGE_FILE_INDEXED))
+        return dgx_tcl_error(call, DGX_TCL_LIT("-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors"));
     if (bg != -1 && paper != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-bg and -paper exclude each other"));
     const bool mask = picture->kind == DGX_IMAGE_FILE_MASK;
     if (silhouette && picture->kind == DGX_IMAGE_FILE_PIXELS)
@@ -111,7 +130,7 @@ dgx_tcl_status_t dgx_tcl_image_image(dgx_tcl_call_t *call, dgx_tcl_value_t scree
     if (mask || silhouette) how.flags |= DGX_IMAGE_SILHOUETTE;
     if (dgx_image_file_image(picture, (unsigned)index, &image) != ESP_OK)
         return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no picture DGX draws: a file of pixels of another depth than 16"));
-    const esp_err_t err = picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette ? blit_in_colors(scr, (int)x, (int)y, picture, &image, how)
+    const esp_err_t err = picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette ? blit_in_colors(scr, (int)x, (int)y, picture, &image, table, how)
                                                                                  : dgx_image_blit(scr, (int)x, (int)y, &image, &how);
     if (err == ESP_OK) return DGX_TCL_OK;
     /* an error of DGX with its code, as ESP_ERR ESP_ERR_NO_MEM 257 */

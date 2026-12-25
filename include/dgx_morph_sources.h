@@ -43,10 +43,6 @@ typedef struct {
     dgx_morph_t **letters;  ///< `length` morphs, left to right.
 } dgx_morph_text_t;
 
-/** @deprecated The name dgx_utf8_length() of dgx_font.h had here before. */
-DGX_DEPRECATED("use dgx_utf8_length()")
-static inline size_t dgx_morph_text_length(const char *str) { return dgx_utf8_length(str); }
-
 /**
  * @brief Plan a per-letter morph between two UTF-8 strings.
  * @param from,to   Strings; NULL means empty. The shorter one is padded with spaces.
@@ -65,19 +61,6 @@ dgx_morph_text_t *dgx_morph_text_plan(
     void                      *user_data,
     const dgx_morph_options_t *options
 );
-
-DGX_DEPRECATED_USE_BEGIN
-/** @deprecated dgx_morph_text_plan() with NULL options and sources that take user_data first. */
-DGX_DEPRECATED("use dgx_morph_text_plan(), whose sources take user_data first")
-dgx_morph_text_t *dgx_morph_text_create(
-    const dgx_font_t        *font,
-    const char              *from,
-    const char              *to,
-    size_t                   length,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data
-);
-DGX_DEPRECATED_USE_END
 
 void dgx_morph_text_destroy(dgx_morph_text_t **text);
 
@@ -119,15 +102,6 @@ void dgx_morph_glyph_draw(const dgx_morph_glyph_t *morph, float t, int x, int y,
 
 /** NULL and a pointer to NULL are valid; the pointer is cleared. */
 void dgx_morph_glyph_destroy(dgx_morph_glyph_t **morph);
-
-DGX_DEPRECATED_USE_BEGIN
-/**
- * @brief Emit the dots of a morph of dgx_font_morph_create(), placed and sized when it was made, at progress t.
- * @deprecated dgx_morph_glyph_draw() with a morph of dgx_morph_glyph_create(): the same dots.
- */
-DGX_DEPRECATED("use dgx_morph_glyph_draw() with dgx_morph_glyph_create()")
-void dgx_morph_symbol_draw(const dgx_font_symbol_morph_t *morph, float t, dgx_morph_dot_func_t dot, void *user_data);
-DGX_DEPRECATED_USE_END
 
 /**
  * @brief Time until the last changed letter finishes when letter i starts at

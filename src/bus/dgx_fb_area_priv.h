@@ -25,7 +25,7 @@ extern "C" {
 // @formatter:on
 #endif
 
-typedef struct _dgx_fb_area_t {
+typedef struct dgx_fb_area_t {
     uint8_t *fb;          /* the frame buffer: rows of the panel one after another */
     uint16_t fb_width;    /* of the panel, in pixels */
     uint16_t fb_height;
@@ -56,7 +56,7 @@ typedef struct _dgx_fb_area_t {
      * the cache: see dgx_fb_area_count_rows(). And whether any band has rows
      * since the range was last taken.
      */
-    struct _dgx_fb_area_rows_t *dirty_rows;
+    struct dgx_fb_area_rows_t *dirty_rows;
     uint16_t dirty_bands;
     bool     dirty_counted;
     uint8_t  command;     /* the command the data that follows belongs to, 0 when it is not one of the window */
@@ -283,7 +283,7 @@ bool dgx_fb_area_data(dgx_fb_area_t *area, const uint8_t *data, uint32_t bytes);
 bool dgx_fb_area_take_dirty(dgx_fb_area_t *area, uint32_t *from, uint32_t *length);
 
 /** @brief Rows of the panel written in one band of it: from `from` up to `to`, `to` not included; none when from >= to. */
-typedef struct _dgx_fb_area_rows_t {
+typedef struct dgx_fb_area_rows_t {
     uint16_t from, to;
 } dgx_fb_area_rows_t;
 

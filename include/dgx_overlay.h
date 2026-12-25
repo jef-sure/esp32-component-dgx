@@ -61,9 +61,10 @@ extern "C" {
  * @param x,y     Where its pixel (0, 0) lies on the screen; a part of it may lie outside.
  * @param lut     Its 256 colors, RGB565; taken when called, the table is not kept.
  * @param alpha   How much of its colors over what lies under them, 0 to 255.
- * @return false when the screen is not 16-bit, the layer not an 8-bit virtual screen or lies over another screen, or there is no memory.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG when the screen is not 16-bit, or the layer is not an 8-bit virtual screen or lies over another
+ *         screen; ESP_ERR_NO_MEM.
  */
-bool dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, const uint16_t *lut, uint8_t alpha);
+esp_err_t dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, const uint16_t *lut, uint8_t alpha);
 
 /**
  * @brief Give every index of the layer a share of its own, on top of the alpha of the layer.
@@ -78,9 +79,9 @@ bool dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, c
  *
  * @param display The screen the layer lies over.
  * @param alphas  256 shares, 0 to 255, taken when called; NULL for 255 each.
- * @return false when the screen has no layer.
+ * @return ESP_OK; ESP_ERR_INVALID_STATE when the screen has no layer.
  */
-bool dgx_overlay_set_alphas(dgx_screen_t *display, const uint8_t *alphas);
+esp_err_t dgx_overlay_set_alphas(dgx_screen_t *display, const uint8_t *alphas);
 
 /** @brief Take the layer away from the screen; its place becomes changed. */
 void dgx_overlay_clear(dgx_screen_t *display);

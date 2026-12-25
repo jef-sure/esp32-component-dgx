@@ -64,7 +64,7 @@ dgx_morph_glyph_t *dgx_morph_glyph_create(const dgx_font_t *font, uint32_t from_
         ESP_LOGE(TAG, "Memory allocation for dgx_morph_glyph_t failed");
         return NULL;
     }
-    int16_t               advance;
+    int                   advance;
     const dgx_glyph_t    *g_from = dgx_font_glyph(font, from_cp, &advance);
     const dgx_glyph_t    *g_to   = dgx_font_glyph(font, to_cp, &advance);
     int                   from_number_of_dots;
@@ -140,67 +140,3 @@ void dgx_morph_glyph_destroy(dgx_morph_glyph_t **morph)
     free(*morph);
     *morph = NULL;
 }
-
-/* The form of 0.12.20 and before: placed and sized when made, in pixels; the dots of dgx_morph_glyph_create(). */
-DGX_DEPRECATED_USE_BEGIN
-dgx_font_symbol_morph_t *dgx_font_morph_create( //
-    const dgx_font_t *font,                     //
-    uint32_t          fromCP,                   //
-    uint32_t          toCP,                     //
-    int               from_x,                   //
-    int               from_y,                   //
-    int               to_x,                     //
-    int               to_y,                     //
-    int               scale                     //
-)
-{
-    dgx_morph_glyph_t *g = dgx_morph_glyph_create(font, fromCP, toCP);
-    if (!g) return NULL;
-    dgx_font_symbol_morph_t *ret = calloc(1, sizeof(*ret));
-    if (!ret) {
-        ESP_LOGE(TAG, "Memory allocation for dgx_font_symbol_morph_t failed");
-        dgx_morph_glyph_destroy(&g);
-        return NULL;
-    }
-    ret->from_cp       = fromCP;
-    ret->to_cp         = toCP;
-    ret->scale         = scale;
-    ret->is_from_empty = !g->from;
-    ret->is_to_empty   = !g->to;
-    const int maxp     = g->number_of_dots;
-    if (maxp) {
-        ret->m_start = (dgx_point_2d_t *)calloc((size_t)maxp * 2, sizeof(dgx_point_2d_t));
-        if (!ret->m_start) {
-            ESP_LOGE(TAG, "Memory allocation for dots array failed");
-            dgx_morph_glyph_destroy(&g);
-            free(ret);
-            return NULL;
-        }
-        ret->m_end          = ret->m_start + maxp;
-        ret->number_of_dots = maxp;
-        /* an empty glyph comes out of the middle of the other where that stands, or goes into it */
-        const dgx_point_2d_t middle_from = {.x = (int16_t)(to_x + g->middle_at.x * scale + g->middle_size.x * scale / 2),
-                                            .y = (int16_t)(to_y + g->middle_at.y * scale + g->middle_size.y * scale / 2)};
-        const dgx_point_2d_t middle_to   = {.x = (int16_t)(from_x + g->middle_at.x * scale + g->middle_size.x * scale / 2),
-                                            .y = (int16_t)(from_y + g->middle_at.y * scale + g->middle_size.y * scale / 2)};
-        for (int i = 0; i < maxp; i++) {
-            ret->m_start[i] = g->from ? (dgx_point_2d_t){.x = (int16_t)(from_x + g->from[i].x * scale), .y = (int16_t)(from_y + g->from[i].y * scale)}
-                                      : middle_from;
-            ret->m_end[i]   = g->to ? (dgx_point_2d_t){.x = (int16_t)(to_x + g->to[i].x * scale), .y = (int16_t)(to_y + g->to[i].y * scale)}
-                                    : middle_to;
-        }
-    }
-    dgx_morph_glyph_destroy(&g);
-    return ret;
-}
-
-void dgx_font_morph_destroy(dgx_font_symbol_morph_t **ms)
-{
-    /* the NULL dgx_font_morph_create() gives is destroyed as it is */
-    if (!ms || !*ms) return;
-    free((*ms)->m_start);
-    (*ms)->m_start = 0;
-    free(*ms);
-    *ms = 0;
-}
-DGX_DEPRECATED_USE_END

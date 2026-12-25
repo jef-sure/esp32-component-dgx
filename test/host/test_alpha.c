@@ -17,6 +17,7 @@
 #include "check.h"
 #include "dgx_draw.h"
 #include "dgx_overlay.h"
+#include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "dgx_vscreen.h"
 #include "vscreen/dgx_alpha_priv.h"
@@ -154,7 +155,7 @@ static void panel_update(dgx_screen_t *scr, int left, int right, int top, int bo
  * table of upright squares. They put the colors over what was there, so a transfer that mixes with it must not take
  * them; one over black, through a table of colors made darker, may.
  */
-static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
+static bool panel_write_rows(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                              uint32_t pitch)
 {
     (void)bus;
@@ -168,7 +169,7 @@ static bool panel_write_rows(struct _dgx_bus_protocols_t *bus, uint16_t left, ui
     return true;
 }
 
-static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+static bool panel_write_indexed(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                 const dgx_bus_indexed_t *picture)
 {
     (void)bus;
@@ -191,7 +192,7 @@ static bool panel_write_indexed(struct _dgx_bus_protocols_t *bus, uint16_t left,
     return true;
 }
 
-static bool panel_write_ink(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
+static bool panel_write_ink(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *ink,
                             uint32_t pitch, uint32_t paper, uint32_t color)
 {
     (void)bus, (void)left, (void)top, (void)width, (void)height, (void)ink, (void)pitch, (void)paper, (void)color;
@@ -288,7 +289,7 @@ static void one(int bits, bool through_table, int where, int round)
         CHECK(layer);
         for (int i = 0; i < 12 * 9; ++i) dgx_set_pixel(layer, i % 12, i / 12, rnd(0, 2) ? 0u : (uint32_t)rnd(1, 255));
         lx = rnd(-4, DW - 4), ly = rnd(-4, DH - 4);
-        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, 160));
+        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, 160) == ESP_OK);
     }
     fast_taken = indexed_taken = 0;
     PUT(dst, flags | DGX_VSCREEN_ALPHA(alpha));
@@ -377,7 +378,7 @@ static void one_mask(int where, int round)
         CHECK(layer);
         for (int i = 0; i < 12 * 9; ++i) dgx_set_pixel(layer, i % 12, i / 12, rnd(0, 2) ? 0u : (uint32_t)rnd(1, 255));
         lx = rnd(-4, DW - 4), ly = rnd(-4, DH - 4);
-        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, 160));
+        CHECK(dgx_overlay_set(dst, layer, lx, ly, layer_lut, 160) == ESP_OK);
     }
     fast_taken = indexed_taken = 0;
     dgx_vscreen8_region_to_screen16(dst, x, y, src, left, top, w, h, lut, flags | DGX_VSCREEN_MASK | DGX_VSCREEN_ALPHA(alpha));

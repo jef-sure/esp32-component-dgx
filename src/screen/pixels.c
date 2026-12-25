@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "../dgx_hot_priv.h"
 
 /* a word of a pixel buffer: the buffer is bytes, and is written by words where pixels repeat */

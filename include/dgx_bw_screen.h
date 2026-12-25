@@ -10,7 +10,7 @@ extern "C" {
 #include "dgx_bitmap.h"
 #include "dgx_screen.h"
 
-typedef struct _dgx_bw_vscreen_t {
+typedef struct dgx_bw_vscreen_t {
     dgx_screen_t base;
     uint8_t *v_array;
     struct {
@@ -24,21 +24,6 @@ typedef struct _dgx_bw_vscreen_t {
 } dgx_bw_vscreen_t;
 
 dgx_screen_t *dgx_bw_init(int width, int height);
-void dgx_bw_destroy_screen(dgx_screen_t **pscr);
-void dgx_bw_set_pixel(dgx_screen_t *scr, int x, int y, uint32_t color);
-uint32_t dgx_bw_get_pixel(dgx_screen_t *scr, int x, int y);
-void dgx_bw_fill_rectangle(dgx_screen_t *scr, int x, int y, int w, int h, uint32_t color);
-void dgx_bw_fast_vline(dgx_screen_t *scr, int x, int y, int h, uint32_t color);
-void dgx_bw_set_area(dgx_screen_t *scr, uint16_t caset_lo, uint16_t caset_hi, uint16_t raset_lo, uint16_t raset_hi);
-void dgx_bw_wait_data(dgx_screen_t *scr);
-void dgx_bw_write_data(dgx_screen_t *scr, uint8_t *data, uint32_t lenbits);
-/**
- * @brief Write one pixel at the current position of the area set with
- * dgx_bw_set_area() and move on to the next one, the way dgx_bw_write_data()
- * does for a whole run: left to right, top to bottom, wrapping inside the area.
- * @param value Non-zero sets the pixel, zero clears it.
- */
-void dgx_bw_write_value(dgx_screen_t *scr, uint32_t value);
 
 /**
  * @brief Tell whether a screen keeps its pixels in the page layout of dgx_bw_init():

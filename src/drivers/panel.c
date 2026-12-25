@@ -96,7 +96,7 @@ static void dgx_panel_shifts(dgx_screen_with_bus_t *scr)
     scr->scr.cg_row_shift    = scr->scr.swap_xy ? col : row;
 }
 
-uint8_t *dgx_panel_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+uint8_t *dgx_panel_adj_madctl(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t data[1];
     (void)init_cmd;
@@ -104,7 +104,7 @@ uint8_t *dgx_panel_adj_madctl(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_
     return data;
 }
 
-uint8_t *dgx_panel_adj_colmod(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+uint8_t *dgx_panel_adj_colmod(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t data[1];
     const int      depth = dgx_panel_depth(scr->scr.color_bits);
@@ -225,8 +225,8 @@ static const dgx_screen_control_t dgx_panel_control = {
     .display     = dgx_panel_display,
 };
 
-dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, const dgx_panel_t *panel, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
-                             dgx_color_order_t cbo)
+dgx_screen_t *dgx_panel_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                             const dgx_panel_t *panel)
 {
     if (!bus) {
         ESP_LOGE(TAG, "%s: the bus of the display is not initialized", panel->name);
@@ -339,11 +339,3 @@ static esp_err_t panel_backlight(dgx_screen_t *_scr, bool on)
     dgx_gpio_set_level(scr->backlight, on ? 1 : 0);
     return ESP_OK;
 }
-
-/* deprecated: dgx_screen_orientation() and dgx_screen_backlight() */
-void dgx_panel_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    panel_orientation(_scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_panel_backlight(dgx_screen_t *_scr, bool on) { return panel_backlight(_scr, on); }

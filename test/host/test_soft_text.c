@@ -22,9 +22,6 @@
 #include "dgx_vscreen.h"
 #include "fonts/CasusDotView.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 /* ---- the fonts of the test ---- */
 
 enum { AW = 5, AH = 4, BW = 6, BH = 5 };
@@ -179,7 +176,7 @@ static void test_placement(void)
                                                 .orientation = turn,
                                                 .scale       = s};
                 const int advance = dgx_font_draw(&ctx, 40, 40, "AB");
-                dgx_font_string_utf8_screen(b, 40, 40, "AB", 0xf81f, turn, s, how == 1 ? &mono.font : how == 2 ? &hard2.font : &hard.font, NULL, NULL);
+                dgx_font_draw(&(dgx_font_context_t){.scr = b, .font = how == 1 ? &mono.font : how == 2 ? &hard2.font : &hard.font, .color = 0xf81f, .orientation = turn, .scale = s}, 40, 40, "AB");
                 CHECK(advance == 10 * s);
                 int differ = 0, drawn = 0;
                 for (int y = 0; y < 80; ++y)
@@ -270,7 +267,7 @@ static void test_paper(void)
     CHECK(one && cut);
     const dgx_font_context_t ctx = {.scr = one, .font = &f.font, .color = 1};
     dgx_font_draw(&ctx, 3, 12, "AB");
-    dgx_font_string_utf8_screen(cut, 3, 12, "AB", 1, DgxOutputNormal, 1, &mono.font, NULL, NULL);
+    dgx_font_draw(&(dgx_font_context_t){.scr = cut, .font = &mono.font, .color = 1}, 3, 12, "AB");
     int differ = 0;
     for (int y = 0; y < 24; ++y)
         for (int x = 0; x < 40; ++x) differ += dgx_get_pixel(one, x, y) != dgx_get_pixel(cut, x, y);
@@ -503,20 +500,14 @@ static void test_memory_path(void)
     CHECK(rounds == 4 * 5 * 8 * 2 * 2 && differ == 0);
 }
 
-/* the dots of a dot font from the dot function of a context, where the old call takes them from its parameters */
+/* the dots of a dot font from the dot function of a context: where the squares drawn without one stand */
 typedef struct {
     int n;
     int xy[4096][2];
 } dots_t;
-static dots_t old_dots, new_dots;
+static dots_t dots;
 
-static void old_dot(dgx_screen_t *scr, int x, int y, dgx_font_sym8_params_t *p)
-{
-    (void)scr, (void)p;
-    if (old_dots.n < 4096) old_dots.xy[old_dots.n][0] = x, old_dots.xy[old_dots.n++][1] = y;
-}
-
-static void new_dot(const dgx_font_context_t *ctx, int x, int y)
+static void own_dot(const dgx_font_context_t *ctx, int x, int y)
 {
     dots_t *d = (dots_t *)ctx->user_data;
     if (d->n < 4096) d->xy[d->n][0] = x, d->xy[d->n++][1] = y;
@@ -528,15 +519,13 @@ static void test_dots(void)
     CHECK(scr && a);
     for (int o = 0; o < 8; ++o) {
         const dgx_output_orientation_t turn = (dgx_output_orientation_t)o;
-        old_dots.n = new_dots.n = 0;
-        dgx_font_sym8_params_t params = {.dot_func = old_dot};
-        dgx_font_string_utf8_screen(scr, 30, 30, "12", 0, turn, 2, &CasusDotView, NULL, &params);
-        const dgx_font_context_t ctx = {.scr = scr, .font = &CasusDotView, .orientation = turn, .scale = 2, .dot_func = new_dot, .user_data = &new_dots};
-        dgx_font_draw(&ctx, 30, 30, "12");
-        CHECK(old_dots.n > 0 && old_dots.n == new_dots.n && !memcmp(old_dots.xy, new_dots.xy, sizeof(old_dots.xy[0]) * old_dots.n));
-        /* without a dot function: squares of the color, as the old call without parameters */
+        dots.n = 0;
+        const dgx_font_context_t ctx = {.scr = scr, .font = &CasusDotView, .orientation = turn, .scale = 2, .dot_func = own_dot, .user_data = &dots};
         dgx_fill_rectangle(scr, 0, 0, 64, 64, 0), dgx_fill_rectangle(a, 0, 0, 64, 64, 0);
-        dgx_font_string_utf8_screen(scr, 30, 30, "12", 0xffff, turn, 2, &CasusDotView, NULL, NULL);
+        dgx_font_draw(&ctx, 30, 30, "12");
+        CHECK(dots.n > 0);
+        for (int i = 0; i < dots.n; ++i) dgx_fill_rectangle(scr, dots.xy[i][0], dots.xy[i][1], 2, 2, 0xffff);
+        /* without a dot function: squares of the color */
         const dgx_font_context_t plain = {.scr = a, .font = &CasusDotView, .color = 0xffff, .orientation = turn, .scale = 2};
         dgx_font_draw(&plain, 30, 30, "12");
         int differ = 0;
@@ -583,20 +572,20 @@ static void test_morph_sources(void)
     dgx_morph_glyph_destroy(&a), dgx_morph_glyph_destroy(&b);
 }
 
-/* the measures of a text by a context: those of the old call, times the scale */
+/* the measures of a text: those at scale 1, times the scale */
 static void test_bounds(void)
 {
     test_font_t f;
     make_font(&f, AS_IS);
-    int16_t top16, height16;
-    const int width16 = dgx_font_string_bounds("ABA?", &f.font, &top16, &height16);
+    int top1, height1;
+    const int width1 = dgx_font_bounds(&(dgx_font_context_t){.font = &f.font}, "ABA?", &top1, &height1);
     for (int s = 1; s <= 3; ++s) {
         const dgx_font_context_t ctx = {.font = &f.font, .scale = s};
         int top, height;
-        CHECK(dgx_font_bounds(&ctx, "ABA?", &top, &height) == width16 * s && top == top16 * s && height == height16 * s);
+        CHECK(dgx_font_bounds(&ctx, "ABA?", &top, &height) == width1 * s && top == top1 * s && height == height1 * s);
         CHECK(dgx_font_bounds(&ctx, "", NULL, NULL) == 0);
     }
-    CHECK(width16 == 7 + 3 + 7 + 7); /* the missing '?' advances as the first glyph of the font */
+    CHECK(width1 == 7 + 3 + 7 + 7); /* the missing '?' advances as the first glyph of the font */
 }
 
 int main(void)
@@ -612,5 +601,3 @@ int main(void)
     test_morph_sources();
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

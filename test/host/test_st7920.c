@@ -13,26 +13,18 @@
 #include "driver/gpio.h"
 
 /*
- * The pins the driver drives, as the test sees them: the chip select, when
- * it is wired, is high for every transfer, and a pin that is not wired is
- * never touched.
+ * The pins the driver drives, as the test sees them: a pin that is not wired
+ * is never touched. The chip select is the bus's.
  */
-static int cs_pin = GPIO_NUM_NC, cs_level, unwired_calls;
+static int unwired_calls;
 
 /* the backlight line: its level, and whether it is an output; -1 before anything is done with it */
 #define BL_PIN 7
 static int bl_level = -1, bl_output = -1;
 
-/* the bus taken for a transfer, as SPI does among its devices: the chip select goes up only while it is, and down before it is let go of */
-static bool bus_held;
-
 static esp_err_t pin_set_level(gpio_num_t pin, uint32_t level)
 {
     if (pin < 0) ++unwired_calls;
-    else if (pin == cs_pin) {
-        CHECK(!level || bus_held);
-        cs_level = (int)level;
-    }
     else if (pin == BL_PIN) bl_level = (int)level;
     return ESP_OK;
 }
@@ -94,20 +86,27 @@ static void st_data(uint8_t value)
     ++gdram_x;
 }
 
-static void line_hold(struct _dgx_bus_protocols_t *bus) { (void)bus, bus_held = true; }
-static void line_release(struct _dgx_bus_protocols_t *bus)
+/* the bus is taken and let go of in turn, as SPI needs among its devices */
+static bool bus_held;
+static void line_hold(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
-    CHECK(cs_pin < 0 || cs_level == 0);
+    CHECK(!bus_held);
+    bus_held = true;
+}
+static void line_release(struct dgx_bus_protocols_t *bus)
+{
+    (void)bus;
+    CHECK(bus_held);
     bus_held = false;
 }
 
-static void line_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void line_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     const uint32_t bytes = len / 8;
     ++transfers;
-    CHECK(cs_pin < 0 || cs_level == 1);
+    CHECK(bus_held);
     CHECK(len % 8 == 0 && bytes >= 3 && (bytes & 1));
     CHECK(data[0] == 0xf8 || data[0] == 0xfa);
     for (uint32_t i = 1; i + 1 < bytes; i += 2) {
@@ -151,8 +150,7 @@ int main(void)
 {
     dgx_bus_protocols_t bus = {.bus_type = DGX_BUS_SPI, .write_data = line_write_data, .hold = line_hold, .release = line_release};
     memset(panel, 1, sizeof(panel)); /* what the memory of the controller holds at power-up is not known */
-    cs_pin            = 5;
-    dgx_screen_t *scr = dgx_st7920_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, cs_pin);
+    dgx_screen_t *scr = dgx_st7920_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC);
     CHECK(scr && scr->width == PW && scr->height == PH);
     if (!scr) CHECK_DONE();
 
@@ -235,9 +233,8 @@ int main(void)
     /* the reset pin is not wired: nothing is done with it */
     CHECK(unwired_calls == 0);
 
-    /* nor is the chip select, tied high: the panel takes every transfer as before */
-    cs_pin = GPIO_NUM_NC;
-    scr    = dgx_st7920_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, cs_pin);
+    /* once more after the first is gone */
+    scr = dgx_st7920_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC);
     CHECK(scr != NULL);
     if (scr) {
         dgx_fill_rectangle(scr, 0, 0, scr->width, scr->height, 0);
@@ -251,7 +248,7 @@ int main(void)
     CHECK(unwired_calls == 0 && bl_level == -1 && bl_output == -1);
 
     /* a backlight line: an output, on once the panel is set up, off and on by the call */
-    scr = dgx_st7920_init(&bus, GPIO_NUM_NC, BL_PIN, cs_pin);
+    scr = dgx_st7920_init(&bus, GPIO_NUM_NC, BL_PIN);
     CHECK(scr && bl_output == 1 && bl_level == 1);
     if (scr) {
         CHECK(dgx_screen_backlight(scr, false) == ESP_OK && bl_level == 0);

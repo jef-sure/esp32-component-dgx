@@ -1,6 +1,21 @@
 # Changes
 
-## Unreleased
+## 0.13.0 - 2026-12-25
+
+The Merry Xmas release. It settles the names and the forms of the calls that
+DGX 1.0 will promise to keep, in C and in Tcl, so a program written for 0.12
+has to be changed. The names deprecated in 0.12 are gone, calls that can fail
+return `esp_err_t`, and the drawing commands of Tcl are sorted into groups.
+[The API of DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md)
+lists every change in C with what to write instead.
+
+A program that asks for `^0.12.x` stays with 0.12 until its manifest says
+`^0.13.0`.
+
+**The compiler does not catch two of the changes.** A test of a call that
+returned `bool`, such as `if (!dgx_overlay_set(...))`, still builds and now
+takes success for failure. And an ST7920 shows nothing until its bus is given
+the CS line and `cs_high`. Both are under "Changed" below.
 
 Added:
 
@@ -13,12 +28,81 @@ Added:
 - **`dgx_rgb_panel_st7701_480x480`**, the round 2.1-inch 480x480 panel of the
   Elecrow CrowPanel 2.1 rotary display, an ESP32-S3: 60 frames a second at
   16 MHz.
+- **`dgx morph new` and `dgx morph draw`** in Tcl turn one character into
+  another: dot by dot, from the nearest dots, or by the strokes of a
+  handwritten font.
+- **Tables of colors in Tcl**: `dgx lut get` and `dgx lut set` read and change
+  colors of a table, `dgx image lut` gives the palette of a picture as a new
+  table, and `-lut` of `dgx image draw` draws a picture in the colors of
+  another one.
+- **Commands of three words** in a description of commands written in C: the
+  line `subcommand adc scan start {ms int}` describes `adc scan start 20`. See
+  docs/tcl-c-api-en.md.
+- **Words of the kind `phrase`**, for programs in several languages: a command
+  gets the number of a text in place of the text, and `dgx_tclc -P` lists the
+  texts for translation. See docs/tcl-c-api-en.md, "Phrases".
+- **`dgx_tclc -r`** runs scripts on the computer in place of writing a module,
+  so a build can compute a table or a header with the procedures the firmware
+  has.
 
-Deprecated:
+Changed:
 
-- `dgx_rgb_panel_jc8048b070n` and `dgx_rgb_panel_jc1060f570`: the panels are
-  now named by controller and size, `dgx_rgb_panel_ek9716_800x480` and
-  `dgx_rgb_panel_jd9165_1024x600`. The old names go in 1.0.
+- **Thirteen calls return `esp_err_t`** where they returned `bool`:
+  `dgx_overlay_set()`, `dgx_overlay_set_alphas()`, `dgx_vscreen_copy()`,
+  `dgx_vscreen_to_argb8888()`, `dgx_matrix_copy()`,
+  `dgx_morph_glow_set_filter()`, `dgx_ssd1322_grayscale()`, `dgx_dsi_tune()`,
+  `dgx_dsi_bench()`, `dgx_rgb_bench()`, and three for drivers,
+  `dgx_dsi_video_setup()`, `dgx_dsi_video_start()` and
+  `dgx_rgb_video_setup()`. Compare the result with `ESP_OK`.
+- **The constructors of the SPI and QSPI buses** have no last argument
+  `cpolpha_mode`. The SPI mode is `spi_mode` of `dgx_spi_options_t`.
+- **`dgx_panel_init()` and `dgx_rgb_panel_init()`** take the description of
+  the panel after the color order, where the other constructors take the
+  resolution.
+- **`dgx_st7920_init()`** has no `cs`. The bus drives the line, with `cs_high`
+  of `dgx_spi_options_t` set.
+- **`dgx_font_glyph()`** gives the advance into an `int`, and
+  `dgx_hw_morph_draw_with()` and `dgx_hw_morph_bounds()` take the context
+  first.
+- **What only a driver of a display calls** is in headers of its own:
+  `dgx_bw_screen_functions.h`, `bus/dgx_dsi_driver.h`,
+  `bus/dgx_rgb_driver.h`, `drivers/dgx_lcd_init.h` and `dgx_pixels.h`.
+- **The tag of a structure** is the name of its type:
+  `struct dgx_screen_t`, before `struct _dgx_screen_t`.
+- **`dgx_host_screen.h`** of the window on the computer does not include
+  `dgx_host_input.h` any more. A program that reads keys or fingers includes
+  it itself.
+- **The Tcl commands `dgx`** are sorted into groups, and the old names are
+  gone. The build names the line of a script that still has one; only
+  `dgx size` of a picture is found when the script runs.
+
+  | Before | Now |
+  | --- | --- |
+  | `dgx pixel`, `dgx get` | `dgx pixel set`, `dgx pixel get` |
+  | `dgx text`, `dgx textsize` | `dgx text draw`, `dgx text size` |
+  | `dgx image`, `dgx size` of a picture | `dgx image draw`, `dgx image size` |
+  | `dgx count`, `delay`, `frame` | `dgx image count`, `delay`, `frame` |
+  | `dgx chart`, `dgx plot` | `dgx chart new`, `dgx chart draw` |
+  | `dgx series`, `hide`, `values`, `push`, `redraw`, `axis`, `axissize`, `scale`, `place`, `at`, `pie` | the same after `dgx chart` |
+  | `dgx vscreen`, `dgx copy` | `dgx vscreen new`, `dgx vscreen copy` |
+  | `dgx lut`, `dgx relut` | `dgx lut new`, `dgx lut fill` |
+  | `dgx destroy` | `dgx vscreen destroy`, `dgx lut destroy` |
+
+  A pack of files with scripts that call them is made again with 0.13.0.
+
+Removed:
+
+- **The names deprecated in 0.12**, with `dgx_deprecated.h` and
+  `drivers/vscreen.h`. A program that builds with 0.12.25 without a warning of
+  a deprecated name uses none of them, but for two:
+  `dgx_rgb_panel_jc8048b070n` is now `dgx_rgb_panel_ek9716_800x480`, and
+  `dgx_rgb_panel_jc1060f570` is `dgx_rgb_panel_jd9165_1024x600`.
+
+Fixed:
+
+- **A firmware for an ESP32 with Tcl**, built with `-Og` or `-O2`, could fail
+  to link with "l32r: literal target out of range", depending on what else it
+  held. 0.12.25 had this fault.
 
 ## 0.12.25 - 2026-12-24
 

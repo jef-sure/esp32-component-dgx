@@ -14,6 +14,7 @@
 
 #include "bus/dgx_i2c_esp32.h"
 #include "../dgx_hot_priv.h"
+#include "dgx_i2c_esp32_priv.h"
 
 static const char TAG[] = "DGX I2C BUS";
 
@@ -36,7 +37,7 @@ DGX_HOT static int dgx_i2c_timeout_ms(const dgx_i2c_bus_t *bus, uint32_t bytes)
         }                       \
     } while (0)
 
-DGX_HOT static void dgx_i2c_send_command(struct _dgx_bus_protocols_t *_bus, uint8_t cmd)
+DGX_HOT static void dgx_i2c_send_command(struct dgx_bus_protocols_t *_bus, uint8_t cmd)
 {
     dgx_i2c_bus_t   *bus = (dgx_i2c_bus_t *)_bus;
     esp_err_t        rc;
@@ -46,7 +47,7 @@ DGX_HOT static void dgx_i2c_send_command(struct _dgx_bus_protocols_t *_bus, uint
     RCCHECK(i2c_master_transmit(bus->dev_handle, buffer, 2, dgx_i2c_timeout_ms(bus, 2)), "dgx_i2c_send_command failed");
 }
 
-static void dgx_i2c_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
+static void dgx_i2c_send_commands(struct dgx_bus_protocols_t *_bus, const uint8_t *cmds, uint32_t len)
 {
     dgx_i2c_bus_t   *bus = (dgx_i2c_bus_t *)_bus;
     esp_err_t        rc;
@@ -65,7 +66,7 @@ static void dgx_i2c_send_commands(struct _dgx_bus_protocols_t *_bus, const uint8
     RCCHECK(i2c_master_transmit(bus->dev_handle, _bus->buffer, len + 1, dgx_i2c_timeout_ms(bus, len + 1)), "dgx_i2c_send_commands failed");
 }
 
-DGX_HOT static void dgx_i2c_send_data(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_i2c_send_data(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_i2c_bus_t   *bus = (dgx_i2c_bus_t *)_bus;
     esp_err_t        rc;
@@ -84,7 +85,7 @@ DGX_HOT static void dgx_i2c_send_data(struct _dgx_bus_protocols_t *_bus, const u
     RCCHECK(i2c_master_transmit(bus->dev_handle, _bus->buffer, len + 1, dgx_i2c_timeout_ms(bus, len + 1)), "dgx_i2c_send_data failed");
 }
 
-DGX_HOT static void dgx_i2c_send_data_async(struct _dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
+DGX_HOT static void dgx_i2c_send_data_async(struct dgx_bus_protocols_t *_bus, const uint8_t *data, uint32_t len)
 {
     dgx_i2c_send_data(_bus, data, len);
 }
@@ -148,7 +149,7 @@ static void dgx_i2c_release_port(i2c_port_t i2c_num)
     dgx_i2c_buses[i2c_num] = NULL;
 }
 
-static void dgx_i2c_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
+static void dgx_i2c_dispose_bus_func(struct dgx_bus_protocols_t *_bus)
 {
     dgx_i2c_bus_t *bus = (dgx_i2c_bus_t *)_bus;
     esp_err_t      rc;
@@ -166,7 +167,7 @@ static uint8_t *dgx_i2c_memory_allocator(uint32_t len)
     return (uint8_t *)malloc(len);
 }
 
-DGX_HOT static void dgx_i2c_sync_write(struct _dgx_bus_protocols_t *_bus)
+DGX_HOT static void dgx_i2c_sync_write(struct dgx_bus_protocols_t *_bus)
 {
 }
 

@@ -28,14 +28,14 @@ static int     params_n, caset_first, raset_first;
 
 static bool inverted; /* INVON was sent last, not INVOFF */
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     command = value, params_n = 0;
     if (value == 0x21 || value == 0x20) inverted = value == 0x21;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     if (command == 0x2C) return; /* pixels */
@@ -48,7 +48,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     }
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }

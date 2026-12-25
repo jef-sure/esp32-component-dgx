@@ -143,14 +143,14 @@ ESP32-P4, а написан он так, чтобы работать на люб
 Добавить в проект:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.12.25"
+idf.py add-dependency "jef-sure/dgx^0.13.0"
 ```
 
 или вписать в `main/idf_component.yml` самому:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.12.25"
+  jef-sure/dgx: "^0.13.0"
 ```
 
 Затем включите нужные драйверы в `menuconfig`, в меню **DGX**. Драйвер
@@ -190,7 +190,7 @@ dgx_bus_protocols_t *bus =
   dgx_spi_init(SPI3_HOST, SPI_DMA_CH_AUTO,
                GPIO_NUM_23, GPIO_NUM_19,
                GPIO_NUM_18, GPIO_NUM_5,
-               GPIO_NUM_27, 40 * 1000 * 1000, 0);
+               GPIO_NUM_27, 40 * 1000 * 1000);
 
 // 2. create a screen on top of that bus
 dgx_screen_t *scr = dgx_st7789_init(bus, GPIO_NUM_33, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_ST7789_240X320);
@@ -300,7 +300,7 @@ dgx_screen_batch_end(oled); // the changed rectangle goes to the panel once
 #include "fonts/DejaVuSansBook32.h"
 
 dgx_bus_protocols_t *bus = dgx_spi_init(SPI3_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_23, GPIO_NUM_NC, GPIO_NUM_18,
-                                        GPIO_NUM_5, GPIO_NUM_17, 10 * 1000 * 1000, 0); // MOSI, MISO, SCK, CS, D/C
+                                        GPIO_NUM_5, GPIO_NUM_17, 10 * 1000 * 1000); // MOSI, MISO, SCK, CS, D/C
 dgx_screen_t *paper = dgx_ssd1680_init(bus, GPIO_NUM_16, GPIO_NUM_4, DGX_SSD1680_128X296_BWR); // RES, BUSY
 // 296x128, the module lying with its pins on the right
 dgx_screen_orientation(paper, DgxScreenLeftRight, DgxScreenBottomTop, true);
@@ -1413,7 +1413,7 @@ float         t;
 do {
     t = dgx_ease_progress(start, esp_timer_get_time(), 1500000);   // 0 .. 1 in 1.5 s
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
-    dgx_hw_morph_draw_with(morph, dgx_ease(DGX_EASE_SMOOTHSTEP, t), &hw, 10, 70);
+    dgx_hw_morph_draw_with(&hw, 10, 70, morph, dgx_ease(DGX_EASE_SMOOTHSTEP, t));
     dgx_vscreen8_to_screen16(scr, 0, 70, band, lut, 0);
     vTaskDelay(1);
 } while (t < 1);
@@ -1533,7 +1533,7 @@ static dgx_font_context_t text; // zeros: upright, at the size of the font, no f
 void setup()
 {
     dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_13, GPIO_NUM_12,
-                                            GPIO_NUM_14, GPIO_NUM_15, GPIO_NUM_2, 40 * 1000 * 1000, 0);
+                                            GPIO_NUM_14, GPIO_NUM_15, GPIO_NUM_2, 40 * 1000 * 1000);
     screen = dgx_ili9341_init(bus, GPIO_NUM_NC, GPIO_NUM_21, 16, DgxScreenRGB);
     dgx_fill_rectangle(screen, 0, 0, screen->width, screen->height, DGX_BLACK(dgx_rgb_to_16));
     text.scr   = screen;
@@ -1593,7 +1593,7 @@ void app_main(void)
     dgx_screen_t *scr = dgx_host_screen_init(240, 320, 16, &cyd);
     dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
 #else
-    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40000000, 0);
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40000000);
     dgx_screen_t *scr = dgx_ili9341_init(bus, GPIO_NUM_NC, 21, 16, DgxScreenRGB);
     dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
 #endif
@@ -1696,18 +1696,18 @@ void app_main(void)
 
 ```tcl
 dgx fill &screen 0x0a1430
-dgx text &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg 0x0a1430
+dgx text draw &screen 10 30 "Tcl draws on DGX" -font &title -color 0xffc828 -bg 0x0a1430
 dgx circle &screen 122 90 20 0x48c060 -fill
 
 # шкала рисуется в своей памяти и уходит на дисплей целиком, чтобы её мягкие края смешались с фоном
-set gauge [dgx vscreen 56 56]
+set gauge [dgx vscreen new 56 56]
 proc gauge {value} {
     global gauge
     set to [expr {225 - 2.7 * $value}]
     dgx fill $gauge 0x0a1430
     dgx ring $gauge 28 28 21 25 0x303848 -from 225 -to -45 -round -soft
     dgx ring $gauge 28 28 21 25 0x40c0ff -from 225 -to $to -round -soft
-    dgx copy $gauge &screen 256 8
+    dgx vscreen copy $gauge &screen 256 8
 }
 gauge 60
 ```
@@ -2152,7 +2152,7 @@ ESP32-C2, C3, C6 и H2 нет PSRAM: экран, который хранится
 | [18-битный цвет](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/18-bit-pixels-en.md)), [короткий первый кусок](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/first-piece-en.md)), [NV3041A платы JC4827W543](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/nv3041a-en.md)) | RGB666 на панелях SPI и параллельных, как картинка раньше начинает идти по проводу, трудная панель QSPI и как с ней справились |
 | [Как DGX устроена и проверяется](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/development-en.md) (на английском) | как части сочетаются друг с другом, тесты на компьютере, устройство репозитория |
 | [Скрипты Tcl](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-ru.md) ([en](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/tcl-en.md)) | как начать, основы Tcl, полное руководство и C API интерпретатора |
-| [Изменения, запланированные для DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md) (на английском) | что 1.0 убирает и меняет для программы и что остаётся; держится в актуальном виде |
+| [API DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md) (на английском) | что 1.0 обещает сохранять и как перейти к ней с 0.12 и более ранних |
 
 ## Лицензия
 

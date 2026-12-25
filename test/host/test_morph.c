@@ -1021,7 +1021,7 @@ static void symbol_dot(void *user_data, const dgx_point_2d_t *p, uint8_t intensi
 /* whether the dots emitted are the middles of the dots of a glyph at (x, y), each once */
 static bool symbol_is_glyph(const symbol_dots_t *d, const dgx_font_t *font, uint32_t cp, int x, int y, int scale)
 {
-    int16_t        advance;
+    int            advance;
     const dgx_glyph_t *g = dgx_font_glyph(font, cp, &advance);
     if (!g || d->count != (int)g->count) return false;
     const dgx_font_dot_t *dots = dgx_font_glyph_data(font, g);
@@ -1115,49 +1115,6 @@ static void test_symbol_large(void)
     dgx_morph_glyph_destroy(&m);
 }
 
-/*
- * The form of 0.12.20, deprecated: dgx_font_morph_create() at one place and dgx_morph_symbol_draw() emit the dots of
- * dgx_morph_glyph_create() drawn there, one by one, for dot fonts and bitmap ones, glyphs of no dots too.
- */
-typedef struct {
-    int     count;
-    int16_t x[400], y[400];
-    uint8_t intensity[400];
-} glyph_trace_t;
-
-static void glyph_trace(void *user_data, const dgx_point_2d_t *p, uint8_t intensity)
-{
-    glyph_trace_t *g = user_data;
-    if (g->count < 400) g->x[g->count] = p->x, g->y[g->count] = p->y, g->intensity[g->count] = intensity;
-    ++g->count;
-}
-
-DGX_DEPRECATED_USE_BEGIN
-static void test_symbol_old_form(void)
-{
-    const dgx_font_t *fonts[]  = {&CasusDotView, &TerminusTTFMedium12, &WeatherIconsRegular13};
-    static const char pairs[][2] = {{'0', '2'}, {'8', '1'}, {' ', '7'}, {'4', ' '}, {' ', ' '}, {'A', 'g'}};
-    static const int  places[][3] = {{10, 50, 3}, {-7, 200, 1}, {300, 30, 4}};
-    for (size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f)
-        for (size_t k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k)
-            for (size_t p = 0; p < sizeof(places) / sizeof(places[0]); ++p) {
-                const int                x = places[p][0], y = places[p][1], cell = places[p][2];
-                dgx_font_symbol_morph_t *old = dgx_font_morph_create(fonts[f], (uint32_t)pairs[k][0], (uint32_t)pairs[k][1], x, y, x, y, cell);
-                dgx_morph_glyph_t       *now = dgx_morph_glyph_create(fonts[f], (uint32_t)pairs[k][0], (uint32_t)pairs[k][1]);
-                CHECK(old && now);
-                for (float t = 0.0f; old && now && t <= 1.0f; t += 0.125f) {
-                    static glyph_trace_t a, b;
-                    memset(&a, 0, sizeof(a)), memset(&b, 0, sizeof(b));
-                    dgx_morph_symbol_draw(old, t, glyph_trace, &a);
-                    dgx_morph_glyph_draw(now, t, x, y, cell, glyph_trace, &b);
-                    CHECK(a.count == b.count && a.count <= 400 && memcmp(&a, &b, sizeof(a)) == 0);
-                }
-                dgx_font_morph_destroy(&old);
-                dgx_morph_glyph_destroy(&now);
-            }
-}
-DGX_DEPRECATED_USE_END
-
 /* the same plan, the merging flights counted too */
 static void check_same_merge(dgx_morph_t *a, dgx_morph_t *b)
 {
@@ -1188,17 +1145,16 @@ static void test_text_options(void)
 }
 
 /*
- * The forms of 0.12.20, deprecated: each gives the plan dgx_morph_plan() gives. The sources of DGX are known as
- * theirs, so the planner searches on words of bits as for the new ones; one of the program's own is called through.
+ * Sources of the program's own are asked cell by cell, those of DGX are known to the planner, which searches on words
+ * of bits for them: the plans are the same, of a glyph and of a text.
  */
-DGX_DEPRECATED_USE_BEGIN
-static int old_same_as_cells(const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data)
+static int own_as_cells(void *user_data, const dgx_morph_ctx_t *ctx, int x, int y, int pass, dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES])
 {
     ++*(int *)user_data;
     return dgx_morph_from_cells(NULL, ctx, x, y, pass, out);
 }
 
-static void test_old_forms(void)
+static void test_own_sources(void)
 {
     const dgx_font_t         *font  = &CasusDotView;
     const dgx_morph_options_t merge = {.orphans = DGX_MORPH_ORPHANS_MERGE};
@@ -1207,40 +1163,22 @@ static void test_old_forms(void)
     for (size_t k = 0; k < sizeof(pairs) / sizeof(pairs[0]); ++k) {
         dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, (uint32_t)pairs[k][0]), *b = dgx_morph_glyph_matrix(font, (uint32_t)pairs[k][1]);
         CHECK(a && b && !dgx_matrix_equals(a, b));
-        int radius = 2;
-        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_cells, NULL), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL));
-        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_life, NULL), dgx_morph_plan(a, b, dgx_morph_from_life, NULL, NULL));
-        check_same_merge(dgx_morph_create(a, b, dgx_morph_sources_cells_within, &radius),
-                         dgx_morph_plan(a, b, dgx_morph_from_cells_within, &radius, NULL));
-        check_same_merge(dgx_morph_create(a, b, NULL, NULL), dgx_morph_plan(a, b, NULL, NULL, NULL));
-        check_same_merge(dgx_morph_create_with(a, b, dgx_morph_sources_cells, NULL, &merge),
-                         dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge));
-        check_same_merge(dgx_morph_create_with(a, b, old_same_as_cells, &calls, &merge), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge));
+        check_same_merge(dgx_morph_plan(a, b, own_as_cells, &calls, &merge), dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, &merge));
         dgx_matrix_destroy(&a);
         dgx_matrix_destroy(&b);
     }
     CHECK(calls > 0); /* asked, with its own user_data */
-    dgx_morph_text_t *old = dgx_morph_text_create(font, "83", "18", 0, dgx_morph_sources_cells, NULL);
-    dgx_morph_text_t *now = dgx_morph_text_plan(font, "83", "18", 0, dgx_morph_from_cells, NULL, NULL);
-    CHECK(old && now && old->length == now->length && old->changed == now->changed);
-    for (size_t i = 0; old && now && i < old->length; ++i) {
-        check_same_merge(old->letters[i], now->letters[i]);
-        old->letters[i] = now->letters[i] = NULL;
-    }
-    dgx_morph_text_destroy(&old);
-    dgx_morph_text_destroy(&now);
     calls = 0;
-    old = dgx_morph_text_create(font, "1", "7", 0, old_same_as_cells, &calls);
-    now = dgx_morph_text_plan(font, "1", "7", 0, dgx_morph_from_cells, NULL, NULL);
-    CHECK(old && now && calls > 0);
-    if (old && now) {
-        check_same_merge(old->letters[0], now->letters[0]);
-        old->letters[0] = now->letters[0] = NULL;
+    dgx_morph_text_t *own   = dgx_morph_text_plan(font, "1", "7", 0, own_as_cells, &calls, NULL);
+    dgx_morph_text_t *known = dgx_morph_text_plan(font, "1", "7", 0, dgx_morph_from_cells, NULL, NULL);
+    CHECK(own && known && calls > 0);
+    if (own && known) {
+        check_same_merge(own->letters[0], known->letters[0]);
+        own->letters[0] = known->letters[0] = NULL;
     }
-    dgx_morph_text_destroy(&old);
-    dgx_morph_text_destroy(&now);
+    dgx_morph_text_destroy(&own);
+    dgx_morph_text_destroy(&known);
 }
-DGX_DEPRECATED_USE_END
 
 int main(void)
 {
@@ -1271,9 +1209,8 @@ int main(void)
     test_merge_to_empty();
     test_symbol_draw();
     test_symbol_large();
-    test_symbol_old_form();
     test_text_options();
-    test_old_forms();
+    test_own_sources();
 
     /* the progress by the clock and its easing, which dgx_ease.h has for the handwriting morphs too */
     CHECK(dgx_ease_progress(100, 100, 50) == 0.0f && dgx_ease_progress(100, 125, 50) == 0.5f);

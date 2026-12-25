@@ -16,6 +16,7 @@
 #include "dgx_alpha_priv.h"
 #include "dgx_arch.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_draw.h"
 #include "dgx_halves_priv.h"
 #include "dgx_overlay_priv.h"

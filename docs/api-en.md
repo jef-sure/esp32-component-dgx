@@ -340,9 +340,6 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_font_file_memory(bytes, length, &memory)`, `dgx_font_file_load(bytes, length, memory, size, &font)` | From [include/dgx_font_file.h](../include/dgx_font_file.h): a font of the bytes of a `.dgxf` file, which `font2c -bin` and `dgx_fonts_files()` make; the first tells the memory the second needs. See [Fonts as files of bytes](fonts-en.md#fonts-as-files-of-bytes). |
 | `dgx_utf8_next(str, idx)` | Decode the next UTF-8 code point and move the byte index `idx` past it: `for (size_t i = 0; str[i];) cp = dgx_utf8_next(str, &i);` walks a string. A byte that begins no valid sequence gives U+FFFD. |
 | `dgx_utf8_length(str)` | The number of code points in a UTF-8 string; 0 for `NULL`. |
-| `dgx_font_string_utf8_screen(scr, x, y, str, color, orientation, scale, font, draw_func, param)` | Deprecated: the earlier form of `dgx_font_draw()`, with everything in the arguments. Pass `NULL, NULL` for the last two for default rendering. It draws as a context with no flags does. |
-| `dgx_font_char_to_screen(scr, x, y, codePoint, color, orientation, scale, font, draw_func, param)` | Deprecated: the earlier form of `dgx_font_draw_char()`. |
-| `dgx_font_string_bounds(str, font, ycorner, height)` | Deprecated: the earlier form of `dgx_font_bounds()`, at scale 1: returns the width, fills the top offset and the height. |
 | `dgx_bw_bitmap_foreach_set(bmap, func, user_data)` | From [include/dgx_bitmap.h](../include/dgx_bitmap.h): iterate set pixels of a 1-bpp bitmap; zero bytes skip 8 pixels at once (LINES format). |
 | `dgx_bw_bitmap_make_of(bytes, width, height, is_stream)` | A `dgx_bw_bitmap_t` over bytes of one bit a pixel, the high bit first: rows each starting at a byte, or with `is_stream` the pixels one after another with no gap at the end of a row, as the bitmaps of Arduino have them. |
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | One pixel of a bitmap; `x` and `y` lie within it, they are not checked. |
@@ -451,8 +448,8 @@ thickness of the pen are chosen at drawing, and letters are joined.
 | `dgx_hw_pace(font, k)` | How effort is counted: an element takes `length + k * pieces`, a dot and a move of the pen in the air as much as the hyphen of the font. A pace of zeros counts the length alone. |
 | `dgx_hw_morph_create(font, from, to, joined)` / `dgx_hw_morph_destroy(&morph)` | Plan the morph of a line into a line as a whole: the whole way of the pen into the whole way of the pen. |
 | `dgx_hw_morph_text_create(font, from, to, joined)` / `dgx_hw_morph_text_destroy(&text)` | Plan it letter by letter: `text->letters[i]` is a morph for every position, each led by its own `t`. |
-| `dgx_hw_morph_draw_with(morph, t, ctx, x, y)` | Draw the frame at `t` of 0 .. 1 on a cleared place. `dgx_ease_progress()` and `dgx_ease()` give the `t` by the clock, see [Dot morphing framework](#dot-morphing-framework). |
-| `dgx_hw_morph_bounds(morph, ctx, &left, &top, &width, &height)` | The pixels no frame leaves, counted as those of `dgx_hw_bounds()`. |
+| `dgx_hw_morph_draw_with(ctx, x, y, morph, t)` | Draw the frame at `t` of 0 .. 1 on a cleared place. `dgx_ease_progress()` and `dgx_ease()` give the `t` by the clock, see [Dot morphing framework](#dot-morphing-framework). |
+| `dgx_hw_morph_bounds(ctx, morph, &left, &top, &width, &height)` | The pixels no frame leaves, counted as those of `dgx_hw_bounds()`. |
 | `dgx_hw_morph_shift(morph, from_x, from_y, to_x, to_y)` / `dgx_hw_morph_text_shift(...)` | Move the two texts, each by its own shift in cells: to centre both, say. |
 | `dgx_hw_text_box(font, text, left, top, right, bottom)`, `dgx_hw_morph_box(morph, left, top, right, bottom)` | The same boxes in cells of the grid, before any size is chosen: for laying out in cells. |
 | `dgx_hw_writer_begin(writer, font, text, joined)` / `dgx_hw_writer_next(writer, stroke)` | The strokes of a text one by one in the order of writing, in cells: for a drawing of your own. |
@@ -460,7 +457,6 @@ thickness of the pen are chosen at drawing, and letters are joined.
 | `dgx_hw_morph_text_duration_us(text, duration_us, stagger_us)` | How long a morph of a text letter by letter lasts when letter `i` starts at `i * stagger_us` and each takes `duration_us`: until the last letter that changes has ended; 0 when none changes. |
 | `dgx_hw_line_begin(line, font)` / `dgx_hw_line_place(line, code_point, shift)` | Where each next symbol of a line stands. |
 | `dgx_hw_glyph_symbol(font, glyph)`, `dgx_hw_glyph_elements(font, glyph)` | The symbol of a glyph, its segments and measures, `font->hw->symbols` of the same number as the glyph; and its pen path, `glyph->count` elements. |
-| `dgx_hw_draw_text(scr, x, y, font, text, scale, width, color, joined)`, `dgx_hw_writing_begin(writing, scr, x, y, font, text, scale, width, color, joined, pace)`, `dgx_hw_morph_draw(morph, t, scr, x, y, scale, width, color)` and their `_xy` twins with `scale_x, scale_y` | Deprecated: the earlier form of the three drawing calls, with every setting as an argument; they draw the same. A scale or a width of 0 draws nothing there. |
 
 ```c
 dgx_hw_context_t pen = {.scr = scr, .font = &font0ss, .scale_x = 0.4f, .width = 3, .color = ink, .joined = true};
@@ -530,7 +526,7 @@ The calls one by one:
 | --- | --- |
 | `dgx_matrix_create(width, height)`, `dgx_matrix_destroy(&matrix)` | A matrix of cells all clear, and letting it go. |
 | `dgx_matrix_get_point(matrix, x, y)`, `dgx_matrix_set_point(matrix, x, y, on)` | One cell, inline; outside the matrix get gives false and set does nothing and gives false. |
-| `dgx_matrix_clear(matrix)`, `dgx_matrix_clone(src)`, `dgx_matrix_copy(dst, src)`, `dgx_matrix_equals(a, b)` | Every cell cleared; a new copy; the cells of one copied into another of the same size, false for another size; true when both are of one size with the same cells, or both NULL. |
+| `dgx_matrix_clear(matrix)`, `dgx_matrix_clone(src)`, `dgx_matrix_copy(dst, src)`, `dgx_matrix_equals(a, b)` | Every cell cleared; a new copy; the cells of one copied into another of the same size, `ESP_ERR_INVALID_ARG` for another size; true when both are of one size with the same cells, or both NULL. |
 | `dgx_matrix_foreach_set(matrix, func, user_data)` | `func(user_data, x, y)` for every set cell, row by row. |
 | `dgx_morph_destroy(&morph)`, `dgx_morph_text_destroy(&text)` | Letting a plan go. |
 | `dgx_morph_was_set(ctx, x, y)`, `dgx_morph_is_used(ctx, x, y)`, `dgx_morph_ctx_width(ctx)`, `dgx_morph_ctx_height(ctx)` | For a sources function of your own: whether a cell is set in `from`, whether it already feeds a new cell, and the size of the grid. |
@@ -994,10 +990,10 @@ Declared under [include/bus/](../include/bus):
 
 | Function | Description |
 | --- | --- |
-| `dgx_spi_init(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz, cpolpha_mode)` | SPI master bus. |
-| `dgx_spi_init_on_bus(host_id, cs, dc, clock_speed_hz, cpolpha_mode)` | A display on an SPI host the program has initialized. |
-| `dgx_qspi_init(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz, cpolpha_mode)` | QSPI bus on an SPI host: commands on one line, pixels on four, no D/C line. |
-| `dgx_qspi_init_on_bus(host_id, cs, clock_speed_hz, cpolpha_mode)` | A QSPI display on an SPI host the program has initialized with four data lines. |
+| `dgx_spi_init(host_id, dma_chan, mosi, miso, sclk, cs, dc, clock_speed_hz)` | SPI master bus. |
+| `dgx_spi_init_on_bus(host_id, cs, dc, clock_speed_hz)` | A display on an SPI host the program has initialized. |
+| `dgx_qspi_init(host_id, dma_chan, d0, d1, d2, d3, sclk, cs, clock_speed_hz)` | QSPI bus on an SPI host: commands on one line, pixels on four, no D/C line. |
+| `dgx_qspi_init_on_bus(host_id, cs, clock_speed_hz)` | A QSPI display on an SPI host the program has initialized with four data lines. |
 | `dgx_spi_init_with(..., options)`, `dgx_spi_init_on_bus_with(..., options)`, `dgx_qspi_init_with(..., options)`, `dgx_qspi_init_on_bus_with(..., options)` | The same four with choices of the program in a `dgx_spi_options_t`: the longest buffer, a slower clock for setting the panel up or for all commands; NULL for the defaults. |
 | `dgx_i2c_init(i2c_num, i2c_address, sda, sclk, clock_speed_hz)` | I2C master bus. |
 | `dgx_i2c_init_on_bus(i2c_bus, i2c_address, clock_speed_hz)` | A display on an I2C master bus the program owns. |
@@ -1011,17 +1007,19 @@ Declared under [include/bus/](../include/bus):
 | `dgx_rgb_advise(&bench)` | The pixel clock to give `dgx_rgb_init()`: the highest that held in the bench; 0 when none did. |
 | `dgx_rgb_bench_text(&bench, text, size)` | What the bench found, in words, and what to mend: the core of the display, the other core's work in PSRAM, XIP off, a restart that keeps on counting. |
 
-For a driver of an RGB panel `bus/dgx_rgb_esp32.h` has `dgx_rgb_video_setup()`,
-`dgx_rgb_screen_functions()`, `dgx_rgb_orientation()`, `dgx_rgb_pixel_clock()`,
-the pixel clock the bus was made with, and `dgx_rgb_clock_range()`, the clocks
-the sheet of the panel allows, which the bench starts from; DGX 1.0 moves them
-to a header of drivers, see [Changes planned for DGX 1.0](changes-1.0-en.md).
+A driver of an RGB panel is written with
+[include/bus/dgx_rgb_driver.h](../include/bus/dgx_rgb_driver.h):
+`dgx_rgb_video_setup()`, `dgx_rgb_screen_functions()`,
+`dgx_rgb_orientation()`, `dgx_rgb_pixel_clock()`, the pixel clock the bus was
+made with, `dgx_rgb_clock_range()`, the clocks the sheet of the panel allows,
+which the bench starts from, and `dgx_rgb_spi_bus()`, the wires of the
+commands as a bus. A program with a panel of its own needs no driver: it
+describes the panel, see [the display on an RGB bus](rgb-display-en.md).
 
 Each returns a `dgx_bus_protocols_t *` to hand to a driver constructor. The
 program gives up a backend with `dgx_bus_dispose(&bus)` after the screens on
 it are destroyed; the call clears the pointer, as `dgx_screen_destroy(&scr)`
-clears that of a screen. `bus->dispose(bus)`, the member the call goes
-through, is the earlier way to write it.
+clears that of a screen.
 
 A display often shares its bus with other devices: a touch controller or a
 clock chip on I2C, an SD card or a touch controller on SPI. Who owns the bus
@@ -1092,7 +1090,7 @@ the longest buffer itself:
 // the QSPI display of the JC4827W543 with a buffer of 8000 bytes instead of about 19000
 const dgx_spi_options_t options = {.buffer_max = 8000};
 dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21, GPIO_NUM_48, GPIO_NUM_40, GPIO_NUM_39,
-                                              GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, 0, &options);
+                                              GPIO_NUM_47 /* sclk */, GPIO_NUM_45 /* cs */, 40 * 1000 * 1000, &options);
 ```
 
 A shorter buffer sends pixels in more pieces. The buffer is never longer
@@ -1108,7 +1106,7 @@ pixels:
 // a CO5300 set up at 40 MHz, its pixels sent at 80
 const dgx_spi_options_t options = {.init_hz = 40 * 1000 * 1000};
 dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
-                                              GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 80 * 1000 * 1000, 0, &options);
+                                              GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 80 * 1000 * 1000, &options);
 ```
 
 - `init_hz`: the commands that set the panel up go at this clock, whatever
@@ -1129,11 +1127,9 @@ up without `dgx_lcd_init()` puts `bus->init_clock(bus, true)` and
 `bus->init_clock(bus, false)` around its commands where the bus has that
 member.
 
-The SPI mode, 0 to 3, is the member `spi_mode` of the options as well, 0 for
-most panels. The constructors still take it as their argument
-`cpolpha_mode`, which, when it is not 0, is taken in its place; 1.0 takes
-the argument away, see [Constructors](changes-1.0-en.md#constructors). A
-program that sets the mode in the options and passes 0 builds with 1.0 too.
+Two more members tell what the panel wants of the bus: `spi_mode`, the SPI
+mode, 0 to 3, 0 for most panels, and `cs_high`, for a panel that listens
+while its CS line is high, as an ST7920 does.
 
 A virtual screen of the depth of the display, sent unturned with no overlay
 layer, whose rows lie one after another in memory (its whole width, or a
@@ -1161,13 +1157,14 @@ ESP32-S2 only the first block of a window reaches the display, and the log
 says once that the rest was dropped. 12 bits on this bus are for an
 ESP32-S3 or an ESP32-P4.
 
-[include/bus/dgx_dsi_esp32.h](../include/bus/dgx_dsi_esp32.h) also has what a
+[include/bus/dgx_dsi_driver.h](../include/bus/dgx_dsi_driver.h) has what a
 driver of another DSI display is written with: `dgx_dsi_video_setup()` makes
 the frame buffer from the size and the timing of the picture,
 `dgx_dsi_video_start()` starts sending it after the commands of the display,
 `dgx_dsi_orientation()` sets how the screen lies on the panel and
 `dgx_dsi_screen_functions()` gives the screen its drawing functions, those
-that write straight into the frame buffer among them. The window and the pixels go
+that write straight into the frame buffer among them; `dgx_dsi_data_lanes()`
+is the number of data lanes the bus was made with. The window and the pixels go
 through the bus as to any display, with the commands 0x2A, 0x2B and 0x2C of
 the MIPI display command set. The bus answers those itself from
 `dgx_dsi_video_start()` on; before it everything goes to the display, so a
@@ -1180,12 +1177,8 @@ scans from the opposite corner. That turns the whole picture, once, when the
 screen is made, and costs nothing; `dgx_screen_orientation()` turns what is
 drawn next, in the frame buffer.
 
-For a driver the header has `dgx_dsi_video_setup()`,
-`dgx_dsi_video_start()`, `dgx_dsi_screen_functions()`,
-`dgx_dsi_orientation()` and `dgx_dsi_data_lanes()`, the number of data lanes
-the bus was made with; DGX 1.0 moves them to a header of drivers, see
-[Changes planned for DGX 1.0](changes-1.0-en.md). For a program the same
-header has `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
+For a program [include/bus/dgx_dsi_esp32.h](../include/bus/dgx_dsi_esp32.h)
+has `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
 `dgx_dsi_frame_ended()`, `dgx_dsi_tiles()`, and `dgx_dsi_bench()`,
 `dgx_dsi_tune()`, `dgx_dsi_tuning()`, `dgx_dsi_advise()` and
 `dgx_dsi_tuning_text()` with the structure `dgx_dsi_tuning_t`.
@@ -1194,9 +1187,7 @@ header has `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
 
 Declared in [include/dgx_screen.h](../include/dgx_screen.h). The same five
 calls work for every display; each driver answers through a table of its own,
-and a call the display has no use for returns `ESP_ERR_NOT_SUPPORTED`. The
-calls named after a driver, `dgx_ili9341_orientation()`,
-`dgx_st7789_backlight()` and the like, do the same and are deprecated.
+and a call the display has no use for returns `ESP_ERR_NOT_SUPPORTED`.
 
 | Function | Description |
 | --- | --- |
@@ -1306,8 +1297,8 @@ Declared in [include/dgx_screen.h](../include/dgx_screen.h):
 
 | API | Description |
 | --- | --- |
-| `dgx_screen_batch_begin(scr)` | Open a batch; batches nest. Returns the new depth. `dgx_screen_progress_up()` is its deprecated name. |
-| `dgx_screen_batch_end(scr)` | Close a batch; the outermost one commits the pending dirty area. Returns the new depth. `dgx_screen_progress_down()` is its deprecated name. |
+| `dgx_screen_batch_begin(scr)` | Open a batch; batches nest. Returns the new depth. |
+| `dgx_screen_batch_end(scr)` | Close a batch; the outermost one commits the pending dirty area. Returns the new depth. |
 | `dgx_screen_touch(scr, left, right, top, bottom)` | Mark an area as changed (inclusive, cut by the clip of the screen). For code that writes pixels directly, e.g. into `v_array`. |
 | `dgx_screen_flush(scr)` | Commit the pending dirty area now. |
 | `dgx_screen_take_dirty(scr, &left, &top, &width, &height)` | Take the pending dirty area and clear it without committing; `false` when nothing has changed. For a virtual screen shown by parts: open a batch before anything is drawn and keep it open, see [Animation without flicker](../README.md#animation-without-flicker). |
@@ -1667,47 +1658,6 @@ A couple of practical limitations are worth knowing up front:
 
 ## Deprecated names
 
-Calls, types, constants and a header that got another name or another form.
-A deprecated one builds as it did and does the same, and the compiler warns
-at every place a program uses it, naming what to use instead. ESP-IDF, which
-turns most warnings into errors, leaves these warnings. DGX 1.0 takes them
-all away. test/host/test_deprecated.c uses each of them and checks its
-warning, in C and in C++.
-
-What else 1.0 changes, and what stays, is in
-[Changes planned for DGX 1.0](changes-1.0-en.md).
-
-Table 6. Deprecated names and what to use instead.
-
-| Deprecated | Use instead |
-| --- | --- |
-| `dgx_solid_circle()`, `dgx_solid_sector()` | `dgx_fill_circle()`, `dgx_fill_sector()` |
-| `dgx_draw_triangle_solid()`, `dgx_draw_polygon4_solid()` | `dgx_fill_triangle()`, `dgx_fill_polygon4()` |
-| `dgx_draw_line_thick()` | `dgx_draw_thick_line()` |
-| `dgx_screen_progress_up()`, `dgx_screen_progress_down()` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
-| `scr->wait_buffer(scr)` | `dgx_screen_wait(scr)` |
-| `bus->dispose(bus)` | `dgx_bus_dispose(&bus)` |
-| `dgx_ili9341_orientation()`, `dgx_st7789_backlight()` and the others named after a driver, `dgx_panel_orientation()` and `dgx_panel_backlight()` too; `dgx_gc9a01_display_off()`, `dgx_gc9a01_display_on()` | `dgx_screen_orientation()`, `dgx_screen_backlight()`, `dgx_screen_display()` |
-| `dgx_font_string_utf8_screen()`, `dgx_font_char_to_screen()`, `dgx_font_string_bounds()`, with their `dgx_font_draw_sym_func_t`, `dgx_font_dot_func_t` and `dgx_font_sym8_params_t` | `dgx_font_draw()`, `dgx_font_draw_char()`, `dgx_font_bounds()` with a `dgx_font_context_t`, its `dot_func` for a dot font |
-| `dgx_hw_draw_text()`, `dgx_hw_writing_begin()`, `dgx_hw_morph_draw()` and their `_xy` twins | `dgx_hw_draw()`, `dgx_hw_writing_begin_with()`, `dgx_hw_morph_draw_with()` with a `dgx_hw_context_t` |
-| `decodeUTF8next()`, `dgx_morph_text_length()` | `dgx_utf8_next()`, `dgx_utf8_length()` |
-| `dgx_font_make_morph_struct()`, `dgx_font_make_morph_struct_destroy()`, and the names that followed them, `dgx_font_morph_create()`, `dgx_font_morph_destroy()`, with `dgx_font_symbol_morph_t` and `dgx_morph_symbol_draw()`: a glyph morph placed and sized when made | `dgx_morph_glyph_create()`, `dgx_morph_glyph_destroy()` and `dgx_morph_glyph_draw()` of `dgx_morph_sources.h`, which places and sizes it |
-| `dgx_matrix_init()` | `dgx_matrix_create()` |
-| `dgx_rgb_panel_jc8048b070n`, `dgx_rgb_panel_jc1060f570` | `dgx_rgb_panel_ek9716_800x480`, `dgx_rgb_panel_jd9165_1024x600` |
-| `dgx_morph_create()`, `dgx_morph_create_with()`, `dgx_morph_text_create()`, with `dgx_morph_sources_func_t`, whose `user_data` comes last, and `dgx_morph_sources_life()`, `dgx_morph_sources_cells()`, `dgx_morph_sources_cells_within()` | `dgx_morph_plan()`, `dgx_morph_text_plan()`, which take options too, with `dgx_morph_from_func_t`, `user_data` first, and `dgx_morph_from_life()`, `dgx_morph_from_cells()`, `dgx_morph_from_cells_within()` |
-| `dgx_font_make_point8(vpoint)` | `dgx_morph_make_dot8(vpoint)` of `dgx_morph_render.h`, which returns `esp_err_t` |
-| `dgx_morph_progress()`, `dgx_morph_ease()`, `dgx_morph_easing_t`, `DGX_MORPH_LINEAR`, `DGX_MORPH_EASE_IN_OUT`, `DGX_MORPH_EASE_IN_OUT_3`, `DGX_MORPH_SMOOTHSTEP` | `dgx_ease_progress()`, `dgx_ease()`, `dgx_easing_t`, `DGX_EASE_LINEAR`, `DGX_EASE_IN_OUT`, `DGX_EASE_IN_OUT_3`, `DGX_EASE_SMOOTHSTEP` |
-| `glyph_t`, `glyph_array_t` | `dgx_glyph_t`, `dgx_glyph_array_t` |
-| `yAdvance`, `yOffsetLowest`, `xWidest`, `xWidthAverage`, `yBottomMax`, `xOffsetLowest`, `xRightMax` of a `dgx_font_t` | `y_advance`, `y_offset_lowest`, `x_widest`, `x_width_average`, `y_bottom_max`, `x_offset_lowest`, `x_right_max` |
-| `fromCP`, `toCP` of a `dgx_font_symbol_morph_t` | `from_cp`, `to_cp` |
-| `dgx_font_find_glyph(code_point, font, &advance)` | `dgx_font_glyph(font, code_point, &advance)` |
-| `TerminusTTFMedium12()`, `dgx_font_text()` and every other font taken by a call | `&TerminusTTFMedium12`, `&dgx_font_text`: a font is a constant |
-| `dgx_gauge_init()`, with its `dgx_gauge_color_fn_t` | `dgx_gauge_setup()`, whose color function takes `user_data` |
-| `dgx_gauge_init_with()`, `dgx_gauge_init_soft()`, with their `dgx_gauge_color_with_fn_t`, whose `user_data` comes last | `dgx_gauge_setup()` with a `dgx_gauge_options_t`, `soft` and `around_color` in it for soft edges; its `dgx_gauge_color_func_t` takes `user_data` first |
-| `arg` of a `dgx_jpeg_t` | `user_data` |
-| `SSD1306_128X64`, `SSD1309_128X64`, `SH1106_128X64`, `SSD1322_256X64`, `SSD1680_128X296_BWR` and the like, with `ssd1306_resolution_t` and the like | the same with `DGX_` and `dgx_` in front: `DGX_SSD1306_128X64`, `dgx_ssd1306_resolution_t` |
-| `ST7789_RESOLUTION_240x240`, `ST7735_RESOLUTION_128x160` and the like, with `st7789_resolution_t` and `st7735_resolution_t` | `DGX_ST7789_240X240`, `DGX_ST7735_128X160`, `dgx_st7789_resolution_t`, `dgx_st7735_resolution_t` |
-| `DGX_LUT_TRANSPARENT`, `DGX_LUT_EXACT`, `DGX_LUT_SMOOTH`, `DGX_LUT_SCALE(n)`, the names of 0.6 | `DGX_VSCREEN_TRANSPARENT`, `DGX_VSCREEN_EXACT`, `DGX_VSCREEN_SMOOTH`, `DGX_VSCREEN_SCALE(n)` |
-| `dgx_vscreen_to_screen()` with four arguments and `dgx_vscreen_region_to_screen()` with eight, the calls of 0.6 | the same with `flags` at the end, 0 for none |
-| `dgx_vscreen_to_vscreen(dst, x, y, src, transparent)` | `dgx_vscreen_to_screen(dst, x, y, src, DGX_VSCREEN_TRANSPARENT)`, or 0 |
-| `#include "drivers/vscreen.h"` | `#include "dgx_vscreen.h"` |
+There are none. The names DGX 0.12 had deprecated are gone since 0.13;
+[Names that went](changes-1.0-en.md#names-that-went) tells what to write
+instead of each.

@@ -58,12 +58,6 @@ and one context serves every text written the same way.
 | `.joined` | Joined writing. Left out, every letter is written apart. |
 | `10, 80` | Where the line starts: its left end, on the base line the letters stand on. Tails of letters go below it. |
 
-`dgx_hw_draw_text(scr, 10, 80, &font0ss, "Hello, World", 0.3f, 3, color, true)`
-is the earlier form of the same call, with every setting as an argument. It
-is deprecated: until DGX 1.0 it works as it did, with a warning of the
-compiler, and so do `dgx_hw_writing_begin()` and `dgx_hw_morph_draw()`
-beside the calls below that take a context.
-
 `\n` in the text starts the next line, `symbol_size_y` cells lower. A symbol
 the font does not have takes the room of a whole symbol (`symbol_size_x` cells)
 and draws nothing.
@@ -636,7 +630,7 @@ const dgx_hw_context_t ink = {.scr = band, .scale_x = scale, .width = pen, .colo
 for (;;) {
     float t = dgx_ease_progress(start, esp_timer_get_time(), duration);
     dgx_fill_rectangle(band, 0, 0, band->width, band->height, 0);
-    dgx_hw_morph_draw_with(morph, t, &ink, 0, base_y);
+    dgx_hw_morph_draw_with(&ink, 0, base_y, morph, t);
     dgx_vscreen8_to_screen16(screen, 0, band_y, band, lut, false);
     if (t >= 1) break;
     vTaskDelay(1);
@@ -654,7 +648,7 @@ Letter by letter the loop draws every position with its own progress:
 ```c
 for (size_t i = 0; i < text->length; ++i) {
     float t = dgx_ease_progress(start + i * stagger, now, letter_duration);
-    dgx_hw_morph_draw_with(text->letters[i], t, &ink, 0, base_y);
+    dgx_hw_morph_draw_with(&ink, 0, base_y, text->letters[i], t);
 }
 ```
 

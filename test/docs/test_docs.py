@@ -3,9 +3,7 @@
 The documentation against the code, on the host: make -C test/docs
 
 - Every function the headers of a program declare (Table 1 of docs/development-en.md) is named in docs/api-en.md;
-  one of a panel driver or a bus may be named in docs/panels-en.md instead. Left out: a function marked DGX_DEPRECATED,
-  which the table "Deprecated names" stands for, and one that docs/changes-1.0-en.md takes out of the headers of a
-  program.
+  one of a panel driver or a bus may be named in docs/panels-en.md instead.
 - Every link of the documents to a file of the repository, by a relative path or by its address on GitHub, finds the
   file, and a link to a heading finds the heading. Only in a checkout of git: the package leaves out the pictures of
   the documents, which are taken from GitHub.
@@ -105,42 +103,19 @@ def declarations(text):
     return found
 
 
-def leaving_names():
-    """The calls docs/changes-1.0-en.md takes out of the headers of a program in 1.0."""
-    text = read("docs/changes-1.0-en.md")
-    m = re.search(r"^## Calls for drivers leave the headers of a program\n(.*?)^## ", text, re.S | re.M)
-    if not m:
-        fail("docs/changes-1.0-en.md: no section 'Calls for drivers leave the headers of a program'")
-        return set()
-    names = set(re.findall(r"`(dgx_[a-z0-9_]+)\(\)`", m.group(1)))
-    # "dgx_read_buf_value_16() and the like": every form by the depth
-    for base in list(names):
-        names.add(base + "_*")
-    return names
-
-
-def leaving(name, names):
-    if name in names:
-        return True
-    return any(n.endswith("_*") and re.fullmatch(re.escape(n[:-2]) + r"_\d+", name) for n in names)
-
-
 def check_calls():
     api = read("docs/api-en.md")
     panels = read("docs/panels-en.md")
-    gone = leaving_names()
     told = set(re.findall(r"\bdgx_[a-z0-9_]+\b", api))
     told_panels = set(re.findall(r"\bdgx_[a-z0-9_]+\b", panels))
     count = 0
     for header in program_headers():
-        for name, head in declarations(read(os.path.join("include", header))):
+        for name, _ in declarations(read(os.path.join("include", header))):
             count += 1
-            if "DGX_DEPRECATED" in head or leaving(name, gone):
-                continue
             if name in told or (header.startswith(("drivers/", "bus/")) and name in told_panels):
                 continue
             fail(f"include/{header}: {name}() is named in no document; docs/api-en.md is its place")
-    if count < 300:
+    if count < 250:
         fail(f"only {count} functions found in the headers of a program: the reading of the headers is broken")
     return count
 

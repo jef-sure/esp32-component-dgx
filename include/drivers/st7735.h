@@ -25,15 +25,7 @@ typedef enum dgx_st7735_resolution_t {
     DGX_ST7735_160X128 = 2, /**< 128x160 turned by dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true) */
     DGX_ST7735_80X160  = 3, /**< the 0.96" panel, upright */
     DGX_ST7735_160X80  = 4, /**< the 0.96" panel turned as 160x128 is */
-    /* deprecated: the names of before, the same values */
-    ST7735_RESOLUTION_128x160 DGX_DEPRECATED("use DGX_ST7735_128X160") = DGX_ST7735_128X160,
-    ST7735_RESOLUTION_160x128 DGX_DEPRECATED("use DGX_ST7735_160X128") = DGX_ST7735_160X128,
-    ST7735_RESOLUTION_80x160 DGX_DEPRECATED("use DGX_ST7735_80X160") = DGX_ST7735_80X160,
-    ST7735_RESOLUTION_160x80 DGX_DEPRECATED("use DGX_ST7735_160X80") = DGX_ST7735_160X80,
 } dgx_st7735_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_st7735_resolution_t st7735_resolution_t DGX_DEPRECATED("use dgx_st7735_resolution_t");
 
 /**
  * @brief Create an ST7735 panel screen on top of a bus (SPI or P8).
@@ -41,7 +33,7 @@ typedef dgx_st7735_resolution_t st7735_resolution_t DGX_DEPRECATED("use dgx_st77
  * @param bus        Bus backend returned by dgx_spi_init() or dgx_p8_init().
  * @param rst        Reset GPIO (use GPIO_NUM_NC if the panel has no reset line).
  * @param backlight  Backlight GPIO, high for on (use GPIO_NUM_NC if the panel has no backlight control). It is on once the
- *                   panel is set up; dgx_st7735_backlight() turns it off and on.
+ *                   panel is set up; dgx_screen_backlight() turns it off and on.
  * @param color_bits Pixel depth in bits: 16 for RGB565, the usual one, 12 or 18.
  * @param cbo        Color channel order (DgxScreenRGB or DgxScreenBGR).
  * @param resolution The panel (see dgx_st7735_resolution_t).
@@ -49,29 +41,6 @@ typedef dgx_st7735_resolution_t st7735_resolution_t DGX_DEPRECATED("use dgx_st77
  */
 dgx_screen_t* dgx_st7735_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
                               dgx_st7735_resolution_t resolution);
-
-/**
- * @brief Reprogram the controller scan direction (rotation/mirroring).
- *
- * @param scr     Screen created by dgx_st7735_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes (landscape <-> portrait).
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_st7735_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
- * @brief Control the backlight (if a backlight GPIO was provided at initialization).
- *
- * @param scr Screen created by dgx_st7735_init().
- * @param on  true to turn on the backlight, false to turn it off.
- * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED when the screen was given no backlight GPIO.
- * @deprecated Use dgx_screen_backlight().
- */
-DGX_DEPRECATED("use dgx_screen_backlight()")
-esp_err_t dgx_st7735_backlight(dgx_screen_t *scr, bool on);
 
 /**
  * @brief The panels dgx_st7735_init() makes its screen of: the panel of 128x160 and of 80x160. A copy of one with what a module

@@ -91,7 +91,7 @@ COMPILE_SRCS += unit_lines.c
 
 # the compiler on a computer, built from the sources of its test
 TOOLS += dgx_tclc
-SRCS_dgx_tclc = $(SRCS_test_tcl_compile)
+SRCS_dgx_tclc = $(SRCS_test_tcl_vm)
 
 # the commands of the core, a file for each group; a group adds its file with its own line
 CMD_SRCS := cmd_core.c
@@ -252,8 +252,8 @@ include $(ROOT)/host/dgx_host.mk
 DRAW := $(TCL)/draw
 TESTS += test_tcl_draw
 SRCS_test_tcl_draw = $(SRCS_test_tcl_vm)
-GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
-                    $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_ROOT)/src/fonts/GLCD5x7.c
+GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_morph_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/dgx_morph.c $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
+                    $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_HOST_SRCS_MORPH) $(DGX_ROOT)/src/fonts/CasusDotView.c $(DGX_ROOT)/src/fonts/font0ss.c $(DGX_ROOT)/src/fonts/GLCD5x7.c
 $(BUILD)/test_tcl_draw: CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS)
 $(BUILD)/test_tcl_draw: CFLAGS += -Wno-sign-compare -Wno-format
 
@@ -268,6 +268,9 @@ $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_image_tcl.h: $(DRAW)/dgx_image.tcmd $(BUIL
 
 $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_chart_tcl.h: $(DRAW)/dgx_chart.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_chart_tcl
+
+$(BUILD)/dgx_morph_tcl.c $(BUILD)/dgx_morph_tcl.h: $(DRAW)/dgx_morph.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_morph_tcl
 
 # the commands romfs of src/tcl/draw, which read a pack the program lends: a pack built here of files romfs_files.c writes
 # and of a module of dgx_tclc, with the commands dgx that draw what is taken from it. The releases of the pictures and
@@ -315,7 +318,7 @@ INST_CASES := $(sort $(wildcard cases/inst/*.cases))
 
 all: $(addprefix run-, $(TESTS))
 all: $(addprefix $(BUILD)/, $(TOOLS))
-all: run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-example run-lines run-consts
+all: run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-example run-lines run-consts run-phrases
 all: run-tclc-build
 ifeq ($(PAGES),0)
 all: run-pages
@@ -360,6 +363,10 @@ run-32: | $(BUILD)
 # constants and enums across the files of a module, and dgx_tclc -p of them
 run-consts: $(BUILD)/dgx_tclc
 	./check_consts.sh $(BUILD)/dgx_tclc $(BUILD)
+
+# the phrases of a module and their list, dgx_tclc -P, and modules run on the computer, dgx_tclc -r
+run-phrases: $(BUILD)/dgx_tclc
+	./check_phrases.sh $(BUILD)/dgx_tclc $(BUILD)
 
 # the C files dgx_tclc -H makes, built as C and C++, and names it would make twice
 run-gen: $(BUILD)/dgx_tclc
@@ -430,7 +437,7 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-pages run-race run-example run-lines run-consts
+.PHONY: all clean run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-pages run-race run-example run-lines run-consts run-phrases
 .PHONY: run-tclc-build
 .PHONY: run-32
 .PHONY: $(OOM_RUNS)

@@ -140,3 +140,13 @@ command bytes read {v value}
 command bytes same {data bytes} {v value}
 # bytes after bytes, the second an option that may be left out
 command bytes pad {data bytes} {-fill bytes =}
+
+# commands of three words, a group of subcommands, beside subcommands of one word: each returns what it was given
+subcommand tone beep start {hz int} {-soft}
+subcommand tone beep stop
+command tone bell {hz int}
+command tone rest
+
+# phrases, which the function gets by their numbers in the module: that of one, and of three, one an option and one left out
+command phrase one {text phrase}
+command phrase three {text phrase} {n int 5} {-t phrase} {last phrase {}}

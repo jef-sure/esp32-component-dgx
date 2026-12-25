@@ -13,7 +13,7 @@ extern "C" {
 /**
  * @brief The module: the size of its panel and how it is wired to the controller.
  *
- * The values of all but SSD1322_256X64 come from u8g2 and have not been
+ * The values of all but DGX_SSD1322_256X64 come from u8g2 and have not been
  * checked on a module here.
  */
 /*
@@ -26,16 +26,7 @@ typedef enum dgx_ssd1322_resolution_t {
     DGX_SSD1322_240X128,        ///< 240x128, dual COM
     DGX_SSD1322_240X128_TOPWIN, ///< 240x128 by Topwin, single COM
     DGX_SSD1322_128X64,         ///< 128x64: Newhaven NHD-2.7-12864WDW3, two segments a pixel
-    /* deprecated: the names of before, the same values */
-    SSD1322_256X64 DGX_DEPRECATED("use DGX_SSD1322_256X64") = DGX_SSD1322_256X64,
-    SSD1322_256X64_ZJY DGX_DEPRECATED("use DGX_SSD1322_256X64_ZJY") = DGX_SSD1322_256X64_ZJY,
-    SSD1322_240X128 DGX_DEPRECATED("use DGX_SSD1322_240X128") = DGX_SSD1322_240X128,
-    SSD1322_240X128_TOPWIN DGX_DEPRECATED("use DGX_SSD1322_240X128_TOPWIN") = DGX_SSD1322_240X128_TOPWIN,
-    SSD1322_128X64 DGX_DEPRECATED("use DGX_SSD1322_128X64") = DGX_SSD1322_128X64,
 } dgx_ssd1322_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_ssd1322_resolution_t ssd1322_resolution_t DGX_DEPRECATED("use dgx_ssd1322_resolution_t");
 
 /**
  * @brief Set the SSD1322 contrast current, the brightness of what is lit.
@@ -62,9 +53,9 @@ void dgx_ssd1322_brightness(dgx_screen_t *scr, uint8_t brightness);
  *
  * @param scr    Screen created by dgx_ssd1322_init().
  * @param levels The 16 levels, gray 0 to 15, or NULL for the default table.
- * @return false when a level is past 180 or not past the one before it; nothing is sent then.
+ * @return ESP_OK; ESP_ERR_INVALID_ARG when a level is past 180 or not past the one before it, and nothing is sent then.
  */
-bool dgx_ssd1322_grayscale(dgx_screen_t *scr, const uint8_t *levels);
+esp_err_t dgx_ssd1322_grayscale(dgx_screen_t *scr, const uint8_t *levels);
 
 /** What dgx_ssd1322_display_mode() makes of the pixels of the panel; the values are those of before 0.12, 0 to 3. */
 typedef enum dgx_ssd1322_mode_t {
@@ -81,25 +72,6 @@ typedef enum dgx_ssd1322_mode_t {
  * @param mode One of dgx_ssd1322_mode_t; another value changes nothing.
  */
 void dgx_ssd1322_display_mode(dgx_screen_t *scr, dgx_ssd1322_mode_t mode);
-
-/**
- * @brief Turn or mirror the picture.
- *
- * The driver turns the picture in software as it sends it, as on the ST7920:
- * the controller cannot turn a picture that packs two pixels into a byte.
- * When the axes are swapped the screen becomes 64x256 (for 256x64) and is cleared;
- * otherwise what was drawn stays and is sent again turned.
- * (DgxScreenLeftRight, DgxScreenTopBottom, false) is the upright picture the
- * driver starts with.
- *
- * @param scr     Screen created by dgx_ssd1322_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_ssd1322_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
 
 /**
  * @brief Create an SSD1322 16-gray OLED screen on top of a bus (P8 or SPI).

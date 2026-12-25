@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "dgx_deprecated.h"
 #include "dgx_ease.h"
 #include "dgx_matrix_morph.h"
 #include "dgx_screen.h"
@@ -84,7 +83,7 @@ typedef struct {
 } dgx_morph_options_t;
 
 /** Planning state passed to a sources callback. */
-typedef struct dgx_morph_ctx dgx_morph_ctx_t;
+typedef struct dgx_morph_ctx_t dgx_morph_ctx_t;
 
 /** @return true if cell (x, y) is set in the `from` matrix. */
 bool dgx_morph_was_set(const dgx_morph_ctx_t *ctx, int x, int y);
@@ -229,57 +228,6 @@ dgx_morph_t *dgx_morph_plan(
     void                      *user_data,
     const dgx_morph_options_t *options
 );
-
-/*
- * The forms of 0.12.20 and before, with user_data last in the sources: deprecated, they go in 1.0. Each gives the
- * plan dgx_morph_plan() gives with the sources of the new form.
- */
-
-/** @deprecated The sources of dgx_morph_create(); dgx_morph_from_func_t takes user_data first. */
-typedef int (*dgx_morph_sources_func_t)(
-    const dgx_morph_ctx_t *ctx,
-    int                    x,
-    int                    y,
-    int                    pass,
-    dgx_point_2d_t         out[DGX_MORPH_MAX_SOURCES],
-    void                  *user_data
-) DGX_DEPRECATED("use dgx_morph_from_func_t, which takes user_data first, and dgx_morph_plan()");
-
-DGX_DEPRECATED("use dgx_morph_from_life() with dgx_morph_plan()")
-int dgx_morph_sources_life(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
-
-DGX_DEPRECATED("use dgx_morph_from_cells() with dgx_morph_plan()")
-int dgx_morph_sources_cells(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
-
-DGX_DEPRECATED("use dgx_morph_from_cells_within() with dgx_morph_plan()")
-int dgx_morph_sources_cells_within(
-    const dgx_morph_ctx_t *ctx, int x, int y, int pass,
-    dgx_point_2d_t out[DGX_MORPH_MAX_SOURCES], void *user_data);
-
-DGX_DEPRECATED_USE_BEGIN
-/** @deprecated dgx_morph_plan() with NULL options and sources that take user_data first. */
-DGX_DEPRECATED("use dgx_morph_plan(), whose sources take user_data first")
-dgx_morph_t *dgx_morph_create(
-    const dgx_bit_matrix_t  *from,
-    const dgx_bit_matrix_t  *to,
-    dgx_morph_sources_func_t sources,
-    void                    *user_data
-);
-
-/** @deprecated dgx_morph_plan() with sources that take user_data first. */
-DGX_DEPRECATED("use dgx_morph_plan(), whose sources take user_data first")
-dgx_morph_t *dgx_morph_create_with(
-    const dgx_bit_matrix_t     *from,
-    const dgx_bit_matrix_t     *to,
-    dgx_morph_sources_func_t    sources,
-    void                       *user_data,
-    const dgx_morph_options_t  *options
-);
-DGX_DEPRECATED_USE_END
 
 void dgx_morph_destroy(dgx_morph_t **morph);
 

@@ -29,8 +29,6 @@
 #include <stdint.h>
 
 #include "dgx_screen.h"
-/* What a person does to the window; from 1.0 on a program that reads it includes this header itself. */
-#include "dgx_host_input.h"
 
 #ifdef __cplusplus
 extern "C" {

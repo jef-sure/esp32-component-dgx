@@ -117,7 +117,7 @@ dgx_screen_t *dgx_st7796s_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
         ESP_LOGE(TAG, "Unsupported ST7796S resolution %d", (int)resolution);
         return NULL;
     }
-    dgx_screen_t *scr = dgx_panel_init(bus, &dgx_panel_st7796s, rst, backlight, color_bits, cbo);
+    dgx_screen_t *scr = dgx_panel_init(bus, rst, backlight, color_bits, cbo, &dgx_panel_st7796s);
     /*
      * Landscape is the upright picture turned a quarter, as rotation 1 of
      * TFT_eSPI: MADCTL becomes MV. dgx_panel_init() sets the screen up

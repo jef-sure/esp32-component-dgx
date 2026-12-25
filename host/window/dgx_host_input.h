@@ -6,10 +6,9 @@
  *      Author: Anton Petrusevich
  *
  *  What a person does to the windows of dgx_host_screen.h: the fingers on
- *  the glass and the keys held down. Apart from what a window shows; until
- *  DGX 1.0, dgx_host_screen.h includes this header. These calls stay outside
- *  the promise of 1.0 until DGX has a way to read input on a board too, see
- *  docs/changes-1.0-en.md.
+ *  the glass and the keys held down. What a window shows is in
+ *  dgx_host_screen.h. These calls stay outside the promise of DGX 1.0 until
+ *  DGX has a way to read input on a board too, see docs/changes-1.0-en.md.
  *
  *  Built with host/dgx_host.mk, its group DGX_HOST_WINDOW, or by ESP-IDF
  *  for its linux target, never for a chip.

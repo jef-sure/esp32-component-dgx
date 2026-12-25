@@ -8,9 +8,6 @@
 #include "dgx_vscreen.h"
 #include "fonts/font0ss.h"
 
-/* the calls of before, deprecated until DGX 1.0, are checked here beside those of now; they warn everywhere else */
-DGX_DEPRECATED_USE_BEGIN
-
 #define W 140
 #define H 140
 
@@ -433,12 +430,12 @@ int main(void)
         float            effort = dgx_hw_text_effort(font, "Weing", true, 0);
         dgx_fill_rectangle(whole, 0, 0, W, H, 0);
         dgx_fill_rectangle(stepped, 0, 0, W, H, 0);
-        dgx_hw_draw_text_xy(whole, 6, 80, font, "Weing", 0.19f, 0.21f, DGX_PEN_SOFT | pen, 0xff, true);
-        dgx_hw_writing_begin_xy(&w, stepped, 6, 80, font, "Weing", 0.19f, 0.21f, DGX_PEN_SOFT | pen, 0xff, true, 0);
+        dgx_hw_draw(&(dgx_hw_context_t){.scr = whole, .font = font, .scale_x = 0.19f, .scale_y = 0.21f, .width = DGX_PEN_SOFT | pen, .color = 0xff, .joined = true}, 6, 80, "Weing");
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = stepped, .font = font, .scale_x = 0.19f, .scale_y = 0.21f, .width = DGX_PEN_SOFT | pen, .color = 0xff, .joined = true}, 6, 80, "Weing");
         for (int i = 1; i <= 97; ++i) dgx_hw_writing_draw_to(&w, effort * i / 97);
         dgx_hw_writing_draw_to(&w, INFINITY);
         CHECK(ink(whole) > 0 && differ(whole, stepped) == 0);
-        dgx_hw_writing_begin_xy(&w, stepped, 6, 80, font, "Weing", 0.19f, 0.21f, DGX_PEN_SOFT | pen, 0, true, 0);
+        dgx_hw_writing_begin_with(&w, &(dgx_hw_context_t){.scr = stepped, .font = font, .scale_x = 0.19f, .scale_y = 0.21f, .width = DGX_PEN_SOFT | pen, .color = 0, .joined = true}, 6, 80, "Weing");
         for (int i = 1; i <= 31; ++i) dgx_hw_writing_draw_to(&w, effort * i / 31);
         dgx_hw_writing_draw_to(&w, INFINITY);
         CHECK(ink(stepped) == 0);
@@ -447,5 +444,3 @@ int main(void)
     dgx_screen_destroy(&stepped);
     CHECK_DONE();
 }
-
-DGX_DEPRECATED_USE_END

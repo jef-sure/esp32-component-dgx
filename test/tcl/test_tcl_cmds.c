@@ -180,13 +180,23 @@ static void test_descriptions(void)
     CHECK(reads_as("field x\nfield y x\n", "2: the field \"x\" of the owner is described twice"));
     CHECK(reads_as("field\n", "1: wrong # args: should be \"field name ?name ...?\""));
     CHECK(reads_as("field a-b\n", "1: the field \"a-b\" of the owner is no name in C"));
+    /* a command of three words: its group beside subcommands of other words */
+    CHECK(reads_as("subcommand a g one {n int}\nsubcommand a g two\ncommand a gg\ncommand a b\n", ""));
+    CHECK(reads_as("subcommand a g\n", "1: wrong # args: should be \"subcommand name group subcommand ?word ...?\""));
+    CHECK(reads_as("subcommand a g {n int}\n", "1: wrong # args: should be \"subcommand name group subcommand ?word ...?\""));
+    CHECK(reads_as("subcommand a g &one\n", "1: \"&one\" cannot be a command: a name that begins with & is a reference, which is a value"));
+    CHECK(reads_as("subcommand a g one\nsubcommand a g one\n", "2: command \"a g one\" is described twice"));
+    CHECK(reads_as("subcommand a g one\ncommand a g\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
+    CHECK(reads_as("command a g\nsubcommand a g one\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
+    CHECK(reads_as("command a\nsubcommand a g one\n", "2: \"a\" is described both with subcommands and without, in a.tcmd"));
+    CHECK(reads_as("subcommand a g one\ncommand a g_one\n", "2: two commands would have the function tcl_a_g_one in C: they need sets of their own, with prefixes of their own"));
     CHECK(reads_as("commands a\n",
                    "1: unknown line \"commands\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, "
-                   "include, instance, options, owner, prefix, struct, or type"));
+                   "include, instance, options, owner, prefix, struct, subcommand, or type"));
     CHECK(reads_as(
         "command a {n integer}\n",
         "1: bad kind \"integer\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, "
-        "callback, new, given, proc, method, bytes, @ and a group of options, a type described before, or an enum of numbers described before"));
+        "callback, new, given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("command a {n int x}\n", "1: expected integer but got \"x\""));
     CHECK(reads_as("command a {n bool maybe}\n", "1: expected boolean value but got \"maybe\""));
     CHECK(reads_as("command a {n {enum p q} r}\n", "1: bad n \"r\": must be p or q"));
@@ -231,7 +241,7 @@ static void test_descriptions(void)
     CHECK(reads_as(
         "command a {n e}\nenum e\n",
         "1: bad kind \"e\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, "
-        "callback, new, given, proc, method, bytes, @ and a group of options, a type described before, or an enum of numbers described before"));
+        "callback, new, given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("command a {n body x}\n", "1: word \"n\" of the kind body may have only the empty value, which runs nothing: {n body {}}"));
     CHECK(reads_as("command a {n script {}}\n", "1: word \"n\" of the kind script cannot have a value of its own"));
     CHECK(reads_as("command a {-n body}\n", "1: an option cannot be of the kind body"));
@@ -1520,14 +1530,14 @@ static void test_error_cut(void)
 {
     static const char *const subs[] = {"arc", "batch", "circle", "clip", "copy", "destroy", "ellipse", "fill", "flush", "get"};
     char                     out[64];
-    size_t                   n = dgxt_cdesc_sub_error(subs, 10, "arcs", 4, out, sizeof out);
+    size_t                   n = dgxt_cdesc_sub_error(subs, 10, 0, "arcs", 4, out, sizeof out);
     CHECK(n > sizeof out - 1);
     size_t len = strlen(out);
     CHECK(len <= sizeof out - 1 && len >= 4 && !strcmp(out + len - 3, "...") && out[len - 4] == ' ');
     CHECK(!strncmp(out, "unknown or ambiguous subcommand \"arcs\": must be arc, ", 52));
     /* a text that fits is whole */
     char big[512];
-    CHECK(dgxt_cdesc_sub_error(subs, 10, "arcs", 4, big, sizeof big) == strlen(big) && !strstr(big, "...") && strstr(big, ", or get"));
+    CHECK(dgxt_cdesc_sub_error(subs, 10, 0, "arcs", 4, big, sizeof big) == strlen(big) && !strstr(big, "...") && strstr(big, ", or get"));
 }
 
 int main(void)

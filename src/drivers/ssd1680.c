@@ -83,7 +83,7 @@ enum {
     SSD1680_ASLEEP,     /* in deep sleep: a reset and the init commands again */
 };
 
-typedef struct _dgx_ssd1680_t {
+typedef struct dgx_ssd1680_t {
     dgx_screen_t            base;
     dgx_bus_protocols_t    *bus;
     const ssd1680_module_t *module;
@@ -420,10 +420,4 @@ dgx_screen_t *dgx_ssd1680_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
     scr->bus = bus;
     dgx_ssd1680_start(scr);
     return (dgx_screen_t *)scr;
-}
-
-/* deprecated until DGX 1.0: dgx_screen_orientation() */
-void dgx_ssd1680_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    ssd1680_orientation(scr, dir_x, dir_y, swap_xy);
 }

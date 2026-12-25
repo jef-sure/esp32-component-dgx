@@ -15,7 +15,7 @@ extern "C" {
  *
  * The sizes are those of the panel as the controller scans it, sources by
  * gates: the 2.9" module is 128 pixels across and 296 down, and lies in
- * landscape as 296x128 once turned by dgx_ssd1680_orientation().
+ * landscape as 296x128 once turned by dgx_screen_orientation().
  *
  * The panel of the 2.9" module is Yingruida YRD0290RWS800F6 by the papers of
  * WeAct, ZJY128296-029EAAMFGN by older ones; GxEPD2 drives it as
@@ -29,13 +29,7 @@ extern "C" {
 typedef enum dgx_ssd1680_resolution_t {
     DGX_SSD1680_128X296_BWR = 256, ///< 2.9": WeAct Studio 2.9" Epaper Module with red
     DGX_SSD1680_122X250_BWR, ///< 2.13": WeAct Studio 2.13" Epaper Module with red; not checked on a module
-    /* deprecated: the names of before, the same values */
-    SSD1680_128X296_BWR DGX_DEPRECATED("use DGX_SSD1680_128X296_BWR") = DGX_SSD1680_128X296_BWR,
-    SSD1680_122X250_BWR DGX_DEPRECATED("use DGX_SSD1680_122X250_BWR") = DGX_SSD1680_122X250_BWR,
 } dgx_ssd1680_resolution_t;
-
-/** The name the type had before; deprecated until DGX 1.0. */
-typedef dgx_ssd1680_resolution_t ssd1680_resolution_t DGX_DEPRECATED("use dgx_ssd1680_resolution_t");
 
 /**
  * @brief Send the picture to the panel and start showing it.
@@ -67,27 +61,6 @@ void dgx_ssd1680_refresh(dgx_screen_t *scr);
  * @return true while the BUSY line is high after dgx_ssd1680_refresh().
  */
 bool dgx_ssd1680_busy(dgx_screen_t *scr);
-
-/**
- * @brief Set how the screen lies on the panel (rotation/mirroring).
- *
- * The picture is kept in the layout of the memory of the controller, and a
- * pixel goes to its place there as it is drawn. What is drawn before the
- * call stays where it is on the panel; what is drawn after goes the new
- * way. With @p swap_xy the screen has its sides exchanged: 296x128 for the
- * 128x296 of the 2.9" module. (DgxScreenLeftRight, DgxScreenTopBottom,
- * false) is the screen the driver starts with, the memory as the
- * controller scans it. The 2.9" module of WeAct Studio lying with its pins
- * on the right is (DgxScreenLeftRight, DgxScreenBottomTop, true), 296x128.
- *
- * @param scr     Screen created by dgx_ssd1680_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_ssd1680_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
 
 /**
  * @brief Create a screen of an SSD1680 e-paper panel of three colors on an SPI bus.

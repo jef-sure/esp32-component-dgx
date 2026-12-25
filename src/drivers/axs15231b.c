@@ -37,6 +37,7 @@
 #include "drivers/dgx_lcd_init.h"
 #include "drivers/dgx_panel.h"
 #include "dgx_screen_with_bus.h"
+#include "dgx_pixels.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
@@ -92,7 +93,7 @@ typedef struct {
     dgx_screen_t        *panel; /* the screen of the panel, always upright, it is sent to by windows of whole blocks */
     dgx_bus_protocols_t *bus;
     gpio_num_t           backlight;
-    void (*destroy_vscreen)(struct _dgx_screen_t **pscr);
+    void (*destroy_vscreen)(struct dgx_screen_t **pscr);
     dgx_scr_fill_rectangle_func fill_vscreen; /* the fill of the picture alone */
     uint8_t                    *rows[3];      /* rows copied for sending */
 } dgx_axs15231b_t;
@@ -329,7 +330,7 @@ static const dgx_screen_control_t dgx_axs15231b_control = {
     .display     = dgx_axs15231b_display,
 };
 
-static void dgx_axs15231b_destroy(struct _dgx_screen_t **pscr)
+static void dgx_axs15231b_destroy(struct dgx_screen_t **pscr)
 {
     dgx_axs15231b_t *scr = (dgx_axs15231b_t *)*pscr;
     if (!scr) return;
@@ -376,7 +377,7 @@ dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_
         dgx_gpio_set_direction(backlight, GPIO_MODE_OUTPUT);
         dgx_backlight_set(backlight, false);
     }
-    scr->panel = dgx_panel_init(bus, desc, rst, GPIO_NUM_NC, color_bits, cbo);
+    scr->panel = dgx_panel_init(bus, rst, GPIO_NUM_NC, color_bits, cbo, desc);
     if (!scr->panel) {
         for (int i = 0; i < 3; ++i) heap_caps_free(scr->rows[i]);
         free(scr->base.v_array);

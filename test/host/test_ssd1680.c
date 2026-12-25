@@ -257,25 +257,25 @@ static void data(uint8_t value)
 
 /* ---- the bus ---- */
 
-static void line_write_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void line_write_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     command(cmd);
 }
 
-static void line_write_commands(struct _dgx_bus_protocols_t *bus, const uint8_t *cmds, uint32_t len)
+static void line_write_commands(struct dgx_bus_protocols_t *bus, const uint8_t *cmds, uint32_t len)
 {
     (void)bus;
     for (uint32_t i = 0; i < len / 8; ++i) command(cmds[i]);
 }
 
-static void line_write_data(struct _dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
+static void line_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *d, uint32_t len)
 {
     (void)bus;
     for (uint32_t i = 0; i < len / 8; ++i) data(d[i]);
 }
 
-static void line_sync_write(struct _dgx_bus_protocols_t *bus)
+static void line_sync_write(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }

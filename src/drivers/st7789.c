@@ -95,7 +95,7 @@
 
 static const char TAG[] = "DGX ST 7789";
 
-static uint8_t *dgx_st7789_adj_raset(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *dgx_st7789_adj_raset(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static uint8_t adj_data[4] = {0x00, 0x00, 0x01, 0x3F};
     if (scr->scr.height == 240 && scr->scr.width == 240) {
@@ -217,7 +217,7 @@ dgx_screen_t *dgx_st7789_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
         ESP_LOGE(TAG, "Unsupported ST7789 resolution %d", (int)resolution);
         return NULL;
     }
-    dgx_screen_t *scr = dgx_panel_init(bus, panel, rst, backlight, color_bits, cbo);
+    dgx_screen_t *scr = dgx_panel_init(bus, rst, backlight, color_bits, cbo, panel);
     /*
      * landscape is a turn, MV with MX: MV alone would mirror the picture. It
      * comes after the functions of the screen, which take the screen as not
@@ -226,14 +226,4 @@ dgx_screen_t *dgx_st7789_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num
     if (scr && (resolution == DGX_ST7789_320X240 || resolution == DGX_ST7789_284X76 || resolution == DGX_ST7789_240X135))
         dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
     return scr;
-}
-
-void dgx_st7789_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
-{
-    dgx_screen_orientation(scr, dir_x, dir_y, swap_xy);
-}
-
-esp_err_t dgx_st7789_backlight(dgx_screen_t *scr, bool on)
-{
-    return dgx_screen_backlight(scr, on);
 }

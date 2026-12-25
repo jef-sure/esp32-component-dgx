@@ -39,7 +39,7 @@
 #define GC9B72_INTER  0xFE // with EFh after it opens the inter registers, with EEh closes them
 
 /* the parameters of 6Eh: 32 bytes, more than a command of the table holds, so they come from here */
-static uint8_t *gc9b72_6e(dgx_screen_with_bus_t *scr, const struct _dgx_lcd_init_cmd_t *init_cmd)
+static uint8_t *gc9b72_6e(dgx_screen_with_bus_t *scr, const struct dgx_lcd_init_cmd_t *init_cmd)
 {
     static const uint8_t data[32] = {0x0B, 0x0B, 0x09, 0x09, 0x13, 0x13, 0x11, 0x11, 0x16, 0x15, 0x01, 0x04, 0x00, 0x0D, 0x1D, 0x00,
                                      0x00, 0x1D, 0x0D, 0x00, 0x04, 0x08, 0x15, 0x16, 0x12, 0x12, 0x14, 0x14, 0x0A, 0x0A, 0x0C, 0x0C};
@@ -138,5 +138,5 @@ const dgx_panel_t dgx_panel_gc9b72 = {
 
 dgx_screen_t *dgx_gc9b72_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo)
 {
-    return dgx_panel_init(bus, &dgx_panel_gc9b72, rst, backlight, color_bits, cbo);
+    return dgx_panel_init(bus, rst, backlight, color_bits, cbo, &dgx_panel_gc9b72);
 }

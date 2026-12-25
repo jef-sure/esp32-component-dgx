@@ -142,7 +142,7 @@ typedef enum {
  * program has made: look at the numbers a second apart. Every one of them
  * goes round after 2^32.
  */
-typedef struct _dgx_dsi_counters_t {
+typedef struct dgx_dsi_counters_t {
     uint32_t frames;       /*!< frames sent to the display; counted with two frame buffers and behind the scan, 0 otherwise */
     uint32_t batches;      /*!< batches of drawing that ended with something drawn */
     uint32_t flips;        /*!< two frame buffers: times they changed places, that is frames that showed something new */
@@ -292,7 +292,7 @@ esp_err_t dgx_dsi_tiles(dgx_bus_protocols_t *bus, uint16_t width, uint16_t heigh
  * NVS for one, and give it to the bus at every start instead of measuring
  * again.
  */
-typedef struct _dgx_dsi_tuning_t {
+typedef struct dgx_dsi_tuning_t {
     uint16_t version;        /*!< DGX_DSI_TUNING_VERSION */
     uint16_t size;           /*!< sizeof(dgx_dsi_tuning_t) */
     uint16_t width;          /*!< the panel the numbers are for: pixels in a row */
@@ -330,10 +330,11 @@ void dgx_dsi_tuning(dgx_bus_protocols_t *bus, dgx_dsi_tuning_t *tuning);
 
 /**
  * @brief Give the bus numbers to decide by: those dgx_dsi_bench() measured, now or at an earlier start.
- * @return false when they are not taken: another form, another panel or color depth, another PSRAM clock or bit rate of the
- *         lanes, or a number that makes no sense.
+ * @return ESP_OK; when they are not taken, ESP_ERR_INVALID_STATE for a bus with no display yet, or ESP_ERR_INVALID_ARG:
+ *         another form, another panel or color depth, another PSRAM clock or bit rate of the lanes, or a number that
+ *         makes no sense.
  */
-bool dgx_dsi_tune(dgx_bus_protocols_t *bus, const dgx_dsi_tuning_t *tuning);
+esp_err_t dgx_dsi_tune(dgx_bus_protocols_t *bus, const dgx_dsi_tuning_t *tuning);
 
 /**
  * @brief Measure the numbers on the board at hand.
@@ -353,9 +354,9 @@ bool dgx_dsi_tune(dgx_bus_protocols_t *bus, const dgx_dsi_tuning_t *tuning);
  * dgx_dsi_tune().
  *
  * @param tuning Out: the numbers measured, the rest as the bus has them.
- * @return false when there is no display yet or no memory.
+ * @return ESP_OK; ESP_ERR_INVALID_STATE when there is no display yet, ESP_ERR_NO_MEM.
  */
-bool dgx_dsi_bench(dgx_bus_protocols_t *bus, dgx_dsi_tuning_t *tuning);
+esp_err_t dgx_dsi_bench(dgx_bus_protocols_t *bus, dgx_dsi_tuning_t *tuning);
 
 /** @brief dgx_dsi_advise(): with one frame buffer heavy drawing leaves the display short of data, and the screen flashes for a frame. */
 #define DGX_DSI_ADVISE_TWO_FRAMES 0x01u
@@ -397,68 +398,6 @@ uint8_t dgx_dsi_advise(const dgx_dsi_tuning_t *tuning);
  */
 int dgx_dsi_tuning_text(const dgx_dsi_tuning_t *tuning, char *text, size_t size);
 
-/*
- * The rest is for panel drivers.
- */
-
-/** @brief The picture a display takes: its size and the timing of a frame. */
-typedef struct _dgx_dsi_video_t {
-    uint16_t width;             /*!< pixels in a row of the panel */
-    uint16_t height;            /*!< rows of the panel */
-    uint32_t pixel_clock_khz;   /*!< pixel clock in kHz */
-    uint16_t hsync_pulse_width; /*!< horizontal sync, in pixels */
-    uint16_t hsync_back_porch;
-    uint16_t hsync_front_porch;
-    uint16_t vsync_pulse_width; /*!< vertical sync, in rows */
-    uint16_t vsync_back_porch;
-    uint16_t vsync_front_porch;
-} dgx_dsi_video_t;
-
-/**
- * @brief Make the frame buffer of a display; it is black and not shown yet.
- *
- * Called by a panel driver once, before it sends its commands.
- *
- * @param bus        Bus from dgx_dsi_init().
- * @param video      Size and timing of the picture.
- * @param color_bits 16 or 24.
- * @param swap_rb    The display takes red and blue the other way round.
- * @param frames     The way to update the display the program asked its constructor for.
- * @return false on failure.
- */
-bool dgx_dsi_video_setup(dgx_bus_protocols_t *bus, const dgx_dsi_video_t *video, uint8_t color_bits, bool swap_rb, dgx_dsi_frames_t frames);
-
-/**
- * @brief Start sending the frame buffer to the display, after its commands.
- * @return false on failure: what dgx_dsi_video_setup() made is let go, and the bus takes a display again.
- */
-bool dgx_dsi_video_start(dgx_bus_protocols_t *bus);
-
-/**
- * @brief Set how the screen lies on the panel, as the MX, MY and MV bits of a display controller do.
- *
- * It is done by the bus where pixels are put, so it works with any display.
- * What the frame buffer holds stays as it is. The window becomes the whole
- * screen.
- *
- * @param mirror_x Columns of the panel are counted from the right.
- * @param mirror_y Rows of the panel are counted from the bottom.
- * @param swap_xy  x of the screen runs along the rows of the panel.
- */
-void dgx_dsi_orientation(dgx_bus_protocols_t *bus, bool mirror_x, bool mirror_y, bool swap_xy);
-
-/**
- * @brief Give a screen on this bus its drawing functions; called by a panel driver last, when the display is set up.
- *
- * The functions are those of any display behind a bus, but a pixel and a
- * rectangle are put straight into the frame buffer and a pixel is read
- * back from it, as a virtual screen does with its memory. update_screen()
- * brings out what was drawn, see dgx_dsi_show().
- *
- * @param scr A dgx_screen_with_bus_t whose bus is this one, with the size and the color depth set.
- */
-void dgx_dsi_screen_functions(dgx_screen_t *scr);
-
 /**
  * @brief Make what was written to the frame buffer since the last call seen by the display.
  *
@@ -472,9 +411,6 @@ void dgx_dsi_screen_functions(dgx_screen_t *scr);
  * to show; it takes it where its frame ends.
  */
 void dgx_dsi_show(dgx_bus_protocols_t *bus);
-
-/** @brief Number of data lanes the bus was made with. */
-uint8_t dgx_dsi_data_lanes(dgx_bus_protocols_t *bus);
 
 #ifdef __cplusplus
 // @formatter:off

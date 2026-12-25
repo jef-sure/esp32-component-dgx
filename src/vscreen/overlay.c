@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "dgx_overlay.h"
+#include "dgx_screen_functions.h"
 #include "dgx_overlay_priv.h"
 #include "dgx_vscreen.h"
 
@@ -156,15 +157,15 @@ void dgx_overlay_forget(dgx_screen_t *scr)
     }
 }
 
-bool dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, const uint16_t *lut, uint8_t alpha)
+esp_err_t dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, const uint16_t *lut, uint8_t alpha)
 {
-    if (display->color_bits != 16 || layer->color_bits != 8 || !dgx_vscreen_is_linear(layer) || layer == display) return false;
+    if (display->color_bits != 16 || layer->color_bits != 8 || !dgx_vscreen_is_linear(layer) || layer == display) return ESP_ERR_INVALID_ARG;
     dgx_overlay_t *overlay = display->overlay;
-    if (layer->overlay && layer->overlay != overlay) return false;
+    if (layer->overlay && layer->overlay != overlay) return ESP_ERR_INVALID_ARG;
     if (overlay && overlay->layer != layer) dgx_overlay_detach(overlay);
     if (!overlay) {
         overlay = calloc(1, sizeof(*overlay));
-        if (!overlay) return false;
+        if (!overlay) return ESP_ERR_NO_MEM;
         overlay->display = display;
         display->overlay = overlay;
         memset(overlay->alphas, 255, sizeof(overlay->alphas));
@@ -194,19 +195,19 @@ bool dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int y, c
     bus->pre = overlay->pre;
     dgx_overlay_look(overlay);
     if (bus->right >= bus->left) dgx_overlay_changed(overlay, bus->left, bus->top, bus->right, bus->bottom);
-    return true;
+    return ESP_OK;
 }
 
-bool dgx_overlay_set_alphas(dgx_screen_t *display, const uint8_t *alphas)
+esp_err_t dgx_overlay_set_alphas(dgx_screen_t *display, const uint8_t *alphas)
 {
     dgx_overlay_t *overlay = display->overlay;
-    if (!overlay || overlay->display != display || !overlay->layer) return false;
+    if (!overlay || overlay->display != display || !overlay->layer) return ESP_ERR_INVALID_STATE;
     if (alphas) memcpy(overlay->alphas, alphas, sizeof(overlay->alphas));
     else memset(overlay->alphas, 255, sizeof(overlay->alphas));
     dgx_overlay_weigh(overlay);
     const dgx_bus_overlay_t *bus = &overlay->bus;
     if (bus->right >= bus->left) dgx_overlay_changed(overlay, bus->left, bus->top, bus->right, bus->bottom);
-    return true;
+    return ESP_OK;
 }
 
 void dgx_overlay_clear(dgx_screen_t *display)

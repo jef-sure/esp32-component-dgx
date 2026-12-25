@@ -13,6 +13,7 @@
 
 #include "dgx_arch.h"
 #include "dgx_bits.h"
+#include "dgx_pixels.h"
 #include "dgx_draw.h"
 #include "dgx_screen_functions.h"
 #include "dgx_vscreen.h"
@@ -671,34 +672,33 @@ esp_err_t dgx_vscreen_array_set(dgx_screen_t *_scr, void *pixels, int width, int
     return ESP_OK;
 }
 
-bool dgx_vscreen_copy(dgx_screen_t *_scr_dst, dgx_screen_t *_scr_src)
+esp_err_t dgx_vscreen_copy(dgx_screen_t *_scr_dst, dgx_screen_t *_scr_src)
 {
-    if (_scr_src->height != _scr_dst->height || _scr_src->width != _scr_dst->width || _scr_src->color_bits != _scr_dst->color_bits) return false;
+    if (_scr_src->height != _scr_dst->height || _scr_src->width != _scr_dst->width || _scr_src->color_bits != _scr_dst->color_bits) return ESP_ERR_INVALID_ARG;
     if (_scr_src->screen_subtype != DgxVirtualScreen && _scr_src->screen_subtype != DgxVirtualBackScreen) {
         ESP_LOGE(TAG, "dgx_vscreen_copy: source is not virtual");
-        return false;
+        return ESP_ERR_INVALID_ARG;
     }
     if (_scr_dst->screen_subtype != DgxVirtualScreen && _scr_dst->screen_subtype != DgxVirtualBackScreen) {
         ESP_LOGE(TAG, "dgx_vscreen_copy: destination is not virtual");
-        return false;
+        return ESP_ERR_INVALID_ARG;
     }
     if (!dgx_vscreen_is_linear(_scr_src) || !dgx_vscreen_is_linear(_scr_dst)) {
         ESP_LOGE(TAG, "dgx_vscreen_copy: screens with a non-linear buffer layout are not supported");
-        return false;
+        return ESP_ERR_NOT_SUPPORTED;
     }
     dgx_vscreen_t *scr_dst = (dgx_vscreen_t *)_scr_dst;
     dgx_vscreen_t *scr_src = (dgx_vscreen_t *)_scr_src;
-    if (!scr_dst->v_array || !scr_src->v_array) return false;
+    if (!scr_dst->v_array || !scr_src->v_array) return ESP_ERR_INVALID_ARG;
     if (!dgx_clip_is_whole(_scr_dst)) {
         /* only the clip of the destination changes: its rows, by the transfer that keeps to it */
         const int cl = dgx_clip_left(_scr_dst), ct = dgx_clip_top(_scr_dst);
-        dgx_vscreen_region_to_screen(_scr_dst, cl, ct, _scr_src, cl, ct, dgx_clip_right(_scr_dst) - cl, dgx_clip_bottom(_scr_dst) - ct, 0);
-        return true;
+        return dgx_vscreen_region_to_screen(_scr_dst, cl, ct, _scr_src, cl, ct, dgx_clip_right(_scr_dst) - cl, dgx_clip_bottom(_scr_dst) - ct, 0);
     }
     uint32_t asize = dgx_color_points_to_bytes(_scr_src->color_bits, _scr_src->width * _scr_src->height);
     memcpy(scr_dst->v_array, scr_src->v_array, asize);
     dgx_screen_touch(_scr_dst, 0, _scr_dst->width - 1, 0, _scr_dst->height - 1);
-    return true;
+    return ESP_OK;
 }
 
 dgx_screen_t *dgx_vscreen_clone(dgx_screen_t *_scr_src)
@@ -754,11 +754,11 @@ static inline uint32_t dgx_argb_of(uint8_t color_bits, uint32_t v, const uint16_
     }
 }
 
-bool dgx_vscreen_to_argb8888(dgx_screen_t *_scr, int x, int y, int width, int height, const uint16_t *lut, uint32_t *dst,
+esp_err_t dgx_vscreen_to_argb8888(dgx_screen_t *_scr, int x, int y, int width, int height, const uint16_t *lut, uint32_t *dst,
                              int dst_stride)
 {
-    if (!_scr || !dst || width < 0 || height < 0 || dst_stride < width) return false;
-    if (x < 0 || y < 0 || x + width > _scr->width || y + height > _scr->height) return false;
+    if (!_scr || !dst || width < 0 || height < 0 || dst_stride < width) return ESP_ERR_INVALID_ARG;
+    if (x < 0 || y < 0 || x + width > _scr->width || y + height > _scr->height) return ESP_ERR_INVALID_ARG;
     const uint8_t bits = _scr->color_bits;
     if (dgx_vscreen_is_linear(_scr)) {
         dgx_vscreen_t *scr = (dgx_vscreen_t *)_scr;
@@ -771,10 +771,10 @@ bool dgx_vscreen_to_argb8888(dgx_screen_t *_scr, int x, int y, int width, int he
             }
             for (int i = 0; i < width; ++i) dst[i] = dgx_argb_of(bits, dgx_read_buf_value(bits, &lp, (int)offset + i), lut);
         }
-        return true;
+        return ESP_OK;
     }
-    if (!dgx_screen_is_readable(_scr)) return false;
+    if (!dgx_screen_is_readable(_scr)) return ESP_ERR_NOT_SUPPORTED;
     for (int j = 0; j < height; ++j, dst += dst_stride)
         for (int i = 0; i < width; ++i) dst[i] = dgx_argb_of(bits, dgx_get_pixel(_scr, x + i, y + j), lut);
-    return true;
+    return ESP_OK;
 }

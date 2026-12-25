@@ -7,7 +7,7 @@ include dgx_tcl_romfs.h
 # a pack the program opened and lends
 type pack {const dgx_romfs_t *}
 
-# a reference to the picture, or the font, of a file of the pack, as a word of dgx image or dgx text takes it
+# a reference to the picture, or the font, of a file of the pack, as a word of dgx image draw or dgx text draw takes it
 command romfs picture {pack pack} {path any}
 command romfs font    {pack pack} {path any}
 # the file as a text of UTF-8, or with -bytes as bytes

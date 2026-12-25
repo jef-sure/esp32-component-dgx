@@ -116,20 +116,20 @@ static uint16_t lcd_shows(int row, int col)
 
 static uint8_t bus_buffer[1024];
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     (void)bus;
     lcd_command(cmd);
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     CHECK(len % 8 == 0);
     lcd_data(data, len / 8);
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }
@@ -208,7 +208,7 @@ static void run_across(void)
                                .sync_write       = bus_sync,
                                .buffer           = bus_buffer,
                                .buffer_len       = sizeof(bus_buffer)};
-    dgx_screen_t *scr = dgx_panel_init(&bus, &across, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+    dgx_screen_t *scr = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &across);
     CHECK(scr && scr->width == PAGES && scr->height == COLUMNS);
     if (!scr) return;
     for (int turn = 0; turn < 8; ++turn) {
@@ -247,8 +247,8 @@ static void run(const dgx_panel_t *panel)
                                .buffer           = bus_buffer,
                                .buffer_len       = sizeof(bus_buffer)};
     /* the controller has no 12-bit pixels: no screen, and nothing is sent */
-    CHECK(dgx_panel_init(&bus, panel, GPIO_NUM_NC, GPIO_NUM_NC, 12, DgxScreenRGB) == NULL && commands_sent == 0);
-    dgx_screen_t *scr = dgx_panel_init(&bus, panel, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+    CHECK(dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 12, DgxScreenRGB, panel) == NULL && commands_sent == 0);
+    dgx_screen_t *scr = dgx_panel_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, panel);
     CHECK(scr != NULL);
     if (!scr) return;
     /* there is no backlight pin to switch */

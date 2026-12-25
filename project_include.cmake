@@ -31,9 +31,9 @@
 #
 # At the end of the configure step one build rule is created for all the needs: font2c/dgx_fonts.py of DGX generates
 # dgx_fonts.c and dgx_fonts.h in the build directory, one font per face and size with the characters of every need
-# that uses it, and a function dgx_font_<need>() for each need; the files are compiled into the DGX library and the
+# that uses it, and a constant dgx_font_<need> for each need; the files are compiled into the DGX library and the
 # header is on its include path. A need with ROMFS <partition> is written as a file of bytes into the pack of that
-# partition instead, and has no function. The two files are regenerated only when a need's texts, its fonts, the
+# partition instead, and has no constant. The two files are regenerated only when a need's texts, its fonts, the
 # rules, a list or the tool change, and rewritten only when they differ. The fonts include the faces that fontconfig
 # and the rules found: the script names the files it took in a depfile, which CMake 3.20 and later read. A face
 # installed anew, or put into a directory the rules take faces from, is not seen until one of those files changes:

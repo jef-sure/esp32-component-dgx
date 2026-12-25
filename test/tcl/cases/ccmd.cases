@@ -692,3 +692,77 @@ dict get $o -errorinfo
 proc f {} { set n 0; repeat 3 "incr n\nif {\$n == 2} break"; list $n [pass "set q 1\nincr q" t] }
 f
 >>> 2 t
+### ccmd-group [dgx]: a command of three words, its options as those of any command
+list [tone beep start 440] [tone beep start 440 -soft] [tone beep stop] [tone bell 5] [tone rest]
+>>> 440 -440 stopped 6 rest
+### ccmd-group-prefix [dgx]: the second and the third word by any unambiguous prefix
+list [tone bee sto] [tone r]
+>>> stopped rest
+### ccmd-group-substituted [dgx]: the third word, the second and both from substitutions
+set g beep
+set s stop
+set b be
+list [tone beep $s] [tone $g stop] [tone $g $s] [tone $g sta 7 -options -soft yes] [tone ${b}ll 1]
+>>> stopped stopped stopped -7 2
+### ccmd-group-spread [dgx]: words of {*} are the second and the third word too
+set w {beep start 9}
+tone {*}$w
+>>> 9
+### ccmd-group-none: no word after that of the group
+tone beep
+!!c 1: wrong # args: should be "tone beep subcommand ?arg ...?"
+### ccmd-group-none-run [dgx]: the same when it runs, and no word at all
+set g beep
+set w {}
+list [catch {tone $g} e] $e [catch {tone {*}$w} e] $e
+>>> 1 {wrong # args: should be "tone beep subcommand ?arg ...?"} 1 {wrong # args: should be "tone subcommand ?arg ...?"}
+### ccmd-group-bad-first: the word of a group is told once among the subcommands
+tone x
+!!c 1: unknown or ambiguous subcommand "x": must be beep, bell, or rest
+### ccmd-group-ambiguous: a prefix of the word of a group and of a subcommand
+tone be start 1
+!!c 1: unknown or ambiguous subcommand "be": must be beep, bell, or rest
+### ccmd-group-bad-last: a word the group does not have
+tone beep go
+!!c 1: unknown or ambiguous subcommand "go": must be start, or stop
+### ccmd-group-one-word: both words in one are no subcommand
+tone "beep stop"
+!!c 1: unknown or ambiguous subcommand "beep stop": must be beep, bell, or rest
+### ccmd-group-bad-run [dgx]: the errors of both words when it runs, with the code Tcl gives
+set s x
+list [catch {tone $s 1} e o] $e [dict get $o -errorcode] [catch {tone beep $s} e o] $e [dict get $o -errorcode]
+>>> 1 {unknown or ambiguous subcommand "x": must be beep, bell, or rest} {TCL LOOKUP SUBCOMMAND x} 1 {unknown or ambiguous subcommand "x": must be start, or stop} {TCL LOOKUP SUBCOMMAND x}
+### ccmd-group-words: the words of a command of three words are checked as those of any command
+tone beep start 440 -loud
+!!c 1: bad option "-loud": must be -soft
+### ccmd-group-usage: and its usage names all three
+tone beep start
+!!c 1: wrong # args: should be "tone beep start hz ?-soft?"
+### ccmd-group-tailcall [dgx]: tailcall calls it, the words written and not
+proc a {} { tailcall tone beep start 3 }
+proc b {s} { tailcall tone beep $s }
+list [a] [b stop]
+>>> 3 stopped
+### ccmd-group-tailcall-bad: and checks the words written as they are
+proc a {} { tailcall tone beep go }
+!!c 1: unknown or ambiguous subcommand "go": must be start, or stop
+### ccmd-group-callback: so does a callback, which gives it one word more
+button b -on {tone beep go}
+!!c 1: unknown or ambiguous subcommand "go": must be start, or stop
+### ccmd-group-callback-none: with no word after that of the group
+button b -on {tone beep}
+!!c 1: wrong # args: should be "tone beep subcommand ?arg ...?"
+### ccmd-phrase [dgx]: a phrase gives its number in the module, the same text the same number, the empty text -1
+list [phrase one "Halt!"] [phrase one {Who goes there?}] [phrase one Halt!] [phrase one ""]
+>>> 0 1 0 -1
+### ccmd-phrase-places [dgx]: phrases left out are -1, and those of options out of their order keep their numbers
+list [phrase three a] [phrase three -t b a] [phrase three a 7 c -t b] [phrase three a 7 {} -t {}]
+>>> {0 5 -1 -1} {0 5 1 -1} {0 7 1 2} {0 7 -1 -1}
+### ccmd-phrase-by-name [dgx]: a call laid out when it runs has no phrase, an integer among its words neither, but may have none
+set f phrase
+list [catch {$f one Halt!} e] $e [catch {$f one 0} e] $e [$f one ""] [$f three {} 6]
+>>> 1 {word "text" is a phrase, a text written in the call as it is and numbered when the call is compiled into a module} 1 {word "text" is a phrase, a text written in the call as it is and numbered when the call is compiled into a module} -1 {-1 6 -1 -1}
+### ccmd-phrase-eval [dgx]: a text compiled while the script runs has no phrases, but may have none
+set s {phrase one hi}
+list [catch {eval $s} e] $e [eval [string cat {phrase one } {{}}]]
+>>> 1 {a text compiled while the scripts run has no phrases, which dgx_tclc lists with a module} -1

@@ -34,7 +34,7 @@ static bool    inverted; /* INVON was sent last, not INVOFF */
 static bool    display_on; /* DISPON was sent, from the commands of `on` */
 static uint16_t cscon;     /* the last two keys sent to CSCON (F0h) */
 
-static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
+static void bus_command(struct dgx_bus_protocols_t *bus, uint8_t value)
 {
     (void)bus;
     command = value, params_n = 0;
@@ -42,7 +42,7 @@ static void bus_command(struct _dgx_bus_protocols_t *bus, uint8_t value)
     if (value == 0x29) display_on = true;
 }
 
-static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
+static void bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len)
 {
     (void)bus;
     if (command == 0x2C) return; /* pixels */
@@ -57,7 +57,7 @@ static void bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint
     }
 }
 
-static void bus_sync(struct _dgx_bus_protocols_t *bus)
+static void bus_sync(struct dgx_bus_protocols_t *bus)
 {
     (void)bus;
 }

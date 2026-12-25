@@ -5,7 +5,6 @@
 #include <stdint.h>
 
 #include "dgx_arch.h"
-#include "dgx_deprecated.h"
 
 #ifdef __cplusplus
 // @formatter:off
@@ -27,29 +26,29 @@ enum {                 //
     DGX_BUS_WRITE = 1  //
 };
 
-struct _dgx_bus_protocols_t;
+struct dgx_bus_protocols_t;
 
 /*
  * Bus functions
  */
-typedef void (*dgx_bus_send_command_func)(struct _dgx_bus_protocols_t *bus, uint8_t cmd);
+typedef void (*dgx_bus_send_command_func)(struct dgx_bus_protocols_t *bus, uint8_t cmd);
 typedef uint8_t *(*dgx_bus_malloc_func)(uint32_t len);
 
 /*
  * len is always in bits
  */
-typedef void (*dgx_bus_write_commands_func)(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
-typedef void (*dgx_bus_write_data_func)(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
-typedef void (*dgx_bus_write_data_async_func)(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
-typedef void (*dgx_bus_sync_write_func)(struct _dgx_bus_protocols_t *bus);
-typedef bool (*dgx_bus_sends_from_func)(struct _dgx_bus_protocols_t *bus, const void *pixels);
-typedef void (*dgx_bus_hold_func)(struct _dgx_bus_protocols_t *bus);
-typedef void (*dgx_bus_init_clock_func)(struct _dgx_bus_protocols_t *bus, bool on);
+typedef void (*dgx_bus_write_commands_func)(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
+typedef void (*dgx_bus_write_data_func)(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
+typedef void (*dgx_bus_write_data_async_func)(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len);
+typedef void (*dgx_bus_sync_write_func)(struct dgx_bus_protocols_t *bus);
+typedef bool (*dgx_bus_sends_from_func)(struct dgx_bus_protocols_t *bus, const void *pixels);
+typedef void (*dgx_bus_hold_func)(struct dgx_bus_protocols_t *bus);
+typedef void (*dgx_bus_init_clock_func)(struct dgx_bus_protocols_t *bus, bool on);
 
 /*
  * Special protocol functions
  */
-typedef void (*dgx_bus_dispose_bus_func)(struct _dgx_bus_protocols_t *bus);
+typedef void (*dgx_bus_dispose_bus_func)(struct dgx_bus_protocols_t *bus);
 
 /**
  * @brief Put rows of pixels straight into a rectangle of the display, when the bus has a faster way than its window.
@@ -60,7 +59,7 @@ typedef void (*dgx_bus_dispose_bus_func)(struct _dgx_bus_protocols_t *bus);
  * @param pitch        Bytes from the start of a row to the start of the next one.
  * @return false when the bus has not done it: the pixels are to be sent through the window then.
  */
-typedef bool (*dgx_bus_write_rows_func)(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+typedef bool (*dgx_bus_write_rows_func)(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                         const uint8_t *rows, uint32_t pitch);
 
 /**
@@ -76,7 +75,7 @@ typedef bool (*dgx_bus_write_rows_func)(struct _dgx_bus_protocols_t *bus, uint16
  * @param paper,color  The two colors, as the screen takes a color.
  * @return false when the bus has not done it: the pixels are to be sent another way then.
  */
-typedef bool (*dgx_bus_write_ink_func)(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+typedef bool (*dgx_bus_write_ink_func)(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                        const uint8_t *ink, uint32_t pitch, uint32_t paper, uint32_t color);
 
 /**
@@ -180,7 +179,7 @@ typedef struct {
  * @param picture      What goes there.
  * @return false when the bus has not done it, and has put nothing: the pixels are to be sent another way then.
  */
-typedef bool (*dgx_bus_write_indexed_func)(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
+typedef bool (*dgx_bus_write_indexed_func)(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height,
                                            const dgx_bus_indexed_t *picture);
 
 /**
@@ -193,7 +192,7 @@ typedef bool (*dgx_bus_write_indexed_func)(struct _dgx_bus_protocols_t *bus, uin
  * @param to_left,to_top Where its corner goes; the rectangle is inside the screen there too.
  * @return false when the bus has not done it: the pixels are to be moved another way then.
  */
-typedef bool (*dgx_bus_move_func)(struct _dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
+typedef bool (*dgx_bus_move_func)(struct dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, uint16_t to_left,
                                   uint16_t to_top);
 
 /*
@@ -211,7 +210,7 @@ typedef bool (*dgx_bus_move_func)(struct _dgx_bus_protocols_t *bus, uint16_t lef
  *   panel that takes its window as commands with the bounds in them
  *   (DGX_SCREEN_AREA_PROTO_CMD8) cannot be on that bus.
  */
-typedef struct _dgx_bus_protocols_t {
+typedef struct dgx_bus_protocols_t {
     enum dgx_bus_type bus_type;
     const char *bus_name;
     dgx_bus_send_command_func write_command;
@@ -220,10 +219,7 @@ typedef struct _dgx_bus_protocols_t {
     dgx_bus_write_data_async_func write_data_async;
     dgx_bus_sync_write_func sync_write;
     dgx_bus_malloc_func memory_allocator;
-    union {
-        dgx_bus_dispose_bus_func dispose_bus; /*!< called by dgx_bus_dispose() */
-        dgx_bus_dispose_bus_func dispose DGX_DEPRECATED("use dgx_bus_dispose(&bus)");
-    };
+    dgx_bus_dispose_bus_func dispose_bus; /*!< called by dgx_bus_dispose() */
     size_t buffer_len;
     uint8_t *buffer;
     dgx_bus_write_rows_func write_rows; /*!< NULL for a bus that has only its window */

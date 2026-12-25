@@ -22,21 +22,6 @@ extern "C" {
 dgx_screen_t *dgx_ssd1351_init(dgx_bus_protocols_t *bus, gpio_num_t rst, uint8_t color_bits, dgx_color_order_t cbo);
 
 /**
- * @brief Reprogram the controller scan direction (rotation/mirroring).
- *
- * (DgxScreenLeftRight, DgxScreenTopBottom, false) is the upright picture the
- * panel starts in, as Adafruit_SSD1351 and the Waveshare demo start theirs.
- *
- * @param _scr    Screen created by dgx_ssd1351_init().
- * @param dir_x   DgxScreenLeftRight or DgxScreenRightLeft.
- * @param dir_y   DgxScreenTopBottom or DgxScreenBottomTop.
- * @param swap_xy Swap the X and Y axes.
- * @deprecated Use dgx_screen_orientation().
- */
-DGX_DEPRECATED("use dgx_screen_orientation()")
-void dgx_ssd1351_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy);
-
-/**
  * @brief Set the panel master brightness.
  * @param _scr       Screen created by dgx_ssd1351_init().
  * @param brightness Brightness level, 0 (dim) to 255 (bright).

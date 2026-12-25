@@ -7,10 +7,8 @@
  *      Author: Anton Petrusevich
  */
 
-
 #include "esp_err.h"
 
-#include "dgx_deprecated.h"
 #include "dgx_screen.h"
 
 #ifdef __cplusplus
@@ -170,7 +168,7 @@ void dgx_draw_ellipse(dgx_screen_t *scr, int x, int y, int rx, int ry, uint32_t 
  * 350 to 370 is twenty degrees across the ray that goes right, and 360
  * degrees or more between the two is the whole ellipse. With no angle between
  * them nothing is drawn. A gauge counts the other way: a positive sweep of
- * dgx_gauge_init() runs clockwise.
+ * dgx_gauge_setup() runs clockwise.
  *
  * A hard pen of 1 draws the pixels of the outline of dgx_draw_ellipse() that
  * lie between the rays, a pixel on a ray counted in.
@@ -203,7 +201,7 @@ void dgx_draw_arc(dgx_screen_t *scr, int x, int y, int rx, int ry, float from, f
  * The sector is what of the ellipse, its outline and all within it, lies
  * between the rays of @p from and @p to; the angles are those of
  * dgx_draw_arc(), counter-clockwise with 90 up, the opposite of the sweep of
- * dgx_gauge_init(). A pixel on a ray is of the sector, so two sectors with a
+ * dgx_gauge_setup(). A pixel on a ray is of the sector, so two sectors with a
  * common ray both have its pixels. 360 degrees or more between the two angles
  * is the whole ellipse filled, the picture of dgx_fill_ellipse(), and with
  * equal radii that of dgx_fill_circle(). With no angle between them nothing
@@ -1163,34 +1161,6 @@ typedef struct dgx_polyline_t {
  *         row gets no memory.
  */
 esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *polyline);
-
-/*
- * Deprecated names, gone in DGX 1.0. Filled figures used to be named three
- * ways, dgx_fill_*, dgx_solid_* and dgx_draw_*_solid, and are all dgx_fill_*
- * now; the thick line is named as the thick segment is.
- */
-DGX_DEPRECATED("use dgx_fill_circle()")
-static inline void dgx_solid_circle(dgx_screen_t *scr, int x, int y, int r, uint32_t color) { dgx_fill_circle(scr, x, y, r, color); }
-DGX_DEPRECATED("use dgx_fill_sector()")
-static inline void dgx_solid_sector(dgx_screen_t *scr, int x, int y, int rx, int ry, float from, float to, uint32_t color)
-{
-    dgx_fill_sector(scr, x, y, rx, ry, from, to, color);
-}
-DGX_DEPRECATED("use dgx_fill_triangle()")
-static inline void dgx_draw_triangle_solid(dgx_screen_t *scr, int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color)
-{
-    dgx_fill_triangle(scr, x0, y0, x1, y1, x2, y2, color);
-}
-DGX_DEPRECATED("use dgx_fill_polygon4()")
-static inline void dgx_draw_polygon4_solid(dgx_screen_t *scr, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, uint32_t color)
-{
-    dgx_fill_polygon4(scr, x0, y0, x1, y1, x2, y2, x3, y3, color);
-}
-DGX_DEPRECATED("use dgx_draw_thick_line()")
-static inline void dgx_draw_line_thick(dgx_screen_t *scr, int x1, int y1, int x2, int y2, int width, uint32_t color)
-{
-    dgx_draw_thick_line(scr, x1, y1, x2, y2, width, color);
-}
 
 #ifdef __cplusplus
 // @formatter:off

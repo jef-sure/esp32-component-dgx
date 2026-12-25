@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "dgx_bw_screen.h"
+#include "dgx_bw_screen_functions.h"
 #include "drivers/st7565r.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -45,7 +46,7 @@ typedef struct
     uint8_t data[16];
 } lcd_init_cmd_t;
 
-typedef struct _dgx_st7565r_t
+typedef struct dgx_st7565r_t
 {
     dgx_bw_vscreen_t     base;
     dgx_bus_protocols_t *bus;
@@ -228,10 +229,4 @@ esp_err_t dgx_st7565r_contrast(dgx_screen_t *scr_, uint8_t resistor_ratio, uint8
     const uint8_t  set[3] = {ST7565R_SET_VOLTAGE_RESISTOR_RATIO | resistor_ratio, ST7565R_CONTRAST, volume};
     scr->bus->write_commands(scr->bus, set, 3 * 8u);
     return ESP_OK;
-}
-
-/* deprecated until DGX 1.0: dgx_screen_backlight() */
-esp_err_t dgx_st7565r_backlight(dgx_screen_t *scr, bool on)
-{
-    return st7565r_backlight(scr, on);
 }

@@ -208,17 +208,17 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   скрипты их вызывают, занимают на ESP32 с `-Os` 1,4 КБ flash, 134 байта
   IRAM под свой обработчик прерывания и 128 байт ОЗУ, не считая функций
   драйвера GPIO из ESP-IDF, которые они вызывают.
-- [Команды `dgx`](#наборы-gpio-dgx-и-romfs) занимают на ESP32 с
-  `-Os` 1,8 КБ flash в прошивке, чьи скрипты вызывают одну из них,
-  `dgx line`, и 13,6 КБ со всеми двадцатью девятью; экраны в памяти
-  добавляют 4 байта ОЗУ. Четыре команды картинок, `dgx image`,
-  `dgx count`, `dgx delay` и `dgx frame`, добавляют ещё 1,8 КБ, не считая
-  функций DGX, которые читают файлы и рисуют картинки. Команды графиков
-  занимают 8,3 КБ, не считая 8,4 КБ графиков DGX, которые они вызывают;
-  кадр стека команды — не больше 224 байт, у `dgx pie` 768. Функции DGX,
-  которые они вызывают, стоят столько же, сколько при вызове из C. Команда держит все функции, к которым ведут
-  её опции: `dgx line` тянет штрихи пера и фигуры DGX ради `-width` и
-  краски — ещё 19 КБ, — даже если скрипт не задаёт ни того ни другого.
+- [Команды `dgx`](#наборы-gpio-dgx-и-romfs) занимают на ESP32 с `-Os` 1,8 КБ
+  flash в прошивке, чьи скрипты вызывают одну из них, `dgx line`, и 16 КБ со
+  всеми тридцатью пятью; экраны в памяти добавляют 4 байта ОЗУ. Пять команд
+  картинок, `dgx image`, добавляют ещё 2,3 КБ, не считая функций DGX,
+  которые читают файлы и рисуют картинки. Команды графиков занимают 8,3 КБ,
+  не считая 8,4 КБ графиков DGX, которые они вызывают; кадр стека команды —
+  не больше 224 байт, у `dgx chart pie` 768. Функции DGX, которые они
+  вызывают, стоят столько же, сколько при вызове из C. Команда держит все
+  функции, к которым ведут её опции: `dgx line` тянет штрихи пера и фигуры
+  DGX ради `-width` и краски — ещё 19 КБ, — даже если скрипт не задаёт ни
+  того ни другого.
 - [Байтовые строки](#байты-из-c) занимают на ESP32 с `-Os` 1,6 КБ flash
   в каждой прошивке: их вид значения, слова вида `bytes`, `append` и
   `puts` байтов. `binary` в прошивке, чьи скрипты его вызывают, занимает
@@ -248,11 +248,11 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
 и код интерпретатора вытеснял бы код рисования. Там рядом лежат только цикл
 исполнителя и функции, которые он вызывает чаще всего: отдельным куском
 около 21 КБ, чтобы они не вытесняли из кэша друг друга; инструкции, которые
-скрипты выполняют редко, лежат в его конце. Этот кусок и таблица инструкций
-исполнителя начинаются с адресов, кратных 16 КБ, размеру одного пути кэша,
-поэтому время скрипта меньше зависит от того, что ещё есть в прошивке;
-промежутки перед ними занимают в среднем около 16 КБ flash. В прошивке с
-`-Os` их нет.
+скрипты выполняют редко, лежат в его конце. Таблица инструкций исполнителя,
+1 КБ, записана в прошивку 16 раз подряд, и исполнитель читает ту, которая
+делит наборы кэша с кодом, выполняемым реже. Поэтому время скрипта меньше
+зависит от того, что ещё есть в прошивке. Таблицы занимают 16 КБ flash; в
+прошивке с `-Os` таблица одна.
 
 Кэш команд у ESP32-S3 по умолчанию — 16 КБ. Шаг актёра занимает от 4,5 до
 6,6 КБ строк кэша, а скрипт, который много работает со строками и
@@ -678,6 +678,29 @@ dgx_tcl_need(pages.tcl ROMFS res)              # в пакет раздела re
 пересобирают свой модуль, и прошивка заново компонуется.
 Сделанные сборкой файлы C меняются, только когда меняется набор команд,
 которые вызывают скрипты.
+
+### Запуск скриптов на компьютере
+
+`dgx_tclc -r` собирает файлы в один модуль и, вместо того чтобы записать
+его, выполняет на компьютере, после модулей, названных в `-m`. Так сборка
+может посчитать таблицу или заголовок на C теми же процедурами, которые
+есть в прошивке:
+
+```tcl
+for {set n 0} {$n < 100} {incr n} { lappend t [form $n] }
+puts "static const uint8_t forms\[\] = {[join $t ,]};"
+```
+
+```bash
+dgx_tclc -r plural.tcl table.tcl > forms.h
+```
+
+`puts` пишет в стандартный вывод. Программа кончается с кодом 0, когда ни
+один скрипт не готов идти и ни один не ждёт времени; ошибка, которую не
+перехватил ни один скрипт, идёт в стандартный вывод ошибок с файлом и
+строкой, а код завершения — 1. Памяти у скриптов до 256 МБ, время не
+ограничено. Команд на C в `dgx_tclc` нет: с `-c` скрипты видят константы и
+перечисления файла описаний, а вызов его команды — ошибка.
 
 ### Что остаётся в прошивке
 
@@ -1424,6 +1447,12 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
   `unknown or ambiguous subcommand "x": must be atten, or read`. Как и в
   Tcl, от подкоманды хватает начала, если так не начинается другая:
   `adc rea 6`.
+- За `subcommand имя группа подкоманда` идут слова команды из трёх слов,
+  такой как [`dgx morph new`](tcl-reference-ru.md#dgx-morph): строка
+  `subcommand adc scan start {ms int}` описывает `adc scan start 20`.
+  Третье слово проверяется так же, как второе, а в имени функции стоят все
+  слова: `tcl_adc_scan_start()`. У команды могут быть и группы, и обычные
+  подкоманды, но одно слово не может быть и тем и другим.
 - `{имя}` — слово вида `any`. `{имя вид}` — слово, которое обязательно
   дать. `{имя вид значение}` — слово, которое можно пропустить, и тогда
   оно равно этому значению. Слова, которые можно пропустить, идут после
@@ -1482,6 +1511,7 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
 | --- | --- | --- |
 | `any` или без вида | `dgx_tcl_str_t` | текст: указатель прямо на байты значения, длину и NUL после текста. Ничего не копируется; у слова, записанного в скрипте как есть, байты лежат во flash. Жив, пока команда не кончится, во всех её заходах |
 | `bytes` | `dgx_tcl_bytes_t` | байты: указатель на них, их число и NUL после них — такие, какими их делает `binary format` или какими их даёт текст, где каждый символ от U+0000 до U+00FF — один байт. Байты и текст из одних ASCII читаются на месте; из любого другого текста для вызова делаются байты. Символ выше U+00FF — ошибка до вызова, а в слове, записанном как есть, — при сборке. Живы, пока команда не кончится, во всех её заходах; см. [Байты из C](#байты-из-c) |
+| `phrase` | `int32_t` | номер фразы в модуле: текста, который записан в вызове как есть и который программа показывает на выбранном языке. -1 — для пустого текста и для пропущенного слова; см. [Фразы](#фразы) |
 | `int`, `float`, `bool` | `int32_t`, `float`, `bool` | число, проверенное до вызова; слово, записанное как есть, проверяется при сборке |
 | `uint32` | `uint32_t` | целое от -2147483648 до 4294967295, взятое как 32 бита, как операнды `<<<` и `>>>`: регистр, маска |
 | `enum a b c` | `enum`, сделанный по описанию | номер слова в списке. Слово, записанное как есть, проверяется при сборке; неверное слово — ошибка `bad atten "db7": must be db0, db2_5, db6, or db12` |
@@ -1847,6 +1877,85 @@ binary scan [sensor read 2] S raw
 puts [expr {($raw >> 4) * 0.0625}]
 ```
 
+### Фразы
+
+Слово вида `phrase` — текст для людей, который программа переводит. В
+вызове он записан как есть, функция получает его номер в модуле, а
+`dgx_tclc` пишет список фраз, по которому инструмент сборки находит
+переводы:
+
+```tcl
+prefix tcl_talk_
+command say {text phrase} {-hint phrase}
+```
+
+```tcl
+oo::class create guard {
+    method greet {} { say "Halt!" -hint "Put the sword away" }
+}
+```
+
+```c
+dgx_tcl_status_t tcl_talk_say(dgx_tcl_call_t *call, int32_t text, int32_t hint);
+```
+
+`dgx_tclc -P phrases.txt` вместе с остальными ключами модуля пишет на
+каждую фразу строку, список Tcl из пяти элементов: номер, класс, текст, а
+также файл и строку первого вызова с этой фразой:
+
+```
+0 guard Halt! main/guard.tcl 2
+1 guard {Put the sword away} main/guard.tcl 2
+call guard say main/guard.tcl 2 {text 0 hint 1} {}
+```
+
+После фраз идёт по строке на каждый вызов, в котором они есть, — список из
+семи элементов: `call`, класс, команда, файл, строка и два списка из имён
+и значений. В первом — слова вида `phrase` и их номера, так что инструмент
+знает, какие фразы стоят вместе, например единственное и множественное
+число одного текста. Во втором — остальные слова, записанные как есть,
+кроме скриптов, тел, выражений и обработчиков:
+
+```tcl
+command tell {who role} {text phrase} {plural phrase {}} {-loud}
+```
+
+```tcl
+tell guard "{hp} minute" "{hp} minutes" -loud
+```
+
+```
+call {} tell main/guard.tcl 7 {text 2 plural 3} {who 1 loud 1}
+```
+
+- Команда с подкомандой — один элемент, `{actor tell}`. Опция названа без
+  `-`, у флага значение 1, у элемента перечисления чисел — его число, а у
+  `args` — список его слов.
+- Пропущенного слова и слова, известного только при выполнении, нет ни в
+  одном списке. Вызов, в котором все фразы — пустой текст, строки не
+  получает.
+- У каждого вызова своя строка, в порядке компиляции.
+
+- Класс — тот, в методе или конструкторе которого стоит вызов, в том
+  числе внутри скрипта на потом; вне классов — пустая строка. Один и тот
+  же текст в одном классе — одна фраза, а в двух классах — две: перевод
+  может зависеть от того, кто говорит.
+- Номера идут с 0 в том порядке, в каком фразы встречает компилятор, и
+  меняются при любой правке скриптов: список и модуль берутся из одного
+  запуска `dgx_tclc`.
+- В вызове остаётся номер, а не текст. Тексты программа хранит сама, на
+  стольких языках, сколько ей нужно.
+- -1 — это пустой текст и пропущенное слово: `{yes phrase {}}` или
+  опция. Другого значения по умолчанию у такого слова быть не может.
+
+Текст, который сборка не может внести в список, — ошибка сборки: текст с
+подстановкой, `say "Halt, $name!"`, и любой вызов такой команды с `{*}`
+или `-options`. Обработчик и `tailcall` такую команду вызвать не могут.
+Команда, имя которой известно только при выполнении, `$cmd "Halt!"`, даёт
+ошибку при выполнении, как и текст, который компилируется на плате. Фразу
+со значением внутри передают по частям: фразу с пометкой на месте
+значения и само значение отдельным словом.
+
 ### Как добавить набор
 
 Компонент объявляет свой файл описаний в своём `CMakeLists.txt`, после
@@ -1942,7 +2051,7 @@ t.tcl:1: bad atten "db7": must be db0, db2_5, db6, or db12
 | `DGX_TCL_ENUM`, `DGX_TCL_LIST`, `DGX_TCL_ARGS`, `DGX_TCL_VALUE`, `DGX_TCL_VAR` | `enum`, `list`, `args`, `value`, `var` |
 | `DGX_TCL_BODY`, `DGX_TCL_SCRIPT`, `DGX_TCL_EXPR`, `DGX_TCL_CALLBACK` | `body`, `script`, `expr`, `callback` |
 | `DGX_TCL_REF`, `DGX_TCL_NEW`, `DGX_TCL_SELF` | тип из файла, `new` с классом, первое слово подкоманды класса |
-| `DGX_TCL_GIVEN`, `DGX_TCL_PROC`, `DGX_TCL_METHOD`, `DGX_TCL_BYTES` | `given`, `proc`, `method`, `bytes` |
+| `DGX_TCL_GIVEN`, `DGX_TCL_PROC`, `DGX_TCL_METHOD`, `DGX_TCL_BYTES`, `DGX_TCL_PHRASE` | `given`, `proc`, `method`, `bytes`, `phrase` |
 
 Переходник читает каждое слово по его виду вызовами ниже и передаёт
 функции команды. Они для переходников, сделанных сборкой или написанных
@@ -1950,7 +2059,7 @@ t.tcl:1: bad atten "db7": must be db0, db2_5, db6, or db12
 
 | Вызов | Что даёт |
 | --- | --- |
-| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | число из слова вида `int`, `uint32`, `float`, `bool` или флага |
+| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | число из слова вида `int`, `uint32`, `float`, `bool` или флага; `dgx_tcl_word_int(w)` — и номер из слова вида `phrase` |
 | `dgx_tcl_word_enum(w)` | номер слова перечисления в его списке, `int` |
 | `dgx_tcl_word_str(w)`, `dgx_tcl_word_path(w)` | текст слова вида `any`; путь экземпляра, который создаёт слово вида `new`, — оба `dgx_tcl_str_t` |
 | `dgx_tcl_word_bytes(w)` | слово вида `bytes`, `dgx_tcl_bytes_t` |
@@ -4540,7 +4649,8 @@ for (;;) {
 сборка делает себе свою копию, см. [Модули](#модули).
 
 ```
-dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] file.tcl ...
+dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] [-P phrases.txt] file.tcl ...
+dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... file.tcl ...
 dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
 dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
 dgx_tclc -w module.lines [-w module.lines]... [error.txt]
@@ -4557,6 +4667,8 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 | `-w файл` | файл таблиц строк, который записал `-l`, по одному на модуль; можно дать несколько раз. Тогда `dgx_tclc` читает текст ошибки из файла, названного после ключей, или со стандартного ввода и печатает его, превратив каждое место модуля без строк в строку; потом каждое место как `файл:строка:` с текстом этой строки |
 | `-S` | напечатать листинг инструкций |
 | `-p файл` | записать по строке на каждую процедуру модуля, в порядке его таблицы, — список Tcl из её имени, номера и числа локальных переменных, в том числе для процедур, чьих имён модуль не хранит. Имя записано как элемент списка, `{b c}`, `{#f}`, перевод строки в нём — `\n`, так что каждая процедура занимает одну строку, см. [Лёгкие контексты](#лёгкие-контексты). Затем строки классов и объявлений, см. [Классы и объекты со стороны C](#классы-и-объекты-со-стороны-c); затем по строке на каждый элемент перечисления, которое даёт файл: `enum`, файл, перечисление, элемент и его число, `enum guard.tcl game distance 3`, см. [Константы и перечисления](tcl-reference-ru.md#константы-и-перечисления) |
+| `-P файл` | записать по строке на каждую фразу модуля, то есть на текст, который его вызовы дают слову вида `phrase`: номер, класс, текст, файл и строка; затем по строке на каждый вызов с фразами, см. [Фразы](#фразы) |
+| `-r` | выполнить модуль на компьютере, а не записывать его; сочетается только с `-c` и `-m`, см. [Запуск скриптов на компьютере](#запуск-скриптов-на-компьютере) |
 | `-u файл` | записать встроенные команды и команды на C, которые вызывает модуль, по строке на каждую: `core lsort`, `core dict get` для подкоманды, которую модуль вызывает напрямую, — прошивка оставляет её со всей командой, — `command gpio set` и `command gpio` для любой подкоманды; подкоманды классов — как `instance label configure`, а `instance label` — для любой; конструктор класса на C — как `constructor meter`; и то, что выполняет классы модуля, по строке: `owner` для переменных класса у владельца или полей, которые он читает, `classes` для любого класса, `objects` для объектов, которые делает скрипт, и `below mqtt_client` для класса, производного от класса на C с этим именем. Ещё предупреждает о каждом вызове команды, названной только при выполнении |
 | `-k имя` | команда, которую файлы могут вызвать по имени, составленному при выполнении, как её называет `KEEP` в `dgx_tcl_need()`; с ним предупреждения `-u` не печатаются. С `-H` и `-T` — команда, которую оставить, класс со всеми подкомандами, подкоманда команды или класса, `label configure`, `ALL` или `CORE`: все встроенные команды и ни одной на C, как их оставляет прошивка с компилятором на плате |
 | `-H файл` | сделать заголовок и файл C из файла описаний, его команд и структур: из `adc.tcmd` получаются `adc_tcl.h` и `adc_tcl.c` в текущей папке, с `-o name` — `name.h` и `name.c`. `-c` называет остальные файлы описаний сборки, их читают, чтобы найти команду, описанную дважды; `-u` читает файлы модулей, и тогда в таблице только команды из них и те, что назвал `-k`. Константы файла становятся макросами заголовка. Из файла, где только строки `const` и `enum`, делается один заголовок — его константы и элементы, которые он даёт; файл читается после тех, что назвал `-c`, где объявлены его перечисления |
@@ -4808,10 +4920,11 @@ puts [format "%.1f C" [tsens celsius &chip]]
 его команду, а в прошивке, чьи скрипты его не вызывают, от него ничего
 нет. Программа без запросов добавляет его сама: `dgx_tcl_add_commands()`
 с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок, с
-`dgx_tcl_charts_commands` для графиков и, при `DGX_ENABLE_VSCREEN`, с
-`dgx_tcl_vscreen_commands` — они объявлены в заголовках, которые делает
-сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h` и
-`dgx_vscreen_tcl.h`. Вызовы для программы — в
+`dgx_tcl_charts_commands` для графиков, при `DGX_ENABLE_VSCREEN` с
+`dgx_tcl_vscreen_commands` и при `DGX_ENABLE_MORPH` с
+`dgx_tcl_morphs_commands` — они объявлены в заголовках, которые делает
+сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h`,
+`dgx_vscreen_tcl.h` и `dgx_morph_tcl.h`. Вызовы для программы — в
 `dgx_tcl_draw.h`.
 
 Программа даёт скриптам, на чём и чем рисовать:
@@ -4844,23 +4957,23 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   своём CMakeLists через `dgx_font_need()` и дала под именем. Шрифт —
   константа, поэтому в вызове он приводится к `void *`. Таблицы всех
   шрифтов DGX по именам нет: шрифта, который программа не дала, в
-  прошивке нет. `dgx text` берёт шрифт с именем `&font`, если `-font` не
+  прошивке нет. `dgx text draw` берёт шрифт с именем `&font`, если `-font` не
   называет другой.
 - Картинка — тоже ссылка: файл картинок, который программа запросила
   через `dgx_image_need()` и открыла через `dgx_image_file_open()`. Файл
   должен жить, пока скрипты могут к нему обратиться; статический, как
   выше, живёт.
-- График — ссылка: либо созданный скриптом через `dgx chart`, либо
+- График — ссылка: либо созданный скриптом через `dgx chart new`, либо
   собственный `dgx_chart_t` программы, настроенный ею вместе с сериями и
   значениями и данный как
   `dgx_tcl_ref_add(&tcl, "&weather", &dgx_tcl_chart_type, &chart)`.
   Команды кладут в такой график значения и рисуют его как график скрипта;
-  `dgx series` его не принимает, а его оси рисуются, когда скрипт просит,
+  `dgx chart series` его не принимает, а его оси рисуются, когда скрипт просит,
   и сам график их не перерисовывает, как и у программы на C, и памяти
-  рисования они не занимают. `dgx push` берёт не больше 8 значений, так
+  рисования они не занимают. `dgx chart push` берёт не больше 8 значений, так
   что в график от программы с большим числом серий значения кладёт C.
 - Таблица цветов для экранов в 8 бит — ссылка: либо созданная скриптом
-  через `dgx lut`, либо собственный массив программы `uint16_t [256]` в
+  через `dgx lut new`, либо собственный массив программы `uint16_t [256]` в
   RGB565, как его заполняет [dgx_lut.h](../include/dgx_lut.h), данный как
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
   скрипты только читают, поэтому она может быть константой, приведённой к
@@ -4880,7 +4993,8 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | Команда | Функция DGX |
 | --- | --- |
 | `dgx fill` | `dgx_fill_rectangle()` |
-| `dgx pixel` | `dgx_set_pixel()` |
+| `dgx pixel set` | `dgx_set_pixel()` |
+| `dgx pixel get` | `dgx_vscreen_to_argb8888()` |
 | `dgx line` | `dgx_draw_line()`; с `-width` или `-round` — `dgx_draw_thick_segment()`; с краской — `dgx_draw_polyline_with()` |
 | `dgx rect` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()`, `dgx_draw_round_rectangle()`, `dgx_fill_round_rectangle()`; с краской или дробью — `dgx_fill_round_rectangle_with()` |
 | `dgx circle` | `dgx_draw_circle()`, `dgx_fill_circle()`; с краской — `dgx_fill_ring_with()`, `dgx_fill_ellipse_with()` |
@@ -4893,40 +5007,44 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx polygon` | `dgx_draw_polyline()`, `dgx_fill_polygon_with()`, `dgx_draw_polyline_with()` |
 | `dgx polyline` | `dgx_draw_polyline()`; с дробью, `-smooth`, `-monotone` или краской — `dgx_draw_polyline_with()` |
 | `dgx bezier` | `dgx_draw_bezier3()`, `dgx_draw_bezier4()` |
-| `dgx text` | `dgx_font_draw()` |
-| `dgx textsize` | `dgx_font_bounds()` |
-| `dgx size` | нет; у картинки — `dgx_image_file_picture()` |
+| `dgx text draw` | `dgx_font_draw()` |
+| `dgx text size` | `dgx_font_bounds()` |
+| `dgx size` | нет |
 | `dgx scroll` | `dgx_scroll()`, `dgx_scroll_no_fill()` |
 | `dgx texture` | `dgx_draw_texture_rect()` |
 | `dgx quad` | `dgx_draw_texture_quad()`; с опцией — `dgx_draw_texture_quad_with()` |
-| `dgx image` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
-| `dgx count` | нет |
-| `dgx delay` | `dgx_image_file_delay()` |
-| `dgx frame` | `dgx_image_file_frame()` |
-| `dgx chart`, `dgx series`, `dgx hide`, `dgx values` | нет: запись графика и его массивы |
-| `dgx plot` | `dgx_chart_draw()` |
-| `dgx push` | `dgx_chart_push()` |
-| `dgx redraw` | `dgx_chart_redraw()` |
-| `dgx axis` | `dgx_chart_axis_draw()` |
-| `dgx axissize` | `dgx_chart_axis_size()` |
-| `dgx scale` | `dgx_chart_scale()` |
-| `dgx place` | `dgx_chart_place_at()` |
-| `dgx at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
-| `dgx pie` | `dgx_chart_pie_draw()` |
+| `dgx image draw` | `dgx_image_file_image()`, `dgx_image_file_colors()`, `dgx_image_blit()` |
+| `dgx image size` | `dgx_image_file_picture()` |
+| `dgx image lut`, `dgx image count` | нет |
+| `dgx image delay` | `dgx_image_file_delay()` |
+| `dgx image frame` | `dgx_image_file_frame()` |
+| `dgx chart new`, `dgx chart series`, `dgx chart hide`, `dgx chart values` | нет: запись графика и его массивы |
+| `dgx chart draw` | `dgx_chart_draw()` |
+| `dgx chart push` | `dgx_chart_push()` |
+| `dgx chart redraw` | `dgx_chart_redraw()` |
+| `dgx chart axis` | `dgx_chart_axis_draw()` |
+| `dgx chart axissize` | `dgx_chart_axis_size()` |
+| `dgx chart scale` | `dgx_chart_scale()` |
+| `dgx chart place` | `dgx_chart_place_at()` |
+| `dgx chart at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
+| `dgx chart pie` | `dgx_chart_pie_draw()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
-| `dgx vscreen` | `dgx_vscreen_from_array()` |
-| `dgx copy` | `dgx_vscreen_to_screen()`; с `-lut` — `dgx_vscreen8_to_screen16()` |
-| `dgx lut`, `dgx relut` | `dgx_lut_gradient()` |
-| `dgx get` | `dgx_vscreen_to_argb8888()` |
-| `dgx destroy` | нет |
+| `dgx vscreen new` | `dgx_vscreen_from_array()` |
+| `dgx vscreen copy` | `dgx_vscreen_to_screen()`; с `-lut` — `dgx_vscreen8_to_screen16()` |
+| `dgx vscreen destroy` | `dgx_screen_destroy()` |
+| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
+| `dgx lut get`, `dgx lut destroy` | нет |
+| `dgx morph new` | `dgx_morph_glyph_create()`; с `-by cells` — `dgx_morph_plan()`; для рукописного шрифта — `dgx_hw_morph_create()` |
+| `dgx morph draw` | `dgx_morph_glyph_draw()`, `dgx_morph_draw()` с `dgx_morph_sprite_dot()`; для рукописного шрифта — `dgx_hw_morph_draw_with()` |
 
-Последние шесть, команды экранов в памяти и их таблиц цветов, есть только при
-`DGX_ENABLE_VSCREEN`. Без него их нет в описаниях, и скрипт, который
+Команды `dgx vscreen` и `dgx lut`, экранов в памяти и их таблиц цветов,
+есть только при `DGX_ENABLE_VSCREEN`, а `dgx morph` — при
+`DGX_ENABLE_MORPH`. Без этой опции их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, at, axis, axissize, batch, bezier, chart, circle, clip, count, delay, ellipse, fill, flush, frame, hide, image, line, lut, pie, pixel, place, plot, polygon, polyline, push, quad, rect, redraw, relut, ring, scale, scroll, sector, series, size, snapshot, text, textsize, texture, triangle, unclip, values, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge`.
 
 Точки экранов, которые создают скрипты, их таблицы цветов, записи и
 значения графиков, а также картинки и шрифты из [пакета](#набор-romfs)
@@ -4954,10 +5072,10 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   Интерпретаторы разных задач могут брать из неё одновременно, если это
   допускает её распределитель памяти, как допускает общая куча.
 - Точки возвращаются, когда экран уходит: с последней ссылкой на него, по
-  `dgx destroy` или когда интерпретатор заканчивает работу. Остальное,
+  `dgx vscreen destroy` или когда интерпретатор заканчивает работу. Остальное,
   что DGX хранит об экране, около 150 байт, он берёт из общей кучи.
 - `dgx_tcl_draw_screen_release()` — функция типа экранов, которая
-  отпускает экран; программа её не вызывает. Экран из `dgx vscreen` она
+  отпускает экран; программа её не вызывает. Экран из `dgx vscreen new` она
   уничтожает и возвращает его точки. Экран, созданный DGX без
   `user_data`, через `dgx_vscreen_init()`, который команда программы дала
   скриптам держать, уничтожается через `dgx_screen_destroy()`. Экраны,

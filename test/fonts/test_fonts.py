@@ -89,7 +89,7 @@ text {title}
     outdir = os.path.join(work, "out")
     h = open(os.path.join(outdir, "dgx_fonts.h"), encoding="utf-8").read()
     c = open(os.path.join(outdir, "dgx_fonts.c"), encoding="utf-8").read()
-    for line in ("extern const dgx_font_t dgx_font_text;", "#define dgx_font_text() DGX_FONT_CALLED(dgx_font_text)", "#define DGX_FONT_TEXT_MADE 1", "#define DGX_FONT_TEXT_PX 48", "#define DGX_FONT_HAND_MADE 0",
+    for line in ("extern const dgx_font_t dgx_font_text;", "#define DGX_FONT_TEXT_MADE 1", "#define DGX_FONT_TEXT_PX 48", "#define DGX_FONT_HAND_MADE 0",
                  "#define DGX_FONT_TIME_MADE 0", "#define DGX_FONT_KEYS_MM 4", "#define DGX_FONT_TITLE_MM 4.5", "#define DGX_FONT_TITLE_PX 27",
                  "#define DGX_FONT_NEEDS(X) X(title) X(text) X(hand) X(time) X(keys) X(same)", "#define DGX_FONTS_BOARD_WIDTH_MM 217",
                  "#define DGX_FONTS_SCALE 4"):
@@ -135,7 +135,7 @@ def test_mistakes(work):
         ("a font as it is without the letters", f"need hand\ndgx font0ss\ntext {po}\n", True, True, "lacks the characters"),
         ("a need by family without rules", f"need text\nsize 12pt\nmono 1\ntext {po}\n", True, False, "declared no rules"),
         ("a size in mm without the display", f"need title\nsize 4.5mm\ntext {title}\n", False, True, "needs the display"),
-        ("a need named as a function of DGX", f"need string_bounds\nsize 12pt\ntext {title}\n", True, True, "is already a function of DGX"),
+        ("a need named as a function of DGX", f"need bounds\nsize 12pt\ntext {title}\n", True, True, "is already a function of DGX"),
         ("an unknown PostScript name", f"need title\nsize 12pt\npostscript NoSuchFace-Regular\ntext {title}\n", True, True, "no installed face has the PostScript name"),
         ("an unknown font of DGX", f"need hand\ndgx NoSuchFont\n", True, True, "DGX has no font"),
         ("no letters at all", "need title\nsize 12pt\n", True, True, "no characters"),
@@ -242,8 +242,8 @@ def test_lists(work):
 
 
 def test_file_before_0_12(work):
-    """A font of the program made by font2c before DGX 0.12, a function then and not a constant: its need is taken by
-    the call of then, dgx_font_<need>(), and the tool says to make the font again."""
+    """A font of the program made by font2c before DGX 0.12, a function then and not a constant, is refused with the way
+    to rewrite it."""
     d = os.path.join(work, "before")
     os.makedirs(d, exist_ok=True)
     text = open(os.path.join(DGX, "src", "fonts", "TerminusTTFMedium12.c"), encoding="utf-8").read()
@@ -257,12 +257,8 @@ def test_file_before_0_12(work):
     with open(path, "w", encoding="utf-8") as f:
         f.write(old)
     code, out, err = build(d, f"need clock\nfile {path}\nletters 0123456789\n")
-    check(code == 0, f"a font of before 0.12 as a file: {err.strip()}")
-    if code == 0:
-        h = open(os.path.join(d, "out", "dgx_fonts.h"), encoding="utf-8").read()
-        check("dgx_font_t *TerminusTTFMedium12(void);" in h and "#define dgx_font_clock() TerminusTTFMedium12()" in h
-              and "extern const dgx_font_t TerminusTTFMedium12;" not in h, "a font of before 0.12 is taken by the call of then")
-        check("made by font2c before DGX 0.12" in out, f"the tool tells to make it again: {out.strip()}")
+    check(code != 0 and "is a function" in err and f"dgx_fonts.py upgrade {path}" in err,
+          f"a font of before 0.12 is refused with the way to rewrite it: {err.strip()}")
 
 def pointer_form(text):
     """A font of DGX as font2c wrote it before DGX 0.12.1: its glyphs point into bitmaps[], its ranges into glyphs[]."""
@@ -459,7 +455,7 @@ def test_romfs(work):
         ("romfs twice", f"need b\n{face}letters x\nromfs res\nromfs res\n", "romfs given twice for the need b"),
         ("romfs without a label", f"need b\n{face}letters x\nromfs\n", "romfs without a label"),
         ("a label that is none", f"need b\n{face}letters x\nromfs a b\n", "romfs 'a b': a label"),
-        ("a font that is a function", f"need old\nfile {old}\nletters 0\nromfs res\n", "the need old goes into the pack of the partition res"),
+        ("a font that is a function", f"need old\nfile {old}\nletters 0\nromfs res\n", "Mine12 is a function, as font2c wrote fonts before DGX 0.12"),
         ("a list's font of the name of a packed need", f"need b\n{face}letters x\nromfs res\nlist {os.path.join(d, 'b.list')}\n",
          "dgx_font_b"),
     ]

@@ -49,12 +49,12 @@ dgx_bit_matrix_t *dgx_matrix_clone(const dgx_bit_matrix_t *src)
     return dst;
 }
 
-bool dgx_matrix_copy(dgx_bit_matrix_t *dst, const dgx_bit_matrix_t *src)
+esp_err_t dgx_matrix_copy(dgx_bit_matrix_t *dst, const dgx_bit_matrix_t *src)
 {
-    if (!dst || !src || dst->width != src->width || dst->height != src->height) return false;
+    if (!dst || !src || dst->width != src->width || dst->height != src->height) return ESP_ERR_INVALID_ARG;
     if (dst != src) memcpy(dst->bits, src->bits, dgx_matrix_bytes(src));
     dst->number_of_set_cells = src->number_of_set_cells;
-    return true;
+    return ESP_OK;
 }
 
 bool dgx_matrix_equals(const dgx_bit_matrix_t *a, const dgx_bit_matrix_t *b)

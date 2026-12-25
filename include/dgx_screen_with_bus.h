@@ -23,7 +23,7 @@ typedef enum {
     DGX_SCREEN_AREA_PROTO_STD8  = 2,
 } dgx_screen_area_protocol_t;
 
-typedef struct _dgx_screen_with_bus_t {
+typedef struct dgx_screen_with_bus_t {
     dgx_screen_t scr;
     dgx_bus_protocols_t *bus;
     uint8_t xcmd_set;

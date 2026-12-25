@@ -1,5 +1,6 @@
 #include <stdlib.h>
 
+#include "bus/dgx_rgb_driver.h"
 #include "bus/dgx_rgb_esp32.h"
 #include "dgx_arch.h"
 #include "dgx_backlight_priv.h"
@@ -16,7 +17,7 @@
 #define DGX_RGB_DISPOFF 0x28
 #define DGX_RGB_DISPON  0x29
 
-typedef struct _dgx_rgb_panel_screen_t {
+typedef struct dgx_rgb_panel_screen_t {
     dgx_screen_with_bus_t  base;
     const dgx_rgb_panel_t *panel;
     gpio_num_t             rst;
@@ -166,10 +167,6 @@ const dgx_rgb_panel_t dgx_rgb_panel_st7701_480x480 = {
     .init        = st7701_480x480_init,
 };
 
-/* the names of before are the same objects */
-extern const dgx_rgb_panel_t dgx_rgb_panel_jc8048b070n __attribute__((alias("dgx_rgb_panel_ek9716_800x480")));
-extern const dgx_rgb_panel_t dgx_rgb_panel_jc1060f570 __attribute__((alias("dgx_rgb_panel_jd9165_1024x600")));
-
 static void dgx_rgb_panel_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
 {
     dgx_rgb_panel_screen_t *scr   = (dgx_rgb_panel_screen_t *)_scr;
@@ -212,8 +209,8 @@ static const dgx_screen_control_t dgx_rgb_panel_commands_control = {
     .display     = dgx_rgb_panel_display,
 };
 
-dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, const dgx_rgb_panel_t *panel, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
-                                 dgx_color_order_t cbo, dgx_rgb_frames_t frames)
+dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits,
+                                 dgx_color_order_t cbo, const dgx_rgb_panel_t *panel, dgx_rgb_frames_t frames)
 {
     if (!bus || bus->bus_type != DGX_BUS_RGB) {
         ESP_LOGE(TAG, "the display needs a bus made by dgx_rgb_init()");
@@ -276,7 +273,7 @@ dgx_screen_t *dgx_rgb_panel_init(dgx_bus_protocols_t *bus, const dgx_rgb_panel_t
         dgx_lcd_init(&commands, panel->init);
     }
     /* the frame buffer is black and sent from now on */
-    if (!dgx_rgb_video_setup(bus, &panel->video, cbo == DgxScreenBGR, (uint8_t)frames)) {
+    if (dgx_rgb_video_setup(bus, &panel->video, cbo == DgxScreenBGR, (uint8_t)frames) != ESP_OK) {
         free(scr);
         return NULL;
     }
