@@ -1,5 +1,63 @@
 # Changes
 
+## 0.13.1 - 2026-12-25
+
+Tcl scripts can now do most of what DGX does in C: write by hand, draw JPEG
+pictures, lay a translucent layer over the picture, make dots shine and
+control the display. A firmware holds only the commands its scripts call.
+
+A pack of files with scripts that call `dgx line`, `dgx vscreen copy`,
+`dgx morph new` or `dgx morph draw` is made again with 0.13.1: these commands
+have new options, and a firmware refuses modules compiled for the old ones.
+
+Added:
+
+- **`dgx writing`** writes text in a handwritten font, at once or stroke by
+  stroke as a pen goes.
+- **`dgx jpeg`** draws a JPEG picture and tells its size, and `romfs jpeg`
+  takes one from a pack of files. On an ESP32-2432S028R a photo of 320x240 is
+  drawn in 39 ms, as fast as from C.
+- **`dgx overlay`** lays a translucent layer, such as a menu, over a part of
+  a screen.
+- **`dgx glow`** makes the dots of a morph shine, and their light adds up
+  where they meet.
+- **`dgx display`** controls the display: `backlight`, `brightness`, `on`,
+  `off` and `turn`.
+- **`dgx morph new`** takes whole strings, and `-joined` joins the letters of
+  a handwritten font. `dgx morph draw -stagger` starts the letters one after
+  another, and `-soft` draws strokes with a soft pen. `dgx morph size` gives
+  the rectangle a morph paints.
+- **`dgx vscreen copy`** copies a part of a screen with `-from`, turns it with
+  `-turn`, smooths a scaled one with `-smooth`, mixes it with `-opacity`, puts
+  it as a shape of one color with `-mask` and `-paper`, and takes
+  `-scale 1.5`.
+- **`dgx line`** draws dashes with `-dash`, `-bits` and `-bg`, by a mask of up
+  to 32 bits, and returns the mask for the next line to go on with.
+- **Several `prefix` lines** in one description of commands written in C.
+  Each begins the names of the C functions of the commands below it, so
+  `cell tell` and `role tell` can be described in one file. See
+  docs/tcl-c-api-en.md.
+
+Changed:
+
+- **The first `prefix` line** of a description names its table, types and
+  constants. In a file with two such lines the last one named everything
+  before. A first `prefix` line below a command is now an error: move it above
+  all commands. A file with one `prefix` line at the top gives the same names
+  as before.
+
+Fixed:
+
+- **The error of an unknown subcommand** of a large group of commands, such as
+  `dgx`, did not name all the subcommands there are.
+- **docs/rgb-display-en.md** said to set P3 of the Elecrow CrowPanel 2.1
+  rotary display high. The power of the panel is on when P3 is low.
+
+Examples:
+
+- `flip_clock_demo` and `first_steps_1_hello` to `first_steps_5_pictures` use
+  DGX 0.13, with board-setup 0.2 and boards 0.2.11.
+
 ## 0.13.0 - 2026-12-25
 
 The Merry Xmas release. It settles the names and the forms of the calls that
