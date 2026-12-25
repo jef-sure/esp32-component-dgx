@@ -100,13 +100,10 @@ Every display is turned, lit and dimmed by the same calls, whatever its
 driver: `dgx_screen_orientation()`, `dgx_screen_backlight()`,
 `dgx_screen_display()` and `dgx_screen_brightness()`, see
 [Controlling a display](api-en.md#controlling-a-display) for what each
-display does for them. The calls named after a driver below do the same and
-stay. ST7701S has none of them, only the common calls.
+display does for them.
 
-Color panels, ST7920, SSD1306, SSD1309, SH1106, SSD1322 and SSD1680
-expose an orientation setter (`dgx_<driver>_orientation(scr, dir_x, dir_y,
-swap_xy)`). A color controller is told its scan direction. An ST7920 has no
-command for that, and the OLED controllers mirror by their segments and rows
+`dgx_screen_orientation()` tells a color controller its scan direction. An
+ST7920 has no command for that, and the OLED controllers mirror by their segments and rows
 only as a module wires its panel: these drivers turn the picture where they
 send it to the panel, and with `swap_xy` the screen of a 128x64 panel is
 64x128. SSD1680 puts each pixel into the picture turned as it is drawn. A few

@@ -103,13 +103,15 @@ Table 1. The Elecrow CrowPanel 2.1 rotary display.
 | Panel | P021B002, 2.1 inches, round, 480x480, IPS, an ST7701S |
 | Timing | rows and frames: sync 4, back porch 20, front porch 10; 514 x 514 clocks a frame; data on the rising edge |
 | Pixel clock | the sheet of the panel allows up to 30 MHz; the maker's demo runs 12, 45 frames a second; 16 MHz are 60 |
-| Power and reset | bits 3 and 4 of a PCF8574 at 0x21 on I2C, SDA 38 and SCL 39 |
+| Power and reset | bit 3, on when low, and bit 4 of a PCF8574 at 0x21 on I2C, SDA 38 and SCL 39 |
 | Backlight | GPIO 6, on when high |
 | USB | the chip's own, through the connector "USB 5V IN" |
 
-The reset line of this panel is not on a GPIO. The program sets bit 3 of the
-PCF8574 high, holds bit 4 low for 20 ms and waits 120 ms after it is high
-again, all before `dgx_rgb_panel_init()`, which gets `GPIO_NUM_NC`.
+The power and the reset of this panel are not on GPIOs. Bit 3 of the PCF8574
+drives a P-channel transistor that feeds the panel: low turns the power on,
+and after power-up all bits are high. The program sets bits 3 and 4 low,
+sets bit 4 high after 20 ms, waits 120 ms more and leaves bit 3 low, all
+before `dgx_rgb_panel_init()`, which gets `GPIO_NUM_NC`.
 
 The panel takes 30 MHz as well, but a higher clock leaves less for drawing.
 Counted on the board with IDF 5.5.4 and two frame buffers, a program drawing
