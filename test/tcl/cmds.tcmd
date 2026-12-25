@@ -150,3 +150,7 @@ command tone rest
 # phrases, which the function gets by their numbers in the module: that of one, and of three, one an option and one left out
 command phrase one {text phrase}
 command phrase three {text phrase} {n int 5} {-t phrase} {last phrase {}}
+
+# a subcommand of the name of another, tone rest, under a prefix of its own
+prefix tcmd_drum_
+command drum rest

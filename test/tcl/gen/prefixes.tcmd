@@ -1,0 +1,10 @@
+# several lines prefix: the first names the table, the types and the shared enum, each one the functions below it
+prefix gx_
+type lamp {void *}
+command look {side enum left right}
+prefix gx_cell_
+command cell tell {side enum left right} {way enum up down}
+prefix gx_role_
+command role tell {way enum in out} {l lamp}
+prefix gx_
+command stop

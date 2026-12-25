@@ -698,6 +698,9 @@ list [tone beep start 440] [tone beep start 440 -soft] [tone beep stop] [tone be
 ### ccmd-group-prefix [dgx]: the second and the third word by any unambiguous prefix
 list [tone bee sto] [tone r]
 >>> stopped rest
+### ccmd-prefix-again [dgx]: two commands of one subcommand, each with a function of its own
+list [tone rest] [drum rest]
+>>> rest drum
 ### ccmd-group-substituted [dgx]: the third word, the second and both from substitutions
 set g beep
 set s stop

@@ -9,7 +9,7 @@ TCLC=$1
 OUT=$2/gen
 INC=../../include
 mkdir -p "$OUT"
-for f in keywords macros signs structs binds classes dashes owner bare_owner numbers; do
+for f in keywords macros signs structs binds classes dashes owner bare_owner numbers prefixes; do
     "$TCLC" -H gen/$f.tcmd -o "$OUT/$f"
     ${CC:-gcc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Igen -Istubs -c "$OUT/$f.c" -o "$OUT/$f.o"
     ${CXX:-g++} -std=c++11 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Igen -Istubs -x c++ -c "$OUT/$f.c" -o "$OUT/$f-cxx.o"
@@ -18,6 +18,13 @@ done
 for want in GD_DIR__1 GD_DIR_1 GD_WHICH_TEXT GD_WHICH_TINT; do
     if ! grep -qw "$want" "$OUT/dashes.h"; then
         echo "check_gen.sh: gen/dashes.tcmd makes no $want: $(grep GD_ "$OUT/dashes.h")" >&2
+        exit 1
+    fi
+done
+# a line prefix names the functions below it, and the first one all the rest
+for want in "gx_commands;" "gx_lamp_type;" "} gx_side_t;" "} gx_cell_tell_way_t;" "} gx_role_tell_way_t;" "gx_look(" "gx_cell_tell(" "gx_role_tell(" "gx_stop("; do
+    if ! grep -qF "$want" "$OUT/prefixes.h"; then
+        echo "check_gen.sh: gen/prefixes.tcmd makes no $want: $(grep gx_ "$OUT/prefixes.h")" >&2
         exit 1
     fi
 done

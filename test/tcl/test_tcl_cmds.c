@@ -161,6 +161,22 @@ static void test_descriptions(void)
           !strcmp(set.cmds[2].fname, "tcl_my_set_c"));
     dgxt_tcmd_free(&set);
 
+    /* a prefix holds as far as the next one, the first gives the set its name, and the signature knows nothing of them */
+    const char *many = "prefix p_\ncommand a\nprefix p_cell_\ncommand cell tell\nsubcommand cell put all\nprefix p_\ncommand b\nprefix q_\n"
+                       "type w {void *}\nclass k w\ninstance k set\n",
+               *one  = "prefix r_\ncommand cell tell\n";
+    dgxt_tcmd_init(&set, &cmem);
+    CHECK(dgxt_tcmd_read(&set, "m.tcmd", many, strlen(many), &err) && !strcmp(set.prefix, "p_") && set.count == 4 && set.nisubs == 1);
+    CHECK(!strcmp(set.cmds[0].fname, "p_a") && !strcmp(set.cmds[1].fname, "p_cell_tell") && !strcmp(set.cmds[2].fname, "p_cell_put_all") &&
+          !strcmp(set.cmds[3].fname, "p_b") && !strcmp(set.isubs[0].fname, "q_k_set"));
+    const uint32_t sig = set.cmds[1].cmd.sig;
+    /* a file read after it begins anew */
+    CHECK(dgxt_tcmd_read(&set, "n.tcmd", "command c\n", 10, &err) && !strcmp(set.prefix, "tcl_n_") && !strcmp(set.cmds[4].fname, "tcl_n_c"));
+    dgxt_tcmd_free(&set);
+    dgxt_tcmd_init(&set, &cmem);
+    CHECK(dgxt_tcmd_read(&set, "o.tcmd", one, strlen(one), &err) && set.cmds[0].cmd.sig == sig);
+    dgxt_tcmd_free(&set);
+
     /* the same words give the same signature, any change another */
     dgxt_tcmd_init(&set, &cmem);
     CHECK(dgxt_tcmd_read(&set, "p.tcmd", "command a {n int}\n", 18, &err) && dgxt_tcmd_read(&set, "q.tcmd", "command b {n int}\n", 18, &err));
@@ -189,7 +205,7 @@ static void test_descriptions(void)
     CHECK(reads_as("subcommand a g one\ncommand a g\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
     CHECK(reads_as("command a g\nsubcommand a g one\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
     CHECK(reads_as("command a\nsubcommand a g one\n", "2: \"a\" is described both with subcommands and without, in a.tcmd"));
-    CHECK(reads_as("subcommand a g one\ncommand a g_one\n", "2: two commands would have the function tcl_a_g_one in C: they need sets of their own, with prefixes of their own"));
+    CHECK(reads_as("subcommand a g one\ncommand a g_one\n", "2: two commands would have the function tcl_a_g_one in C: a line prefix above one of them gives it another"));
     CHECK(reads_as("commands a\n",
                    "1: unknown line \"commands\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, "
                    "include, instance, options, owner, prefix, struct, subcommand, or type"));
@@ -269,7 +285,15 @@ static void test_descriptions(void)
     CHECK(reads_as("\n\ncommand a {n\n", "3: missing close-brace"));
     CHECK(reads_as("prefix 1x\n", "1: the prefix \"1x\" is no beginning of a name in C"));
     CHECK(reads_as("prefix p_\ncommand a x\ncommand b x\n",
-                   "3: two commands would have the function p_x in C: they need sets of their own, with prefixes of their own"));
+                   "3: two commands would have the function p_x in C: a line prefix above one of them gives it another"));
+    CHECK(reads_as("prefix p_a_\ncommand a x\nprefix p_b_\ncommand b x\nprefix p_a_\ncommand a y\n", ""));
+    CHECK(reads_as("prefix p_a_\ncommand a x\nprefix p_\ncommand a_x\n",
+                   "4: two commands would have the function p_a_x in C: a line prefix above one of them gives it another"));
+    CHECK(reads_as("command a x\nprefix p_\n", "2: the first line prefix comes after a command: it goes above them all"));
+    CHECK(reads_as("type w {void *}\nclass a w\ninstance a x\nprefix p_\n", "4: the first line prefix comes after a command: it goes above them all"));
+    CHECK(reads_as("enum e {a 1}\nprefix p_\ncommand a x\n", ""));
+    CHECK(reads_as("prefix p_\nprefix p_com\ncommand mands\n",
+                   "3: the function p_commands of \"mands\" would have the name of the table of the set"));
     CHECK(reads_as("prefix p_\ncommand commands\n", "2: the function p_commands of \"commands\" would have the name of the table of the set"));
     CHECK(reads_as("command a {n \"x}\n", "1: unmatched open quote in list"));
     CHECK(cmem.used == cmds_bytes);

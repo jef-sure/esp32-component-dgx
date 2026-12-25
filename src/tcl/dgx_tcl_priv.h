@@ -2148,6 +2148,9 @@ bool dgxt_comp_enum_word(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char **t
  *   prefix tcl_gpio_                      the beginning of the names in C
  *   command gpio set {pin int} {level bool}
  *
+ * A line prefix may come again: it begins the functions of the commands
+ * below it, and the first, above all commands, the other names as well.
+ *
  * The words of a command, in braces, are lists: {name}, {name kind},
  * {name kind value} for one that may be left out, {-name kind value} for
  * an option, {-name} for a flag; the kind enum takes its words after it,
@@ -2256,7 +2259,7 @@ typedef struct
 
 /*
  * A command described, and where. The name of its function in C is the
- * prefix, then the subcommand, or the name without one; of a subcommand
+ * prefix that holds where it is described, then the subcommand, or the name without one; of a subcommand
  * of a class, the prefix, the class, _ and the subcommand.
  */
 typedef struct
@@ -2372,7 +2375,7 @@ typedef struct dgxt_tcmd
     uint32_t               ngroups, groups_cap;
     const dgx_tcl_word_t **onames; /* the words of the commands whose kind is a group, {option @label}: enums of names of options */
     uint32_t               nonames, onames_cap;
-    const char            *prefix;  /* of the last file read */
+    const char            *prefix;  /* the first of the last file read: of its table, types and constants */
     /*
      * The owner of the light contexts and the calls from C (dgx_tcl_owner_t),
      * from the line owner: the type, the member of its parameters, NULL for

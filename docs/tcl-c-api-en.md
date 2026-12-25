@@ -1440,8 +1440,25 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
   `tcl_util_stats()`. A file without a `prefix` line uses `tcl_`, the
   file name and `_`, so `stats` in `board.tcmd` calls `tcl_board_stats()`.
   Two commands whose functions would get the same name, `adc read` and
-  `temp read` under one prefix, stop the build: they need sets of their
-  own, each with its own prefix.
+  `temp read` under one prefix, stop the build: write another `prefix` line
+  above one of them. A `prefix` line holds for the commands below it, up to
+  the next one, and an earlier prefix may come again:
+
+  ```
+  prefix tcl_
+  command stats
+
+  prefix tcl_adc_
+  command adc read {pin int}
+
+  prefix tcl_temp_
+  command temp read
+  ```
+
+  These call `tcl_stats()`, `tcl_adc_read()` and `tcl_temp_read()`. The table
+  of the commands, the types, the constants and the enums that several
+  commands share are named by the first `prefix` line, here `tcl_commands`.
+  That line comes before all the commands of the file.
 - `command name` is followed by the words of the command. A second word
   without braces is a subcommand, as `read` is in `adc read`. A call of a
   subcommand that is not described is a build error. A subcommand that

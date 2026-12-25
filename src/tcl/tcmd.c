@@ -193,6 +193,7 @@ typedef struct
     uint32_t                  first;       /* the first command of the file in the set */
     uint32_t                  first_isub;  /* and its first subcommand of a class */
     uint32_t                  first_class; /* and its first class */
+    const char               *prefix;      /* of the functions of the commands read next: the last line prefix; NULL before the first */
     bool                      failed;
     bool                      onames;           /* the word read last is of the kind of a group of options */
     const dgxt_tcmd_errors_t *errors;           /* how the functions bound now tell a failure, by the last line errors; NULL for not at all */
@@ -941,13 +942,20 @@ static bool line_callback(reader_t *r, const dgxt_word_t *words, const char *con
     return true;
 }
 
-/* prefix name */
+/*
+ * prefix name: the beginning of the functions of the commands below it, as
+ * far as the next line prefix. The first is that of the set as well: of its
+ * table, its types and its constants.
+ */
 static bool line_prefix(reader_t *r, const dgxt_word_t *words, const char *const *texts, uint32_t n)
 {
     (void)words;
     if (n != 2) return fail(r, "wrong # args: should be \"prefix name\"", NULL);
     if (!identifier(texts[1])) return fail(r, "the prefix \"", texts[1], "\" is no beginning of a name in C", NULL);
-    r->set->prefix = texts[1];
+    if (!r->prefix && (r->set->count > r->first || r->set->nisubs > r->first_isub))
+        return fail(r, "the first line prefix comes after a command: it goes above them all", NULL);
+    r->prefix = texts[1];
+    if (!r->set->prefix) r->set->prefix = r->prefix;
     return true;
 }
 
@@ -1674,6 +1682,7 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
     dgxt_parse_init(&r.p, text, (uint32_t)len);
     uint32_t pos = 0;
     bool     ok  = true;
+    uint32_t ncmds = set->count, nisubs = set->nisubs; /* those whose functions have their names */
     while (ok) {
         dgxt_cmd_t cmd;
         r.p.nwords             = 0;
@@ -1729,6 +1738,13 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
             k++;
         if (k == sizeof lines / sizeof lines[0]) ok = fail(&r, "unknown line \"", texts[0], LINES_TEXT, NULL, NULL, NULL);
         else ok = lines[k].read(&r, &r.p.words[cmd.word], texts, n);
+        /* the functions of the commands of the line, by the prefix that holds here */
+        while (ok && (ncmds < set->count || nisubs < set->nisubs)) {
+            const bool       instance = ncmds == set->count;
+            dgxt_tcmd_cmd_t *d        = instance ? &set->isubs[nisubs++] : &set->cmds[ncmds++];
+            if (!set->prefix) set->prefix = default_prefix(&r, name);
+            if (!set->prefix || !(d->fname = function_name(&r, r.prefix ? r.prefix : set->prefix, &d->cmd, instance))) ok = nomem(&r);
+        }
     }
     if (r.wcap) {
         dgxt_free(set->m, r.p.words, r.wcap * sizeof(dgxt_word_t));
@@ -1737,23 +1753,21 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
     if (r.ncap) dgxt_free(set->m, r.p.nodes, r.ncap * sizeof(dgxt_expr_t));
     if (!ok) return false;
 
-    /* the names in C, by the prefix of the file, which must not meet */
-    const char *prefix = set->prefix ? set->prefix : default_prefix(&r, name);
-    if (!prefix) return nomem(&r);
-    set->prefix    = prefix;
-    size_t   plen  = strlen(prefix);
-    uint32_t ncmds = set->count - r.first, all = ncmds + set->nisubs - r.first_isub;
+    /* the names in C, which must not meet in the whole file */
+    if (!set->prefix && !(set->prefix = default_prefix(&r, name))) return nomem(&r);
+    const size_t   plen = strlen(set->prefix);
+    const uint32_t all  = set->count - r.first + set->nisubs - r.first_isub;
+    ncmds               = set->count - r.first;
     for (uint32_t i = 0; i < all; i++) {
-        dgxt_tcmd_cmd_t *d = i < ncmds ? &set->cmds[r.first + i] : &set->isubs[r.first_isub + i - ncmds];
-        if (!(d->fname = function_name(&r, prefix, &d->cmd, i >= ncmds))) return nomem(&r);
-        r.line = d->line;
-        if (!strcmp(d->fname + plen, "commands"))
+        const dgxt_tcmd_cmd_t *d = i < ncmds ? &set->cmds[r.first + i] : &set->isubs[r.first_isub + i - ncmds];
+        r.line                   = d->line;
+        if (!strncmp(d->fname, set->prefix, plen) && !strcmp(d->fname + plen, "commands"))
             return fail(&r, "the function ", d->fname, " of \"", d->cmd.sub ? d->cmd.sub : d->cmd.name,
                         "\" would have the name of the table of the set", NULL);
         for (uint32_t j = 0; j < i; j++) {
             const dgxt_tcmd_cmd_t *o = j < ncmds ? &set->cmds[r.first + j] : &set->isubs[r.first_isub + j - ncmds];
             if (!strcmp(o->fname, d->fname)) {
-                return fail(&r, "two commands would have the function ", d->fname, " in C: they need sets of their own, with prefixes of their own",
+                return fail(&r, "two commands would have the function ", d->fname, " in C: a line prefix above one of them gives it another",
                             NULL);
             }
         }

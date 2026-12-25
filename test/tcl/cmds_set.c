@@ -155,6 +155,7 @@ dgx_tcl_status_t tcmd_beep_stop(dgx_tcl_call_t *call) { return dgx_tcl_return_st
 dgx_tcl_status_t tcmd_bell(dgx_tcl_call_t *call, int32_t hz) { return dgx_tcl_return_int(call, hz + 1); }
 
 dgx_tcl_status_t tcmd_rest(dgx_tcl_call_t *call) { return dgx_tcl_return_str(call, "rest", 4); }
+dgx_tcl_status_t tcmd_drum_rest(dgx_tcl_call_t *call) { return dgx_tcl_return_str(call, "drum", 4); }
 
 dgx_tcl_status_t tcmd_collect(dgx_tcl_call_t *call, int32_t first, dgx_tcl_list_t args)
 {
