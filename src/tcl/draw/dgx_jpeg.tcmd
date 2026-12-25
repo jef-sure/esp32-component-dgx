@@ -1,0 +1,10 @@
+# The commands dgx jpeg of DGX: JPEG pictures decoded as they are drawn, built with DGX_ENABLE_VSCREEN; their functions
+# are in dgx_jpeg.c. dgx_tcl_init() adds the set when the scripts of the build call one of its commands, and only then
+# is the decoder in the firmware.
+prefix dgx_tcl_jpegs_
+include dgx_tcl_draw.h
+
+# picture is the bytes of a JPEG, or a reference of dgx_tcl_jpeg_type: one of romfs jpeg, or one the program lends
+subcommand dgx jpeg size {picture value} {-reduce int 1}
+subcommand dgx jpeg draw {screen value} {x int} {y int} {picture value} {-reduce int 1} {-scale int 1} \
+                         {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} {-opacity int 255}

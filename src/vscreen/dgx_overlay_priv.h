@@ -37,6 +37,8 @@ typedef struct dgx_overlay_t {
     uint8_t                  alpha;       /* of dgx_overlay_set() */
     uint8_t                 *tiles; /* of the layer, see dgx_bus_overlay_t */
     uint32_t                 tiles_down;
+    /* where whoever laid the layer keeps this record; set to NULL when the layer is taken away, by whatever takes it */
+    struct dgx_overlay_t   **owner;
 } dgx_overlay_t;
 
 /* the layer over the rectangle of the screen, both ends included, as the transfers mix it in; NULL when none is over it */

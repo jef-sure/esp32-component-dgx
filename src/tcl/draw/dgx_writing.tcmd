@@ -1,0 +1,18 @@
+# The commands dgx writing of DGX, handwritten text: their functions are in dgx_writing.c. The text is written at once,
+# or as a pen goes: a writing is a reference, and the script tells with every step how much of the text is to be there,
+# from 0 to 1. dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
+prefix dgx_tcl_writings_
+include dgx_tcl_draw.h
+
+# a text a script is writing, let go by dgx_tcl_writings_release()
+type writing {dgx_tcl_writing_t *} dgx_tcl_writings_release
+
+# x y is the start of the first line on its base line; -scale is the pixels of a cell of the font, -width the pen
+subcommand dgx writing draw {screen value} {x int} {y int} {text any} {-font value &font} {-scale float 1} {-width int 1} \
+                            {-color int 0xffffff} {-soft} {-joined}
+# {left top width height} of what draw paints, from x y
+subcommand dgx writing size {text any} {-font value &font} {-scale float 1} {-width int 1} {-joined}
+subcommand dgx writing new  {screen value} {x int} {y int} {text any} {-font value &font} {-scale float 1} {-width int 1} \
+                            {-color int 0xffffff} {-soft} {-joined}
+# writes on up to t, and gives 1 when the text is finished
+subcommand dgx writing step {writing writing} {t float}

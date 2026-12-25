@@ -201,13 +201,35 @@ dgx_tcl_status_t dgx_tcl_draw_pixel_set(dgx_tcl_call_t *call, dgx_screen_t *scre
     return DGX_TCL_OK;
 }
 
+/* a line of a pattern of bits, a bit a pixel, the lowest first; it gives the pattern turned to go on with on the next line */
+static dgx_tcl_status_t dashed_line(dgx_tcl_call_t *call, dgx_screen_t *screen, const int32_t at[4], uint32_t color, uint32_t dash, int32_t bits,
+                                    int32_t bg)
+{
+    uint32_t gap;
+    if (bits < 1 || bits > 32) return dgx_tcl_errorf(call, "bad length %d of the pattern: must be from 1 to 32 bits", (int)bits);
+    if (color_of(call, screen, bg, &gap) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    /* the line is walked pixel by pixel, off the screen too */
+    for (int i = 0; i < 4; i++)
+        if (at[i] < -SIDE_MAX || at[i] > SIDE_MAX)
+            return dgx_tcl_errorf(call, "bad point %d: a dashed line must lie within 32767 pixels", (int)at[i]);
+    dash = dgx_draw_line_mask(screen, (int)at[0], (int)at[1], (int)at[2], (int)at[3], color, gap, dash, (uint8_t)bits);
+    return dgx_tcl_return_int(call, (int32_t)dash);
+}
+
 dgx_tcl_status_t dgx_tcl_draw_line(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t color, int32_t width,
-                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial,
+                                   uint32_t dash, int32_t bits, int32_t bg, uint32_t given)
 {
     dgx_paint_t paint;
     bool        painted;
     if (width_ok(call, width) != DGX_TCL_OK || paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
+    const uint32_t dashed = DGX_TCL_DRAW_LINE_GIVEN_DASH | DGX_TCL_DRAW_LINE_GIVEN_BITS | DGX_TCL_DRAW_LINE_GIVEN_BG;
+    if (given & dashed) {
+        if ((given & dashed) != dashed) return dgx_tcl_error(call, DGX_TCL_LIT("a dashed line takes -dash, -bits and -bg together"));
+        if (width != 1 || round || painted) return dgx_tcl_error(call, DGX_TCL_LIT("a dashed line is one pixel wide, without -round and paint"));
+        return dashed_line(call, screen, (const int32_t[4]){x0, y0, x1, y1}, paint.color, dash, bits, bg);
+    }
     if (painted) {
         /* a line of the shapes of DGX, whose ends are always round */
         if (abs((int)x0) > 2047 || abs((int)y0) > 2047 || abs((int)x1) > 2047 || abs((int)y1) > 2047)
@@ -481,6 +503,7 @@ dgx_tcl_status_t dgx_tcl_draw_text_draw(dgx_tcl_call_t *call, dgx_screen_t *scre
 {
     dgx_font_context_t ctx = {.scr = screen, .font = font, .scale = (int)scale, .field = (int)field};
     if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends or romfs font makes"));
+    if (font->f_type == DGX_FONT_HW) return dgx_tcl_error(call, DGX_TCL_LIT("a handwritten font is written by dgx writing draw"));
     if (color_of(call, screen, color, &ctx.color) != DGX_TCL_OK || scale_ok(call, scale) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (field < 0 || field > SIDE_MAX) return dgx_tcl_errorf(call, "bad field %d: must be from 0 to 32767", (int)field);
     if (bg != -1 && paper != -1)
@@ -506,6 +529,7 @@ dgx_tcl_status_t dgx_tcl_draw_text_size(dgx_tcl_call_t *call, dgx_tcl_str_t text
     const dgx_font_context_t ctx = {.font = font, .scale = (int)scale};
     int                      top = 0, height = 0;
     if (!font) return dgx_tcl_error(call, DGX_TCL_LIT("no font: -font names one the program lends or romfs font makes"));
+    if (font->f_type == DGX_FONT_HW) return dgx_tcl_error(call, DGX_TCL_LIT("a handwritten font is measured by dgx writing size"));
     if (scale_ok(call, scale) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const int advance = dgx_font_bounds(&ctx, text.text, &top, &height);
     if (dgx_tcl_append_int(call, advance) != DGX_TCL_OK || dgx_tcl_append_int(call, top) != DGX_TCL_OK) return DGX_TCL_ERROR;

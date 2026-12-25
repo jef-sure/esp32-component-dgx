@@ -8,6 +8,8 @@
  *     dgx fill screen color                        the whole screen
  *     dgx pixel set screen x y color               one pixel
  *     dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
+ *     dgx line screen x0 y0 x1 y1 color -dash mask -bits n -bg color
+ *                                                  a dashed one, a bit a pixel; gives the mask to go on with
  *     dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
  *     dgx circle screen x y radius color ?-fill? ?paint?
  *     dgx ellipse screen x y rx ry color ?-fill? ?paint?
@@ -67,12 +69,21 @@
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
  *   a whole x being the middle of pixel x.
  *
+ *   What a display can be told besides its picture:
+ *
+ *     dgx display backlight screen on              its backlight on or off
+ *     dgx display brightness screen level          how bright it is, 0 to 255
+ *     dgx display on screen                        its picture shown, or not, dgx display off
+ *     dgx display turn screen degrees              its picture turned clockwise from how the program set it up
+ *
  *   With DGX_ENABLE_VSCREEN, screens in memory:
  *
  *     dgx vscreen new ?name? width height ?-bits bits?
  *                                                  gives a new screen, of 16 bits a pixel unless -bits says
- *     dgx vscreen copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
- *                                                  puts a screen in memory on another screen, a display
+ *     dgx vscreen copy source to ?x y? ?-from {x y width height}? ?-scale n? ?-smooth plain|sfx? ?-turn way?
+ *         ?-transparent? ?-opacity n? ?-lut lut? ?-mask color? ?-paper color?
+ *                                                  puts a screen in memory, or a part of it, on another screen, a
+ *                                                  display: larger, turned, translucent, through a table, as a mask
  *     dgx pixel get screen x y                     the color of a pixel of a screen that gives its pixels back
  *     dgx lut new ?name? {place color ?place color …?}
  *                                                  gives a new table of 256 colors for screens of 8 bits, even ramps
@@ -84,13 +95,41 @@
  *     dgx image lut picture                        the palette of a picture as a new table
  *     dgx lut destroy lut                          a table a script made, before its last reference goes
  *     dgx vscreen destroy screen                   a screen a script made, before its last reference goes
+ *     dgx overlay new screen layer x y lut ?-opacity n? ?-opacities list?
+ *                                                  gives a layer: a screen of 8 bits mixed with what is copied to the screen
+ *     dgx overlay move overlay x y
+ *     dgx overlay opacity overlay n
+ *     dgx overlay dirty overlay                    gives {x y width height} of the screen to be copied again, or {}
+ *     dgx overlay destroy overlay                  takes the layer away and gives the same
  *
- *   With DGX_ENABLE_MORPH, one character turning into another:
+ *   Handwritten text, of a font of pen strokes:
  *
- *     dgx morph new from to ?-font font? ?-by order|cells|strokes?
- *                                                  gives a morph; {} for no character
- *     dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n?
- *                                                  its frame at t, from 0 to 1, over what is there
+ *     dgx writing draw screen x y text ?-font font? ?-scale n? ?-width n? ?-color color? ?-soft? ?-joined?
+ *                                                  a text written at once from x y, on its base line
+ *     dgx writing size text ?-font font? ?-scale n? ?-width n? ?-joined?
+ *                                                  gives {left top width height} of what draw paints, from x y
+ *     dgx writing new screen x y text ?the options of draw?
+ *                                                  gives a writing, a text to be written on step by step
+ *     dgx writing step writing t                   writes it on up to t, from 0 to 1; true when it is finished
+ *
+ *   With DGX_ENABLE_VSCREEN, JPEG pictures, given by their bytes or by a reference of dgx_tcl_jpeg_type:
+ *
+ *     dgx jpeg size picture ?-reduce 1|2|4|8?      gives {width height}
+ *     dgx jpeg draw screen x y picture ?-reduce 1|2|4|8? ?-scale n? ?-turn way? ?-opacity n?
+ *
+ *   With DGX_ENABLE_MORPH, one text turning into another:
+ *
+ *     dgx morph new from to ?-font font? ?-by order|cells|strokes? ?-joined?
+ *                                                  gives a morph of one text into another; {} for no text
+ *     dgx morph size morph ?-scale n? ?-dot n? ?-width n?
+ *                                                  gives {left top width height} of what its frames paint, from x y
+ *     dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n? ?-stagger n? ?-soft?
+ *                                                  its frame at t, from 0 to 1, over what is there;
+ *                                                  or into a glow in place of the screen, without -color and -dot
+ *     dgx glow new width height cell ?-lut lut? ?-blur n? ?-bits n?
+ *                                                  gives a glow: the light of the dots of cell pixels drawn into it adds up
+ *     dgx glow show glow screen x y ?t?            puts its frame on a screen; below t 1 the frames before shine through
+ *     dgx glow clear glow                          forgets the frames
  *
  * A screen, a font and a picture are references. The program lends the scripts its display, or any screen of its own,
  * the fonts its CMakeLists asks for, which dgx_fonts.h declares as constants, and the files of pictures it asks for by
@@ -117,8 +156,9 @@
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
  * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands,
- * dgx_tcl_vscreen_commands and dgx_tcl_morphs_commands, declared in the headers the build makes, dgx_draw_tcl.h,
- * dgx_image_tcl.h, dgx_chart_tcl.h, dgx_vscreen_tcl.h and dgx_morph_tcl.h.
+ * dgx_tcl_writings_commands, dgx_tcl_vscreen_commands, dgx_tcl_jpegs_commands and dgx_tcl_morphs_commands, declared in
+ * the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h, dgx_writing_tcl.h, dgx_vscreen_tcl.h,
+ * dgx_jpeg_tcl.h and dgx_morph_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
@@ -154,6 +194,15 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
  */
 extern const dgx_tcl_type_t dgx_tcl_lut_type;
 
+/**
+ * @brief The type of a JPEG picture the program lends the scripts for dgx jpeg, a dgx_jpeg_t of dgx_jpeg.h that stays in
+ * place, as romfs jpeg makes one of a file of a pack:
+ *
+ *     static const dgx_jpeg_t photo = {.data = photo_start, .size = photo_size};
+ *     dgx_tcl_ref_add(&tcl, "&photo", &dgx_tcl_jpeg_type, (void *)&photo);
+ */
+extern const dgx_tcl_type_t dgx_tcl_jpeg_type;
+
 /** @brief A table of colors of dgx lut new, which a script made. */
 typedef struct dgx_tcl_lut_t dgx_tcl_lut_t;
 
@@ -162,6 +211,15 @@ typedef struct dgx_tcl_lut_t dgx_tcl_lut_t;
  * reference to it goes. The program does not call it.
  */
 void dgx_tcl_vscreen_lut_release(dgx_tcl_lut_t *lut);
+
+/** @brief A layer of dgx overlay new, from the common heap; it holds its two screens. */
+typedef struct dgx_tcl_overlay_t dgx_tcl_overlay_t;
+
+/**
+ * @brief Take a layer of a script away: what the type overlay calls when the last reference to it goes. The program does
+ * not call it.
+ */
+void dgx_tcl_vscreen_overlay_release(dgx_tcl_overlay_t *overlay);
 
 /**
  * @brief The references to pictures, &icon: for dgx_tcl_ref_add(), with a file of pictures of dgx_image_file_open(),
@@ -242,6 +300,21 @@ typedef struct dgx_tcl_morph_t dgx_tcl_morph_t;
  * not call it.
  */
 void dgx_tcl_morphs_release(dgx_tcl_morph_t *morph);
+
+/** @brief A glow of dgx glow new, from the common heap. */
+typedef struct dgx_tcl_glow_t dgx_tcl_glow_t;
+
+/** @brief Let a glow of a script go: what the type glow calls when the last reference to it goes. The program does not call it. */
+void dgx_tcl_morphs_glow_release(dgx_tcl_glow_t *glow);
+
+/** @brief A text of dgx writing new, from the common heap: it holds its screen, its font and a copy of the text. */
+typedef struct dgx_tcl_writing_t dgx_tcl_writing_t;
+
+/**
+ * @brief Let a writing of a script go: what the type writing calls when the last reference to it goes. The program does
+ * not call it.
+ */
+void dgx_tcl_writings_release(dgx_tcl_writing_t *writing);
 
 #ifdef __cplusplus
 // @formatter:off

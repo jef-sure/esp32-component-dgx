@@ -10,6 +10,8 @@ type pack {const dgx_romfs_t *}
 # a reference to the picture, or the font, of a file of the pack, as a word of dgx image draw or dgx text draw takes it
 command romfs picture {pack pack} {path any}
 command romfs font    {pack pack} {path any}
+# the same of a JPEG, for dgx jpeg
+command romfs jpeg    {pack pack} {path any}
 # the file as a text of UTF-8, or with -bytes as bytes
 command romfs read    {pack pack} {path any} {-bytes}
 command romfs list    {pack pack} {path any ""}

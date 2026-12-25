@@ -174,3 +174,11 @@ bool dgx_tcl_draw_table_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uin
     dgx_tcl_error(call, DGX_TCL_LIT("-lut names a table of dgx lut new, or one the program lends"));
     return false;
 }
+
+/* a JPEG of romfs jpeg goes back by its record; one the program lends has none and is left alone */
+static void jpeg_release(void *jpeg)
+{
+    dgx_tcl_draw_record_release(jpeg);
+}
+
+const dgx_tcl_type_t dgx_tcl_jpeg_type = {"jpeg", jpeg_release};

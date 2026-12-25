@@ -1,4 +1,4 @@
-# The commands dgx morph of DGX, one character turning into another, built with DGX_ENABLE_MORPH: their functions are in
+# The commands dgx morph of DGX, a text turning into another, built with DGX_ENABLE_MORPH: their functions are in
 # dgx_morph.c. A morph is a reference; the script gives the time from 0 to 1 with every frame, eased as it likes, and
 # clears the place of the frame itself. dgx_tcl_init() adds the set when the scripts of the build call one of its
 # commands.
@@ -7,10 +7,22 @@ include dgx_tcl_draw.h
 
 # a morph a script made, let go by dgx_tcl_morphs_release()
 type morph {dgx_tcl_morph_t *} dgx_tcl_morphs_release
+# a glow for the dots of morphs, in the common heap
+type glow {dgx_tcl_glow_t *} dgx_tcl_morphs_glow_release
 
-# from and to are one character each, or {} for none; without -by the font tells: strokes for a handwritten one, else order
-subcommand dgx morph new  {from any} {to any} {-font value &font} {-by {enum order cells strokes} order} {given given}
+# from and to are strings, letter i of one turning into letter i of the other, or {} for none; without -by the font
+# tells: strokes for a handwritten one, else order; -joined is of a handwritten one
+subcommand dgx morph new  {from any} {to any} {-font value &font} {-by {enum order cells strokes} order} {-joined} {given given}
 # -scale is the pixels of a dot of the font, or of a cell of a handwritten one; -dot is of dots, 0 for as wide as the
-# scale, and -width of strokes, 0 for 1 pixel
-subcommand dgx morph draw {screen value} {x int} {y int} {morph morph} {t float} {-scale float 1} {-color int 0xffffff} \
-                          {-dot int 0} {-width int 0}
+# scale, and -width of strokes, 0 for 1 pixel; -stagger is how much later each next letter that changes starts, in parts
+# of the time one letter takes; -soft is the edge of the pen; the dots go to a screen or to a glow, which has a color and
+# a size of dots of its own
+subcommand dgx morph draw {to value} {x int} {y int} {morph morph} {t float} {-scale float 1} {-color int 0xffffff} \
+                          {-dot int 0} {-width int 0} {-stagger float 0} {-soft} {given given}
+# {left top width height} of what the frames paint, from x y, with the same -scale, -dot and -width
+subcommand dgx morph size {morph morph} {-scale float 1} {-dot int 0} {-width int 0}
+# dots that shine: the light of the dots drawn into a glow adds up, and dgx glow show puts the frame on a screen
+# cell is the size of a dot; -blur is how many times the frame is blurred
+subcommand dgx glow new   {width int} {height int} {cell int} {-lut value {}} {-blur int 0} {-bits int 16}
+subcommand dgx glow show  {glow glow} {screen value} {x int} {y int} {t float 1}
+subcommand dgx glow clear {glow glow}

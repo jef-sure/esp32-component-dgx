@@ -134,6 +134,7 @@ typedef struct dgx_screen_t
     dgx_orientation_t    dir_x;
     dgx_orientation_t    dir_y;
     bool                 swap_xy;
+    uint8_t              turned; /* the quarter turns of dgx display turn of Tcl from what dgx_screen_orientation() set */
     int                  width;
     int                  height;
     uint8_t              color_bits;
@@ -251,6 +252,7 @@ static inline esp_err_t dgx_screen_orientation(dgx_screen_t *_scr, dgx_orientati
 {
     if (!_scr->control || !_scr->control->orientation) return ESP_ERR_NOT_SUPPORTED;
     _scr->control->orientation(_scr, dir_x, dir_y, swap_xy);
+    _scr->turned = 0;
     return ESP_OK;
 }
 

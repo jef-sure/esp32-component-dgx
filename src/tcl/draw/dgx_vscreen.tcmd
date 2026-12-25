@@ -13,7 +13,10 @@ type lut {dgx_tcl_lut_t *} dgx_tcl_vscreen_lut_release
 
 # dgx vscreen new ?name? width height: a name before the size, which a description cannot say, so the words come as args
 subcommand dgx vscreen new {args} {-bits int 16}
-subcommand dgx vscreen copy {from value} {to value} {x int 0} {y int 0} {-transparent} {-scale int 1} {-lut value {}}
+subcommand dgx vscreen copy {source value} {to value} {x int 0} {y int 0} {-transparent} {-scale float 1} {-lut value {}} \
+                             {-smooth {enum none plain sfx} none} \
+                             {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} \
+                             {-opacity int 255} {-mask int -1} {-paper int -1} {-from list}
 subcommand dgx vscreen destroy {screen value}
 
 # dgx lut new ?name? colors: a name before the colors, as that of dgx vscreen new before the size
@@ -27,3 +30,14 @@ subcommand dgx lut destroy {lut value}
 subcommand dgx image lut {picture value}
 
 subcommand dgx pixel get {screen value} {x int} {y int}
+
+# a layer of 8 bits over a part of a screen of 16, mixed with what dgx vscreen copy puts under it; it goes with its last
+# reference, dgx_tcl_vscreen_overlay_release()
+type overlay {dgx_tcl_overlay_t *} dgx_tcl_vscreen_overlay_release
+# -opacities is a list index opacity index opacity ..., on top of -opacity
+subcommand dgx overlay new {screen value} {layer value} {x int} {y int} {lut value} {-opacity int 255} {-opacities list}
+subcommand dgx overlay move    {overlay overlay} {x int} {y int}
+subcommand dgx overlay opacity {overlay overlay} {opacity int}
+# {x y width height} of the screen to be put again, or {}; destroy gives the same
+subcommand dgx overlay dirty   {overlay overlay}
+subcommand dgx overlay destroy {overlay value}

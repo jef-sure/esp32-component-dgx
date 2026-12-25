@@ -133,6 +133,8 @@ static void dgx_overlay_detach(dgx_overlay_t *overlay)
 {
     dgx_bus_overlay_t *bus = &overlay->bus;
     if (!overlay->layer) return;
+    if (overlay->owner) *overlay->owner = NULL;
+    overlay->owner = NULL;
     if (bus->right >= bus->left) dgx_overlay_changed(overlay, bus->left, bus->top, bus->right, bus->bottom);
     overlay->layer->update_screen = overlay->layer_update;
     overlay->layer->overlay       = NULL;
@@ -189,7 +191,7 @@ esp_err_t dgx_overlay_set(dgx_screen_t *display, dgx_screen_t *layer, int x, int
     bus->pitch  = (uint32_t)layer->width;
     bus->x      = x;
     bus->y      = y;
-    memcpy(overlay->lut, lut, sizeof(overlay->lut));
+    memmove(overlay->lut, lut, sizeof(overlay->lut)); /* which may be its own, given again */
     overlay->alpha = alpha;
     dgx_overlay_weigh(overlay);
     bus->pre = overlay->pre;

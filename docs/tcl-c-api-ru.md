@@ -209,12 +209,18 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   IRAM под свой обработчик прерывания и 128 байт ОЗУ, не считая функций
   драйвера GPIO из ESP-IDF, которые они вызывают.
 - [Команды `dgx`](#наборы-gpio-dgx-и-romfs) занимают на ESP32 с `-Os` 1,8 КБ
-  flash в прошивке, чьи скрипты вызывают одну из них, `dgx line`, и 16 КБ со
-  всеми тридцатью пятью; экраны в памяти добавляют 4 байта ОЗУ. Пять команд
+  flash в прошивке, чьи скрипты вызывают одну из них, `dgx line`, и 16 КБ с
+  тридцатью пятью; экраны в памяти добавляют 4 байта ОЗУ. Пять команд
+  `dgx display` добавляют ещё 0,9 КБ. Пять команд
   картинок, `dgx image`, добавляют ещё 2,3 КБ, не считая функций DGX,
   которые читают файлы и рисуют картинки. Команды графиков занимают 8,3 КБ,
-  не считая 8,4 КБ графиков DGX, которые они вызывают; кадр стека команды —
-  не больше 224 байт, у `dgx chart pie` 768. Функции DGX, которые они
+  не считая 8,4 КБ графиков DGX, которые они вызывают. Четыре команды
+  `dgx writing` занимают 2,8 КБ, не считая рукописного текста самой DGX,
+  `dgx morph` — 3 КБ, не считая превращений DGX, а `dgx glow` — 4 КБ
+  вместе со свечением DGX. `dgx overlay` занимает 3,5 КБ вместе со слоем
+  DGX, а `dgx jpeg` — 1,4 КБ, не считая 26 КБ декодера. Кадр стека команды —
+  не больше 352 байт, у `dgx vscreen copy` с `-mask` 560, у
+  `dgx chart pie` 768. Функции DGX, которые они
   вызывают, стоят столько же, сколько при вызове из C. Команда держит все
   функции, к которым ведут её опции: `dgx line` тянет штрихи пера и фигуры
   DGX ради `-width` и краски — ещё 19 КБ, — даже если скрипт не задаёт ни
@@ -4920,12 +4926,14 @@ puts [format "%.1f C" [tsens celsius &chip]]
 его команду, а в прошивке, чьи скрипты его не вызывают, от него ничего
 нет. Программа без запросов добавляет его сама: `dgx_tcl_add_commands()`
 с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок, с
-`dgx_tcl_charts_commands` для графиков, при `DGX_ENABLE_VSCREEN` с
-`dgx_tcl_vscreen_commands` и при `DGX_ENABLE_MORPH` с
+`dgx_tcl_charts_commands` для графиков, с `dgx_tcl_writings_commands` для
+рукописного текста, при `DGX_ENABLE_VSCREEN` с
+`dgx_tcl_vscreen_commands` и, для картинок JPEG,
+`dgx_tcl_jpegs_commands`, а при `DGX_ENABLE_MORPH` с
 `dgx_tcl_morphs_commands` — они объявлены в заголовках, которые делает
 сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h`,
-`dgx_vscreen_tcl.h` и `dgx_morph_tcl.h`. Вызовы для программы — в
-`dgx_tcl_draw.h`.
+`dgx_writing_tcl.h`, `dgx_vscreen_tcl.h`, `dgx_jpeg_tcl.h` и
+`dgx_morph_tcl.h`. Вызовы для программы — в `dgx_tcl_draw.h`.
 
 Программа даёт скриптам, на чём и чем рисовать:
 
@@ -4978,6 +4986,11 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
   скрипты только читают, поэтому она может быть константой, приведённой к
   `void *`. Для неё нужен `DGX_ENABLE_VSCREEN`.
+- Картинка JPEG для `dgx jpeg` — это байты её файла либо ссылка: из
+  `romfs jpeg` или на собственную запись программы `dgx_jpeg_t` из
+  [dgx_jpeg.h](../include/dgx_jpeg.h) с картинкой в памяти, данная как
+  `dgx_tcl_ref_add(&tcl, "&photo", &dgx_tcl_jpeg_type, (void *)&photo)`.
+  Запись и байты остаются на месте, пока живёт интерпретатор.
 - Цвет — целое `0xRRGGBB`; цветом экрана, на котором рисуют, его делает
   `dgx_screen_rgb()`: RGB565 на дисплее в 16 бит, яркость на экране в 1,
   4 или 8 бит.
@@ -4995,7 +5008,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx fill` | `dgx_fill_rectangle()` |
 | `dgx pixel set` | `dgx_set_pixel()` |
 | `dgx pixel get` | `dgx_vscreen_to_argb8888()` |
-| `dgx line` | `dgx_draw_line()`; с `-width` или `-round` — `dgx_draw_thick_segment()`; с краской — `dgx_draw_polyline_with()` |
+| `dgx line` | `dgx_draw_line()`; с `-width` или `-round` — `dgx_draw_thick_segment()`; с краской — `dgx_draw_polyline_with()`; с `-dash` — `dgx_draw_line_mask()` |
 | `dgx rect` | `dgx_draw_rectangle()`, `dgx_fill_rectangle()`, `dgx_draw_round_rectangle()`, `dgx_fill_round_rectangle()`; с краской или дробью — `dgx_fill_round_rectangle_with()` |
 | `dgx circle` | `dgx_draw_circle()`, `dgx_fill_circle()`; с краской — `dgx_fill_ring_with()`, `dgx_fill_ellipse_with()` |
 | `dgx ellipse` | `dgx_draw_ellipse()`, `dgx_fill_ellipse()`; с краской или дробью — `dgx_fill_ellipse_with()` |
@@ -5032,19 +5045,36 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
+| `dgx display backlight`, `dgx display brightness` | `dgx_screen_backlight()`, `dgx_screen_brightness()` |
+| `dgx display on`, `dgx display off` | `dgx_screen_display()` |
+| `dgx display turn` | `dgx_screen_orientation()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
-| `dgx vscreen copy` | `dgx_vscreen_to_screen()`; с `-lut` — `dgx_vscreen8_to_screen16()` |
+| `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; с `-lut` и `-mask` — `dgx_vscreen8_region_to_screen16()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
 | `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
 | `dgx lut get`, `dgx lut destroy` | нет |
-| `dgx morph new` | `dgx_morph_glyph_create()`; с `-by cells` — `dgx_morph_plan()`; для рукописного шрифта — `dgx_hw_morph_create()` |
-| `dgx morph draw` | `dgx_morph_glyph_draw()`, `dgx_morph_draw()` с `dgx_morph_sprite_dot()`; для рукописного шрифта — `dgx_hw_morph_draw_with()` |
+| `dgx jpeg size` | `dgx_jpeg_size()` |
+| `dgx jpeg draw` | `dgx_jpeg_draw()` |
+| `dgx overlay new` | `dgx_overlay_set()`, `dgx_overlay_set_alphas()` |
+| `dgx overlay move`, `dgx overlay opacity` | `dgx_overlay_set()` |
+| `dgx overlay dirty` | `dgx_overlay_take_dirty()` |
+| `dgx overlay destroy` | `dgx_overlay_clear()` |
+| `dgx writing draw` | `dgx_hw_draw()` |
+| `dgx writing size` | `dgx_hw_bounds()` |
+| `dgx writing new` | `dgx_hw_pace()`, `dgx_hw_writing_begin_with()`, `dgx_hw_text_effort()` |
+| `dgx writing step` | `dgx_hw_writing_draw_to()` |
+| `dgx morph new` | `dgx_morph_glyph_create()`; с `-by cells` — `dgx_morph_plan()`; для рукописного шрифта — `dgx_hw_morph_create()` для одного символа и `dgx_hw_morph_text_create()` для текста длиннее |
+| `dgx morph size` | для рукописного шрифта `dgx_hw_morph_bounds()` |
+| `dgx morph draw` | `dgx_morph_glyph_draw()`, `dgx_morph_draw()` с `dgx_morph_sprite_dot()`, в свечение — с `dgx_morph_glow_dot()`; для рукописного шрифта — `dgx_hw_morph_draw_with()` |
+| `dgx glow new` | `dgx_morph_glow_create()`, `dgx_morph_glow_set_lut()`; с `-blur` `dgx_morph_glow_set_filter()` |
+| `dgx glow show` | `dgx_morph_glow_present()` |
+| `dgx glow clear` | `dgx_morph_glow_reset()` |
 
-Команды `dgx vscreen` и `dgx lut`, экранов в памяти и их таблиц цветов,
-есть только при `DGX_ENABLE_VSCREEN`, а `dgx morph` — при
-`DGX_ENABLE_MORPH`. Без этой опции их нет в описаниях, и скрипт, который
+Команды `dgx vscreen`, `dgx lut`, `dgx overlay` и `dgx jpeg`, экранов в
+памяти, их таблиц цветов, слоёв и картинок JPEG, есть только при `DGX_ENABLE_VSCREEN`, а `dgx morph` и `dgx glow` —
+при `DGX_ENABLE_MORPH`. Без этой опции их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, display, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, wedge, or writing`.
 
 Точки экранов, которые создают скрипты, их таблицы цветов, записи и
 значения графиков, а также картинки и шрифты из [пакета](#набор-romfs)
@@ -5114,9 +5144,9 @@ dgx_tcl_draw_memory(&drawing);
   SD. Два пакета передают скриптам под разными именами.
 - Интерпретатор пакет не закрывает. Пока жив интерпретатор, пакет должен быть
   открыт, а его байты — лежать на месте.
-- `romfs picture` и `romfs font` берут память из памяти рисования, которую
-  даёт `dgx_tcl_draw_memory()`. Без неё скрипт не получит ни картинки, ни
-  шрифта:
+- `romfs picture`, `romfs font` и `romfs jpeg` берут память из памяти рисования, которую
+  даёт `dgx_tcl_draw_memory()`. Без неё скрипт не получит ни картинок, ни
+  шрифтов:
   `no memory for the picture "pictures/sun.dgxi": the program gives it by dgx_tcl_draw_memory()`.
   На ESP32 картинка занимает 68 байт, шрифт — 72, рукописный шрифт — 104.
   Если пакет не отображён, оттуда же берётся место под копию всего файла.

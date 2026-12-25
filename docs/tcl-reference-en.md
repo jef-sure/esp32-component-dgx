@@ -50,7 +50,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -60,7 +60,7 @@ word means it may be repeated, and the other words name the arguments.
 - **m** [`method`](#method), [`my`](#my)
 - **n** [`new`](#new), [`next`](#next)
 - **p** [`proc`](#proc), [`puts`](#puts)
-- **r** [`rename`](#rename), [`return`](#return), [`romfs exists`](#romfs-exists), [`romfs font`](#romfs-font), [`romfs list`](#romfs-list), [`romfs picture`](#romfs-picture), [`romfs read`](#romfs-read), [`romfs size`](#romfs-size)
+- **r** [`rename`](#rename), [`return`](#return), [`romfs exists`](#romfs-exists), [`romfs font`](#romfs-font), [`romfs jpeg`](#romfs-jpeg), [`romfs list`](#romfs-list), [`romfs picture`](#romfs-picture), [`romfs read`](#romfs-read), [`romfs size`](#romfs-size)
 - **s** [`scan`](#scan), [`self`](#self), [`set`](#set), [`split`](#split), [`string`](#string), [`struct`](#struct), [`superclass`](#superclass), [`switch`](#switch)
 - **t** [`tailcall`](#tailcall), [`throw`](#throw), [`trace`](#trace), [`try`](#try)
 - **u** [`unexport`](#unexport), [`unset`](#unset), [`uplevel`](#uplevel), [`uptime`](#uptime), [`upvar`](#upvar)
@@ -5397,7 +5397,12 @@ followed by what to do with it:
 | `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
 | `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
 | `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`destroy`](#dgx-lut-destroy) |
-| `dgx morph` | [`new`, `draw`](#dgx-morph) |
+| `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
+| `dgx overlay` | [`new`, `move`, `opacity`, `dirty`, `destroy`](#dgx-overlay) |
+| `dgx writing` | [`draw`, `size`, `new`, `step`](#dgx-writing) |
+| `dgx glow` | [`new`, `show`, `clear`](#dgx-glow) |
+| `dgx morph` | [`new`, `draw`, `size`](#dgx-morph) |
+| `dgx display` | [`backlight`, `brightness`, `on`, `off`, `turn`](#dgx-display) |
 
 The words the commands take:
 
@@ -5522,6 +5527,7 @@ and a pixel outside the screen is
 
 ```
 dgx line screen x0 y0 x1 y1 color ?-width w? ?-round? ?paint?
+dgx line screen x0 y0 x1 y1 color -dash mask -bits n -bg color
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
@@ -5535,8 +5541,30 @@ puts a disc on each. With [paint](#the-dgx-commands) the line is drawn by
 `dgx_draw_polyline_with()`, always with round ends, and its points must
 lie within 2047 pixels.
 
+`-dash` draws a dashed line by `dgx_draw_line_mask()`. The pattern is
+`mask`, the lowest `-bits` bits of it, from 1 to 32: a bit is a pixel, the
+lowest one the first, 1 in the color of the line and 0 in that of `-bg`, and
+the pattern repeats to the end of the line. The gaps are drawn too, so what
+lies under them is lost. A dashed line is one pixel wide, with no paint. The
+three options go together.
+
+The command returns the mask turned by the pixels drawn: given to the next
+line it goes on with the pattern where this one stopped. The mask is an
+integer of 32 bits, so with `-bits 32` it may come back negative; `-dash`
+takes it as it is.
+
+```tcl
+set dash 0b001111
+foreach {x0 y0 x1 y1} {20 40 120 40  121 40 121 90  120 90 20 90} {
+    set dash [dgx line &screen $x0 $y0 $x1 $y1 0x6080a0 -dash $dash -bits 6 -bg 0x0a1430]
+}
+```
+
 ```
 bad width 0: must be from 1 to 1436
+a dashed line takes -dash, -bits and -bg together
+a dashed line is one pixel wide, without -round and paint
+bad length 33 of the pattern: must be from 1 to 32 bits
 ```
 
 ### dgx rect
@@ -5870,6 +5898,53 @@ dgx flush screen
 
 Sends what was drawn on the screen and not sent yet, by
 `dgx_screen_flush()`: inside a batch, to show a part of the frame.
+
+### dgx display
+
+```
+dgx display backlight screen on
+dgx display brightness screen level
+dgx display on screen
+dgx display off screen
+dgx display turn screen degrees
+```
+
+Tells a display what is not its picture:
+
+| Command | What it does |
+| --- | --- |
+| `backlight` | the backlight on or off, by the line the program gave the display |
+| `brightness` | how bright the display is, from 0, the dimmest it has, to 255; for a display whose pixels give the light, as an OLED |
+| `on`, `off` | the picture shown or not. The display keeps its picture and takes drawing meanwhile. The backlight stays as it is |
+| `turn` | the picture turned clockwise by 0, 90, 180 or 270 degrees from how the program set the display up |
+
+```tcl
+dgx display off &screen
+dgx display backlight &screen off
+```
+
+- What a display can do depends on its driver, see
+  [Controlling a display](api-en.md#controlling-a-display). What it cannot
+  is an error the script may intercept. The backlight is only switched: a
+  program that dims it drives the line itself, by PWM, and gives the scripts
+  a command of its own.
+- `turn 90` twice is still 90 degrees, and `turn 0` brings back what the
+  program set up. When the program calls `dgx_screen_orientation()` again,
+  the degrees are counted from there.
+- After a turn by 90 or 270 degrees the width and the height of
+  [`dgx size`](#dgx-size) change places. A color display is not drawn again
+  by itself, so draw the whole screen after a turn.
+- A touch panel is not turned with the display: the program turns the places
+  of the touches, by `dir_x`, `dir_y` and `swap_xy` of the screen.
+
+```
+the screen has no backlight line of its own
+the screen has no brightness to set
+the screen cannot be turned on and off
+the screen cannot be turned
+bad brightness 300: must be from 0 to 255
+bad turn 45: must be 0, 90, 180, or 270
+```
 
 ### dgx texture
 
@@ -6378,26 +6453,60 @@ no memory for screens: the program gives it by dgx_tcl_draw_memory()
 ### dgx vscreen copy
 
 ```
-dgx vscreen copy from to ?x y? ?-transparent? ?-scale n? ?-lut lut?
+dgx vscreen copy source to ?x y? ?-from {x y width height}? ?-scale n? ?-smooth how? ?-turn way? ?-transparent?
+                 ?-opacity n? ?-lut lut? ?-mask color? ?-paper color?
 ```
 
-Puts the screen in memory `from` on the screen `to`, a display or another
+Puts the screen in memory `source` on the screen `to`, a display or another
 screen in memory, with its top left corner at `x y`, 0 0 by default, by
 `dgx_vscreen_to_screen()`. The whole screen goes at once, so a frame drawn
-in memory first does not flicker on the display. `-transparent` leaves
-out the pixels of value 0, and `-scale n` makes each pixel a square of
-`n` by `n`, from 1 to 255.
+in memory first does not flicker on the display.
 
-`-lut` puts a screen of 8 bits on one of 16, each value as its color in the
-table of [`dgx lut new`](#dgx-lut-new), by `dgx_vscreen8_to_screen16()`. The
-picture takes a byte a pixel, and shows in other colors with another table,
-without being drawn again.
+| Option | What it does |
+| --- | --- |
+| `-from {x y width height}` | copies this part of the source alone; `x y` of the command is where the corner of the part goes. What of the part lies past the source is left out |
+| `-scale n` | makes each pixel a square of `n` by `n`, a whole number from 1 to 255, or with 1.5 makes every 2x2 pixels 3x3, their colors mixed |
+| `-smooth how` | fills in the steps of slanted edges, for `-scale` 1.5, 2, 3 and 4: `plain` by Scale2x and Scale3x, `sfx` by Scale2xSFX and Scale3xSFX, slower, which keeps thin lines thin. `none` is the default |
+| `-turn way` | turns the picture as [`dgx image draw`](#dgx-image-draw) does: `none`, `90`, `180` and `270` degrees clockwise, `mirrorx`, `mirrory`, `transpose` and `transverse`. The top left corner of the turned picture goes to `x y` |
+| `-transparent` | leaves out the pixels of value 0 |
+| `-opacity n` | mixes the picture over what lies there, from 0, nothing of it, to 255, the picture alone |
+| `-lut lut` | puts a screen of 8 bits on one of 16, each value as its color in the table of [`dgx lut new`](#dgx-lut-new), by `dgx_vscreen8_to_screen16()` |
+| `-mask color` | puts a screen of 8 bits on one of 16 as a shape of one color: a value is how much of the color goes over what lies there, 0 none, 255 all |
+| `-paper color` | with `-mask`, the color goes over this one instead of over what lies there |
 
-`from` must be a screen in memory. Screens of different depths are the
-error `the screens differ in depth: 16 bits and 24 bits`, and a scale
-out of range is `bad scale 256: must be from 1 to 255`. `-lut` with other
-depths is
-`-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8`.
+- With `-lut` the picture takes a byte a pixel, and shows in other colors
+  with another table, without being drawn again.
+- A display behind a bus, as the ILI9341 of the CYD, does not give its
+  pixels back. There `-opacity` mixes the picture over black, and `-mask`
+  needs `-paper`.
+- `-paper` fills the whole rectangle of the picture, the pixels of value 0
+  with the paper; with `-transparent` they are left out.
+
+A sprite of 8 bits flashes white by a mask, and a frame comes out of the
+dark:
+
+```tcl
+set sprite [dgx vscreen new 24 24 -bits 8]
+dgx circle $sprite 12 12 10 0xffffff -fill -soft
+set frame [dgx vscreen new 160 100]
+dgx fill $frame 0x204060
+dgx vscreen copy $sprite $frame 40 30 -mask 0xffffff -opacity 160 -scale 2 -smooth sfx
+for {set n 0} {$n <= 255} {incr n 15} {
+    after next 40
+    dgx vscreen copy $frame &screen 0 0 -scale 1.5 -opacity $n
+}
+```
+
+```
+the screens differ in depth: 16 bits and 24 bits
+the screen copied from is not one in memory
+bad scale 2.5: must be 1.5 or a whole number from 1 to 255
+-smooth is for -scale 1.5, 2, 3 or 4, not 1.0
+-lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8
+the display does not give its pixels back: give the color under the mask by -paper
+-paper is the color under a -mask
+bad part: must be {x y width height}
+```
 
 ### dgx vscreen destroy
 
@@ -6514,36 +6623,283 @@ dgx lut destroy lut
 
 Destroys a table of colors a script made, and its memory goes back.
 
-### dgx morph
+### dgx jpeg
 
 ```
-dgx morph new from to ?-font font? ?-by order|cells|strokes?
-dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n?
+dgx jpeg size picture ?-reduce 1|2|4|8?
+dgx jpeg draw screen x y picture ?-reduce 1|2|4|8? ?-scale n? ?-turn way? ?-opacity n?
 ```
 
-One character turning into another, frame by frame. `dgx morph new` plans
-the morph and returns its reference; `dgx morph draw` draws the frame at
-the time `t`, from 0, the character `from`, to 1, the character `to`. The
-script gives the time, so it chooses how long a morph lasts, how it speeds
-up and slows down, and when the next digit starts. The commands need
+`dgx jpeg draw` decodes a JPEG picture and draws it, its top left corner at
+`x y`, by `dgx_jpeg_draw()`. `dgx jpeg size` returns `{width height}` from
+its header, with the same `-reduce`.
+
+`picture` is the bytes of the file, received over the network or read from a
+card, or a reference: one of [`romfs jpeg`](#romfs-jpeg), or one the program
+lends, `&photo`. A picture of a mapped pack or of the program is read where
+it lies, with no copy in RAM.
+
+```tcl
+set photo [romfs jpeg &res photos/lake.jpg]
+lassign [dgx jpeg size $photo -reduce 2] width height
+dgx jpeg draw &screen [expr {(320 - $width) / 2}] [expr {(240 - $height) / 2}] $photo -reduce 2
+```
+
+| Option | What it does |
+| --- | --- |
+| `-reduce n` | makes the picture 2, 4 or 8 times smaller as it is decoded, which is also faster |
+| `-scale n` | every pixel n by n, a whole number from 1 to 255 |
+| `-turn way` | turns or mirrors it, the ways as in [`dgx vscreen copy`](#dgx-vscreen-copy) |
+| `-opacity n` | mixes it with what is on the screen, from 0 to 255 |
+
+- Baseline pictures of any size, in color or gray, are drawn, not
+  progressive ones: save a photo without the "progressive" option.
+- The memory is taken from the common heap for the time of the call: 8 to
+  10 KB, and 7 to 16 KB more of internal RAM on a chip with two processors
+  when both decode. An ESP32-P4 decodes by its own hardware and takes the
+  whole picture, 2 or 3 bytes a pixel.
+- The script waits until the picture is drawn, and so do the other scripts
+  of the interpreter. A photo shown again and again is better drawn once on a
+  screen in memory and copied from there.
+- On the CYD (ESP32 at 240 MHz, ILI9341 on SPI at 40 MHz) a photo of 320x240
+  is drawn in 39 ms, as fast as from C, and half as large in 29 ms. The call
+  takes 25.6 KB of the heap, as both processors decode.
+- A cut or spoiled picture is an error, but what has been decoded of it stays
+  on the screen. The code of an error is `ESP_ERR` with the name and number
+  of the error of ESP-IDF.
+
+```
+not a JPEG picture
+a JPEG DGX does not decode: a progressive one, or of more than 8 bits a color
+the picture is cut or spoiled: what has been decoded of it is drawn
+no memory to decode the picture
+bad reduce 3: must be 1, 2, 4, or 8
+```
+
+The commands need `DGX_ENABLE_VSCREEN`.
+
+### dgx overlay
+
+```
+dgx overlay new screen layer x y lut ?-opacity n? ?-opacities {index opacity ?index opacity ...?}?
+dgx overlay move overlay x y
+dgx overlay opacity overlay n
+dgx overlay dirty overlay
+dgx overlay destroy overlay
+```
+
+A layer over a part of a screen: buttons or a menu through which the
+picture is seen. It shows only over what is copied from a screen in memory
+by [`dgx vscreen copy`](#dgx-vscreen-copy); a line or a text drawn straight
+on the display covers it.
+
+`screen` is the display or another screen of 16 bits, `layer` a screen in
+memory of 8 bits, whose corner lies at `x y`, a part of it outside the
+screen if need be. The value 0 of the layer is empty, and the table `lut`
+of [`dgx lut new`](#dgx-lut-new) gives the colors of the others. A script
+draws into the layer by the same commands as anywhere; the gray `0x020202`
+is the value 2.
+
+```tcl
+set back [dgx vscreen new 320 240]
+set layer [dgx vscreen new 120 40 -bits 8]
+dgx rect $layer 0 0 120 40 0x010101 -fill
+dgx text draw $layer 20 28 "Menu" -color 0x020202 -scale 2
+set colors [dgx lut new {0 0 1 0x203040 2 0xffffff}]
+set menu [dgx overlay new &screen $layer 100 190 $colors -opacities {1 140}]
+
+proc refresh {back menu} {
+    lassign [dgx overlay dirty $menu] x y width height
+    if {$x ne ""} {dgx vscreen copy $back &screen $x $y -from [list $x $y $width $height]}
+}
+refresh $back $menu
+```
+
+- `-opacity`, from 0 to 255, is how much of the layer covers the picture;
+  255, the default, all of it. `dgx overlay opacity` changes it, and a loop
+  of it fades a menu in and out.
+- `-opacities` gives some of the values an opacity of their own, on top of
+  that of the layer: above, the ground of the menu is half seen and its
+  text is solid.
+- A display does not draw again by itself what lies under the layer.
+  `dgx overlay dirty` returns `{x y width height}`, the part of the screen
+  changed by drawing into the layer, moving it or its opacity since the last
+  call, or `{}`. The script copies the picture there again, as `refresh`
+  does.
+- `dgx overlay destroy` takes the layer away and returns the place it leaves,
+  as `dgx overlay dirty` does. The layer goes with the last value that refers
+  to it too, but then nothing tells the place.
+- A screen has one layer. The layer holds both screens; when one of them is
+  destroyed, it is gone. The colors are taken from the table once.
+- A layer takes about 2.2 KB from the common heap, besides the pixels of its
+  screen, a byte each.
+
+```
+a layer lies over a screen of 16 bits, and this one is of 24
+a layer is a screen in memory of 8 bits
+the screen has a layer already
+the layer lies over a screen already
+bad index 0: must be from 1 to 255, 0 is empty
+the layer is gone: its screen, or the one under it, was destroyed, or the program took it away
+no memory for a layer
+```
+
+### dgx writing
+
+```
+dgx writing draw screen x y text ?-font font? ?-scale n? ?-width n? ?-color color? ?-soft? ?-joined?
+dgx writing size text ?-font font? ?-scale n? ?-width n? ?-joined?
+dgx writing new screen x y text ?-font font? ?-scale n? ?-width n? ?-color color? ?-soft? ?-joined?
+dgx writing step writing t
+```
+
+Text of a [handwritten font](api-en.md#handwritten-fonts), whose characters
+are strokes of a pen. `dgx writing draw` writes it at once, by
+`dgx_hw_draw()`. `dgx writing new` returns the reference of a text to be
+written as a hand does, and `dgx writing step` writes it on up to the share
+`t` of the work, from 0 to 1, and returns 1 when it is finished, 0 before.
+
+`x y` is the start of the first line on its base line, and a line feed in the
+text starts the next line. The font is the one named `&font` unless `-font`
+names another.
+
+| Option | What it does |
+| --- | --- |
+| `-scale n` | pixels in a cell of the grid the font is drawn on, 256 by 256, as a rule a fraction such as `0.2`; up to 255, 1 by default |
+| `-width n` | the thickness of the pen in pixels, from 1, the default, to 1436; it does not grow with `-scale` |
+| `-color color` | the color, white by default |
+| `-soft` | a pen with a soft edge, on a screen in memory of 8 bits |
+| `-joined` | joins the letters the font has connections for |
+
+```tcl
+set text "Hello"
+lassign [dgx writing size $text -font &pen -scale 0.3 -width 3] left top width height
+set line [dgx writing new &screen [expr {10 - $left}] [expr {10 - $top}] $text -font &pen -scale 0.3 -width 3 -color 0xffc040]
+set start [clock milliseconds]
+while {![dgx writing step $line [expr {([clock milliseconds] - $start) / 2000.0}]]} {
+    after 20
+}
+```
+
+- `dgx writing size` returns `{left top width height}` of the rectangle
+  `dgx writing draw` paints with the same options, counted from `x y`. `top`
+  is negative for what stands above the base line, and `left` may be other
+  than 0. A text that paints nothing gives `0 0 0 0`.
+- `dgx writing step` draws only what is new, so what lies around the strokes
+  stays as it is. It never takes anything back: a `t` below the last one
+  draws nothing. The pen slows down where a stroke bends.
+- `-soft` writes amounts of ink into a screen of 8 bits.
+  [`dgx vscreen copy`](#dgx-vscreen-copy) puts it on another screen, over what
+  lies there with `-mask`, or in the colors of a table with `-lut`.
+- A writing holds its screen, its font and a copy of its text until the last
+  value that refers to it goes. It takes its memory from the common heap.
+
+```
+the font is not a handwritten one: dgx text draw draws with it
+a handwritten font is written by dgx writing draw
+-soft writes on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut
+bad scale 0.0: must be above 0 and up to 255
+bad width 0: must be from 1 to 1436
+can not find screen named "&piece"
+the screen the text was written on is gone
+no memory for a writing
+```
+
+### dgx glow
+
+```
+dgx glow new width height cell ?-lut lut? ?-blur n? ?-bits 16|18|24?
+dgx glow show glow screen x y ?t?
+dgx glow clear glow
+```
+
+Dots that shine. [`dgx morph draw`](#dgx-morph) takes a glow in place of a
+screen: every dot adds its light to what is there already, so dots that meet
+are brighter. `dgx glow show` puts the frame on a screen and starts the next
+one from black, so a glow needs no `dgx fill`. The commands need
 `DGX_ENABLE_MORPH`.
 
 ```tcl
-set frame [dgx vscreen new 48 64]
-set digit [dgx morph new 4 5]
+set colors [dgx lut new {0 0x000000 96 0x802000 200 0xffc040 255 0xffffff}]
+set time [dgx morph new 12:59 13:00]
+lassign [dgx morph size $time -scale 5 -dot 8] left top width height
+set light [dgx glow new $width $height 5 -lut $colors]
 set start [clock milliseconds]
 while 1 {
-    set t [expr {([clock milliseconds] - $start) / 350.0}]
-    dgx fill $frame 0
-    dgx morph draw $frame 4 56 $digit [expr {smoothstep($t)}] -scale 7 -color 0xffc040
-    dgx vscreen copy $frame &screen 100 60
+    set t [expr {([clock milliseconds] - $start) / 700.0}]
+    dgx morph draw $light [expr {-$left}] [expr {-$top}] $time $t -scale 5
+    dgx glow show $light &screen 20 60 $t
     if {$t >= 1} break
     after 20
 }
 ```
 
-`from` and `to` are one character each. `{}` or a space is no character:
-the other one appears out of nothing, or goes into it. The font is the one
+- `cell` is the size of a dot in pixels, from 1 to 255, as a rule the
+  `-scale` of the morph. The light goes to three quarters of a cell from the
+  middle of the dot, 2 pixels at least, so the example asks for the size of
+  the morph with a larger `-dot`.
+- The last word of `dgx glow show`, from 0 to 1, tells how much of the new
+  frame is shown: 1, the default, is the new frame alone, and below it the
+  frames before shine through, as on a tube that goes out slowly. Given the
+  time of the morph, as above, it makes the old digit fade into the new one.
+- `-lut` is a table of [`dgx lut new`](#dgx-lut-new) with a color for every
+  brightness from 0 to 255. Without it the light is white on black.
+- `-blur` blurs every frame on its way to the screen, up to 16 times over,
+  which smooths the steps of a font of pixels. Once takes four rows of
+  memory, more takes a byte a pixel.
+- The frame covers its whole rectangle, the black included. It goes to a
+  display or to a screen in memory of the depth in `-bits`, 16 by default.
+- A glow has the size of its dots and its colors, so `dgx morph draw` takes
+  no `-dot` and no `-color` with it, and no strokes.
+- A glow takes two bytes a pixel of its size from the common heap, until the
+  last value that refers to it goes. `dgx glow clear` forgets the frames.
+- On the CYD (ESP32 at 240 MHz, ILI9341 on SPI at 40 MHz) a frame of the
+  example, 154x64 pixels, takes 5.1 ms, 4.6 ms of them `dgx glow show`; the
+  same frame drawn from C takes 4.7 ms. The glow takes 22 KB and the morph
+  0.9 KB.
+
+```
+no memory for a glow of 300x200
+the glow is of 16 bits and the screen of 24: -bits of dgx glow new sets them
+a glow takes a morph of dots: strokes are drawn on a screen
+a glow has the size of its dots and the colors of its -lut: no -dot and no -color
+bad size 0x5: a glow is from 1x1 to 4096x4096
+```
+
+### dgx morph
+
+```
+dgx morph new from to ?-font font? ?-by order|cells|strokes? ?-joined?
+dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n? ?-stagger n? ?-soft?
+dgx morph size morph ?-scale n? ?-dot n? ?-width n?
+```
+
+One text turning into another, letter by letter and frame by frame. `dgx morph new` plans
+the morph and returns its reference; `dgx morph draw` draws the frame at
+the time `t`, from 0, the text `from`, to 1, the text `to`. The script gives
+the time, so it chooses how long a morph lasts and how it speeds up and
+slows down. The commands need `DGX_ENABLE_MORPH`.
+
+```tcl
+set time [dgx morph new 12:59 13:00]
+lassign [dgx morph size $time -scale 5] left top width height
+set frame [dgx vscreen new $width $height]
+set start [clock milliseconds]
+while 1 {
+    set t [expr {([clock milliseconds] - $start) / 700.0}]
+    dgx fill $frame 0
+    dgx morph draw $frame [expr {-$left}] [expr {-$top}] $time $t -scale 5 -color 0xffc040 -stagger 0.3
+    dgx vscreen copy $frame &screen 20 60
+    if {$t >= 1} break
+    after 20
+}
+```
+
+The first character of `from` turns into the first of `to`, the second into
+the second, and so on; on its way each moves from its place in the one text
+to its place in the other. A space or a character past the end of the
+shorter text is nothing: the other one appears out of it, or goes into it.
+Either text may be `{}`. The font is the one
 named `&font` unless `-font` names another. `-by` tells what goes into
 what:
 
@@ -6553,9 +6909,13 @@ what:
 | `cells` | dots both characters have stay where they are; each new dot flies in from the nearest one that is free, and those left over fade |
 | `strokes` | the strokes of a handwritten font bend into those of the other character; the only way for such a font |
 
-`x y` is where the character starts on its base line, as in
+`-joined` joins the letters of a handwritten font that has connections for
+them, as in [`dgx writing`](#dgx-writing).
+
+`x y` is where the text starts on its base line, as in
 [`dgx text draw`](#dgx-text-draw), so at `t` 0 and 1 it stands where
-`dgx text draw` draws it. The options of `dgx morph draw`:
+`dgx text draw`, or `dgx writing draw`, puts it. The options of
+`dgx morph draw`:
 
 | Option | What it does |
 | --- | --- |
@@ -6563,10 +6923,20 @@ what:
 | `-color color` | the color, white by default |
 | `-dot n` | the diameter of the round dots in pixels, up to 255; as wide as `-scale` by default |
 | `-width n` | the thickness of the pen of a handwritten font, 1 pixel by default |
+| `-stagger n` | how much later each next letter starts, in parts of the time one letter takes, from 0 to 100; 0, all at once, by default |
+| `-soft` | the pen of a handwritten font with a soft edge, on a screen in memory of 8 bits, as in [`dgx writing`](#dgx-writing) |
 
+- With `-stagger` the letters change one after another, and the last one ends
+  at `t` 1. Those that stay as they are take no turn: in `12:59` into
+  `13:00` with `-stagger 0.5` three digits change, and the whole takes twice
+  the time of one. With 1 each letter waits for the one before it.
+- `dgx morph size` gives `{left top width height}` of the rectangle no frame
+  leaves, counted from `x y`, with the same `-scale`, `-dot` and `-width`:
+  the size of a screen for the frames. Two texts of nothing give `0 0 0 0`.
 - A frame erases nothing: clear its place first, as above, on a screen in
   memory, so that the display does not flicker.
-- The round dots are drawn on a screen in memory of 8, 16, 18 or 24 bits.
+- The round dots are drawn on a screen in memory of 8, 16, 18 or 24 bits, or
+  into a glow of [`dgx glow`](#dgx-glow).
   Their edges go to black, so they look right on a black ground. On a screen
   of 8 bits a dot is its brightness, and `-lut` of
   [`dgx vscreen copy`](#dgx-vscreen-copy) gives it any colors. Strokes are
@@ -6575,16 +6945,19 @@ what:
   `smoothstep($t)` of [expr](#expr) makes it start and stop gently.
 - A morph may be drawn many times and in several places. It is let go with
   the last value that refers to it, takes its memory from the common heap,
-  and does not need the font once it is made.
+  and does not need the font once it is made. `12:59` into `13:00` takes
+  0.8 to 1.1 KB, a date of ten characters 1.4 to 2.1 KB; for a handwritten
+  font `dgx morph new` needs twice as much while it works.
 
 Errors when the command runs:
 
 ```
-bad character "12": must be one character, or {} for none
 a handwritten font has no dots: its characters morph -by strokes
 the font has no strokes: its characters morph -by order or -by cells
 bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots
 -width is for a morph of strokes: the size of the dots is -dot
+-joined is for a handwritten font
+bad stagger -1.0: must be from 0 to 100
 a morph of dots is drawn on a screen in memory of 8, 16, 18, or 24 bits
 no memory for a morph
 ```
@@ -6636,7 +7009,7 @@ for the last it is `the pack is not open`. The others depend on the command:
 
 - If nothing is at the path, every command gives the first of them, except
   `romfs exists`, which returns 0.
-- `romfs picture`, `romfs font`, `romfs read` and `romfs size` need a file, and
+- `romfs picture`, `romfs font`, `romfs jpeg`, `romfs read` and `romfs size` need a file, and
   give the second if a directory is there.
 - `romfs list` needs a directory, and gives the third if a file is there.
 
@@ -6677,6 +7050,17 @@ another kind is `"texts/hello.txt" is not a font file DGX reads`.
 
 The font has the letters its need asked for. A script that shows texts of the
 pack needs a font made with them: the need names those files after `TEXTS`.
+
+### romfs jpeg
+
+```
+romfs jpeg pack path
+```
+
+Returns the JPEG picture at the path as a reference for
+[`dgx jpeg`](#dgx-jpeg). Its memory is that of
+[romfs picture](#romfs-picture), and it is let go in the same way. A file of
+another kind is `"texts/hello.txt" is not a JPEG picture`.
 
 ### romfs read
 

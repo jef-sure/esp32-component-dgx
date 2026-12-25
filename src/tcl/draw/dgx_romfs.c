@@ -16,6 +16,7 @@
 #include "../dgx_tcl_priv.h"
 #include "dgx_font_file.h"
 #include "dgx_image_file.h"
+#include "dgx_jpeg.h"
 #include "dgx_tcl_draw.h"
 #include "dgx_tcl_romfs.h"
 #include "draw_memory.h"
@@ -134,6 +135,28 @@ dgx_tcl_status_t dgx_tcl_romfs_picture(dgx_tcl_call_t *call, const dgx_romfs_t *
                       path.text);
     }
     return dgx_tcl_return_ref(call, &dgx_tcl_image_picture_type, picture);
+}
+
+dgx_tcl_status_t dgx_tcl_romfs_jpeg(dgx_tcl_call_t *call, const dgx_romfs_t *pack, dgx_tcl_str_t path)
+{
+    dgx_romfs_file_t  file;
+    dgx_tcl_memory_t *memory = NULL;
+    const void       *bytes;
+    void             *copy;
+    char              what[MESSAGE_MAX];
+    if (!find_file(call, pack, path, &file)) return DGX_TCL_ERROR;
+    snprintf(what, sizeof what, "the picture \"%.255s\"", path.text);
+    if (!file_bytes(call, pack, &file, path.text, what, &bytes, &copy, &memory)) return DGX_TCL_ERROR;
+    /* the marker every JPEG begins with; the rest is read when it is drawn, so no decoder is brought in here */
+    const uint8_t *head = bytes;
+    if (file.size < 2 || head[0] != 0xff || head[1] != 0xd8) {
+        if (copy) dgx_tcl_draw_free(memory, copy, file.size);
+        return failed(call, ESP_ERR_INVALID_ARG, "\"%.255s\" is not a JPEG picture", path.text);
+    }
+    dgx_jpeg_t *jpeg = dgx_tcl_draw_record(call, sizeof *jpeg, copy, copy ? file.size : 0, memory, what);
+    if (!jpeg) return DGX_TCL_ERROR;
+    jpeg->data = bytes, jpeg->size = file.size;
+    return dgx_tcl_return_ref(call, &dgx_tcl_jpeg_type, jpeg);
 }
 
 /* what dgx_font_file.h returned for a file that is no font of its */

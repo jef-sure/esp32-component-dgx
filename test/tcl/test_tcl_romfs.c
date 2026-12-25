@@ -20,6 +20,8 @@
 #include "dgx_font.h"
 #include "dgx_image_file.h"
 #include "dgx_image_tcl.h"
+#include "dgx_jpeg.h"
+#include "dgx_jpeg_tcl.h"
 #include "dgx_romfs.h"
 #include "dgx_romfs_tcl.h"
 #include "dgx_tcl_draw.h"
@@ -145,11 +147,11 @@ static void read_cmds(void)
 {
     static const char *const paths[] = {"../../src/tcl/draw/dgx_draw.tcmd", "../../src/tcl/draw/dgx_vscreen.tcmd",
                                         "../../src/tcl/draw/dgx_image.tcmd", "../../src/tcl/draw/dgx_chart.tcmd",
-                                        "../../src/tcl/draw/dgx_romfs.tcmd"};
-    static char              text[5][16384];
+                                        "../../src/tcl/draw/dgx_romfs.tcmd", "../../src/tcl/draw/dgx_jpeg.tcmd"};
+    static char              text[6][16384];
     dgxt_compile_error_t     err;
     dgxt_tcmd_init(&cmds, &cmem);
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         FILE  *f = fopen(paths[i], "rb");
         size_t n = f ? fread(text[i], 1, sizeof text[i] - 1, f) : 0;
         if (f) fclose(f);
@@ -170,6 +172,7 @@ static bool setup_of(dgx_tcl_t *tcl, const dgx_romfs_t *fs, bool romfs)
     out[0] = error[0] = 0;
     return dgx_tcl_init(tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(tcl, &dgx_tcl_draw_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_vscreen_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_jpegs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK &&
            (!romfs || dgx_tcl_add_commands(tcl, &dgx_tcl_romfs_commands, NULL) == DGX_TCL_OK) &&
@@ -291,6 +294,27 @@ static void test_picture(const dgx_romfs_t *fs, bool copied)
     CHECK(picture_releases == 3);
 }
 
+static void test_jpeg(const dgx_romfs_t *fs, bool copied)
+{
+    dgx_tcl_t      tcl;
+    uint32_t       size;
+    const uint8_t *bytes = data_of("pictures/card.jpg", &size);
+    CHECK(setup(&tcl, fs));
+    clear_screens();
+    CHECK(run(&tcl, "set card [romfs jpeg &res pictures/card.jpg]\ndgx jpeg draw &screen 3 4 $card\nputs [dgx jpeg size $card]"));
+    CHECK(said("93 61\n"));
+    CHECK(dgx_jpeg_draw(expect, 3, 4, &(dgx_jpeg_t){.data = bytes, .size = size}, 0) == ESP_OK);
+    CHECK(screen_drawn() && screens_equal());
+    /* the record, and the bytes when the source is not mapped */
+    CHECK(copied ? drawing.used > size : drawing.used > 0 && drawing.used < 256);
+    CHECK(run(&tcl, "unset card"));
+    CHECK(drawing.used == 0 && drawing_live == 0);
+    fails(&tcl, "romfs jpeg &res texts/help.txt", "\"texts/help.txt\" is not a JPEG picture", "ESP_ERR error 258");
+    fails(&tcl, "romfs jpeg &res texts/empty.txt", "\"texts/empty.txt\" is not a JPEG picture", NULL);
+    CHECK(drawing.used == 0);
+    done(&tcl);
+}
+
 static void test_font(const dgx_romfs_t *fs, bool copied)
 {
     dgx_tcl_t tcl;
@@ -400,7 +424,7 @@ static void test_list(const dgx_romfs_t *fs)
     dgx_tcl_t tcl;
     CHECK(setup(&tcl, fs));
     CHECK(run(&tcl, "puts [romfs list &res]\nputs [romfs list &res /]\nputs [romfs list &res pictures/]\nputs [romfs list &res tcl]"));
-    CHECK(said("fonts/ pictures/ tcl/ texts/ void/\nfonts/ pictures/ tcl/ texts/ void/\nicon.dgxi\nmod.dgxt\n"));
+    CHECK(said("fonts/ pictures/ tcl/ texts/ void/\nfonts/ pictures/ tcl/ texts/ void/\ncard.jpg icon.dgxi\nmod.dgxt\n"));
     /* an empty directory, and a name of another alphabet */
     CHECK(run(&tcl, "puts <[romfs list &res void]>[romfs exists &res void]\n"
                     "puts [romfs read &res texts/пример.txt]:[romfs size &res texts/пример.txt]"));
@@ -474,8 +498,8 @@ static void test_errors(const dgx_romfs_t *fs)
 /* each allocation of the drawing memory refused in turn: an error, and all given back */
 static void test_refused_memory(const dgx_romfs_t *fs)
 {
-    static const char *const commands[] = {"romfs picture &res pictures/icon.dgxi", "romfs font &res fonts/f.dgxf"};
-    for (int i = 0; i < 2; ++i) {
+    static const char *const commands[] = {"romfs picture &res pictures/icon.dgxi", "romfs font &res fonts/f.dgxf", "romfs jpeg &res pictures/card.jpg"};
+    for (int i = 0; i < 3; ++i) {
         for (int at = 1;; ++at) {
             dgx_tcl_t tcl;
             char      script[128];
@@ -495,8 +519,8 @@ static void test_refused_memory(const dgx_romfs_t *fs)
 /* the source fails to give a file after it was found: the error of Tcl with the path, and nothing kept */
 static void test_source_fails(void)
 {
-    static const char *const paths[][2] = {{"picture", "pictures/icon.dgxi"}, {"font", "fonts/f.dgxf"}, {"read", "texts/help.txt"}};
-    for (int i = 0; i < 3; ++i) {
+    static const char *const paths[][2] = {{"picture", "pictures/icon.dgxi"}, {"font", "fonts/f.dgxf"}, {"read", "texts/help.txt"}, {"jpeg", "pictures/card.jpg"}};
+    for (int i = 0; i < 4; ++i) {
         dgx_tcl_t        tcl;
         dgx_romfs_file_t file;
         char             command[128], message[256];
@@ -652,6 +676,7 @@ int main(void)
     for (int i = 0; i < 2; ++i) {
         const dgx_romfs_t *fs = i ? &pieces : &mapped;
         test_picture(fs, i);
+        test_jpeg(fs, i);
         test_font(fs, i);
         test_font_of_axis(fs);
         test_read(fs);

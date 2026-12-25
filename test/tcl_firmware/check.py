@@ -55,7 +55,7 @@ TRACE = ("trace_written", "trace_go", "run_traces")
 # the same of draw.tcl: the commands dgx it calls, and the functions of DGX that draw a line and read a picture
 DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size", "dgx_tcl_image_image_size", "dgx_image_file_picture"}
 DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel_set", "dgx_tcl_draw_rect", "dgx_tcl_draw_circle", "dgx_tcl_draw_text_draw",
-                   "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_text_size", "dgx_tcl_draw_batch",
+                   "dgx_tcl_draw_display_on", "dgx_tcl_draw_display_turn", "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_text_size", "dgx_tcl_draw_batch",
                    "dgx_tcl_vscreen_vscreen_new", "dgx_tcl_vscreen_vscreen_copy", "dgx_tcl_vscreen_pixel_get",
                    "dgx_tcl_vscreen_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
                    "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
@@ -66,7 +66,7 @@ DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel_set", "dgx_tcl_draw_
 DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
               "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_blit", "dgx_image_file_image",
               "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image_draw",
-              "dgx_tcl_image_image_count", "dgx_tcl_image_image_delay", "dgx_tcl_image_image_frame", "dgx_tcl_morphs_", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
+              "dgx_tcl_image_image_count", "dgx_tcl_image_image_delay", "dgx_tcl_image_image_frame", "dgx_tcl_morphs_", "dgx_tcl_writings_", "dgx_tcl_jpegs_", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
 
 
 def symbols(build):

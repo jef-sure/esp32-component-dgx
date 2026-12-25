@@ -252,10 +252,10 @@ include $(ROOT)/host/dgx_host.mk
 DRAW := $(TCL)/draw
 TESTS += test_tcl_draw
 SRCS_test_tcl_draw = $(SRCS_test_tcl_vm)
-GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_morph_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/dgx_morph.c $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
+GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_morph_tcl.c $(BUILD)/dgx_writing_tcl.c $(BUILD)/dgx_jpeg_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_display.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/dgx_morph.c $(DRAW)/dgx_writing.c $(DRAW)/dgx_jpeg.c $(DGX_HOST_SRCS_JPEG) $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
                     $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_HOST_SRCS_MORPH) $(DGX_ROOT)/src/fonts/CasusDotView.c $(DGX_ROOT)/src/fonts/font0ss.c $(DGX_ROOT)/src/fonts/GLCD5x7.c
 $(BUILD)/test_tcl_draw: CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS)
-$(BUILD)/test_tcl_draw: CFLAGS += -Wno-sign-compare -Wno-format
+$(BUILD)/test_tcl_draw: CFLAGS += -Wno-sign-compare -Wno-format $(DGX_HOST_CFLAGS_JPEG)
 
 $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_draw_tcl.h: $(DRAW)/dgx_draw.tcmd $(DRAW)/dgx_vscreen.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -c $(DRAW)/dgx_vscreen.tcmd -o $(BUILD)/dgx_draw_tcl
@@ -272,6 +272,12 @@ $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_chart_tcl.h: $(DRAW)/dgx_chart.tcmd $(BUIL
 $(BUILD)/dgx_morph_tcl.c $(BUILD)/dgx_morph_tcl.h: $(DRAW)/dgx_morph.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_morph_tcl
 
+$(BUILD)/dgx_jpeg_tcl.c $(BUILD)/dgx_jpeg_tcl.h: $(DRAW)/dgx_jpeg.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_jpeg_tcl
+
+$(BUILD)/dgx_writing_tcl.c $(BUILD)/dgx_writing_tcl.h: $(DRAW)/dgx_writing.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_writing_tcl
+
 # the commands romfs of src/tcl/draw, which read a pack the program lends: a pack built here of files romfs_files.c writes
 # and of a module of dgx_tclc, with the commands dgx that draw what is taken from it. The releases of the pictures and
 # the fonts are wrapped, so that the test counts the calls of the interpreter.
@@ -280,14 +286,14 @@ TESTS += test_tcl_romfs
 SRCS_test_tcl_romfs = $(SRCS_test_tcl_vm)
 GEN_test_tcl_romfs = $(BUILD)/dgx_romfs_tcl.c $(DRAW)/dgx_romfs.c $(filter-out $(BUILD)/build%, $(GEN_test_tcl_draw)) $(DGX_HOST_SRCS_ROMFS) $(DGX_ROOT)/src/fonts/TerminusTTFMedium12.c
 $(BUILD)/test_tcl_romfs: private CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS) -DROMFS_PACK='"$(BUILD)/test.romfs"'
-$(BUILD)/test_tcl_romfs: private CFLAGS += -Wno-sign-compare -Wno-format
+$(BUILD)/test_tcl_romfs: private CFLAGS += -Wno-sign-compare -Wno-format $(DGX_HOST_CFLAGS_JPEG)
 $(BUILD)/test_tcl_romfs: private LDLIBS += -Wl,--wrap=dgx_tcl_image_picture_release,--wrap=dgx_tcl_draw_font_release
 run-test_tcl_romfs: $(BUILD)/test.romfs
 
 SRCS_romfs_files :=
 GEN_romfs_files = $(DGX_ROOT)/src/fonts/TerminusTTFMedium12.c
 $(BUILD)/romfs_files: CPPFLAGS := $(DGX_HOST_CPPFLAGS) -I$(ROOT)/font2c $(CPPFLAGS)
-$(BUILD)/romfs_files: $(ROOT)/font2c/dgxf_font.h $(ROOT)/font2c/dgxf_write.h ../images/dgxi_make.h
+$(BUILD)/romfs_files: $(ROOT)/font2c/dgxf_font.h $(ROOT)/font2c/dgxf_write.h ../images/dgxi_make.h ../host/test_jpeg_files.h
 
 $(BUILD)/dgx_romfs_tcl.c $(BUILD)/dgx_romfs_tcl.h: $(DRAW)/dgx_romfs.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_romfs_tcl

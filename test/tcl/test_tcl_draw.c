@@ -34,6 +34,11 @@
 #include "dgx_morph_render.h"
 #include "dgx_morph_sources.h"
 #include "dgx_morph_tcl.h"
+#include "dgx_overlay.h"
+#include "dgx_writing_tcl.h"
+#include "dgx_jpeg.h"
+#include "dgx_jpeg_tcl.h"
+#include "../host/test_jpeg_files.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
 #include "fonts/CasusDotView.h"
@@ -93,18 +98,21 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096];
-    size_t               nd, nv, ni, nc, nm;
+    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], jpeg[4096];
+    size_t               nd, nv, ni, nc, nm, nw, nj;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
     read_file("../../src/tcl/draw/dgx_image.tcmd", image, sizeof image, &ni);
     read_file("../../src/tcl/draw/dgx_chart.tcmd", chart, sizeof chart, &nc);
     read_file("../../src/tcl/draw/dgx_morph.tcmd", morph, sizeof morph, &nm);
+    read_file("../../src/tcl/draw/dgx_writing.tcmd", writing, sizeof writing, &nw);
+    read_file("../../src/tcl/draw/dgx_jpeg.tcmd", jpeg, sizeof jpeg, &nj);
     dgxt_tcmd_init(&cmds, &cmem);
     CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err) &&
-          dgxt_tcmd_read(&cmds, "dgx_morph.tcmd", morph, nm, &err));
+          dgxt_tcmd_read(&cmds, "dgx_morph.tcmd", morph, nm, &err) && dgxt_tcmd_read(&cmds, "dgx_writing.tcmd", writing, nw, &err) &&
+          dgxt_tcmd_read(&cmds, "dgx_jpeg.tcmd", jpeg, nj, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -142,6 +150,8 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
            dgx_tcl_add_commands(tcl, &dgx_tcl_image_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_charts_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_morphs_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_writings_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_jpegs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -344,7 +354,7 @@ static void test_colors(void)
     CHECK(run(&tcl, "puts [catch {dgx fill &font 0} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     /* the error names every subcommand, from the first to the last of the sets, in order */
     CHECK(run(&tcl, "set s arcs\nputs [catch {dgx $s &screen} e]:$e\n") &&
-          !strncmp(out, "1:unknown or ambiguous subcommand \"arcs\": must be arc, ", strlen("1:unknown or ambiguous subcommand \"arcs\": must be arc, ")) && strstr(out, ", vscreen, or wedge\n"));
+          !strncmp(out, "1:unknown or ambiguous subcommand \"arcs\": must be arc, ", strlen("1:unknown or ambiguous subcommand \"arcs\": must be arc, ")) && strstr(out, ", vscreen, wedge, or writing\n"));
     out[0] = 0;
     dgx_screen_destroy(&deep);
     CHECK(!error[0]);
@@ -718,7 +728,7 @@ static void test_copy(void)
     /* screens of one depth only, a scale of a byte, and screens only */
     CHECK(run(&tcl, "set d [dgx vscreen new 2 2 -bits 24]\nputs [catch {dgx vscreen copy $d &screen} e]:$e\n") &&
           said("1:the screens differ in depth: 24 bits and 16 bits\n"));
-    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen 0 0 -scale 256} e]:$e\n") && said("1:bad scale 256: must be from 1 to 255\n"));
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen 0 0 -scale 256} e]:$e\n") && said("1:bad scale 256.0: must be 1.5 or a whole number from 1 to 255\n"));
     CHECK(run(&tcl, "puts [catch {dgx vscreen copy &font &screen} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
     CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p hello} e]:$e\n") && said("1:expected reference to screen but got \"hello\"\n"));
     /* a pixel read back as 0xRRGGBB, at the depth of the screen */
@@ -988,7 +998,7 @@ static void test_compile(void)
 {
     CHECK(refused(&cmds, "dgx line &screen 0 0 1 1 0xffffff\ndgx rect &screen 0 0 4 4 0 -fill\ndgx text draw &screen 0 9 hi -bg 0 -font &f\n", ""));
     CHECK(refused(&cmds, "set s [dgx vscreen new 4 4 -bits 8]\ndgx vscreen copy $s &screen -transparent 5 6\ndgx pixel get $s 0 0\ndgx vscreen destroy $s\n", ""));
-    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
+    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value? ?-dash value? ?-bits value? ?-bg value?\""));
     CHECK(refused(&cmds, "dgx fill &screen red\n", "expected integer but got \"red\""));
     CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill, -soft, -opacity, -paper, -linear, or -radial"));
     CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
@@ -1004,7 +1014,7 @@ static void test_compile(void)
                                                          "series, or values"));
     /* a build without screens in memory knows no command of them */
     CHECK(refused(&draw_only, "dgx fill &screen 0\n", ""));
-    CHECK(refused(&draw_only, "dgx vscreen new 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be arc, batch, bezier, circle, clip, ellipse, fill, flush, line, pixel, polygon, "
+    CHECK(refused(&draw_only, "dgx vscreen new 4 4\n", "unknown or ambiguous subcommand \"vscreen\": must be arc, batch, bezier, circle, clip, display, ellipse, fill, flush, line, pixel, polygon, "
                                               "polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, or wedge"));
 }
 
@@ -1737,6 +1747,240 @@ static void test_morph_dots(void)
     done(&tcl);
 }
 
+/* the box of what is not black on a screen, as dgx morph size writes it from a place */
+static void painted(dgx_screen_t *s, int box[4])
+{
+    int l = s->width, t = s->height, r = -1, b = -1;
+    for (int y = 0; y < s->height; y++)
+        for (int x = 0; x < s->width; x++) {
+            if (!pixel(s, x, y)) continue;
+            if (x < l) l = x;
+            if (x > r) r = x;
+            if (y < t) t = y;
+            if (y > b) b = y;
+        }
+    box[0] = l, box[1] = t, box[2] = r + 1, box[3] = b + 1;
+}
+
+/* whole texts: every letter is the morph of its two characters, on its way from its place in the one text to that in the other */
+static void test_morph_texts(void)
+{
+    static const float       times[] = {0, 0.3f, 0.5f, 1};
+    static const char *const by[]    = {"order", "cells"};
+    dgx_tcl_t                tcl;
+    char                     text[320];
+    int                      l, t, w, h, box[4];
+    CHECK(setup(&tcl, 0));
+
+    /* 12:59 into 13:00, all at once, then one after another: the last ends at 1, and a letter that stays has no turn */
+    for (int k = 0; k < 4; k++) {
+        clear();
+        snprintf(text, sizeof text, "dgx morph draw &screen 2 30 [dgx morph new 12:59 13:00] %g -scale 2\n", (double)times[k]);
+        CHECK(run(&tcl, text));
+        for (int i = 0; i < 5; i++) order_on(expect, &GLCD5x7, (uint32_t)"12:59"[i], (uint32_t)"13:00"[i], times[k], 2 + 12 * i, 30, 2, 2, 0xffffff);
+        CHECK(same(screen, expect));
+        clear();
+        snprintf(text, sizeof text, "dgx morph draw &screen 2 30 [dgx morph new 12:59 13:00] %g -scale 2 -stagger 0.5\n", (double)times[k]);
+        CHECK(run(&tcl, text));
+        for (int i = 0, turn = 0; i < 5; i++) {
+            float at = times[k] * 2 - 0.5f * (float)turn;
+            if (i != 0 && i != 2) turn++;
+            else at = 0;
+            order_on(expect, &GLCD5x7, (uint32_t)"12:59"[i], (uint32_t)"13:00"[i], at < 0 ? 0 : at > 1 ? 1 : at, 2 + 12 * i, 30, 2, 2, 0xffffff);
+        }
+        CHECK(same(screen, expect));
+    }
+
+    done(&tcl);
+
+    /* either end looks as dgx text draw has it, in a font whose characters are of different widths too, and the size holds every frame */
+    static const struct {
+        const char *font, *from, *to;
+        int         x;
+    } texts[] = {{"&font", "abc", "Hello", 2}, {"&font", "Hello", "", 2}, {"&dots", "1:1", "20", 2}};
+    for (size_t k = 0; k < sizeof texts / sizeof texts[0]; k++)
+        for (int m = 0; m < 2; m++) {
+            CHECK(setup(&tcl, 0) && dgx_tcl_ref_add(&tcl, "&dots", &dgx_tcl_draw_font_type, (void *)&CasusDotView) == DGX_TCL_OK);
+            snprintf(text, sizeof text, "set m [dgx morph new {%s} {%s} -font %s -by %s]\nputs [dgx morph size $m -dot 3]\n", texts[k].from, texts[k].to,
+                     texts[k].font, by[m]);
+            CHECK(run(&tcl, text));
+            CHECK(sscanf(out, "%d %d %d %d", &l, &t, &w, &h) == 4 && w > 0 && h > 0);
+            out[0] = 0;
+            for (int f = 0; f <= 8; f++) {
+                clear();
+                snprintf(text, sizeof text, "dgx morph draw &screen %d 40 $m %g -dot 3 -stagger 0.25\n", texts[k].x, f / 8.0);
+                CHECK(run(&tcl, text));
+                painted(screen, box);
+                if (box[2] > box[0])
+                    CHECK(box[0] >= texts[k].x + l && box[1] >= 40 + t && box[2] <= texts[k].x + l + w && box[3] <= 40 + t + h);
+            }
+            for (int end = 0; end < 2; end++) {
+                const char *const word = end ? texts[k].to : texts[k].from;
+                clear();
+                snprintf(text, sizeof text, "dgx morph draw &screen %d 40 $m %d\n", texts[k].x, end);
+                CHECK(run(&tcl, text));
+                const dgx_font_context_t ctx = {.scr = expect, .font = k == 2 ? &CasusDotView : &GLCD5x7, .color = rgb(expect, 0xffffff)};
+                dgx_font_draw(&ctx, texts[k].x, 40, word);
+                CHECK(same(screen, expect));
+            }
+            done(&tcl);
+        }
+    CHECK(setup(&tcl, 0) && dgx_tcl_ref_add(&tcl, "&pen", &dgx_tcl_draw_font_type, (void *)&font0ss) == DGX_TCL_OK);
+
+    /* strokes, letter by letter, each at its own time; joined or not */
+    for (int joined = 0; joined < 2; joined++) {
+        dgx_hw_morph_text_t *m   = dgx_hw_morph_text_create(&font0ss, "min", "man", joined);
+        dgx_hw_context_t     ctx = {.scr = expect, .scale_x = 0.2f, .width = 2, .color = rgb(expect, 0xffffff)};
+        size_t               changed = 0, turn = 0;
+        CHECK(m);
+        for (size_t i = 0; i < m->length; i++) changed += m->letters[i] && m->letters[i]->changes;
+        CHECK(changed > 1);
+        clear();
+        snprintf(text, sizeof text, "set m [dgx morph new min man -font &pen%s]\ndgx morph draw &screen 2 30 $m 0.5 -scale 0.2 -width 2 -stagger 0.5\n",
+                 joined ? " -joined" : "");
+        CHECK(run(&tcl, text));
+        memset(box, 0, sizeof box);
+        for (size_t i = 0; i < m->length; i++) {
+            float at = 0.5f;
+            if (m->letters[i]->changes) at = 0.5f * (1 + 0.5f * (float)(changed - 1)) - 0.5f * (float)turn++;
+            dgx_hw_morph_draw_with(&ctx, 2, 30, m->letters[i], at < 0 ? 0 : at > 1 ? 1 : at);
+            CHECK(dgx_hw_morph_bounds(&ctx, m->letters[i], &l, &t, &w, &h));
+            if (!i || l < box[0]) box[0] = l;
+            if (!i || t < box[1]) box[1] = t;
+            if (!i || l + w > box[2]) box[2] = l + w;
+            if (!i || t + h > box[3]) box[3] = t + h;
+        }
+        CHECK(same(screen, expect));
+        snprintf(text, sizeof text, "%d %d %d %d\n", box[0], box[1], box[2] - box[0], box[3] - box[1]);
+        CHECK(run(&tcl, "puts [dgx morph size $m -scale 0.2 -width 2]\n") && said(text));
+        dgx_hw_morph_text_destroy(&m);
+    }
+    /* nothing takes no place */
+    CHECK(run(&tcl, "puts [dgx morph size [dgx morph new {} {}]]\nputs [dgx morph size [dgx morph new {} {} -font &pen]]\n") && said("0 0 0 0\n0 0 0 0\n"));
+    done(&tcl);
+}
+
+/* a glow gets the dots of morphs, and shows frame after frame as dgx_morph_glow_present() does */
+static void test_glow(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    char             text[200];
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    static const int depths[] = {16, 18, 24};
+    CHECK(run(&tcl, "set hot [dgx lut new {0 0 128 0xff8040 255 0xffffff}]\nset m [dgx morph new 47 58]\n"));
+    for (int k = 0; k < 3; k++) {
+        const int     bits = depths[k], passes = k; /* no blur, one pass, two */
+        uint32_t      colors[256];
+        dgx_screen_t *got = dgx_vscreen_init(64, 48, bits, DgxScreenRGB), *want = dgx_vscreen_init(64, 48, bits, DgxScreenRGB);
+        snprintf(text, sizeof text, "&s%d", bits);
+        CHECK(got && want && dgx_tcl_ref_add(&tcl, text, &dgx_tcl_draw_screen_type, got) == DGX_TCL_OK);
+        dgx_morph_glow_t *g = dgx_morph_glow_create(60, 40, 3, (uint8_t)bits);
+        CHECK(g);
+        if (k) {
+            uint16_t table[256];
+            dgx_lut_gradient(table, 0, 129, 0, 0xff8040);
+            dgx_lut_gradient(table, 128, 128, 0xff8040, 0xffffff);
+            for (int i = 0; i < 256; i++) {
+                const int r = table[i] >> 11, gr = table[i] >> 5 & 63, b = table[i] & 31;
+                colors[i] = dgx_screen_rgb(want, (uint8_t)(r << 3 | r >> 2), (uint8_t)(gr << 2 | gr >> 4), (uint8_t)(b << 3 | b >> 2));
+            }
+            dgx_morph_glow_set_lut(g, colors);
+            CHECK(dgx_morph_glow_set_filter(g, dgx_morph_glow_blur, (void *)&passes) == ESP_OK);
+        }
+        snprintf(text, sizeof text, "set g [dgx glow new 60 40 3 -bits %d -blur %d%s]\n", bits, passes, k ? " -lut $hot" : "");
+        CHECK(run(&tcl, text));
+        for (int f = 0; f < 4; f++) {
+            const float t = (float)f / 3;
+            if (f == 3) {
+                CHECK(run(&tcl, "dgx glow clear $g\n"));
+                dgx_morph_glow_reset(g);
+            }
+            snprintf(text, sizeof text, "dgx morph draw $g 4 30 $m %g -scale 3\ndgx glow show $g &s%d 2 5%s\n", (double)t, bits, f == 3 ? "" : f ? " 0.6" : " 0.2");
+            CHECK(run(&tcl, text));
+            for (int i = 0; i < 2; i++) {
+                dgx_morph_glyph_t *l = dgx_morph_glyph_create(&GLCD5x7, (uint32_t)"47"[i], (uint32_t)"58"[i]);
+                dgx_morph_glyph_draw(l, t, 4 + 18 * i, 30, 3, dgx_morph_glow_dot, g);
+                dgx_morph_glyph_destroy(&l);
+            }
+            CHECK(dgx_morph_glow_present(g, f == 3 ? 1 : f ? 0.6f : 0.2f, want, 2, 5) == ESP_OK);
+            CHECK(same(got, want) && pixel(got, 2, 5) == pixel(want, 2, 5));
+        }
+        int box[4];
+        painted(got, box);
+        CHECK(box[0] < box[2]);
+        dgx_morph_glow_destroy(&g);
+        /* its screens are of its depth */
+        if (bits != 16) {
+            snprintf(text, sizeof text, "puts [catch {dgx glow show $g &screen 0 0} e]:$e\n");
+            CHECK(run(&tcl, text));
+            snprintf(text, sizeof text, "1:the glow is of %d bits and the screen of 16: -bits of dgx glow new sets them\n", bits);
+            CHECK(said(text));
+        }
+        snprintf(text, sizeof text, "&s%d", bits);
+        CHECK(dgx_tcl_ref_remove(&tcl, text) == DGX_TCL_OK);
+        dgx_screen_destroy(&got);
+        dgx_screen_destroy(&want);
+    }
+    /* far off the screen nothing is drawn; a glow is let go with its last reference */
+    clear();
+    CHECK(run(&tcl, "set g [dgx glow new 20 20 2]\ndgx morph draw $g 2147483647 0 $m 0\ndgx morph draw $g 0 15 $m 0\n"
+                    "foreach x {-2147483648 -40000 40000 2147483647} {dgx glow show $g &screen $x 0}\nunset g\n") &&
+          same(screen, expect) && !error[0]);
+#define SAYS(command, message) CHECK(run(&tcl, "puts [catch {" command "} e]:$e\n") && said("1:" message "\n"))
+    CHECK(dgx_tcl_ref_add(&tcl, "&pen", &dgx_tcl_draw_font_type, (void *)&font0ss) == DGX_TCL_OK);
+    CHECK(run(&tcl, "set g [dgx glow new 20 20 2]\nset s [dgx morph new 4 5 -font &pen]\n"));
+    SAYS("dgx glow new 0 5 2", "bad size 0x5: a glow is from 1x1 to 4096x4096");
+    SAYS("dgx glow new 5 4097 2", "bad size 5x4097: a glow is from 1x1 to 4096x4096");
+    SAYS("dgx glow new 5 5 0", "bad cell 0: must be from 1 to 255");
+    SAYS("dgx glow new 5 5 2 -blur 17", "bad blur 17: must be from 0 to 16");
+    SAYS("dgx glow new 5 5 2 -bits 8", "bad bits 8: a glow is of 16, 18, or 24");
+    SAYS("dgx morph draw $g 0 0 $s 0", "a glow takes a morph of dots: strokes are drawn on a screen");
+    SAYS("dgx morph draw $g 0 0 $m 0 -color 0xffffff", "a glow has the size of its dots and the colors of its -lut: no -dot and no -color");
+    SAYS("dgx morph draw $g 0 0 $m 0 -dot 3", "a glow has the size of its dots and the colors of its -lut: no -dot and no -color");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -soft", "-soft is for a morph of strokes: dots are soft as they are");
+    SAYS("dgx morph draw &screen 0 0 $s 0 -soft", "-soft draws on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut");
+#undef SAYS
+    done(&tcl);
+    CHECK(!pixels.used);
+
+    /* the soft edge of the strokes, on a screen of 8 bits, within what the size tells */
+    dgx_screen_t *ink = dgx_vscreen_init(64, 48, 8, DgxScreenRGB), *want = dgx_vscreen_init(64, 48, 8, DgxScreenRGB);
+    CHECK(setup(&tcl, 0) && ink && want && dgx_tcl_ref_add(&tcl, "&ink", &dgx_tcl_draw_screen_type, ink) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(&tcl, "&pen", &dgx_tcl_draw_font_type, (void *)&font0ss) == DGX_TCL_OK);
+    dgx_hw_morph_t        *a    = dgx_hw_morph_create(&font0ss, "4", "5", false);
+    static const int       pens[] = {0, 1, 2, 5};
+    for (int k = 0; k < 4; k++) {
+        const dgx_hw_context_t ctx = {.scr = want, .scale_x = 0.4f, .width = (pens[k] ? pens[k] : 1) | DGX_PEN_SOFT, .color = 255};
+        int                    box[4], l, t, w, h;
+        char                   width[20] = "";
+        if (pens[k]) snprintf(width, sizeof width, " -width %d", pens[k]);
+        dgx_fill_rectangle(want, 0, 0, 64, 48, 0);
+        dgx_hw_morph_draw_with(&ctx, 20, 40, a, 0.3f);
+        snprintf(text, sizeof text, "dgx fill &ink 0\nset m [dgx morph new 4 5 -font &pen]\ndgx morph draw &ink 20 40 $m 0.3 -scale 0.4 -soft%s\n", width);
+        CHECK(run(&tcl, text) && same(ink, want));
+        snprintf(text, sizeof text, "dgx morph draw &ink 20 40 $m 0 -scale 0.4 -soft%s\ndgx morph draw &ink 20 40 $m 1 -scale 0.4 -soft%s\n"
+                 "puts [dgx morph size $m -scale 0.4%s]\n", width, width, width);
+        CHECK(run(&tcl, text) && sscanf(out, "%d %d %d %d", &l, &t, &w, &h) == 4);
+        out[0] = 0;
+        painted(ink, box);
+        CHECK(box[0] >= 20 + l && box[1] >= 40 + t && box[2] <= 20 + l + w && box[3] <= 40 + t + h);
+        if (!(box[0] >= 20 + l && box[1] >= 40 + t && box[2] <= 20 + l + w && box[3] <= 40 + t + h))
+            fprintf(stderr, "soft %d: %d %d %d %d in %d %d %d %d\n", pens[k], box[0], box[1], box[2], box[3], 20 + l, 40 + t, 20 + l + w, 40 + t + h);
+        snprintf(text, sizeof text, "dgx fill &ink 0\ndgx writing draw &ink 20 40 47 -font &pen -scale 0.3 -soft%s\nputs [dgx writing size 47 -font &pen -scale 0.3%s]\n", width, width);
+        CHECK(run(&tcl, text) && sscanf(out, "%d %d %d %d", &l, &t, &w, &h) == 4);
+        out[0] = 0;
+        painted(ink, box);
+        CHECK(box[0] >= 20 + l && box[1] >= 40 + t && box[2] <= 20 + l + w && box[3] <= 40 + t + h);
+    }
+    dgx_hw_morph_destroy(&a);
+    done(&tcl);
+    dgx_tcl_draw_memory(NULL);
+    dgx_screen_destroy(&ink);
+    dgx_screen_destroy(&want);
+}
+
 /* a screen of 8 bits takes the brightness, which a table of colors makes colors; 18 and 24 bits take the color */
 static void test_morph_depths(void)
 {
@@ -1806,8 +2050,11 @@ static void test_morph_errors(void)
     dgx_screen_t *bw = dgx_vscreen_init(8, 8, 1, DgxScreenRGB);
     CHECK(bw && dgx_tcl_ref_add(&tcl, "&bw", &dgx_tcl_draw_screen_type, bw) == DGX_TCL_OK);
     CHECK(run(&tcl, "set m [dgx morph new 1 2]\n"));
-    SAYS("dgx morph new 12 3", "bad character \"12\": must be one character, or {} for none");
-    SAYS("dgx morph new 1 abc", "bad character \"abc\": must be one character, or {} for none");
+    SAYS("dgx morph new 1 2 -joined", "-joined is for a handwritten font");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -stagger -1", "bad stagger -1.0: must be from 0 to 100");
+    SAYS("dgx morph draw &screen 0 0 $m 0 -stagger 101", "bad stagger 101.0: must be from 0 to 100");
+    SAYS("dgx morph size $m -scale 1.5", "bad scale 1.5: must be a whole number from 1 to 255 for a morph of dots");
+    SAYS("dgx morph size $m -width 2", "-width is for a morph of strokes: the size of the dots is -dot");
     SAYS("dgx morph new 1 2 -by strokes", "the font has no strokes: its characters morph -by order or -by cells");
     SAYS("dgx morph new 1 2 -font &screen", "expected reference to font but \"&screen\" refers to screen");
     SAYS("dgx morph draw &font 0 0 $m 0", "expected reference to screen but \"&font\" refers to font");
@@ -1821,13 +2068,600 @@ static void test_morph_errors(void)
     SAYS("dgx morph draw &bw 0 0 $m 0", "a morph of dots is drawn on a screen in memory of 8, 16, 18, or 24 bits");
 #undef SAYS
     CHECK(refused(&cmds, "dgx morph\n", "wrong # args: should be \"dgx morph subcommand ?arg ...?\""));
-    CHECK(refused(&cmds, "dgx morph nwe 4 5\n", "unknown or ambiguous subcommand \"nwe\": must be draw, or new"));
-    CHECK(refused(&cmds, "dgx morph new 4\n", "wrong # args: should be \"dgx morph new from to ?-font value? ?-by value?\""));
-    CHECK(refused(&cmds, "dgx morph new 4 5 -scale 2\n", "bad option \"-scale\": must be -font or -by"));
+    CHECK(refused(&cmds, "dgx morph nwe 4 5\n", "unknown or ambiguous subcommand \"nwe\": must be draw, new, or size"));
+    CHECK(refused(&cmds, "dgx morph new 4\n", "wrong # args: should be \"dgx morph new from to ?-font value? ?-by value? ?-joined?\""));
+    CHECK(refused(&cmds, "dgx morph new 4 5 -scale 2\n", "bad option \"-scale\": must be -font, -by, or -joined"));
     CHECK(refused(&cmds, "dgx morph new 4 5 -by dots\n", "bad by \"dots\": must be order, cells, or strokes"));
     dgx_screen_destroy(&bw);
     /* a morph goes with its last reference, and with the interpreter */
     CHECK(run(&tcl, "proc f {} { set m [dgx morph new 1 2 -by cells]; return $m }\nfor {set i 0} {$i < 20} {incr i} {set k [f]}\nunset k\n") && !error[0]);
+    done(&tcl);
+}
+
+/* a picture with no symmetry: dots of many values, holes of value 0 among them, and slanted edges for the smoothing */
+static void dots_of(dgx_screen_t *s)
+{
+    for (int y = 0; y < s->height; y++)
+        for (int x = 0; x < s->width; x++) dgx_set_pixel(s, x, y, x > y ? (uint32_t)(x * 37 + y * 11 + 1) : (x + y) % 3 ? 0xc8u : 0u);
+}
+
+/* what lies under a copy, on both screens */
+static void under_both(void)
+{
+    for (int y = 0; y < screen->height; y++)
+        for (int x = 0; x < screen->width; x++) {
+            const uint32_t c = (uint32_t)(x * 1031 + y * 517) & 0xffffu;
+            dgx_set_pixel(screen, x, y, c);
+            dgx_set_pixel(expect, x, y, c);
+        }
+}
+
+/* the words of a copy of the picture &p, of 16 bits, or &i, of 8, against the flags of C for the same */
+static bool copied(dgx_tcl_t *tcl, const char *words, dgx_screen_t *from, const uint16_t *lut, int x, int y, int u, int v, int w, int h, uint32_t flags)
+{
+    char text[160];
+    snprintf(text, sizeof text, "dgx vscreen copy %s\n", words);
+    under_both();
+    const esp_err_t err = lut ? dgx_vscreen8_region_to_screen16(expect, x, y, from, u, v, w, h, lut, flags)
+                              : dgx_vscreen_region_to_screen(expect, x, y, from, u, v, w, h, flags);
+    return err == ESP_OK && run(tcl, text) && same(screen, expect);
+}
+
+static void test_copy_options(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(0);
+    uint16_t      colors[256];
+    dgx_screen_t *p = dgx_vscreen_init(12, 9, 16, DgxScreenRGB), *i = dgx_vscreen_init(12, 9, 8, DgxScreenRGB);
+    dgx_screen_t  panel = {.width = 10, .height = 10, .color_bits = 16, .screen_subtype = DgxPhysicalScreenWithBus, .get_pixel = NULL};
+    CHECK(p && i);
+    dots_of(p);
+    dots_of(i);
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&memory);
+    CHECK(dgx_tcl_ref_add(&tcl, "&p", &dgx_tcl_draw_screen_type, p) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&i", &dgx_tcl_draw_screen_type, i) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&panel", &dgx_tcl_draw_screen_type, &panel) == DGX_TCL_OK);
+
+    CHECK(copied(&tcl, "&p &screen 3 2 -scale 1.5", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_SCALE(1.5)));
+    CHECK(copied(&tcl, "&p &screen 3 2 -scale 3.0 -smooth none", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_SCALE(3)));
+    CHECK(copied(&tcl, "&p &screen 3 2 -scale 1.5 -smooth plain", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_SCALE(1.5) | DGX_VSCREEN_SMOOTH));
+    CHECK(copied(&tcl, "&p &screen 3 2 -scale 3 -smooth sfx", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_SCALE(3) | DGX_VSCREEN_SMOOTH_SFX));
+    CHECK(copied(&tcl, "&p &screen 3 2 -opacity 100", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_ALPHA(100)));
+    CHECK(copied(&tcl, "&p &screen 3 2 -opacity 0", p, NULL, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_ALPHA(0)));
+    CHECK(copied(&tcl, "&p &screen 3 2 -from {4 1 5 6}", p, NULL, 3, 2, 4, 1, 5, 6, 0));
+    /* a part past the edge of the source: what is left of it goes where the whole part would put it */
+    CHECK(copied(&tcl, "&p &screen 3 2 -from {-2 -1 30 30} -scale 2", p, NULL, 3, 2, -2, -1, 30, 30, DGX_VSCREEN_SCALE(2)));
+    CHECK(copied(&tcl, "&p &screen 3 2 -from {50 1 5 6}", p, NULL, 3, 2, 50, 1, 5, 6, 0));
+
+    static const struct {
+        const char              *word;
+        dgx_output_orientation_t turn;
+    } ways[] = {{"none", DgxOutputNormal},      {"90", DgxOutputRotate90CW},   {"180", DgxOutputRotate180},        {"270", DgxOutputRotate90CCW},
+                {"mirrorx", DgxOutputMirrorX},  {"mirrory", DgxOutputMirrorY}, {"transpose", DgxOutputTranspose}, {"transverse", DgxOutputTransverse}};
+    for (size_t k = 0; k < sizeof ways / sizeof ways[0]; k++) {
+        char words[100];
+        snprintf(words, sizeof words, "&p &screen 3 2 -turn %s -scale 2 -from {1 2 9 5} -transparent", ways[k].word);
+        CHECK(copied(&tcl, words, p, NULL, 3, 2, 1, 2, 9, 5, DGX_VSCREEN_ORIENTED(ways[k].turn) | DGX_VSCREEN_SCALE(2) | DGX_VSCREEN_TRANSPARENT));
+    }
+    /* clockwise, as the words say: the first pixel of the picture is at the top right */
+    under_both();
+    CHECK(run(&tcl, "dgx vscreen copy &p &screen 0 0 -turn 90\n"));
+    CHECK(dgx_get_pixel(screen, 8, 0) == dgx_get_pixel(p, 0, 0) && dgx_get_pixel(screen, 8, 11) == dgx_get_pixel(p, 11, 0));
+
+    /* through a table, with every option at once */
+    dgx_lut_gradient(colors, 0, 256, 0x102030, 0xf0c040);
+    CHECK(run(&tcl, "set lut [dgx lut new {0 0x102030 255 0xf0c040}]\n") && !error[0]);
+    CHECK(copied(&tcl, "&i &screen 3 2 -lut $lut -scale 2 -smooth plain -turn 270 -opacity 90 -transparent -from {1 2 9 5}", i, colors, 3, 2, 1, 2, 9, 5,
+                 DGX_VSCREEN_ORIENTED(DgxOutputRotate90CCW) | DGX_VSCREEN_SCALE(2) | DGX_VSCREEN_SMOOTH | DGX_VSCREEN_ALPHA(90) | DGX_VSCREEN_TRANSPARENT));
+
+    /* a mask over what lies there, and over a paper: colors between the paper and the ink, with the opacity in the ink */
+    dgx_lut_gradient(colors, 0, 256, 0x40c0ff, 0x40c0ff);
+    CHECK(copied(&tcl, "&i &screen 3 2 -mask 0x40c0ff", i, colors, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_MASK));
+    CHECK(copied(&tcl, "&i &screen 3 2 -mask 0x40c0ff -opacity 128 -scale 1.5", i, colors, 3, 2, 0, 0, 12, 9,
+                 DGX_VSCREEN_MASK | DGX_VSCREEN_ALPHA(128) | DGX_VSCREEN_SCALE(1.5)));
+    dgx_lut_gradient(colors, 0, 256, 0x200040, 0x40c0ff);
+    CHECK(copied(&tcl, "&i &screen 3 2 -mask 0x40c0ff -paper 0x200040", i, colors, 3, 2, 0, 0, 12, 9, 0));
+    /* half way: 0x20 and 0x40, 0 and 0xc0, 0x40 and 0xff, each by 128 of 255 */
+    dgx_lut_gradient(colors, 0, 256, 0x200040, 0x3060a0);
+    CHECK(copied(&tcl, "&i &screen 3 2 -mask 0x40c0ff -paper 0x200040 -opacity 128 -transparent", i, colors, 3, 2, 0, 0, 12, 9, DGX_VSCREEN_TRANSPARENT));
+    dgx_lut_gradient(colors, 0, 256, 0x200040, 0x200040);
+    CHECK(copied(&tcl, "&i &screen 3 2 -mask 0x40c0ff -paper 0x200040 -opacity 0", i, colors, 3, 2, 0, 0, 12, 9, 0));
+
+    static const struct {
+        const char *words, *error;
+    } wrong[] = {
+        {"&p &screen 0 0 -scale 2.5", "bad scale 2.5: must be 1.5 or a whole number from 1 to 255"},
+        {"&p &screen 0 0 -scale 0", "bad scale 0.0: must be 1.5 or a whole number from 1 to 255"},
+        {"&p &screen 0 0 -scale 1e30", "bad scale 1e+30: must be 1.5 or a whole number from 1 to 255"},
+        {"&p &screen 0 0 -smooth sfx", "-smooth is for -scale 1.5, 2, 3 or 4, not 1.0"},
+        {"&p &screen 0 0 -smooth plain -scale 5", "-smooth is for -scale 1.5, 2, 3 or 4, not 5.0"},
+        {"&p &screen 0 0 -opacity 256", "bad opacity 256: must be from 0 to 255"},
+        {"&p &screen 0 0 -opacity -1", "bad opacity -1: must be from 0 to 255"},
+        {"&p &screen 0 0 -paper 0", "-paper is the color under a -mask"},
+        {"&p &screen 0 0 -mask 0", "-mask puts a screen of 8 bits on one of 16, not one of 16 bits on one of 16"},
+        {"&i &screen 0 0 -mask -2", "bad color -2: must be 0xRRGGBB, from 0 to 0xffffff"},
+        {"&i &screen 0 0 -mask 1 -paper 0x1000000", "bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff"},
+        {"&i &screen 0 0 -mask 1 -lut $lut", "-lut and -mask exclude each other"},
+        {"&i &panel 0 0 -mask 1", "the display does not give its pixels back: give the color under the mask by -paper"},
+        {"&p &screen 0 0 -from {1 2 3}", "bad part: must be {x y width height}"},
+        {"&p &screen 0 0 -from {1 2 3 x}", "expected integer but got \"x\""},
+    };
+    for (size_t k = 0; k < sizeof wrong / sizeof wrong[0]; k++) {
+        char text[200], line[140];
+        snprintf(text, sizeof text, "puts [catch {dgx vscreen copy %s} e]:$e\n", wrong[k].words);
+        snprintf(line, sizeof line, "1:%s\n", wrong[k].error);
+        CHECK(run(&tcl, text) && said(line));
+    }
+    CHECK(refused(&cmds, "dgx vscreen copy &p &screen 0 0 -turn 45\n",
+                  "bad turn \"45\": must be none, 90, 180, 270, mirrorx, mirrory, transpose, or transverse"));
+    CHECK(refused(&cmds, "dgx vscreen copy &p &screen 0 0 -smooth xbr\n", "bad smooth \"xbr\": must be none, plain, or sfx"));
+    done(&tcl);
+    CHECK(memory.used == 0);
+    dgx_tcl_draw_memory(NULL);
+    dgx_screen_destroy(&p);
+    dgx_screen_destroy(&i);
+}
+
+/* ---- A layer over a screen ------------------------------------------------- */
+
+static void test_overlay(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    uint16_t         lut[256];
+    uint8_t          shares[256];
+    int              x, y, w, h;
+    char             text[80];
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    /* the same in C, on expect */
+    dgx_screen_t *layer = dgx_vscreen_init(20, 10, 8, DgxScreenRGB), *back = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
+    CHECK(layer && back);
+    dgx_fill_rectangle(back, 0, 0, 64, 48, rgb(back, 0x204080));
+    dgx_fill_rectangle(layer, 2, 2, 10, 5, 1);
+    dgx_fill_rectangle(layer, 12, 2, 5, 5, 200);
+    dgx_lut_gradient(lut, 0, 256, 0xff0000, 0x00ff00);
+
+    CHECK(run(&tcl, "set back [dgx vscreen new 64 48]\ndgx fill $back 0x204080\nset layer [dgx vscreen new 20 10 -bits 8]\n"
+                    "dgx rect $layer 2 2 10 5 0x010101 -fill\ndgx rect $layer 12 2 5 5 0xc8c8c8 -fill\n"
+                    "set o [dgx overlay new &screen $layer 30 20 [dgx lut new {0 0xff0000 255 0x00ff00}] -opacity 160]\n"));
+    CHECK(dgx_overlay_set(expect, layer, 30, 20, lut, 160) == ESP_OK);
+    for (int k = 0; k < 4; k++) {
+        /* the place changed is told once, and copied again it shows the layer */
+        CHECK(dgx_overlay_take_dirty(expect, &x, &y, &w, &h));
+        snprintf(text, sizeof text, "%d %d %d %d\n\n", x, y, w, h);
+        CHECK(run(&tcl, "puts [dgx overlay dirty $o]\nputs [dgx overlay dirty $o]\n") && said(text));
+        CHECK(run(&tcl, "dgx vscreen copy $back &screen\n"));
+        dgx_vscreen_to_screen(expect, 0, 0, back, 0);
+        CHECK(same(screen, expect) && pixel(screen, 35, 26) != pixel(screen, 0, 0));
+        if (k == 0) {
+            CHECK(run(&tcl, "dgx overlay opacity $o 40\n"));
+            dgx_overlay_set(expect, layer, 30, 20, lut, 40);
+        } else if (k == 1) {
+            CHECK(run(&tcl, "dgx overlay move $o -5 40\n"));
+            dgx_overlay_set(expect, layer, -5, 40, lut, 40);
+            /* half of it is off the screen: the place seen is still there */
+            CHECK(run(&tcl, "dgx overlay move $o 32 22\n"));
+            dgx_overlay_set(expect, layer, 32, 22, lut, 40);
+        } else if (k == 2) {
+            CHECK(run(&tcl, "dgx pixel set $layer 0 0 0x808080\n"));
+            dgx_set_pixel(layer, 0, 0, 128);
+        }
+    }
+    /* taken away, it gives the place to be copied again, and the reference leads nowhere */
+    dgx_overlay_clear(expect);
+    CHECK(dgx_overlay_take_dirty(expect, &x, &y, &w, &h));
+    snprintf(text, sizeof text, "%d %d %d %d\n1\n", x, y, w, h);
+    CHECK(run(&tcl, "puts [dgx overlay destroy $o]\nputs [catch {dgx overlay dirty $o}]\n") && said(text) && !screen->overlay);
+    CHECK(run(&tcl, "dgx vscreen copy $back &screen\n") && pixel(screen, 35, 26) == pixel(back, 0, 0));
+
+    /* an opacity for some of the indices, on top of that of the layer */
+    memset(shares, 255, sizeof shares);
+    shares[1] = 60, shares[200] = 0;
+    dgx_overlay_set(expect, layer, 30, 20, lut, 200);
+    dgx_overlay_set_alphas(expect, shares);
+    CHECK(run(&tcl, "set o [dgx overlay new &screen $layer 30 20 [dgx lut new {0 0xff0000 255 0x00ff00}] -opacity 200 -opacities {1 60 200 0}]\n"
+                    "dgx vscreen copy $back &screen\n"));
+    dgx_vscreen_to_screen(expect, 0, 0, back, 0);
+    CHECK(same(screen, expect));
+    dgx_overlay_clear(expect);
+    dgx_overlay_take_dirty(expect, &x, &y, &w, &h);
+
+#define SAYS(command, message) CHECK(run(&tcl, "puts [catch {" command "} e]:$e\n") && said("1:" message "\n"))
+    CHECK(run(&tcl, "set l [dgx lut new {0 0 255 0xffffff}]\nset deep [dgx vscreen new 8 8 -bits 24]\nset two [dgx vscreen new 8 8 -bits 8]\n"));
+    SAYS("dgx overlay new &screen $two 0 0 $l", "the screen has a layer already");
+    SAYS("dgx overlay new $back $layer 0 0 $l", "the layer lies over a screen already");
+    SAYS("dgx overlay new $deep $two 0 0 $l", "a layer lies over a screen of 16 bits, and this one is of 24");
+    SAYS("dgx overlay new $back $back 0 0 $l", "a layer is a screen in memory of 8 bits");
+    SAYS("dgx overlay new $back $two 0 0 {}", "a layer needs a table of colors, of dgx lut new");
+    SAYS("dgx overlay new $back $two 40000 0 $l", "bad place 40000 0: must be from -32767 to 32767");
+    SAYS("dgx overlay new $back $two 0 0 $l -opacity 256", "bad opacity 256: must be from 0 to 255");
+    SAYS("dgx overlay new $back $two 0 0 $l -opacities {1 300}", "bad opacity 300: must be from 0 to 255");
+    SAYS("dgx overlay new $back $two 0 0 $l -opacities {0 30}", "bad index 0: must be from 1 to 255, 0 is empty");
+    SAYS("dgx overlay new $back $two 0 0 $l -opacities 7", "bad opacities: must be {index opacity ?index opacity ...?}");
+    SAYS("dgx overlay move $o 0 -40000", "bad place 0 -40000: must be from -32767 to 32767");
+    CHECK(!back->overlay);
+
+    /* it goes with its last reference, and holds its screens till then */
+    CHECK(run(&tcl, "unset layer\ndgx vscreen copy $back &screen\n") && screen->overlay);
+    const size_t held = pixels.used;
+    CHECK(run(&tcl, "unset o\n") && !screen->overlay && pixels.used < held);
+    /* a screen destroyed takes the layer away: the layer over a screen, or the screen under it */
+    CHECK(run(&tcl, "dgx vscreen new &top 10 10 -bits 8\ndgx vscreen new &under 30 30\ndgx fill &top 0xffffff\n"
+                    "set o [dgx overlay new &under &top 3 3 $l]\ndgx vscreen destroy &top\n"));
+#define GONE "the layer is gone: its screen, or the one under it, was destroyed, or the program took it away"
+    SAYS("dgx overlay dirty $o", GONE);
+    SAYS("dgx overlay move $o 1 1", GONE);
+    CHECK(run(&tcl, "puts <[dgx overlay destroy $o]>\n") && said("<>\n"));
+    CHECK(run(&tcl, "set o [dgx overlay new &under $two 3 3 $l]\ndgx vscreen destroy &under\nputs [catch {dgx overlay opacity $o 3} e]:$e\nunset o\n") &&
+          said("1:" GONE "\n"));
+    /* one the program laid stays the program's */
+    dgx_screen_t *own = dgx_vscreen_init(8, 8, 8, DgxScreenRGB);
+    CHECK(own && dgx_overlay_set(screen, own, 0, 0, lut, 255) == ESP_OK);
+    SAYS("dgx overlay new &screen $two 0 0 $l", "the screen has a layer already");
+    dgx_overlay_clear(screen);
+    CHECK(run(&tcl, "set o [dgx overlay new &screen $two 0 0 $l]\n") && dgx_overlay_set(screen, own, 0, 0, lut, 255) == ESP_OK);
+    SAYS("dgx overlay dirty $o", GONE);
+    CHECK(run(&tcl, "unset o\n") && screen->overlay);
+    dgx_screen_destroy(&own);
+    dgx_overlay_take_dirty(screen, &x, &y, &w, &h);
+    /* and one left at the end goes with the interpreter */
+    CHECK(run(&tcl, "set o [dgx overlay new &screen $two 0 0 $l]\n") && screen->overlay);
+#undef GONE
+#undef SAYS
+    done(&tcl);
+    CHECK(!screen->overlay && !pixels.used);
+    dgx_tcl_draw_memory(NULL);
+    dgx_screen_destroy(&layer);
+    dgx_screen_destroy(&back);
+}
+
+/* ---- JPEG pictures --------------------------------------------------------- */
+
+static void test_jpeg(void)
+{
+    static const dgx_jpeg_t photo = {.data = jpeg_420, .size = sizeof jpeg_420}, slow = {.data = jpeg_progressive, .size = sizeof jpeg_progressive},
+                            half = {.data = jpeg_420, .size = 1500};
+    static char script[24000];
+    dgx_tcl_t   tcl;
+    dgx_jpeg_t  small = photo;
+    CHECK(setup(&tcl, 0));
+    CHECK(dgx_tcl_ref_add(&tcl, "&photo", &dgx_tcl_jpeg_type, (void *)&photo) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(&tcl, "&slow", &dgx_tcl_jpeg_type, (void *)&slow) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(&tcl, "&half", &dgx_tcl_jpeg_type, (void *)&half) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [dgx jpeg size &photo]\nputs [dgx jpeg size &photo -reduce 4]\n") && said("93 61\n23 15\n"));
+
+    clear();
+    CHECK(run(&tcl, "dgx jpeg draw &screen -20 -10 &photo\n"));
+    CHECK(dgx_jpeg_draw(expect, -20, -10, &photo, 0) == ESP_OK);
+    CHECK(same(screen, expect) && pixel(screen, 10, 10));
+    clear();
+    small.reduce = 2;
+    CHECK(run(&tcl, "dgx jpeg draw &screen 5 0 &photo -reduce 2 -turn 90\n"));
+    CHECK(dgx_jpeg_draw(expect, 5, 0, &small, DGX_VSCREEN_ORIENTED(DgxOutputRotate90CW)) == ESP_OK);
+    CHECK(same(screen, expect));
+    small.reduce = 8;
+    CHECK(run(&tcl, "dgx jpeg draw &screen 1 2 &photo -reduce 8 -scale 3 -opacity 100\n"));
+    CHECK(dgx_jpeg_draw(expect, 1, 2, &small, DGX_VSCREEN_SCALE(3) | DGX_VSCREEN_ALPHA(100)) == ESP_OK);
+    CHECK(same(screen, expect));
+
+    /* the bytes of a script, as they come from a connection */
+    clear();
+    size_t n = (size_t)snprintf(script, sizeof script, "set b [binary format cu* {");
+    for (size_t i = 0; i < sizeof jpeg_420; i++) n += (size_t)snprintf(script + n, sizeof script - n, "%d ", jpeg_420[i]);
+    snprintf(script + n, sizeof script - n, "}]\nputs [dgx jpeg size $b]\ndgx jpeg draw &screen 0 0 $b\n");
+    CHECK(run(&tcl, script) && said("93 61\n"));
+    CHECK(dgx_jpeg_draw(expect, 0, 0, &photo, 0) == ESP_OK && same(screen, expect));
+    /* far off the screen nothing is drawn */
+    CHECK(run(&tcl, "foreach x {-2147483648 -40000 40000 2147483647} {dgx jpeg draw &screen $x 0 &photo -scale 255\ndgx jpeg draw &screen 0 $x &photo}\n"));
+    CHECK(same(screen, expect));
+
+#define SAYS(command, message) CHECK(run(&tcl, "puts [catch {" command "} e]:$e\n") && said("1:" message "\n"))
+#define SLOW "a JPEG DGX does not decode: a progressive one, or of more than 8 bits a color"
+    SAYS("dgx jpeg draw &screen 0 0 &slow", SLOW);
+    SAYS("dgx jpeg size &slow", SLOW);
+    SAYS("dgx jpeg draw &screen 0 0 &half", "the picture is cut or spoiled: what has been decoded of it is drawn");
+    SAYS("dgx jpeg size hello", "not a JPEG picture");
+    SAYS("dgx jpeg draw &screen 0 0 {}", "not a JPEG picture");
+    SAYS("dgx jpeg size {}", "not a JPEG picture");
+    SAYS("dgx jpeg size &screen", "expected reference to jpeg but \"&screen\" refers to screen");
+    SAYS("dgx jpeg size &photo -reduce 3", "bad reduce 3: must be 1, 2, 4, or 8");
+    SAYS("dgx jpeg draw &screen 0 0 &photo -scale 0", "bad scale 0: must be from 1 to 255");
+    SAYS("dgx jpeg draw &screen 0 0 &photo -opacity -1", "bad opacity -1: must be from 0 to 255");
+#undef SLOW
+#undef SAYS
+    done(&tcl);
+}
+
+/* ---- Handwritten text ----------------------------------------------------- */
+
+static void test_writing(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    int              l, t, w, h;
+    char             line[80];
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(dgx_tcl_ref_add(&tcl, "&pen", &dgx_tcl_draw_font_type, (void *)&font0ss) == DGX_TCL_OK);
+    dgx_hw_context_t ctx = {.scr = expect, .font = &font0ss, .scale_x = 0.2f, .width = 2, .color = rgb(expect, 0x40ff80), .joined = true};
+
+    /* at once, and the place it takes */
+    clear();
+    dgx_hw_draw(&ctx, 4, 30, "min");
+    CHECK(run(&tcl, "dgx writing draw &screen 4 30 min -font &pen -scale 0.2 -width 2 -color 0x40ff80 -joined\n") && same(screen, expect));
+    corner(screen, &l, &t);
+    CHECK(l < 64);
+    CHECK(dgx_hw_bounds(&ctx, "min", &l, &t, &w, &h));
+    snprintf(line, sizeof line, "%d %d %d %d\n", l, t, w, h);
+    CHECK(run(&tcl, "puts [dgx writing size min -font &pen -scale 0.2 -width 2 -joined]\n") && said(line));
+    ctx.joined = false;
+    CHECK(dgx_hw_bounds(&ctx, "min", &l, &t, &w, &h));
+    snprintf(line, sizeof line, "%d %d %d %d\n", l, t, w, h);
+    CHECK(run(&tcl, "puts [dgx writing size min -font &pen -scale 0.2 -width 2]\nputs [dgx writing size {} -font &pen]\n"));
+    strcat(line, "0 0 0 0\n");
+    CHECK(said(line));
+
+    /* step by step: every frame is that of the same share of the effort in C, a step back changes nothing, the end is the whole text */
+    ctx.pace = dgx_hw_pace(&font0ss, 6);
+    dgx_hw_writing_t state;
+    clear();
+    dgx_hw_writing_begin_with(&state, &ctx, 4, 30, "min\n47");
+    const float effort = dgx_hw_text_effort(&font0ss, "min\n47", false, &ctx.pace);
+    CHECK(run(&tcl, "set text \"min\\n47\"\nset w [dgx writing new &screen 4 30 $text -font &pen -scale 0.2 -width 2 -color 0x40ff80]\nset text gone\n") &&
+          same(screen, expect));
+    static const float shares[] = {0, 0.1f, 0.125f, 0.5f, 0.3f, 0.9f};
+    float              most     = 0;
+    for (size_t k = 0; k < sizeof shares / sizeof shares[0]; k++) {
+        char text[60];
+        if (shares[k] > most) most = shares[k];
+        CHECK(!dgx_hw_writing_draw_to(&state, most * effort));
+        snprintf(text, sizeof text, "puts [dgx writing step $w %g]\n", (double)shares[k]);
+        CHECK(run(&tcl, text) && said("0\n") && same(screen, expect));
+    }
+    clear();
+    ctx.pace = (dgx_hw_pace_t){0};
+    CHECK(run(&tcl, "set w [dgx writing new &screen 4 30 \"min\\n47\" -font &pen -scale 0.2 -width 2 -color 0x40ff80]\n"
+                    "set n 0\nwhile {![dgx writing step $w [expr {$n / 7.0}]]} {incr n}\nputs $n\nputs [dgx writing step $w 0]\n") && said("7\n1\n"));
+    dgx_hw_draw(&ctx, 4, 30, "min\n47");
+    CHECK(same(screen, expect));
+
+    /* a soft pen, on a screen of 8 bits */
+    dgx_screen_t *ink = dgx_vscreen_init(64, 48, 8, DgxScreenRGB), *same_ink = dgx_vscreen_init(64, 48, 8, DgxScreenRGB);
+    CHECK(ink && same_ink && dgx_tcl_ref_add(&tcl, "&ink", &dgx_tcl_draw_screen_type, ink) == DGX_TCL_OK);
+    ctx.scr = same_ink, ctx.color = 255, ctx.width = 3 | DGX_PEN_SOFT;
+    dgx_hw_draw(&ctx, 4, 30, "47");
+    CHECK(run(&tcl, "dgx writing draw &ink 4 30 47 -font &pen -scale 0.2 -width 3 -soft\n") && same(ink, same_ink));
+    CHECK(run(&tcl, "dgx fill &ink 0\nset s [dgx writing new &ink 4 30 47 -font &pen -scale 0.2 -width 3 -soft]\n"
+                    "dgx writing step $s 0.4\ndgx writing step $s 1\n") && same(ink, same_ink));
+
+    /* the screen of a writing is held by it, and one destroyed, or another under its name, is an error */
+    CHECK(run(&tcl, "set p [dgx vscreen new 20 20]\nset v [dgx writing new $p 0 15 47 -font &pen -scale 0.1]\nunset p\n") && pixels.used == 800);
+    CHECK(run(&tcl, "puts [dgx writing step $v 1]\nunset v\n") && said("1\n") && !pixels.used);
+    CHECK(run(&tcl, "dgx vscreen new &p 20 20\nset v [dgx writing new &p 0 15 47 -font &pen -scale 0.1]\ndgx vscreen destroy &p\n"
+                    "puts [catch {dgx writing step $v 0.5} e]:$e\nunset v\n"));
+    CHECK(said("1:can not find screen named \"&p\"\n") && !pixels.used);
+    /* far off the screen there is nothing to draw, and the time goes all the same */
+    CHECK(run(&tcl, "set v [dgx writing new &screen 100000000 0 47 -font &pen]\nputs [dgx writing step $v 0.5][dgx writing step $v 1]\n") && said("01\n"));
+
+#define SAYS(command, message) CHECK(run(&tcl, "puts [catch {" command "} e]:$e\n") && said("1:" message "\n"))
+    SAYS("dgx writing draw &screen 0 0 a", "the font is not a handwritten one: dgx text draw draws with it");
+    SAYS("dgx writing size a", "the font is not a handwritten one: dgx text draw draws with it");
+    SAYS("dgx text draw &screen 0 9 a -font &pen", "a handwritten font is written by dgx writing draw");
+    SAYS("dgx text size a -font &pen", "a handwritten font is measured by dgx writing size");
+    SAYS("dgx writing draw &screen 0 0 a -font &pen -scale 0", "bad scale 0.0: must be above 0 and up to 255");
+    SAYS("dgx writing draw &screen 0 0 a -font &pen -width 0", "bad width 0: must be from 1 to 1436");
+    SAYS("dgx writing new &screen 0 0 a -font &pen -color -1", "bad color -1: must be 0xRRGGBB, from 0 to 0xffffff");
+    SAYS("dgx writing new &screen 0 0 a -font &pen -soft",
+         "-soft writes on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut");
+    CHECK(refused(&cmds, "dgx writing erase &screen\n", "unknown or ambiguous subcommand \"erase\": must be draw, new, size, or step"));
+#undef SAYS
+    done(&tcl);
+    CHECK(!pixels.used);
+    dgx_tcl_draw_memory(NULL);
+    dgx_screen_destroy(&ink);
+    dgx_screen_destroy(&same_ink);
+}
+
+/* ---- Dashed lines -------------------------------------------------------- */
+
+static void test_dash(void)
+{
+    dgx_tcl_t tcl;
+    CHECK(setup(&tcl, 0));
+    static const struct {
+        const char *words;
+        int         x0, y0, x1, y1;
+        uint32_t    dash;
+        uint8_t     bits;
+    } lines[] = {
+        {"2 5 60 5 0xffc800 -dash 0x0f -bits 6", 2, 5, 60, 5, 0x0f, 6},
+        {"60 40 1 7 0xffc800 -dash 0b00010111111 -bits 11", 60, 40, 1, 7, 0xbf, 11},
+        {"-9 3 20 90 0xffc800 -dash 0xc0000001 -bits 32", -9, 3, 20, 90, 0xc0000001u, 32},
+        /* bits past the length are none of the pattern */
+        {"2 5 60 30 0xffc800 -dash -1 -bits 5", 2, 5, 60, 30, 0xffffffffu, 5},
+        {"2 5 60 30 0xffc800 -dash 0 -bits 32", 2, 5, 60, 30, 0, 32},
+        {"7 7 7 7 0xffc800 -dash 1 -bits 2", 7, 7, 7, 7, 1, 2},
+    };
+    for (size_t k = 0; k < sizeof lines / sizeof lines[0]; k++) {
+        char text[120], line[20];
+        under_both();
+        const uint32_t next = dgx_draw_line_mask(expect, lines[k].x0, lines[k].y0, lines[k].x1, lines[k].y1, rgb(expect, 0xffc800), rgb(expect, 0x102040),
+                                                 lines[k].dash, lines[k].bits);
+        snprintf(text, sizeof text, "puts [dgx line &screen %s -bg 0x102040]\n", lines[k].words);
+        snprintf(line, sizeof line, "%d\n", (int)(int32_t)next);
+        CHECK(run(&tcl, text) && said(line) && same(screen, expect));
+    }
+    /* the lowest bit is the first pixel */
+    under_both();
+    CHECK(run(&tcl, "dgx line &screen 10 9 30 9 0xff0000 -dash 0b00111 -bits 5 -bg 0x0000ff\n"));
+    CHECK(pixel(screen, 12, 9) == 0xff0000 && pixel(screen, 13, 9) == 0x0000ff && pixel(screen, 14, 9) == 0x0000ff && pixel(screen, 15, 9) == 0xff0000);
+    /* a line in pieces, each going on with the pattern the last one gave, is the line in one: the pattern has its highest bit set too */
+    under_both();
+    dgx_draw_line_mask(expect, 0, 20, 63, 20, rgb(expect, 0xffc800), rgb(expect, 0x102040), 0x9000f0f5u, 32);
+    CHECK(run(&tcl, "set d 0x9000f0f5\n"
+                    "foreach {from to} {0 6 7 7 8 40 41 63} {\n"
+                    "  set d [dgx line &screen $from 20 $to 20 0xffc800 -dash $d -bits 32 -bg 0x102040]\n"
+                    "}\n") && same(screen, expect));
+    /* a line with no pattern gives nothing */
+    CHECK(run(&tcl, "puts <[dgx line &screen 0 0 40 20 0xffc800]>\n") && said("<>\n"));
+
+    static const struct {
+        const char *words, *error;
+    } wrong[] = {
+        {"-dash 0 -bg 0", "a dashed line takes -dash, -bits and -bg together"},
+        {"-dash 5 -bits 4", "a dashed line takes -dash, -bits and -bg together"},
+        {"-bg 0", "a dashed line takes -dash, -bits and -bg together"},
+        {"-dash 5 -bits 0 -bg 0", "bad length 0 of the pattern: must be from 1 to 32 bits"},
+        {"-dash 5 -bits 33 -bg 0", "bad length 33 of the pattern: must be from 1 to 32 bits"},
+        {"-dash 5 -bits 4 -bg 0x1000000", "bad color 16777216: must be 0xRRGGBB, from 0 to 0xffffff"},
+        {"-dash 5 -bits 4 -bg 0 -width 2", "a dashed line is one pixel wide, without -round and paint"},
+        {"-dash 5 -bits 4 -bg 0 -round", "a dashed line is one pixel wide, without -round and paint"},
+        {"-dash 5 -bits 4 -bg 0 -soft", "a dashed line is one pixel wide, without -round and paint"},
+    };
+    for (size_t k = 0; k < sizeof wrong / sizeof wrong[0]; k++) {
+        char text[160], line[120];
+        snprintf(text, sizeof text, "puts [catch {dgx line &screen 0 0 9 9 0 %s} e]:$e\n", wrong[k].words);
+        snprintf(line, sizeof line, "1:%s\n", wrong[k].error);
+        CHECK(run(&tcl, text) && said(line));
+    }
+    CHECK(run(&tcl, "puts [catch {dgx line &screen 0 0 40000 9 0 -dash 5 -bits 4 -bg 0} e]:$e\n") &&
+          said("1:bad point 40000: a dashed line must lie within 32767 pixels\n"));
+    done(&tcl);
+}
+
+/* ---- The display ---------------------------------------------------------- */
+
+/* what a display was told: its light and its picture as 1 or 0, its brightness; the backlight line fails when asked to */
+static int       lit, shown, bright;
+static esp_err_t light_err;
+
+static void told_orientation(dgx_screen_t *scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
+{
+    if (swap_xy != scr->swap_xy) {
+        const int w = scr->width;
+        scr->width  = scr->height;
+        scr->height = w;
+    }
+    scr->dir_x   = dir_x;
+    scr->dir_y   = dir_y;
+    scr->swap_xy = swap_xy;
+}
+
+static esp_err_t told_backlight(dgx_screen_t *scr, bool on)
+{
+    (void)scr;
+    lit = on;
+    return light_err;
+}
+
+static esp_err_t told_display(dgx_screen_t *scr, bool on)
+{
+    (void)scr;
+    shown = on;
+    return ESP_OK;
+}
+
+static esp_err_t told_brightness(dgx_screen_t *scr, uint8_t level)
+{
+    (void)scr;
+    bright = level;
+    return ESP_OK;
+}
+
+/* where a pixel of the screen is seen on a panel of 64 by 48, whose columns run from the right when it is mirrored */
+static void seen(const dgx_screen_t *s, bool mirror, int x, int y, int *column, int *row)
+{
+    int c = s->swap_xy ? y : x, r = s->swap_xy ? x : y;
+    if (s->dir_x == DgxScreenRightLeft) c = 63 - c;
+    if (s->dir_y == DgxScreenBottomTop) r = 47 - r;
+    *column = mirror ? 63 - c : c;
+    *row    = r;
+}
+
+/* the way the top edge of the picture runs as it is seen, in quarter turns clockwise from left to right; -1 for a picture seen mirrored */
+static int seen_turn(const dgx_screen_t *s, bool mirror)
+{
+    int c0, r0, cx, rx, cy, ry;
+    seen(s, mirror, 0, 0, &c0, &r0);
+    seen(s, mirror, 1, 0, &cx, &rx);
+    seen(s, mirror, 0, 1, &cy, &ry);
+    cx -= c0, rx -= r0, cy -= c0, ry -= r0;
+    if (cx * ry - rx * cy != 1) return -1;
+    return cx == 1 ? 0 : rx == 1 ? 1 : cx == -1 ? 2 : 3;
+}
+
+static void test_display(void)
+{
+    static const dgx_screen_control_t all   = {.orientation = told_orientation, .backlight = told_backlight, .display = told_display, .brightness = told_brightness};
+    static const dgx_screen_control_t bare  = {0};
+    static const dgx_orientation_t    way[] = {DgxScreenLeftRight, DgxScreenRightLeft};
+
+    dgx_tcl_t                         tcl;
+    const dgx_screen_control_t *const control = screen->control;
+    CHECK(setup(&tcl, 0));
+    screen->control = &all;
+    CHECK(run(&tcl, "dgx display backlight &screen on; dgx display off &screen; dgx display brightness &screen 200\n") && lit == 1 && !shown && bright == 200);
+    CHECK(run(&tcl, "dgx display backlight &screen 0; dgx display on &screen; dgx display brightness &screen 0\n") && !lit && shown == 1 && !bright);
+    CHECK(run(&tcl, "foreach n {-1 256} {puts [catch {dgx display brightness &screen $n} e]:$e}\n") &&
+          said("1:bad brightness -1: must be from 0 to 255\n1:bad brightness 256: must be from 0 to 255\n") && !bright);
+    light_err = ESP_FAIL;
+    CHECK(run(&tcl, "puts [catch {dgx display backlight &screen on} e o]:$e:[lindex [dict get $o -errorcode] 0]\n") &&
+          said("1:the display did not take the command:ESP_ERR\n"));
+    light_err = ESP_OK;
+
+    /* from each of the eight ways a program may set a display up, on a panel where that way is not seen mirrored */
+    for (int n = 0; n < 8; n++) {
+        const dgx_orientation_t x = way[n & 1], y = way[n >> 1 & 1];
+        const bool              swap = n >> 2, mirror = (x != y) != swap;
+        done(&tcl);
+        CHECK(setup(&tcl, 0));
+        CHECK(dgx_screen_orientation(screen, x, y, swap) == ESP_OK);
+        const int from = seen_turn(screen, mirror);
+        CHECK(from >= 0);
+        static const int turns[] = {1, 2, 3, 0, 3, 2, 1, 1, 0, 2, 0};
+        for (size_t k = 0; k < sizeof turns / sizeof turns[0]; k++) {
+            char text[64];
+            snprintf(text, sizeof text, "dgx display turn &screen %d\n", turns[k] * 90);
+            CHECK(run(&tcl, text));
+            CHECK(seen_turn(screen, mirror) == ((from + turns[k]) & 3));
+            CHECK(screen->width == (screen->swap_xy ? 48 : 64));
+        }
+        CHECK(screen->dir_x == x && screen->dir_y == y && screen->swap_xy == swap);
+        /* the program sets the display up anew: the degrees are counted from there */
+        CHECK(run(&tcl, "dgx display turn &screen 90\n"));
+        CHECK(dgx_screen_orientation(screen, x, y, swap) == ESP_OK);
+        CHECK(run(&tcl, "dgx display turn &screen 90\n") && seen_turn(screen, mirror) == ((from + 1) & 3));
+    }
+    CHECK(dgx_screen_orientation(screen, DgxScreenLeftRight, DgxScreenTopBottom, false) == ESP_OK);
+    CHECK(run(&tcl, "dgx display turn &screen 270; puts [dgx size &screen]; dgx display turn &screen 0; puts [dgx size &screen]\n") && said("48 64\n64 48\n"));
+    CHECK(run(&tcl, "foreach n {45 360 -90} {puts [catch {dgx display turn &screen $n} e]:$e}\n") &&
+          said("1:bad turn 45: must be 0, 90, 180, or 270\n1:bad turn 360: must be 0, 90, 180, or 270\n1:bad turn -90: must be 0, 90, 180, or 270\n"));
+
+    /* a display that can do none of it, and a screen in memory */
+    static const char *const errors = "the screen has no backlight line of its own\nthe screen has no brightness to set\n"
+                                      "the screen cannot be turned on and off\nthe screen cannot be turned on and off\nthe screen cannot be turned\n";
+    for (int n = 0; n < 2; n++) {
+        screen->control = n ? NULL : &bare;
+        CHECK(run(&tcl, "foreach c {{backlight 1} {brightness 9} {on} {off} {turn 90}} {\n"
+                        "  set a [lindex $c 1]\n"
+                        "  switch [lindex $c 0] {\n"
+                        "    backlight {catch {dgx display backlight &screen $a} e}\n"
+                        "    brightness {catch {dgx display brightness &screen $a} e}\n"
+                        "    on {catch {dgx display on &screen} e}\n"
+                        "    off {catch {dgx display off &screen} e}\n"
+                        "    turn {catch {dgx display turn &screen $a} e}\n"
+                        "  }\n"
+                        "  puts $e\n"
+                        "}\n") && said(errors));
+    }
+    CHECK(screen->width == 64 && !screen->swap_xy && !screen->turned);
+    screen->control = control;
+    CHECK(refused(&cmds, "dgx display\n", "wrong # args: should be \"dgx display subcommand ?arg ...?\""));
+    CHECK(refused(&cmds, "dgx display dim &screen\n", "unknown or ambiguous subcommand \"dim\": must be backlight, brightness, off, on, or turn"));
+    CHECK(refused(&cmds, "dgx display backlight &screen maybe\n", "expected boolean value but got \"maybe\""));
     done(&tcl);
 }
 
@@ -1862,9 +2696,17 @@ int main(void)
     test_chart_example();
     test_chart_edges();
     test_morph_dots();
+    test_morph_texts();
+    test_glow();
     test_morph_depths();
     test_morph_strokes();
     test_morph_errors();
+    test_copy_options();
+    test_writing();
+    test_jpeg();
+    test_overlay();
+    test_dash();
+    test_display();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);

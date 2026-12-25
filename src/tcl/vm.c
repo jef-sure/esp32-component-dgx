@@ -5043,6 +5043,22 @@ static bool c_exact(const dgx_tcl_t *tcl, const char *name, size_t len, const ch
     return false;
 }
 
+/* a subcommand put among those of the error in the order of their names; one of a group takes a place for the whole group */
+static COLD void sub_told(const dgxt_sub_match_t *m, const char *sub, const char **subs, uint32_t *count)
+{
+    size_t      len, tlen;
+    const char *word = dgxt_cdesc_sub_word(m, sub, &len);
+    for (uint32_t i = 0; i < *count; i++) {
+        const char *told = dgxt_cdesc_sub_word(m, subs[i], &tlen);
+        if (tlen == len && !memcmp(told, word, len)) return;
+    }
+    if (*count == DGX_TCL_WORDS_MAX) return;
+    uint32_t at = (*count)++;
+    for (; at && strcmp(subs[at - 1], sub) > 0; at--)
+        subs[at] = subs[at - 1];
+    subs[at] = sub;
+}
+
 /*
  * The subcommand of a command in C of a name, from any set, that the text
  * of m names in its group: the whole word, or any unambiguous prefix. false
@@ -5061,12 +5077,7 @@ static COLD bool c_sub(const dgx_tcl_t *tcl, const char *name, size_t len, dgxt_
             for (n = set_range(s, name, len, &first); n--; first++) {
                 const dgx_tcl_command_t *d = set_command(s, first);
                 if (!d->sub || !dgxt_cdesc_sub_word(m, d->sub, &wlen)) continue;
-                if (pass && *count < DGX_TCL_WORDS_MAX) {
-                    uint32_t at = (*count)++;
-                    for (; at && strcmp(subs[at - 1], d->sub) > 0; at--)
-                        subs[at] = subs[at - 1];
-                    subs[at] = d->sub;
-                }
+                if (pass) sub_told(m, d->sub, subs, count);
                 if (!pass && dgxt_cdesc_sub_try(m, d)) *f = (dgxt_native_t){d, s->ctx};
             }
         if (m->matches == 1) return true;

@@ -12,6 +12,7 @@
 
 #include "dgxf_font.h"
 #include "fonts/TerminusTTFMedium12.h"
+#include "../host/test_jpeg_files.h"
 #include "../images/dgxi_make.h"
 
 static int write_file(const char *dir, const char *name, const void *data, size_t size)
@@ -41,6 +42,7 @@ int main(int argc, char *argv[])
     }
     static const char big[60000];
     if (write_file(argv[1], "texts/big.bin", big, sizeof big)) return 1;
+    if (write_file(argv[1], "pictures/card.jpg", jpeg_420, sizeof jpeg_420)) return 1;
     const uint32_t size = dgxi_make(&icon, bytes);
     /* the colors of its two entries, after the head and the table of two pictures, bright on a black screen */
     bytes[96] = 255, bytes[101] = 255;

@@ -7,6 +7,7 @@
  *
  *     romfs picture pack path          a picture of a .dgxi file, for dgx image draw and the rest of dgx image
  *     romfs font pack path             a font of a .dgxf file, for -font of dgx text draw, dgx text size and dgx chart axis
+ *     romfs jpeg pack path             a JPEG picture, for dgx jpeg
  *     romfs read pack path ?-bytes?    the file as a text, which must be UTF-8, or as a value of bytes
  *     romfs list pack ?path?           the names of a directory, the root without a path, directories ending in /
  *     romfs exists pack path           1 for a file or a directory of the pack, else 0

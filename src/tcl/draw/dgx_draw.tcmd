@@ -1,4 +1,4 @@
-# The commands dgx of DGX that draw on a screen: their functions are in dgx_draw.c and dgx_shape.c. A screen is a
+# The commands dgx of DGX that draw on a screen: their functions are in dgx_draw.c and dgx_display.c. A screen is a
 # reference, a display or a screen in memory the program lends, or one a script made by dgx vscreen new (dgx_vscreen.tcmd);
 # a color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color of the screen. dgx_tcl_init() adds the set when
 # the scripts of the build call one of its commands, and a firmware whose scripts call none holds nothing of it.
@@ -19,7 +19,8 @@ command dgx fill     {screen screen} {color int}
 # dgx pixel get is in dgx_vscreen.tcmd
 subcommand dgx pixel set {screen screen} {x int} {y int} {color int}
 command dgx line     {screen screen} {x0 int} {y0 int} {x1 int} {y1 int} {color int} {-width int 1} {-round} \
-                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
+                     {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list} {-dash uint32 0} {-bits int 0} \
+                     {-bg int -1} {given given}
 command dgx rect     {screen screen} {x float} {y float} {width float} {height float} {color int} {-fill} \
                      {-radius float 0} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
 command dgx circle   {screen screen} {x int} {y int} {radius int} {color int} {-fill} \
@@ -54,3 +55,11 @@ command dgx unclip   {screen screen}
 command dgx batch    {screen screen} {body body}
 command dgx flush    {screen screen}
 command dgx snapshot {screen screen} {name any} {x int 0} {y int 0} {width int 0} {height int 0}
+
+# What a display can be told besides its picture, in dgx_display.c: degrees are clockwise, 0, 90, 180 or 270, from how
+# the program set the display up
+subcommand dgx display backlight  {screen screen} {on bool}
+subcommand dgx display brightness {screen screen} {level int}
+subcommand dgx display on         {screen screen}
+subcommand dgx display off        {screen screen}
+subcommand dgx display turn       {screen screen} {degrees int}
