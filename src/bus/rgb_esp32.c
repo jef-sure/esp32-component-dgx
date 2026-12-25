@@ -64,6 +64,7 @@
 #endif
 #include "dgx_fb_flip_priv.h"
 #include "dgx_fb_tiles_priv.h"
+#include "dgx_rgb_spi_priv.h"
 #include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "../dgx_clip_priv.h"
@@ -119,6 +120,8 @@
 typedef struct _dgx_rgb_bus_t {
     dgx_bus_protocols_t    protocols;
     dgx_rgb_pins_t         pins;
+    dgx_rgb_spi_t          spi;         /* the wires of the commands of the panel */
+    bool                   has_spi;     /* the program gave them */
     uint32_t               pclk_hz;
     esp_lcd_panel_handle_t panel;
     dgx_fb_area_t          area;
@@ -491,8 +494,18 @@ static void dgx_rgb_dispose_bus_func(struct _dgx_bus_protocols_t *_bus)
 
 dgx_bus_protocols_t *dgx_rgb_init(const dgx_rgb_pins_t *pins, uint32_t pclk_hz)
 {
+    return dgx_rgb_init_with(pins, pclk_hz, NULL);
+}
+
+dgx_bus_protocols_t *dgx_rgb_init_with(const dgx_rgb_pins_t *pins, uint32_t pclk_hz, const dgx_rgb_options_t *options)
+{
     if (!pins || !pclk_hz) {
         ESP_LOGE(TAG, "dgx_rgb_init needs the pins and the pixel clock");
+        return NULL;
+    }
+    const dgx_rgb_spi_pins_t *spi = options ? options->spi : NULL;
+    if (spi && !(GPIO_IS_VALID_OUTPUT_GPIO(spi->cs) && GPIO_IS_VALID_OUTPUT_GPIO(spi->sck) && GPIO_IS_VALID_OUTPUT_GPIO(spi->sda))) {
+        ESP_LOGE(TAG, "the commands of the panel need CS, SCK and SDA, not GPIO %d, %d and %d", (int)spi->cs, (int)spi->sck, (int)spi->sda);
         return NULL;
     }
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)calloc(1, sizeof(dgx_rgb_bus_t));
@@ -518,7 +531,17 @@ dgx_bus_protocols_t *dgx_rgb_init(const dgx_rgb_pins_t *pins, uint32_t pclk_hz)
         dgx_rgb_dispose_bus_func(&bus->protocols);
         return NULL;
     }
+    if (spi) {
+        dgx_rgb_spi_begin(&bus->spi, spi);
+        bus->has_spi = true;
+    }
     return &bus->protocols;
+}
+
+dgx_bus_protocols_t *dgx_rgb_spi_bus(dgx_bus_protocols_t *_bus)
+{
+    dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)_bus;
+    return bus->has_spi ? &bus->spi.protocols : NULL;
 }
 
 uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus)

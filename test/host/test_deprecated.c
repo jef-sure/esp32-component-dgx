@@ -29,6 +29,7 @@
 #include "drivers/jd9165.h"
 #include "drivers/jd9365.h"
 #include "drivers/nv3041a.h"
+#include "drivers/rgb_panel.h"
 #include "drivers/sh1106.h"
 #include "drivers/ssd1306.h"
 #include "drivers/ssd1309.h"
@@ -220,6 +221,11 @@ void old_program(dgx_screen_t *scr, dgx_screen_t *picture, dgx_bus_protocols_t *
     easing = DGX_MORPH_SMOOTHSTEP;                                          // deprecated
     eased += dgx_ease(easing, dgx_ease_progress(0, 1, 2));
     (void)eased;
+
+    /* the panels of the RGB bus */
+    const dgx_rgb_panel_t *rgb_panel = &dgx_rgb_panel_jc8048b070n;          // deprecated
+    rgb_panel                        = &dgx_rgb_panel_jc1060f570;           // deprecated
+    (void)rgb_panel;
 
     /* JPEG */
     dgx_jpeg_t jpeg = {0};

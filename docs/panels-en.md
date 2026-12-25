@@ -35,13 +35,14 @@ board does not wire.
 | SSD1680 | e-paper of black, white and red, 128x296 and 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
 | JD9165 | color TFT, 1024x600 | DSI; on RGB it is an RGB panel, the last row | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | color TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
-| ST7701S | color TFT, 480x800 | DSI | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
-| an RGB panel (EK9716, ST7262, JD9165, ...) | color TFT, 800x480 and 1024x600 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
+| ST7701S | color TFT, 480x800 | DSI; on RGB it is an RGB panel, the last row | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
+| an RGB panel (EK9716, ST7262, JD9165, ST7701S, ...) | color TFT, 800x480, 1024x600 and 480x480 described | RGB | `dgx_rgb_panel_init(bus, &panel, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_RGB` |
 
 Common parameters:
 
 - `bus` — a `dgx_bus_protocols_t *` from `dgx_spi_init()`, `dgx_qspi_init()`,
-  `dgx_i2c_init()`, `dgx_p8_init()`, `dgx_dsi_init()` or `dgx_rgb_init()`.
+  `dgx_i2c_init()`, `dgx_p8_init()`, `dgx_dsi_init()`, `dgx_rgb_init()` or
+  `dgx_rgb_init_with()`.
 - `rst` — reset GPIO, or `GPIO_NUM_NC` if the panel has no reset line.
 - `backlight` (every display with a backlight: the color TFTs and the mono
   LCDs; the OLEDs and e-paper have none) — backlight GPIO, high for on, or
@@ -129,12 +130,12 @@ JC1060P470 board. On the VIEWE UEP4S070 the same panel is mounted upside
 down: `dgx_jd9165_init_with()` with `upside_down` makes the controller scan
 it from the opposite corner. A JD9165 on an RGB bus, as on the Guition
 JC1060F570C, needs neither this driver nor its commands: it is an RGB panel,
-`dgx_rgb_panel_jc1060f570`, told of below. JD9365 works the same way: an 800x1280 portrait panel with
+`dgx_rgb_panel_jd9165_1024x600`, told of below. JD9365 works the same way: an 800x1280 portrait panel with
 the init commands of the newer panel of the 10.1-inch Guition JC8012P4A1C
 board, 2 MB a frame at 16 bits. So does ST7701S, a 480x800 portrait panel
 with the init commands of the 4.3-inch Guition JC4880P443C board, 750 KB a
-frame at 16 bits; only the MIPI-DSI kind of that controller is driven, not
-one on an RGB bus. The last argument of the constructor, `frames`, chooses
+frame at 16 bits; an ST7701S on an RGB bus is an RGB panel,
+`dgx_rgb_panel_st7701_480x480` below. The last argument of the constructor, `frames`, chooses
 how the screen is updated:
 
 | `frames` | Frame buffers | Tearing |
@@ -152,10 +153,10 @@ tasks. How the bus is built and what was measured on it is in
 ([Russian](dsi-display-ru.md)), and
 [examples/dsi_demo](../examples/dsi_demo) is a working program.
 
-A panel on the parallel RGB interface of an ESP32-S3 or an ESP32-S31 has no memory and
-takes no commands: its controller is set up by pins on the panel, so it is
+A panel on the parallel RGB interface of an ESP32-S3 or an ESP32-S31 has no memory, and
+most take no commands: the controller is set up by pins on the panel, so it is
 described, not driven. `dgx_rgb_panel_t` holds its size, porches and the
-pixel clock its sheet allows, and `dgx_rgb_panel_jc8048b070n` is the 7-inch
+pixel clock its sheet allows, and `dgx_rgb_panel_ek9716_800x480` is the 7-inch
 800x480 panel of the Sunton ESP32-8048S070. The bus keeps the frame buffer
 in PSRAM, 750 KB for 800x480, and sends it through two bounce buffers in
 internal memory; the pixel clock is an argument of `dgx_rgb_init()`, 33 MHz
@@ -169,10 +170,16 @@ what it costs the processor:
 [docs/rgb-display-en.md](rgb-display-en.md)
 ([Russian](rgb-display-ru.md)).
 
-`dgx_rgb_panel_jc1060f570` is the 7-inch 1024x600 panel of the Guition
+`dgx_rgb_panel_jd9165_1024x600` is the 7-inch 1024x600 panel of the Guition
 JC1060F570C, an ESP32-S31, a JD9165 at 44 MHz. That chip sends the frame
 buffer straight from PSRAM: no bounce buffers, and the display may be made
 on either core.
+
+`dgx_rgb_panel_st7701_480x480` is the round 2.1-inch 480x480 panel of the
+Elecrow CrowPanel 2.1 rotary display, an ESP32-S3, at 16 MHz. Its ST7701S is
+set up by commands on three more wires, which the program gives to
+`dgx_rgb_init_with()`:
+[Panels that take commands](rgb-display-en.md#panels-that-take-commands).
 
 NV3041A is the controller of 4.3-inch 480x272 panels on a QSPI bus, as on
 the Guition JC4827W543 (ESP32-S3). The driver has the init commands of that

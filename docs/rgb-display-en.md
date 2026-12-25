@@ -22,16 +22,17 @@ static const dgx_rgb_pins_t pins = {
              GPIO_NUM_1, GPIO_NUM_14, GPIO_NUM_21, GPIO_NUM_47, GPIO_NUM_48, GPIO_NUM_45},
 };
 dgx_bus_protocols_t *bus = dgx_rgb_init(&pins, 33000000);
-dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jc8048b070n, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_ek9716_800x480, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
 ```
 
 These are the pins of a Sunton ESP32-8048S070. The pixel clock belongs to
 the bus because it is the board's: the panel allows a range, and the board
 holds what its PSRAM can feed while the program draws.
 
-An RGB panel takes no commands. Its controller (EK9716, ST7262, ILI6122 and
-the like) is set up by pins on the panel, and a program sees only the size
-and the timing. So there is no driver per controller: a panel is a
+Most RGB panels take no commands. Their controller (EK9716, ST7262, ILI6122
+and the like) is set up by pins on the panel, and a program sees only the size
+and the timing. Those that do are in
+[Panels that take commands](#panels-that-take-commands). So there is no driver per controller: a panel is a
 `dgx_rgb_panel_t`, with its size, porches, sync levels and the pixel clock
 its sheet allows. Another panel is another description. When the clock of
 the bus lies outside that range, the log says so once and the display
@@ -42,6 +43,84 @@ The last argument is one frame buffer, `DgxRgbOneFrame`, or two,
 orientations, `dgx_screen_orientation()`, and `dgx_screen_backlight()`
 switches the backlight line. A pixel can be read back. Color is 16-bit
 only: the bus has the 16 lines of RGB565.
+
+## Panels that take commands
+
+An ST7701S shows nothing until it has been set up by a table of commands. It
+takes them on three wires of their own, CS, SCK and SDA, which the sheets call
+a 3-line SPI: there is no D/C line, and every word is nine bits, the first of
+them 0 for a command and 1 for a parameter. The program gives the wires to
+the bus, and the description of the panel has the table. This is the round
+2.1-inch panel of the Elecrow CrowPanel 2.1 rotary display:
+
+```c
+static const dgx_rgb_pins_t pins = {
+    .pclk = GPIO_NUM_41, .hsync = GPIO_NUM_15, .vsync = GPIO_NUM_7, .de = GPIO_NUM_40, .disp = GPIO_NUM_NC,
+    .data = {GPIO_NUM_5, GPIO_NUM_45, GPIO_NUM_48, GPIO_NUM_47, GPIO_NUM_21, GPIO_NUM_14, GPIO_NUM_13, GPIO_NUM_12, GPIO_NUM_11, GPIO_NUM_10,
+             GPIO_NUM_9, GPIO_NUM_46, GPIO_NUM_3, GPIO_NUM_8, GPIO_NUM_18, GPIO_NUM_17},
+};
+dgx_bus_protocols_t *bus = dgx_rgb_init_with(&pins, 16000000, &(dgx_rgb_options_t){
+    .spi = &(dgx_rgb_spi_pins_t){.cs = GPIO_NUM_16, .sck = GPIO_NUM_2, .sda = GPIO_NUM_1},
+});
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_st7701_480x480, GPIO_NUM_NC, GPIO_NUM_6, 16, DgxScreenRGB, DgxRgbTwoFrames);
+```
+
+The processor sets the levels of the three wires itself, so they may be any
+GPIOs and no SPI host is taken. The table goes before the first frame. After
+it the wires are used by `dgx_screen_display()` alone, which turns the picture
+off and on; a panel with no commands returns `ESP_ERR_NOT_SUPPORTED` there.
+A panel with a table on a bus without the wires is refused, and the log says
+what is missing.
+
+The size and the controller do not tell the table: the voltages, the gamma
+and the order of the rows are of the panel. The one of
+`dgx_rgb_panel_st7701_480x480` is of the P021B002 on that board, and another
+480x480 panel with an ST7701S may want its own. A program can describe its
+panel itself, with the table and the timing from the maker's example:
+
+```c
+#include "drivers/rgb_panel.h"
+
+static const dgx_lcd_init_cmd_t my_commands[] = {
+    {0xFF, 0, 5, 0, {0x77, 0x01, 0x00, 0x00, 0x10}}, // bank 0
+    /* ... */
+    {0x11, 0, 0, 120, {0}}, // sleep out
+    {0x29, 0, 0, 20, {0}},  // display on
+    {0, 0, 0xff, 0, {0}}    // the end
+};
+static const dgx_rgb_panel_t my_panel = {
+    .name  = "ST7701 480x854",
+    .video = {.width = 480, .height = 854, /* the timing */},
+    .init  = my_commands,
+};
+```
+
+Table 1. The Elecrow CrowPanel 2.1 rotary display.
+
+| | |
+| --- | --- |
+| Chip | ESP32-S3R8, 16 MB of flash, 8 MB of octal PSRAM at 80 MHz |
+| Panel | P021B002, 2.1 inches, round, 480x480, IPS, an ST7701S |
+| Timing | rows and frames: sync 4, back porch 20, front porch 10; 514 x 514 clocks a frame; data on the rising edge |
+| Pixel clock | the sheet of the panel allows up to 30 MHz; the maker's demo runs 12, 45 frames a second; 16 MHz are 60 |
+| Power and reset | bits 3 and 4 of a PCF8574 at 0x21 on I2C, SDA 38 and SCL 39 |
+| Backlight | GPIO 6, on when high |
+| USB | the chip's own, through the connector "USB 5V IN" |
+
+The reset line of this panel is not on a GPIO. The program sets bit 3 of the
+PCF8574 high, holds bit 4 low for 20 ms and waits 120 ms after it is high
+again, all before `dgx_rgb_panel_init()`, which gets `GPIO_NUM_NC`.
+
+The panel takes 30 MHz as well, but a higher clock leaves less for drawing.
+Counted on the board with IDF 5.5.4 and two frame buffers, a program drawing
+bars in a 480x240 virtual screen and sending it to the display:
+
+| Pixel clock | Frames a second | Copies, of a core | Pictures drawn a second |
+| --- | --- | --- | --- |
+| 16 MHz | 60.5 | 8% | 40 |
+| 30 MHz | 113.6 | 42% | 27 |
+
+With two frame buffers a frame changes whole at either clock.
 
 ## How the bus works
 
@@ -87,9 +166,9 @@ could not keep up, and the picture shook up and down.
 **At 33 MHz the other core keeps off PSRAM.** What the other core does in
 PSRAM slows the copy just as drawing there does. A bench that copied PSRAM
 to PSRAM on the other core, 18 MB a second, broke the picture at 33 MHz even
-with the display on the drawing core. Table 1 gives the clocks that hold.
+with the display on the drawing core. Table 2 gives the clocks that hold.
 
-Table 1. Whether the bus keeps up, by pixel clock and by what the other core
+Table 2. Whether the bus keeps up, by pixel clock and by what the other core
 does: no copy starts after the panel has begun to send its bounce buffer.
 Two frame buffers, the rows of each copy brought into the cache before it.
 
@@ -139,9 +218,9 @@ period late merges two of its events into one, and from then on every copy
 goes into the buffer the panel is sending: the start of every band of 10
 rows shows what was there before, and the picture keeps short stripes until
 the display is made again. Without the option esp_lcd counts anew at every
-frame and mends itself there. Table 2 shows it on the board.
+frame and mends itself there. Table 3 shows it on the board.
 
-Table 2. The copies that went into the bounce buffer being sent, out of
+Table 3. The copies that went into the bounce buffer being sent, out of
 about 8570 in three seconds of a still picture right after a phase whose
 copies came late, and the three seconds after that. An ESP32-S3 with the
 bus at 33 MHz, IDF 5.5.4.
@@ -163,7 +242,7 @@ The bus was made for the Sunton ESP32-8048S070 and checked on one by a
 contributor, by eye and by the log of its serial port. The facts below are
 from the maker's archive and its schematic V1.1.
 
-Table 3. The Sunton ESP32-8048S070.
+Table 4. The Sunton ESP32-8048S070.
 
 | | |
 | --- | --- |
@@ -192,7 +271,7 @@ Before the bus, a bench swept the pixel clock from 12 to 33 MHz in three
 setups: at every clock four seconds of a still picture, then five seconds
 with the processor drawing bars into the frame buffer as fast as it could.
 
-Table 4. What the screen showed, by setup and pixel clock.
+Table 5. What the screen showed, by setup and pixel clock.
 
 | Setup | Still picture | While drawing |
 | --- | --- | --- |
@@ -219,7 +298,7 @@ interrupt on the core that made the display. Without the rows brought into
 the cache before it, the copy read them from PSRAM as it went, and at
 33 MHz took half of that core; with them it reads the cache.
 
-Table 5. The share of the core that made the display the copies take, with
+Table 6. The share of the core that made the display the copies take, with
 the picture still and while the processor draws bars into it as fast as it
 can, without the rows brought into the cache before each copy and with
 them. The display on the core that draws, two frame buffers, the Guition
@@ -304,7 +383,7 @@ static bool rgb_bench_kept(dgx_rgb_bench_t *bench)
     const bool found = nvs_get_blob(nvs, "rgb_bench", bench, &size) == ESP_OK && size == sizeof(*bench);
     nvs_close(nvs);
     return found && bench->version == DGX_RGB_BENCH_VERSION && bench->size == sizeof(*bench) &&
-           bench->width == dgx_rgb_panel_jc8048b070n.video.width && bench->height == dgx_rgb_panel_jc8048b070n.video.height;
+           bench->width == dgx_rgb_panel_ek9716_800x480.video.width && bench->height == dgx_rgb_panel_ek9716_800x480.video.height;
 }
 
 static void rgb_bench_keep(const dgx_rgb_bench_t *bench)
@@ -326,7 +405,7 @@ void app_main(void)
     const bool           kept = rgb_bench_kept(&bench);
     const uint32_t       hz   = kept ? dgx_rgb_advise(&bench) : 0;
     dgx_bus_protocols_t *bus  = dgx_rgb_init(&pins, hz ? hz : 16000000);
-    dgx_screen_t        *lcd  = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jc8048b070n, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
+    dgx_screen_t        *lcd  = dgx_rgb_panel_init(bus, &dgx_rgb_panel_ek9716_800x480, GPIO_NUM_NC, GPIO_NUM_2, 16, DgxScreenRGB, DgxRgbTwoFrames);
     /* ... the rest of the program started: Wi-Fi, its other tasks ... */
     if (!kept && dgx_rgb_bench(bus, &bench)) {
         rgb_bench_keep(&bench);
@@ -345,7 +424,7 @@ measures again: it erases the key with `nvs_erase_key()`, or the program
 keeps the version of the build beside it. Writing NVS writes the flash, and
 with `CONFIG_SPIRAM_XIP_FROM_PSRAM` off the picture jumps for that moment.
 
-Table 6. What the bench found on the Guition JC4827W543 at the timing of
+Table 7. What the bench found on the Guition JC4827W543 at the timing of
 the Sunton panel, two frame buffers, by setup.
 
 | Setup | The clock advised | The copies, still and drawing | The bench took |
@@ -354,7 +433,7 @@ the Sunton panel, two frame buffers, by setup.
 | The display on the other core | 19.4 MHz | 7% and 17% | 9.6 s |
 | The display on the core that draws, the other core copying in PSRAM | 22.2 MHz | 20% and 69% | 13.6 s |
 
-That agrees with table 1, which the Sunton board showed by eye. The bench
+That agrees with table 2, which the Sunton board showed by eye. The bench
 draws harder than bars do: at 38 MHz on the core that draws, the copies
 took 43% of it while the bench drew, where bars at 33 MHz cost 30%.
 
@@ -401,12 +480,12 @@ bytes at a time, and keeps up while both cores work there. So there are no
 bounce buffers, no interrupt that copies, and no core the display has to be
 made on. The bus was run on the Guition JC1060F570C.
 
-Table 7. The Guition JC1060F570C.
+Table 8. The Guition JC1060F570C.
 
 | | |
 | --- | --- |
 | Chip | ESP32-S31, two cores at 320 MHz, 16 MB of flash, 16 MB of octal PSRAM at 200 MHz |
-| Panel | `dgx_rgb_panel_jc1060f570`, 7 inches, 1024x600, a JD9165 by the maker's specification, in DE mode |
+| Panel | `dgx_rgb_panel_jd9165_1024x600`, 7 inches, 1024x600, a JD9165 by the maker's specification, in DE mode |
 | Timing | rows: sync 24, back porch 160, front porch 136; frames: sync 1, back porch 23, front porch 11; 1344 x 635 clocks a frame; data on the falling edge |
 | Pixel clock | the sheet of the JD9165BA asks for 41.4 to 67.2 MHz at 1024x600, 51.2 the typical one; the board holds 44, 51 frames a second; the maker's demo runs it at 34, 40 frames a second |
 | Data lines | blue 36, 37, 38, 39, 46; green 7, 35, 48, 49, 50, 51; red 4, 5, 0, 1, 6, each from its lowest bit |
@@ -420,7 +499,7 @@ static const dgx_rgb_pins_t pins = {
              GPIO_NUM_51, GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_0, GPIO_NUM_1, GPIO_NUM_6},
 };
 dgx_bus_protocols_t *bus = dgx_rgb_init(&pins, 44000000);
-dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jc1060f570, GPIO_NUM_NC, GPIO_NUM_52, 16, DgxScreenRGB, DgxRgbTwoFrames);
+dgx_screen_t *lcd = dgx_rgb_panel_init(bus, &dgx_rgb_panel_jd9165_1024x600, GPIO_NUM_NC, GPIO_NUM_52, 16, DgxScreenRGB, DgxRgbTwoFrames);
 ```
 
 ESP-IDF 6.1 has the chip as a preview target: `idf.py --preview set-target
@@ -442,7 +521,7 @@ anew from the first pixel: one frame is spoilt, the next one is whole.
 copies stay 0. `dgx_rgb_bench()` takes a clock as holding when there were
 none.
 
-Table 8. Frames short of data on the Guition JC1060F570C by pixel clock,
+Table 9. Frames short of data on the Guition JC1060F570C by pixel clock,
 with everything at once: both cores filling and copying in PSRAM, a scan for
 Wi-Fi networks, sectors of the flash erased and written, and the whole screen
 drawn anew ten times a second at most. Two frame buffers, IDF 6.1,
@@ -466,7 +545,7 @@ After runs at 51.2 MHz with 5 to 10 restarts each, 14 in a row, the picture
 stood where it had been to the pixel, by the pulses counted on a data line.
 
 `dgx_rgb_bench()` found 58.8 MHz on this board with nothing else running, and
-45 MHz with the work of table 8 beside it: call it while the program does its
+45 MHz with the work of table 9 beside it: call it while the program does its
 own work.
 
 A program on this chip that writes to the flash sets
@@ -475,8 +554,8 @@ with it.
 
 ## What is not done
 
-- **Other boards.** Only the two panels above were run; a panel with a
-  reset or DISP line was not, nor an ESP32-P4 on RGB. The LCD peripheral of
+- **Other boards.** Only the three panels above were run; a panel with its
+  reset line on a GPIO or with a DISP line was not, nor an ESP32-P4 on RGB. The LCD peripheral of
   the P4 has 24 data lines, the whole RGB888 of a panel, where that of the
   S3 has 16; the bus builds for the P4 under IDF 5.5.4 and 6.1, and takes
   16 of them.

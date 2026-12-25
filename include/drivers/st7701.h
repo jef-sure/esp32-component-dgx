@@ -17,7 +17,7 @@ extern "C" {
  * driver has those of the 4.3-inch panel of the Guition JC4880P443C board,
  * as its factory firmware sends them, at 61 frames a second.
  * The panel is portrait: dgx_screen_orientation() with swap_xy turns it.
- * Only the MIPI-DSI kind of the controller is driven; one on an RGB bus is not.
+ * This is the MIPI-DSI kind of the controller. One on an RGB bus is an RGB panel: dgx_rgb_panel_init() of drivers/rgb_panel.h.
  *
  * @param bus        Bus backend returned by dgx_dsi_init(): 2 data lanes at 1000 Mbit/s for that panel.
  * @param rst        Reset GPIO (use GPIO_NUM_NC if the panel has no reset line).

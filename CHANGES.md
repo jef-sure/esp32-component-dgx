@@ -1,5 +1,25 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **RGB panels that are set up by commands**, an ST7701S among them. The
+  program gives the bus the wires CS, SCK and SDA of the panel with
+  `dgx_rgb_init_with()`, any three GPIOs, and the description of the panel has
+  a table of commands in the new field `init` of `dgx_rgb_panel_t`.
+  `dgx_screen_display()` turns the picture of such a panel off and on. See
+  docs/rgb-display-en.md, "Panels that take commands".
+- **`dgx_rgb_panel_st7701_480x480`**, the round 2.1-inch 480x480 panel of the
+  Elecrow CrowPanel 2.1 rotary display, an ESP32-S3: 60 frames a second at
+  16 MHz.
+
+Deprecated:
+
+- `dgx_rgb_panel_jc8048b070n` and `dgx_rgb_panel_jc1060f570`: the panels are
+  now named by controller and size, `dgx_rgb_panel_ek9716_800x480` and
+  `dgx_rgb_panel_jd9165_1024x600`. The old names go in 1.0.
+
 ## 0.12.25 - 2026-12-24
 
 Tcl scripts run about twice as fast as in 0.12.24, and an option keeps the

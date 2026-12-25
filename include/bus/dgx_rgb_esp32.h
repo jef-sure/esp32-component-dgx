@@ -7,7 +7,7 @@
  *
  *  A display on the parallel RGB interface of the chip (the LCD peripheral of
  *  an ESP32-S3, an ESP32-P4, an ESP32-S31): 16 data lines, a pixel clock,
- *  HSYNC, VSYNC and DE. The panel has no memory and no commands; the bus keeps
+ *  HSYNC, VSYNC and DE. The panel has no memory; the bus keeps
  *  its frame buffer in PSRAM and sends it all the time, through two bounce
  *  buffers in internal memory that the bus fills from it. Drawing goes into
  *  the frame buffer and is on the panel at the next pass of the scan.
@@ -83,6 +83,42 @@ typedef struct _dgx_rgb_pins_t {
  * @return The bus, or NULL on failure. Give it up with dgx_bus_dispose() once its screen is destroyed.
  */
 dgx_bus_protocols_t *dgx_rgb_init(const dgx_rgb_pins_t *pins, uint32_t pclk_hz);
+
+/**
+ * @brief The wires an RGB panel takes its commands on: an SPI with no D/C line.
+ *
+ * A panel such as one with an ST7701S has to be set up by commands before it
+ * shows a picture. A word on these wires is nine bits, the first of them told
+ * by the D/C line elsewhere: 0 for a command, 1 for a parameter. The sheet of
+ * a panel calls it a 3-line or 3-wire SPI. The processor sets the levels
+ * itself, so any GPIOs will do and no SPI host of the chip is taken.
+ */
+typedef struct {
+    gpio_num_t cs;  /*!< chip select, low while the panel is spoken to */
+    gpio_num_t sck; /*!< clock */
+    gpio_num_t sda; /*!< data */
+} dgx_rgb_spi_pins_t;
+
+/**
+ * @brief Choices of the program for a parallel RGB display; dgx_rgb_init() takes the defaults.
+ */
+typedef struct {
+    const dgx_rgb_spi_pins_t *spi; /*!< the wires of the commands, copied; NULL for a panel that takes none */
+} dgx_rgb_options_t;
+
+/**
+ * @brief dgx_rgb_init() with choices: the bus of a panel that is set up by commands.
+ *
+ * The commands themselves are of the panel, dgx_rgb_panel_t::init. The three
+ * wires become outputs at once and stay so, with the panel not selected, also
+ * after the bus is given up.
+ *
+ * @param pins    The pins of the board.
+ * @param pclk_hz The pixel clock, as in dgx_rgb_init().
+ * @param options The choices; NULL for the defaults.
+ * @return The bus, or NULL on failure.
+ */
+dgx_bus_protocols_t *dgx_rgb_init_with(const dgx_rgb_pins_t *pins, uint32_t pclk_hz, const dgx_rgb_options_t *options);
 
 /**
  * @brief What the copies into the bounce buffers cost, counted since the bus started.
@@ -244,6 +280,9 @@ typedef struct _dgx_rgb_video_t {
  * @return false on failure; the bus then takes a display again.
  */
 bool dgx_rgb_video_setup(dgx_bus_protocols_t *bus, const dgx_rgb_video_t *video, bool swap_rb, uint8_t frames);
+
+/** @brief The wires of the commands as a bus, for dgx_lcd_init() and commands of a panel; NULL when the program gave none. */
+dgx_bus_protocols_t *dgx_rgb_spi_bus(dgx_bus_protocols_t *bus);
 
 /** @brief The pixel clock the bus was made with. */
 uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus);
