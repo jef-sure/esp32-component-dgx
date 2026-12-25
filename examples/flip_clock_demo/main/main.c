@@ -89,7 +89,7 @@ void app_main(void)
     setenv("TZ", settings.timezone, 1);
     tzset();
 
-    dgx_bus_protocols_t *bus    = dgx_spi_init(LCD_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, PIN_MISO, PIN_CLK, PIN_CS, PIN_DC, LCD_SPI_HZ, 0);
+    dgx_bus_protocols_t *bus    = dgx_spi_init(LCD_HOST, SPI_DMA_CH_AUTO, PIN_MOSI, PIN_MISO, PIN_CLK, PIN_CS, PIN_DC, LCD_SPI_HZ);
     dgx_screen_t        *screen = bus ? dgx_ili9341_init(bus, GPIO_NUM_NC, PIN_BACKLIGHT, LCD_BITS, DgxScreenRGB) : NULL;
     if (!screen) {
         ESP_LOGE(TAG, "display init failed");
