@@ -5,6 +5,7 @@
  * lamp as their ctx.
  */
 #include "lamp_tcl.h"
+#include "shade_tcl.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -47,6 +48,13 @@ dgx_tcl_status_t lamp_name(dgx_tcl_call_t *call, dgx_tcl_str_t name)
     lamp_t *lamp = call->ctx;
     if (name.len >= sizeof lamp->name) return dgx_tcl_error(call, DGX_TCL_LIT("the name is too long"));
     memcpy(lamp->name, name.text, name.len + 1);
+    return DGX_TCL_OK;
+}
+
+/* the set shade: a member of the enum mood of the set lamp, its number */
+dgx_tcl_status_t shade_set(dgx_tcl_call_t *call, int32_t m)
+{
+    if (m != LAMP_MOOD_CALM && m != LAMP_MOOD_BRIGHT) return dgx_tcl_errorf(call, "no mood %d", (int)m);
     return DGX_TCL_OK;
 }
 

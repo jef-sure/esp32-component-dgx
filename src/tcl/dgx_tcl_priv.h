@@ -2375,6 +2375,7 @@ typedef struct
     bool        by_file, given; /* given: a line gave its members */
     uint32_t    first, count;
     uint32_t    file, line;     /* of its declaration, or of its members when they declare it */
+    bool        around;         /* declared by another file, a word names it: of the set around */
 } dgxt_tcmd_enum_t;
 
 /* a word of a command whose kind is an enum of numbers */
@@ -2467,6 +2468,13 @@ typedef struct dgxt_tcmd
     /* the declarations, in the order read */
     dgxt_tcmd_decl_t      *decls;
     uint32_t               ndecls, decls_cap;
+    /*
+     * The descriptions of the whole build, when the set is one file of them
+     * read alone: the enums of numbers and the constants of the other files,
+     * which its lines may name. NULL for none; the caller's, set after
+     * dgxt_tcmd_init() and kept as long as the set is read.
+     */
+    const struct dgxt_tcmd *around;
     void                  *chunks;  /* the memory of the texts and the words */
     char                  *free_at; /* the room left in the last chunk */
     size_t                 free_left;

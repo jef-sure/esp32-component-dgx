@@ -1717,6 +1717,30 @@ by hand and writes `adc_tcl.h` and `adc_tcl.c`; `-o name` gives other
 names. One command described in two description files of a build stops
 it, and the error names both files.
 
+The description files of a build share their enums of numbers and their
+constants: a word of a command may be of an enum another file declares,
+and a `const` may be computed from a constant of another file. The files
+may come in any order. An engine describes its events, and the program
+uses them in a command of its own:
+
+```tcl
+# engine.tcmd
+prefix tcl_eng_
+enum event {HIT 1} {FALL 2}
+command send {e event}
+```
+
+```tcl
+# game.tcmd
+prefix game_
+command strike {who enum kid guard} {e event}
+```
+
+`strike kid FALL` gives the function `game_strike()` the number 2, an
+`int32_t`; the C enum with `TCL_ENG_EVENT_FALL` is in the header of
+`engine.tcmd`. `dgx_tclc -H game.tcmd -c engine.tcmd` makes the files by
+hand. Types, classes and option groups belong to their own file.
+
 The header holds an `enum` for each word of the kind `enum`, the bits of
 each word of the kind `given`, the classes of [instances](#instances), the
 table of the commands, and a prototype for each command with its usage
@@ -4771,7 +4795,7 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 
 | Option | What it does |
 | --- | --- |
-| `-c file` | a description file of commands written in C, for the checks at build time; may be given several times. The build gives the files of DGX and of every extension |
+| `-c file` | a description file of commands written in C, for the checks at build time; may be given several times, in any order. The build gives the files of DGX and of every extension |
 | `-m file` | a module compiled before, a [library](#libraries) whose procedures and structs the files call; may be given several times, in the order the modules are loaded, a procedure of a later one hiding one of the same name of an earlier one |
 | `-o file` | the module to write |
 | `-g` | keeps the text of the scripts in the module, for the chain of calls in error messages |
@@ -4784,7 +4808,7 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 | `-r` | runs the module on the computer instead of writing it; goes only with `-c` and `-m`, see [Scripts run on the computer](#scripts-run-on-the-computer) |
 | `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `core dict get` for a subcommand the module calls directly, which the firmware keeps with the whole command, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
 | `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
-| `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
+| `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, which declare the enums and the constants it uses, and are read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
 | `-O file` | with `-H`: the description file as it was in an earlier version, whose modules the program is to run; may be given several times. The build gives the files after `OLD`, see [Changing the commands of a set](#changing-the-commands-of-a-set) |
 | `-T file` | makes the C file of a build that keeps only the commands its modules call, in place of `src/tcl/build_all.c`: the built-in commands the files of `-u` list or `-k` names, and the sets of `-c` that `dgx_tcl_init()` adds, each by the function `-i` names after it or with no `ctx`, or, after `-n`, not at all |
 

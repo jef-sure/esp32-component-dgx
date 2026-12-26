@@ -804,7 +804,8 @@ endfunction()
 # CMakeLists that gives them.
 #
 # The files of a need are compiled together into one module, named by the first file, with the descriptions of every
-# dgx_tcl_commands() of the build: a call of a command in C is checked and laid out by its description. LIBRARIES
+# dgx_tcl_commands() of the build: a call of a command in C is checked and laid out by its description. The files of
+# descriptions share their enums of numbers and their constants, whatever the order they are declared in. LIBRARIES
 # names needs whose modules the module calls the procedures of, in the order the program loads them (dgx_tclc -m).
 # CONSTANTS names files of descriptions of lines const and enum only, whose constants and members every file of the module
 # sees; they are read after those of the sets, which declare the enums. Each makes build/dgx_tcl/constants/<name>_tcl.h,

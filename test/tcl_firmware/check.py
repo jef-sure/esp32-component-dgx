@@ -3,8 +3,8 @@
 
     check.py BUILD_DIR
 
-The script blink.tcl calls one command of the core, puts, two commands lamp of the extension, and the command bulb with
-the subcommand configure of its class; the firmware keeps only those of the core and of the set lamp, not the
+The script blink.tcl calls one command of the core, puts, two commands lamp of the extension, the command bulb with
+the subcommand configure of its class, and the command of the set shade; the firmware keeps only those of the core and of the sets, not the
 subcommand level of the class, and nothing of DGX but the interpreter and the module: no command dgx either. The script draw.tcl of a build with TCL_FIRMWARE_DRAW calls three commands dgx, a line, the size of the screen and
 the size of a picture the program lends; the firmware keeps those of the set and no other, no command of the core, nothing of
 the set lamp, and of the rest of DGX no font, no JPEG, no curve, no chart and nothing that draws a picture, whatever the program
@@ -30,7 +30,7 @@ DGX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 # what the script calls, and commands of the core and of the set it does not call, named here so that a list of
 # what is kept that has grown to every command is noticed even when blink.used says so too
-CALLED = {"dgxt_core_puts", "lamp_set", "lamp_count", "lamp_bulb", "lamp_bulb_configure"}
+CALLED = {"dgxt_core_puts", "lamp_set", "lamp_count", "lamp_bulb", "lamp_bulb_configure", "shade_set"}
 NOT_CALLED = {"dgxt_cmd_format", "dgxt_cmd_scan", "dgxt_cmd_lsort", "dgxt_cmd_dict", "dgxt_cmd_string", "dgxt_core_lindex", "dgxt_cmd_binary",
               "lamp_get", "lamp_fade", "lamp_name", "lamp_bulb_level"}
 
@@ -58,7 +58,7 @@ DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel_set", "dgx_tcl_draw_
                    "dgx_tcl_draw_display_on", "dgx_tcl_draw_display_turn", "dgx_tcl_draw_ellipse", "dgx_tcl_draw_ring", "dgx_tcl_draw_polygon", "dgx_tcl_draw_text_size", "dgx_tcl_draw_batch",
                    "dgx_tcl_vscreen_vscreen_new", "dgx_tcl_vscreen_vscreen_copy", "dgx_tcl_vscreen_pixel_get",
                    "dgx_tcl_vscreen_vscreen_destroy", "dgx_tcl_draw_memory", "lamp_set", "lamp_get", "lamp_count", "lamp_fade", "lamp_name",
-                   "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "dgxt_core_puts", "dgxt_cmd_format"}
+                   "lamp_bulb", "lamp_bulb_configure", "lamp_bulb_level", "shade_set", "dgxt_core_puts", "dgxt_cmd_format"}
 # what a script of dgx line, dgx size and dgx image size must not bring: fonts and text, handwriting, JPEG, curves, the strokes of the pen,
 # the other commands of pictures and what draws them, and charts
 # A line of a width or with paint is drawn by the strokes of the pen and the shapes of DGX, which dgx line keeps for its

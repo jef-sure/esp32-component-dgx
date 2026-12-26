@@ -464,6 +464,26 @@ static bool group_word(reader_t *r, dgx_tcl_word_t *w, const char *group, const 
     return true;
 }
 
+/*
+ * The enum of numbers of a name described before, in this file or in
+ * another; one only the set around has is declared here, without its
+ * members. NULL for none, and without memory, with the error told.
+ */
+static const dgxt_tcmd_enum_t *enum_of(reader_t *r, const char *name)
+{
+    dgxt_tcmd_t            *set = r->set;
+    const dgxt_tcmd_enum_t *e   = dgxt_tcmd_enum(set, name, strlen(name));
+    const dgxt_tcmd_enum_t *o   = e ? NULL : dgxt_tcmd_enum(set->around, name, strlen(name));
+    if (!o) return e;
+    const char *copy = keep_text(set, name, strlen(name));
+    if (!copy || !room(set->m, (void **)&set->enums, set->nenums, &set->enums_cap, sizeof *set->enums)) {
+        nomem(r);
+        return NULL;
+    }
+    set->enums[set->nenums] = (dgxt_tcmd_enum_t){.name = copy, .by_file = o->by_file, .file = r->file, .line = r->line, .around = true};
+    return &set->enums[set->nenums++];
+}
+
 /* word w of a command reads the names of the members of enum en as their numbers, which the compiler finds by the word */
 static bool enum_word(reader_t *r, const dgx_tcl_word_t *w, const dgxt_tcmd_enum_t *en)
 {
@@ -506,7 +526,7 @@ static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t 
     if (nk == 1 && k[0][0] == '@') return group_word(r, w, k[0] + 1, e, n, option);
     int                     kind = nk ? kind_of(k[0]) : -1;
     const dgxt_tcmd_type_t *type = kind < 0 && nk == 1 ? type_of(r, k[0]) : NULL;
-    const dgxt_tcmd_enum_t *en   = kind < 0 && nk == 1 && !type ? dgxt_tcmd_enum(r->set, k[0], strlen(k[0])) : NULL;
+    const dgxt_tcmd_enum_t *en   = kind < 0 && nk == 1 && !type ? enum_of(r, k[0]) : NULL;
     if (type) {
         kind    = DGX_TCL_REF;
         w->type = &type->desc;
@@ -555,7 +575,7 @@ static bool read_word(reader_t *r, const char *spec, size_t len, dgx_tcl_word_t 
     if (kind == DGX_TCL_ARGS && n == 3) {
         /* {xs args int}, {xs args color}: each word an integer, a member of an enum written by its name, which C gets as an array */
         bool                    ints = !strcmp(e[2], "int");
-        const dgxt_tcmd_enum_t *of   = ints ? NULL : dgxt_tcmd_enum(r->set, e[2], strlen(e[2]));
+        const dgxt_tcmd_enum_t *of   = ints ? NULL : enum_of(r, e[2]);
         if (!ints && !of)
             return fail(r, "the words left over, ", w->name, ", are each an integer, {", w->name,
                         " args int}, or a member of an enum of numbers described before, not \"", e[2], "\"", NULL);
@@ -1405,19 +1425,24 @@ bool dgxt_tcmd_same_value(const dgxt_num_t *a, const dgxt_num_t *b)
     return a->kind == DGXT_NUM_FLOAT && a->f == b->f;
 }
 
-/* the number of a constant read before, for dgxt_fold(): none for a name of two values, a constant and members */
+/*
+ * The number of a constant read before, for dgxt_fold(): none for a name
+ * of two values, a constant and members. One the set has not is that of
+ * the set around.
+ */
 static bool const_num(void *arg, const char *name, size_t len, dgxt_num_t *num)
 {
     const dgxt_tcmd_t *set   = arg;
-    bool               found = false;
+    bool               found = false, known = false;
     for (uint32_t i = 0; i < set->nconsts; i++) {
         const dgxt_tcmd_const_t *k = &set->consts[i];
         if (k->named || !same(k->name, name, len)) continue;
+        known = true;
         if (k->num.kind == DGXT_NUM_NONE || (found && !dgxt_tcmd_same_value(num, &k->num))) return false;
         *num  = k->num;
         found = true;
     }
-    return found;
+    return known || !set->around ? found : const_num((void *)set->around, name, len, num);
 }
 
 /*
@@ -1478,11 +1503,15 @@ static bool line_enum(reader_t *r, const dgxt_word_t *words, const char *const *
     if (e && e->by_file) return fail(r, "the members of enum \"", name, "\" are those each file of scripts gives at its top level", NULL);
     if (e && e->given) return fail(r, "the members of enum \"", name, "\" are described twice", NULL);
     /* members of an enum declared before, by a set, are constants too; those of one the line declares only names of its words */
-    bool named = !e;
+    bool named = !e || e->around;
     if (!e) {
         if (!room(set->m, (void **)&set->enums, set->nenums, &set->enums_cap, sizeof *set->enums)) return nomem(r);
         e  = &set->enums[set->nenums++];
         *e = (dgxt_tcmd_enum_t){.name = name, .file = r->file, .line = r->line};
+    }
+    if (e->around) {
+        e->around = e->by_file = false;
+        e->line                = r->line;
     }
     uint32_t first = set->nconsts;
     for (uint32_t i = 2; i < n; i++) {
@@ -1616,7 +1645,7 @@ static bool decl_word(reader_t *r, const char *spec, dgxt_tcmd_dword_t *w, bool 
         return true;
     }
     if (n > 2) return fail(r, "bad kind \"", spec, DECL_KINDS_TEXT, NULL);
-    const dgxt_tcmd_enum_t *en = dgxt_tcmd_enum(r->set, kind, strlen(kind));
+    const dgxt_tcmd_enum_t *en = enum_of(r, kind);
     if (!strcmp(kind, "any")) w->kind = DGXT_DECL_ANY;
     else if (!strcmp(kind, "int")) w->kind = DGXT_DECL_INT;
     else if (en) {

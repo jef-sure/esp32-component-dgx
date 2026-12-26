@@ -101,7 +101,9 @@
  *  read after the files of -c, which declare its enums.
  *  adc.tcmd gives adc_tcl.h and adc_tcl.c in the current folder; -o name
  *  gives name.h and name.c. The files -c names are the other descriptions
- *  of the build, read only to check that no command is described twice.
+ *  of the build: no command is described twice, and a word of a command may
+ *  be of an enum of numbers another file describes. The order of the files
+ *  is not that of their names on the command line when one needs another.
  *  With -u, here read, the table holds only the commands the files list
  *  and those -k names, so that the linker leaves the functions of the
  *  others out; -k ALL keeps them all. -k CORE keeps every command of the
@@ -1923,10 +1925,11 @@ static bool write_const_header(const dgxt_tcmd_t *set, uint32_t file, const char
 
 /*
  * dgx_tclc -H file [-o name]: all, when -c names other descriptions, the
- * set of them with the file read last, which declares the enums the file
- * of constants gives members and the constants its values name.
+ * set of them with the file, its number there at, which declares the enums
+ * the words of the commands name and the file of constants gives members,
+ * and the constants the values name.
  */
-static int make_c(const char *source, const char *name, const dgxt_tcmd_t *all)
+static int make_c(const char *source, const char *name, const dgxt_tcmd_t *all, uint32_t at)
 {
     dgx_tcl_memory_t     memory = DGX_TCL_MEMORY_HEAP(0);
     dgxt_tcmd_t          set;
@@ -1935,10 +1938,11 @@ static int make_c(const char *source, const char *name, const dgxt_tcmd_t *all)
     char                *text = read_text(source, &len);
     if (!text) return 1;
     dgxt_tcmd_init(&set, &memory);
+    set.around = all;
     int status = 0;
-    /* a file of constants: of the set of all, or read alone without -c; any other is made alone */
-    const dgxt_tcmd_t *consts = all && !describes_c(all, all->nfiles - 1) ? all : NULL;
-    uint32_t           file   = consts ? consts->nfiles - 1 : 0;
+    /* a file of constants: of the set of all, or read alone without -c; any other is made alone, with the others around it */
+    const dgxt_tcmd_t *consts = all && !describes_c(all, at) ? all : NULL;
+    uint32_t           file   = consts ? at : 0;
     if (!consts && !dgxt_tcmd_read(&set, source, text, len, &err)) {
         fprintf(stderr, "%s:%u: %s\n", source, (unsigned)err.line, err.text);
         status = 1;
@@ -2407,8 +2411,8 @@ static const struct
     const char *index, *function;
 } core_functions[DGXT_CORE_COUNT] = {DGXT_CORES(CORE_FUNCTION, DGXT_CORE_NONE)};
 
-/* the C file of -T: the functions of the core commands kept, and the sets dgx_tcl_init() adds */
-static int make_table(const char *path, const described_t *files, uint32_t nfiles)
+/* the C file of -T: the functions of the core commands kept, and the sets dgx_tcl_init() adds; all: the set of all the files */
+static int make_table(const char *path, const described_t *files, uint32_t nfiles, const dgxt_tcmd_t *all)
 {
     dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(0);
     out_t            o;
@@ -2447,6 +2451,7 @@ static int make_table(const char *path, const described_t *files, uint32_t nfile
             break;
         }
         dgxt_tcmd_init(&set, &memory);
+        set.around = all;
         if (!dgxt_tcmd_read(&set, files[i].name, text, len, &err)) {
             fprintf(stderr, "%s:%u: %s\n", files[i].name, (unsigned)err.line, err.text);
             status = 1;
@@ -2517,8 +2522,72 @@ static bool read_described(dgxt_tcmd_t *set, const char *name)
     return ok;
 }
 
-/* reads a file of -O; false with a message */
-static bool add_old(dgx_tcl_memory_t *memory, const char *name)
+/*
+ * Reads the files of descriptions of a build into the set, in the order
+ * given; a file that names an enum or a constant of a later one is read
+ * after it. *last is the number of the last of names among the files of
+ * the set, whose prefix the set then has. false with the error of the first
+ * that cannot be read.
+ */
+static bool read_all_described(dgxt_tcmd_t *set, const char *const *names, uint32_t n, uint32_t *last)
+{
+    struct
+    {
+        const char *name;
+        char       *text;
+        uint32_t    len;
+        const char *prefix; /* the first of the file, in the memory of the set */
+    }                *files  = calloc(n ? n : 1, sizeof *files);
+    uint32_t         *order  = calloc(n ? n : 1, sizeof *order);
+    dgx_tcl_memory_t *memory = set->m;
+    uint32_t          done = 0, failed = 0; /* the files read, and those after them that cannot be read next */
+    bool              ok = files && order;
+    if (!ok) fprintf(stderr, "dgx_tclc: out of memory\n");
+    for (uint32_t i = 0; ok && i < n; i++) {
+        files[i].name = names[i];
+        order[i]      = i;
+        ok            = (files[i].text = read_text(names[i], &files[i].len)) != NULL;
+    }
+    while (ok && done < n) {
+        dgxt_compile_error_t err;
+        uint32_t             at = order[done];
+        if (dgxt_tcmd_read(set, files[at].name, files[at].text, files[at].len, &err)) {
+            files[at].prefix = set->prefix;
+            done++;
+            failed = 0;
+            continue;
+        }
+        /* each of the rest failed after the same files, and the first of them again */
+        if (failed == n - done || done + 1 == n) {
+            /* the file is among those of the set unless memory ran out before it was */
+            fprintf(stderr, "%s:%u: %s\n", err.file < set->nfiles ? set->files[err.file] : files[at].name, (unsigned)err.line, err.text);
+            ok = false;
+            break;
+        }
+        failed++;
+        memmove(order + done, order + done + 1, (n - done - 1) * sizeof *order);
+        order[n - 1] = at;
+        /* the set keeps what it read of the file that failed: those before it are read anew */
+        dgxt_tcmd_free(set);
+        dgxt_tcmd_init(set, memory);
+        for (uint32_t i = 0; ok && i < done; i++) {
+            ok                     = dgxt_tcmd_read(set, files[order[i]].name, files[order[i]].text, files[order[i]].len, &err);
+            files[order[i]].prefix = set->prefix;
+        }
+        if (!ok) fprintf(stderr, "dgx_tclc: %s\n", err.text);
+    }
+    for (uint32_t i = 0; ok && i < n; i++)
+        if (order[i] == n - 1) *last = i;
+    if (ok && n) set->prefix = files[n - 1].prefix;
+    for (uint32_t i = 0; files && i < n; i++)
+        free(files[i].text);
+    free(files);
+    free(order);
+    return ok;
+}
+
+/* reads a file of -O, one of a build whose other files are around; false with a message */
+static bool add_old(dgx_tcl_memory_t *memory, const char *name, const dgxt_tcmd_t *around)
 {
     old_t *more = realloc(olds, (nolds + 1) * sizeof *olds);
     if (!more) {
@@ -2528,6 +2597,7 @@ static bool add_old(dgx_tcl_memory_t *memory, const char *name)
     olds             = more;
     olds[nolds].name = name;
     dgxt_tcmd_init(&olds[nolds].set, memory);
+    olds[nolds].set.around = around;
     return read_described(&olds[nolds++].set, name);
 }
 
@@ -2952,7 +3022,7 @@ int main(int argc, char **argv)
     dgxt_tcmd_t         cmds;
     described_t        *described  = calloc((size_t)argc, sizeof *described);
     uint32_t            ndescribed = 0;
-    texts_t             calls_in   = {0};
+    texts_t             calls_in   = {0}, old_files = {0};
     if (!described) {
         fprintf(stderr, "dgx_tclc: out of memory\n");
         return 1;
@@ -2978,20 +3048,11 @@ int main(int argc, char **argv)
         else if (!strcmp(opt, "-T") && first + 1 < argc) table = argv[++first];
         else if (!strcmp(opt, "-u") && first + 1 < argc) texts_add(&calls_in, argv[++first]);
         else if (!strcmp(opt, "-k") && first + 1 < argc) texts_add(&kept, argv[++first]);
-        else if (!strcmp(opt, "-O") && first + 1 < argc) {
-            if (!add_old(&memory, argv[++first])) {
-                status = 1;
-                break;
-            }
-        } else if (!strcmp(opt, "-i") && first + 1 < argc && ndescribed) described[ndescribed - 1].init = argv[++first];
+        else if (!strcmp(opt, "-O") && first + 1 < argc) texts_add(&old_files, argv[++first]);
+        else if (!strcmp(opt, "-i") && first + 1 < argc && ndescribed) described[ndescribed - 1].init = argv[++first];
         else if (!strcmp(opt, "-n") && ndescribed) described[ndescribed - 1].manual = true;
-        else if (!strcmp(opt, "-c") && first + 1 < argc) {
-            described[ndescribed++].name = argv[++first];
-            if (!read_described(&cmds, argv[first])) {
-                status = 1;
-                break;
-            }
-        } else if (!strcmp(opt, "-m") && first + 1 < argc) {
+        else if (!strcmp(opt, "-c") && first + 1 < argc) described[ndescribed++].name = argv[++first];
+        else if (!strcmp(opt, "-m") && first + 1 < argc) {
             if (!add_library(&memory, argv[++first])) {
                 status = 1;
                 break;
@@ -3002,6 +3063,19 @@ int main(int argc, char **argv)
             break;
         }
     }
+    /* the descriptions of the build, the file of -H the last given: the others tell a command described twice, and declare enums */
+    uint32_t header_at = 0;
+    if (!status && ndescribed) {
+        const char **names = calloc(ndescribed + 1, sizeof *names);
+        for (uint32_t i = 0; names && i < ndescribed; i++)
+            names[i] = described[i].name;
+        if (names && header) names[ndescribed] = header;
+        if (!names) fprintf(stderr, "dgx_tclc: out of memory\n");
+        status = !names || !read_all_described(&cmds, names, ndescribed + (header != NULL), &header_at);
+        free(names);
+    }
+    for (uint32_t i = 0; i < old_files.count && !status; i++)
+        status = !add_old(&memory, old_files.items[i], ndescribed ? &cmds : NULL);
     for (uint32_t i = 0; i < nlibraries; i++)
         units[i] = &libraries[i].unit;
     opts.units  = units;
@@ -3021,7 +3095,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: the lines field describe the fields of an owner, which no line owner describes\n", cmds.files[cmds.fields_file]);
         status = 1;
     }
-    if (!status && ((header && table) || (nolds && !header) || ((header || table) && (procs_out || phrases_out)) ||
+    if (!status && ((header && table) || (old_files.count && !header) || ((header || table) && (procs_out || phrases_out)) ||
                     (tables.count && (header || table || output || lines_out || listing || procs_out || phrases_out || argc - first > 1)) ||
                     (run && (header || table || tables.count || output || lines_out || listing || procs_out || phrases_out || calls_in.count)))) {
         usage();
@@ -3033,6 +3107,7 @@ int main(int argc, char **argv)
         free_libraries();
         dgxt_tcmd_free(&cmds);
         texts_free(&calls_in);
+        texts_free(&old_files);
         texts_free(&kept);
         free(described);
         free(inputs);
@@ -3040,24 +3115,23 @@ int main(int argc, char **argv)
     }
     texts_free(&tables);
     if (header && !status) {
-        /* the others are read to tell a command described twice; the file itself is made alone */
         if (first < argc || nlibraries) {
             usage();
             status = 1;
-        } else if (ndescribed && !read_described(&cmds, header)) status = 1;
-        else status = make_c(header, output, ndescribed ? &cmds : NULL);
+        } else status = make_c(header, output, ndescribed ? &cmds : NULL, header_at);
     }
     if (table && !status) {
         if (first < argc || nlibraries || output) {
             usage();
             status = 1;
-        } else status = make_table(table, described, ndescribed);
+        } else status = make_table(table, described, ndescribed, &cmds);
     }
     if (header || table || status || first >= argc) {
         if (!header && !table && !status) usage();
         free_libraries();
         dgxt_tcmd_free(&cmds);
         texts_free(&calls_in);
+        texts_free(&old_files);
         texts_free(&used);
         texts_free(&kept);
         free_olds();
@@ -3197,6 +3271,7 @@ int main(int argc, char **argv)
     texts_free(&calls.named);
     texts_free(&calls.calls);
     texts_free(&calls_in);
+    texts_free(&old_files);
     texts_free(&used);
     texts_free(&kept);
     free(described);

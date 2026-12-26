@@ -1,0 +1,3 @@
+# The shade of the lamp: a set of its own, whose word is of the enum mood of lamp.tcmd
+prefix shade_
+command shade set {m mood}

@@ -1,5 +1,6 @@
 # A lamp the scripts switch, and count the times it was switched on
 prefix lamp_
+enum mood {CALM 1} {BRIGHT 2}
 command lamp set {on bool}
 command lamp get
 command lamp count

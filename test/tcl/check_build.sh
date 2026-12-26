@@ -233,6 +233,47 @@ grep -qF "command \"light set\" is described in both" "$OUT/twice.err" || fail "
 grep -qF "other.tcmd" "$OUT/twice.err" && grep -qF "build.tcmd" "$OUT/twice.err" || fail "the files of a command described twice: $(cat "$OUT/twice.err")"
 if "$TCLC" -T "$OUT/twice.c" -c build.tcmd -c "$OUT/other.tcmd" 2>/dev/null; then fail "-T took a command described twice"; fi
 
+# an enum of numbers and a constant of another file of descriptions, in either order of the files: for the module, for
+# the header and the C file of each, for the table of -T, and for the file as it was in an earlier version
+cat >"$OUT/engine.tcmd" <<'EOF2'
+prefix tcl_eng_
+const BASE 7
+enum event file
+enum talk {HI 1} {BYE 2}
+command send {e event}
+EOF2
+cat >"$OUT/game.tcmd" <<'EOF2'
+prefix game_
+const NEXT [expr {$BASE + 1}]
+command strike {who enum kid guard} {e event} {-t talk 1}
+command tell {t talk} {args args event}
+declare note {t talk}
+EOF2
+grep -v -e tell -e NEXT "$OUT/game.tcmd" | sed 's/ {-t talk 1}//' >"$OUT/game_old.tcmd"
+printf 'enum event run hit\nproc a {} {strike kid hit -t BYE; tell BYE run hit; send hit; tell $NEXT}\n' >"$OUT/shared.tcl"
+E="-c $OUT/engine.tcmd" G="-c $OUT/game.tcmd"
+"$TCLC" $E $G -u "$OUT/shared.used" -o "$OUT/shared1.dgxt" "$OUT/shared.tcl" || fail "an enum of a file before"
+"$TCLC" $G $E -o "$OUT/shared2.dgxt" "$OUT/shared.tcl" || fail "an enum of a file after"
+cmp -s "$OUT/shared1.dgxt" "$OUT/shared2.dgxt" || fail "the order of the descriptions changes the module"
+"$TCLC" -T "$OUT/shared.c" $G $E -u "$OUT/shared.used" || fail "-T with an enum of another file"
+grep -qF "{&game_commands, NULL}," "$OUT/shared.c" || fail "-T leaves the set out: $(cat "$OUT/shared.c")"
+"$TCLC" -H "$OUT/game.tcmd" $E -O "$OUT/game_old.tcmd" -o "$OUT/game_tcl" || fail "-H with an enum of another file"
+grep -qF "game_strike(dgx_tcl_call_t *call, game_who_t who, int32_t e, int32_t t);" "$OUT/game_tcl.h" &&
+    grep -qF "#define GAME_NEXT 8" "$OUT/game_tcl.h" || fail "game_tcl.h: $(cat "$OUT/game_tcl.h")"
+if grep -qi "bye\|base\|event" "$OUT/game_tcl.h"; then fail "game_tcl.h has what the other file describes"; fi
+"$TCLC" -H "$OUT/engine.tcmd" -o "$OUT/engine_tcl"
+cp "$OUT/engine_tcl.h" "$OUT/engine_alone.h"
+"$TCLC" -H "$OUT/engine.tcmd" $G -o "$OUT/engine_tcl" || fail "-H of the file whose enum another uses"
+cmp -s "$OUT/engine_tcl.h" "$OUT/engine_alone.h" || fail "the header of a file changes with the others"
+printf 'prefix level_\nconst TOP [expr {$BASE * 2}]\n' >"$OUT/level.tcmd"
+"$TCLC" -H "$OUT/level.tcmd" $G $E -o "$OUT/level_tcl" || fail "-H of constants with an enum of a file after"
+[ "$(grep -c '^#define' "$OUT/level_tcl.h")" = 1 ] && grep -qF "#define LEVEL_TOP 14" "$OUT/level_tcl.h" || fail "level_tcl.h: $(cat "$OUT/level_tcl.h")"
+printf 'enum event {A 1}\n' >"$OUT/again.tcmd"
+if "$TCLC" -H "$OUT/again.tcmd" $E -o "$OUT/again" 2>/dev/null; then fail "members for an enum of files"; fi
+printf 'command z {e nosuch}\n' >"$OUT/nosuch.tcmd"
+if "$TCLC" -H "$OUT/game.tcmd" -c "$OUT/nosuch.tcmd" $E -o "$OUT/no" 2>"$OUT/nosuch.err"; then fail "a word of no enum taken"; fi
+[ "$(grep -c . "$OUT/nosuch.err")" = 1 ] && grep -qF 'nosuch.tcmd:1: bad kind "nosuch"' "$OUT/nosuch.err" || fail "nosuch.err: $(cat "$OUT/nosuch.err")"
+
 # the subcommands of a class: -u writes those a module calls as instance lines, and the table of -H keeps them alone
 cat >"$OUT/ui.tcmd" <<'EOF2'
 prefix ui_
