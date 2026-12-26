@@ -5356,6 +5356,15 @@ static COLD dgxt_value_t given_of(const dgx_tcl_command_t *d, const dgxt_value_t
     return dgxt_value_int((int32_t)mask);
 }
 
+dgxt_value_t dgxt_word_default(const dgx_tcl_word_t *w)
+{
+    if (w->def) return dgxt_value_ctext(w->def, (uint32_t)strlen(w->def));
+    if (w->kind == DGX_TCL_FLOAT) return dgxt_value_float(0.0f);
+    if (w->kind == DGX_TCL_INT || w->kind == DGX_TCL_UINT32 || w->kind == DGX_TCL_BOOL) return dgxt_value_int(0);
+    if (w->kind == DGX_TCL_ENUM) return dgxt_value_ctext(w->values, (uint32_t)strlen(w->values));
+    return dgxt_value_empty();
+}
+
 /*
  * Lays out the n words from cell first by the description of command f,
  * converts them and calls it, its result to go to cell result. shape tells
@@ -5433,13 +5442,7 @@ static NOINLINE int32_t call_laid_out(dgxt_ctx_t *x, const dgxt_native_t *f, uin
     }
     for (uint32_t i = 0; i < nw; i++) {
         const dgx_tcl_word_t *w = &d->words[i];
-        if (l.o[i].kind == DGXT_NONE) {
-            if (w->def) l.o[i] = dgxt_value_ctext(w->def, (uint32_t)strlen(w->def));
-            else if (w->kind == DGX_TCL_FLOAT) l.o[i] = dgxt_value_float(0.0f);
-            else if (w->kind == DGX_TCL_INT || w->kind == DGX_TCL_UINT32 || w->kind == DGX_TCL_BOOL) l.o[i] = dgxt_value_int(0);
-            else if (w->kind == DGX_TCL_ENUM) l.o[i] = dgxt_value_ctext(w->values, (uint32_t)strlen(w->values));
-            else l.o[i] = dgxt_value_empty();
-        }
+        if (l.o[i].kind == DGXT_NONE) l.o[i] = dgxt_word_default(w);
         /* a phrase in a call of INVOKE_C_X is the number the compiler gave: such a call has no {*} and no -options */
         if ((c = dgxt_convert(x, w, &l.o[i], shape && w->kind == DGX_TCL_PHRASE, out))) return c;
     }
@@ -6765,7 +6768,8 @@ COLD dgx_tcl_status_t dgx_tcl_add_commands(dgx_tcl_t *tcl, const dgx_tcl_command
         order[at] = (uint16_t)i;
     }
     *rec = (dgxt_set_t){
-        .next = tcl->sets, .commands = set->commands, .count = n, .ctx = ctx, .order = order, .classes = set->classes, .nclasses = set->nclasses};
+        .next = tcl->sets, .commands = set->commands, .count = n, .ctx = ctx, .order = order, .classes = set->classes, .nclasses = set->nclasses,
+        .old = set->old};
     tcl->sets = rec;
     if (o) tcl->owner = o;
     return DGX_TCL_OK;
@@ -13313,10 +13317,26 @@ static bool method_find(dgx_tcl_t *tcl, const char *name, size_t len, dgxt_nativ
     return false;
 }
 
+/* the old description of signature sig a command of a name had, or a member of a class: false when no set has it */
+static COLD bool old_find(const dgx_tcl_t *tcl, const char *name, size_t len, uint32_t sig, dgxt_native_t *f)
+{
+    const char *space = memchr(name, ' ', len);
+    size_t      n     = space ? (size_t)(space - name) : len;
+    for (const dgxt_set_t *s = tcl->sets; s; s = s->next)
+        for (const dgx_tcl_command_t *d = s->old; d && d->name; d++) {
+            if (d->sig != sig || text_order(name, n, d->name) || !d->sub != !space) continue;
+            if (space && text_order(space + 1, len - n - 1, d->sub)) continue;
+            *f = (dgxt_native_t){d, s->ctx};
+            return true;
+        }
+    return false;
+}
+
 /*
  * Links the commands in C a module calls, by their names with signatures:
  * each must be added, with the description the module was compiled with,
- * as its words are laid out by it. NULL, or the reason it is not so.
+ * or with that one among its old ones, as its words are laid out by it.
+ * NULL, or the reason it is not so.
  */
 static COLD const char *link_commands(dgx_tcl_t *tcl, dgxt_module_t *md, char *text, size_t cap)
 {
@@ -13329,6 +13349,7 @@ static COLD const char *link_commands(dgx_tcl_t *tcl, dgxt_module_t *md, char *t
         bool               found = method ? method_find(tcl, dgxt_ustr_bytes(s), s->len, f) : c_find(tcl, dgxt_ustr_bytes(s), s->len, f);
         md->unit.links[i]        = f;
         if (found && f->desc->sig == u->names[i].sig) continue;
+        if (found && old_find(tcl, dgxt_ustr_bytes(s), s->len, u->names[i].sig, f)) continue;
         if (!found) f = NULL;
         char        has[9], want[9];
         const char *parts[] = {"module refused: ",

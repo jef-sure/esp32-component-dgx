@@ -49,7 +49,7 @@ static bool sets_of(dgx_tcl_t *tcl, dgx_tcl_commands_t **sets, uint32_t *n)
     if (!*sets) return false;
     count = 0;
     for (const dgxt_set_t *s = tcl->sets; s; s = s->next)
-        (*sets)[count++] = (dgx_tcl_commands_t){s->commands, s->count, s->classes, s->nclasses, NULL};
+        (*sets)[count++] = (dgx_tcl_commands_t){s->commands, s->count, s->classes, s->nclasses, NULL, NULL};
     /* the owner of the interpreter, whose fields the methods of the classes read */
     (*sets)[0].owner = tcl->owner;
     return true;

@@ -1138,6 +1138,11 @@ typedef struct
     const dgx_tcl_class_t *const *classes; /**< The classes of the instances its commands make, in any order. */
     uint32_t                      nclasses;
     const dgx_tcl_owner_t        *owner; /**< The owner its light contexts and calls from C run for; NULL for none. */
+    /**
+     * The descriptions its commands, the subcommands and the constructors of its classes had before, for modules compiled
+     * with them, in any order, up to one whose name is NULL; NULL for none. The adapters are those dgx_tclc -H makes with -O.
+     */
+    const dgx_tcl_command_t *old;
 } dgx_tcl_commands_t;
 
 /**
@@ -2291,6 +2296,29 @@ static inline void *dgx_tcl_word_ref(const dgx_tcl_value_t *w)
 {
     return w->ref ? w->ref->ptr : NULL;
 }
+
+/** @brief In the @p from of dgx_tcl_call_old(), a word the old description does not have. */
+#define DGX_TCL_WORD_ADDED 255u
+
+/**
+ * @brief Call a command with the words laid out by an old description of it, for a module compiled with that one: what an
+ * adapter dgx_tclc -H makes with -O does.
+ *
+ * Each word of the description now goes to its place: an int where it is a float now is made one, a word of an enum gets
+ * the number it has now, and a word the old description does not have gets its value of its own. In the word of the kind
+ * given an option the old description has counts as given when its value differs from its default there, unless the old
+ * one has a word given too.
+ *
+ * @param words The words, laid out by @p old.
+ * @param old   The words of the old description.
+ * @param nold  Their number.
+ * @param now   The command as it is described now.
+ * @param from  For each word of @p now its number in @p old, or DGX_TCL_WORD_ADDED.
+ * @param laid  Room for the words of @p now.
+ * @return What the adapter of @p now returns.
+ */
+dgx_tcl_status_t dgx_tcl_call_old(dgx_tcl_call_t *call, const dgx_tcl_value_t *words, const dgx_tcl_word_t *old, uint32_t nold,
+                                  const dgx_tcl_command_t *now, const uint8_t *from, dgx_tcl_value_t *laid);
 
 #ifdef __cplusplus
 // @formatter:off

@@ -787,7 +787,9 @@ dgx_tcl_start(&tcl, &lamp, 256);
   are loaded. A module keeps a signature of the description of each
   command it calls. A module that calls a command no set added has, or one
   described differently from the description it was compiled with, is
-  refused; the error names the command and its signature.
+  refused; the error names the command and its signature. A set may keep
+  the descriptions its commands had before, see
+  [Changing the commands of a set](#changing-the-commands-of-a-set).
 - A module from elsewhere, a file or the network, that calls a built-in
   command the firmware leaves out is refused too:
 
@@ -2043,7 +2045,8 @@ The table must stay where it is as long as the interpreter lives.
 
 `dgx_tcl_commands()` needs CMake 3.19 or later and `DGX_ENABLE_TCL`,
 comes after `idf_component_register()`, and takes `INIT function` or
-`MANUAL`, not both; each of these mistakes stops the configure step with
+`MANUAL`, not both, and `OLD` with files, see
+[Changing the commands of a set](#changing-the-commands-of-a-set); each of these mistakes stops the configure step with
 a message that says so.
 
 An extension may give a function of its own that adds its set and sets up
@@ -2063,11 +2066,72 @@ t.tcl:1: bad atten "db7": must be db0, db2_5, db6, or db12
 
 A set takes no RAM for each of its commands. The interpreter finds a
 command by its name in the table of the set, which stays in flash, and
-keeps one record of 20 bytes for the whole set. A loaded module keeps
+keeps one record of 24 bytes for the whole set. A loaded module keeps
 8 bytes for each command written in C that it calls. The table
 `dgx_tclc -H` generates is in the order of the names, and a command is
 found in it by binary search; a table written by hand in another order
 costs 2 more bytes for each command.
+
+### Changing the commands of a set
+
+A module holds the words of its calls already laid out by the descriptions
+it was compiled with, so a program whose descriptions have changed since
+refuses it. When modules come apart from the program, in a
+[pack](#a-module-from-a-pack) or from a file, keep the description file of
+each version whose modules are to go on running, and name them all after
+`OLD`:
+
+```cmake
+dgx_tcl_commands(adc.tcmd OLD 1.0/adc.tcmd 1.2/adc.tcmd)
+```
+
+The table of the set then also holds the old description of each command
+that has changed. A module compiled with it is loaded, and at each call its
+words are laid out anew for the function as it is now: the function knows
+nothing of the old description. A call compiled with the present
+description takes no more time than before.
+
+These changes keep the old modules running:
+
+- a new command, subcommand, class, type, structure or field of a
+  structure;
+- a new option, and a new word that may be left out after the others in
+  their places, but not in a command that ends with `args`. An old module
+  gets the default of the new word;
+- a word that had to be given and may now be left out;
+- a new word of an enum, and its words in another order;
+- a new default: an old module keeps the default it was compiled with;
+- the options in another order, and another name of a word in its place;
+- a word of the kind `int` that is a `float` now, and one of the kinds
+  `any`, `int`, `float`, `list`, `bytes` or a reference that is a `value`
+  now;
+- a word of the kind `given` added or taken away. A module compiled without
+  it does not tell which options its call gives: an option then counts as
+  given when its value differs from its default;
+- a new member of an enum of numbers, and a new field of the owner after
+  the others.
+
+Any other change stops the build with the names of the command and of the
+word, as here for a word that has become an integer:
+
+```
+adc.tcmd:4: the command "adc read" does not take the calls of modules compiled with 1.0/adc.tcmd:4: the word "samples" was float and is int now
+```
+
+Give the command with the other words a new name, and leave the old one.
+What the function does with its words is not checked.
+
+- The old descriptions take flash only in a firmware that may get modules
+  from elsewhere: one with a need that has `KEEP` or `ROMFS`, or with no
+  needs at all. Only the commands the firmware keeps have them. A changed
+  command takes 24 bytes there, 16 for each word it had, its texts and a
+  small adapter, and an old call needs 8 bytes of the stack for each word
+  the command has now.
+- An old file is read alone and needs nothing but the lines it had; it
+  makes no header, and its `include`, `prefix` and `functions` are not used.
+- A command waiting for something is entered with the words laid out anew
+  each time, so a function keeps no pointer to them between its entries, as
+  in any other call.
 
 ### Tables written by hand
 
@@ -2077,7 +2141,7 @@ write one by hand with the types of `dgx_tcl.h`; the tables lie in flash.
 
 | Type | What it holds |
 | --- | --- |
-| `dgx_tcl_commands_t` | the set: `commands` and `count`, the classes of its instances, `classes` and `nclasses`, and its `owner`; a set with no classes and no owner leaves them zero |
+| `dgx_tcl_commands_t` | the set: `commands` and `count`, the classes of its instances, `classes` and `nclasses`, its `owner`, and `old`, the descriptions its commands had before, up to one whose name is `NULL`; what a set does not have it leaves zero |
 | `dgx_tcl_command_t` | a command: `name`, `sub`, the subcommand or `NULL` for none, its words, `words` and `nwords`, at most `DGX_TCL_WORDS_MAX` (64), `fn`, its adapter, and `sig`, the signature of the description, which a module compiled against the description keeps |
 | `dgx_tcl_word_t` | a word: `name`, without the `-` of an option; `def`, the value of a word that may be left out, as text, `NULL` for the zero of its kind; `kind`; `flags`; and by the kind `values` and `nvalues`, the words of an enum, each followed by a NUL, `type`, the type of a reference, or `cls`, the class of the kinds `DGX_TCL_NEW` and `DGX_TCL_SELF` |
 | `DGX_TCL_WORD_OPTIONAL`, `DGX_TCL_WORD_OPTION`, `DGX_TCL_WORD_FLAG`, `DGX_TCL_WORD_INTS` | the bits of `flags`: the word may be left out; it is `-name value`, anywhere among the words; it is `-name` alone, a bool; a word of the kind `args` whose words are integers, given to the function as `dgx_tcl_ints_t` |
@@ -4700,7 +4764,7 @@ the build makes its own copy, see [Modules](#modules).
 ```
 dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... [-p procs.txt] [-P phrases.txt] file.tcl ...
 dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... file.tcl ...
-dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
+dgx_tclc -H commands.tcmd [-O old/commands.tcmd]... [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
 dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
 dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 ```
@@ -4721,6 +4785,7 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
 | `-u file` | writes the built-in commands and the commands written in C that the module calls, a line each: `core lsort`, `core dict get` for a subcommand the module calls directly, which the firmware keeps with the whole command, `command gpio set`, and `command gpio` for any subcommand; the subcommands of classes as `instance label configure`, and `instance label` for any; the constructor of a class written in C as `constructor meter`; and what runs the classes the module has, a line each: `owner` for variables of a class in the owner or fields it reads, `classes` for any class, `objects` for objects a script makes, and `below mqtt_client` for a class below the class written in C of that name. It also warns of each call of a command named only at run time |
 | `-k name` | a command the files may call by a name made at run time, as `KEEP` of `dgx_tcl_need()` names it; with it, the warnings of `-u` are not printed. With `-H` and `-T`: a command to keep, a class with all its subcommands, a subcommand of a command or of a class, `label configure`, `ALL`, or `CORE`: every built-in command and none written in C, as a firmware with the compiler on the chip keeps them |
 | `-H file` | makes the header and the C file of a description file, its commands and its structures: `adc.tcmd` gives `adc_tcl.h` and `adc_tcl.c` in the current folder, `-o name` gives `name.h` and `name.c`. `-c` names the other description files of the build, read to find a command described twice; `-u` reads the files of the modules, and then the table holds only the commands they list and those `-k` names. The constants of the file are macros of the header. A file of `const` and `enum` lines only makes the header alone, its constants and the members it gives, read after the files `-c` names, which declare its enums |
+| `-O file` | with `-H`: the description file as it was in an earlier version, whose modules the program is to run; may be given several times. The build gives the files after `OLD`, see [Changing the commands of a set](#changing-the-commands-of-a-set) |
 | `-T file` | makes the C file of a build that keeps only the commands its modules call, in place of `src/tcl/build_all.c`: the built-in commands the files of `-u` list or `-k` names, and the sets of `-c` that `dgx_tcl_init()` adds, each by the function `-i` names after it or with no `ctx`, or, after `-n`, not at all |
 
 - The files given together make one module. With neither `-o` nor `-S`

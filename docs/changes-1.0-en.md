@@ -293,7 +293,10 @@ Table 4. Commands of DGX 0.12, and what to write instead.
   [The description file](tcl-c-api-en.md#the-description-file).
 - **Compiled scripts, `.dgxt` files, go on working from 1.0 on**: a module
   compiled with one version 1.x runs in a program built with the same or a
-  later version 1.x. A module of a later version may be refused by an earlier
+  later version 1.x. A set of commands of a component keeps its older
+  modules running with `OLD` of `dgx_tcl_commands()`, see
+  [Changing the commands of a set](tcl-c-api-en.md#changing-the-commands-of-a-set).
+  A module of a later version may be refused by an earlier
   program. Before 1.0 the format may change with every version: a pack of
   files with scripts is built with the version of DGX the program was built
   with, and is made again for 1.0.

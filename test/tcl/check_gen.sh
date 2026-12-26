@@ -115,4 +115,58 @@ fails twice-class "gen/twice-class.tcmd:4: the name tc_pane_class in C would be 
 fails twice-given "gen/twice-given.tcmd:3: the name TG_LAMP_G_ON in C would be made twice"
 fails twice-field "gen/twice-field.tcmd:3: the name ow_field_t in C would be made twice"
 fails twice-macro "gen/twice-macro.tcmd:5: the name TM_DIR_UP in C would be made twice"
+# the old descriptions of the commands, -O: the tables build as C and as C++, an entry for each description that differs,
+# one of two versions told once, and only for the commands kept
+"$TCLC" -H old/old.tcmd -O old/1/old.tcmd -O old/2/old.tcmd -o "$OUT/old"
+${CC:-gcc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Iold -c "$OUT/old.c" -o "$OUT/old.o"
+${CXX:-g++} -std=c++11 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Iold -x c++ -c "$OUT/old.c" -o "$OUT/old-cxx.o"
+entries() {
+    sed -n '/commands_old\[\] = {/,/^};/p' "$OUT/old.c" | grep -c "adapt_old$1_" || true
+}
+if [ "$(entries 1)" != 11 ] || [ "$(entries 2)" != 3 ]; then
+    echo "check_gen.sh: old/old.tcmd keeps $(entries 1) descriptions of old/1 and $(entries 2) of old/2, not 11 and 3" >&2
+    exit 1
+fi
+: >"$OUT/none.used"
+"$TCLC" -H old/old.tcmd -O old/1/old.tcmd -u "$OUT/none.used" -k mode -o "$OUT/old"
+if [ "$(entries 1)" != 1 ]; then
+    echo "check_gen.sh: old/old.tcmd with mode alone kept has $(entries 1) old descriptions" >&2
+    exit 1
+fi
+"$TCLC" -H old/old.tcmd -O old/old.tcmd -o "$OUT/old"
+if grep -q "commands_old" "$OUT/old.c"; then
+    echo "check_gen.sh: old/old.tcmd beside itself makes a table of old descriptions" >&2
+    exit 1
+fi
+# changes after which a module compiled before would not run, or would mean something else
+breaks() {
+    printf '%s\n' "$1" >"$OUT/was.tcmd"
+    printf '%s\n' "$2" >"$OUT/is.tcmd"
+    if "$TCLC" -H "$OUT/is.tcmd" -O "$OUT/was.tcmd" -o "$OUT/is" 2>"$OUT/is.err"; then
+        echo "check_gen.sh: \"$2\" was taken after \"$1\"" >&2
+        exit 1
+    fi
+    if ! grep -qF "$3" "$OUT/is.err"; then
+        echo "check_gen.sh: \"$2\" after \"$1\" gives \"$(cat "$OUT/is.err")\", not \"$3\"" >&2
+        exit 1
+    fi
+}
+breaks "command a b" "command a c" "the command \"a b\" is gone"
+breaks "command a {n int}" "command a" "the word \"n\" is gone"
+breaks "command a {-n int}" "command a {-m int}" "the word \"-n\" is gone"
+breaks "command a {n int}" "command a {n int} {m int}" "the new word \"m\" has to be given"
+breaks "command a {n int 1}" "command a {n int}" "the word \"n\" could be left out and has to be given now"
+breaks "command a {n int} {r args}" "command a {n int} {m int 1} {r args}" "the word \"m\" was args and is int now"
+breaks "command a {n float}" "command a {n int}" "the word \"n\" was float and is int now"
+breaks "command a {n int} {t any}" "command a {t any} {n int}" "the word \"t\" was int and is any now"
+breaks "command a {-n}" "command a {-n bool}" "the word \"n\" was a flag and is bool now"
+breaks "command a {n {enum x y}}" "command a {n {enum x z}}" "\"y\" is no word of the enum \"n\" any more"
+breaks "enum e {A 1}
+command a {n e}" "enum e {A 2}
+command a {n e}" "the member \"A\" of the enum \"e\" is gone"
+breaks "owner o_t
+field x y
+command a" "owner o_t
+field y x
+command a" "the field \"x\" of the owner is gone"
 echo "check_gen.sh: ok"

@@ -111,18 +111,18 @@ printf 'core binary\n' | cmp -s - "$OUT/binary.used" || fail "binary.used: $(cat
 # the table of -H holds the commands -u lists, every one with -k ALL, every one without -u
 "$TCLC" -c build.tcmd -u "$OUT/one.used" build.tcl
 "$TCLC" -H build.tcmd -u "$OUT/one.used" -o "$OUT/one_tcl"
-grep -qF "const dgx_tcl_commands_t light_commands = {commands, 4, NULL, 0, NULL};" "$OUT/one_tcl.c" || fail "the table of one.used: $(grep commands "$OUT/one_tcl.c")"
+grep -qF "const dgx_tcl_commands_t light_commands = {commands, 4, NULL, 0, NULL, NULL};" "$OUT/one_tcl.c" || fail "the table of one.used: $(grep commands "$OUT/one_tcl.c")"
 grep -q "adapt_light_off" "$OUT/one_tcl.c" && fail "light off, which build.tcl does not call, has its adapter"
 grep -q "dgx_tcl_status_t light_off(" "$OUT/one_tcl.h" || fail "the header lacks the function of light off"
 "$TCLC" -H build.tcmd -u "$OUT/named.used" -o "$OUT/named_tcl"
-grep -qF "light_commands = {commands, 5, NULL, 0, NULL};" "$OUT/named_tcl.c" || fail "light \$c does not keep every subcommand"
+grep -qF "light_commands = {commands, 5, NULL, 0, NULL, NULL};" "$OUT/named_tcl.c" || fail "light \$c does not keep every subcommand"
 "$TCLC" -H build.tcmd -u "$OUT/one.used" -k ALL -o "$OUT/all_tcl"
-grep -qF "light_commands = {commands, 5, classes, 1, NULL};" "$OUT/all_tcl.c" || fail "-k ALL does not keep every command and class"
+grep -qF "light_commands = {commands, 5, classes, 1, NULL, NULL};" "$OUT/all_tcl.c" || fail "-k ALL does not keep every command and class"
 "$TCLC" -H build.tcmd -u "$OUT/one.used" -k CORE -o "$OUT/core_tcl"
-grep -qF "light_commands = {commands, 4, NULL, 0, NULL};" "$OUT/core_tcl.c" || fail "-k CORE keeps a command in C"
+grep -qF "light_commands = {commands, 4, NULL, 0, NULL, NULL};" "$OUT/core_tcl.c" || fail "-k CORE keeps a command in C"
 printf 'core puts\n' >"$OUT/none.used"
 "$TCLC" -H build.tcmd -u "$OUT/none.used" -o "$OUT/none_tcl"
-grep -qF "const dgx_tcl_commands_t light_commands = {NULL, 0, NULL, 0, NULL};" "$OUT/none_tcl.c" || fail "a set none of whose commands is called"
+grep -qF "const dgx_tcl_commands_t light_commands = {NULL, 0, NULL, 0, NULL, NULL};" "$OUT/none_tcl.c" || fail "a set none of whose commands is called"
 
 # -T: the core commands kept, and the set by its function, with no ctx, or left to the program
 "$TCLC" -T "$OUT/table.c" -c build.tcmd -i light_add -u "$OUT/one.used"
@@ -200,10 +200,10 @@ grep -qF "subs_label, 2, NULL, NULL, 0};" "$OUT/uiany_tcl.c" || fail "a subcomma
 grep -qF "subs_label, 2, NULL, NULL, 0};" "$OUT/uikeep_tcl.c" || fail "-k \"label cget\" does not keep it"
 printf 'core puts\n' >"$OUT/uinone.used"
 "$TCLC" -H "$OUT/ui.tcmd" -u "$OUT/uinone.used" -k label -o "$OUT/uiclass_tcl"
-grep -qF "subs_label, 2, NULL, NULL, 0};" "$OUT/uiclass_tcl.c" && grep -qF "ui_commands = {commands, 1, classes, 1, NULL};" "$OUT/uiclass_tcl.c" ||
+grep -qF "subs_label, 2, NULL, NULL, 0};" "$OUT/uiclass_tcl.c" && grep -qF "ui_commands = {commands, 1, classes, 1, NULL, NULL};" "$OUT/uiclass_tcl.c" ||
     fail "-k label does not keep the command and the class whole: $(grep -e _class -e _commands "$OUT/uiclass_tcl.c")"
 "$TCLC" -H "$OUT/ui.tcmd" -u "$OUT/uinone.used" -o "$OUT/uinone_tcl"
-grep -qF "ui_commands = {NULL, 0, NULL, 0, NULL};" "$OUT/uinone_tcl.c" || fail "a class nothing of which is called is in the set"
+grep -qF "ui_commands = {NULL, 0, NULL, 0, NULL, NULL};" "$OUT/uinone_tcl.c" || fail "a class nothing of which is called is in the set"
 "$TCLC" -c "$OUT/ui.tcmd" -u "$OUT/ui.used" -k "label cget" -k label "$OUT/ui.tcl" 2>"$OUT/ui.err" || fail "-k of a class: $(cat "$OUT/ui.err")"
 
 # a class of objects in C: -u writes its constructor a module calls, and what runs the objects; -H keeps the constructor and the methods
@@ -224,7 +224,7 @@ grep -qF "const dgx_tcl_class_t me_meter_class = {\"meter\", &me_meter_type, sub
     fail "the class of objects: $(grep _class "$OUT/meter_tcl.c")"
 grep -q "dgx_tcl_status_t me_meter_new(dgx_tcl_call_t \*call, int32_t scale);" "$OUT/meter_tcl.h" || fail "the header lacks the constructor"
 "$TCLC" -H "$OUT/meter.tcmd" -u "$OUT/uinone.used" -o "$OUT/meternone_tcl"
-grep -qF "me_commands = {NULL, 0, NULL, 0, NULL};" "$OUT/meternone_tcl.c" || fail "a class of objects none of which is made is in the set"
+grep -qF "me_commands = {NULL, 0, NULL, 0, NULL, NULL};" "$OUT/meternone_tcl.c" || fail "a class of objects none of which is made is in the set"
 "$TCLC" -T "$OUT/meter.c" -c "$OUT/meter.tcmd" -u "$OUT/meter.used"
 grep -qF "const dgxt_build_t dgxt_build = {sets, 1, NULL, NULL, &dgxt_object_ops, NULL, NULL};" "$OUT/meter.c" ||
     fail "a module that makes objects of a class in C leaves them out: $(grep dgxt_build "$OUT/meter.c")"

@@ -797,6 +797,7 @@ endfunction()
 #     dgx_tcl_commands(adc.tcmd)                          # the commands in C of a file of descriptions, added by dgx_tcl_init()
 #     dgx_tcl_commands(gpio.tcmd INIT dgx_tcl_gpio_init)  # added by a function of the component, which sets up what they need
 #     dgx_tcl_commands(adc.tcmd MANUAL)                   # added by the program, dgx_tcl_add_commands() with a ctx of its own
+#     dgx_tcl_commands(adc.tcmd OLD 1.0/adc.tcmd)         # and modules compiled with the descriptions of an earlier version run too
 #
 # A need is declared in the CMakeLists of the program, a file of descriptions in that of the component whose functions
 # its commands call, both after idf_component_register(), with DGX_ENABLE_TCL on. Paths are resolved from the
@@ -951,10 +952,18 @@ function(dgx_tcl_commands path)
     if(NOT COMPONENT_LIB)
         message(FATAL_ERROR "dgx_tcl_commands(${path}): declared before idf_component_register(); it comes after it")
     endif()
-    cmake_parse_arguments(PARSE_ARGV 1 C "MANUAL" "INIT" "")
+    cmake_parse_arguments(PARSE_ARGV 1 C "MANUAL" "INIT" "OLD")
     if(C_UNPARSED_ARGUMENTS)
-        message(FATAL_ERROR "dgx_tcl_commands(${path}): unknown words ${C_UNPARSED_ARGUMENTS}; expected INIT <function> or MANUAL")
+        message(FATAL_ERROR "dgx_tcl_commands(${path}): unknown words ${C_UNPARSED_ARGUMENTS}; expected INIT <function>, MANUAL or OLD <file>...")
     endif()
+    set(olds "")
+    foreach(old IN LISTS C_OLD)
+        _dgx_tcl_absolute(old_abs "${old}")
+        if(NOT EXISTS "${old_abs}")
+            message(FATAL_ERROR "dgx_tcl_commands(${path}): OLD ${old_abs} does not exist")
+        endif()
+        list(APPEND olds "${old_abs}")
+    endforeach()
     if(C_MANUAL AND C_INIT)
         message(FATAL_ERROR "dgx_tcl_commands(${path}): INIT and MANUAL together; a set is added by its function or by the program")
     endif()
@@ -982,6 +991,7 @@ function(dgx_tcl_commands path)
     set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_COMPONENT "${COMPONENT_NAME}")
     set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_INIT "${C_INIT}")
     set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_MANUAL "${C_MANUAL}")
+    set_property(GLOBAL PROPERTY DGX_TCL_COMMANDS_${abs}_OLD "${olds}")
 endfunction()
 
 # The rules of the scripts and of the descriptions, created at the end of the configure step.
@@ -1167,6 +1177,21 @@ function(_dgx_tcl_finish)
         add_dependencies(dgx_tcl_modules_made dgx_tclc_made)
     endif()
 
+    # Modules built apart from the program may be compiled with the old descriptions of the commands: a program that
+    # keeps commands by name, whose modules lie in a pack, or without a need takes such; one whose modules are all
+    # embedded has them all compiled with the descriptions now
+    set(apart FALSE)
+    if(NOT needs)
+        set(apart TRUE)
+    endif()
+    foreach(name IN LISTS needs)
+        get_property(keep GLOBAL PROPERTY DGX_TCL_NEED_${name}_KEEP)
+        get_property(romfs GLOBAL PROPERTY DGX_TCL_NEED_${name}_ROMFS)
+        if(NOT "${keep}${romfs}" STREQUAL "")
+            set(apart TRUE)
+        endif()
+    endforeach()
+
     # the C files of each file of descriptions, compiled with its component
     set(made ${modules})
     set(targs "")
@@ -1175,6 +1200,15 @@ function(_dgx_tcl_finish)
         get_property(component GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_COMPONENT)
         get_property(init GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_INIT)
         get_property(manual GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_MANUAL)
+        get_property(olds GLOBAL PROPERTY DGX_TCL_COMMANDS_${file}_OLD)
+        set(oargs "")
+        if(apart)
+            foreach(old IN LISTS olds)
+                list(APPEND oargs -O "${old}")
+            endforeach()
+        else()
+            set(olds "")
+        endif()
         get_filename_component(stem "${file}" NAME_WE)
         set(dir "${out}/${component}")
         file(MAKE_DIRECTORY "${dir}")
@@ -1185,8 +1219,8 @@ function(_dgx_tcl_finish)
             endif()
         endforeach()
         add_custom_command(OUTPUT "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h"
-            COMMAND "${tclc}" -H "${file}" ${others} ${used} ${kargs} -o "${dir}/${stem}_tcl"
-            DEPENDS "${tclc}" ${described} ${uses}
+            COMMAND "${tclc}" -H "${file}" ${oargs} ${others} ${used} ${kargs} -o "${dir}/${stem}_tcl"
+            DEPENDS "${tclc}" ${described} ${olds} ${uses}
             COMMENT "DGX: the commands in C of ${stem}.tcmd"
             VERBATIM)
         add_custom_target(dgx_tcl_${component}_${stem}_made DEPENDS "${dir}/${stem}_tcl.c" "${dir}/${stem}_tcl.h")

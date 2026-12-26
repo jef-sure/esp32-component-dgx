@@ -631,6 +631,93 @@ dgx_tcl_str_t dgx_tcl_word_path(const dgx_tcl_value_t *w)
     return (dgx_tcl_str_t){t.bytes, t.len};
 }
 
+/* whether v, a word w of an old description, is what the word is when it is left out */
+static bool is_default(dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgxt_value_t v)
+{
+    dgxt_value_t d, r;
+    dgxt_text_t  t;
+    const char  *def = w->def ? w->def : "";
+    switch (w->kind) {
+    case DGX_TCL_INT:
+    case DGX_TCL_UINT32:
+    case DGX_TCL_FLOAT:
+    case DGX_TCL_BOOL:
+    case DGX_TCL_ENUM:
+        d = dgxt_word_default(w);
+        /* dgx_tclc checked the default of the description: its text is a word of its kind */
+        if (dgxt_convert(call->x, w, &d, false, &r)) {
+            dgxt_drop(mem_of(call), r);
+            return false;
+        }
+        return w->kind == DGX_TCL_FLOAT ? d.f == v.f : d.i == v.i;
+    default:
+        /* a text that cannot be made for want of memory: given, as a value that is no default is */
+        return dgxt_text_of(mem_of(call), v, &t) == DGXT_OK && t.len == strlen(def) && !memcmp(t.bytes, def, t.len);
+    }
+}
+
+/* the word given of the command now, for a call laid out by an old description of nold words */
+static dgxt_value_t old_given(dgx_tcl_call_t *call, const dgx_tcl_value_t *words, const dgx_tcl_word_t *old, uint32_t nold,
+                              const dgx_tcl_command_t *now, const uint8_t *from)
+{
+    uint32_t mask = 0, given = nold;
+    for (uint32_t j = 0; j < nold; j++)
+        if (old[j].kind == DGX_TCL_GIVEN) given = j;
+    for (uint32_t j = 0, bit = 0; j < nold; j++) {
+        if (!(old[j].flags & DGX_TCL_WORD_OPTION)) continue;
+        bool is = given < nold ? (uint32_t)words[given].i >> bit & 1 : !is_default(call, &old[j], words[j]);
+        bit++;
+        if (!is) continue;
+        for (uint32_t i = 0, at = 0; i < now->nwords; i++) {
+            if (!(now->words[i].flags & DGX_TCL_WORD_OPTION)) continue;
+            if (from[i] == j) mask |= (uint32_t)1 << at;
+            at++;
+        }
+    }
+    return dgxt_value_int((int32_t)mask);
+}
+
+dgx_tcl_status_t dgx_tcl_call_old(dgx_tcl_call_t *call, const dgx_tcl_value_t *words, const dgx_tcl_word_t *old, uint32_t nold,
+                                  const dgx_tcl_command_t *now, const uint8_t *from, dgx_tcl_value_t *laid)
+{
+    dgx_tcl_status_t st = DGX_TCL_OK;
+    dgxt_value_t     r;
+    uint32_t         n = 0;
+    for (; n < now->nwords && st == DGX_TCL_OK; n++) {
+        const dgx_tcl_word_t *w = &now->words[n];
+        if (w->kind == DGX_TCL_GIVEN) {
+            laid[n] = old_given(call, words, old, nold, now, from);
+        } else if (from[n] == DGX_TCL_WORD_ADDED) {
+            laid[n]   = dgxt_word_default(w);
+            int32_t c = dgxt_convert(call->x, w, &laid[n], false, &r);
+            if (!c) continue;
+            dgxt_drop(mem_of(call), laid[n]);
+            laid[n] = dgxt_value_empty();
+            /* the entry that cancels the command reaches its function all the same, for it to let go of what it holds */
+            if (call->entry == DGX_TCL_ENTRY_CANCEL) {
+                dgxt_drop(mem_of(call), r);
+                continue;
+            }
+            set_out(call, r);
+            st = (dgx_tcl_status_t)c;
+        } else {
+            const dgx_tcl_word_t *was = &old[from[n]];
+            laid[n]                   = words[from[n]];
+            if (was->kind == DGX_TCL_INT && w->kind == DGX_TCL_FLOAT) laid[n] = dgxt_value_float((float)laid[n].i);
+            if (was->kind == DGX_TCL_ENUM && w->kind == DGX_TCL_ENUM) {
+                const char *value = was->values;
+                for (int32_t i = laid[n].i; i > 0; i--)
+                    value += strlen(value) + 1;
+                laid[n] = dgxt_value_int(dgxt_cdesc_enum_find(w, value, strlen(value)));
+            }
+        }
+    }
+    if (st == DGX_TCL_OK) st = now->fn(call, laid);
+    while (n--)
+        if (from[n] == DGX_TCL_WORD_ADDED) dgxt_drop(mem_of(call), laid[n]);
+    return st;
+}
+
 DGXT_STEP size_t dgx_tcl_list_count(dgx_tcl_list_t list)
 {
     return dgxt_is_list(list.value) ? dgxt_list_count(list.value) : 0;

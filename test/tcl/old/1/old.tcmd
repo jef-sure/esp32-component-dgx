@@ -1,0 +1,20 @@
+# The commands of test_tcl_old.c in their first version.
+prefix first_
+owner old_owner_t
+field speed
+enum side {LEFT 1} {RIGHT 2}
+type thing {old_thing_t *}
+class gadget thing
+
+command draw {x int} {row int 0} {-align {enum left center right} left} {-width int 1} {-thin} {-gaps list {1 2}} {-side side 1}
+command mode {how {enum off slow}}
+command keep {text any}
+command wait {ms int} {-scale int 3}
+command each {var var} {n int} {body body}
+command when {cond expr} {script script}
+command tail {first int} {rest args}
+subcommand talk role tell {who any}
+
+command gadget {path new gadget} {-size int 1}
+instance gadget configure {-size int 1}
+instance gadget size

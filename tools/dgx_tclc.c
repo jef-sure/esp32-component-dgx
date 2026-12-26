@@ -8,7 +8,7 @@
  *    dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]...
  *             [-p procs.txt] [-P phrases.txt] a.tcl b.tcl ...
  *    dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... a.tcl b.tcl ...
- *    dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
+ *    dgx_tclc -H commands.tcmd [-O old/commands.tcmd]... [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]
  *    dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...
  *    dgx_tclc -w module.lines [-w module.lines]... [error.txt]
  *
@@ -103,6 +103,12 @@
  *  others out; -k ALL keeps them all. -k CORE keeps every command of the
  *  core and of no set, as a firmware with the compiler on the chip does.
  *
+ *  -O names the file of descriptions as it was in an earlier version, once
+ *  for each version whose modules the program is to run: the table then
+ *  keeps the old description of each command that has changed, with an
+ *  adapter that gives its words to the function as it is now. A change
+ *  after which a call written before would not mean the same is an error.
+ *
  *  -T makes the C file a build that keeps only the commands its modules
  *  call compiles in place of src/tcl/build_all.c (dgx_tcl_build.h): the
  *  functions of the core commands the files of -u list or -k names, and the
@@ -141,7 +147,7 @@ static void usage(void)
             "usage: dgx_tclc [-c commands.tcmd]... [-m library.dgxt]... [-o module.dgxt] [-l module.lines] [-L] [-g] [-S] [-u used.txt] [-k name]... "
             "[-p procs.txt] [-P phrases.txt] file.tcl ...\n"
             "       dgx_tclc -r [-c commands.tcmd]... [-m library.dgxt]... file.tcl ...\n"
-            "       dgx_tclc -H commands.tcmd [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]\n"
+            "       dgx_tclc -H commands.tcmd [-O old/commands.tcmd]... [-c commands.tcmd]... [-u used.txt]... [-k name]... [-o name]\n"
             "       dgx_tclc -T build.c [-c commands.tcmd [-i function | -n]]... [-u used.txt]... [-k name]...\n"
             "       dgx_tclc -w module.lines [-w module.lines]... [error.txt]\n");
 }
@@ -433,6 +439,21 @@ static bool instance_kept(const dgx_tcl_command_t *d)
     snprintf(line, sizeof line, "instance %s %s", d->name, d->sub);
     return texts_has(&used, line) || texts_has(&kept, line + 9);
 }
+
+/*
+ * What -O names: a file of descriptions as it was in an earlier version,
+ * for the modules compiled with it. Each command it describes in other
+ * words than now gets its old words, and an adapter that calls the one of
+ * the command now with them.
+ */
+typedef struct
+{
+    const char *name;
+    dgxt_tcmd_t set;
+} old_t;
+
+static old_t   *olds;
+static uint32_t nolds;
 
 /* ---- The C files of a set of commands --------------------------------- */
 
@@ -919,6 +940,7 @@ static bool names_differ(const dgxt_tcmd_t *set, const char *source)
     name_put(&c, "commands", false);
     name_once(&all, source, 1, c.s);
     name_once(&all, source, 1, "commands");
+    if (nolds) name_once(&all, source, 1, "commands_old");
     for (uint32_t i = 0; i < set->ntypes && !all.failed; i++) {
         const dgxt_tcmd_type_t *t = set->types[i];
         type_desc(set, t, &c);
@@ -1392,6 +1414,300 @@ static int command_order(const void *a, const void *b)
     return strcmp(x->sub, y->sub);
 }
 
+/* the kind of references of a set of a name, NULL when it has none */
+static const dgxt_tcmd_type_t *type_named(const dgxt_tcmd_t *set, const char *name)
+{
+    for (uint32_t i = 0; i < set->ntypes; i++)
+        if (!strcmp(set->types[i]->desc.name, name)) return set->types[i];
+    return NULL;
+}
+
+/* the table of the words of a command, now or in an old description, words_ and name; its types and classes are those of the set */
+static void put_words(FILE *f, const dgxt_tcmd_t *set, const char *name, const dgx_tcl_command_t *d)
+{
+    cname_t c;
+    fprintf(f, "\n/* name, value of its own, words of an enum, type of a reference or class of an instance, kind, flags, number of words of "
+               "an enum */\n");
+    fprintf(f, "static const dgx_tcl_word_t words_%s[] = {\n", name);
+    for (uint32_t j = 0; j < d->nwords; j++) {
+        const dgx_tcl_word_t *w = &d->words[j];
+        fputs("    {", f);
+        put_literal(f, w->name);
+        fputs(", ", f);
+        put_text_or_null(f, w->def);
+        fputs(", {", f);
+        if (w->kind == DGX_TCL_ENUM) {
+            size_t at = 0;
+            for (uint32_t k = 0; k < w->nvalues; k++) {
+                put_literal(f, w->values + at);
+                fputs(" \"\\0\" ", f);
+                at += strlen(w->values + at) + 1;
+            }
+        } else if (w->kind == DGX_TCL_REF) {
+            type_desc(set, type_named(set, w->type->name), &c);
+            fprintf(f, "&%s", c.s);
+        } else if (w->kind == DGX_TCL_NEW || w->kind == DGX_TCL_SELF) {
+            class_desc(set, &dgxt_tcmd_class(set, w->cls->name, strlen(w->cls->name))->desc, &c);
+            fprintf(f, "&%s", c.s);
+        } else fputs("NULL", f);
+        fprintf(f, "}, %s, %u, %u},\n", kind_names[w->kind], w->flags, w->nvalues);
+    }
+    fputs("};\n", f);
+}
+
+/* ---- The old descriptions of the commands ------------------------------ */
+
+/* the kind of a word as a description names it */
+static const char *kind_text(const dgx_tcl_word_t *w, char buf[32])
+{
+    size_t n = 0;
+    if (w->flags & DGX_TCL_WORD_FLAG) return "a flag";
+    if (w->kind == DGX_TCL_REF) return w->type->name;
+    for (const char *p = kind_names[w->kind] + strlen("DGX_TCL_"); *p && n < 31; p++)
+        buf[n++] = (char)(*p >= 'A' && *p <= 'Z' ? *p - 'A' + 'a' : *p);
+    buf[n] = 0;
+    return buf;
+}
+
+/* whether a word of an old description can be given where the word now stands; else the reason in why */
+static bool old_word_fits(const dgxt_tcmd_t *set, const dgxt_tcmd_t *old, const dgx_tcl_word_t *was, const dgx_tcl_word_t *w, char *why, size_t cap)
+{
+    char                    a[32], b[32];
+    const dgxt_tcmd_enum_t *e = dgxt_tcmd_word_enum(set, w), *f = dgxt_tcmd_word_enum(old, was);
+    bool                    same = was->kind == w->kind;
+    if (w->kind == DGX_TCL_VALUE)
+        same = was->kind == DGX_TCL_VALUE || was->kind == DGX_TCL_ANY || was->kind == DGX_TCL_INT || was->kind == DGX_TCL_FLOAT ||
+               was->kind == DGX_TCL_LIST || was->kind == DGX_TCL_BYTES || was->kind == DGX_TCL_REF;
+    if (was->kind == DGX_TCL_INT && w->kind == DGX_TCL_FLOAT) same = true;
+    if (same && w->kind == DGX_TCL_REF) same = !strcmp(was->type->name, w->type->name);
+    if (same && (w->kind == DGX_TCL_NEW || w->kind == DGX_TCL_SELF)) same = !strcmp(was->cls->name, w->cls->name);
+    /* a member of an enum of numbers is written by its name, which another enum or a plain integer has not */
+    if (same && (e || f)) same = e && f && !strcmp(e->name, f->name);
+    if ((was->flags ^ w->flags) & (DGX_TCL_WORD_FLAG | DGX_TCL_WORD_INTS)) same = false;
+    if (!same) {
+        snprintf(why, cap, "the word \"%s\" was %s and is %s now", w->name, f ? f->name : kind_text(was, a), e ? e->name : kind_text(w, b));
+        return false;
+    }
+    if (was->kind == DGX_TCL_REF && !type_named(set, was->type->name)) {
+        snprintf(why, cap, "the type \"%s\" of the word \"%s\" is gone", was->type->name, w->name);
+        return false;
+    }
+    if ((was->flags & DGX_TCL_WORD_OPTIONAL) && !(w->flags & DGX_TCL_WORD_OPTIONAL)) {
+        snprintf(why, cap, "the word \"%s\" could be left out and has to be given now", w->name);
+        return false;
+    }
+    if (w->kind != DGX_TCL_ENUM) return true;
+    for (uint32_t i = 0, at = 0; i < was->nvalues; i++) {
+        const char *value = was->values + at;
+        bool        there = false;
+        for (uint32_t j = 0, k = 0; j < w->nvalues; j++) {
+            there = there || !strcmp(w->values + k, value);
+            k += (uint32_t)strlen(w->values + k) + 1;
+        }
+        if (!there) {
+            snprintf(why, cap, "\"%s\" is no word of the enum \"%s\" any more", value, w->name);
+            return false;
+        }
+        at += (uint32_t)strlen(value) + 1;
+    }
+    return true;
+}
+
+/*
+ * Where each word of a command now comes from in its old description,
+ * which had to be written for this: the options by their names, the
+ * others by their places. false with the reason in why when a call written
+ * before would not mean the same.
+ */
+static bool old_words(const dgxt_tcmd_t *set, const dgxt_tcmd_t *old, const dgx_tcl_command_t *was, const dgx_tcl_command_t *d,
+                      uint8_t from[DGX_TCL_WORDS_MAX], char *why, size_t cap)
+{
+    bool rest = false;
+    memset(from, DGX_TCL_WORD_ADDED, DGX_TCL_WORDS_MAX);
+    for (uint32_t i = 0, j = 0; i < was->nwords; i++) {
+        const dgx_tcl_word_t *w = &was->words[i];
+        uint32_t              k;
+        if (w->kind == DGX_TCL_GIVEN) continue;
+        if (w->flags & DGX_TCL_WORD_OPTION) {
+            for (k = 0; k < d->nwords; k++)
+                if ((d->words[k].flags & DGX_TCL_WORD_OPTION) && !strcmp(d->words[k].name, w->name)) break;
+        } else {
+            while (j < d->nwords && ((d->words[j].flags & DGX_TCL_WORD_OPTION) || d->words[j].kind == DGX_TCL_GIVEN))
+                j++;
+            k    = j++;
+            rest = w->kind == DGX_TCL_ARGS;
+        }
+        if (k >= d->nwords) {
+            snprintf(why, cap, "the word \"%s%s\" is gone", w->flags & DGX_TCL_WORD_OPTION ? "-" : "", w->name);
+            return false;
+        }
+        if (!old_word_fits(set, old, w, &d->words[k], why, cap)) return false;
+        from[k] = (uint8_t)i;
+    }
+    for (uint32_t k = 0; k < d->nwords; k++) {
+        const dgx_tcl_word_t *w = &d->words[k];
+        if (from[k] != DGX_TCL_WORD_ADDED || w->kind == DGX_TCL_GIVEN || (w->flags & DGX_TCL_WORD_OPTION)) continue;
+        if (!(w->flags & DGX_TCL_WORD_OPTIONAL)) {
+            snprintf(why, cap, "the new word \"%s\" has to be given", w->name);
+            return false;
+        }
+        if (rest) {
+            snprintf(why, cap, "the new word \"%s\" takes the place of a word of args", w->name);
+            return false;
+        }
+    }
+    return true;
+}
+
+/* the command, or the member of a class, now of the name of one of an old description; NULL when it is gone */
+static const dgxt_tcmd_cmd_t *old_now(const dgxt_tcmd_t *set, const dgxt_tcmd_cmd_t *was)
+{
+    for (uint32_t i = 0; i < all_count(set); i++) {
+        const dgxt_tcmd_cmd_t *d = all_at(set, i);
+        if (is_isub(d) == is_isub(was) && !strcmp(d->cmd.name, was->cmd.name) && !d->cmd.sub == !was->cmd.sub &&
+            (!d->cmd.sub || !strcmp(d->cmd.sub, was->cmd.sub)))
+            return d;
+    }
+    return NULL;
+}
+
+/* whether modules compiled with the old descriptions run with the set: each thing they may use is there, and means the same */
+static bool olds_fit(const dgxt_tcmd_t *set, const char *source)
+{
+    char    why[400];
+    uint8_t from[DGX_TCL_WORDS_MAX];
+    bool    ok = true;
+    for (uint32_t k = 0; k < nolds; k++) {
+        const dgxt_tcmd_t *old  = &olds[k].set;
+        const char        *name = olds[k].name;
+        for (uint32_t i = 0; i < all_count(old); i++) {
+            const dgxt_tcmd_cmd_t *was = all_at(old, i), *d = old_now(set, was);
+            const char            *what = is_isub(was) ? "subcommand of a class" : "command";
+            const char            *sub = was->cmd.sub ? was->cmd.sub : "", *space = was->cmd.sub ? " " : "";
+            if (!d) {
+                fprintf(stderr, "%s:%u: the %s \"%s%s%s\" is gone from %s, and modules compiled with this file call it\n", name, (unsigned)was->line,
+                        what, was->cmd.name, space, sub, source);
+                ok = false;
+            } else if (d->cmd.sig != was->cmd.sig && !old_words(set, old, &was->cmd, &d->cmd, from, why, sizeof why)) {
+                fprintf(stderr, "%s:%u: the %s \"%s%s%s\" does not take the calls of modules compiled with %s:%u: %s\n", source, (unsigned)d->line,
+                        what, was->cmd.name, space, sub, name, (unsigned)was->line, why);
+                ok = false;
+            }
+        }
+        /* a module has the numbers of the members of the enums, and of the fields of the owner */
+        for (uint32_t i = 0; i < old->nenums; i++) {
+            const dgxt_tcmd_enum_t *was = &old->enums[i], *e = dgxt_tcmd_enum(set, was->name, strlen(was->name));
+            for (uint32_t m = 0; e && was->given && m < was->count; m++) {
+                const dgxt_tcmd_const_t *member = &old->consts[was->first + m];
+                bool                     there  = false;
+                for (uint32_t j = 0; e->given && j < e->count; j++) {
+                    const dgxt_tcmd_const_t *c = &set->consts[e->first + j];
+                    there                      = there || (!strcmp(c->name, member->name) && dgxt_tcmd_same_value(&c->num, &member->num));
+                }
+                if (there) continue;
+                fprintf(stderr, "%s:%u: the member \"%s\" of the enum \"%s\" is gone from %s or has another number, and modules compiled with this "
+                                "file have the number\n",
+                        name, (unsigned)member->line, member->name, was->name, source);
+                ok = false;
+            }
+        }
+        for (uint32_t i = 0; i < old->nstructs; i++) {
+            const dgx_tcl_struct_t   *was = &old->structs[i].desc;
+            const dgxt_tcmd_struct_t *st  = dgxt_tcmd_struct(set, was->name, strlen(was->name));
+            for (uint32_t j = 0; j < was->count; j++) {
+                bool there = false;
+                for (uint32_t m = 0; st && m < st->desc.count; m++)
+                    there = there || !strcmp(st->desc.fields[m].name, was->fields[j].name);
+                if (there) continue;
+                fprintf(stderr, "%s:%u: the field \"%s\" of the structure \"%s\" is gone from %s\n", name, (unsigned)old->structs[i].line,
+                        was->fields[j].name, was->name, source);
+                ok = false;
+            }
+        }
+        for (uint32_t i = 0; i < old->nfields; i++)
+            if (i >= set->nfields || strcmp(old->fields[i], set->fields[i])) {
+                fprintf(stderr, "%s: the field \"%s\" of the owner is gone from %s or has another place, by which modules compiled with this file "
+                                "read it\n",
+                        name, old->fields[i], source);
+                ok = false;
+            }
+        if (old->owner_nparams > set->owner_nparams) {
+            fprintf(stderr, "%s:%u: the owner holds fewer variables of the classes in %s\n", name, (unsigned)old->owner_line, source);
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+/* the entry of a command kept, or of a member of a class, in the tables of write_source() */
+static void put_place(FILE *f, const dgxt_tcmd_t *set, const dgxt_tcmd_cmd_t *d)
+{
+    uint32_t at = 0;
+    if (is_ctor(d)) {
+        fprintf(f, "ctor_%s", d->cmd.name);
+        return;
+    }
+    for (uint32_t i = 0; i < all_count(set); i++) {
+        const dgxt_tcmd_cmd_t *e = all_at(set, i);
+        if (is_isub(e) != is_isub(d) || is_ctor(e) || !any_kept(e) || (is_isub(d) && strcmp(e->cmd.name, d->cmd.name))) continue;
+        at += command_order(&e, &d) < 0;
+    }
+    if (is_isub(d)) fprintf(f, "&subs_%s[%u]", d->cmd.name, (unsigned)at);
+    else fprintf(f, "&commands[%u]", (unsigned)at);
+}
+
+/* the words and the adapters of the old descriptions of the commands kept, then their table; false when there are none */
+static bool write_olds(FILE *f, const dgxt_tcmd_t *set)
+{
+    char     why[400], name[300];
+    uint8_t  from[DGX_TCL_WORDS_MAX];
+    uint32_t count = 0;
+    /* the words and the adapters first, then the entries of the table that name them */
+    for (int table = 0; table < 2; table++) {
+        for (uint32_t k = 0; k < nolds; k++)
+            for (uint32_t i = 0; i < all_count(&olds[k].set); i++) {
+                const dgxt_tcmd_cmd_t *was = all_at(&olds[k].set, i), *d = old_now(set, was);
+                bool                   made = !d || !any_kept(d) || d->cmd.sig == was->cmd.sig;
+                /* the same description in an older file has its entry already */
+                for (uint32_t j = 0; j < k && !made; j++)
+                    for (uint32_t m = 0; m < all_count(&olds[j].set) && !made; m++) {
+                        const dgxt_tcmd_cmd_t *e = all_at(&olds[j].set, m);
+                        made                     = e->cmd.sig == was->cmd.sig && old_now(set, e) == d;
+                    }
+                if (made) continue;
+                snprintf(name, sizeof name, "old%u_%s", (unsigned)k + 1, d->fname);
+                if (table) {
+                    if (!count++)
+                        fputs("\n/* the old descriptions: name, subcommand, words, adapter, signature, number of words; a NULL ends them "
+                              "*/\nstatic const dgx_tcl_command_t commands_old[] = {\n",
+                              f);
+                    fputs("    {", f);
+                    put_literal(f, was->cmd.name);
+                    fputs(", ", f);
+                    put_text_or_null(f, was->cmd.sub);
+                    if (was->cmd.nwords) fprintf(f, ", words_%s", name);
+                    else fputs(", NULL", f);
+                    fprintf(f, ", adapt_%s, 0x%08xu, %u},\n", name, (unsigned)was->cmd.sig, was->cmd.nwords);
+                    continue;
+                }
+                old_words(set, &olds[k].set, &was->cmd, &d->cmd, from, why, sizeof why);
+                if (was->cmd.nwords) put_words(f, set, name, &was->cmd);
+                fprintf(f, "\n/* where each word comes from, %u for one added */\nstatic const uint8_t from_%s[] = {", DGX_TCL_WORD_ADDED, name);
+                for (uint32_t j = 0; j < d->cmd.nwords; j++)
+                    fprintf(f, "%s%u", j ? ", " : "", from[j]);
+                fprintf(f, "};\n\nstatic dgx_tcl_status_t adapt_%s(dgx_tcl_call_t *call, const dgx_tcl_value_t *w)\n{\n", name);
+                fprintf(f, "    dgx_tcl_value_t laid[%u];\n    return dgx_tcl_call_old(call, w, ", d->cmd.nwords);
+                if (was->cmd.nwords) fprintf(f, "words_%s", name);
+                else fputs("NULL", f);
+                fprintf(f, ", %u, ", was->cmd.nwords);
+                put_place(f, set, d);
+                fprintf(f, ", from_%s, laid);\n}\n", name);
+            }
+    }
+    if (count) fputs("    {NULL, NULL, NULL, NULL, 0, 0},\n};\n", f);
+    return count != 0;
+}
+
 /*
  * The C file: its initializers in order, without names, so that it builds
  * as C++ as well. The table holds the commands kept, command_kept(), and
@@ -1429,33 +1745,7 @@ static bool write_source(const dgxt_tcmd_t *set, const char *source, const char 
         const dgxt_tcmd_cmd_t *d = all_at(set, i);
         if (!any_kept(d)) continue;
         if (d->cmd.nwords) {
-            fprintf(f, "\n/* name, value of its own, words of an enum, type of a reference or class of an instance, kind, flags, number of words of "
-                       "an enum */\n");
-            fprintf(f, "static const dgx_tcl_word_t words_%s[] = {\n", d->fname);
-            for (uint32_t j = 0; j < d->cmd.nwords; j++) {
-                const dgx_tcl_word_t *w = &d->cmd.words[j];
-                fputs("    {", f);
-                put_literal(f, w->name);
-                fputs(", ", f);
-                put_text_or_null(f, w->def);
-                fputs(", {", f);
-                if (w->kind == DGX_TCL_ENUM) {
-                    size_t at = 0;
-                    for (uint32_t k = 0; k < w->nvalues; k++) {
-                        put_literal(f, w->values + at);
-                        fputs(" \"\\0\" ", f);
-                        at += strlen(w->values + at) + 1;
-                    }
-                } else if (w->kind == DGX_TCL_REF) {
-                    type_desc(set, type_of(w->type), &c);
-                    fprintf(f, "&%s", c.s);
-                } else if (w->kind == DGX_TCL_NEW || w->kind == DGX_TCL_SELF) {
-                    class_desc(set, w->cls, &c);
-                    fprintf(f, "&%s", c.s);
-                } else fputs("NULL", f);
-                fprintf(f, "}, %s, %u, %u},\n", kind_names[w->kind], w->flags, w->nvalues);
-            }
-            fputs("};\n", f);
+            put_words(f, set, d->fname, &d->cmd);
         }
         if (d->bind) {
             write_bind(f, set, d);
@@ -1594,8 +1884,9 @@ static bool write_source(const dgxt_tcmd_t *set, const char *source, const char 
         owner_fn(set, "param_set", &c);
         fprintf(f, "%s};\n", set->owner_set ? c.s : "NULL");
     }
-    fprintf(f, "\nconst dgx_tcl_commands_t %scommands = {%s, %u, %s, %u%s};\n", set->prefix, count ? "commands" : "NULL", (unsigned)count,
-            needed ? "classes" : "NULL", (unsigned)needed, set->owner_type ? ", &owner" : ", NULL");
+    bool old = write_olds(f, set);
+    fprintf(f, "\nconst dgx_tcl_commands_t %scommands = {%s, %u, %s, %u%s%s};\n", set->prefix, count ? "commands" : "NULL", (unsigned)count,
+            needed ? "classes" : "NULL", (unsigned)needed, set->owner_type ? ", &owner" : ", NULL", old ? ", commands_old" : ", NULL");
     return out_close(&o);
 }
 
@@ -1684,6 +1975,7 @@ static int make_c(const char *source, const char *name, const dgxt_tcmd_t *all)
         status = 1;
     }
     if (!status && !names_differ(&set, source)) status = 1;
+    if (!status && !olds_fit(&set, source)) status = 1;
     /* the name of the files: as given, or that of the file of descriptions with _tcl, in the current folder */
     char *base = NULL;
     if (!status) {
@@ -2019,6 +2311,27 @@ static bool read_described(dgxt_tcmd_t *set, const char *name)
     if (!ok) fprintf(stderr, "%s:%u: %s\n", err.file < set->nfiles ? set->files[err.file] : name, (unsigned)err.line, err.text);
     free(text);
     return ok;
+}
+
+/* reads a file of -O; false with a message */
+static bool add_old(dgx_tcl_memory_t *memory, const char *name)
+{
+    old_t *more = realloc(olds, (nolds + 1) * sizeof *olds);
+    if (!more) {
+        fprintf(stderr, "dgx_tclc: out of memory\n");
+        return false;
+    }
+    olds             = more;
+    olds[nolds].name = name;
+    dgxt_tcmd_init(&olds[nolds].set, memory);
+    return read_described(&olds[nolds++].set, name);
+}
+
+static void free_olds(void)
+{
+    for (uint32_t i = 0; i < nolds; i++)
+        dgxt_tcmd_free(&olds[i].set);
+    free(olds);
 }
 
 /* ---- Places of an error back into lines: -w ---------------------------- */
@@ -2461,7 +2774,12 @@ int main(int argc, char **argv)
         else if (!strcmp(opt, "-T") && first + 1 < argc) table = argv[++first];
         else if (!strcmp(opt, "-u") && first + 1 < argc) texts_add(&calls_in, argv[++first]);
         else if (!strcmp(opt, "-k") && first + 1 < argc) texts_add(&kept, argv[++first]);
-        else if (!strcmp(opt, "-i") && first + 1 < argc && ndescribed) described[ndescribed - 1].init = argv[++first];
+        else if (!strcmp(opt, "-O") && first + 1 < argc) {
+            if (!add_old(&memory, argv[++first])) {
+                status = 1;
+                break;
+            }
+        } else if (!strcmp(opt, "-i") && first + 1 < argc && ndescribed) described[ndescribed - 1].init = argv[++first];
         else if (!strcmp(opt, "-n") && ndescribed) described[ndescribed - 1].manual = true;
         else if (!strcmp(opt, "-c") && first + 1 < argc) {
             described[ndescribed++].name = argv[++first];
@@ -2499,7 +2817,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: the lines field describe the fields of an owner, which no line owner describes\n", cmds.files[cmds.fields_file]);
         status = 1;
     }
-    if (!status && ((header && table) || ((header || table) && (procs_out || phrases_out)) ||
+    if (!status && ((header && table) || (nolds && !header) || ((header || table) && (procs_out || phrases_out)) ||
                     (tables.count && (header || table || output || lines_out || listing || procs_out || phrases_out || argc - first > 1)) ||
                     (run && (header || table || tables.count || output || lines_out || listing || procs_out || phrases_out || calls_in.count)))) {
         usage();
@@ -2538,6 +2856,7 @@ int main(int argc, char **argv)
         texts_free(&calls_in);
         texts_free(&used);
         texts_free(&kept);
+        free_olds();
         free(described);
         free(inputs);
         return header || table || status ? status : 1;

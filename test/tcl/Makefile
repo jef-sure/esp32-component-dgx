@@ -182,6 +182,15 @@ TESTS += test_tcl_link
 SRCS_test_tcl_link = $(SRCS_test_tcl_vm)
 GEN_test_tcl_link = $(BUILD)/link_tcl.c
 
+# modules compiled with the descriptions the commands had before, run with the commands as they are now: dgx_tclc -H with -O
+TESTS += test_tcl_old
+SRCS_test_tcl_old = $(SRCS_test_tcl_vm)
+GEN_test_tcl_old = $(BUILD)/old_tcl.c
+$(BUILD)/test_tcl_old: CPPFLAGS += -Iold
+
+$(BUILD)/old_tcl.c $(BUILD)/old_tcl.h: old/old.tcmd old/1/old.tcmd old/2/old.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -O old/1/old.tcmd -O old/2/old.tcmd -o $(BUILD)/old_tcl
+
 # instances of classes at paths, as the widgets of Tk: the set of inst.tcmd, made by dgx_tclc -H as a program makes its own
 TESTS += test_tcl_inst
 SRCS_test_tcl_inst = $(SRCS_test_tcl_vm)

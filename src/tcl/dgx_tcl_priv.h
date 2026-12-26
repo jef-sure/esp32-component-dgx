@@ -4371,6 +4371,7 @@ typedef struct dgxt_set
     uint16_t                     *order; /* a table out of order: its commands in order, NULL for one in order */
     const dgx_tcl_class_t *const *classes;
     uint32_t                      nclasses;
+    const dgx_tcl_command_t      *old; /* dgx_tcl_commands_t::old */
 } dgxt_set_t;
 
 /* The class of a name among the sets added, and the ctx of its set; NULL when none has it. */
@@ -4408,6 +4409,9 @@ int32_t dgxt_cvar_keep(dgx_tcl_call_t *call, dgx_tcl_var_t *var, dgxt_value_t *o
  * DGX_TCL_OK, or the error in out with *v left as it was.
  */
 int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v, bool index, dgxt_value_t *out);
+
+/* what a word left out is, for dgxt_convert(): its own value as text, or the zero of its kind */
+dgxt_value_t dgxt_word_default(const dgx_tcl_word_t *w);
 
 /*
  * References, ref.c. A new record of a live object, its one reference the

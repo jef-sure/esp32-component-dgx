@@ -1,0 +1,15 @@
+# The same in the second version: some commands as in the first, draw and
+# gadget configure with a word given.
+prefix second_
+owner old_owner_t
+field speed level
+enum side {LEFT 1} {RIGHT 2}
+type thing {old_thing_t *}
+class gadget thing
+
+command draw {x int} {row int 0} {-width float 1.5} {given given} {-align {enum left center right top} left} {-thin}
+command mode {how {enum off slow}}
+command keep {text any}
+
+command gadget {path {new gadget} {}} {-size int 1}
+instance gadget configure {-size int 1} {given given}

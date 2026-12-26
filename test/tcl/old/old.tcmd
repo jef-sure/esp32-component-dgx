@@ -1,0 +1,27 @@
+# The commands of test_tcl_old.c as they are now. old/1/old.tcmd and
+# old/2/old.tcmd describe them as they were before, and modules compiled
+# with those run with this set.
+prefix otest_
+include old_set.h
+owner old_owner_t
+field speed level
+enum side {LEFT 1} {RIGHT 2} {UP 7}
+type thing {old_thing_t *} old_thing_free
+class gadget thing
+
+# more words and options than before, an integer that is a float now, the enum in another order
+command draw {col float} {row int 0} {depth int 7} {-tint uint32 0x10} {-width float 2.5} {-align {enum top right center left} top} {-thin} {-note value {}} {-gaps list {}} {-side side 7} {given given}
+# more words of an enum, in a place that could not be left out before
+command mode {how {enum slow off fast} off}
+# the option added needs memory for its value
+command keep {text any} {-list list {1 2 3}}
+# called again after it waits, and when its script ends
+command wait {-scale float 1.0} {-list list {4 5}} {ms int}
+command each {var var} {n int} {-from int 0} {body body}
+command when {-late} {cond expr} {script script}
+command tail {first value} {rest args}
+subcommand talk role tell {who value} {how any plain}
+
+command gadget {path {new gadget} {}} {-size float 1} {-color int 5} {given given}
+instance gadget configure {-color int 5} {-size float 1} {given given}
+instance gadget size {scale float 1}
