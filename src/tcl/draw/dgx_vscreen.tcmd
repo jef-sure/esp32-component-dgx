@@ -7,9 +7,8 @@
 prefix dgx_tcl_vscreen_
 include dgx_tcl_draw.h
 
-# a table of colors a script made, let go by dgx_tcl_vscreen_lut_release(); the commands take a table as a value, this one
-# or one the program lends as a reference of dgx_tcl_lut_type
-type lut {dgx_tcl_lut_t *} dgx_tcl_vscreen_lut_release
+# a table of colors is a vector of 256 colors of rgb565, dgx_tcl_vector.h: the commands take it as a value, one of
+# dgx lut new or any other such vector, or one the program lends as a reference of dgx_tcl_lut_type
 
 # dgx vscreen new ?name? width height: a name before the size, which a description cannot say, so the words come as args
 subcommand dgx vscreen new {args} {-bits int 16}

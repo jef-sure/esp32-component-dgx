@@ -284,7 +284,7 @@ include $(ROOT)/host/dgx_host.mk
 DRAW := $(TCL)/draw
 TESTS += test_tcl_draw
 SRCS_test_tcl_draw = $(SRCS_test_tcl_vm)
-GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_morph_tcl.c $(BUILD)/dgx_writing_tcl.c $(BUILD)/dgx_jpeg_tcl.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_display.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/dgx_morph.c $(DRAW)/dgx_writing.c $(DRAW)/dgx_jpeg.c $(DGX_HOST_SRCS_JPEG) $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
+GEN_test_tcl_draw = $(BUILD)/dgx_draw_tcl.c $(BUILD)/dgx_vscreen_tcl.c $(BUILD)/dgx_image_tcl.c $(BUILD)/dgx_chart_tcl.c $(BUILD)/dgx_morph_tcl.c $(BUILD)/dgx_writing_tcl.c $(BUILD)/dgx_jpeg_tcl.c $(BUILD)/dgx_vector_tcl.c $(TCL)/vector/vector.c $(TCL)/vector/vector_for.c $(TCL)/vector/vector_kept.c $(DRAW)/dgx_draw.c $(DRAW)/dgx_display.c $(DRAW)/dgx_vscreen.c $(DRAW)/dgx_lut.c $(DRAW)/dgx_image.c $(DRAW)/dgx_chart.c $(DRAW)/dgx_morph.c $(DRAW)/dgx_writing.c $(DRAW)/dgx_jpeg.c $(DGX_HOST_SRCS_JPEG) $(DRAW)/draw_memory.c $(DGX_HOST_SRCS_SCREEN) \
                     $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_HOST_SRCS_MORPH) $(DGX_ROOT)/src/fonts/CasusDotView.c $(DGX_ROOT)/src/fonts/font0ss.c $(DGX_ROOT)/src/fonts/GLCD5x7.c
 $(BUILD)/test_tcl_draw: CPPFLAGS := $(DGX_HOST_CPPFLAGS) $(CPPFLAGS)
 $(BUILD)/test_tcl_draw: CFLAGS += -Wno-sign-compare -Wno-format $(DGX_HOST_CFLAGS_JPEG)

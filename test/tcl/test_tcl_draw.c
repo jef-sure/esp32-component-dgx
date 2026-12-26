@@ -41,6 +41,7 @@
 #include "../host/test_jpeg_files.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
+#include "dgx_vector_tcl.h"
 #include "fonts/CasusDotView.h"
 #include "fonts/GLCD5x7.h"
 #include "fonts/font0ss.h"
@@ -98,8 +99,8 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], jpeg[4096];
-    size_t               nd, nv, ni, nc, nm, nw, nj;
+    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], jpeg[4096], vector[4096];
+    size_t               nd, nv, ni, nc, nm, nw, nj, ne;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
@@ -108,11 +109,12 @@ static void read_cmds(void)
     read_file("../../src/tcl/draw/dgx_morph.tcmd", morph, sizeof morph, &nm);
     read_file("../../src/tcl/draw/dgx_writing.tcmd", writing, sizeof writing, &nw);
     read_file("../../src/tcl/draw/dgx_jpeg.tcmd", jpeg, sizeof jpeg, &nj);
+    read_file("../../src/tcl/vector/dgx_vector.tcmd", vector, sizeof vector, &ne);
     dgxt_tcmd_init(&cmds, &cmem);
     CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_morph.tcmd", morph, nm, &err) && dgxt_tcmd_read(&cmds, "dgx_writing.tcmd", writing, nw, &err) &&
-          dgxt_tcmd_read(&cmds, "dgx_jpeg.tcmd", jpeg, nj, &err));
+          dgxt_tcmd_read(&cmds, "dgx_jpeg.tcmd", jpeg, nj, &err) && dgxt_tcmd_read(&cmds, "dgx_vector.tcmd", vector, ne, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -152,6 +154,7 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
            dgx_tcl_add_commands(tcl, &dgx_tcl_morphs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_writings_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_jpegs_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_vector_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -756,8 +759,8 @@ static void test_lut(void)
     dgx_tcl_draw_memory(NULL);
     CHECK(run(&tcl, "puts [catch {dgx lut new {0 0}} e]:$e\n") && said("1:no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()\n"));
     dgx_tcl_draw_memory(&pixels);
-    CHECK(run(&tcl, "set l [dgx lut new {0 0x000005 255 0xffffff}]\nputs [string range $l 0 6]\n") && said("&lut.0x\n"));
-    CHECK(pixels.used >= 512 && pixels.used <= 528);
+    CHECK(run(&tcl, "set l [dgx lut new {0 0x000005 255 0xffffff}]\nputs [string range $l 0 9]\n") && said("&vector.0x\n"));
+    CHECK(pixels.used >= 512 && pixels.used <= 592);
     CHECK(run(&tcl, "set p [dgx vscreen new 16 10 -bits 8]\nfor {set i 0} {$i < 160} {incr i} {\n"
                     "set v [expr {$i * 255 / 159}]\ndgx pixel set $p [expr {$i % 16}] [expr {$i / 16}] [expr {$v * 0x10101}]}\n"
                     "dgx vscreen copy $p &screen 3 4 -lut $l\n"));
@@ -845,6 +848,79 @@ static void test_lut(void)
     CHECK(pixels.used == 0);
 }
 
+/* a table of colors is a vector of 256 colors of rgb565: the commands vector change one, and -lut takes any such vector */
+static void test_lut_vector(void)
+{
+    static const uint16_t   flash[256] = {[5] = 0x1234};
+    static uint16_t         ram[256]   = {[5] = 0x4321};
+    static dgx_tcl_vector_t constant   = DGX_TCL_VECTOR_CONST(DGX_TCL_VECTOR_RGB565, flash, 256);
+    static dgx_tcl_vector_t open       = DGX_TCL_VECTOR(DGX_TCL_VECTOR_RGB565, ram, 256);
+    dgx_tcl_t               tcl;
+    uint16_t                lut[256];
+    dgx_tcl_memory_t        pixels = DGX_TCL_MEMORY_HEAP(8192);
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(run(&tcl, "set l [dgx lut new {0 0x000000 255 0xff0000}]\nset p [dgx vscreen new 16 10 -bits 8]\ndgx fill $p 0x808080\n"
+                    "puts \"[vector size $l] [format %06x $l(255)] [expr {$l(255) == [dgx lut get $l 255]}]\"\n") &&
+          said("256 ff0000 1\n"));
+    dgx_screen_t *p = dgx_vscreen_init(16, 10, 8, DgxScreenRGB);
+    dgx_fill_rectangle(p, 0, 0, 16, 10, dgx_screen_rgb(p, 0x80, 0x80, 0x80));
+    /* changed by an element and by vector for, it draws so */
+    CHECK(run(&tcl, "set l(128) 0x00ff00\ndgx vscreen copy $p &screen -lut $l\n"));
+    memset(lut, 0, sizeof lut);
+    for (int i = 0; i < 256; i++)
+        lut[i] = 0x07e0;
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "vector for $l i {$i << 16 | 0x4080}\nputs [format %06x [dgx lut get $l 255]]\ndgx vscreen copy $p &screen 20 0 -lut $l\n") && said("ff4184\n"));
+    for (int i = 0; i < 256; i++)
+        lut[i] = (uint16_t)dgx_rgb_to_16((uint8_t)i, 0x40, 0x80);
+    dgx_vscreen8_to_screen16(expect, 20, 0, p, lut, 0);
+    CHECK(same(screen, expect));
+    /* a vector a script made is a table for every command that takes one, and so is a part of 256 elements */
+    CHECK(run(&tcl, "set v [vector new rgb565 512]\nset w [vector part $v 256 256]\ndgx lut fill $w {0 0x0000ff}\ndgx lut set $w 3 0xffffff\n"
+                    "puts \"[format %06x $v(256)] [format %06x $v(259)] $v(255)\"\ndgx vscreen copy $p &screen 0 12 -lut $w\n"
+                    "dgx quad &screen {30 12 46 12 46 22 30 22} $p 0 0 16 10 -lut $w\n") &&
+          said("0000ff ffffff 0\n"));
+    for (int i = 0; i < 256; i++)
+        lut[i] = 0x001f;
+    lut[3] = 0xffff;
+    dgx_vscreen8_to_screen16(expect, 0, 12, p, lut, 0);
+    dgx_vscreen8_region_to_screen16(expect, 30, 12, p, 0, 0, 16, 10, lut, 0);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "set o [dgx overlay new &screen $p 0 30 $w]\ndgx overlay destroy $o\nset g [dgx glow new 20 20 3 -lut $w]\n"
+                    "set rows [vector new rgb565 {16 16}]\ndgx vscreen copy $p &screen -lut $rows\n"));
+    /* one the program lends: changed when it may be, only read when it is constant */
+    CHECK(dgx_tcl_ref_add(&tcl, "&flash", &dgx_tcl_vector_vector_type, &constant) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(&tcl, "&ram", &dgx_tcl_vector_vector_type, &open) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [format %06x [dgx lut get &flash 5]]\ndgx vscreen copy $p &screen -lut &flash\ndgx lut set &ram 5 0xffffff\n") && said("1045a5\n"));
+    CHECK(ram[5] == 0xffff && ram[4] == 0);
+    CHECK(run(&tcl, "puts [catch {dgx lut set &flash 5 0} e]:$e\nputs [catch {dgx lut fill &flash {0 0}} e]:$e\n") &&
+          said("1:the vector is constant\n1:the vector is constant\n"));
+    CHECK(run(&tcl, "puts [catch {dgx lut destroy &ram} e]:$e\n") && said("1:\"&ram\" is the program's and cannot be destroyed\n"));
+    /* no other vector is one */
+    CHECK(run(&tcl, "set a [vector new uint8 256]\nset b [vector new rgb565 16]\nset c [vector part [vector new rgb565 {32 16}] {0 0} {16 16}]\n"
+                    "foreach v \"$a $b $c\" {puts [catch {dgx vscreen copy $p &screen -lut $v} e]:$e}\n"
+                    "puts [catch {dgx lut set $a 0 0} e]:$e\nputs [catch {dgx lut get $b 0} e]:$e\nputs [catch {dgx lut destroy $b} e]:$e\nputs [vector size $b]\n") &&
+          said("1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n16\n"));
+    /* vector destroy lets a table go too, its memory after the last part of it */
+    CHECK(run(&tcl, "dgx vscreen destroy $p\nset g {}\n"));
+    const size_t held = pixels.used;
+    CHECK(run(&tcl, "set part [vector part $l 0 4]\nvector destroy $l\nputs [catch {dgx lut get $l 0}]\nputs [format %06x $part(1)]\n") && said("1\n004184\n"));
+    CHECK(held > 512 && pixels.used == held);
+    CHECK(run(&tcl, "vector destroy $part\n") && pixels.used == 0);
+    dgx_screen_destroy(&p);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+    dgx_tcl_draw_memory(NULL);
+}
+
 /* the mask the example lends as &icon, made by make_more_pictures() */
 static dgx_image_file_t mask_file;
 static void             make_more_pictures(void);
@@ -870,7 +946,7 @@ static void test_picture_lut(void)
     snprintf(want, sizeof want, "0 %u %u 0\n", (unsigned)on16((uint32_t)set_file.palette[0] << 16 | (uint32_t)set_file.palette[1] << 8 | set_file.palette[2]),
              (unsigned)on16((uint32_t)set_file.palette[4] << 16 | (uint32_t)set_file.palette[5] << 8 | set_file.palette[6]));
     CHECK(run(&tcl, "set l [dgx image lut &set]\nputs \"[dgx lut get $l 0] [dgx lut get $l 1] [dgx lut get $l 2] [dgx lut get $l 3]\"\n") && said(want));
-    CHECK(pixels.used >= 512 && pixels.used <= 528);
+    CHECK(pixels.used >= 512 && pixels.used <= 592);
     /* drawn through its own table it is the picture as it is */
     CHECK(run(&tcl, "dgx fill &screen 0x204060\ndgx image draw &screen 5 6 &set -index 2 -scale 3 -lut $l\n"));
     dgx_image_blit_t how = {.scale = 3, .colors = colors, .alpha = alpha};
@@ -1320,6 +1396,76 @@ static void test_chart_make(void)
     dgx_tcl_draw_memory(NULL);
     CHECK(draws.used == 0);
 }
+
+/* expect cleared and a chart made in C drawn there */
+static void clear_expect_chart(dgx_chart_t *c)
+{
+    dgx_fill_rectangle(expect, 0, 0, expect->width, expect->height, 0);
+    CHECK(dgx_chart_draw(expect, c) == ESP_OK);
+}
+
+/* dgx chart values takes the values of a vector of numbers too */
+static void test_chart_vector(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t draws = DGX_TCL_MEMORY_HEAP(0);
+    int32_t          a[8];
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(&draws);
+    dgx_chart_series_t one = {.values = a, .kind = DGX_CHART_CURVE, .paint = {.color = rgb(expect, 0xff8000)}};
+    dgx_chart_t        c   = {.x = 10, .y = 10, .w = 40, .h = 20, .series = &one, .series_count = 1, .count = 8, .min = {-10}, .max = {100}};
+    CHECK(run(&tcl, "set c [dgx chart new 10 10 40 20 8 -min -10 -max 100]\ndgx chart series $c curve 0xff8000\n"));
+    static const char *const kinds[] = {"int8", "uint8", "int16", "int32", "float"};
+    char                     text[256];
+    for (size_t k = 0; k < sizeof kinds / sizeof *kinds; k++) {
+        /* a float loses its fraction, as in vector copy */
+        snprintf(text, sizeof text, "set v [vector new %s 8]\nvector for $v i {$i * %s + %d}\ndgx chart values $c 0 $v\ndgx chart draw &screen $c\n", kinds[k],
+                 k == 4 ? "9.75" : "9", (int)k);
+        CHECK(run(&tcl, text));
+        for (int i = 0; i < 8; i++)
+            a[i] = k == 4 ? (int32_t)((float)i * 9.75f + 4.0f) : i * 9 + (int32_t)k;
+        clear_expect_chart(&c);
+        CHECK(same(screen, expect));
+    }
+    /* after values were pushed the first is still the oldest; a rectangle of rows goes row by row */
+    CHECK(run(&tcl, "dgx chart push &screen $c 1\ndgx chart push &screen $c 2\ndgx chart push &screen $c 3\n"
+                    "set r [vector new int32 {4 3}]\nvector for $r {x y} {$x * 7 - $y * 5 + 3}\nset s [vector part $r {1 1} {2 2}]\n"
+                    "set v [vector new int16 {4 2}]\nvector set $v 0 {90 -2147483648 5 77 -7 60 31 2}\ndgx chart values $c 0 $v\n"));
+    a[0] = 90, a[1] = 0, a[2] = 5, a[3] = 77, a[4] = -7, a[5] = 60, a[6] = 31, a[7] = 2;
+    CHECK(run(&tcl, "dgx chart draw &screen $c\n"));
+    clear_expect_chart(&c);
+    CHECK(same(screen, expect));
+    /* no value there: the least int32 */
+    CHECK(run(&tcl, "set v [vector new int32 8]\nvector for $v i {$i == 3 ? -2147483648 : $i * 5}\ndgx chart values $c 0 $v\ndgx chart draw &screen $c\n"));
+    for (int i = 0; i < 8; i++)
+        a[i] = i == 3 ? DGX_CHART_GAP : i * 5;
+    clear_expect_chart(&c);
+    CHECK(same(screen, expect));
+    /* the errors leave the values as they were */
+    CHECK(run(&tcl, "puts [catch {dgx chart values $c 0 $s} e]:$e\nputs [catch {dgx chart values $c 0 [vector new rgb565 8]} e]:$e\n"
+                    "puts [catch {dgx chart values $c 0 &font} e]:$e\nputs [catch {dgx chart values $c 1 $v} e]:$e\ndgx chart draw &screen $c\n") &&
+          said("1:4 values to a chart of 8 places\n1:the values of a chart are numbers, not colors\n1:1 values to a chart of 8 places\n"
+               "1:no series 1: the chart has 1, from 0\n"));
+    CHECK(same(screen, expect));
+    /* a list is read as one: no text of it is made to see whether it is a reference */
+    CHECK(run(&tcl, "set c2 [dgx chart new 0 0 60 20 400]\ndgx chart series $c2 line 0xffffff\nset long {}\n"
+                    "for {set i 0} {$i < 400} {incr i} {lappend long [expr {$i * 1000}]}\n"));
+    static const char *const scripts[] = {"dgx chart hide $c2 0 no\n", "dgx chart values $c2 0 $long\n"};
+    size_t                   peaks[2];
+    for (int i = 0; i < 2; i++) {
+        memory.peak = memory.used;
+        CHECK(run(&tcl, scripts[i]));
+        peaks[i] = memory.peak - memory.used;
+    }
+    CHECK(peaks[1] < peaks[0] + 1000);
+    /* the vector stays the script's: what changes in it later is not in the chart */
+    CHECK(run(&tcl, "vector fill $v 1\ndgx chart draw &screen $c\nvector destroy $v\ndgx chart draw &screen $c\n") && same(screen, expect));
+    done(&tcl);
+    CHECK(draws.used == 0);
+    dgx_tcl_draw_memory(NULL);
+}
+
 
 /* new values pushed in shift and sweep modes, and places drawn again, as the same calls of DGX draw them */
 static void test_chart_push(void)
@@ -2681,6 +2827,7 @@ int main(void)
     test_vscreen();
     test_copy();
     test_lut();
+    test_lut_vector();
     test_picture_lut();
     test_quad_with();
     test_unreadable();
@@ -2690,6 +2837,7 @@ int main(void)
     test_picture_info();
     test_picture_draw();
     test_chart_make();
+    test_chart_vector();
     test_chart_push();
     test_chart_axes();
     test_chart_more();

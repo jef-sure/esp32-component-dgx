@@ -356,7 +356,7 @@ dgx_tcl_status_t dgx_tcl_morphs_glow_new(dgx_tcl_call_t *call, int32_t width, in
     if (cell < 1 || cell > SCALE_MAX) return dgx_tcl_errorf(call, "bad cell %d: must be from 1 to %d", (int)cell, SCALE_MAX);
     if (blur < 0 || blur > BLUR_MAX) return dgx_tcl_errorf(call, "bad blur %d: must be from 0 to %d", (int)blur, BLUR_MAX);
     if (bits != 16 && bits != 18 && bits != 24) return dgx_tcl_errorf(call, "bad bits %d: a glow is of 16, 18, or 24", (int)bits);
-    if (!dgx_tcl_draw_table_of(call, table, &lut)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_lut_of(call, table, &lut)) return DGX_TCL_ERROR;
 
     dgx_tcl_glow_t *g      = calloc(1, sizeof *g);
     uint32_t       *colors = g && lut ? malloc(256 * sizeof *colors) : NULL;

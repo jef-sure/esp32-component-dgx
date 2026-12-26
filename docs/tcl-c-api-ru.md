@@ -5083,7 +5083,8 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   RGB565, как его заполняет [dgx_lut.h](../include/dgx_lut.h), данный как
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
   скрипты только читают, поэтому она может быть константой, приведённой к
-  `void *`. Для неё нужен `DGX_ENABLE_VSCREEN`.
+  `void *`. Таблицу, которую скрипты могут и менять, программа даёт вектором из
+  256 элементов `DGX_TCL_VECTOR_RGB565`, см. [Набор vector](#набор-vector).
 - Картинка JPEG для `dgx jpeg` — это байты её файла либо ссылка: из
   `romfs jpeg` или на собственную запись программы `dgx_jpeg_t` из
   [dgx_jpeg.h](../include/dgx_jpeg.h) с картинкой в памяти, данная как

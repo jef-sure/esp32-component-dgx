@@ -6275,18 +6275,33 @@ dgx chart hide chart series on
 ### dgx chart values
 
 ```
-dgx chart values chart series list
+dgx chart values chart series values
 ```
 
-Задаёт значения серии по местам слева направо: значение на каждое место,
-`{}` — пропуск. Значения целые: температура в десятых долях градуса
-читается в градусах на оси с `-decimals 1`. Ничего не рисуется; график
+Задаёт значения серии по местам слева направо: список, в нём значение на
+каждое место, `{}` — пропуск. Значения целые: температура в десятых долях
+градуса читается в градусах на оси с `-decimals 1`. Ничего не рисуется; график
 рисуют `dgx chart draw` или `dgx chart redraw`.
+
+Вместо списка подходит и [вектор](#команды-vector) чисел, в котором элементов
+столько же, сколько мест. Значения копируются, поэтому график не меняется
+вместе с вектором. У `float` отбрасывается дробная часть. Пропуск — наименьшее
+значение `int32`, -2147483648:
+
+```tcl
+set wave [dgx chart new 10 10 200 80 100 -min -100 -max 100]
+dgx chart series $wave line 0x40c0ff
+set v [vector new int16 100]
+vector for $v i {round(90 * sin($i * 0.2))}
+dgx chart values $wave 0 $v
+dgx chart draw &screen $wave
+```
 
 ```
 3 values to a chart of 8 places
 no series 2: the chart has 2, from 0
 the chart has no series
+the values of a chart are numbers, not colors
 ```
 
 ### dgx chart draw
@@ -6570,8 +6585,9 @@ dgx lut new ?name? {place color ?place color ...?}
 ```
 
 Создаёт таблицу из 256 цветов для экранов в 8 бит и возвращает ссылку на
-неё — для опции `-lut` команд [`dgx vscreen copy`](#dgx-vscreen-copy) и
-[`dgx quad`](#dgx-quad). Список даёт цвета `0xRRGGBB` некоторых значений
+неё — для опции `-lut` команд [`dgx vscreen copy`](#dgx-vscreen-copy),
+[`dgx quad`](#dgx-quad), [`dgx image draw`](#dgx-image-draw) и
+[`dgx glow new`](#dgx-glow). Список даёт цвета `0xRRGGBB` некоторых значений
 от 0 до 255, по возрастанию; между двумя соседними цвет плавно переходит
 от одного к другому, через `dgx_lut_gradient()`. У значений до первого
 места его цвет, у значений после последнего — последний.
@@ -6589,10 +6605,23 @@ dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 - Без имени таблица живёт, пока на неё ссылается хоть одно значение, с
   именем — до `dgx lut destroy &heat`, как экран из
   [`dgx vscreen new`](#dgx-vscreen-new).
-- Таблица хранит цвета как RGB565 и занимает около 520 байт памяти
+- Таблица — это [вектор](#команды-vector) из 256 элементов `rgb565`: `$heat(5)`
+  даёт её цвет, а команды `vector` её читают и меняют. Любой другой такой вектор
+  — тоже таблица: `-lut` и команды `dgx lut` берут и `vector new rgb565 256`, и
+  `vector part` из 256 элементов.
+- Таблица из `dgx lut new` занимает около 570 байт памяти
   рисования, которую программа даёт через `dgx_tcl_draw_memory()`.
 - Программа может дать под именем свою таблицу, как даёт шрифты. Скрипт
-  берёт её в `-lut` и читает через `dgx lut get`, а изменить не может.
+  берёт её в `-lut` и читает через `dgx lut get`, а изменить не может, если
+  только программа не дала её вектором.
+
+[`vector for`](#vector-for) вычисляет каждый цвет по выражению — для таблицы, в
+которой цвета не переходят плавно между несколькими местами:
+
+```tcl
+set squares [dgx lut new {0 0}]
+vector for $squares i {($i * $i / 255) << 16 | $i << 8}
+```
 
 Слова `dgx lut new` разбираются при выполнении, поэтому неверное их число —
 ошибка тогда, а не при сборке. Ошибки цветов — здесь, в `dgx lut fill` и в
@@ -6602,6 +6631,7 @@ dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 bad colors: must be {place color ?place color ...?}
 bad place 256: must be from 0 to 255
 bad place 9 after 9: the places must grow
+a table of colors is a vector of rgb565 of 256 elements, one after another
 no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
 ```
 
@@ -6618,7 +6648,8 @@ dgx lut fill lut {place color ?place color ...?}
 Список с ошибкой оставляет таблицу прежней.
 
 Таблица, которую дала программа, — ошибка
-`the table is the program's: dgx lut fill changes one of dgx lut new`.
+`the table is the program's: dgx lut fill changes one of dgx lut new`, а
+постоянный вектор — ошибка `the vector is constant`.
 
 ### dgx lut get
 
@@ -6664,7 +6695,7 @@ dgx lut destroy lut
 ```
 
 Уничтожает таблицу цветов, которую создал скрипт, и её память
-возвращается.
+возвращается, как после [`vector destroy`](#vector-destroy).
 
 ### dgx jpeg
 

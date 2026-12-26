@@ -5092,8 +5092,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   makes by `dgx lut new`, or the program's own `uint16_t [256]` of RGB565, as
   [dgx_lut.h](../include/dgx_lut.h) fills it, lent as
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. The scripts
-  only read a lent table, so it may be a constant, cast to `void *`. It
-  needs `DGX_ENABLE_VSCREEN`.
+  only read a lent table, so it may be a constant, cast to `void *`. One the
+  scripts may change too is lent as a vector of 256 elements of
+  `DGX_TCL_VECTOR_RGB565`, see [The vector set](#the-vector-set).
 - A JPEG picture for `dgx jpeg` is the bytes of its file, or a reference: one
   of `romfs jpeg`, or the program's own `dgx_jpeg_t` of
   [dgx_jpeg.h](../include/dgx_jpeg.h) with a picture in memory, lent as

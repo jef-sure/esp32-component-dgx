@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../dgx_tcl_priv.h"
 #include "dgx_chart.h"
 #include "dgx_tcl_draw.h"
 #include "draw_memory.h"
@@ -281,26 +282,67 @@ dgx_tcl_status_t dgx_tcl_charts_chart_hide(dgx_tcl_call_t *call, dgx_tcl_value_t
     return DGX_TCL_OK;
 }
 
-dgx_tcl_status_t dgx_tcl_charts_chart_values(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, dgx_tcl_list_t values)
+/* a value of a chart: an integer, or an empty word for none */
+static bool value_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, int32_t *x)
 {
-    chart_view_t v;
+    dgx_tcl_str_t t;
+    /* a number needs no text, which would be kept until the command ends */
+    if (word.kind == DGXT_INT) {
+        *x = word.i;
+        return true;
+    }
+    if (dgx_tcl_value_str(call, word, &t) != DGX_TCL_OK) return false;
+    *x = DGX_CHART_GAP;
+    return !t.len || dgx_tcl_value_int(call, word, x) == DGX_TCL_OK;
+}
+
+/* element i of a vector of numbers, counted row by row; a float loses its fraction, as in vector copy */
+static int32_t number_at(const dgx_tcl_vector_t *v, uint32_t i)
+{
+    if (v->stride != v->width) i = i / v->width * v->stride + i % v->width;
+    switch (v->kind) {
+    case DGX_TCL_VECTOR_INT8:
+        return ((const int8_t *)v->data)[i];
+    case DGX_TCL_VECTOR_UINT8:
+        return ((const uint8_t *)v->data)[i];
+    case DGX_TCL_VECTOR_INT16:
+        return ((const int16_t *)v->data)[i];
+    case DGX_TCL_VECTOR_FLOAT:
+        return (int32_t)((const float *)v->data)[i];
+    default:
+        return ((const int32_t *)v->data)[i];
+    }
+}
+
+/* the values of a series from a vector; a value that is not there is DGX_CHART_GAP, the least int32 */
+static dgx_tcl_status_t values_of_vector(dgx_tcl_call_t *call, const dgx_chart_t *chart, int32_t series, const dgx_tcl_vector_t *vector)
+{
+    if (vector->kind >= DGX_TCL_VECTOR_RGB565) return dgx_tcl_error(call, DGX_TCL_LIT("the values of a chart are numbers, not colors"));
+    if (vector->count != (uint32_t)chart->count)
+        return dgx_tcl_errorf(call, "%u values to a chart of %d places", (unsigned)vector->count, chart->count);
+    for (int i = 0; i < chart->count; ++i)
+        chart->series[series].values[(chart->first + i) % chart->count] = number_at(vector, (uint32_t)i);
+    return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t dgx_tcl_charts_chart_values(dgx_tcl_call_t *call, dgx_tcl_value_t chart, int32_t series, dgx_tcl_value_t given)
+{
+    chart_view_t   v;
+    dgx_tcl_list_t values;
     if (!chart_of(call, chart, &v)) return DGX_TCL_ERROR;
     if (!series_ok(call, v.chart, series)) return DGX_TCL_ERROR;
+    const dgx_tcl_vector_t *vector = dgx_tcl_draw_vector_of(call, given);
+    if (vector) return values_of_vector(call, v.chart, series, vector);
+    if (dgx_tcl_value_list(call, given, &values) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const size_t n = dgx_tcl_list_count(values);
     if (n != (size_t)v.chart->count) return dgx_tcl_errorf(call, "%u values to a chart of %d places", (unsigned)n, v.chart->count);
     int32_t *a = v.chart->series[series].values;
     /* first the words, then the array: a word that is no number leaves the values as they were */
+    int32_t x;
+    for (size_t i = 0; i < n; ++i)
+        if (!value_of(call, dgx_tcl_list_item(values, i), &x)) return DGX_TCL_ERROR;
     for (size_t i = 0; i < n; ++i) {
-        dgx_tcl_str_t t;
-        int32_t       x;
-        if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, i), &t) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        if (t.len && dgx_tcl_value_int(call, dgx_tcl_list_item(values, i), &x) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    }
-    for (size_t i = 0; i < n; ++i) {
-        dgx_tcl_str_t t;
-        int32_t       x = DGX_CHART_GAP;
-        dgx_tcl_value_str(call, dgx_tcl_list_item(values, i), &t);
-        if (t.len) dgx_tcl_value_int(call, dgx_tcl_list_item(values, i), &x);
+        value_of(call, dgx_tcl_list_item(values, i), &x);
         a[(v.chart->first + (int)i) % v.chart->count] = x;
     }
     return DGX_TCL_OK;
@@ -331,12 +373,8 @@ dgx_tcl_status_t dgx_tcl_charts_chart_push(dgx_tcl_call_t *call, dgx_tcl_value_t
     const size_t n = dgx_tcl_list_count(values);
     if (n != (size_t)v.chart->series_count) return dgx_tcl_errorf(call, "%u values to a chart of %d series", (unsigned)n, v.chart->series_count);
     int32_t x[SERIES_MAX];
-    for (size_t i = 0; i < n; ++i) {
-        dgx_tcl_str_t t;
-        x[i] = DGX_CHART_GAP;
-        if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, i), &t) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        if (t.len && dgx_tcl_value_int(call, dgx_tcl_list_item(values, i), &x[i]) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    }
+    for (size_t i = 0; i < n; ++i)
+        if (!value_of(call, dgx_tcl_list_item(values, i), &x[i])) return DGX_TCL_ERROR;
     bool whole = false;
     colors_for(c, scr);
     if (drawn(call, dgx_chart_push(scr, v.chart, x, &whole)) != DGX_TCL_OK) return DGX_TCL_ERROR;

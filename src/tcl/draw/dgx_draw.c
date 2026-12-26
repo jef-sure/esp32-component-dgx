@@ -619,7 +619,7 @@ dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, d
     points_t pts;
     if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK) return DGX_TCL_ERROR;
     texture_part(texture, tx, ty, &tw, &th);
-    if (!dgx_tcl_draw_table_of(call, lut, &colors)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
     if (colors || transparent || soft || bilinear || paper != -1) {
         dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors};
         return quad_with(call, screen, points, &q, transparent, soft, bilinear, paper);

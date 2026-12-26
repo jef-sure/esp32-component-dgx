@@ -225,7 +225,7 @@ if(CONFIG_DGX_ENABLE_TCL)
 		list(APPEND srcs "src/tcl/draw/dgx_draw.c" "src/tcl/draw/dgx_display.c" "src/tcl/draw/dgx_image.c" "src/tcl/draw/dgx_chart.c" "src/tcl/draw/dgx_romfs.c"
 			"src/tcl/draw/dgx_writing.c" "src/tcl/draw/draw_memory.c")
 		if(CONFIG_DGX_ENABLE_VSCREEN)
-			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c" "src/tcl/draw/dgx_jpeg.c")
+			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c" "src/tcl/draw/dgx_lut.c" "src/tcl/draw/dgx_jpeg.c")
 		endif()
 		if(CONFIG_DGX_ENABLE_MORPH)
 			list(APPEND srcs "src/tcl/draw/dgx_morph.c")

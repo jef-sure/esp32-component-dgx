@@ -13,19 +13,22 @@
 #include <stddef.h>
 
 #include "dgx_tcl.h"
+#include "dgx_tcl_vector.h"
+
+/** The colors of a table, one for each value of a screen of 8 bits. */
+#define DGX_TCL_DRAW_COLORS 256
+
+/** The vector a word refers to, of any type and size; NULL for another word, which the command goes on reading. */
+dgx_tcl_vector_t *dgx_tcl_draw_vector_of(dgx_tcl_call_t *call, dgx_tcl_value_t word);
+
+/** Whether a vector is a table of colors: 256 of RGB565, one after another. False with the error of Tcl set. */
+bool dgx_tcl_draw_is_table(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v);
 
 /**
- * The 256 colors of RGB565 of a table a word refers to, one a script made by dgx lut new or one the program lends; NULL
- * for {}. False with the error of Tcl set for a word that is neither. In dgx_vscreen.c, which a firmware without
- * DGX_ENABLE_VSCREEN does not have.
+ * The colors of a table a word refers to: a vector, as dgx lut new makes one, or an array the program lends as a
+ * reference of dgx_tcl_lut_type; NULL for {}. False with the error of Tcl set for a word that is neither.
  */
 bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
-
-/**
- * The same for the option -lut of a command that is built without DGX_ENABLE_VSCREEN too: a word that is not {} is an
- * error there.
- */
-bool dgx_tcl_draw_table_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
 
 /** A color of a table as 0xRRGGBB, the high bits of each channel repeated below, as dgx pixel get gives one of 16 bits. */
 static inline int32_t dgx_tcl_draw_rgb_of_16(uint16_t color)

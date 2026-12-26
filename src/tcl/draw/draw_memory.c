@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "../dgx_tcl_priv.h"
 #include "dgx_tcl_draw.h"
 #include "draw_memory.h"
 
@@ -158,21 +159,45 @@ void dgx_tcl_draw_record_release(const void *object)
     dgx_tcl_draw_free(r->memory, r, RECORD_HEAD + r->size);
 }
 
-/*
- * The reader of the tables of colors, weak: it lies in dgx_vscreen.c, which a firmware without DGX_ENABLE_VSCREEN does
- * not have. A script that makes a table and a program that lends one bring it with them.
- */
-#pragma weak dgx_tcl_draw_lut_of
+/* ---- Tables of colors ----------------------------------------------------- */
 
-bool dgx_tcl_draw_table_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut)
+const dgx_tcl_type_t dgx_tcl_lut_type = {"lut", NULL, NULL};
+
+/* weak: a firmware whose scripts have no vector and whose program lends none is built without the vectors, dgx_tcl_vector.h */
+#pragma weak dgx_tcl_vector_vector_type
+
+dgx_tcl_vector_t *dgx_tcl_draw_vector_of(dgx_tcl_call_t *call, dgx_tcl_value_t word)
+{
+    void *object;
+    /* a list is no reference, and its text, which may be long, is not made to tell so */
+    if (word.kind == DGXT_LIST || word.kind == DGXT_EMPTY) return NULL;
+    return &dgx_tcl_vector_vector_type && dgx_tcl_value_ref(call, word, &dgx_tcl_vector_vector_type, &object) == DGX_TCL_OK ? object : NULL;
+}
+
+bool dgx_tcl_draw_is_table(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v)
+{
+    if (v->kind == DGX_TCL_VECTOR_RGB565 && v->count == DGX_TCL_DRAW_COLORS && v->stride == v->width) return true;
+    dgx_tcl_error(call, DGX_TCL_LIT("a table of colors is a vector of rgb565 of 256 elements, one after another"));
+    return false;
+}
+
+bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut)
 {
     dgx_tcl_str_t t;
-    if (dgx_tcl_draw_lut_of) return dgx_tcl_draw_lut_of(call, word, lut);
+    void         *object;
     *lut = NULL;
     if (dgx_tcl_value_str(call, word, &t) != DGX_TCL_OK) return false;
     if (!t.len) return true;
-    dgx_tcl_error(call, DGX_TCL_LIT("-lut names a table of dgx lut new, or one the program lends"));
-    return false;
+    /* a value tried one way may be tried another: a word that is neither keeps the error of a table the program lends */
+    const dgx_tcl_vector_t *v = dgx_tcl_draw_vector_of(call, word);
+    if (v) {
+        if (!dgx_tcl_draw_is_table(call, v)) return false;
+        *lut = v->data;
+        return true;
+    }
+    if (dgx_tcl_value_ref(call, word, &dgx_tcl_lut_type, &object) != DGX_TCL_OK) return false;
+    *lut = object;
+    return true;
 }
 
 /* a JPEG of romfs jpeg goes back by its record; one the program lends has none and is left alone */

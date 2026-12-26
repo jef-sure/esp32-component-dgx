@@ -106,7 +106,7 @@ dgx_tcl_status_t dgx_tcl_image_image_draw(dgx_tcl_call_t *call, dgx_tcl_value_t 
     dgx_screen_t *scr = ref;
     if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
     if (scale < 1 || scale > 255) return dgx_tcl_errorf(call, "bad scale %d: must be from 1 to 255", (int)scale);
-    if (!dgx_tcl_draw_table_of(call, lut, &table)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_lut_of(call, lut, &table)) return DGX_TCL_ERROR;
     if (table && (silhouette || picture->kind != DGX_IMAGE_FILE_INDEXED))
         return dgx_tcl_error(call, DGX_TCL_LIT("-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors"));
     if (bg != -1 && paper != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-bg and -paper exclude each other"));

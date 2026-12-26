@@ -8,7 +8,6 @@
  *      Author: Anton Petrusevich
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -177,6 +176,24 @@ static bool span_ok(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v, int32_t ind
     return false;
 }
 
+/*
+ * Texts of errors put together here and not by snprintf(), which would bring 11 KB of the library of C into a firmware
+ * that uses it nowhere else. Each returns the end, where a NUL is.
+ */
+static char *add_text(char *to, const char *text)
+{
+    while ((*to = *text++))
+        to++;
+    return to;
+}
+
+static char *add_int(char *to, int32_t i)
+{
+    char text[DGXT_NUM_TEXT_MAX];
+    dgxt_num_int_text(i, text);
+    return add_text(to, text);
+}
+
 /* a size or a place as a message has it: a count, or {width height} */
 typedef struct
 {
@@ -186,8 +203,8 @@ typedef struct
 static pair_t pair_text(int32_t a, int32_t b, bool two)
 {
     pair_t p;
-    if (two) snprintf(p.text, sizeof p.text, "{%d %d}", (int)a, (int)b);
-    else snprintf(p.text, sizeof p.text, "%d", (int)a);
+    if (two) add_text(add_int(add_text(add_int(add_text(p.text, "{"), a), " "), b), "}");
+    else add_int(p.text, a);
     return p;
 }
 
@@ -314,11 +331,11 @@ static int32_t element(dgxt_ctx_t *x, void *object, dgxt_elem_op_t op, const int
     dgx_tcl_vector_t *v = object;
     size_t            i;
     if (n > 1 && !v->height) {
-        if (why) snprintf(why, DGXT_ELEM_WHY, "\": the vector has no rows");
+        if (why) add_text(why, "\": the vector has no rows");
         return DGXT_ELEM_REFUSED;
     }
     if (n > 1 ? (uint32_t)at[0] >= v->width || (uint32_t)at[1] >= v->height : (uint32_t)at[0] >= v->count) {
-        if (why) snprintf(why, DGXT_ELEM_WHY, "\": outside the vector of %s", size_text(v).text);
+        if (why) add_text(add_text(why, "\": outside the vector of "), size_text(v).text);
         return DGXT_ELEM_OUTSIDE;
     }
     i = n > 1 ? (size_t)(uint32_t)at[1] * v->stride + (uint32_t)at[0] : dgxt_vector_place(v, (uint32_t)at[0]);
@@ -326,13 +343,13 @@ static int32_t element(dgxt_ctx_t *x, void *object, dgxt_elem_op_t op, const int
     if (op == DGXT_ELEM_WRITE) {
         number_t k;
         if (v->constant) {
-            if (why) snprintf(why, DGXT_ELEM_WHY, "\": the vector is constant");
+            if (why) add_text(why, "\": the vector is constant");
             return DGXT_ELEM_REFUSED;
         }
         const int32_t c = v->kind == DGX_TCL_VECTOR_FLOAT ? float_of(x, *value, &k.f, out) : dgxt_get_int(x, *value, &k.i, out);
         if (c) return c;
         if (dgxt_vector_color(v->kind) && (uint32_t)k.i > 0xffffffu) {
-            if (why) snprintf(why, DGXT_ELEM_WHY, "\": bad color %d: must be from 0 to 0xffffff", (int)k.i);
+            if (why) add_text(add_int(add_text(why, "\": bad color "), k.i), ": must be from 0 to 0xffffff");
             return DGXT_ELEM_REFUSED;
         }
         put(v, i, bits_of(v->kind, k));

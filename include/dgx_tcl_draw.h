@@ -183,14 +183,15 @@ extern const dgx_tcl_type_t dgx_tcl_draw_font_type;
 
 /**
  * @brief The references to tables of colors a program lends, 256 colors of RGB565 for screens of 8 bits as dgx_lut.h
- * fills them, for the option -lut of dgx vscreen copy, dgx quad and
- * dgx image draw; with DGX_ENABLE_VSCREEN:
+ * fills them, for the option -lut of dgx vscreen copy, dgx quad, dgx image draw and dgx glow new:
  *
  *     static uint16_t heat[256];
  *     dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat);
  *
  * The scripts read the table and never change it, so it may be a constant, cast to void *. It lives as long as the
  * scripts may use it.
+ *
+ * One the scripts may change too is lent as a vector of 256 colors, a DGX_TCL_VECTOR() of dgx_tcl_vector.h.
  */
 extern const dgx_tcl_type_t dgx_tcl_lut_type;
 
@@ -202,15 +203,6 @@ extern const dgx_tcl_type_t dgx_tcl_lut_type;
  *     dgx_tcl_ref_add(&tcl, "&photo", &dgx_tcl_jpeg_type, (void *)&photo);
  */
 extern const dgx_tcl_type_t dgx_tcl_jpeg_type;
-
-/** @brief A table of colors of dgx lut new, which a script made. */
-typedef struct dgx_tcl_lut_t dgx_tcl_lut_t;
-
-/**
- * @brief Let a table a script made go, its bytes back to the drawing memory: what the type lut calls when the last
- * reference to it goes. The program does not call it.
- */
-void dgx_tcl_vscreen_lut_release(dgx_tcl_lut_t *lut);
 
 /** @brief A layer of dgx overlay new, from the common heap; it holds its two screens. */
 typedef struct dgx_tcl_overlay_t dgx_tcl_overlay_t;

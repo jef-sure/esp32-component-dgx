@@ -15,7 +15,8 @@ subcommand dgx chart new  {x int} {y int} {width int} {height int} {count int} {
 subcommand dgx chart series {chart value} {kind {enum line curve bars}} {color int} {-width float 0} {-area int -1} {-right} \
                    {-hidden} {-soft} {-opacity int 255} {-paper int -1}
 subcommand dgx chart hide   {chart value} {series int} {on bool}
-subcommand dgx chart values {chart value} {series int} {values list}
+# a list, with {} where there is no value, or a vector of numbers, dgx_tcl_vector.h
+subcommand dgx chart values {chart value} {series int} {values value}
 subcommand dgx chart draw   {screen value} {chart value}
 subcommand dgx chart push   {screen value} {chart value} {values args}
 subcommand dgx chart redraw {screen value} {chart value} {from int} {n int}
