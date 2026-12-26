@@ -2869,6 +2869,7 @@ typedef struct
     const char *what;
     uint32_t    block; /* UINT32_MAX when not in a block */
     uint32_t    addr;
+    uint16_t    format; /* of a module refused for its format, "too old" or "too new"; 0 for any other reason */
 } dgxt_unit_error_t;
 
 /*

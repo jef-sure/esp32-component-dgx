@@ -41,6 +41,11 @@ grep -qxF 'calls proc "twice": 1 parameter' "$OUT/user.lst" || fail "the listing
 # a file that is no module, and a module of the library's own errors
 if "$TCLC" -m "$OUT/lib.tcl" "$OUT/user.tcl" 2>"$OUT/notmodule.err"; then fail "-m took a text"; fi
 grep -qF "lib.tcl: not a module this compiler can read: not a module" "$OUT/notmodule.err" || fail "-m of a text: $(cat "$OUT/notmodule.err")"
+# a library of another format: 1 is older than any a compiler reads
+cp "$OUT/lib.dgxt" "$OUT/old.dgxt"
+printf '\001\000' | dd of="$OUT/old.dgxt" bs=1 seek=4 conv=notrunc 2>/dev/null
+if "$TCLC" -m "$OUT/old.dgxt" "$OUT/user.tcl" 2>"$OUT/old.err"; then fail "-m took a module of format 1"; fi
+grep -qF "old.dgxt: the module is too old, of format 1, and this compiler makes format " "$OUT/old.err" || fail "-m of an old module: $(cat "$OUT/old.err")"
 if "$TCLC" -m "$OUT/missing.dgxt" "$OUT/user.tcl" 2>/dev/null; then fail "-m took a file that is not there"; fi
 if "$TCLC" -H cmds.tcmd -m "$OUT/lib.dgxt" 2>/dev/null; then fail "-H took -m"; fi
 

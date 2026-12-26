@@ -189,14 +189,24 @@ static void test_refused(void)
     dgx_tcl_unit_t unit;
     reset();
     dgx_tcl_init(&tcl, &config);
-    module[4] ^= 1; /* the version */
+    char older[200], newer[200], takes[40];
+    int  n = snprintf(takes, sizeof takes, "%d", DGXT_VERSION_MIN);
+    if (DGXT_VERSION_MIN != DGXT_VERSION) snprintf(takes + n, sizeof takes - (size_t)n, " to %d", DGXT_VERSION);
+    snprintf(older, sizeof older,
+             "module refused: it is too old, of format %d, and this program takes %s: compile the script again, with the DGX of the program\n",
+             DGXT_VERSION_MIN - 1, takes);
+    snprintf(newer, sizeof newer,
+             "module refused: it is too new, of format %d, and this program takes %s: build the program with the DGX that compiled the script, "
+             "or a newer one\n",
+             DGXT_VERSION + 1, takes);
+    module[4] = DGXT_VERSION + 1;
     CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_ERROR && !unit.module);
-    CHECK(nerrors == 1 && strstr(errors.s, "module refused: unknown version"));
+    CHECK(nerrors == 1 && strstr(errors.s, newer));
     CHECK(dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_ERROR);
-    module[4] ^= 1;
-    /* a module of the format before INVOKE_C_K, PAUSE and the operators .KF */
-    module[4] = 0;
-    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_ERROR && nerrors == 2 && strstr(errors.s, "module refused: unknown version\n"));
+    module[4] = DGXT_VERSION_MIN - 1;
+    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_ERROR && nerrors == 2 && strstr(errors.s, older));
+    module[4] = DGXT_VERSION_MIN;
+    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK);
     module[4] = DGXT_VERSION;
     CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK);
     CHECK(dgx_tcl_start(&tcl, &unit, DGX_TCL_STACK_MAX + 1) == DGX_TCL_ERROR);

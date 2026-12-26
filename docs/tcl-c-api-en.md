@@ -890,10 +890,12 @@ things:
   it.
 - **What the scripts are given**: the names lent by `dgx_tcl_ref_add()`, such as
   `&screen` and `&res`, and the commands in C with their arguments.
-- **The version of DGX.** A module is bytecode, whose format may change from one
-  version of DGX to another. A module of another format is refused by
-  `dgx_tcl_load()`: `module refused: unknown version`. So build the packs with
-  the version of DGX the program was built with.
+- **The version of DGX.** A module is bytecode of a numbered format. Before
+  DGX 1.0 the format may change in any version, so build the packs with the
+  version of DGX the program was built with. `dgx_tcl_load()` refuses a module
+  of a format the program does not take, and the error says what to do: compile
+  the script again when the module is too old, build the program with a newer
+  DGX when the module is too new.
 
 The name and the number of `PROGRAM` stand for all of that: the program compares
 those of the pack with its own and does not start a script made for something

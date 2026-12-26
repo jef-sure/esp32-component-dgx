@@ -1397,6 +1397,11 @@ static void bad_version(uint8_t *m, dgxt_unit_t *u)
     ((dgxt_header_t *)(void *)m)->version = DGXT_VERSION + 1;
 }
 
+static void old_version(uint8_t *m, dgxt_unit_t *u)
+{
+    ((dgxt_header_t *)(void *)m)->version = DGXT_VERSION_MIN - 1;
+}
+
 static void bad_size(uint8_t *m, dgxt_unit_t *u)
 {
     ((dgxt_header_t *)(void *)m)->size -= 4;
@@ -1692,7 +1697,8 @@ static void test_spoiled(void)
     size_t   size, size2;
     uint8_t *module = make(sum_script, &size);
     SPOILED(module, size, bad_magic, "not a module");
-    SPOILED(module, size, bad_version, "unknown version");
+    SPOILED(module, size, bad_version, "too new");
+    SPOILED(module, size, old_version, "too old");
     SPOILED(module, size, bad_size, "wrong size");
     SPOILED(module, size, bad_table, "table out of bounds");
     SPOILED(module, size, jump_inside, "bad jump");

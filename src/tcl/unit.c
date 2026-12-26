@@ -790,9 +790,10 @@ static uint32_t owner_params(const dgxt_unit_t *u)
 static bool bad(check_t *k, const char *what, uint32_t block, uint32_t addr)
 {
     if (k->err) {
-        k->err->what  = what;
-        k->err->block = block;
-        k->err->addr  = addr;
+        k->err->what   = what;
+        k->err->block  = block;
+        k->err->addr   = addr;
+        k->err->format = 0;
     }
     return false;
 }
@@ -1618,7 +1619,11 @@ bool dgxt_unit_open(dgxt_mem_t *m, dgxt_unit_t *u, const void *bytes, size_t siz
     u->head                = bytes;
     const dgxt_header_t *h = u->head;
     if (memcmp(h->magic, DGXT_MAGIC, 4)) return bad(&k, "not a module", UINT32_MAX, 0);
-    if (h->version != DGXT_VERSION) return bad(&k, "unknown version", UINT32_MAX, 0);
+    if (h->version < DGXT_VERSION_MIN || h->version > DGXT_VERSION) {
+        bad(&k, h->version > DGXT_VERSION ? "too new" : "too old", UINT32_MAX, 0);
+        if (err) err->format = h->version;
+        return false;
+    }
     if (h->size != size) return bad(&k, "wrong size", UINT32_MAX, 0);
     if (h->flags & ~DGXT_UNIT_NOLINES) return bad(&k, "unknown flags", UINT32_MAX, 0);
     if (!inside(u, h->consts, h->nconsts, 4, 4) || !inside(u, h->names, h->nnames, sizeof(dgxt_name_t), 4) ||

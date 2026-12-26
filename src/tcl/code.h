@@ -77,7 +77,16 @@
  */
 
 #define DGXT_MAGIC   "DGXT"
-#define DGXT_VERSION 20
+/*
+ * The number of the format, dgxt_header_t::version. A program takes the
+ * modules of every number from DGXT_VERSION_MIN to DGXT_VERSION. Whatever a
+ * module may hold that an older program does not know, an instruction, a
+ * function of expr, a core command, raises DGXT_VERSION. A change that gives
+ * another meaning to what older modules hold raises DGXT_VERSION_MIN to it too.
+ */
+#define DGXT_VERSION     20
+#define DGXT_VERSION_MIN 20
+_Static_assert(DGXT_VERSION_MIN <= DGXT_VERSION, "a program takes the modules of its own format");
 
 /* the flags of a module, dgxt_header_t::flags */
 #define DGXT_UNIT_NOLINES 1u /* no tables of lines: an error tells places in the module instead of lines */
@@ -96,7 +105,7 @@
 typedef struct
 {
     char     magic[4]; /* DGXT_MAGIC */
-    uint16_t version;  /* DGXT_VERSION */
+    uint16_t version;  /* DGXT_VERSION of the compiler */
     uint16_t nscripts; /* blocks 0 .. nscripts - 1 are the scripts of the files, in the order given */
     uint32_t size;     /* bytes of the whole module */
     uint32_t flags;    /* DGXT_UNIT_*, no other bit set */

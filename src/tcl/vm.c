@@ -13616,6 +13616,22 @@ static COLD dgx_tcl_status_t refused_text(const dgxt_unit_error_t *why, char *te
         text[n++] = *q;
     if (!why || !strcmp(why->what, "out of memory")) {
         ADD("out of memory");
+    } else if (why->format) {
+        ADD("module refused: it is ");
+        ADD(why->what);
+        ADD(", of format ");
+        dgxt_num_int_text(why->format, num);
+        ADD(num);
+        ADD(", and this program takes ");
+        if (DGXT_VERSION_MIN != DGXT_VERSION) {
+            dgxt_num_int_text(DGXT_VERSION_MIN, num);
+            ADD(num);
+            ADD(" to ");
+        }
+        dgxt_num_int_text(DGXT_VERSION, num);
+        ADD(num);
+        ADD(why->format > DGXT_VERSION ? ": build the program with the DGX that compiled the script, or a newer one"
+                                       : ": compile the script again, with the DGX of the program");
     } else {
         ADD("module refused: ");
         ADD(why->what);

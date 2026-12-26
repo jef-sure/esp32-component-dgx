@@ -1759,7 +1759,11 @@ static bool add_library(dgx_tcl_memory_t *memory, const char *name)
     library_t *l = &libraries[nlibraries];
     if (!(l->bytes = read_file(name, &len))) return false;
     if (!dgxt_unit_open(memory, &l->unit, l->bytes, len, &why)) {
-        fprintf(stderr, "%s: not a module this compiler can read: %s\n", name, why.what);
+        if (why.format)
+            fprintf(stderr, "%s: the module is %s, of format %u, and this compiler makes format %u: compile it again\n", name, why.what,
+                    (unsigned)why.format, (unsigned)DGXT_VERSION);
+        else
+            fprintf(stderr, "%s: not a module this compiler can read: %s\n", name, why.what);
         free(l->bytes);
         return false;
     }
@@ -2599,7 +2603,7 @@ int main(int argc, char **argv)
         bool              opened = dgxt_unit_open(&memory, &unit, module, size, &why);
         /* the classes too, which a firmware that keeps them checks when it loads the module */
         if (opened && !dgxt_unit_classes_ok(&unit)) {
-            why    = (dgxt_unit_error_t){"bad class", UINT32_MAX, 0};
+            why    = (dgxt_unit_error_t){.what = "bad class", .block = UINT32_MAX};
             opened = false;
         }
         if (!opened) {
