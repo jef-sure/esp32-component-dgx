@@ -1,14 +1,13 @@
 # The API of DGX 1.0
 
-DGX 1.0 promises that a program written for it builds with every version
-1.x: from then on a change that breaks a call of a program comes only with
-2.0. The names and forms it promises are those of DGX 0.13. This page is for
-a program that moves to them from 0.12 or earlier: what changed, and what to
-write instead.
+DGX 1.0 promises that a program written for it, its Tcl scripts included,
+builds with every version 1.x. The names and forms it promises are those of
+DGX 0.13. This page is for a program that moves to them from 0.12 or earlier:
+what changed, and what to write instead.
 
-The compiler finds nearly every place. A name that went is an error, and so
-is a call with its arguments in another order, or, with a compiler older than
-GCC 14, a warning. **Two changes need more than what it says:**
+The compiler finds nearly every place in C. A name that went is an error, and
+so is a call with its arguments in another order, or, with a compiler older
+than GCC 14, a warning. **Two changes need more than what it says:**
 
 - the calls of [table 2](#calls-that-can-fail-return-esp_err_t) return
   `esp_err_t` in place of `bool`, and a test written for the `bool` builds
@@ -29,6 +28,7 @@ got their new names with 0.13.
 - [The input of the window](#the-input-of-the-window)
 - [Members of a screen](#members-of-a-screen)
 - [What else belongs to the API](#what-else-belongs-to-the-api)
+- [Tcl](#tcl)
 
 ## Names that went
 
@@ -261,3 +261,41 @@ are not kept stable either.
 - The calls named after a driver that set its own scale of brightness or
   contrast, `dgx_ssd1351_brightness()`, `dgx_ssd1322_brightness()`,
   `dgx_st7565r_contrast()`, stay beside `dgx_screen_brightness()`.
+
+## Tcl
+
+A program with Tcl scripts can rely on the commands and options of the
+[reference](tcl-reference-en.md), the lines of a description of commands, a
+`.tcmd` file, and the calls of [Tcl and C](tcl-c-api-en.md).
+
+The commands that draw are in groups, `dgx`, the thing and what is done with
+it. The commands of lines and shapes, `dgx line`, `dgx rect` and the others,
+stay as they were.
+
+Table 4. Commands of DGX 0.12, and what to write instead.
+
+| Before | Now |
+| --- | --- |
+| `dgx pixel`, `dgx get` | `dgx pixel set`, `dgx pixel get` |
+| `dgx text`, `dgx textsize` | `dgx text draw`, `dgx text size` |
+| `dgx image` | `dgx image draw` |
+| `dgx size` of a picture | `dgx image size`; `dgx size` is of a screen alone |
+| `dgx count`, `dgx delay`, `dgx frame` | `dgx image count`, `dgx image delay`, `dgx image frame` |
+| `dgx chart`, `dgx plot` | `dgx chart new`, `dgx chart draw` |
+| `dgx series`, `dgx hide`, `dgx values`, `dgx push`, `dgx redraw`, `dgx axis`, `dgx axissize`, `dgx scale`, `dgx place`, `dgx at`, `dgx pie` | the same word after `dgx chart`: `dgx chart series` |
+| `dgx vscreen`, `dgx copy` | `dgx vscreen new`, `dgx vscreen copy` |
+| `dgx lut`, `dgx relut` | `dgx lut new`, `dgx lut fill` |
+| `dgx destroy` | `dgx vscreen destroy`, `dgx lut destroy` |
+
+- **A description of commands has one line `prefix`.** DGX 0.13.1 and 0.13.2
+  take several in one file; in 1.0 the second is an error. The line
+  `functions` does their work, see
+  [The description file](tcl-c-api-en.md#the-description-file).
+- **Compiled scripts, `.dgxt` files, go on working from 1.0 on**: a module
+  compiled with one version 1.x runs in a program built with the same or a
+  later version 1.x. A module of a later version may be refused by an earlier
+  program. Before 1.0 the format may change with every version: a pack of
+  files with scripts is built with the version of DGX the program was built
+  with, and is made again for 1.0.
+- **The texts of errors** may change in any version. A script that has to
+  tell errors apart reads the code, `-errorcode` in the options of `catch`.
