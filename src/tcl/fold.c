@@ -374,10 +374,16 @@ static void error_text(const dgxt_parse_t *p, const val_t *v, char *text, size_t
     case V_NOMEM:
         /* the text stays empty, as without memory for the values */
         break;
-    case V_CALL:
-        join(text, cap, "math function \"", dgxt_fns[v->op].name,
-             "\" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:", NULL);
+    case V_CALL: {
+        /* the name as written, float too */
+        char               name[16];
+        const dgxt_expr_t *e = &p->nodes[v->node];
+        size_t             n = e->len < sizeof name ? e->len : sizeof name - 1;
+        memcpy(name, p->src + e->start, n);
+        name[n] = 0;
+        join(text, cap, "math function \"", name, "\" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:", NULL);
         break;
+    }
     default:
         put_node(p, v->node, "no number:", text, cap);
         break;

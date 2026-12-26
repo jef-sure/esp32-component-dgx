@@ -214,7 +214,8 @@ seven
 - The functions are `abs`, `int`, `round`, `double`, `floor`, `ceil`,
   `sqrt`, `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`,
   `atan`, `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`,
-  `srand`, and two of DGX's own, `bits` and `smoothstep`.
+  `srand`, and three of DGX's own: `float`, the same as
+  `double`, `bits` and `smoothstep`.
 
 **The short form.** `$($x * 2 + 1)` is `[expr {$x * 2 + 1}]`, and works
 the same way and as fast. `tclsh` does not know it, so a script that is to

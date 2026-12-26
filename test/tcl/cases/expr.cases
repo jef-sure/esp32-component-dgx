@@ -403,6 +403,16 @@ expr {bits(1.5)}
 set s 99999999999
 expr {bits($s)}
 !!! integer overflow
+### expr-float [dgx]: float is double by another name
+set n 7
+list [expr {float(3)}] [expr {float($n) / 2}] [expr {float("0.5")}] [expr {float($n) == double($n)}]
+>>> 3.0 3.5 0.5 1
+### expr-float-text [dgx]: a text that is no number for float
+expr {float("abc")}
+!!! expected floating-point number but got "abc"
+### expr-float-few [dgx]: float with no argument, by its name
+expr {float()}
+!!c not enough arguments for math function "float"
 ### expr-smoothstep [dgx]: smoothstep is 0 below 0, 1 above 1, and 3s² - 2s³ between, a float
 list [expr {smoothstep(-1)}] [expr {smoothstep(0)}] [expr {smoothstep(0.25)}] [expr {smoothstep(0.5)}] [expr {smoothstep(1)}] [expr {smoothstep(2)}]
 >>> 0.0 0.0 0.15625 0.5 1.0 1.0

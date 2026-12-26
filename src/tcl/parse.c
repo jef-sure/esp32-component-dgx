@@ -647,12 +647,10 @@ size_t dgxt_parse_error(const dgxt_parse_t *p, char *out, size_t size)
         put_str(&k, "\"");
         break;
     case DGXT_PERR_FN_UNKNOWN:
-        put(&k, s + p->err_pos, p->err_len);
-        put_str(&k, "\"");
-        break;
     case DGXT_PERR_FN_FEW:
     case DGXT_PERR_FN_MANY:
-        put_str(&k, dgxt_fns[p->err_fn].name);
+        /* the name as written, float too */
+        put(&k, s + p->err_pos, p->err_len);
         put_str(&k, "\"");
         break;
     default:

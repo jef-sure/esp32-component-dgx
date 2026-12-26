@@ -539,8 +539,10 @@ static bool word(expr_t *x, uint32_t depth, uint32_t *node)
     return op_node(x, DGXT_EXPR_ELSE, 0, at, 2, *node, b, DGXT_PARSE_NONE, node);
 }
 
+/* the function of a name in the source, -1 for none; float() is another name of double(), whose number has 32 bits */
 static int find_function(const expr_t *x, uint32_t start, uint32_t len)
 {
+    if (len == 5 && !memcmp("float", x->p->src + start, len)) return DGXT_FN_DOUBLE;
     for (int fn = 0; fn < DGXT_FN_COUNT; fn++)
         if (strlen(dgxt_fns[fn].name) == len && !memcmp(dgxt_fns[fn].name, x->p->src + start, len)) return fn;
     return -1;

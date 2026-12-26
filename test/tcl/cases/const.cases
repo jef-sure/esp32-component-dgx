@@ -96,6 +96,9 @@ const a [expr {$t + 1}]
 ### const-fold-function [dgx]: nor a math function
 const a [expr {sin(1)}]
 !!c const "a": math function "sin" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:
+### const-fold-float [dgx]: a function is named as it is written
+const a [expr {float(1)}]
+!!c const "a": math function "float" does not fold: a constant folds only numbers, constants, the operators on numbers and ?:
 ### const-fold-string-op [dgx]: nor an operator on texts
 const a [expr {1 eq 1}]
 !!c const "a": no operator on numbers: "eq": a constant folds only numbers, constants, the operators on numbers and ?:

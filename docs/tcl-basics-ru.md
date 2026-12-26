@@ -220,7 +220,8 @@ seven
 - Функции: `abs`, `int`, `round`, `double`, `floor`, `ceil`, `sqrt`,
   `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
   `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`, `srand` и
-  две функции самой DGX: `bits` и `smoothstep`.
+  три функции самой DGX: `float`, то же, что `double`, `bits` и
+  `smoothstep`.
 
 **Короткая запись.** `$($x * 2 + 1)` — то же, что
 `[expr {$x * 2 + 1}]`, и работает так же быстро. `tclsh` её не знает,

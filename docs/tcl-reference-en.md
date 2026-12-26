@@ -302,7 +302,8 @@ puts [expr {7 % -2}]
 A number with a point or an exponent is a float: a C `float` of 32 bits,
 with about 7 significant digits. `Inf`, `-Inf` and `NaN` are floats too.
 An operation on a float and an integer gives a float. There is no `double`:
-the function `double()` exists and gives a `float`.
+the function `double()` exists and gives a `float`, and `float()` is the
+same function.
 
 The text of a float is the shortest decimal that reads back as the same
 `float`. A whole value keeps `.0`, and a value below 0.0001 or from 10^17
@@ -1124,7 +1125,7 @@ it is a truth value as [Booleans](#booleans) says, of the logical ones:
 | `abs(x)` | the absolute value, an integer for an integer |
 | `int(x)` | an integer, rounded toward zero; `integer overflow` outside 32 bits |
 | `round(x)` | the nearest integer, a half rounded away from zero |
-| `double(x)` | a float |
+| `double(x)`, `float(x)` | a float; the two are one function |
 | `floor(x)`, `ceil(x)` | a float rounded down, up |
 | `sqrt(x)`, `exp(x)`, `log(x)`, `log10(x)` | a float |
 | `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)` | a float, angles in radians |
@@ -1167,7 +1168,8 @@ puts [expr {smoothstep(0.25)}]
 `tclsh` prints 0.7853981633974483 for `atan2(1, 1)`, as it computes in
 `double`.
 
-`bits` and `smoothstep` are functions of DGX; Tcl 8.6 has neither.
+`float`, `bits` and `smoothstep` are functions of DGX; Tcl 8.6 has none of
+them, and a script for both writes `double`.
 `bits` of a float is an error, `expected integer but got "1.5"`, as for
 `srand`. `smoothstep(t / 0.5) * 80` moves a point 80 pixels in half a
 second without a jerk at the start or at the end.
@@ -7558,7 +7560,7 @@ one gets an error, at build time or when it runs, never another result.
 | `package`, `source` | the scripts of a module are compiled together; a procedure of another file of the module, or of a library, is known at build time |
 | `encoding` | strings are UTF-8 only; data in bytes are byte strings, see [Byte strings](#byte-strings) and [binary](#binary) |
 | `clock` | the interpreter knows only the time since the start, and a `clock seconds` that gave it instead of the time since 1970 would mislead code written for Tcl. The time of day comes from an extension that knows it, such as the [`clock`](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README.md#system-clock) of DGX Tcl Extra, set by SNTP |
-| integers wider than 32 bits, `double` | the ESP32 chips compute in 32 bits, and a `double` is done in software on most of them; `double()` gives a `float` |
+| integers wider than 32 bits, `double` | the ESP32 chips compute in 32 bits, and a `double` is done in software on most of them; `double()`, or `float()`, gives a `float` |
 
 ## Differences from Tcl 8.6
 
