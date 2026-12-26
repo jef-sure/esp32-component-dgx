@@ -1876,6 +1876,12 @@ program around a display needs:
   meter on an ESP32-C3 with an SCD41 sensor and a round 1.28-inch GC9A01
   display: a gauge and animated digits of a dot font, the readings sent to
   Home Assistant over MQTT.
+- [tcl_aircon](https://github.com/jef-sure/esp32-component-dgx-ui/blob/main/examples/tcl_aircon/README.md):
+  a wall panel for a TCL air conditioner, written in Tcl, an example of
+  DGX-UI. It takes the place of the Wi-Fi module of the unit and speaks to it
+  by a UART, without a cloud: a dial sets the temperature, tiles choose the
+  mode, the fan and the louvres. With no air conditioner connected it plays
+  one, so a CYD alone is enough to try it.
 - [dotview-clock](https://github.com/jef-sure/dotview-clock): a clock on two
   1.5-inch 128x128 SSD1351 OLEDs driven by an ESP32, the hours on one and the
   minutes on the other, its dot-matrix digits morphing into each other, with
