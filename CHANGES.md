@@ -1,5 +1,16 @@
 # Changes
 
+## 0.13.2 - 2026-12-26
+
+Added:
+
+- **A template of the names of C functions** in a description of Tcl commands,
+  the line `functions`. With `functions %p%c_%s_%ss` the commands `cell tell`
+  and `role tell` of one file call `tcl_cell_tell()` and `tcl_role_tell()`:
+  `%p` is the prefix, `%c` the command, `%s` and `%ss` its subcommands. One
+  such line does the work of the several `prefix` lines of 0.13.1, which
+  still build, and gives the same names. See docs/tcl-c-api-en.md.
+
 ## 0.13.1 - 2026-12-25
 
 Tcl scripts can now do most of what DGX does in C: write by hand, draw JPEG
