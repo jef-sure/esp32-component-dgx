@@ -1236,8 +1236,11 @@ static void write_types(FILE *f, const dgxt_tcmd_t *set, const char *source)
             fprintf(f, "\nstatic void %srelease_%s(void *object)\n{\n    (void)%s(DGX_TCL_OBJECT(object));\n}\n", set->prefix, t->desc.name,
                     t->release);
         type_desc(set, t, &c);
-        fprintf(f, "\n/* name, the function that lets an object go */\nconst dgx_tcl_type_t %s = {\"%s\", ", c.s, t->desc.name);
-        if (t->release) fprintf(f, "%srelease_%s};\n", set->prefix, t->desc.name);
+        if (t->elements) fprintf(f, "\nextern const struct dgxt_elements %s;\n", t->elements);
+        fprintf(f, "\n/* name, the function that lets an object go, the elements of a vector */\nconst dgx_tcl_type_t %s = {\"%s\", ", c.s, t->desc.name);
+        if (t->release) fprintf(f, "%srelease_%s, ", set->prefix, t->desc.name);
+        else fputs("NULL, ", f);
+        if (t->elements) fprintf(f, "&%s};\n", t->elements);
         else fputs("NULL};\n", f);
     }
 }

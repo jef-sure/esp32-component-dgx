@@ -293,7 +293,7 @@ list [dict size $d] [dict exists $d k4] [dict exists $d k5] [dict get $d k39]
 >>> 20 0 1 39
 ### dict-set-array-field [dgx]: set array field
 dict set d(x) a 1
-!!! can't set "d(x)": no such variable
+!!! can't set "d(x)": no such variable (DGX has no arrays, use a dict or a list)
 ### dict-unset: unset
 set d {a 1 b 2}
 dict unset d a

@@ -2,6 +2,7 @@
 # every case compiled with both sees them.
 const TICK_MS 12
 const HZ [expr {1000.0 / $TICK_MS}]
+const HALF_MS $(($TICK_MS + 2) / 2)
 const LABEL "a b"
 const PINS {1 2 3}
 enum level {LOW 0} {HIGH 1} {OFF -1}

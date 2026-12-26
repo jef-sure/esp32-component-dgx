@@ -41,6 +41,7 @@ word means it may be repeated, and the other words name the arguments.
 - [The gpio commands](#the-gpio-commands)
 - [The dgx commands](#the-dgx-commands)
 - [The romfs commands](#the-romfs-commands)
+- [The vector commands](#the-vector-commands)
 - [What is left out](#what-is-left-out)
 - [Differences from Tcl 8.6](#differences-from-tcl-86)
 - [Errors found at build time](#errors-found-at-build-time)
@@ -64,7 +65,7 @@ word means it may be repeated, and the other words name the arguments.
 - **s** [`scan`](#scan), [`self`](#self), [`set`](#set), [`split`](#split), [`string`](#string), [`struct`](#struct), [`superclass`](#superclass), [`switch`](#switch)
 - **t** [`tailcall`](#tailcall), [`throw`](#throw), [`trace`](#trace), [`try`](#try)
 - **u** [`unexport`](#unexport), [`unset`](#unset), [`uplevel`](#uplevel), [`uptime`](#uptime), [`upvar`](#upvar)
-- **v** [`variable`](#variable)
+- **v** [`variable`](#variable), [`vector copy`](#vector-copy), [`vector destroy`](#vector-destroy), [`vector fill`](#vector-fill), [`vector for`](#vector-for), [`vector get`](#vector-get), [`vector new`](#vector-new), [`vector part`](#vector-part), [`vector reduce`](#vector-reduce), [`vector set`](#vector-set), [`vector size`](#vector-size)
 - **w** [`while`](#while)
 
 ## Syntax
@@ -86,6 +87,7 @@ A script follows the twelve rules of the
 7. `[script]` is replaced by the result of the script.
 8. `$name` and `${name}` are replaced by the value of a variable, and
    `$name(field)` by the value of a field of a structure.
+   `$(expression)` is replaced by the value of an expression.
 9. Backslash sequences: `\a \b \f \n \r \t \v`, up to three octal digits,
    `\xhh`, `\uhhhh` and `\Uhhhhhhhh`. A backslash-newline and the spaces and
    tabs after it become one space. A backslash before any other character
@@ -99,7 +101,8 @@ A script follows the twelve rules of the
 
 Rule 8 differs from Tcl, where `$name(key)` is an element of an array. DGX
 has no arrays, and the parentheses name a field of a structure, see
-[Structures](#structures).
+[Structures](#structures). With no name before them they hold an
+expression: `$($x + 1)` is `[expr {$x + 1}]`, see [expr](#expr).
 
 ```tcl
 set name world
@@ -605,8 +608,11 @@ computed while the script runs, as in `set $name 1`, works as in Tcl.
 variable `p`, see [Structures](#structures). Tcl's
 arrays, variables with elements of any key, and the command `array` are
 left out. A dictionary takes their place, and a structure takes the place
-of an array with fixed elements. `set b(x) 2` where `b` does not exist is
-the error `can't set "b(x)": no such variable`; Tcl makes an array there.
+of an array with fixed elements; many numbers of one type go into a
+[vector](#the-vector-commands), whose elements are `$v(5)`. `set b(x) 2` where `b` does not exist is
+the error
+`can't set "b(x)": no such variable (DGX has no arrays, use a dict or a list)`; Tcl
+makes an array there.
 
 ### set
 
@@ -975,6 +981,38 @@ A word with nothing to substitute may go without braces: `expr 1 + 2`,
 of the console or the text of `eval`, takes an expression with
 substitutions as Tcl does, see
 [Scripts from substitution](#scripts-from-substitution).
+
+#### $(expression)
+
+```
+$(expression)
+```
+
+The value of an expression in a word: `$($x + 1)` gives what
+`[expr {$x + 1}]` gives, and compiles to the same instructions. It stands
+wherever `$name` may: alone, inside a word, in quotes, in the index of a
+command or the name of a field, and in another expression. In braces it is
+text, and `\$(` is the text `$(`.
+
+```tcl
+set w 320
+set items {a b c d}
+puts "half is $($w / 2), a third $($w / 3.0)"
+puts [lindex $items $(1 + 2)]
+set x $(max($w, 100) - (4 + 6) * 2)
+puts $x
+```
+
+```
+half is 160, a third 106.666664
+d
+300
+```
+
+The expression ends at the `)` that closes the first `(`; parentheses in
+quotes, in braces and in a `[script]` do not count. Spaces and line breaks
+in it do not end the word. Tcl 8.6 has no such form: there `$(x)` reads an
+element of an array whose name is empty.
 
 #### Operators
 
@@ -4300,7 +4338,7 @@ puts [info exists $n]
 ```
 
 - The value is written as it is, with the constants declared before it in
-  place of their names, `const b $a`, `const c "<$b>"`, or as
+  place of their names, `const b $a`, `const c "<$b>"`, or as `$(...)` or
   `[expr {...}]` of numbers, those constants, the operators on numbers and
   `?:`. The compiler computes it as the interpreter would when the code
   runs: integers of 32 bits, floats of 32 bits, `&&`, `||` and `?:`
@@ -5189,7 +5227,7 @@ What the scripts see:
   `can't set "hp": the owner refuses the value`.
 - `constructor {} {body}` gives the variables their first values. Its body
   holds only `set name value`, the value an integer written as it is, a
-  constant, or `[expr {...}]` of numbers and constants, which the compiler
+  constant, or `$(...)` or `[expr {...}]` of numbers and constants, which the compiler
   folds. The constructor leaves no code: the values are for the tool that packs the
   modules of a game and gives a new owner its first values, and
   `dgx_tclc -p` writes them out. A class below begins with the values of
@@ -5246,7 +5284,7 @@ The `gpio` set reads and drives the pins of the chip. It works on a chip
 only: a build on the computer has none, and `dgx_tclsh` does not know
 `gpio`. A firmware gets the set when its scripts call one of its commands,
 and holds nothing of it otherwise; how a program adds it is in
-[C API: The gpio, dgx and romfs sets](tcl-c-api-en.md#the-gpio-dgx-and-romfs-sets).
+[C API: The gpio, dgx, romfs and vector sets](tcl-c-api-en.md#the-gpio-dgx-romfs-and-vector-sets).
 
 The commands are checked against their descriptions when the script is
 compiled, so a misspelt subcommand, a wrong number of words, a bad edge
@@ -5383,7 +5421,7 @@ one of its commands, and keeps only the commands they call, so it holds
 only the functions of DGX those call: a script that draws lines brings in
 no fonts, no JPEG decoder and no curves. How a program adds the set and
 lends its screens and fonts is in
-[C API: The gpio, dgx and romfs sets](tcl-c-api-en.md#the-gpio-dgx-and-romfs-sets).
+[C API: The gpio, dgx, romfs and vector sets](tcl-c-api-en.md#the-gpio-dgx-romfs-and-vector-sets).
 
 The first word after `dgx` is either what to draw on a screen,
 `dgx circle &screen ...`, or the kind of thing the command works with,
@@ -7120,6 +7158,344 @@ romfs size pack path
 Returns the size of a file in bytes. A directory is the error
 `"texts" is a directory`.
 
+## The vector commands
+
+A vector is an array of numbers or colors of one type and a fixed length: the
+cells of a picture, the samples of a sound, the colors of a strip of LEDs. A
+list takes 8 bytes an element, a vector of `uint8` one, and a command works on
+all its elements at once. A firmware gets the set when its scripts call one of
+its commands, and holds nothing of it otherwise; how a program lends an array
+of its own and takes a vector in a command in C is in
+[C API: The vector set](tcl-c-api-en.md#the-vector-set).
+
+```tcl
+set cells [vector new uint8 1000]
+vector fill $cells 0 -random 255
+vector set $cells 0 {10 20 30}
+puts [vector get $cells 1]          ;# 20
+puts [vector get $cells 0 3]        ;# 10 20 30
+set head [vector part $cells 0 3]   ;# the same three numbers, not a copy
+vector fill $head 7
+puts [vector get $cells 0 3]        ;# 7 7 7
+```
+
+A vector is a reference, see [Values](#values): two variables with the same
+reference lead to one vector, and the memory is given back with the last value
+that refers to it. Like a screen, it can have a name, `&cells`, and then it
+stays until `vector destroy`.
+
+| Type | Bytes | An element |
+| --- | --- | --- |
+| `int8` | 1 | an integer from -128 to 127 |
+| `uint8` | 1 | an integer from 0 to 255 |
+| `int16` | 2 | an integer from -32768 to 32767 |
+| `int32` | 4 | an integer from -2147483648 to 2147483647 |
+| `float` | 4 | a number with a fraction |
+| `rgb565` | 2 | a color `0xRRGGBB`, kept as RGB565: 5 bits of red, 6 of green, 5 of blue |
+| `rgb888` | 3 | a color `0xRRGGBB` |
+
+- A number that does not fit the type is not an error: the low bits of it are
+  kept, as C does it. 256 in a vector of `uint8` is 0, and -1 is 255.
+- A color must be from 0 to `0xffffff`. One of `rgb565` is read back with the
+  bits it has kept, the high ones repeated below: `0x808080` as `0x848284`.
+- The places are checked, once a command. An index is counted from 0:
+  `bad index 5: must be from 0 to 4`,
+  `3 elements from the index 3 on do not fit a vector of 5`.
+- A vector the program lends may be constant. A command that would change it is
+  the error `the vector is constant`.
+
+### The elements of a vector
+
+`$v(5)` is an element of the vector in the variable `v`, `$v($x,$y)` one of a
+vector of rows, and `set` and `incr` write one:
+
+```tcl
+set field [vector new uint8 {64 32}]
+set x 10
+set y 5
+set field($x,$y) 200
+incr field($x,$y) 5
+puts $field($x,$y)                      ;# 205
+puts $field(330)                        ;# 205: 5 * 64 + 10
+puts [expr {$field($x-1,$y) + $field($x+1,$y)}]    ;# 0
+puts [expr {$field($x,$y-9) ?? 255}]    ;# 255: there is no such row
+```
+
+- An index is an integer or a variable, with one more added or subtracted, as
+  in `$v($i)`, `$v(end)` not among them: `$i`, `$i+1`, `$i-$n`, `3-$i`.
+  `$(...)` takes any expression, `$v($($i * 2 + 1))`. Two indices, with a comma
+  between, are the place in the row and the row.
+- A place outside the vector is an error,
+  `can't read "field(10,-4)": outside the vector of {64 32}`. In an expression
+  `??` after an element gives a value for such a place. It binds tighter than
+  every operator: `$v($i) ?? 1 + 2` is `($v($i) ?? 1) + 2`.
+- The variable keeps the reference, so writing an element changes the vector
+  for everyone who has it, and runs no `trace` of the variable.
+- `append`, `lappend` and `unset` do not work on an element.
+
+In a procedure, on an ESP32 at 240 MHz, `$v($i)`, `set v($i) 5` and `incr v($i)`
+take 0.4 µs each, as `[lindex $l $i]` does, and `$v($x-1,$y) ?? 0` 0.6 µs; a
+color takes 0.2 to 0.3 µs more. The commands on
+a whole vector do without this cost: a thousand elements of `uint8` are copied
+to a vector of `int16` in 25 µs, [`vector for`](#vector-for) computes them,
+and [`vector reduce`](#vector-reduce) adds them up.
+
+### vector new
+
+```
+vector new ?name? type size ?-memory memory?
+```
+
+Returns a new vector, all its elements zero. The size is their count, or
+`{width height}` for a vector of rows, a field of cells or a picture. The
+elements of one lie row by row, and an index goes over them in that order: the
+one at x, y has the index `y * width + x`.
+
+| `-memory` | Where the elements lie |
+| --- | --- |
+| `heap` | the common heap, as `malloc()` takes it; the default |
+| `internal` | the internal RAM |
+| `dma` | RAM the DMA of the chip reads and writes |
+| `psram` | the external RAM |
+
+The elements never lie elsewhere than asked: if there is no such memory, or not
+enough of it, it is an error, `no memory in psram for a vector of 1000 bytes`.
+They are not taken from the memory of the interpreter.
+
+### vector part
+
+```
+vector part ?name? vector from size
+```
+
+Returns a piece of a vector as a vector of its own: the same numbers, not a copy, so what is written through one is read through the
+other. The commands below that work on a whole vector work on a piece of it in
+this way. The elements stay while a part of them does, also after
+`vector destroy` of the vector.
+
+| `from` | `size` | The piece |
+| --- | --- | --- |
+| an index | a count | as many elements from the index on |
+| `{x y}` | `{width height}` | a rectangle of a vector of rows |
+| `{x y}` | a count | elements from the place on, row after row |
+| an index | `{width height}` | the elements from the index on, seen as rows |
+
+```tcl
+set field [vector new uint8 {64 32}]
+set bottom [vector part $field {0 31} {64 1}]   ;# the last row
+vector fill $bottom 255
+set middle [vector part $field {16 8} {32 16}]
+vector fill $middle 100
+```
+
+The rows of a rectangle narrower than its vector do not touch, and the commands
+skip what lies between them. A piece that would run over such a gap is the error
+`2 elements from the index 1 on do not lie together`. A command in C that takes
+the elements as one array refuses such a rectangle:
+`the rows of the vector do not lie together`.
+
+Making a part takes longer than using it, 26 µs on an ESP32 at 240 MHz: a
+script that needs the same one again and again keeps it in a variable.
+
+### vector size
+
+```
+vector size vector
+```
+
+Returns the number of the elements, or `{width height}` of a vector of rows.
+
+### vector get
+
+```
+vector get vector ?index? ?count?
+```
+
+Returns the element at the index; with a count, a list of as many elements from
+the index on; without an index, a list of all.
+
+### vector set
+
+```
+vector set vector index values
+```
+
+Writes a number at the index, or the numbers of a list from the index on. If a
+word of the list is not a number, the vector stays as it was.
+
+```tcl
+vector set $v 5 [expr {$a + $b}]
+vector set $v 0 {1 2 3}
+```
+
+### vector fill
+
+```
+vector fill vector value ?-to value? ?-random value?
+```
+
+Writes the value to every element.
+
+- With `-to` the elements go evenly from the first value to the second, both
+  ends exact and those between rounded to the nearest. A color goes channel by
+  channel, so the palette of a flame, black to red to yellow, is two fills:
+
+  ```tcl
+  set flame [vector new rgb565 256]
+  vector fill [vector part $flame 0 128] 0x000000 -to 0xff0000
+  vector fill [vector part $flame 128 128] 0xff0000 -to 0xffff00
+  ```
+- With `-random` each element is a random number from the one value to the
+  other, both included; of a color, each channel by itself. The numbers are
+  for pictures and noise, not for keys and passwords.
+
+### vector for
+
+```
+vector for vector names expression
+```
+
+Computes the expression for every element of the vector and writes the result
+there. The names are the variables of the expression that tell the element: one
+name is its index, two are its place in the row and its row, in a vector of
+rows. Here a flame rises over a field, gets its colors from a palette, and a
+sine fills a wave:
+
+```tcl
+set next [vector new uint8 {64 32}]
+vector for $next {x y} {max(($field($x-1,$y) + $field($x+1,$y) + $field($x,$y) + $field($x,$y+1)) / 4 - 2, 0)}
+
+set flame [vector new rgb565 256]
+set picture [vector new rgb565 {64 32}]
+vector for $picture {x y} {$flame($next($x,$y))}
+
+set wave [vector new int16 200]
+vector for $wave i {round(sin($i * 0.0628) * 1000)}
+```
+
+- An element past the edge of its vector is 0; `$field($x-1,$y) ?? 255` gives
+  another value. Otherwise elements are written as in
+  [The elements of a vector](#the-elements-of-a-vector), and an index may be an
+  element itself, which looks a value up in a table.
+- The operators, `? :` and the functions are those of `expr`, without the ones
+  on strings, `rand()` and `srand()`. Integers have 32 bits, and a result that
+  does not fit keeps its low bits, where `expr` gives the error
+  `integer overflow`. A division by 0 is an error only in an element that needs
+  its result.
+- The result is converted to the type of the vector as `vector copy` converts
+  it: a fraction is dropped, so use `round()` where the nearest number is
+  wanted.
+- What does not depend on the names, `$cool` or `[llength $list]`, is worked
+  out once, before the first element. The names are not variables of the
+  script: a command in the expression cannot read them, and the error is
+  `"x" of "vector for" is known only to its expression, not to a command or a string in it`.
+- An element is written before later ones are read, so the expression may read
+  the vector it writes only at the same place, `$next($x,$y)`. A neighbor is the
+  error `the vector written is read at another element: write to another vector`.
+- The names and the expression are written in the call itself, in braces, and
+  compiled with the script.
+
+On an ESP32 at 240 MHz the line of the flame above takes 1.2 ms for a field of
+362 x 10 cells. The same by two loops of `for`, element by element, takes 15 ms.
+
+An ESP32-S3, an ESP32-P4 and an ESP32-S31 have vector instructions, which work
+on 4 or 8 elements at once. `vector for` and `vector reduce` use them by
+themselves where that is faster: from about 1000 elements on, in rows of 32 or
+longer. The script stays the same, and so does the result, to the last bit.
+Eight elements are done at once when every number on the way fits in 16 bits, as
+in the line of the flame with its `uint8` cells, and four when it does not.
+Floats, `%`, a value looked up in a table, a sum of `int32` elements that might
+not fit in 32 bits, and a division other than that of small numbers by a
+constant are worked out one element at a time, as on the other chips. The line
+of the flame takes 0.38 ms instead of 1.1 ms on an ESP32-S3 at 240 MHz, 0.18 ms
+instead of 0.53 ms on an ESP32-P4 at 400 MHz, and 0.28 ms instead of 0.7 ms on
+an ESP32-S31 at 320 MHz.
+
+Before the first element an expression has to be prepared, which for a short
+vector takes longer than the elements do. A script that draws frames calls the
+same lines again and again, so from the third call on with the same vectors and
+the same values `vector for` and `vector reduce` use what they prepared before:
+100 elements then take 0.09 ms instead of 0.28 ms on an ESP32-S3, and 0.07 ms
+instead of 0.13 ms on an ESP32. This takes 0.2 to 0.7 KB of RAM for a call and
+4 KB at most in an interpreter, and the memory is freed with the vectors. A value
+that is another one at every call, as `$t` in `sin($x + $t)`, has the expression
+prepared every time.
+
+### vector reduce
+
+```
+vector reduce vector names start expression
+```
+
+Goes over the elements of the vector and gives one value: a sum, the largest
+element, a count, a checksum. The first name is the accumulator. It begins as
+the start, and after each element it is the value of the expression; the last
+one is the result. The names after it tell the element as in
+[`vector for`](#vector-for): one is its index, two are its place in the row and
+its row.
+
+```tcl
+set level [vector new int16 100]
+vector for $level i {($i * 37) % 101 - 20}
+
+set sum     [vector reduce $level {s i} 0 {$s + $level($i)}]
+set highest [vector reduce $level {m i} $level(0) {max($m, $level($i))}]
+set above   [vector reduce $level {n i} 0 {$n + ($level($i) > 50)}]
+set where   [vector reduce $level {m i} 0 {$level($i) > $level($m) ? $i : $m}]
+set smooth  [vector reduce $level {s i} 0.0 {$s * 0.9 + $level($i) * 0.1}]
+
+set field [vector new uint8 {64 32}]
+set lit   [vector reduce $field {n x y} 0 {$n + ($field($x,$y) != 0)}]
+```
+
+- The expression is that of `vector for`, with the same rules for elements past
+  the edge, for integers and for the names. It may read any vectors, the one
+  gone over at any element.
+- The accumulator is a float from the first element on when the start or the
+  value of the expression is one, and an integer of 32 bits otherwise. A float
+  has some seven digits: a long sum of small numbers is more exact in integers.
+- The elements come row by row, from the first to the last.
+
+An expression that adds one thing to the accumulator, subtracts it, multiplies
+by it, or takes `&`, `|`, `^`, `min()` or `max()` of both is the quickest: a
+sum of 1000 elements takes 0.17 ms on an ESP32 at 240 MHz, and a loop of `for`
+0.93 ms. Any other one is worked out element by element: the line with `smooth`
+takes 0.85 ms for 1000 elements, its loop 1.5 ms, and the line with `where` 1.5
+ms, as long as its loop. A call takes some 0.05 ms besides, so for a few
+elements a loop does as well.
+
+### vector copy
+
+```
+vector copy source to
+```
+
+Copies the elements to another vector with as many of them; if both have rows,
+the rows must be as long, `cannot copy {2 3} elements to a vector of {3 2}`. A
+rectangle is so taken out of a picture and put into another. The types may
+differ, and the numbers are then converted as C converts them: a fraction is
+dropped, and of a number too large for the type the low bits are kept. Colors
+are copied to colors of either type, but not to numbers.
+
+A vector may be copied over itself, by two parts that overlap: the result is
+that of a copy through a memory apart. So a history moves by one place:
+
+```tcl
+vector copy [vector part $history 1 99] [vector part $history 0 99]
+vector set $history 99 $now
+```
+
+### vector destroy
+
+```
+vector destroy vector
+```
+
+Destroys the vector: its name is free, and the other values with the reference
+lead nowhere. The memory is given back at once, or with the last part of the
+vector, or when a transfer that uses it ends. A vector the program lends cannot
+be destroyed.
+
 ## What is left out
 
 The parts of Tcl 8.6 that DGX does not have, and why. A script that uses
@@ -7132,7 +7508,7 @@ one gets an error, at build time or when it runs, never another result.
 | `regexp`, `regsub`, `lsearch -regexp`, `switch -regexp` | a regular expression engine is large; `string match`, `string map`, `split` and `scan` do the usual work |
 | files, sockets and channels: `open`, `close`, `gets`, `read`, `seek`, `tell`, `eof`, `flush`, `chan`, `fconfigure`, `fcopy`, `fileevent`, `fblocked`, `socket`, `file`, `glob`, `cd`, `pwd`; `exec`, `pid` | storage and the network belong to the program, which offers them as commands of its own; the files of a pack in the flash are read by [`romfs read`](#romfs-read); [DGX Tcl Extra](https://components.espressif.com/components/jef-sure/dgx-tcl-extra) has TCP and UDP sockets and clients of HTTP, MQTT and WebSocket as classes, not as channels; a microcontroller has no processes to `exec` and no process id. `puts` writes to the output function the program gives, see [puts](#puts) |
 | `trace` of commands and of their execution, of reads, of local variables and of fields; `trace variable`, `trace vdelete`, `trace vinfo` | not in this version; traces of writes and of `unset` of global variables are there, see [Variables](#variables), and a C program that watches a global variable with `dgx_tcl_watch()` hears of every write at once |
-| arrays with any keys, `array` | a dictionary does their work and is a value that can be passed and returned, which an array is not; a structure takes the place of an array with fixed elements. `set b(x) 2` is the error `can't set "b(x)": no such variable`, where Tcl makes an array |
+| arrays with any keys, `array` | a dictionary does their work and is a value that can be passed and returned, which an array is not; a structure takes the place of an array with fixed elements. `set b(x) 2` is the error `can't set "b(x)": no such variable (DGX has no arrays, use a dict or a list)`, where Tcl makes an array |
 | `subst`, `apply` | not in this version |
 | without the compiler on the chip: `eval` or `uplevel` of a text that is not a list, `expr` without braces, a body or a condition from a variable | they compile text made while the script runs, and such a firmware holds only the bytecode made at build time; `eval` and `uplevel` of a list run it as one command. See [Evaluating text](#evaluating-text) |
 | in the code of a module: a procedure or a structure named by a substitution, `{*}` in a command compiled into the bytecode, the patterns and bodies of `switch` from a substitution, an option of `switch` from a substitution | the compiler lays these commands out when the module is built. Text compiled on the chip takes all but the last, as Tcl does. The string of `switch` from a substitution is always the string: when it begins with `-` and Tcl would read it as an option, it is an error when it runs, Tcl's own or `switch reads "-nocase" as an option: write -- before a string that may begin with -`. `--` before the string avoids it |
@@ -7153,7 +7529,7 @@ one gets an error, at build time or when it runs, never another result.
 
 ## Differences from Tcl 8.6
 
-These twenty-two, and no others. What this reference leaves out is an error
+These twenty-three, and no others. What this reference leaves out is an error
 in DGX, never another result: a script that runs in DGX without an error
 gives the same result in `tclsh` 8.6.
 
@@ -7175,7 +7551,10 @@ gives the same result in `tclsh` 8.6.
    [Procedures](#procedures).
 5. `$p(x)` reads a field of a structure held as a value in a variable,
    see [struct](#struct). In Tcl it is the error
-   `can't read "p(x)": variable isn't array`.
+   `can't read "p(x)": variable isn't array`. In the same way `$v(5)` and
+   `$v($x,$y)` read an element of a vector, and `??` after one in an
+   expression gives a value past the edge, see
+   [The elements of a vector](#the-elements-of-a-vector).
 6. Some errors that Tcl finds when the script runs are found at build time
    here, see [Errors found at build time](#errors-found-at-build-time), and
    in text compiled on the chip when it is compiled, before any of it
@@ -7299,6 +7678,10 @@ gives the same result in `tclsh` 8.6.
     float 0.1, and `binary scan` gives a float of a double, where Tcl
     gives the double; it gives the float of `f` as it is, 0.1, where Tcl
     gives 0.10000000149011612. See [Bytes](#bytes).
+23. `$(expression)` is the value of an expression, see
+    [$(expression)](#expression). In Tcl it reads an element of an array
+    whose name is empty: `$(1 + 2)` is the error
+    `can't read "(1 + 2)": no such variable`.
 
 ## Errors found at build time
 

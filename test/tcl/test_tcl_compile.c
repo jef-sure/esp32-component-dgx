@@ -439,46 +439,45 @@ static void test_listings(void)
             "    8        pop\n"
             "    9     2  load.g         \"k\"\n"
             "   12        push.int       2\n"
-            "   14        incr.ge        \"p\"\n"
-            "   17        pop\n"
-            "   18     3  load.g         \"n\"\n"
-            "   21        push.int       3\n"
-            "   23        store.s\n"
-            "   24        pop\n"
-            "   25     4  push.const     \"r s\"\n"
-            "   28        load.ge        \"q\"\n"
-            "   31        push.int       4\n"
-            "   33        store.s\n"
-            "   34        pop\n"
-            "   35     5  push.const     \"b\"\n"
-            "   38        push.const     \"c\"\n"
-            "   41        append.g       \"a\" 2\n"
-            "   45        pop\n"
-            "   46     6  load.g         \"a\"\n"
-            "   49        pop\n"
-            "   50     7  lappend.g      \"l\" 0\n"
-            "   54        pop\n"
-            "   55     8  push.const     \"x\"\n"
-            "   58        push.const     \"y\"\n"
-            "   61        lappend.g      \"l\" 2\n"
-            "   65        pop\n"
-            "   66     9  load.g         \"i\"\n"
-            "   69        unset.g        \"a\" nocomplain\n"
-            "   73        pick           0\n"
-            "   75        unset.ge       \"b\" nocomplain\n"
-            "   79        popn           1\n"
-            "   81    10  unset.g        \"x\" complain\n"
-            "   85        unset.g        \"y\" complain\n"
-            "   89    11  load.g         \"v\"\n"
-            "   92        invoke.core    unset 1\n"
-            "   95        pop\n"
-            "   96    12  exists.g       \"::g\"\n"
-            "   99        pop\n"
-            "  100    13  push.int       1\n"
-            "  102        incr.g         \"::g\"\n"
-            "  105        store.g.void   \"::h\"\n"
-            "  108    14  push.empty\n"
-            "  109        done\n");
+            "   14        elem           incr.void \"p\" i\n"
+            "   21     3  load.g         \"n\"\n"
+            "   24        push.int       3\n"
+            "   26        store.s\n"
+            "   27        pop\n"
+            "   28     4  push.const     \"r s\"\n"
+            "   31        load.ge        \"q\"\n"
+            "   34        push.int       4\n"
+            "   36        store.s\n"
+            "   37        pop\n"
+            "   38     5  push.const     \"b\"\n"
+            "   41        push.const     \"c\"\n"
+            "   44        append.g       \"a\" 2\n"
+            "   48        pop\n"
+            "   49     6  load.g         \"a\"\n"
+            "   52        pop\n"
+            "   53     7  lappend.g      \"l\" 0\n"
+            "   57        pop\n"
+            "   58     8  push.const     \"x\"\n"
+            "   61        push.const     \"y\"\n"
+            "   64        lappend.g      \"l\" 2\n"
+            "   68        pop\n"
+            "   69     9  load.g         \"i\"\n"
+            "   72        unset.g        \"a\" nocomplain\n"
+            "   76        pick           0\n"
+            "   78        unset.ge       \"b\" nocomplain\n"
+            "   82        popn           1\n"
+            "   84    10  unset.g        \"x\" complain\n"
+            "   88        unset.g        \"y\" complain\n"
+            "   92    11  load.g         \"v\"\n"
+            "   95        invoke.core    unset 1\n"
+            "   98        pop\n"
+            "   99    12  exists.g       \"::g\"\n"
+            "  102        pop\n"
+            "  103    13  push.int       1\n"
+            "  105        incr.g         \"::g\"\n"
+            "  108        store.g.void   \"::h\"\n"
+            "  111    14  push.empty\n"
+            "  112        done\n");
 
     /* in a procedure: locals, global aliases, ::name, a dynamic name, a field of a local */
     LISTING("proc f {a args} {\n"
@@ -501,13 +500,51 @@ static void test_listings(void)
             "   11        push.int       1\n"
             "   13        store.s\n"
             "   14        pop\n"
-            "   15     5  load.l         0 \"a\"\n"
+            "   15     5  load.l         0 \"a\"  = elem.set.lk\n"
             "   17        push.int       2\n"
-            "   19        store.le       3 \"m\"\n"
-            "   21        pop\n"
-            "   22     6  push.const     \"x\"\n"
-            "   25        exists.le      3 \"m\"\n"
-            "   27        done\n");
+            "   19        elem           store.void 3 \"m\" i\n"
+            "   26     6  push.const     \"x\"\n"
+            "   29        exists.le      3 \"m\"\n"
+            "   31        done\n");
+
+    /*
+     * an element: the integers of its index on the stack, added up by the instruction, which has a small constant after a
+     * sign in it, as it has 0 after ??; a constant index is a field by its name
+     */
+    LISTING("proc f {v i} {\n    set a [expr {$v($i-1,$i) ?? 7}]\n    set a [expr {$v($i,$i+127) ?? 0}]\n    set a $v($i-128)\n    return "
+            "$v($i+$a)\n}\nincr ::k(3,$n)\nputs $p(3)\n",
+            "proc 0 \"f\": block 1, params \"v\" \"i\"\n"
+            "block 0 script, a.tcl:1, stack 3\n"
+            "    0     1  proc           0 \"f\"\n"
+            "    3     7  push.int       3\n"
+            "    5        load.g         \"n\"\n"
+            "    8        push.int       1\n"
+            "   10        elem           incr.void \"::k\" i,i\n"
+            "   17     8  push.int       3\n"
+            "   19        load.ge        \"p\"\n"
+            "   22        invoke.core    puts 1\n"
+            "   25        done\n"
+            "block 1 proc \"f\", a.tcl:1, locals \"v\" \"i\" \"a\", stack 3\n"
+            "    0     2  load.l         1 \"i\"  = load.ll\n"
+            "    2        load.l         1 \"i\"\n"
+            "    4        push.int       7\n"
+            "    6        elem           load.else 0 \"v\" i-1,i\n"
+            "   13        try.num\n"
+            "   14        store.l.void   2 \"a\"\n"
+            "   16     3  load.l         1 \"i\"  = elem.lls\n"
+            "   18        load.l         1 \"i\"\n"
+            "   20        elem           load.zero 0 \"v\" i,i+127\n"
+            "   27        try.num\n"
+            "   28        store.l.void   2 \"a\"\n"
+            "   30     4  load.l         1 \"i\"\n"
+            "   32        push.i32       128\n"
+            "   37        elem           load 0 \"v\" i-i\n"
+            "   44        store.l.void   2 \"a\"\n"
+            "   46     5  load.l         1 \"i\"  = load.ll\n"
+            "   48        load.l         2 \"a\"\n"
+            "   50        elem           load 0 \"v\" i+i\n"
+            "   57        done\n"
+            "   58        done\n");
 
     /* {*}: words joined into a list for the call; list itself needs no call, nor llength, nor lindex of one constant index */
     LISTING("proc f {args} {}\nlist {*}$a b\nputs {*}$x\nf {*}$args c d\n{*}$cmd\n$cmd a\nlindex {a b c} 1\nllength $l\n",
@@ -1542,16 +1579,17 @@ static void core_uplevel(uint8_t *m, dgxt_unit_t *u)
     } while (0)
 
 /* every joined instruction, each once at least */
-static const char joined_script[] =
-    "proc f {a b l} {\n"
-    "  set r [expr {$a + $b}]; set r [expr {$a * $b}]; set r [expr {$a * $b + $a}]\n"
-    "  set s [expr {($a + $b) * ($a - $b) - ($a * $b)}]\n"
-    "  set s [expr {($a + 5) * ($a - 6) * ($a * 7) * ($a + 0.5) * ($a * 1.5)}]\n"
-    "  set s [expr {($a + 1) % $b}]; set s $r; incr s $a; lset l $a 5\n"
-    "  foreach e $l { set s [list $a $b [lindex $l $a] [expr {$a + [lindex $l $b]}]] }\n"
-    "  if {$a * 2 < 1.5} { return 1 }; if {$a * 2 < $b} { return 2 }\n"
-    "}\n"
-    "puts [f 1 2 [list 1 2 3]]\n";
+static const char joined_script[] = "proc f {a b l} {\n"
+                                    "  set r [expr {$a + $b}]; set r [expr {$a * $b}]; set r [expr {$a * $b + $a}]\n"
+                                    "  set s [expr {($a + $b) * ($a - $b) - ($a * $b)}]\n"
+                                    "  set s [expr {($a + 5) * ($a - 6) * ($a * 7) * ($a + 0.5) * ($a * 1.5)}]\n"
+                                    "  set s [expr {($a + 1) % $b}]; set s $r; incr s $a; lset l $a 5\n"
+                                    "  foreach e $l { set s [list $a $b [lindex $l $a] [expr {$a + [lindex $l $b]}]] }\n"
+                                    "  if {$a * 2 < 1.5} { return 1 }; if {$a * 2 < $b} { return 2 }\n"
+                                    "  set s $l($a); set s $l($a,$b); list $l($a) $l($a,$b); set s [expr {$a + $l($b) + $l($a,$b)}]\n"
+                                    "  set l($a) 5; set l($a) $b; set l($a,$b) 5; incr l($a) 5; set l($a,$b) $r; list\n"
+                                    "}\n"
+                                    "puts [f 1 2 [list 1 2 3]]\n";
 
 /* the first instruction of a block joined as op, or NULL */
 static uint8_t *find_joined(uint8_t *m, dgxt_unit_t *u, uint32_t block, uint8_t op)
@@ -1598,6 +1636,21 @@ static void joined_core(uint8_t *m, dgxt_unit_t *u)
     find_joined(m, u, 1, DGXT_I_LINDEX_LLS)[5] = DGXT_CORE_LINDEX + 1;
 }
 
+static void joined_stored(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ELEM_SET_LK)[5] = DGXT_ELEM_INCR_VOID << DGXT_ELEM_SHIFT; /* what of elem */
+}
+
+static void joined_rows(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ELEM_LL)[4] = DGXT_ELEM_ADD << 1; /* the shape: a second integer that is not there */
+}
+
+static void joined_added(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_ELEM_LL)[7] = 1; /* a constant the shape tells nothing of */
+}
+
 /* a joined instruction is refused unless those it stands for follow it, and every one of them is made by the compiler */
 static void test_joined(void)
 {
@@ -1608,6 +1661,8 @@ static void test_joined(void)
     CHECK(dgxt_unit_open(&memory, &u, module, size, &why));
     for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
         uint8_t *at = find_joined(module, &u, 1, (uint8_t)op);
+        /* the calls of the commands vector get and vector set, which this program has not: test_tcl_vector.c */
+        if (op == DGXT_I_ELEM_GET || op == DGXT_I_ELEM_PUT_K || op == DGXT_I_ELEM_PUT_L) continue;
         if (!at) {
             fprintf(stderr, "%s:%d: no joined instruction %u\n", __FILE__, __LINE__, (unsigned)op);
             ++check_failures;
@@ -1626,6 +1681,9 @@ static void test_joined(void)
     SPOILED(module, size, joined_wide, "bad joined instruction");
     SPOILED(module, size, joined_words, "bad joined instruction");
     SPOILED(module, size, joined_core, "bad joined instruction");
+    SPOILED(module, size, joined_stored, "bad joined instruction");
+    SPOILED(module, size, joined_rows, "bad shape");
+    SPOILED(module, size, joined_added, "bad shape");
     dgxt_free(&memory, module, size);
 }
 

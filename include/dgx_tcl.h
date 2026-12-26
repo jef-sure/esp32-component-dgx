@@ -504,6 +504,8 @@ typedef struct dgx_tcl_t
     bool     clock_paused; /* the context that ran last paused at once after it read the clock, which the step need not read again */
     /* the number of this life of the interpreter, which dgx_tcl_init() gives and the units loaded keep; never 0 */
     uint32_t life;
+    /* the steps of vector for and vector reduce kept from call to call; NULL until the first one */
+    struct dgxt_kept_all_t *kept;
 } dgx_tcl_t;
 
 /**
@@ -1959,6 +1961,7 @@ typedef struct dgx_tcl_type_t
 {
     const char *name;              /**< "vscreen": letters, digits and _; the text of a reference without a name begins with it. */
     void (*release)(void *object); /**< Lets go of an object the interpreter held; NULL when there is nothing to do. */
+    const struct dgxt_elements *elements; /**< Of the vectors of DGX itself, dgx_tcl_vector.h: what $v(3) reads; left out in any other. */
 } dgx_tcl_type_t;
 
 /* The record of a reference: its members are the interpreter's own. It is here for dgx_tcl_word_ref() below. */

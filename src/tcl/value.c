@@ -319,6 +319,8 @@ void dgxt_object_let_go(dgxt_object_t *o)
     dgx_tcl_t *tcl = o->tcl;
     o->flags |= DGXT_OBJECT_DEAD;
     o->ptr = NULL;
+    /* a vector: what is kept for it goes first */
+    if (tcl->kept && o->type->elements) tcl->kept->drop(tcl, ptr);
     if (!(o->flags & DGXT_OBJECT_OWNED) || !o->type->release) return;
     /* the function runs inside the interpreter, which refuses to be run, loaded, started or ended meanwhile, as in a watch */
     tcl->notifying++;

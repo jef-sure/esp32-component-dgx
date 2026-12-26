@@ -77,7 +77,7 @@
  */
 
 #define DGXT_MAGIC   "DGXT"
-#define DGXT_VERSION 19
+#define DGXT_VERSION 20
 
 /* the flags of a module, dgxt_header_t::flags */
 #define DGXT_UNIT_NOLINES 1u /* no tables of lines: an error tells places in the module instead of lines */
@@ -999,6 +999,10 @@ typedef enum
     /* upvar of one variable of the caller, below */
     DGXT_I_UPVAR_L, /* slot: pops the name of a variable of the caller, makes the local stand for it */
 
+    /* the elements of a vector, below */
+    DGXT_I_ELEM,      /* what, shape, variable, two i8: pops the numbers of an index, then a value; reads or writes the element */
+    DGXT_I_ELEM_CALL, /* 0 for vector get, 1 for vector set: the call that follows is made here when its words are a vector and integers */
+
     /*
      * The first of several instructions run as one, below: named by the operation, by where its operands come from and by
      * where its result goes: L a local, S the stack, K an integer of 8 bits, F a float
@@ -1021,6 +1025,21 @@ typedef enum
     DGXT_I_INCR_LL,                 /* load.l a, incr.l.void d */
     DGXT_I_LINDEX_LLS,              /* load.list.l a, load.l i, invoke.core lindex 2 */
     DGXT_I_LINDEX_LLA,              /* load.list.l a, load.l i, invoke.core lindex 2, add */
+    /* i, or x and y, the index of an element: elem load and load.zero, with a constant added to either; call: elem.call and its call */
+    DGXT_I_ELEM_LS,                 /* load.l i, elem v */
+    DGXT_I_ELEM_LLS,                /* load.l x, load.l y, elem v */
+    DGXT_I_ELEM_LL,                 /* load.l i, elem v, store.l.void d */
+    DGXT_I_ELEM_LLL,                /* load.l x, load.l y, elem v, store.l.void d */
+    DGXT_I_ELEM_LA,                 /* load.l i, elem v, add */
+    DGXT_I_ELEM_LLA,                /* load.l x, load.l y, elem v, add */
+    DGXT_I_ELEM_SET_LK,             /* load.l i, push.int k, elem store.void v */
+    DGXT_I_ELEM_SET_LL,             /* load.l i, load.l a, elem store.void v */
+    DGXT_I_ELEM_SET_LLK,            /* load.l x, load.l y, push.int k, elem store.void v */
+    DGXT_I_ELEM_SET_LLL,            /* load.l x, load.l y, load.l a, elem store.void v */
+    DGXT_I_ELEM_INCR_LK,            /* load.l i, push.int k, elem incr.void v */
+    DGXT_I_ELEM_GET,                /* load.l v, load.l i, call get */
+    DGXT_I_ELEM_PUT_K,              /* load.l v, load.l i, push.int k, call set */
+    DGXT_I_ELEM_PUT_L,              /* load.l v, load.l i, load.l a, call set */
     DGXT_I_LSET_LKL,                /* load.l i, push.int k, lset.l a, pop */
     DGXT_I_JUMP_CMP_SF,             /* push.float f, jump.cmp */
     DGXT_I_JUMP_CMP_SL,             /* load.l b, jump.cmp */
@@ -1054,6 +1073,22 @@ typedef enum
  * where it lies; everything else, errors too, is left to the command,
  * which the build must keep as for INVOKE_CORE. lset of more words, or of
  * a variable known only when it runs, is INVOKE_CORE.
+ *
+ * ELEM is $v($x,$y), set v($x-1,$y) value and the like, where the index is
+ * written as one integer or two with a comma between, each of them a value,
+ * or a value + or - another. The values lie on the stack in the order
+ * written, then the value to write, to add, or to give past the edge; a
+ * constant from -127 to 127 after a sign lies in the instruction. The
+ * variable is a local slot, a name, or, for a frame the compiler does not
+ * know, a string const with its name, as the bits of what tell. A variable
+ * that holds no vector is one with fields: then the values are joined to
+ * the text written, by shape, which is the name of the field. An index that
+ * is an integer written is LOAD_LE and the other forms of a field.
+ *
+ * ELEM_CALL stands before a call of a command in C, vector get with an
+ * index or vector set, and does what the call would do when that is one
+ * element there is and the value a number; otherwise it does nothing and
+ * the call runs. A module without it does the same, more slowly.
  *
  * UPVAR_L is upvar ?1? otherVar myVar in a procedure, myVar a local named
  * in the code: a call of the core command upvar with both names, which
@@ -1474,12 +1509,12 @@ typedef enum
  *                         error that tells what a name is
  *
  * Joined instructions: from DGXT_I_JOINED on, an opcode stands for that of
- * the first of two to four instructions which are run as one, as a machine
+ * the first of two to five instructions which are run as one, as a machine
  * with registers would run them. The bytes after it are those of the
  * instructions as they are without it: their operands lie where they lie
  * in those, the opcodes of the others too, and a jump may lead to any of
- * them. The one way of a joined instruction is short: numbers, lists with
- * an integer index, locals that hold a value. For anything else, an error
+ * them. The one way of a joined instruction is short: numbers, lists and
+ * vectors with integer indices, locals that hold a value. For anything else, an error
  * too, the executor runs the first instruction alone and goes on to the
  * next, so what is written to variables, the places of errors, traces and
  * pauses are those of the instructions one by one. The compiler joins them
@@ -1537,6 +1572,71 @@ typedef enum
 #define DGXT_CMP_ABOVE     4u
 #define DGXT_CMP_UNORDERED 8u
 #define DGXT_CMP_ALL       15u
+
+/* what of ELEM: the form of the variable in the two low bits, and what is done, a dgxt_elem_what_t, above them */
+#define DGXT_ELEM_LOCAL  0u
+#define DGXT_ELEM_GLOBAL 1u
+#define DGXT_ELEM_NAMED  2u
+#define DGXT_ELEM_FORM   3u
+#define DGXT_ELEM_SHIFT  2
+typedef enum
+{
+    DGXT_ELEM_LOAD,
+    DGXT_ELEM_LOAD_ZERO, /* 0 past the edge of a vector */
+    DGXT_ELEM_LOAD_ELSE, /* the value on top is the result past the edge of a vector */
+    DGXT_ELEM_STORE,
+    DGXT_ELEM_INCR,
+    DGXT_ELEM_STORE_VOID,
+    DGXT_ELEM_INCR_VOID,
+    DGXT_ELEM_WHATS
+} dgxt_elem_what_t;
+
+/* shape of ELEM: of each of its integers, the second one two bits higher, how the value after it is taken */
+#define DGXT_ELEM_PLUS  1u
+#define DGXT_ELEM_MINUS 2u
+#define DGXT_ELEM_SIGN  3u
+#define DGXT_ELEM_TWO   0x10u /* two integers, else one */
+#define DGXT_ELEM_SPACE 0x20u /* ", " between them, else "," */
+#define DGXT_ELEM_ADD   0x40u /* to the first the i8 of the instruction is added, which is not 0; 0x80 to the second the one after it */
+
+/*
+ * The code of an expression of vector for, a string constant: the first
+ * byte DGXT_FOR_CODE, which no name begins with, the second the number of
+ * its indices, 1 or 2, then the instructions, each value after its
+ * operands. A number has its low byte first; k is the place of a value or
+ * a vector in the list that the call gives with the code. That of vector
+ * reduce begins with DGXT_REDUCE_CODE, and has the accumulator beside the
+ * indices.
+ */
+#define DGXT_FOR_CODE    1u
+#define DGXT_REDUCE_CODE 2u
+typedef enum
+{
+    DGXT_FOR_SCALAR,    /* k: a number the call gives */
+    DGXT_FOR_AXIS,      /* 0 the first index, 1 the second one */
+    DGXT_FOR_ACC,       /* the accumulator of vector reduce */
+    DGXT_FOR_INT8,      /* i8 */
+    DGXT_FOR_INT,       /* i32 */
+    DGXT_FOR_FLOAT,     /* f32 */
+    DGXT_FOR_ELEM,      /* k, n: takes n integers, the element of vector k by them, 0 past the edge */
+    DGXT_FOR_ELEM_ELSE, /* k, n: takes n integers and what to give past the edge */
+    DGXT_FOR_UNARY,     /* dgxt_expr_op_t */
+    DGXT_FOR_BINARY,    /* dgxt_expr_op_t */
+    DGXT_FOR_CALL,      /* dgxt_fn_t, n */
+    DGXT_FOR_THEN,      /* what follows counts where the value on top is true; it stays */
+    DGXT_FOR_OTHER,     /* where it is false */
+    DGXT_FOR_SWITCH,    /* the other way about from THEN, for the last operand of ?: */
+    DGXT_FOR_COND,      /* takes three values, and ends THEN and SWITCH */
+    DGXT_FOR_AND,       /* takes two values, and ends THEN */
+    DGXT_FOR_OR,        /* takes two values, and ends OTHER */
+    DGXT_FOR_OPS
+} dgxt_for_op_t;
+
+/* the values of the index of an ELEM of this shape */
+static inline uint32_t dgxt_elem_values(uint32_t shape)
+{
+    return 1u + ((shape & DGXT_ELEM_SIGN) != 0) + ((shape & DGXT_ELEM_TWO) ? 1u + ((shape >> 2 & DGXT_ELEM_SIGN) != 0) : 0u);
+}
 
 /* the operator of a comparison in bits 4 to 6 of cmp: 0 for == and !=, else one of order */
 #define DGXT_CMP_LT       (1u << 4)

@@ -130,7 +130,7 @@ proc p {} {
 ### link-local-not-checked [dgx]: a local of the same name is no structure of the program
 proc p {} {set dev(x) 1}
 list [catch p m] $m
->>> 1 {can't set "dev(x)": no such variable}
+>>> 1 {can't set "dev(x)": no such variable (DGX has no arrays, use a dict or a list)}
 ### link-string-nul [dgx]: a text with a NUL in it, which would end it there
 list [catch {set dev(s) "a\0b"} m] $m $dev(s) [changes]
 >>> 1 {can't set "dev(s)": a text with a NUL in it does not fit string 8} lamp {}

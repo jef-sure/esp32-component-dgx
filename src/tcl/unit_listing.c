@@ -113,6 +113,8 @@ const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_LINDEX_K]     = "lindex.k",
     [DGXT_I_LSET_L] = "lset.l", [DGXT_I_LSET_G] = "lset.g",
     [DGXT_I_UPVAR_L]      = "upvar.l",
+    [DGXT_I_ELEM]         = "elem",
+    [DGXT_I_ELEM_CALL]    = "elem.call",
     [DGXT_I_ADD_LLS] = "add.lls",
     [DGXT_I_SUB_LLS] = "sub.lls",
     [DGXT_I_MUL_LLS] = "mul.lls",
@@ -130,6 +132,20 @@ const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_INCR_LL] = "incr.ll",
     [DGXT_I_LINDEX_LLS] = "lindex.lls",
     [DGXT_I_LINDEX_LLA] = "lindex.lla",
+    [DGXT_I_ELEM_LS] = "elem.ls",
+    [DGXT_I_ELEM_LLS] = "elem.lls",
+    [DGXT_I_ELEM_LL] = "elem.ll",
+    [DGXT_I_ELEM_LLL] = "elem.lll",
+    [DGXT_I_ELEM_LA] = "elem.la",
+    [DGXT_I_ELEM_LLA] = "elem.lla",
+    [DGXT_I_ELEM_SET_LK] = "elem.set.lk",
+    [DGXT_I_ELEM_SET_LL] = "elem.set.ll",
+    [DGXT_I_ELEM_SET_LLK] = "elem.set.llk",
+    [DGXT_I_ELEM_SET_LLL] = "elem.set.lll",
+    [DGXT_I_ELEM_INCR_LK] = "elem.incr.lk",
+    [DGXT_I_ELEM_GET] = "elem.get",
+    [DGXT_I_ELEM_PUT_K] = "elem.put.k",
+    [DGXT_I_ELEM_PUT_L] = "elem.put.l",
     [DGXT_I_LSET_LKL] = "lset.lkl",
     [DGXT_I_JUMP_CMP_SF] = "jump.cmp.sf",
     [DGXT_I_JUMP_CMP_SL] = "jump.cmp.sl",
@@ -534,6 +550,27 @@ static void out_operands(out_t *o, const dgxt_unit_t *u, uint32_t block, const d
     case DGXT_I_INCR_G_VOID:
     case DGXT_I_LSET_G:
         out_name(o, u, in->a);
+        break;
+    case DGXT_I_ELEM: {
+        /* load v i-i,i+1: what is done, the variable, the values of the index as they lie, each an i, and the constants added */
+        static const char *const what[DGXT_ELEM_WHATS] = {"load", "load.zero", "load.else", "store", "incr", "store.void", "incr.void"};
+        const uint32_t           form                  = in->b & DGXT_ELEM_FORM;
+        out_str(o, what[in->b >> DGXT_ELEM_SHIFT]);
+        out(o, " ", 1);
+        if (form == DGXT_ELEM_LOCAL) out_local(o, u, block, in->a);
+        else if (form == DGXT_ELEM_GLOBAL) out_name(o, u, in->a);
+        else out_str_const(o, u, in->a);
+        for (uint32_t k = 0, shape = in->cmp; k < ((in->cmp & DGXT_ELEM_TWO) ? 2u : 1u); k++, shape >>= 2) {
+            out(o, k ? "," : " ", 1);
+            out(o, "i+i\0i-i" + (shape & DGXT_ELEM_MINUS ? 4 : 0), shape & DGXT_ELEM_SIGN ? 3 : 1);
+            const int8_t add = (int8_t)(in->imm >> 8 * k);
+            if (add > 0) out(o, "+", 1);
+            if (add) out_int(o, add);
+        }
+        break;
+    }
+    case DGXT_I_ELEM_CALL:
+        out_str(o, in->a ? "set" : "get");
         break;
     case DGXT_I_INCR_L_K:
     case DGXT_I_INCR_G_K:

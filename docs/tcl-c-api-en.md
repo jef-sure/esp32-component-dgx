@@ -29,7 +29,7 @@ the [Tcl reference](tcl-reference-en.md); a first firmware is in
 - [The compiler on the chip](#the-compiler-on-the-chip)
 - [Tools on the computer](#tools-on-the-computer)
 - [Library functions](#library-functions)
-- [The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets)
+- [The gpio, dgx, romfs and vector sets](#the-gpio-dgx-romfs-and-vector-sets)
 - [An extension](#an-extension)
 - [A whole example](#a-whole-example)
 
@@ -48,8 +48,8 @@ headers:
   `dgx_tcl_console_step()`.
 
 The command sets of DGX have headers of their own, `dgx_tcl_gpio.h`,
-`dgx_tcl_draw.h` and `dgx_tcl_romfs.h`; see
-[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
+`dgx_tcl_draw.h`, `dgx_tcl_romfs.h` and `dgx_tcl_vector.h`; see
+[The gpio, dgx, romfs and vector sets](#the-gpio-dgx-romfs-and-vector-sets).
 
 The interpreter is off by default. `DGX_ENABLE_TCL`, "Enable the Tcl
 interpreter" in the DGX menu of `menuconfig`, turns it on, as does
@@ -204,11 +204,16 @@ What makes up the figures:
   keeps every command. In a firmware that compiles its scripts at build
   time it also keeps every built-in command; see
   [What it costs](#what-it-costs).
-- The [`gpio` commands](#the-gpio-dgx-and-romfs-sets), in a
+- The [`gpio` commands](#the-gpio-dgx-romfs-and-vector-sets), in a
   firmware whose scripts call them, take 1.4 KB of flash, 134 bytes of IRAM
   for their interrupt handler, and 128 bytes of RAM on an ESP32 with
   `-Os`, besides the functions of the ESP-IDF GPIO driver they call.
-- The [`dgx` commands](#the-gpio-dgx-and-romfs-sets) take 1.8 KB of flash on
+- The [`vector` commands](#the-vector-set) take 25 KB of flash on an ESP32
+  with `-Os`, all ten of them; 17 KB of that is `vector for` and
+  `vector reduce`. On an ESP32-S3, an ESP32-P4 and an ESP32-S31 these two take
+  9 KB more for the [vector instructions](tcl-reference-en.md#vector-for) of the
+  chip. For calls that repeat they keep up to 4 KB of RAM in an interpreter.
+- The [`dgx` commands](#the-gpio-dgx-romfs-and-vector-sets) take 1.8 KB of flash on
   an ESP32 with `-Os` in a firmware whose scripts call one of them, `dgx
   line`, and 16 KB with thirty-five; the screens in memory add 4 bytes
   of RAM. The five commands `dgx display` take 0.9 KB more. The five
@@ -1403,9 +1408,10 @@ from the descriptions: parsing the words, checking numbers and options,
 the error messages, the `wrong # args` usage and the checks of the
 scripts at build time. The author of a command writes none of it.
 
-DGX ships three sets: `gpio` for the pins of the chip, `dgx` for drawing on
-its screens and `romfs` for the files of a pack, see
-[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
+DGX ships four sets: `gpio` for the pins of the chip, `dgx` for drawing on
+its screens, `romfs` for the files of a pack and `vector` for arrays of
+numbers, see
+[The gpio, dgx, romfs and vector sets](#the-gpio-dgx-romfs-and-vector-sets).
 Other hardware, such as an ADC, PWM, I2C or the network, comes in
 extensions: components of their own that depend only on `dgx_tcl.h` and
 bring their own descriptions and functions. [An extension](#an-extension)
@@ -1533,7 +1539,7 @@ The other lines of a description file:
 | `callback class method ?word ...?` | a method C calls on the objects of the class | [Methods called from C](#methods-called-from-c) |
 | `owner ctype ?member count? ?set?` and `field name ...` | the owner of the light contexts and of the calls from C, the object of the classes: where the variables of a class lie in it, which the methods read and write, and the fields they read | [Classes and objects from C](#classes-and-objects-from-c) |
 | `declare name ?word ...?` | a declaration: a command a script file writes at its top level after a class, which tells a packing tool something about the class and never runs | [Declarations](#declarations) |
-| `const name value` | a constant every file of a module compiled with the description sees. The value is a literal or `[expr {...}]` of numbers and the constants declared before it. The header has it as a macro, `TCL_ADC_NAME` for the prefix `tcl_adc_` | the reference, [Constants and enums](tcl-reference-en.md#constants-and-enums) |
+| `const name value` | a constant every file of a module compiled with the description sees. The value is a literal, or `$(...)` or `[expr {...}]` of numbers and the constants declared before it. The header has it as a macro, `TCL_ADC_NAME` for the prefix `tcl_adc_` | the reference, [Constants and enums](tcl-reference-en.md#constants-and-enums) |
 | `enum name`, `enum name file`, `enum name {member number} ...` | an enum of numbers, a word kind C reads as `int32_t`, and its members. Members given to an enum declared before are constants too | the reference, [Constants and enums](tcl-reference-en.md#constants-and-enums) |
 
 ### Kinds of words
@@ -2374,7 +2380,7 @@ buttons_first = dgx_tcl_events(tcl, GPIO_NUM_MAX);
 `dgx_tcl_post_from_isr()` is always inlined, so such an interrupt calls
 nothing in flash. The `gpio` set of DGX works this way, with an event for
 each edge of each pin, see
-[The gpio, dgx and romfs sets](#the-gpio-dgx-and-romfs-sets).
+[The gpio, dgx, romfs and vector sets](#the-gpio-dgx-romfs-and-vector-sets).
 
 The program adds the set and changes nothing else: its loop passes the
 events of every set the same way, see
@@ -4891,13 +4897,14 @@ What a `bind` line cannot do:
   library or the program, not by the interpreter, see
   [References to objects](#references-to-objects).
 
-## The gpio, dgx and romfs sets
+## The gpio, dgx, romfs and vector sets
 
-DGX ships three command sets. The scripts' side of them, every command
+DGX ships four command sets. The scripts' side of them, every command
 with its words, results and errors, is in the reference, in
 [The gpio commands](tcl-reference-en.md#the-gpio-commands),
-[The dgx commands](tcl-reference-en.md#the-dgx-commands) and
-[The romfs commands](tcl-reference-en.md#the-romfs-commands). This
+[The dgx commands](tcl-reference-en.md#the-dgx-commands),
+[The romfs commands](tcl-reference-en.md#the-romfs-commands) and
+[The vector commands](tcl-reference-en.md#the-vector-commands). This
 section tells what the program does to give them to the scripts.
 
 ### The gpio set
@@ -5194,6 +5201,68 @@ dgx_tcl_draw_memory(&drawing);
 [romfs_demo](../examples/romfs_demo) runs a script from a pack on the CYD, with
 its font, icon and text, and [tcl_panel](../examples/tcl_panel) takes such packs
 from an SD card.
+
+### The vector set
+
+The `vector` set gives scripts arrays of numbers or colors of one type. In a
+build that compiles scripts, `dgx_tcl_init()` adds it when the scripts call one
+of its commands, and a firmware whose scripts call none holds nothing of it. A
+program without needs adds it itself with `dgx_tcl_add_commands()` of
+`dgx_tcl_vector_commands`, declared in the header the build makes,
+`dgx_vector_tcl.h`.
+
+A vector in C is a `dgx_tcl_vector_t` of `dgx_tcl_vector.h`: `data`, `count` and
+`kind`, the type of the elements. A program lends the scripts an array it has
+already:
+
+```c
+#include "dgx_tcl_vector.h"
+
+static uint8_t          cells[128 * 64];
+static dgx_tcl_vector_t field = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT8, cells, 128 * 64);
+
+dgx_tcl_ref_add(&tcl, "&field", &dgx_tcl_vector_vector_type, &field);
+```
+
+The array and the `dgx_tcl_vector_t` must stay in place as long as the
+interpreter lives. `DGX_TCL_VECTOR_CONST` lends an array of constants, in the
+flash too, which the scripts can only read, and `DGX_TCL_VECTOR_ROWS` an array
+of rows, `uint8_t cells[64][128]`, by its width and height.
+
+A command in C takes a vector as a word of the kind `value`, here in
+`command mic read {samples value}`:
+
+```c
+dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
+{
+    dgx_tcl_vector_t *v;
+    if (!dgx_tcl_vector_of(call, samples, DGX_TCL_VECTOR_INT16, true, &v)) return DGX_TCL_ERROR;
+    mic_read(v->data, v->count);
+    return DGX_TCL_OK;
+}
+```
+
+| Call | What it does |
+| --- | --- |
+| `dgx_tcl_vector_of(call, word, kind, write, &v)` | reads a word as a vector of the type. `false` with the error set for anything else, `expected a vector of int16 but got one of uint8`, with `write` for a constant one, and for a rectangle whose rows do not touch: at `data` lie `count` elements one after another |
+| `dgx_tcl_vector_new_in(kind, width, height, caps)` | makes a vector of `height` rows, or of `width` elements when `height` is 0, all zero, in the memory `caps` names, as `heap_caps_malloc()` takes them, 0 for the common heap; `NULL` when there is none. `dgx_tcl_return_ref(call, &dgx_tcl_vector_vector_type, v)` gives it to the script |
+| `dgx_tcl_vector_hold(v)`, `dgx_tcl_vector_release(v)` | hold the elements in place past the end of the command and let them go, the second from any task, but not from an interrupt |
+| `dgx_tcl_vector_element(kind)` | the bytes of an element |
+
+- A script may destroy a vector at any time. A command that goes on using the
+  elements after it returned, for a transfer by DMA for example, holds the
+  vector until the transfer ends.
+- `width` and `height` are those of a vector of rows and 0 for another one.
+  `stride` is the elements from a row to the next one, more than `width` in a
+  rectangle cut out of wider rows.
+- A vector made by `vector new` or `dgx_tcl_vector_new_in()` begins at an
+  address divisible by 16, and its memory goes on to the next such address
+  behind the last element, as the vector instructions of the ESP32-S3 and the
+  ESP32-P4 want. A part of a vector and an array of the program may begin
+  anywhere.
+- An element of `DGX_TCL_VECTOR_RGB565` is a `uint16_t` as `dgx_rgb_to_16()`
+  makes it, the format of the tables of `dgx_lut.h`; one of
+  `DGX_TCL_VECTOR_RGB888` is three bytes: red, green, blue.
 
 ## An extension
 

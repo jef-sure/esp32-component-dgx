@@ -245,6 +245,29 @@ GEN_test_tcl_gpio = $(BUILD)/gpio_tcl.c
 $(BUILD)/gpio_tcl.c $(BUILD)/gpio_tcl.h: $(TCL)/gpio.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/gpio_tcl
 
+# the commands vector of src/tcl/vector, with the heap of the stubs of DGX for the computer: the calls of malloc and
+# aligned_alloc go through the test, which counts what is held and refuses some
+TESTS += test_tcl_vector
+SRCS_test_tcl_vector = $(SRCS_test_tcl_vm)
+GEN_test_tcl_vector = $(BUILD)/dgx_vector_tcl.c $(BUILD)/take_tcl.c $(TCL)/vector/vector.c $(TCL)/vector/vector_for.c $(TCL)/vector/vector_kept.c $(ROOT)/src/vscreen/lut.c
+$(BUILD)/test_tcl_vector: private CPPFLAGS := -I$(ROOT)/host/stubs $(CPPFLAGS)
+$(BUILD)/test_tcl_vector: private LDLIBS += -Wl,--wrap=malloc,--wrap=aligned_alloc,--wrap=realloc,--wrap=dgxt_kept_find
+
+# the same for the vector instructions of the chips that have them, done in C by vector_pie.c: for any number of elements,
+# which on a chip have to be enough (DGXT_SIMD_FROM)
+TESTS += test_tcl_vector_simd
+SRCS_test_tcl_vector_simd = $(SRCS_test_tcl_vm)
+GEN_test_tcl_vector_simd = $(GEN_test_tcl_vector) $(TCL)/vector/vector_simd.c vector_pie.c
+$(BUILD)/test_tcl_vector_simd: test_tcl_vector.c
+$(BUILD)/test_tcl_vector_simd: private CPPFLAGS := -I$(ROOT)/host/stubs $(CPPFLAGS) -DDGXT_SIMD=1 -DDGXT_SIMD_FROM=0
+$(BUILD)/test_tcl_vector_simd: private LDLIBS += -Wl,--wrap=malloc,--wrap=aligned_alloc,--wrap=realloc,--wrap=dgxt_kept_find,--wrap=dgxt_simd_plan
+
+$(BUILD)/dgx_vector_tcl.c $(BUILD)/dgx_vector_tcl.h: $(TCL)/vector/dgx_vector.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/dgx_vector_tcl
+
+$(BUILD)/take_tcl.c $(BUILD)/take_tcl.h: take.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/take_tcl
+
 # the commands dgx of src/tcl/draw, on screens in memory of DGX built for the computer as host/dgx_host.mk builds them,
 # with a font of DGX: both of their sets, made by dgx_tclc -H as a build of ESP-IDF makes them. The stubs of ESP-IDF of
 # DGX come before those here, which lack some of its codes of errors.

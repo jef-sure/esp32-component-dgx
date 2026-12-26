@@ -50,13 +50,13 @@ static void bput(buf_t *b, const char *fmt, ...)
     if (b->n >= sizeof b->s) b->n = sizeof b->s - 1;
 }
 
-/* parts as T'text' S'\n' V'name' E'name'(index parts) X'script' */
+/* parts as T'text' S'\n' V'name' E'name'(index parts) X'script' M'expression' */
 static void dump_parts(buf_t *b, const dgxt_parse_t *p, uint32_t first, uint32_t count)
 {
     for (uint32_t i = first; i < first + count; i++) {
         const dgxt_part_t *t = &p->parts[i];
         if (i > first) bput(b, " ");
-        bput(b, "%c'%.*s'", "TSVEX"[t->kind], (int)t->len, p->src + t->start);
+        bput(b, "%c'%.*s'", "TSVEXM"[t->kind], (int)t->len, p->src + t->start);
         if (t->kind == DGXT_PART_ELEM) {
             bput(b, "(");
             dump_parts(b, p, i + 1, t->count);
@@ -87,7 +87,7 @@ static bool sane_command(const dgxt_parse_t *p, uint32_t pos, uint32_t end, cons
         uint32_t from = w->start;
         for (uint32_t k = w->part; k < w->part + w->nparts; k++) {
             const dgxt_part_t *t = &p->parts[k];
-            if (t->kind > DGXT_PART_CMD || t->start < from || t->start + t->len > w->start + w->len) return false;
+            if (t->kind > DGXT_PART_EXPR || t->start < from || t->start + t->len > w->start + w->len) return false;
             if (t->kind == DGXT_PART_ELEM && k + t->count >= w->part + w->nparts) return false;
             if (t->kind != DGXT_PART_ELEM && t->count) return false;
             from = t->kind == DGXT_PART_ELEM ? t->start : t->start + t->len;
@@ -199,8 +199,13 @@ static void test_words(void)
         {"$a$b x$a.y",                   "B[V'a' V'b'] B[T'x' V'a' T'.y']"                          },
         {"$a:b $a::b $::a $a:::b $a::",  "B[V'a' T':b'] B[V'a::b'] B[V'::a'] B[V'a:::b'] B[V'a::']" },
         {"$ $: $; a$ \"$\"",             "B[T'$'] B[T'$:'] B[T'$'] | B[T'a$'] Q[T'$']"              },
-        {"$(x) ${} $::",                 "B[E''(T'x')] B[V''] B[V'::']"                             },
+        {"$(x) ${} $::",                 "B[M'x'] B[V''] B[V'::']"                                  },
         {"${a(b)} ${a\\} ${$x}",         "B[V'a(b)'] B[V'a\\'] B[V'$x']"                            },
+        /* [dgx] $(expression): its text up to the ) that closes it */
+        {"$($x + 1) a$(1)b",             "B[M'$x + 1'] B[T'a' M'1' T'b']"                           },
+        {"$((a) (b)) $([)] \")\" {)})",  "B[M'(a) (b)'] B[M'[)] \")\" {)}']"                        },
+        {"$(${)} $a()) $a($(b)) $()",    "B[M'${)} $a()'] B[E'a'(M'b')] B[M'']"                     },
+        {"\"$(a \"b\")\" {$(a)} \\$(a)", "Q[M'a \"b\"'] C[T'$(a)'] B[S'\\$' T'(a)']"                },
         {"$a(b c;d\ne)",                 "B[E'a'(T'b c;d\ne')]"                                     },
         {"$a($b(c)) $a()",               "B[E'a'(E'b'(T'c'))] B[E'a'()]"                            },
         {"$a([b]\\n$c)x",                "B[E'a'(X'b' S'\\n' V'c') T'x']"                           },

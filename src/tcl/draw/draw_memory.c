@@ -181,4 +181,4 @@ static void jpeg_release(void *jpeg)
     dgx_tcl_draw_record_release(jpeg);
 }
 
-const dgx_tcl_type_t dgx_tcl_jpeg_type = {"jpeg", jpeg_release};
+const dgx_tcl_type_t dgx_tcl_jpeg_type = {"jpeg", jpeg_release, NULL};

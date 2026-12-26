@@ -603,7 +603,7 @@ int32_t dgxt_object_self(dgxt_ctx_t *x, const dgx_tcl_word_t *w, dgxt_value_t *v
 /* ---- Objects ------------------------------------------------------------ */
 
 /* the type of the objects of the classes of modules: what they hold goes with their records */
-const dgx_tcl_type_t dgxt_oo_type = {"object", NULL};
+const dgx_tcl_type_t dgxt_oo_type = {"object", NULL, NULL};
 
 void dgxt_oo_kill(dgxt_object_t *o)
 {

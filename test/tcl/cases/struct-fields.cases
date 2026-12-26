@@ -163,7 +163,7 @@ set p(X)
 !!! can't read "p(X)": no such field in struct
 ### field-of-unset [dgx]: a field of a variable without a value
 set p(x) 1
-!!! can't set "p(x)": no such variable
+!!! can't set "p(x)": no such variable (DGX has no arrays, use a dict or a list)
 ### field-of-dict: a variable that holds a dictionary has no fields, as in Tcl
 set d {x 1 y 2}
 list [catch {set d(x)} m] $m [catch {set d(x) 3} m] $m [info exists d(x)]
@@ -373,3 +373,25 @@ set p [pt 1 2]
 set l [list [pt 3 4] x]
 list [catch {lset p 9 x} m] $m [catch {lset p foo x} m] $m $p(a) [catch {lset l 0 9 y} m] $m [set q [lindex $l 0]; set q(b)]
 >>> 1 {list index out of range} 1 {bad index "foo": must be integer?[+-]integer? or end?[+-]integer?} 1 1 {list index out of range} 4
+### field-index [dgx]: an index with a variable, a sign or a comma names a field as text
+struct cell {a b}
+set c [cell 3 4]
+set i a
+catch {set c($i,1)} m
+catch {set c($i+1)} n
+list $c($i) $m $n
+>>> 3 {can't read "c(a,1)": no such field in struct} {can't read "c(a+1)": no such field in struct}
+### field-else [dgx]: ?? after a field by a variable gives the field
+struct point {x y}
+set p [point 3 4]
+set f y
+expr {($p($f) ?? 9) * 10 + 1}
+>>> 41
+### field-else-missing [dgx]: and does not hide that there is no such field, nor such variable
+struct point {x y}
+set p [point 3 4]
+set f z
+catch {expr {$p($f) ?? 9}} m
+catch {expr {$q($f) ?? 9}} n
+list $m $n
+>>> {can't read "p(z)": no such field in struct} {can't read "q(z)": no such variable}

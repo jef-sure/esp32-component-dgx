@@ -85,7 +85,7 @@ static dgx_screen_t *screen_of(dgx_tcl_call_t *call, dgx_tcl_value_t value)
  * the call by a view of it, which remembers nothing: its axes are drawn when a script asks, as a program in C draws
  * them.
  */
-const dgx_tcl_type_t dgx_tcl_chart_type = {"chart", NULL};
+const dgx_tcl_type_t dgx_tcl_chart_type = {"chart", NULL, NULL};
 
 /* a chart a command works on: the chart drawn, and the record of a chart of a script, NULL for one the program lends */
 typedef struct

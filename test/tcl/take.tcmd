@@ -1,0 +1,4 @@
+# commands of another set that take a vector, for test_tcl_vector.c, which has their functions
+prefix tcl_take_
+command take {v value} {write bool}
+command spoil {v value} {given value} {count int}

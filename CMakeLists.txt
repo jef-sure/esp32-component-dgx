@@ -208,6 +208,15 @@ if(CONFIG_DGX_ENABLE_TCL)
 		# step from src/tcl/gpio.tcmd, which dgx_tcl_commands() below declares
 		list(APPEND srcs "src/tcl/gpio.c")
 	endif()
+	# the commands vector, include/dgx_tcl_vector.h: their table is made at the end of the configure step from
+	# src/tcl/vector/dgx_vector.tcmd
+	if(NOT DGX_FONTS_TOO_OLD)
+		list(APPEND srcs "src/tcl/vector/vector.c" "src/tcl/vector/vector_for.c" "src/tcl/vector/vector_kept.c")
+		# with the vector instructions of the chip, where it has them; DGXT_SIMD of vector_steps.h asks the same
+		if(CONFIG_IDF_TARGET_ESP32S3 OR CONFIG_SOC_CPU_HAS_PIE)
+			list(APPEND srcs "src/tcl/vector/vector_simd.c" "src/tcl/vector/vector_pie.S")
+		endif()
+	endif()
 	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
 	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_writing.tcmd, dgx_romfs.tcmd, with DGX_ENABLE_VSCREEN
 	# dgx_vscreen.tcmd and dgx_jpeg.tcmd, and with DGX_ENABLE_MORPH dgx_morph.tcmd, which dgx_tcl_commands() below declares; dgx_romfs.c
@@ -258,6 +267,12 @@ if(CONFIG_DGX_ENABLE_TCL)
 	endif()
 endif()
 
+# ESP-IDF builds without tables of jumps, for the sake of code that runs while the flash is off. A step of vector for and
+# vector reduce is one of some seventy cases, which without a table are told apart by a chain of comparisons: for one
+# element at a time that chain takes longer than the step. This file runs from the flash, where its table lies.
+if(NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux AND "src/tcl/vector/vector_for.c" IN_LIST srcs)
+	set_property(SOURCE "src/tcl/vector/vector_for.c" APPEND PROPERTY COMPILE_OPTIONS -fjump-tables)
+endif()
 # GCC 13.2.0, the compiler of ESP-IDF 5.2, stops at -O2 on src/text/hw_morph.c for the Xtensa chips with an internal
 # error, "insn does not satisfy its constraints": in dgx_hw_morph_text_create() it loads a float zero into a register
 # of floats straight from the table of constants, which the chip cannot do. With -Os it builds the file, so the file
@@ -356,6 +371,10 @@ idf_component_register(
 # one, and a firmware whose scripts call none holds nothing of them.
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
 	dgx_tcl_commands(src/tcl/gpio.tcmd INIT dgx_tcl_gpio_init)
+endif()
+# The commands vector, arrays of numbers: dgx_tcl_init() adds them as those above.
+if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
+	dgx_tcl_commands(src/tcl/vector/dgx_vector.tcmd)
 endif()
 # The commands dgx, which draw, those of the pictures of .dgxi files, of charts and of handwritten text, and the commands romfs of a
 # pack of files: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose scripts call

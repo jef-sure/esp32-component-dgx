@@ -480,7 +480,7 @@ static void release_trying(void *object)
     CHECK(dgx_tcl_ref_remove(inside, "&main") == DGX_TCL_ERROR);
 }
 
-static const dgx_tcl_type_t trying = {"trying", release_trying};
+static const dgx_tcl_type_t trying = {"trying", release_trying, NULL};
 
 /* an owned object of a type, its one value kept by the state as stash */
 static void stash_object(dgx_tcl_t *tcl, const dgx_tcl_type_t *type, void *ptr)
@@ -526,7 +526,7 @@ static void release_letting_go(void *object)
     cmds_things_freed++;
 }
 
-static const dgx_tcl_type_t letting_go = {"letting", release_letting_go};
+static const dgx_tcl_type_t letting_go = {"letting", release_letting_go, NULL};
 
 /* a function of a type that lets go of the last value of its own object, which then goes after it */
 static void test_release_last(void)
@@ -560,7 +560,7 @@ static void release_writing(void *object)
     cmds_things_freed++;
 }
 
-static const dgx_tcl_type_t writing = {"writing", release_writing};
+static const dgx_tcl_type_t writing = {"writing", release_writing, NULL};
 
 static void test_release_writing(void)
 {
@@ -632,7 +632,7 @@ static void release_logged(void *object)
     if (n + 1 < sizeof let_go_order) let_go_order[n] = *(const char *)object;
 }
 
-static const dgx_tcl_type_t logged = {"logged", release_logged};
+static const dgx_tcl_type_t logged = {"logged", release_logged, NULL};
 
 /* the interpreter that ends lets go of its objects, with names and without, the last made first */
 static void test_end_order(void)
@@ -682,7 +682,7 @@ static void test_end_order_scripts(void)
 /* types written by hand, names the program gives, and the arrays of records, which give back memory as they empty */
 static void test_records(void)
 {
-    static const dgx_tcl_type_t spaced = {"bad type", NULL};
+    static const dgx_tcl_type_t spaced = {"bad type", NULL, NULL};
     static int                  objects[64];
     dgx_tcl_t                   tcl;
     dgxt_object_t              *o[64];

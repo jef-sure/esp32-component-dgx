@@ -513,7 +513,7 @@ scan abc %s x y z
 !!! variable is not assigned by any conversion specifiers
 ### scan-errors-24 [dgx]: errors of the format and of the variables
 scan "5" "%d" a(b)
-!!! can't set "a(b)": no such variable
+!!! can't set "a(b)": no such variable (DGX has no arrays, use a dict or a list)
 ### scan-errors-25: errors of the format and of the variables
 scan "abc"
 !!c wrong # args: should be "scan string format ?varName ...?"

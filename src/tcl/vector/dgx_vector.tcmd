@@ -1,0 +1,27 @@
+# The commands vector of DGX: arrays of numbers or colors of one type and a fixed length, dgx_tcl_vector.h. Their functions
+# are in vector.c. dgx_tcl_init() adds the set when the scripts of the build call one of its commands.
+prefix dgx_tcl_vector_
+include dgx_tcl_vector.h
+
+# a vector a script made, a part of another one, or one the program lends
+# (the last word, which only this set has, names what reads and writes $v(3) and $v($x,$y))
+type vector {dgx_tcl_vector_t *} dgx_tcl_vector_release dgx_tcl_vector_elements
+
+# vector new ?name? type size and vector part ?name? vector from size: a name before the words that must be given, which
+# a description cannot say, so the words come as args
+command vector new     {args} {-memory {enum heap internal dma psram} heap}
+command vector part    {args}
+command vector size    {vector vector}
+# without an index the values of the whole vector as a list, with a count as many of them from the index on;
+# the smallest integer stands for a word left out: a call with an int takes 1 us less on an ESP32 than one with a value
+command vector get     {vector vector} {index int -2147483648} {count int -2147483648}
+# a number, or a list of them from the index on
+command vector set     {vector vector} {index int} {values value}
+command vector fill    {vector vector} {value value} {-to value {}} {-random value {}} {given given}
+command vector copy    {source vector} {to vector}
+# an expression of each element: the compiler puts the values it reads in the place of the names, and its code, that of
+# DGXT_FOR_CODE in code.h, in the place of the expression
+command vector for     {vector vector} {names value} {expression value}
+# one value of all the elements, by the same means
+command vector reduce  {vector vector} {names value} {start value} {expression value}
+command vector destroy {vector value}

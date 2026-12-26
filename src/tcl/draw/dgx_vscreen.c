@@ -83,7 +83,7 @@ struct dgx_tcl_lut_t {
     dgx_tcl_memory_t *memory;
 };
 
-const dgx_tcl_type_t dgx_tcl_lut_type = {"lut", NULL};
+const dgx_tcl_type_t dgx_tcl_lut_type = {"lut", NULL, NULL};
 
 void dgx_tcl_vscreen_lut_release(dgx_tcl_lut_t *lut)
 {

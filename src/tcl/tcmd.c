@@ -1233,12 +1233,15 @@ static bool pointer_type_name(const char *s)
     return true;
 }
 
-/* type name ctype ?release?: a kind of references, whose objects are pointers of ctype, let go by the function release */
+/*
+ * type name ctype ?release?: a kind of references, whose objects are pointers of ctype, let go by the function release.
+ * A fourth word, for the vectors of DGX alone, names the dgxt_elements_t of their elements.
+ */
 static bool line_type(reader_t *r, const dgxt_word_t *words, const char *const *texts, uint32_t n)
 {
     (void)words;
     dgxt_tcmd_t *set = r->set;
-    if (n != 3 && n != 4) return fail(r, "wrong # args: should be \"type name ctype ?release?\"", NULL);
+    if (n < 3 || n > 5) return fail(r, "wrong # args: should be \"type name ctype ?release?\"", NULL);
     const char *name = texts[1];
     if (!identifier(name)) return fail(r, "the name of type \"", name, "\" is no name in C", NULL);
     if (kind_of(name) >= 0 || !strcmp(name, "out") || !strcmp(name, "return"))
@@ -1246,12 +1249,12 @@ static bool line_type(reader_t *r, const dgxt_word_t *words, const char *const *
     if (type_of(r, name)) return fail(r, "type \"", name, "\" is described twice", NULL);
     if (dgxt_tcmd_enum(set, name, strlen(name))) return fail(r, "\"", name, "\" names an enum of numbers described before", NULL);
     if (!pointer_type_name(texts[2])) return fail(r, "the type \"", texts[2], "\" of type \"", name, "\" is no type in C", NULL);
-    if (n == 4 && !identifier(texts[3])) return fail(r, "the function \"", texts[3], "\" of type \"", name, "\" is no name in C", NULL);
+    if (n > 3 && !identifier(texts[3])) return fail(r, "the function \"", texts[3], "\" of type \"", name, "\" is no name in C", NULL);
     dgxt_tcmd_type_t *t = keep(set, sizeof *t);
     if (!t || !room(set->m, (void **)&set->types, set->ntypes, &set->types_cap, sizeof *set->types)) return nomem(r);
     *t = (dgxt_tcmd_type_t){
         .desc = {.name = name, .release = NULL},
-          .ctype = texts[2], .release = n == 4 ? texts[3] : NULL, .file = r->file, .line = r->line
+          .ctype = texts[2], .release = n > 3 ? texts[3] : NULL, .elements = n > 4 ? texts[4] : NULL, .file = r->file, .line = r->line
     };
     set->types[set->ntypes++] = t;
     return true;
@@ -1501,21 +1504,46 @@ static bool line_enum(reader_t *r, const dgxt_word_t *words, const char *const *
     return true;
 }
 
+/* const name of the value of the expression of the file in [from, to), of numbers and the constants before it, folded */
+static bool const_folded(reader_t *r, const char *name, uint32_t from, uint32_t to)
+{
+    uint32_t first = r->p.nnodes, root;
+    switch (parse_expr_in(r, from, to, &root)) {
+    case DGXT_PARSE_FULL:
+        return nomem(r);
+    case DGXT_PARSE_OK:
+        break;
+    default: {
+        char msg[DGXT_COMPILE_ERROR_MAX];
+        dgxt_parse_error(&r->p, msg, sizeof msg);
+        return fail(r, "const \"", name, "\": ", msg, NULL);
+    }
+    }
+    dgxt_num_t num;
+    char       why[DGXT_COMPILE_ERROR_MAX], buf[DGXT_NUM_TEXT_MAX];
+    if (!dgxt_fold(r->set->m, &r->p, first, root, const_num, r->set, &num, why, sizeof why))
+        return why[0] ? fail(r, "const \"", name, "\": ", why, NULL) : nomem(r);
+    size_t len  = num.kind == DGXT_NUM_INT ? dgxt_num_int_text(num.i, buf) : dgxt_num_float_text(num.f, buf);
+    char  *text = keep_text(r->set, buf, len);
+    return text ? add_const(r, name, text, false, false) : nomem(r);
+}
+
 /*
  * const name value: a constant every file of a module compiled with the
- * descriptions sees as $name; its value written as it is, or [expr {...}]
- * of numbers and the constants before it, folded.
+ * descriptions sees as $name; its value written as it is, or $(...) or
+ * [expr {...}] of numbers and the constants before it, folded.
  */
 static bool line_const(reader_t *r, const dgxt_word_t *words, const char *const *texts, uint32_t n)
 {
     static const char form[] = "\": the value of a constant is written as it is, or as [expr {...}] of numbers and constants";
     if (n != 3) return fail(r, "wrong # args: should be \"const name value\"", NULL);
     if (texts[2]) return add_const(r, texts[1], texts[2], false, false);
-    /* [expr {...}]: one command, expr and a word whose value is its text as written */
     const dgxt_word_t *w = &words[2];
     const dgxt_part_t *p = &r->p.parts[w->part];
+    if (w->nparts == 1 && p->kind == DGXT_PART_EXPR) return const_folded(r, texts[1], p->start, p->start + p->len);
+    /* [expr {...}]: one command, expr and a word whose value is its text as written */
     if (w->nparts != 1 || p->kind != DGXT_PART_CMD) return fail(r, "const \"", texts[1], form, NULL);
-    uint32_t   start = p->start, end = p->start + p->len, root, first;
+    uint32_t   start = p->start, end = p->start + p->len;
     dgxt_cmd_t cmd, after;
     if (parse_in(r, start, end, 1, &cmd) == DGXT_PARSE_FULL) return nomem(r);
     const dgxt_word_t *e = &r->p.words[cmd.word], *x = e + 1;
@@ -1536,25 +1564,7 @@ static bool line_const(reader_t *r, const dgxt_word_t *words, const char *const 
     default:
         return fail(r, "const \"", texts[1], form, NULL);
     }
-    first = r->p.nnodes;
-    switch (parse_expr_in(r, from, to, &root)) {
-    case DGXT_PARSE_FULL:
-        return nomem(r);
-    case DGXT_PARSE_OK:
-        break;
-    default: {
-        char msg[DGXT_COMPILE_ERROR_MAX];
-        dgxt_parse_error(&r->p, msg, sizeof msg);
-        return fail(r, "const \"", texts[1], "\": ", msg, NULL);
-    }
-    }
-    dgxt_num_t num;
-    char       why[DGXT_COMPILE_ERROR_MAX], buf[DGXT_NUM_TEXT_MAX];
-    if (!dgxt_fold(r->set->m, &r->p, first, root, const_num, r->set, &num, why, sizeof why))
-        return why[0] ? fail(r, "const \"", texts[1], "\": ", why, NULL) : nomem(r);
-    size_t len  = num.kind == DGXT_NUM_INT ? dgxt_num_int_text(num.i, buf) : dgxt_num_float_text(num.f, buf);
-    char  *text = keep_text(r->set, buf, len);
-    return text ? add_const(r, texts[1], text, false, false) : nomem(r);
+    return const_folded(r, texts[1], from, to);
 }
 
 /* whether a set of names of the declarations is given by a word of the kind new described before */

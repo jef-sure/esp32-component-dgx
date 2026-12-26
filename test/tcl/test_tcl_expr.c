@@ -74,13 +74,13 @@ static void bput(buf_t *b, const char *fmt, ...)
     if (b->n >= sizeof b->s) b->n = sizeof b->s - 1;
 }
 
-/* parts as T'text' S'\n' V'name' E'name'(index parts) X'script' */
+/* parts as T'text' S'\n' V'name' E'name'(index parts) X'script' M'expression' */
 static void dump_parts(buf_t *b, const dgxt_parse_t *p, uint32_t first, uint32_t count)
 {
     for (uint32_t i = first; i < first + count; i++) {
         const dgxt_part_t *t = &p->parts[i];
         if (i > first) bput(b, " ");
-        bput(b, "%c'%.*s'", "TSVEX"[t->kind], (int)t->len, p->src + t->start);
+        bput(b, "%c'%.*s'", "TSVEXM"[t->kind], (int)t->len, p->src + t->start);
         if (t->kind == DGXT_PART_ELEM) {
             bput(b, "(");
             dump_parts(b, p, i + 1, t->count);
@@ -139,6 +139,13 @@ static void dump_node(buf_t *b, const dgxt_parse_t *p, uint32_t n)
         dump_node(b, p, e->c);
         bput(b, ")");
         break;
+    case DGXT_EXPR_ELSE:
+        bput(b, "(?? ");
+        dump_node(b, p, e->a);
+        bput(b, " ");
+        dump_node(b, p, e->b);
+        bput(b, ")");
+        break;
     case DGXT_EXPR_CALL:
         bput(b, "(%s", e->op < DGXT_FN_COUNT ? dgxt_fns[e->op].name : "?");
         for (uint32_t a = e->a; a != DGXT_PARSE_NONE; a = p->nodes[a].next) {
@@ -189,6 +196,10 @@ static bool sane_tree(const dgxt_parse_t *p, uint32_t first, uint32_t root, uint
             kids[n++] = e->a;
             kids[n++] = e->b;
             kids[n++] = e->c;
+            break;
+        case DGXT_EXPR_ELSE:
+            kids[n++] = e->a;
+            kids[n++] = e->b;
             break;
         case DGXT_EXPR_CALL:
             if (e->op >= DGXT_FN_COUNT) return false;
@@ -327,7 +338,7 @@ static void test_trees(void)
         {"inf(1)",                                                "ERR: missing operator at _@_\nin expression \"inf_@_(1)\" @3"                     },
         /* operands */
         {"$a",                                                    "B[V'a']"                                                                          },
-        {"$a(x) + ${a b} - $::g * $a::b / $(i)",                  "(- (+ B[E'a'(T'x')] B[V'a b']) (/ (* B[V'::g'] B[V'a::b']) B[E''(T'i')]))"        },
+        {"$a(x) + ${a b} - $::g * $a::b / $(i)",                  "(- (+ B[E'a'(T'x')] B[V'a b']) (/ (* B[V'::g'] B[V'a::b']) B[M'i']))"             },
         {"$a($b) eq $a([c]$d(e))",                                "(eq B[E'a'(V'b')] B[E'a'(X'c' E'd'(T'e'))])"                                      },
         {"[list 1] + [a [b] {c}]",                                "(+ B[X'list 1'] B[X'a [b] {c}'])"                                                 },
         {"\"a $b [c] \\n\" ne {d $e [f] \\n}",                    "(ne Q[T'a ' V'b' T' ' X'c' T' ' S'\\n'] C[T'd $e [f] \\n'])"                      },
@@ -600,6 +611,16 @@ static void test_dgx(void)
          "\"2147483648x(...)\" or ... @1"                           },
         {"2147483648 +",              "ERR: missing operand at _@_\nin expression \"2147483648 +_@_\" @12"},
         {"99999999999 + 2147483648",              "ERR: integer overflow @0"               },
+        /* [dgx] the value past the edge of a vector: it follows an element, and binds tighter than all */
+        {"$v($i) ?? 1 + 2", "(+ (?? B[E'v'(V'i')] 1) 2)"},
+        {"-$v($i,$j) ?? -$w ** 2", "(** (- (?? B[E'v'(V'i' T',' V'j')] (- B[V'w']))) 2)"},
+        {"$c ? $v($i)??1 : 2", "(? B[V'c'] (?? B[E'v'(V'i')] 1) 2)"},
+        {"$v ?? 1", "ERR: operator \"??\" follows only an element of a vector, $name(index)\nin expression \"$v ?? 1\" @3"},
+        {"3 ?? 1", "ERR: operator \"??\" follows only an element of a vector, $name(index)\nin expression \"3 ?? 1\" @2"},
+        {"($v($i)) ?? 1", "ERR: operator \"??\" follows only an element of a vector, $name(index)\nin expression \"($v($i)) ?? 1\" @9"},
+        {"$v($i) ??", "ERR: missing operand at _@_\nin expression \"$v($i) ??_@_\" @9"},
+        {"?? 1", "ERR: missing operand at _@_\nin expression \"_@_?? 1\" @0"},
+        {"$v($i) ?? 1 ?? 2", "ERR: operator \"??\" follows only an element of a vector, $name(index)\nin expression \"$v($i) ?? 1 ?? 2\" @12"},
         /* [dgx] a math function is checked when the expression is parsed, not when it runs */
         {"foo(1)",              "ERR: invalid command name \"tcl::mathfunc::foo\" @0"                 },
         {"wide(1)",              "ERR: invalid command name \"tcl::mathfunc::wide\" @0"              },

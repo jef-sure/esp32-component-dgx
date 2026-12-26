@@ -372,7 +372,17 @@ set $n
 !!! can't read "x(c)": variable isn't array
 ### element-store-none [dgx]: setting an element of a variable without a value makes no array
 set y(a) 1
-!!! can't set "y(a)": no such variable
+!!! can't set "y(a)": no such variable (DGX has no arrays, use a dict or a list)
+### element-incr-none [dgx]: nor does incr
+incr y(a)
+!!! can't read "y(a)": no such variable (DGX has no arrays, use a dict or a list)
+### element-append-none [dgx]: nor append and lappend
+list [catch {append y(a) 1} m] $m [catch {lappend y(a) 1} n] $n
+>>> 1 {can't set "y(a)": no such variable (DGX has no arrays, use a dict or a list)} 1 {can't set "y(a)": no such variable (DGX has no arrays, use a dict or a list)}
+### element-store-local [dgx]: nor setting one of a local
+proc f {} { set y(a) 1 }
+f
+!!! can't set "y(a)": no such variable (DGX has no arrays, use a dict or a list)
 ### global-foreach: a loop variable that is global through global
 proc f {} { global g; foreach g {1 2 3} {} }
 f

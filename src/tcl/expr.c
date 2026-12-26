@@ -69,6 +69,7 @@ typedef enum
     T_COMMA,  /* , */
     T_QUEST,  /* ? */
     T_COLON,  /* : */
+    T_ELSE,   /* ?? */
 } tok_kind_t;
 
 typedef struct
@@ -214,7 +215,8 @@ static bool lex(expr_t *x)
         t->kind = T_COMMA;
         return true;
     case '?':
-        t->kind = T_QUEST;
+        t->kind = d == '?' ? T_ELSE : T_QUEST;
+        t->len  = d == '?' ? 2 : 1;
         return true;
     case ':':
         t->kind = T_COLON;
@@ -407,6 +409,7 @@ static bool unexpected(expr_t *x)
     if (can_begin_operand(t)) return fail_at(x, DGXT_PERR_OPERATOR, t->start, 0, true);
     if (t->kind == T_COLON) return fail_at(x, DGXT_PERR_STRAY_COLON, t->start, 1, false);
     if (t->kind == T_COMMA) return fail_at(x, DGXT_PERR_COMMA, t->start, 1, false);
+    if (t->kind == T_ELSE) return fail_at(x, DGXT_PERR_ELSE, t->start, 2, false);
     return fail_at(x, DGXT_PERR_CLOSE_PAREN, t->start, 1, false);
 }
 
@@ -491,6 +494,15 @@ static void check_u32(dgxt_parse_t *p, uint32_t first, uint32_t root)
     }
 }
 
+static bool parse_unary(expr_t *x, uint32_t depth, uint32_t *node);
+
+/* whether a word is $name(index) alone */
+static bool is_element(const dgxt_parse_t *p, const dgxt_word_t *w)
+{
+    const dgxt_part_t *t = &p->parts[w->part];
+    return w->kind == DGXT_WORD_BARE && w->nparts && t->kind == DGXT_PART_ELEM && t->count + 1 == w->nparts;
+}
+
 static bool word(expr_t *x, uint32_t depth, uint32_t *node)
 {
     dgxt_parse_t *p     = x->p;
@@ -515,7 +527,16 @@ static bool word(expr_t *x, uint32_t depth, uint32_t *node)
     x->have = false;
     if (!new_node(x, DGXT_EXPR_WORD, start, pos - start, node)) return false;
     p->nodes[*node].word = w;
-    return true;
+    /* $name(index) ?? value: an operand itself, so that it binds tighter than any operator */
+    if (!lex(x)) return false;
+    if (x->tok.kind != T_ELSE) return true;
+    uint32_t at = x->tok.start, b;
+    if (!is_element(p, &p->words[w])) return fail_at(x, DGXT_PERR_ELSE, at, 2, false);
+    take(x);
+    x->prev = PREV_OP;
+    if (!parse_unary(x, depth + 1, &b)) return false;
+    x->prev = PREV_OPERAND;
+    return op_node(x, DGXT_EXPR_ELSE, 0, at, 2, *node, b, DGXT_PARSE_NONE, node);
 }
 
 static int find_function(const expr_t *x, uint32_t start, uint32_t len)
@@ -570,8 +591,6 @@ static bool call(expr_t *x, uint32_t depth, uint32_t *node)
         x->p->nodes[a].parent = *node;
     return true;
 }
-
-static bool parse_unary(expr_t *x, uint32_t depth, uint32_t *node);
 
 /* (expression): the token is the ( */
 static bool parens(expr_t *x, uint32_t depth, uint32_t *node)

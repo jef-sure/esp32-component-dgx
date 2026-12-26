@@ -805,6 +805,15 @@ static bool phrase_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t first, 
 }
 
 /* compiles the call whose words are in l, from word first of the command on */
+/* ELEM_CALL (code.h) before a call of vector get with an index and no count, or of vector set, whose n words lie on the stack */
+static bool one_element(dgxt_comp_t *c, const dgx_tcl_command_t *d, uint32_t n)
+{
+    if (!d->sub || strcmp(d->name, "vector")) return true;
+    bool set = !strcmp(d->sub, "set");
+    if (n != (set ? 3u : 2u) || (!set && strcmp(d->sub, "get"))) return true;
+    return dgxt_comp_emit8(c, DGXT_I_ELEM_CALL, set);
+}
+
 static bool compile_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first, call_layout_t *l, char *shape)
 {
     uint32_t       pos   = dgxt_comp_pos(c, cmd, 0), nargs;
@@ -863,6 +872,7 @@ static bool compile_call(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_c
             }
             if (!push_default(c, w, pos)) return false;
         }
+        if (!one_element(c, d, numbers)) return false;
         if (numbers < d->nwords) return dgxt_comp_invoke_c_k(c, d, (uint8_t)numbers, &cells[numbers], d->nwords - numbers);
         return dgxt_comp_invoke_c(c, d, d->nwords, NULL);
     }
@@ -940,6 +950,12 @@ static bool ccall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_
 bool dgxt_compile_ccall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first)
 {
     call_layout_t l = {.d = d, .n = cmd->nwords - first};
+    if (d->sub && !strcmp(d->name, "vector")) {
+        const bool reduce = !strcmp(d->sub, "reduce");
+        if ((reduce || !strcmp(d->sub, "for")) && cmd->nwords == first + 3 + reduce && !dgxt_comp_word(c, cmd, first).expand &&
+            !(reduce && dgxt_comp_word(c, cmd, first + 2).expand))
+            return dgxt_comp_vector_for(c, cmd, d, first, reduce);
+    }
     /* the path a subcommand of a class is called by, word 0, ::.l naming .l */
     if (d->nwords && d->words[0].kind == DGX_TCL_SELF) {
         if (!dgxt_comp_const(c, cmd, 0, &l.path, &l.plen)) return false;

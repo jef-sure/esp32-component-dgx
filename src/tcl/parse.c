@@ -122,6 +122,8 @@ bool dgxt_parse_var_begins(const dgxt_parse_t *p, uint32_t pos, uint32_t end)
 }
 
 static bool parse_script_in_brackets(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t depth);
+static bool parse_braces(dgxt_parse_t *p, uint32_t *at, uint32_t end);
+static bool parse_quoted(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t depth);
 static bool parse_var(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t depth);
 
 /* where a run of text and substitutions stops */
@@ -168,7 +170,39 @@ static bool parse_run(dgxt_parse_t *p, uint32_t *at, uint32_t end, run_t run, bo
     return true;
 }
 
-/* $name, ${name} or $name(index) at *at, which dgxt_parse_var_begins() has accepted */
+/*
+ * $(expression) at *at: the ) that closes it is found by counting the
+ * parentheses outside quotes, braces, [scripts] and names, storing
+ * nothing; the part holds the range between them, parsed as an expression
+ * when it is compiled.
+ */
+static bool parse_dollar_expr(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t depth)
+{
+    const char *s      = p->src;
+    uint32_t    dollar = *at, from = dollar + 2, pos = from, level = 1;
+    if (depth >= p->depth_max) return dgxt_parse_fail(p, DGXT_PERR_DEEP, dollar, 0);
+    bool ok = true;
+    p->quiet++;
+    while (ok && pos < end) {
+        char c = s[pos];
+        if (c == ')' && !--level) break;
+        if (c == '[') ok = parse_script_in_brackets(p, &pos, end, depth + 1);
+        else if (c == '"') ok = parse_quoted(p, &pos, end, depth + 1);
+        else if (c == '{') ok = parse_braces(p, &pos, end);
+        else if (c == '$' && dgxt_parse_var_begins(p, pos, end)) ok = parse_var(p, &pos, end, depth + 1);
+        else {
+            level += c == '(';
+            pos++;
+        }
+    }
+    p->quiet--;
+    if (!ok) return false;
+    if (pos >= end) return dgxt_parse_fail(p, DGXT_PERR_PAREN, dollar, 2);
+    *at = pos + 1;
+    return add_part(p, DGXT_PART_EXPR, from, pos - from, NULL);
+}
+
+/* $name, ${name}, $name(index) or $(expression) at *at, which dgxt_parse_var_begins() has accepted */
 static bool parse_var(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t depth)
 {
     const char *s      = p->src;
@@ -182,6 +216,7 @@ static bool parse_var(dgxt_parse_t *p, uint32_t *at, uint32_t end, uint32_t dept
         *at = q + 1;
         return true;
     }
+    if (s[r] == '(') return parse_dollar_expr(p, at, end, depth);
     uint32_t n = name_end(p, r, end);
     if (n >= end || s[n] != '(') {
         *at = n;
@@ -573,6 +608,7 @@ static const char *const texts[] = {
     [DGXT_PERR_OPERATOR]      = "missing operator at _@_",
     [DGXT_PERR_COLON]         = "missing operator \":\" at _@_",
     [DGXT_PERR_STRAY_COLON]   = "unexpected operator \":\" without preceding \"?\"",
+    [DGXT_PERR_ELSE]          = "operator \"??\" follows only an element of a vector, $name(index)",
     [DGXT_PERR_COMMA]         = "unexpected \",\" outside function argument list",
     [DGXT_PERR_OPEN_PAREN]    = "unbalanced open paren",
     [DGXT_PERR_CLOSE_PAREN]   = "unbalanced close paren",

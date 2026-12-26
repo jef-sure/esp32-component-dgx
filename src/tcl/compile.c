@@ -1716,6 +1716,7 @@ bool dgxt_comp_return(dgxt_comp_t *c)
 /* ---- Words -------------------------------------------------------------- */
 
 static bool compile_script(dgxt_comp_t *c, uint32_t pos, uint32_t end, uint32_t depth, bool discard);
+static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint32_t depth, uint32_t jump, bool sense, bool *raw);
 static bool load_var(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos, uint32_t index_part, uint32_t index_count, uint32_t depth,
                      dgxt_var_op_t op);
 
@@ -1836,6 +1837,11 @@ static bool push_parts(dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t 
             ok = load_var(c, c->p.src + t.start, t.len, t.start, i + 1, t.count, depth, DGXT_VAR_LOAD);
             i += t.count;
             break;
+        case DGXT_PART_EXPR: {
+            bool raw = false;
+            ok       = compile_expr_range(c, t.start, t.start + t.len, depth + 1, NONE, false, &raw) && (!raw || dgxt_comp_emit(c, DGXT_I_TRY_NUM));
+            break;
+        }
         default:
             ok = compile_script(c, t.start, t.start + t.len, depth + 1, false);
             break;
@@ -2155,8 +2161,8 @@ static bool const_refuse(dgxt_comp_t *c, ...)
 
 /*
  * The value of a constant, word w of const: written as it is, constants in
- * place of their names, or [expr {...}] of numbers and the constants before
- * it, folded. Its text into *text; false when refused, or failed.
+ * place of their names, or $(...) or [expr {...}] of numbers and the
+ * constants before it, folded. Its text into *text; false when refused, or failed.
  */
 static bool const_value(dgxt_comp_t *c, uint32_t w, const char *name, uint32_t *text)
 {
@@ -2164,22 +2170,25 @@ static bool const_value(dgxt_comp_t *c, uint32_t w, const char *name, uint32_t *
     const char       *t;
     size_t            len;
     if (!word_at(c, w)->expand && const_len(c, w) != DGXT_PARSE_SUBST) return const_text(c, w, &t, &len) && intern(c, t, len, text);
-    if (word_at(c, w)->expand || word_at(c, w)->nparts != 1 || part_at(c, word_at(c, w)->part)->kind != DGXT_PART_CMD)
-        return const_refuse(c, "const \"", name, form, NULL);
-    uint32_t nw = c->p.nwords, np = c->p.nparts, nn = c->p.nnodes, from, to, root, at = word_at(c, w)->part;
-    uint32_t start = part_at(c, at)->start, end = start + part_at(c, at)->len;
-    bool     ok    = true;
+    dgxt_part_kind_t kind = word_at(c, w)->nparts == 1 ? (dgxt_part_kind_t)part_at(c, word_at(c, w)->part)->kind : DGXT_PART_TEXT;
+    if (word_at(c, w)->expand || (kind != DGXT_PART_CMD && kind != DGXT_PART_EXPR)) return const_refuse(c, "const \"", name, form, NULL);
+    uint32_t            nw = c->p.nwords, np = c->p.nparts, nn = c->p.nnodes, from, to, root, at = word_at(c, w)->part;
+    uint32_t            start = part_at(c, at)->start, end = start + part_at(c, at)->len;
+    bool                ok = true;
     dgxt_cmd_t          cmd, after;
     dgxt_parse_status_t st;
-    while ((st = dgxt_parse_command(&c->p, start, end, 1, &cmd)) == DGXT_PARSE_FULL)
-        if (!parse_room(c)) return false;
-    uint32_t e = cmd.word;
-    if (st != DGXT_PARSE_OK || cmd.nwords != 2 || word_at(c, e)->expand || const_len(c, e) != 4 || !const_text(c, e, &t, &len) || memcmp(t, "expr", 4) ||
-        !source_of(c, e + 1, &from, &to))
-        ok = const_refuse(c, "const \"", name, form, NULL);
-    while (ok && (st = dgxt_parse_command(&c->p, cmd.next, end, 1, &after)) == DGXT_PARSE_FULL)
-        if (!parse_room(c)) return false;
-    if (ok && (st != DGXT_PARSE_OK || after.nwords)) ok = const_refuse(c, "const \"", name, form, NULL);
+    if (kind == DGXT_PART_EXPR) from = start, to = end;
+    else {
+        while ((st = dgxt_parse_command(&c->p, start, end, 1, &cmd)) == DGXT_PARSE_FULL)
+            if (!parse_room(c)) return false;
+        uint32_t e = cmd.word;
+        if (st != DGXT_PARSE_OK || cmd.nwords != 2 || word_at(c, e)->expand || const_len(c, e) != 4 || !const_text(c, e, &t, &len) ||
+            memcmp(t, "expr", 4) || !source_of(c, e + 1, &from, &to))
+            ok = const_refuse(c, "const \"", name, form, NULL);
+        while (ok && (st = dgxt_parse_command(&c->p, cmd.next, end, 1, &after)) == DGXT_PARSE_FULL)
+            if (!parse_room(c)) return false;
+        if (ok && (st != DGXT_PARSE_OK || after.nwords)) ok = const_refuse(c, "const \"", name, form, NULL);
+    }
     while (ok && (st = dgxt_parse_expr(&c->p, from, to, 2, &root)) == DGXT_PARSE_FULL)
         if (!parse_room(c)) return false;
     if (ok && st != DGXT_PARSE_OK) {
@@ -2684,6 +2693,7 @@ bool dgxt_comp_var_push(dgxt_comp_t *c, const dgxt_cvar_t *v)
 
 bool dgxt_comp_store_void(dgxt_comp_t *c, const dgxt_cvar_t *v)
 {
+    if (v->form == DGXT_CFORM_ELEM) return dgxt_comp_elem(c, v, DGXT_ELEM_STORE_VOID);
     if (v->form == DGXT_CFORM_PARAM) return dgxt_comp_emit8_16(c, DGXT_I_PARAM_SET_VOID, (uint8_t)v->operand, v->name);
     /* an error, or one kept, after which the value written is left as STORE leaves it */
     if (v->form == DGXT_CFORM_FIELD || v->form == DGXT_CFORM_CONST) return member_op(c, v, DGXT_VAR_STORE, 0) && dgxt_comp_pop(c);
@@ -2694,6 +2704,8 @@ bool dgxt_comp_store_void(dgxt_comp_t *c, const dgxt_cvar_t *v)
 
 bool dgxt_comp_var_op(dgxt_comp_t *c, const dgxt_cvar_t *v, dgxt_var_op_t op, uint8_t extra)
 {
+    if (v->form == DGXT_CFORM_ELEM)
+        return dgxt_comp_elem(c, v, op == DGXT_VAR_STORE ? DGXT_ELEM_STORE : op == DGXT_VAR_INCR ? DGXT_ELEM_INCR : DGXT_ELEM_LOAD);
     if (v->form >= DGXT_FORMS) return member_op(c, v, op, extra);
     uint8_t bytes[4], n = 0;
     bytes[n++] = DGXT_I_VAR_OP(op, v->form);
@@ -2704,6 +2716,149 @@ bool dgxt_comp_var_op(dgxt_comp_t *c, const dgxt_cvar_t *v, dgxt_var_op_t op, ui
     }
     if (op == DGXT_VAR_APPEND || op == DGXT_VAR_LAPPEND || op == DGXT_VAR_UNSET) bytes[n++] = extra;
     return put(c, bytes, n, NONE);
+}
+
+/* ---- Elements of a vector ----------------------------------------------- */
+
+/*
+ * The index of $v(...) or of a word v(...) in its values: one integer or
+ * two with a comma between, each a value, an integer written or a
+ * substitution, or a value + or - another (ELEM of code.h).
+ */
+typedef struct
+{
+    struct
+    {
+        uint32_t part, count; /* of a substitution its parts; part NONE for an integer */
+        int32_t  k;
+    } v[4];
+    uint32_t n;
+    uint8_t  shape;
+    int8_t   add[2]; /* what elem_index() took from the values */
+} index_t;
+
+/* reads the index in count parts from first, skip bytes left off its start and cut off its end; false when it is no such index */
+static bool split_index(const dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t skip, uint32_t cut, index_t *ix)
+{
+    /* what comes next: a value, what follows one, a value after a sign, what follows that */
+    enum
+    {
+        VALUE,
+        AFTER,
+        SECOND,
+        END
+    } next = VALUE;
+    *ix    = (index_t){0};
+    for (uint32_t i = first; i < first + count; i++) {
+        dgxt_part_t t = *part_at(c, i);
+        if (i == first) t.start += skip, t.len -= skip;
+        if (i == first + count - 1) t.len -= cut;
+        if (t.kind == DGXT_PART_BS) return false;
+        if (t.kind != DGXT_PART_TEXT) {
+            if (next != VALUE && next != SECOND) return false;
+            ix->v[ix->n].part    = i;
+            ix->v[ix->n++].count = 1 + t.count;
+            next                 = next == VALUE ? AFTER : END;
+            i += t.count;
+            continue;
+        }
+        const char *s = c->p.src + t.start, *end = s + t.len;
+        while (s < end) {
+            if (next == VALUE || next == SECOND) {
+                const char *from = s;
+                if (next == VALUE && *s == '-') s++;
+                while (s < end && *s >= '0' && *s <= '9')
+                    s++;
+                if (!dgxt_comp_exact_int(from, (size_t)(s - from), &ix->v[ix->n].k)) return false;
+                ix->v[ix->n++].part = NONE;
+                next                = next == VALUE ? AFTER : END;
+            } else if (next == AFTER && (*s == '+' || *s == '-')) {
+                ix->shape |= (uint8_t)((*s++ == '+' ? DGXT_ELEM_PLUS : DGXT_ELEM_MINUS) << (ix->shape & DGXT_ELEM_TWO ? 2 : 0));
+                next = SECOND;
+            } else if (*s == ',' && !(ix->shape & DGXT_ELEM_TWO)) {
+                ix->shape |= DGXT_ELEM_TWO;
+                if (++s < end && *s == ' ') ix->shape |= DGXT_ELEM_SPACE, s++;
+                next = VALUE;
+            } else return false;
+        }
+    }
+    return next == AFTER || next == END;
+}
+
+/* an index of an instruction: a small constant after a sign is no value but a part of the instruction */
+static bool elem_index(const dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t skip, uint32_t cut, index_t *ix)
+{
+    if (!split_index(c, first, count, skip, cut, ix)) return false;
+    uint32_t to = 0, from = 0;
+    for (uint32_t k = 0; k < ((ix->shape & DGXT_ELEM_TWO) ? 2u : 1u); k++) {
+        const uint32_t sign = ix->shape >> 2 * k & DGXT_ELEM_SIGN;
+        ix->v[to++]         = ix->v[from++];
+        if (!sign) continue;
+        ix->v[to] = ix->v[from++];
+        if (ix->v[to].part == NONE && ix->v[to].k > 0 && ix->v[to].k <= 127) {
+            ix->add[k] = (int8_t)(sign == DGXT_ELEM_PLUS ? ix->v[to].k : -ix->v[to].k);
+            ix->shape  = (uint8_t)((ix->shape & ~(DGXT_ELEM_SIGN << 2 * k)) | DGXT_ELEM_ADD << k);
+        } else to++;
+    }
+    ix->n = to;
+    return true;
+}
+
+static bool push_index(dgxt_comp_t *c, const index_t *ix, uint32_t depth)
+{
+    for (uint32_t i = 0; i < ix->n; i++) {
+        dgxt_num_t k = {DGXT_NUM_INT, {.i = ix->v[i].k}};
+        if (!(ix->v[i].part == NONE ? push_number(c, &k) : push_parts(c, ix->v[i].part, ix->v[i].count, depth, 0, 0))) return false;
+    }
+    return true;
+}
+
+/* an integer written, v(3), is the name of a field in the forms .le and .ge, whose instructions find an element by it as well */
+static bool index_of_field(const index_t *ix)
+{
+    return ix->n == 1 && ix->v[0].part == NONE && !ix->shape;
+}
+
+/* v, of a form with a field, as the variable of an ELEM of the index */
+static bool elem_var(dgxt_comp_t *c, const char *name, size_t len, const index_t *ix, dgxt_cvar_t *v)
+{
+    v->base  = v->form == DGXT_FORM_LE ? DGXT_ELEM_LOCAL : v->form == DGXT_FORM_GE ? DGXT_ELEM_GLOBAL : DGXT_ELEM_NAMED;
+    v->form  = DGXT_CFORM_ELEM;
+    v->shape = ix->shape;
+    v->index = NONE;
+    memcpy(v->add, ix->add, sizeof v->add);
+    return v->base != DGXT_ELEM_NAMED || text_const(c, name, len, &v->operand);
+}
+
+bool dgxt_comp_elem(dgxt_comp_t *c, const dgxt_cvar_t *v, uint8_t what)
+{
+    uint8_t bytes[] = {DGXT_I_ELEM,
+                       (uint8_t)(what << DGXT_ELEM_SHIFT | v->base),
+                       v->shape,
+                       (uint8_t)v->operand,
+                       (uint8_t)(v->operand >> 8),
+                       (uint8_t)v->add[0],
+                       (uint8_t)v->add[1]};
+    return put(c, bytes, sizeof bytes, NONE);
+}
+
+bool dgxt_comp_var_elem(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v)
+{
+    const dgxt_word_t *wd = word_at(c, cmd->word + i);
+    if (wd->nparts && !wd->expand && !dgxt_comp_named_frame(c)) {
+        const dgxt_part_t head = *part_at(c, wd->part), tail = *part_at(c, wd->part + wd->nparts - 1);
+        const char       *name = c->p.src + head.start;
+        const char       *open = head.kind == DGXT_PART_TEXT ? memchr(name, '(', head.len) : NULL;
+        size_t            len  = open ? (size_t)(open - name) : 0;
+        index_t           ix;
+        if (open && tail.kind == DGXT_PART_TEXT && tail.len && c->p.src[tail.start + tail.len - 1] == ')' &&
+            elem_index(c, wd->part, wd->nparts, (uint32_t)len + 1, 1, &ix) && !index_of_field(&ix)) {
+            if (!var_base(c, name, len, wd->start, true, v)) return false;
+            if (wd->nparts == 1 && !check_cfield(c, name, len, open + 1, head.len - len - 2, cvar_global(c, v), wd->start)) return false;
+            return push_index(c, &ix, cmd->depth) && elem_var(c, name, len, &ix, v);
+        }
+    }
+    return dgxt_comp_var(c, cmd, i, v);
 }
 
 /* the variable word i names; with push, its name or field is pushed as the form needs; check as var_name() takes it */
@@ -2770,6 +2925,10 @@ static bool load_var(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos,
         }
         /* a field written as it is, of a structure of the program */
         if (fpt && fpt->kind == DGXT_PART_TEXT && !check_cfield(c, name, len, c->p.src + fpt->start, fpt->len, cvar_global(c, &v), pos)) return false;
+        index_t ix;
+        /* one value stays a field where a list is read: that of a structure is made a list in its place */
+        if (elem_index(c, index_part, index_count, 0, 0, &ix) && !index_of_field(&ix) && (ix.n > 1 || ix.shape || op != DGXT_VAR_LOAD_LIST))
+            return push_index(c, &ix, depth + 1) && elem_var(c, name, len, &ix, &v) && dgxt_comp_elem(c, &v, DGXT_ELEM_LOAD);
         if (!push_parts(c, index_part, index_count, depth + 1, 0, 0)) return false;
     }
     return dgxt_comp_var_op(c, &v, op, 0);
@@ -3202,17 +3361,51 @@ static bool logic_end(dgxt_comp_t *c, uint32_t i, bool and)
 }
 
 /*
- * Compiles the expression in src[from, to), walking its nodes in order with
- * no recursion over the tree: the operands come before their operator. With
- * jump NONE it pushes its value, and *raw tells whether that may be an
- * operand as written, which expr reads as a number; otherwise it pushes
- * nothing and goes on at label jump when the value is true, or false, as
- * sense says.
+ * $name(index) ?? value, the element at part part: what DGXT_ELEM_LOAD
+ * pushes the values of its index; LOAD_ZERO and LOAD_ELSE read it then, the
+ * latter when the value past the edge is on the stack too.
  */
-static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint32_t depth, uint32_t jump, bool sense, bool *raw)
+static bool elem_else(dgxt_comp_t *c, uint32_t part, uint32_t depth, uint8_t what)
 {
-    uint32_t nn = c->p.nnodes, nw = c->p.nwords, np = c->p.nparts, root;
-    if (!parse_expr(c, from, to, depth, &root)) return false;
+    const dgxt_part_t t    = *part_at(c, part);
+    const char       *name = c->p.src + t.start;
+    index_t           ix;
+    dgxt_cvar_t       v;
+    if (!elem_index(c, part + 1, t.count, 0, 0, &ix))
+        return dgxt_comp_fail(c, t.start, "bad index of an element before \"??\": must be integer?[+-]integer?, or two of them with a comma between",
+                              NULL);
+    if (what == DGXT_ELEM_LOAD) return push_index(c, &ix, depth);
+    return var_base(c, name, t.len, t.start, true, &v) && elem_var(c, name, t.len, &ix, &v) && dgxt_comp_elem(c, &v, what);
+}
+
+/* whether node i, the value after ??, is a plain 0, which needs no place on the stack */
+static bool else_zero(const dgxt_comp_t *c, uint32_t i)
+{
+    const dgxt_expr_t *e = node_at(c, i);
+    return e->kind == DGXT_EXPR_INT && e->len == 1 && c->p.src[e->start] == '0';
+}
+
+/* whether the word of a node is an element by an index in parts alone; *part is it */
+static bool element_word(const dgxt_comp_t *c, const dgxt_expr_t *e, uint32_t *part)
+{
+    const dgxt_word_t *w = word_at(c, e->word);
+    index_t            ix;
+    *part = w->part;
+    return w->kind == DGXT_WORD_BARE && w->nparts && part_at(c, w->part)->kind == DGXT_PART_ELEM && part_at(c, w->part)->count + 1 == w->nparts &&
+           split_index(c, w->part + 1, w->nparts - 1, 0, 0, &ix);
+}
+
+/*
+ * Compiles the expression of the nodes nn to root, its root the last one,
+ * walking them in order with no recursion over the tree: the operands come
+ * before their operator. With jump NONE it pushes its value, and *raw tells
+ * whether that may be an operand as written, which expr reads as a number;
+ * otherwise it pushes nothing and goes on at label jump when the value is
+ * true, or false, as sense says. With zero an element past the edge of a
+ * vector is 0, as in vector for.
+ */
+static bool compile_nodes(dgxt_comp_t *c, uint32_t nn, uint32_t root, uint32_t depth, uint32_t jump, bool sense, bool zero, bool *raw)
+{
     for (uint32_t i = nn; i <= root; i++)
         *mark(c, i, 0) = *mark(c, i, 1) = *mark(c, i, MARK_JUMP) = NONE, *mark(c, i, MARK_FLAGS) = 0;
     if (jump != NONE) set_jump(c, root, jump, sense);
@@ -3230,11 +3423,21 @@ static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint3
         case DGXT_EXPR_INT:
         case DGXT_EXPR_FLOAT:
             if (e.kind == DGXT_EXPR_FLOAT && !(ok = order_operand(c, i))) break;
+            if (e.parent != DGXT_PARSE_NONE && node_at(c, e.parent)->kind == DGXT_EXPR_ELSE && node_at(c, e.parent)->b == i && else_zero(c, i)) break;
             if (j != NONE && !(ok = const_truth(c, i, j, s, &done))) break;
             if (!done) ok = push_literal(c, &e, &literal_raw);
             break;
         case DGXT_EXPR_WORD: {
             const dgxt_expr_t *par  = e.parent == DGXT_PARSE_NONE ? NULL : node_at(c, e.parent);
+            uint32_t           part;
+            if (par && par->kind == DGXT_EXPR_ELSE && par->a == i) {
+                ok = elem_else(c, word_at(c, e.word)->part, depth + 1, DGXT_ELEM_LOAD);
+                break;
+            }
+            if (zero && element_word(c, &e, &part)) {
+                ok = elem_else(c, part, depth + 1, DGXT_ELEM_LOAD) && elem_else(c, part, depth + 1, DGXT_ELEM_LOAD_ZERO);
+                break;
+            }
             bool               list = par && par->kind == DGXT_EXPR_BINARY && (par->op == DGXT_OP_IN || par->op == DGXT_OP_NI) && par->b == i;
             /* a constant integer in a jump context goes its way when compiling */
             ok = order_operand(c, i) && (j == NONE || const_truth(c, i, j, s, &done)) && (done || push_word(c, e.word, depth + 1, list));
@@ -3262,6 +3465,9 @@ static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint3
         case DGXT_EXPR_COND:
             ok = node_label(c, i, 1, &l) && dgxt_comp_bind(c, l);
             break;
+        case DGXT_EXPR_ELSE:
+            ok = elem_else(c, word_at(c, node_at(c, e.a)->word)->part, depth + 1, else_zero(c, e.b) ? DGXT_ELEM_LOAD_ZERO : DGXT_ELEM_LOAD_ELSE);
+            break;
         case DGXT_EXPR_CALL:
             if (e.nargs > 255) {
                 ok = fail_quoting(c, e.start, "too many arguments for math function \"", dgxt_fns[e.op].name, strlen(dgxt_fns[e.op].name), "\"");
@@ -3285,10 +3491,19 @@ static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint3
         }
     }
     uint8_t kind = node_at(c, root)->kind;
-    *raw         = kind == DGXT_EXPR_WORD || kind == DGXT_EXPR_COND || ((kind == DGXT_EXPR_INT || kind == DGXT_EXPR_FLOAT) && literal_raw);
-    c->p.nnodes  = nn;
-    c->p.nwords  = nw;
-    c->p.nparts  = np;
+    *raw         = kind == DGXT_EXPR_WORD || kind == DGXT_EXPR_COND || kind == DGXT_EXPR_ELSE ||
+           ((kind == DGXT_EXPR_INT || kind == DGXT_EXPR_FLOAT) && literal_raw);
+    return true;
+}
+
+/* compile_nodes() of the expression in src[from, to) */
+static bool compile_expr_range(dgxt_comp_t *c, uint32_t from, uint32_t to, uint32_t depth, uint32_t jump, bool sense, bool *raw)
+{
+    uint32_t nn = c->p.nnodes, nw = c->p.nwords, np = c->p.nparts, root;
+    if (!parse_expr(c, from, to, depth, &root) || !compile_nodes(c, nn, root, depth, jump, sense, false, raw)) return false;
+    c->p.nnodes = nn;
+    c->p.nwords = nw;
+    c->p.nparts = np;
     return true;
 }
 
@@ -3441,6 +3656,344 @@ bool dgxt_comp_script(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, const 
     bool raw;
     if (!compilable(c, cmd->word + i)) return not_braced(c, cmd, i, what);
     return compile_word_as(c, cmd->word + i, cmd->depth + 1, discard ? AS_VOID : AS_SCRIPT, NONE, &raw);
+}
+
+/* ---- vector for and vector reduce ---------------------------------------- */
+
+/*
+ * The expression of these becomes the code of DGXT_FOR_CODE (code.h),
+ * a string constant. What reads none of its variables is worked out once,
+ * before it, by ordinary instructions, and lies on the stack, as do the
+ * vectors: they go to the command as a list, by the numbers in the code.
+ */
+typedef struct
+{
+    struct
+    {
+        uint32_t start, len; /* in the source */
+    } names[3];              /* the indices, and the accumulator at ACC */
+    uint32_t    axes;
+    const char *what;     /* the command */
+    uint32_t    from, to; /* the expression */
+    uint32_t    read;     /* the name for_name() met last */
+    uint32_t    given;    /* the values on the stack */
+    vec_t       code;     /* bytes */
+    vec_t       vectors;  /* for_vector_t */
+} for_t;
+
+typedef struct
+{
+    uint32_t start, len; /* the name */
+    uint8_t  k;
+} for_vector_t;
+
+#define ACC       2u
+#define MARK_LOOP 4u /* of MARK_FLAGS: the node reads one of the names */
+
+static bool for_put(dgxt_comp_t *c, for_t *f, const uint8_t *bytes, uint32_t n)
+{
+    if (!vec_room(c, &f->code, 1, n)) return false;
+    memcpy((uint8_t *)f->code.data + f->code.len, bytes, n);
+    f->code.len += n;
+    return true;
+}
+#define FOR_PUT(c, f, ...) for_put(c, f, (const uint8_t[]){__VA_ARGS__}, sizeof(uint8_t[]){__VA_ARGS__})
+
+static bool for_number(dgxt_comp_t *c, for_t *f, uint8_t op, int32_t v)
+{
+    const uint32_t u = (uint32_t)v;
+    if (op == DGXT_FOR_INT && v >= INT8_MIN && v <= INT8_MAX) return FOR_PUT(c, f, DGXT_FOR_INT8, (uint8_t)v);
+    return FOR_PUT(c, f, op, (uint8_t)u, (uint8_t)(u >> 8), (uint8_t)(u >> 16), (uint8_t)(u >> 24));
+}
+
+/* a character of the name of a variable after $ */
+static bool is_name_char(char ch)
+{
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_';
+}
+
+/* which of the names one in the source is, or -1 */
+static int for_name(const dgxt_comp_t *c, for_t *f, uint32_t start, uint32_t len)
+{
+    for (uint32_t i = 0; i < 3; i++)
+        if (f->names[i].len && len == f->names[i].len && !memcmp(c->p.src + start, c->p.src + f->names[i].start, len)) return (int)(f->read = i);
+    return -1;
+}
+
+/* whether a script or an expression in src[from, to) reads one of the names, $x or ${x}: as a text, which is not parsed yet */
+static bool for_text(const dgxt_comp_t *c, for_t *f, uint32_t from, uint32_t to)
+{
+    const char *s = c->p.src;
+    while (from < to) {
+        if (s[from] == '\\') from++;
+        else if (s[from] == '$' && from + 1 < to) {
+            uint32_t at = from + 1 + (s[from + 1] == '{'), end = at;
+            while (end < to && (is_name_char(s[end])))
+                end++;
+            if (end > at && for_name(c, f, at, end - at) >= 0) return true;
+        }
+        from++;
+    }
+    return false;
+}
+
+static bool for_reads(const dgxt_comp_t *c, for_t *f, uint32_t part, uint32_t count)
+{
+    for (uint32_t i = part; i < part + count; i++) {
+        const dgxt_part_t *t = part_at(c, i);
+        if ((t->kind == DGXT_PART_VAR || t->kind == DGXT_PART_ELEM) && for_name(c, f, t->start, t->len) >= 0) return true;
+        if ((t->kind == DGXT_PART_CMD || t->kind == DGXT_PART_EXPR) && for_text(c, f, t->start, t->start + t->len)) return true;
+    }
+    return false;
+}
+
+/* one more value on the stack for the code; *k is its number */
+static bool for_given(dgxt_comp_t *c, for_t *f, uint32_t pos, uint8_t *k)
+{
+    if (f->given == 255) return dgxt_comp_fail(c, pos, "expression of \"", f->what, "\" reads more than 255 values", NULL);
+    *k = (uint8_t)f->given++;
+    return true;
+}
+
+/* the number on top of the stack, raw when its text is not read yet, for the code */
+static bool for_scalar(dgxt_comp_t *c, for_t *f, uint32_t pos, bool raw)
+{
+    uint8_t k;
+    return (!raw || dgxt_comp_emit(c, DGXT_I_TRY_NUM)) && for_given(c, f, pos, &k) && FOR_PUT(c, f, DGXT_FOR_SCALAR, k);
+}
+
+#define FOR_NAME 64
+/* the name met last as a text in to */
+static const char *for_met(const dgxt_comp_t *c, const for_t *f, char *to)
+{
+    const uint32_t len = f->names[f->read].len < FOR_NAME ? f->names[f->read].len : FOR_NAME - 1;
+    memcpy(to, c->p.src + f->names[f->read].start, len);
+    to[len] = 0;
+    return to;
+}
+
+static bool for_fail(dgxt_comp_t *c, const for_t *f, uint32_t pos, const char *why)
+{
+    char name[FOR_NAME];
+    return dgxt_comp_fail(c, pos, "\"", for_met(c, f, name), "\" of \"", f->what, "\" ", why, NULL);
+}
+
+/* the vector of a name, pushed where it is met first, whose number is *k */
+static bool for_vector(dgxt_comp_t *c, for_t *f, uint32_t start, uint32_t len, uint32_t depth, uint8_t *k)
+{
+    if (for_name(c, f, start, len) >= 0) return for_fail(c, f, start, "is a number, not a vector");
+    for (uint32_t i = 0; i < f->vectors.len; i++) {
+        const for_vector_t *v = &AT(f->vectors, for_vector_t, i);
+        if (v->len == len && !memcmp(c->p.src + v->start, c->p.src + start, len)) {
+            *k = v->k;
+            return true;
+        }
+    }
+    if (!load_var(c, c->p.src + start, len, start, NONE, 0, depth, DGXT_VAR_LOAD) || !for_given(c, f, start, k)) return false;
+    const for_vector_t v = {start, len, *k};
+    return PUSH(c, f->vectors, for_vector_t, v);
+}
+
+static bool for_range(dgxt_comp_t *c, for_t *f, uint32_t from, uint32_t to, uint32_t depth);
+static bool for_element(dgxt_comp_t *c, for_t *f, uint32_t part, uint32_t depth, uint8_t *n);
+
+/* the code of a value in parts from part on, of a word or of an index */
+static bool for_parts(dgxt_comp_t *c, for_t *f, uint32_t part, uint32_t count, uint32_t depth)
+{
+    const dgxt_part_t t = *part_at(c, part);
+    uint8_t           k, n;
+    if (count == 1 && t.kind == DGXT_PART_EXPR) return for_range(c, f, t.start, t.start + t.len, depth + 1);
+    if (!for_reads(c, f, part, count)) {
+        index_t ix;
+        if (t.kind == DGXT_PART_ELEM && t.count + 1 == count && split_index(c, part + 1, t.count, 0, 0, &ix))
+            return elem_else(c, part, depth + 1, DGXT_ELEM_LOAD) && elem_else(c, part, depth + 1, DGXT_ELEM_LOAD_ZERO) &&
+                   for_scalar(c, f, t.start, true);
+        return push_parts(c, part, count, depth + 1, 0, 0) && for_scalar(c, f, t.start, true);
+    }
+    if (count == 1 && t.kind == DGXT_PART_VAR) {
+        const uint8_t axis = (uint8_t)for_name(c, f, t.start, t.len);
+        return axis == ACC ? FOR_PUT(c, f, DGXT_FOR_ACC) : FOR_PUT(c, f, DGXT_FOR_AXIS, axis);
+    }
+    if (t.kind == DGXT_PART_ELEM && t.count + 1 == count)
+        return for_element(c, f, part, depth, &n) && for_vector(c, f, t.start, t.len, depth + 1, &k) && FOR_PUT(c, f, DGXT_FOR_ELEM, k, n);
+    return for_fail(c, f, t.start, "is known only to its expression, not to a command or a string in it");
+}
+
+/* the code of the integers of the index of the element at part part; *n is their number */
+static bool for_element(dgxt_comp_t *c, for_t *f, uint32_t part, uint32_t depth, uint8_t *n)
+{
+    const dgxt_part_t t = *part_at(c, part);
+    index_t           ix;
+    if (!split_index(c, part + 1, t.count, 0, 0, &ix)) {
+        uint8_t k;
+        if (for_name(c, f, t.start, t.len) >= 0) return for_vector(c, f, t.start, t.len, depth, &k);
+        return fail_quoting(c, t.start, "bad index of \"", c->p.src + t.start, t.len,
+                            "\": must be integer?[+-]integer?, or two of them with a comma between; $(...) takes any expression");
+    }
+    *n         = ix.shape & DGXT_ELEM_TWO ? 2 : 1;
+    uint32_t v = 0, shape = ix.shape;
+    for (uint32_t axis = 0; axis < *n; axis++, shape >>= 2) {
+        const uint32_t values = shape & DGXT_ELEM_SIGN ? 2 : 1;
+        for (uint32_t i = 0; i < values; i++, v++)
+            if (!(ix.v[v].part == NONE ? for_number(c, f, DGXT_FOR_INT, ix.v[v].k) : for_parts(c, f, ix.v[v].part, ix.v[v].count, depth)))
+                return false;
+        if (values == 2 && !FOR_PUT(c, f, DGXT_FOR_BINARY, shape & DGXT_ELEM_MINUS ? DGXT_OP_SUB : DGXT_OP_ADD)) return false;
+    }
+    return true;
+}
+
+/* what an operation of a node on the names is not made for */
+static bool for_refused(dgxt_comp_t *c, for_t *f, const dgxt_expr_t *e)
+{
+    if (e->kind == DGXT_EXPR_CALL && (e->op == DGXT_FN_RAND || e->op == DGXT_FN_SRAND))
+        return dgxt_comp_fail(c, e->start, "rand() has no value of its own for each element: use vector fill -random", NULL);
+    if (e->kind == DGXT_EXPR_CALL && e->nargs > 32) return dgxt_comp_fail(c, e->start, "expression of \"", f->what, "\" is too long", NULL);
+    if (e->kind != DGXT_EXPR_BINARY || e->op < DGXT_OP_STR_EQ || e->op > DGXT_OP_NI) return true;
+    char name[FOR_NAME], op[4] = {0};
+    memcpy(op, c->p.src + e->start, e->len < sizeof op ? e->len : sizeof op - 1);
+    for_text(c, f, f->from, f->to);
+    return dgxt_comp_fail(c, e->start, "operator \"", op, "\" does not work with \"", for_met(c, f, name), "\" of \"", f->what,
+                          "\": it takes strings", NULL);
+}
+
+/* the code of node i, whose operands have theirs, and of what of its parent comes between them */
+static bool for_node(dgxt_comp_t *c, for_t *f, uint32_t first, uint32_t i, uint32_t depth)
+{
+    const dgxt_expr_t e    = *node_at(c, i);
+    const dgxt_expr_t par  = e.parent == DGXT_PARSE_NONE ? (dgxt_expr_t){.kind = DGXT_EXPR_INT} : *node_at(c, e.parent);
+    const bool        read = *mark(c, i, MARK_FLAGS) & MARK_LOOP, left = par.kind == DGXT_EXPR_ELSE && par.a == i;
+    uint8_t           k, n;
+    int32_t           v;
+    bool              ok;
+    /* a part of a value that is worked out as a whole */
+    if (!read && !left && e.parent != DGXT_PARSE_NONE && !(*mark(c, e.parent, MARK_FLAGS) & MARK_LOOP)) return true;
+    if (left) {
+        /* the element comes when the value after ?? has its code */
+        if (!(*mark(c, e.parent, MARK_FLAGS) & MARK_LOOP)) return true;
+        return for_element(c, f, word_at(c, e.word)->part, depth, &n);
+    }
+    if (!read) {
+        if (const_int(c, i, &v)) ok = for_number(c, f, DGXT_FOR_INT, v);
+        else if (e.kind == DGXT_EXPR_FLOAT) {
+            memcpy(&v, &e.f, sizeof v);
+            ok = for_number(c, f, DGXT_FOR_FLOAT, v);
+        } else {
+            /* its first node, then its nodes as an expression of their own */
+            uint32_t from = i, parent = e.parent;
+            bool     raw;
+            while (from > first && node_at(c, from)->kind != DGXT_EXPR_WORD && node_at(c, from)->kind != DGXT_EXPR_INT &&
+                   node_at(c, from)->kind != DGXT_EXPR_FLOAT && node_at(c, from)->a != DGXT_PARSE_NONE)
+                from = node_at(c, from)->a;
+            AT(c->nodes, dgxt_expr_t, i).parent = DGXT_PARSE_NONE;
+            ok                                  = compile_nodes(c, from, i, depth, NONE, false, true, &raw) && for_scalar(c, f, e.start, raw);
+            AT(c->nodes, dgxt_expr_t, i).parent = parent;
+        }
+    } else {
+        switch (e.kind) {
+        case DGXT_EXPR_WORD: {
+            const dgxt_word_t w = *word_at(c, e.word);
+            ok                  = w.kind == DGXT_WORD_BARE ? for_parts(c, f, w.part, w.nparts, depth)
+                                                           : for_fail(c, f, e.start, "is known only to its expression, not to a command or a string in it");
+            break;
+        }
+        case DGXT_EXPR_UNARY:
+            ok = FOR_PUT(c, f, DGXT_FOR_UNARY, e.op);
+            break;
+        case DGXT_EXPR_BINARY:
+            if (!for_refused(c, f, &e)) return false;
+            ok = e.op == DGXT_OP_AND ? FOR_PUT(c, f, DGXT_FOR_AND)
+               : e.op == DGXT_OP_OR  ? FOR_PUT(c, f, DGXT_FOR_OR)
+                                     : FOR_PUT(c, f, DGXT_FOR_BINARY, e.op);
+            break;
+        case DGXT_EXPR_COND:
+            ok = FOR_PUT(c, f, DGXT_FOR_COND);
+            break;
+        case DGXT_EXPR_ELSE: {
+            const uint32_t    part = word_at(c, node_at(c, e.a)->word)->part;
+            const dgxt_part_t t    = *part_at(c, part);
+            index_t           ix;
+            ok = split_index(c, part + 1, t.count, 0, 0, &ix) && for_vector(c, f, t.start, t.len, depth, &k) &&
+                 FOR_PUT(c, f, DGXT_FOR_ELEM_ELSE, k, ix.shape & DGXT_ELEM_TWO ? 2 : 1);
+            break;
+        }
+        default:
+            ok = for_refused(c, f, &e) && FOR_PUT(c, f, DGXT_FOR_CALL, e.op, (uint8_t)e.nargs);
+            break;
+        }
+    }
+    if (!ok) return false;
+    if (par.kind == DGXT_EXPR_COND && par.a == i) return FOR_PUT(c, f, DGXT_FOR_THEN);
+    if (par.kind == DGXT_EXPR_COND && par.b == i) return FOR_PUT(c, f, DGXT_FOR_SWITCH);
+    if (par.kind == DGXT_EXPR_BINARY && par.a == i && par.op == DGXT_OP_AND) return FOR_PUT(c, f, DGXT_FOR_THEN);
+    if (par.kind == DGXT_EXPR_BINARY && par.a == i && par.op == DGXT_OP_OR) return FOR_PUT(c, f, DGXT_FOR_OTHER);
+    return true;
+}
+
+/* the code of the expression in src[from, to) */
+static bool for_range(dgxt_comp_t *c, for_t *f, uint32_t from, uint32_t to, uint32_t depth)
+{
+    uint32_t nn = c->p.nnodes, nw = c->p.nwords, np = c->p.nparts, root;
+    if (!parse_expr(c, from, to, depth, &root)) return false;
+    for (uint32_t i = nn; i <= root; i++)
+        *mark(c, i, MARK_FLAGS) = 0;
+    /* a node reads the variables when an operand of it does; the operands come first */
+    for (uint32_t i = nn; i <= root; i++) {
+        const dgxt_expr_t e = *node_at(c, i);
+        if (e.kind == DGXT_EXPR_WORD && for_reads(c, f, word_at(c, e.word)->part, word_at(c, e.word)->nparts)) *mark(c, i, MARK_FLAGS) = MARK_LOOP;
+        if (e.kind == DGXT_EXPR_CALL && e.op == DGXT_FN_RAND) return for_refused(c, f, &e);
+        if (e.parent != DGXT_PARSE_NONE) *mark(c, e.parent, MARK_FLAGS) |= *mark(c, i, MARK_FLAGS);
+    }
+    for (uint32_t i = nn; i <= root; i++)
+        if (!for_node(c, f, nn, i, depth)) return false;
+    c->p.nnodes = nn;
+    c->p.nwords = nw;
+    c->p.nparts = np;
+    return true;
+}
+
+/* reads the names in src[from, to), all different: that of the accumulator when there is one, then one or two indices */
+static bool for_names(const dgxt_comp_t *c, for_t *f, uint32_t from, uint32_t to, bool reduce)
+{
+    const char *s     = c->p.src;
+    uint32_t    names = 0;
+    while (from < to) {
+        uint32_t end = from;
+        if (s[from] == ' ') {
+            from++;
+            continue;
+        }
+        while (end < to && is_name_char(s[end]))
+            end++;
+        if (end == from || (end < to && s[end] != ' ') || (s[from] >= '0' && s[from] <= '9') || f->axes == 2 || for_name(c, f, from, end - from) >= 0)
+            return false;
+        const uint32_t i  = reduce && !names++ ? ACC : f->axes++;
+        f->names[i].start = from;
+        f->names[i].len   = end - from;
+        from              = end;
+    }
+    return f->axes > 0;
+}
+
+bool dgxt_comp_vector_for(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first, bool reduce)
+{
+    for_t          f     = {.what = reduce ? "vector reduce" : "vector for"};
+    const uint32_t names = first + 1, expression = first + 2 + reduce;
+    uint32_t       from, to;
+    uint16_t       k;
+    if (!source_of(c, cmd->word + names, &from, &to) || !for_names(c, &f, from, to, reduce))
+        return dgxt_comp_fail(c, dgxt_comp_pos(c, cmd, names), "names of \"", f.what, "\" must be written there: ",
+                              reduce ? "the accumulator and an index, or two for a vector of rows" : "one, or two for a vector of rows", NULL);
+    if (!source_of(c, cmd->word + expression, &f.from, &f.to))
+        return dgxt_comp_fail(c, dgxt_comp_pos(c, cmd, expression), "expression of \"", f.what, "\" must be in braces or have no substitution", NULL);
+    /* the vector, the values the code reads in the place of the names, the start of a reduction, and the code in that of the expression */
+    bool ok = dgxt_comp_push(c, cmd, first, false) && FOR_PUT(c, &f, reduce ? DGXT_REDUCE_CODE : DGXT_FOR_CODE, (uint8_t)f.axes) &&
+              for_range(c, &f, f.from, f.to, cmd->depth + 1) &&
+              (f.given ? dgxt_comp_emit8(c, DGXT_I_LIST, (uint8_t)f.given) : dgxt_comp_emit(c, DGXT_I_PUSH_EMPTY)) &&
+              (!reduce || dgxt_comp_push(c, cmd, first + 2, false)) && text_const(c, f.code.data, f.code.len, &k) &&
+              dgxt_comp_emit16(c, DGXT_I_PUSH_CONST, k) && dgxt_comp_invoke_c(c, d, 3u + reduce, NULL);
+    vec_free(c, &f.code, 1);
+    vec_free(c, &f.vectors, sizeof(for_vector_t));
+    return ok;
 }
 
 bool dgxt_comp_simple(const dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i)

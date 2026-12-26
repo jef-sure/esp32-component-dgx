@@ -16,7 +16,7 @@
 bool dgxt_compile_set(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
 {
     dgxt_cvar_t v;
-    if (!dgxt_comp_var(c, cmd, 1, &v)) return false;
+    if (!dgxt_comp_var_elem(c, cmd, 1, &v)) return false;
     if (cmd->nwords == 2) return dgxt_comp_var_op(c, &v, DGXT_VAR_LOAD, 0);
     if (!dgxt_comp_push(c, cmd, 2, false)) return false;
     return cmd->discard ? dgxt_comp_store_void(c, &v) : dgxt_comp_var_op(c, &v, DGXT_VAR_STORE, 0);
@@ -82,7 +82,7 @@ bool dgxt_compile_incr(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     dgxt_cvar_t v;
     int8_t      k     = 1;
     bool        known = cmd->nwords == 2;
-    if (!dgxt_comp_var(c, cmd, 1, &v)) return false;
+    if (!dgxt_comp_var_elem(c, cmd, 1, &v)) return false;
     bool        plain = cmd->discard && (v.form == DGXT_FORM_L || v.form == DGXT_FORM_G);
     const char *text;
     size_t      len;
@@ -97,6 +97,7 @@ bool dgxt_compile_incr(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
         return v.form == DGXT_FORM_L ? dgxt_comp_emit8_8(c, DGXT_I_INCR_L_K, (uint8_t)v.operand, (uint8_t)k)
                                      : dgxt_comp_emit16_8(c, DGXT_I_INCR_G_K, v.operand, (uint8_t)k);
     if (!(cmd->nwords == 2 ? dgxt_comp_emit8(c, DGXT_I_PUSH_INT, 1) : dgxt_comp_push(c, cmd, 2, false))) return false;
+    if (cmd->discard && v.form == DGXT_CFORM_ELEM) return dgxt_comp_elem(c, &v, DGXT_ELEM_INCR_VOID);
     if (plain)
         return v.form == DGXT_FORM_L ? dgxt_comp_emit8(c, DGXT_I_INCR_L_VOID, (uint8_t)v.operand)
                                      : dgxt_comp_emit16(c, DGXT_I_INCR_G_VOID, v.operand);

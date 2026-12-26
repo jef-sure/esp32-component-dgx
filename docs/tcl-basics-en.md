@@ -124,11 +124,12 @@ back.
 
 ## 3. Substitution and grouping
 
-Before a command runs, Tcl performs three kinds of substitution in its
-words:
+Before a command runs, four kinds of substitution are made in its words:
 
 - `$name` is replaced by the value of the variable;
 - `[script]` is replaced by the result of the script;
+- `$(expression)` is replaced by the value of the expression; `tclsh` has
+  no such form;
 - a backslash sequence is replaced by the character it stands for: `\n`,
   `\t`, `\$`, `\[`, `\u0416`.
 
@@ -137,8 +138,8 @@ are made inside it. Braces group a word with no substitution at all.
 
 ```tcl
 set x 5
-puts "x is $x, the next is [expr {$x + 1}]"
-puts {x is $x, the next is [expr {$x + 1}]}
+puts "x is $x, the next is $($x + 1)"
+puts {x is $x, the next is $($x + 1)}
 puts "a tab:\tand a dollar: \$x"
 set s "two words"
 puts [string length $s]
@@ -149,7 +150,7 @@ puts [list a {*}$items d]
 
 ```
 x is 5, the next is 6
-x is $x, the next is [expr {$x + 1}]
+x is $x, the next is $($x + 1)
 a tab:	and a dollar: $x
 9
 a {b c} d
@@ -167,9 +168,9 @@ a b c d
 
 The whole syntax is twelve rules, on the
 [Tcl(n)](https://www.tcl-lang.org/man/tcl8.6/TclCmd/Tcl.htm) manual page,
-and DGX follows them.
+and DGX follows them, with `$(expression)` added.
 
-**Try:** print `[expr {2 + 2}]` once in double quotes and once in braces.
+**Try:** print `$(2 + 2)` once in double quotes and once in braces.
 
 ## 4. Expressions and numbers
 
@@ -214,6 +215,20 @@ seven
   `sqrt`, `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`,
   `atan`, `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`,
   `srand`, and two of DGX's own, `bits` and `smoothstep`.
+
+**The short form.** `$($x * 2 + 1)` is `[expr {$x * 2 + 1}]`, and works
+the same way and as fast. `tclsh` does not know it, so a script that is to
+run there too is written with `expr`.
+
+```tcl
+set x 7
+set y $($x * 2 + 1)
+puts "$y $($y / 2)"
+```
+
+```
+15 7
+```
 
 **Braces.** The expression goes in braces: `expr {$x + 1}`. Without them
 Tcl substitutes the text twice and evaluates it more slowly. In a file for
@@ -861,11 +876,13 @@ key "http" not known in dictionary
 
 DGX has no arrays. `array set colors {red 4}` does not compile, as there
 is no command `array`, and `set colors(red) 4` is the error
-`can't set "colors(red)": no such variable`. A dictionary does the work of
-an array and is a value that can be passed to a procedure and returned,
-which an array is not; a structure, the next lesson, takes the place of an
-array with fixed elements. `dict with`, `dict update`, `dict filter`,
-`dict map` and `dict info` are not in DGX.
+`can't set "colors(red)": no such variable (DGX has no arrays, use a dict or a list)`.
+A dictionary does the work of an array and is a value that can be passed to
+a procedure and returned, which an array is not; a structure, the next
+lesson, takes the place of an array with fixed elements, and
+[a vector](tcl-reference-en.md#the-vector-commands) that of a long row of
+numbers. `dict with`,
+`dict update`, `dict filter`, `dict map` and `dict info` are not in DGX.
 
 **Try:** count the words of a sentence with `split` and `dict incr`.
 
@@ -974,7 +991,7 @@ if {$DEBUG} {puts "debug output"}
 a tick is 20 ms, 3 LEDs
 ```
 
-- The value is written as it is, or as `[expr {...}]` of numbers and the
+- The value is written as it is, or as `$(...)` of numbers and the
   constants declared before it. The compiler computes it, and an error in
   it stops the build: `const "BIG": integer overflow`.
 - `if {$DEBUG}` with `const DEBUG 0` is decided when the file is compiled.
@@ -1475,7 +1492,8 @@ In short, with the details in the [reference](tcl-reference-en.md):
   `exec`, `subst`, `apply`, coroutines, `vwait`, `package` or `source`.
 - `after ms` pauses only the script that calls it; `after next` keeps an
   even pace; the scripts of `after` run without an event loop.
-- `struct`, `const` and `enum` are commands of DGX.
+- `struct`, `const` and `enum` are commands of DGX, and `$(expression)` is
+  the value of an expression.
 - A character above U+FFFF is one character; `format %x` of a negative
   number writes 32 bits.
 - Classes are a subset of TclOO, made when the file is compiled; `new`

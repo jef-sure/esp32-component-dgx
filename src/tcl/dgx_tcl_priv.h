@@ -699,6 +699,44 @@ dgxt_value_t dgxt_error_value(dgxt_mem_t *m, const dgxt_error_t *err);
  */
 typedef struct dgxt_object dgxt_object_t;
 
+/*
+ * The elements of the objects of a type, dgx_tcl_type_t::elements: what
+ * $v(3), $v($x,$y), set v(3) 5 and incr v(3) read and write when v holds a
+ * reference to one. Every such object is a dgx_tcl_vector_t: the executor
+ * reads and writes a number of one by itself, and leaves the rest, colors,
+ * conversions and what does not fit, to at. The vectors (vector/vector.c)
+ * are linked only into a program that has their type.
+ */
+typedef enum
+{
+    DGXT_ELEM_FIND,  /* whether there is such an element: DGX_TCL_OK or DGXT_ELEM_OUTSIDE */
+    DGXT_ELEM_READ,  /* its value in *v */
+    DGXT_ELEM_WRITE, /* *v written to it, and in *v the value it has then */
+} dgxt_elem_op_t;
+
+#define DGXT_ELEM_OUTSIDE (-102) /* no such element; why tells of it */
+#define DGXT_ELEM_REFUSED (-103) /* the object takes no such index, or no writes; why tells of it */
+#define DGXT_ELEM_WHY     72     /* the bytes a reason takes at most, with its NUL */
+
+typedef struct dgxt_elements
+{
+    /*
+     * op of the element at[0] of object, or of the one of column at[0] and row at[1] for n of 2: DGX_TCL_OK; an error of
+     * the value, the message in *out; or one of the two above with the reason, which ends a message about the variable,
+     * in why when that is not NULL
+     */
+    int32_t (*at)(struct dgxt_ctx *x, void *object, dgxt_elem_op_t op, const int32_t *at, uint32_t n, dgxt_value_t *v, char *why, dgxt_value_t *out);
+} dgxt_elements_t;
+
+/* The steps of vector for and vector reduce kept from call to call (vector/vector_kept.c), dgx_tcl_t::kept. */
+typedef struct dgxt_kept_all_t
+{
+    /* those of a vector the interpreter lets go of; with NULL all of them, and this */
+    void (*drop)(dgx_tcl_t *tcl, const void *vector);
+    struct dgxt_kept_t *first;
+    uint32_t            size, calls; /* the bytes they take, and the calls of both commands so far */
+} dgxt_kept_all_t;
+
 #define DGXT_OBJECT_NAMED 1u /* its text is its name, and the names of the interpreter hold it */
 #define DGXT_OBJECT_OWNED 2u /* the interpreter lets the object go by its type; the program owns one it lent */
 #define DGXT_OBJECT_DEAD  4u /* destroyed, or of an interpreter that ended: in no array, and ptr NULL */
@@ -928,6 +966,7 @@ typedef enum
     DGXT_PERR_OPERATOR,      /* missing operator at _@_ */
     DGXT_PERR_COLON,         /* missing operator ":" at _@_ */
     DGXT_PERR_STRAY_COLON,   /* unexpected operator ":" without preceding "?" */
+    DGXT_PERR_ELSE,          /* operator "??" follows only an element of a vector, $name(index) */
     DGXT_PERR_COMMA,         /* unexpected "," outside function argument list */
     DGXT_PERR_OPEN_PAREN,    /* unbalanced open paren */
     DGXT_PERR_CLOSE_PAREN,   /* unbalanced close paren */
@@ -956,8 +995,9 @@ typedef enum
     DGXT_PART_TEXT, /* text as it is */
     DGXT_PART_BS,   /* a backslash sequence, which dgxt_backslash() reads; in braces only backslash-newline is one */
     DGXT_PART_VAR,  /* $name or ${name}: start, len are the name; in ${name} any text but }, parentheses as well */
-    DGXT_PART_ELEM, /* $name(index): start, len are the name, maybe empty; the count parts after it are the index */
+    DGXT_PART_ELEM, /* $name(index): start, len are the name; the count parts after it are the index */
     DGXT_PART_CMD,  /* [script]: start, len are the script between the brackets */
+    DGXT_PART_EXPR, /* $(expression), a difference from Tcl: start, len are the expression between the parentheses */
 } dgxt_part_kind_t;
 
 typedef struct
@@ -1013,6 +1053,7 @@ typedef enum
     DGXT_EXPR_BINARY, /* a op b */
     DGXT_EXPR_COND,   /* a ? b : c */
     DGXT_EXPR_CALL,   /* the math function op of nargs arguments: the first is a, each one's next the one after it */
+    DGXT_EXPR_ELSE,   /* a ?? b, not in Tcl: a, a word $name(index), or b when that is past the edge of a vector; binds tightest */
 } dgxt_expr_kind_t;
 
 /* Operators; the comment gives precedence, 1 binding loosest. */
@@ -1490,7 +1531,7 @@ extern const char *const dgxt_after_subs[DGXT_AFTER_SUBS + 1];
  *   b       n of INVOKE_CORE, INVOKE, INVOKE_C, INVOKE_C_X, CALL_FN; name
  *           of GLOBAL; n of APPEND and LAPPEND, flags of UNSET; the second
  *           slot of JUMP_CMP_LL
- *   imm     int, i32, the bits of f32, the string const of INVOKE_C_X
+ *   imm     int, i32, the two i8 of ELEM as they lie, the bits of f32, the string const of INVOKE_C_X
  *   cmp     of JUMP_CMP and its forms
  *   target  of jumps and FOREACH_NEXT, whose counts are at counts
  *
@@ -1521,7 +1562,7 @@ typedef struct
 extern const char *const dgxt_insn_names[DGXT_I_COUNT];
 
 /* the opcodes of the instructions a joined one stands for, in their order, 0 after the last */
-#define DGXT_JOINED_MAX 4
+#define DGXT_JOINED_MAX 5
 extern const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX];
 
 /* the opcode of the first instruction op stands for: op itself unless it is joined */
@@ -1792,11 +1833,15 @@ typedef struct
     uint16_t name;    /* a variable in the owner: the constant of its name; a field: its name in the module */
     uint32_t index;   /* a constant field of a constant name, to push before the values; UINT32_MAX when none */
     uint32_t pos;     /* a variable of the class or a field: where the word lies, for an error of an operation it does not take */
+    uint8_t  shape;   /* DGXT_CFORM_ELEM: the shape of ELEM (code.h), what its operand is, as in form */
+    uint8_t  base;
+    int8_t   add[2]; /* the constants of ELEM */
 } dgxt_cvar_t;
 
 #define DGXT_CFORM_PARAM DGXT_FORMS
 #define DGXT_CFORM_FIELD (DGXT_FORMS + 1)
 #define DGXT_CFORM_CONST (DGXT_FORMS + 2)
+#define DGXT_CFORM_ELEM  (DGXT_FORMS + 3) /* an element by an index in parts, which dgxt_comp_var_elem() pushed */
 
 /* a word, read: */
 dgxt_word_t dgxt_comp_word(const dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i);
@@ -1872,6 +1917,10 @@ bool dgxt_comp_cond(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, const ch
 /* the variable word i names: pushes its name or field when the form needs one; dgxt_comp_var_form() pushes nothing */
 bool dgxt_comp_var(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v);
 bool dgxt_comp_var_form(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v);
+/* as dgxt_comp_var() for the operations load, store and incr: a word a($x,$y) has the values of its index pushed, DGXT_CFORM_ELEM */
+bool dgxt_comp_var_elem(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v);
+/* emits the operation, a dgxt_elem_what_t, on a variable of the form DGXT_CFORM_ELEM */
+bool dgxt_comp_elem(dgxt_comp_t *c, const dgxt_cvar_t *v, uint8_t what);
 /* as dgxt_comp_var() for info exists, which gives 0 for a field a structure of the program does not have, as for one of the script */
 bool dgxt_comp_var_exists(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v);
 /* whether the form of a variable takes its name or field from the stack */
@@ -2202,6 +2251,7 @@ typedef struct
     dgx_tcl_type_t desc;    /* release NULL: the C file makes the function */
     const char    *ctype;   /* the pointer of C its objects are */
     const char    *release; /* the function of C that lets one go, or NULL */
+    const char    *elements; /* the dgxt_elements_t of the type, or NULL */
     uint32_t       file, line;
 } dgxt_tcmd_type_t;
 
@@ -2604,6 +2654,8 @@ size_t dgxt_cstruct_field_error(const dgx_tcl_struct_t *d, const char *name, siz
  * the path, which is word 0 of the command.
  */
 bool dgxt_compile_ccall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first);
+/* vector for and vector reduce, their words from first on: the expression becomes the code their function runs (DGXT_FOR_CODE of code.h) */
+bool dgxt_comp_vector_for(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, uint32_t first, bool reduce);
 /* class new ?word ...? or, with create, class create name ?word ...?: the constructor d of a class of objects in C */
 bool dgxt_compile_cnew(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, const dgx_tcl_command_t *d, bool create);
 /*
