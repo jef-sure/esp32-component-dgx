@@ -2176,7 +2176,7 @@ static bool const_value(dgxt_comp_t *c, uint32_t w, const char *name, uint32_t *
     uint32_t            start = part_at(c, at)->start, end = start + part_at(c, at)->len;
     bool                ok = true;
     dgxt_cmd_t          cmd, after;
-    dgxt_parse_status_t st;
+    dgxt_parse_status_t st = DGXT_PARSE_OK;
     if (kind == DGXT_PART_EXPR) from = start, to = end;
     else {
         while ((st = dgxt_parse_command(&c->p, start, end, 1, &cmd)) == DGXT_PARSE_FULL)
@@ -3758,7 +3758,7 @@ static bool for_given(dgxt_comp_t *c, for_t *f, uint32_t pos, uint8_t *k)
 /* the number on top of the stack, raw when its text is not read yet, for the code */
 static bool for_scalar(dgxt_comp_t *c, for_t *f, uint32_t pos, bool raw)
 {
-    uint8_t k;
+    uint8_t k = 0;
     return (!raw || dgxt_comp_emit(c, DGXT_I_TRY_NUM)) && for_given(c, f, pos, &k) && FOR_PUT(c, f, DGXT_FOR_SCALAR, k);
 }
 

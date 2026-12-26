@@ -140,6 +140,21 @@ def copy(source, target):
     shutil.copyfile(source, target)
 
 
+def with_headers(dgx, files):
+    """The files, sources of DGX, and the headers of DGX they name and that name one another, by their paths in DGX: of
+    a header beside the file that names it, in src/tcl or in include."""
+    files = list(files)
+    for f in files:
+        for name in INCLUDE.findall(read_text(os.path.join(dgx, f))):
+            for place in (os.path.dirname(f), os.path.join("src", "tcl"), "include"):
+                path = os.path.normpath(os.path.join(place, *name.split("/")))
+                if os.path.isfile(os.path.join(dgx, path)):
+                    if path not in files:
+                        files.append(path)
+                    break
+    return files
+
+
 def copy_headers(dgx, root):
     """The headers a font of C is compiled with, those named in the fonts of DGX and by one another."""
     places = ["font2c", "include", os.path.join("host", "stubs")]
@@ -233,8 +248,7 @@ def put_together(d, root, work):
     tcl = os.path.join("src", "tcl")
     for f in [os.path.join("tools", t) for t in ("dgx_images.py", "dgx_romfs.py", "dgx_tclc_build.py", "dgx_tclc.c")] \
             + [os.path.join("font2c", t) for t in ("dgx_fonts.py", "font2c.c", "dgxf_write.h", "dgxf_font.h")] \
-            + [os.path.join("include", "dgx_tcl.h"), os.path.join("src", "dgx_hot_priv.h"), "LICENSE"] \
-            + [os.path.join(tcl, f) for f in sorted(os.listdir(os.path.join(dgx, tcl))) if f.endswith((".c", ".h"))]:
+            + ["LICENSE"] + with_headers(dgx, [os.path.join(tcl, f) for f in sorted(os.listdir(os.path.join(dgx, tcl))) if f.endswith((".c", ".h"))]):
         copy(os.path.join(dgx, f), os.path.join(root, "dgx", f))
     # of the libraries that are in the programs of bin/
     shutil.copytree(os.path.join(dgx, "tools", "kit", "licenses"), os.path.join(root, "licenses"))
