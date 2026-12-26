@@ -138,7 +138,7 @@ static void test_descriptions(void)
     CHECK(reads_as("type t {void *}\nclass m t\ncommand make {p new m}\nconstructor m\n",
                    "3: class \"m\" has a constructor: its objects are named by \"m create\", and no command makes them at paths"));
     CHECK(reads_as("type t {void *}\nclass m t\nconstructor m\ninstance m new\n",
-                   "4: two commands would have the function tcl_a_m_new in C: a line prefix above one of them gives it another"));
+                   "4: two commands would have the function tcl_a_m_new in C: a line functions can name them by all their words"));
     CHECK(reads_as("type t {void *}\nclass m t\nconstructor m {-a int} {b any}\ninstance m get {i int}\n", ""));
 }
 

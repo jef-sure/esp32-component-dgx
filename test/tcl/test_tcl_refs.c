@@ -214,7 +214,7 @@ static void test_descriptions(void)
     CHECK(reads_as("bind d f\nbind d f\n", "2: command \"d\" is described twice"));
     CHECK(reads_as("type t {x *}\nbind d f {a t} {b out t}\n", ""));
     CHECK(reads_as("kind a\n",
-                   "1: unknown line \"kind\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, include, "
+                   "1: unknown line \"kind\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, functions, include, "
                    "instance, options, owner, prefix, struct, subcommand, or type"));
     /* a type is of the file that describes it */
     dgxt_tcmd_init(&set, &cmem);

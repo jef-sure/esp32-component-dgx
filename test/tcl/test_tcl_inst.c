@@ -175,9 +175,9 @@ static void test_descriptions(void)
     CHECK(reads_as("options o {-a}\noptions o {-b}\n", "2: options \"o\" are described twice"));
     CHECK(reads_as("command .x\n", "1: \".x\" cannot be a command: a name that begins with . is the path of an instance"));
     CHECK(reads_as("type w {void *}\nclass a w\nclass a_b w\ninstance a b_c\ninstance a_b c\n",
-                   "5: two commands would have the function tcl_a_a_b_c in C: a line prefix above one of them gives it another"));
+                   "5: two commands would have the function tcl_a_a_b_c in C: a line functions can name them by all their words"));
     CHECK(reads_as("prefix p_\ntype w {void *}\nclass a w\ncommand a_x\ninstance a x\n",
-                   "5: two commands would have the function p_a_x in C: a line prefix above one of them gives it another"));
+                   "5: two commands would have the function p_a_x in C: a line functions can name them by all their words"));
     /* a word given has a bit for each of 32 options at most */
     char many[1024] = "command lamp", given[sizeof many + 32];
     for (int i = 0; i < 32; i++)

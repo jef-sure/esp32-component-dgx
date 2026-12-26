@@ -1440,25 +1440,37 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
   `tcl_util_stats()`. A file without a `prefix` line uses `tcl_`, the
   file name and `_`, so `stats` in `board.tcmd` calls `tcl_board_stats()`.
   Two commands whose functions would get the same name, `adc read` and
-  `temp read` under one prefix, stop the build: write another `prefix` line
-  above one of them. A `prefix` line holds for the commands below it, up to
-  the next one, and an earlier prefix may come again:
+  `temp read` under one prefix, stop the build: name them by a `functions`
+  line.
+- `functions` is a template of the names of the C functions of the whole
+  file, for a set with more than one command:
 
   ```
   prefix tcl_
+  functions %p%c_%s_%ss
+
   command stats
-
-  prefix tcl_adc_
   command adc read {pin int}
-
-  prefix tcl_temp_
   command temp read
+  subcommand adc scan start {ms int}
   ```
 
-  These call `tcl_stats()`, `tcl_adc_read()` and `tcl_temp_read()`. The table
-  of the commands, the types, the constants and the enums that several
-  commands share are named by the first `prefix` line, here `tcl_commands`.
-  That line comes before all the commands of the file.
+  These call `tcl_stats()`, `tcl_adc_read()`, `tcl_temp_read()` and
+  `tcl_adc_scan_start()`.
+
+  | In the template | Becomes |
+  | --- | --- |
+  | `%p` | the prefix |
+  | `%c` | the command, or the class of a method |
+  | `%s` | the subcommand |
+  | `%ss` | the subcommand of the second level, `start` of `adc scan start` |
+
+  What a command does not have is left out together with the `_` before it,
+  so one line serves commands of one, two and three words. A subcommand the
+  template has no place for stops the build. Before a letter write `%{s}`,
+  as in `%{s}s`. The line comes before all the commands of the file. The
+  table of the commands, the types and the constants are named by `prefix`
+  with or without it.
 - `command name` is followed by the words of the command. A second word
   without braces is a subcommand, as `read` is in `adc read`. A call of a
   subcommand that is not described is a build error. A subcommand that

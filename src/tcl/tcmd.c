@@ -194,6 +194,7 @@ typedef struct
     uint32_t                  first_isub;  /* and its first subcommand of a class */
     uint32_t                  first_class; /* and its first class */
     const char               *prefix;      /* of the functions of the commands read next: the last line prefix; NULL before the first */
+    const char               *functions;   /* the template of the line functions, NULL for none */
     bool                      failed;
     bool                      onames;           /* the word read last is of the kind of a group of options */
     const dgxt_tcmd_errors_t *errors;           /* how the functions bound now tell a failure, by the last line errors; NULL for not at all */
@@ -636,6 +637,98 @@ static const char *function_name(reader_t *r, const char *prefix, const dgx_tcl_
     return f;
 }
 
+/*
+ * The next piece of a template of functions, moving *at past it: a place,
+ * whose letters are p, c, s or ss, or one character, for 0. %{s} is %s
+ * before a letter that is no part of it.
+ */
+static size_t template_next(const char **at, const char **letters)
+{
+    const char *t = *at;
+    if (*t != '%') {
+        *letters = t;
+        *at      = t + 1;
+        return 0;
+    }
+    const bool brace = t[1] == '{';
+    const char *l    = t + 1 + brace;
+    size_t      len  = 1;
+    if (brace) len = strcspn(l, "}");
+    else if (*l == 's') len = strspn(l, "s");
+    else if (!*l) len = 0;
+    *letters = l;
+    *at      = l + len + (brace && l[len]);
+    return len && (!brace || l[len]) ? len : SIZE_MAX;
+}
+
+/* the word of a command a place of a template stands for, its length in len: 0 when the command has none */
+static const char *template_word(const dgx_tcl_command_t *c, bool instance, const char *prefix, const char *letters, size_t n, size_t *len)
+{
+    const char *sub = c->sub ? c->sub : instance ? "new" : "", *second = strchr(sub, ' ');
+    const char *w   = *letters == 'p' ? prefix : *letters == 'c' ? c->name : n == 1 ? sub : second ? second + 1 : "";
+    *len            = *letters == 's' && n == 1 && second ? (size_t)(second - sub) : strlen(w);
+    return w;
+}
+
+/*
+ * The name of the function in C of a command by the template of the line
+ * functions: each place becomes its word, and one the command has no word
+ * for goes with the _ of the template before it. A word the template has
+ * no place for is an error, but for the name of a command with a
+ * subcommand. NULL with the error.
+ */
+static const char *template_name(reader_t *r, const char *prefix, const dgx_tcl_command_t *c, bool instance)
+{
+    const char *letters, *word;
+    size_t      len, size = 1;
+    bool        has_c = false, has_s = false, has_ss = false;
+    for (const char *t = r->functions; *t;) {
+        size_t n = template_next(&t, &letters);
+        if (n) {
+            template_word(c, instance, prefix, letters, n, &len);
+            size += len;
+            has_c  = has_c || *letters == 'c';
+            has_s  = has_s || (*letters == 's' && n == 1);
+            has_ss = has_ss || n == 2;
+        }
+        else size++;
+    }
+    const char *sub = c->sub ? c->sub : instance ? "new" : NULL, *missing = NULL;
+    if (!sub && !has_c) missing = "%c";
+    if (sub && !has_s) missing = "%s";
+    if (sub && !missing && strchr(sub, ' ') && !has_ss) missing = "%ss";
+    if (missing) {
+        fail(r, "the functions \"", r->functions, "\" have no ", missing, " for \"", c->name, sub ? " " : "", sub ? sub : "", "\"", NULL);
+        return NULL;
+    }
+    char *f = keep(r->set, size);
+    if (!f) {
+        nomem(r);
+        return NULL;
+    }
+    size_t at    = 0;
+    bool   joint = false; /* the character before is a _ of the template */
+    for (const char *t = r->functions; *t;) {
+        size_t n = template_next(&t, &letters);
+        if (!n) {
+            f[at++] = *letters;
+            joint   = *letters == '_';
+            continue;
+        }
+        word = template_word(c, instance, prefix, letters, n, &len);
+        if (!len && joint) at--;
+        for (size_t i = 0; i < len; i++)
+            f[at++] = ident_char(word[i], false) ? word[i] : '_';
+        joint = false;
+    }
+    f[at] = 0;
+    if (!identifier(f)) {
+        fail(r, "the functions \"", r->functions, "\" give \"", c->name, sub ? " " : "", sub ? sub : "", "\" the name \"", f, "\", which is none in C", NULL);
+        return NULL;
+    }
+    return f;
+}
+
 /* a name of a command: no white space, no namespace, not a reference */
 static bool check_name(reader_t *r, const char *name)
 {
@@ -956,6 +1049,30 @@ static bool line_prefix(reader_t *r, const dgxt_word_t *words, const char *const
         return fail(r, "the first line prefix comes after a command: it goes above them all", NULL);
     r->prefix = texts[1];
     if (!r->set->prefix) r->set->prefix = r->prefix;
+    return true;
+}
+
+/* functions template: how the functions of the commands are named, for the whole file */
+static bool line_functions(reader_t *r, const dgxt_word_t *words, const char *const *texts, uint32_t n)
+{
+    (void)words;
+    if (n != 2) return fail(r, "wrong # args: should be \"functions template\"", NULL);
+    if (r->functions) return fail(r, "the functions are named twice", NULL);
+    if (r->set->count > r->first || r->set->nisubs > r->first_isub)
+        return fail(r, "the line functions comes after a command: it goes above them all", NULL);
+    for (const char *t = texts[1]; *t;) {
+        const char *piece = t, *letters;
+        size_t      len   = template_next(&t, &letters);
+        if (!len && !ident_char(*letters, false))
+            return fail(r, "the functions \"", texts[1], "\" have a character no name in C has", NULL);
+        if (!len || (len == 1 && strchr("pcs", *letters)) || (len == 2 && !memcmp(letters, "ss", 2))) continue;
+        char *bad = keep(r->set, (size_t)(t - piece) + 1);
+        if (!bad) return nomem(r);
+        memcpy(bad, piece, (size_t)(t - piece));
+        bad[t - piece] = 0;
+        return fail(r, "the functions \"", texts[1], "\" have \"", bad, "\": must be %p, %c, %s, or %ss", NULL);
+    }
+    r->functions = texts[1];
     return true;
 }
 
@@ -1544,6 +1661,7 @@ static const struct
     {"enum",        line_enum       },
     {"errors",      line_errors     },
     {"field",       line_field      },
+    {"functions",   line_functions  },
     {"include",     line_include    },
     {"instance",    line_instance   },
     {"options",     line_options    },
@@ -1555,8 +1673,8 @@ static const struct
 };
 
 #define LINES_TEXT                                                                                                                              \
-    "\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, include, instance, options, owner, prefix, " \
-    "struct, subcommand, "                                                                                                                      \
+    "\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, functions, include, instance, options, " \
+    "owner, prefix, struct, subcommand, "                                                                                                       \
     "or type"
 
 /* the prefix a file has without a line prefix: tcl_, the name of the file without its folder and its extension, _ */
@@ -1743,7 +1861,10 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
             const bool       instance = ncmds == set->count;
             dgxt_tcmd_cmd_t *d        = instance ? &set->isubs[nisubs++] : &set->cmds[ncmds++];
             if (!set->prefix) set->prefix = default_prefix(&r, name);
-            if (!set->prefix || !(d->fname = function_name(&r, r.prefix ? r.prefix : set->prefix, &d->cmd, instance))) ok = nomem(&r);
+            const char *prefix = r.prefix ? r.prefix : set->prefix;
+            if (!prefix) ok = nomem(&r);
+            else if (r.functions) ok = (d->fname = template_name(&r, prefix, &d->cmd, instance)) != NULL;
+            else if (!(d->fname = function_name(&r, prefix, &d->cmd, instance))) ok = nomem(&r);
         }
     }
     if (r.wcap) {
@@ -1767,7 +1888,7 @@ bool dgxt_tcmd_read(dgxt_tcmd_t *set, const char *name, const char *text, size_t
         for (uint32_t j = 0; j < i; j++) {
             const dgxt_tcmd_cmd_t *o = j < ncmds ? &set->cmds[r.first + j] : &set->isubs[r.first_isub + j - ncmds];
             if (!strcmp(o->fname, d->fname)) {
-                return fail(&r, "two commands would have the function ", d->fname, " in C: a line prefix above one of them gives it another",
+                return fail(&r, "two commands would have the function ", d->fname, " in C: a line functions can name them by all their words",
                             NULL);
             }
         }

@@ -1,0 +1,8 @@
+# the functions by a template, which names neither the table, nor the types, nor the shared enum
+prefix gf_
+functions %p%c_%s_%ss
+type lamp {void *}
+command look {side enum left right}
+command cell tell {side enum left right} {way enum up down}
+command role tell {way enum in out} {l lamp}
+subcommand talk role tell

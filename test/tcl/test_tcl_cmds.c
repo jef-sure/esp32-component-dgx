@@ -177,6 +177,21 @@ static void test_descriptions(void)
     CHECK(dgxt_tcmd_read(&set, "o.tcmd", one, strlen(one), &err) && set.cmds[0].cmd.sig == sig);
     dgxt_tcmd_free(&set);
 
+    /* a template names the functions by the words of the command, whatever their number; the signature knows nothing of it */
+    const char *plain = "prefix p_\nfunctions %p%c_%s_%ss\ncommand masks\ncommand cell tell\nsubcommand talk role tell\ncommand my-set do-it\n"
+                        "type w {void *}\nclass k w\ninstance k set\n",
+               *turned = "functions x%{ss}s_%{s}s%c\nprefix q_\nsubcommand talk role tell\ncommand a b\n";
+    dgxt_tcmd_init(&set, &cmem);
+    CHECK(dgxt_tcmd_read(&set, "f.tcmd", plain, strlen(plain), &err) && !strcmp(set.prefix, "p_") && set.count == 4 && set.nisubs == 1);
+    CHECK(!strcmp(set.cmds[0].fname, "p_masks") && !strcmp(set.cmds[1].fname, "p_cell_tell") && !strcmp(set.cmds[2].fname, "p_talk_role_tell") &&
+          !strcmp(set.cmds[3].fname, "p_my_set_do_it") && !strcmp(set.isubs[0].fname, "p_k_set"));
+    CHECK(set.cmds[1].cmd.sig == sig);
+    dgxt_tcmd_free(&set);
+    dgxt_tcmd_init(&set, &cmem);
+    CHECK(dgxt_tcmd_read(&set, "t.tcmd", turned, strlen(turned), &err) && !strcmp(set.prefix, "q_"));
+    CHECK(!strcmp(set.cmds[0].fname, "xtells_rolestalk") && !strcmp(set.cmds[1].fname, "xs_bsa"));
+    dgxt_tcmd_free(&set);
+
     /* the same words give the same signature, any change another */
     dgxt_tcmd_init(&set, &cmem);
     CHECK(dgxt_tcmd_read(&set, "p.tcmd", "command a {n int}\n", 18, &err) && dgxt_tcmd_read(&set, "q.tcmd", "command b {n int}\n", 18, &err));
@@ -205,10 +220,10 @@ static void test_descriptions(void)
     CHECK(reads_as("subcommand a g one\ncommand a g\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
     CHECK(reads_as("command a g\nsubcommand a g one\n", "2: \"a g\" is described both as a subcommand and as a group of them, in a.tcmd"));
     CHECK(reads_as("command a\nsubcommand a g one\n", "2: \"a\" is described both with subcommands and without, in a.tcmd"));
-    CHECK(reads_as("subcommand a g one\ncommand a g_one\n", "2: two commands would have the function tcl_a_g_one in C: a line prefix above one of them gives it another"));
+    CHECK(reads_as("subcommand a g one\ncommand a g_one\n", "2: two commands would have the function tcl_a_g_one in C: a line functions can name them by all their words"));
     CHECK(reads_as("commands a\n",
                    "1: unknown line \"commands\": must be bind, callback, class, command, const, constructor, declare, enum, errors, field, "
-                   "include, instance, options, owner, prefix, struct, subcommand, or type"));
+                   "functions, include, instance, options, owner, prefix, struct, subcommand, or type"));
     CHECK(reads_as(
         "command a {n integer}\n",
         "1: bad kind \"integer\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, "
@@ -285,13 +300,29 @@ static void test_descriptions(void)
     CHECK(reads_as("\n\ncommand a {n\n", "3: missing close-brace"));
     CHECK(reads_as("prefix 1x\n", "1: the prefix \"1x\" is no beginning of a name in C"));
     CHECK(reads_as("prefix p_\ncommand a x\ncommand b x\n",
-                   "3: two commands would have the function p_x in C: a line prefix above one of them gives it another"));
+                   "3: two commands would have the function p_x in C: a line functions can name them by all their words"));
     CHECK(reads_as("prefix p_a_\ncommand a x\nprefix p_b_\ncommand b x\nprefix p_a_\ncommand a y\n", ""));
     CHECK(reads_as("prefix p_a_\ncommand a x\nprefix p_\ncommand a_x\n",
-                   "4: two commands would have the function p_a_x in C: a line prefix above one of them gives it another"));
+                   "4: two commands would have the function p_a_x in C: a line functions can name them by all their words"));
     CHECK(reads_as("command a x\nprefix p_\n", "2: the first line prefix comes after a command: it goes above them all"));
     CHECK(reads_as("type w {void *}\nclass a w\ninstance a x\nprefix p_\n", "4: the first line prefix comes after a command: it goes above them all"));
     CHECK(reads_as("enum e {a 1}\nprefix p_\ncommand a x\n", ""));
+    CHECK(reads_as("functions %p%c_%s\ncommand a x\ncommand b x\n", ""));
+    CHECK(reads_as("functions %p%s\ncommand a x\n", ""));
+    CHECK(reads_as("functions %p%s\ncommand a\n", "2: the functions \"%p%s\" have no %c for \"a\""));
+    CHECK(reads_as("functions %p%c\ncommand a x\n", "2: the functions \"%p%c\" have no %s for \"a x\""));
+    CHECK(reads_as("functions %p%c_%s\nsubcommand a x y\n", "2: the functions \"%p%c_%s\" have no %ss for \"a x y\""));
+    CHECK(reads_as("functions %p%c_%s\ncommand a x_y\ncommand a_x y\n",
+                   "3: two commands would have the function tcl_a_a_x_y in C: a line functions can name them by all their words"));
+    CHECK(reads_as("command a\nfunctions %p%c\n", "2: the line functions comes after a command: it goes above them all"));
+    CHECK(reads_as("functions %p%c\nfunctions %p%c\n", "2: the functions are named twice"));
+    CHECK(reads_as("functions\n", "1: wrong # args: should be \"functions template\""));
+    CHECK(reads_as("functions %p%c-%s\n", "1: the functions \"%p%c-%s\" have a character no name in C has"));
+    CHECK(reads_as("functions %p%x\n", "1: the functions \"%p%x\" have \"%x\": must be %p, %c, %s, or %ss"));
+    CHECK(reads_as("functions %p%sss\n", "1: the functions \"%p%sss\" have \"%sss\": must be %p, %c, %s, or %ss"));
+    CHECK(reads_as("functions %p%\n", "1: the functions \"%p%\" have \"%\": must be %p, %c, %s, or %ss"));
+    CHECK(reads_as("functions %p%{s\n", "1: the functions \"%p%{s\" have \"%{s\": must be %p, %c, %s, or %ss"));
+    CHECK(reads_as("functions 1%c\ncommand a\n", "2: the functions \"1%c\" give \"a\" the name \"1a\", which is none in C"));
     CHECK(reads_as("prefix p_\nprefix p_com\ncommand mands\n",
                    "3: the function p_commands of \"mands\" would have the name of the table of the set"));
     CHECK(reads_as("prefix p_\ncommand commands\n", "2: the function p_commands of \"commands\" would have the name of the table of the set"));

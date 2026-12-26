@@ -9,7 +9,7 @@ TCLC=$1
 OUT=$2/gen
 INC=../../include
 mkdir -p "$OUT"
-for f in keywords macros signs structs binds classes dashes owner bare_owner numbers prefixes; do
+for f in keywords macros signs structs binds classes dashes owner bare_owner numbers prefixes functions; do
     "$TCLC" -H gen/$f.tcmd -o "$OUT/$f"
     ${CC:-gcc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Igen -Istubs -c "$OUT/$f.c" -o "$OUT/$f.o"
     ${CXX:-g++} -std=c++11 -pedantic -Wall -Wextra -Werror -Wno-unused-parameter -I$INC -I"$OUT" -Igen -Istubs -x c++ -c "$OUT/$f.c" -o "$OUT/$f-cxx.o"
@@ -25,6 +25,13 @@ done
 for want in "gx_commands;" "gx_lamp_type;" "} gx_side_t;" "} gx_cell_tell_way_t;" "} gx_role_tell_way_t;" "gx_look(" "gx_cell_tell(" "gx_role_tell(" "gx_stop("; do
     if ! grep -qF "$want" "$OUT/prefixes.h"; then
         echo "check_gen.sh: gen/prefixes.tcmd makes no $want: $(grep gx_ "$OUT/prefixes.h")" >&2
+        exit 1
+    fi
+done
+# a template names the functions, and the prefix all the rest
+for want in "gf_commands;" "gf_lamp_type;" "} gf_side_t;" "} gf_cell_tell_way_t;" "} gf_role_tell_way_t;" "gf_look(" "gf_cell_tell(" "gf_role_tell(" "gf_talk_role_tell("; do
+    if ! grep -qF "$want" "$OUT/functions.h"; then
+        echo "check_gen.sh: gen/functions.tcmd makes no $want: $(grep gf_ "$OUT/functions.h")" >&2
         exit 1
     fi
 done

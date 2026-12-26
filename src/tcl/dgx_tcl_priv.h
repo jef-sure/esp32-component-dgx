@@ -2148,6 +2148,11 @@ bool dgxt_comp_enum_word(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char **t
  *   prefix tcl_gpio_                      the beginning of the names in C
  *   command gpio set {pin int} {level bool}
  *
+ * A line functions names the functions of the whole file by a template,
+ * functions %p%c_%s_%ss: %p is the prefix, %c the command, %s its
+ * subcommand and %ss the one below it. What a command has not goes with
+ * the _ before it, and %{s} is %s before a letter.
+ *
  * A line prefix may come again: it begins the functions of the commands
  * below it, and the first, above all commands, the other names as well.
  *
@@ -2260,7 +2265,8 @@ typedef struct
 /*
  * A command described, and where. The name of its function in C is the
  * prefix that holds where it is described, then the subcommand, or the name without one; of a subcommand
- * of a class, the prefix, the class, _ and the subcommand.
+ * of a class, the prefix, the class, _ and the subcommand; or what the
+ * template of a line functions makes of them.
  */
 typedef struct
 {
