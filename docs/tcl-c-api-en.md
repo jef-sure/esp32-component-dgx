@@ -164,11 +164,10 @@ same without Tcl: writes to `stdout`, logs, reads the timer and waits.
 | ESP32-S3 | 130 | 326 | 352 | 145 | 378 | 409 |
 | ESP32-P4 | 151 | 370 | 402 | 164 | 417 | 455 |
 
-On an ESP32 a firmware not built with `-Os` has gaps before two pieces of
-the executor, see
-[Speed and the instruction cache](#speed-and-the-instruction-cache): 16 KB
-on average and 32 KB at most, by what else the firmware holds. They come on
-top of the figures of its row for `-O2`.
+On an ESP32 a firmware not built with `-Os` holds the executor's table of
+instructions 16 times, see
+[Speed and the instruction cache](#speed-and-the-instruction-cache). They
+come on top of the figures of its row for `-O2`, 15 KB.
 
 - "A script" runs a module compiled with the firmware. The module calls
   `puts`, two commands of an extension, the command that makes an instance

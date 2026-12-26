@@ -1945,37 +1945,55 @@ the other libraries and what LovyanGFX draws wrong:
 
 [Scripts in Tcl](#scripts-in-tcl) run about as fast as Lua 5.5.1 and take
 40% of its RAM. Eleven small programs were written in both languages and
-compiled on the computer, and both interpreters ran from flash on a CYD
-(ESP32), a Waveshare ESP32-S3-Zero and an ESP32-P4.
+compiled on the computer, and both interpreters ran from flash on an ESP32, a
+Waveshare ESP32-S3-Zero and an ESP32-P4.
 
 The time of a program in milliseconds, less is better, and the most RAM it
-took on the CYD in KB, its interpreter included. The times on the CYD are
-means of five builds with the code laid out differently in flash, which
-changes the speed of an ESP32:
+took on the ESP32 in KB, its interpreter included. The times on the ESP32 and
+the ESP32-S3 are means of five builds with the code laid out differently in
+flash, which changes the speed:
 
-| Task | CYD, Tcl | CYD, Lua | S3, Tcl | S3, Lua | P4, Tcl | P4, Lua | RAM, Tcl | RAM, Lua |
+| Task | ESP32, Tcl | ESP32, Lua | S3, Tcl | S3, Lua | P4, Tcl | P4, Lua | RAM, Tcl | RAM, Lua |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `balls` | 10.7 | 7.3 | 5.9 | 5.4 | 2.6 | 2.6 | 5.0 | 12.1 |
-| `circles` | 2.7 | 3.2 | 2.4 | 2.7 | 1.1 | 1.5 | 3.2 | 9.9 |
-| `heapsort` | 13.3 | 9.0 | 10.4 | 7.5 | 5.3 | 4.1 | 10.2 | 14.0 |
-| `levenshtein` | 14.8 | 35.1 | 9.7 | 18.7 | 5.6 | 10.8 | 5.5 | 24.3 |
-| `life` | 17.3 | 26.5 | 12.3 | 19.7 | 6.8 | 11.1 | 9.0 | 28.9 |
-| `mandelbrot` | 14.6 | 15.5 | 11.3 | 12.6 | 6.6 | 6.6 | 3.2 | 10.0 |
-| `maze` | 11.3 | 11.2 | 9.0 | 6.2 | 4.2 | 3.4 | 14.8 | 20.4 |
-| `nmea` | 21.2 | 26.3 | 27.4 | 29.2 | 3.9 | 6.8 | 5.8 | 27.5 |
-| `queens` | 8.3 | 11.2 | 6.6 | 6.7 | 3.7 | 3.7 | 3.9 | 10.7 |
-| `sieve` | 5.0 | 5.0 | 4.1 | 4.3 | 2.0 | 2.1 | 19.2 | 25.3 |
-| `words` | 11.5 | 10.9 | 11.4 | 10.6 | 3.6 | 3.6 | 8.1 | 19.0 |
+| `balls` | 9.5 | 7.2 | 5.9 | 5.4 | 2.7 | 2.6 | 5.1 | 12.1 |
+| `circles` | 2.7 | 3.2 | 2.3 | 2.7 | 1.1 | 1.5 | 3.2 | 9.9 |
+| `heapsort` | 13.0 | 9.0 | 10.2 | 7.5 | 5.4 | 4.0 | 10.6 | 14.0 |
+| `levenshtein` | 15.8 | 37.6 | 10.3 | 19.0 | 5.4 | 10.9 | 5.5 | 24.4 |
+| `life` | 17.1 | 28.9 | 12.4 | 19.7 | 6.6 | 11.2 | 9.0 | 28.9 |
+| `mandelbrot` | 13.9 | 15.5 | 10.7 | 12.6 | 6.4 | 6.5 | 3.2 | 10.0 |
+| `maze` | 15.4 | 11.4 | 9.6 | 6.5 | 4.3 | 3.4 | 15.0 | 20.5 |
+| `nmea` | 22.7 | 25.2 | 27.3 | 29.7 | 3.9 | 6.9 | 5.8 | 27.6 |
+| `queens` | 9.0 | 8.1 | 6.6 | 6.7 | 3.8 | 3.7 | 3.9 | 10.8 |
+| `sieve` | 4.7 | 5.0 | 3.9 | 4.3 | 2.1 | 2.1 | 19.2 | 25.3 |
+| `words` | 11.8 | 12.8 | 11.2 | 10.4 | 3.6 | 3.6 | 8.2 | 19.0 |
 
-By the geometric mean of the eleven, a Tcl program takes 90% of the time of
-the Lua one on the CYD, 94% on the ESP32-S3 and 87% on the ESP32-P4. Tcl
-is ahead most in `levenshtein` and `life`. Lua is ahead in `heapsort` on all
-three, where Tcl takes 1.3 to 1.5 times as long, in `balls` on the CYD, and
-in `maze` on the other two.
+By the geometric mean of the eleven, a Tcl program takes 92% of the time of
+the Lua one on the ESP32, 93% on the ESP32-S3 and 87% on the ESP32-P4. Tcl
+is ahead most in `levenshtein` and `life`. Lua is ahead in `heapsort` and
+`maze` on all three, where Tcl takes 1.3 to 1.5 times as long, and in `balls`
+on the ESP32.
+
+Arrays of numbers of one type are vectors in Tcl, and one command,
+`vector for` or `vector reduce`, computes an expression over all the elements.
+The same comparison with vectors in Tcl and tables in Lua: `fire` is a flame
+on a field of 362x10 cells, 20 frames, `sound` measures a piece of 1000
+samples, 5 times:
+
+| Task | ESP32, vectors | ESP32, Lua | S3, vectors | S3, Lua | P4, vectors | P4, Lua | RAM, vectors | RAM, Lua |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `fire` | 49.2 | 227.2 | 32.8 | 185.2 | 15.1 | 109.0 | 16.0 | 65.8 |
+| `heapsort` | 12.7 | 9.0 | 9.9 | 7.5 | 5.4 | 4.0 | 5.0 | 14.0 |
+| `life` | 7.8 | 28.9 | 6.9 | 19.7 | 2.3 | 11.2 | 9.7 | 28.9 |
+| `sieve` | 4.8 | 5.0 | 3.8 | 4.3 | 2.0 | 2.1 | 5.4 | 25.3 |
+| `sound` | 7.5 | 22.1 | 6.0 | 17.7 | 1.7 | 10.5 | 9.3 | 18.0 |
+
+Where one command computes many elements, Tcl is 3 to 7 times as fast as Lua,
+most on the ESP32-P4, whose vector instructions it uses, as those of the
+ESP32-S3. One element read or written by itself is no faster than in a list.
 
 Lua takes less flash: 141 KB on the ESP32 with its compiler and four
-libraries, against about 230 KB of Tcl with the commands of these programs,
-both built with `-O2`. On a chip with 4 MB of flash and some 300 KB of free
+libraries, against about 240 KB of Tcl with the commands of the eleven
+programs, both built with `-O2`; the `vector` commands add some 25 KB. On a chip with 4 MB of flash and some 300 KB of free
 RAM, tens of kilobytes of flash usually matter less than kilobytes of RAM.
 
 What each program does and how it was measured:
@@ -1984,23 +2002,23 @@ What each program does and how it was measured:
 ### Tcl beside MicroPython
 
 The same programs in Python, on MicroPython 1.29.0, take 2.8 times as long as
-in Tcl on the CYD and on the ESP32-S3, and 3.3 times on the ESP32-P4, by the
+in Tcl on the ESP32 and on the ESP32-S3, and 3.3 times on the ESP32-P4, by the
 geometric mean of the eleven. The time is in milliseconds. The RAM is the most
-in use on the CYD in KB, for MicroPython with the garbage not yet collected:
+in use on the ESP32 in KB, for MicroPython with the garbage not yet collected:
 
-| Task | CYD, Tcl | CYD, MicroPython | S3, Tcl | S3, MicroPython | P4, Tcl | P4, MicroPython | RAM, Tcl | RAM, MicroPython |
+| Task | ESP32, Tcl | ESP32, MicroPython | S3, Tcl | S3, MicroPython | P4, Tcl | P4, MicroPython | RAM, Tcl | RAM, MicroPython |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `balls` | 10.7 | 17.8 | 5.9 | 13.4 | 2.6 | 7.4 | 5.0 | 26.2 |
-| `circles` | 2.7 | 6.3 | 2.4 | 5.2 | 1.1 | 2.9 | 3.2 | 0.7 |
-| `heapsort` | 13.3 | 35.1 | 10.4 | 28.7 | 5.3 | 15.3 | 10.2 | 2.8 |
-| `levenshtein` | 14.8 | 46.4 | 9.7 | 34.1 | 5.6 | 19.6 | 5.5 | 42.8 |
-| `life` | 17.3 | 42.8 | 12.3 | 34.9 | 6.8 | 19.7 | 9.0 | 13.3 |
-| `mandelbrot` | 14.6 | 132.9 | 11.3 | 111.8 | 6.6 | 55.9 | 3.2 | 54.7 |
-| `maze` | 11.3 | 42.1 | 9.0 | 34.7 | 4.2 | 21.6 | 14.8 | 10.3 |
-| `nmea` | 21.2 | 22.4 | 27.4 | 21.1 | 3.9 | 6.2 | 5.8 | 19.2 |
-| `queens` | 8.3 | 30.1 | 6.6 | 23.7 | 3.7 | 12.6 | 3.9 | 1.3 |
-| `sieve` | 5.0 | 18.4 | 4.1 | 15.2 | 2.0 | 8.4 | 19.2 | 13.3 |
-| `words` | 11.5 | 27.8 | 11.4 | 18.8 | 3.6 | 8.3 | 8.1 | 26.9 |
+| `balls` | 9.5 | 17.8 | 5.9 | 13.4 | 2.7 | 7.4 | 5.1 | 26.2 |
+| `circles` | 2.7 | 6.3 | 2.3 | 5.2 | 1.1 | 2.9 | 3.2 | 0.7 |
+| `heapsort` | 13.0 | 35.1 | 10.2 | 28.7 | 5.4 | 15.3 | 10.6 | 2.8 |
+| `levenshtein` | 15.8 | 46.4 | 10.3 | 34.1 | 5.4 | 19.6 | 5.5 | 42.8 |
+| `life` | 17.1 | 42.8 | 12.4 | 34.9 | 6.6 | 19.7 | 9.0 | 13.3 |
+| `mandelbrot` | 13.9 | 132.9 | 10.7 | 111.8 | 6.4 | 55.9 | 3.2 | 54.7 |
+| `maze` | 15.4 | 42.1 | 9.6 | 34.7 | 4.3 | 21.6 | 15.0 | 10.3 |
+| `nmea` | 22.7 | 22.4 | 27.3 | 21.1 | 3.9 | 6.2 | 5.8 | 19.2 |
+| `queens` | 9.0 | 30.1 | 6.6 | 23.7 | 3.8 | 12.6 | 3.9 | 1.3 |
+| `sieve` | 4.7 | 18.4 | 3.9 | 15.2 | 2.1 | 8.4 | 19.2 | 13.3 |
+| `words` | 11.8 | 27.8 | 11.2 | 18.8 | 3.6 | 8.3 | 8.2 | 26.9 |
 
 MicroPython is ahead in `nmea` on the ESP32-S3. It keeps the core of its
 interpreter in IRAM, while all the code of Tcl ran from flash.
