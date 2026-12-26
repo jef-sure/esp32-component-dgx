@@ -601,7 +601,9 @@ At the top level of a script, and in a script that `after` or an event
 runs later, variables are global. In a procedure they are local and
 disappear when it returns; `global`, `upvar` and a name that begins with
 `::` reach the others. A variable needs no declaration. Reading one that
-does not exist is the error `can't read "y": no such variable`. A name
+does not exist is the error `can't read "y": no such variable`. The
+compiler warns of a variable that a procedure reads and never gives a
+value, see [dgx_tclc](tcl-c-api-en.md#dgx_tclc). A name
 computed while the script runs, as in `set $name 1`, works as in Tcl.
 
 `$p(x)` and `set p(x) 5` read and write a field of a structure held in the

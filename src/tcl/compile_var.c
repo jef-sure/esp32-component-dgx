@@ -126,7 +126,10 @@ bool dgxt_compile_global(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     /* in a frame the compiler does not know, the call makes the locals when it runs, the names written as they are checked here first */
     bool named = dgxt_comp_named_frame(c);
     for (uint32_t i = 1; i < cmd->nwords; i++)
-        if (!constant(c, cmd, i)) return !dgxt_comp_failed(c) && dgxt_comp_invoke_core(c, cmd);
+        if (!constant(c, cmd, i)) {
+            dgxt_comp_finds_vars(c);
+            return !dgxt_comp_failed(c) && dgxt_comp_invoke_core(c, cmd);
+        }
     for (uint32_t i = 1; i < cmd->nwords; i++) {
         const char *name;
         size_t      len;
@@ -201,9 +204,11 @@ bool dgxt_compile_upvar(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     bool        given = (n - 1) % 2, known = !given || dgxt_comp_const(c, cmd, 1, &level, &llen);
     bool        global = given && known && llen == 2 && !memcmp(level, "#0", 2), here = given && known && llen == 1 && level[0] == '0';
     if (dgxt_comp_failed(c)) return false;
+    if (!known) dgxt_comp_finds_vars(c);
     bool expanded = false;
     for (uint32_t i = 1; i < n; i++)
         if (dgxt_comp_word(c, cmd, i).expand) global = here = false, expanded = true;
+    if (expanded) dgxt_comp_finds_vars(c);
     /* in a method no variable of upvar, at any level, has the name of a variable of its class */
     for (uint32_t i = given ? 2 : 1; !expanded && i < n; i++) {
         const char *name;
@@ -234,6 +239,7 @@ bool dgxt_compile_upvar(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
             uint8_t     slot;
             if (!dgxt_comp_const(c, cmd, i, &name, &len)) {
                 if (dgxt_comp_failed(c)) return false;
+                dgxt_comp_finds_vars(c);
                 continue;
             }
             bool plain = !(len >= 2 && name[len - 1] == ')' && memchr(name, '(', len - 1));

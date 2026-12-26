@@ -4787,6 +4787,23 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
   menu.tcl:2: warning: this command is named only when the script runs, and the firmware keeps the commands of the core and in C that the scripts of its build call by their names, and those that KEEP of dgx_tcl_need() names (dgx_tclc -k)
   ```
 
+- Если процедура или метод читает переменную, которой в ней нигде не
+  даётся значение, печатается предупреждение: как правило, это опечатка в
+  имени. Когда среди констант, параметров и других переменных есть похожее
+  имя, предупреждение его подсказывает:
+
+  ```
+  k.tcl:3: warning: no value is given to the variable "NEARR" in this procedure; did you mean "NEAR"?
+  ```
+
+  Модуль всё равно записывается, а чтение такой переменной при выполнении
+  даёт ошибку `can't read "NEARR": no such variable`. Предупреждения нет,
+  если переменная может получить значение: её имя стоит в процедуре без
+  знака доллара, как в `set x 1`, `global x` или `fill x`; её называет
+  процедура, в которой есть `upvar`, `uplevel` или `tailcall`; или процедура
+  составляет имена или скрипты при выполнении, как `set $name 1` и
+  `eval $script`. Код вне процедур не проверяется.
+
 - Файл читается так же, как его читает `tclsh`: CR LF в конце строки —
   так пишут редактор Windows и git с `autocrlf` — и одиночный CR
   становятся LF. Обратная косая черта в конце такой строки продолжает

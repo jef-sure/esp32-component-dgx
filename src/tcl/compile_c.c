@@ -579,6 +579,7 @@ static bool push_word(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, const 
         }
         return dgxt_comp_code_block(c, cmd, i, (dgxt_block_kind_t)kind[w->kind], what[w->kind]);
     }
+    if (!cw->text && w && w->kind == DGX_TCL_VAR) dgxt_comp_finds_vars(c);
     if (cw->text && w && w->kind == DGX_TCL_VAR && !dgxt_comp_check_var(c, cw->text, cw->len, false, pos)) return false;
     if (!cw->text && w && w->kind == DGX_TCL_METHOD)
         return dgxt_comp_fail(c, pos, "word \"", w->name, "\" of the kind method is the name of a method written as it is", NULL);

@@ -3,9 +3,10 @@
 # dgx_tcl_commands() of project_include.cmake: what a module calls (-u), the
 # warning of a command named only at run time and -k that answers it, the
 # tables of -H and -T kept to the commands called, two descriptions of one
-# command, the procedures of a module for a tool that packs it (-p),
-# files written only when what they hold changes, and an output refused
-# when it is a file read or a folder.
+# command, the procedures of a module for a tool that packs it (-p), the
+# warning of a variable nothing gives a value, files written only when what
+# they hold changes, and an output refused when it is a file read or a
+# folder.
 #
 #   check_build.sh dgx_tclc build-folder
 set -e
@@ -52,6 +53,66 @@ EOF2
 "$TCLC" -c build.tcmd -u "$OUT/proc.used" -k "light set" "$OUT/proc.tcl" 2>"$OUT/proc.err" || fail "-k with a subcommand: $(cat "$OUT/proc.err")"
 if "$TCLC" -c build.tcmd -u "$OUT/proc.used" -k lsrot "$OUT/proc.tcl" 2>"$OUT/proc.err"; then fail "-k took a name of nothing"; fi
 grep -qF "dgx_tclc: -k lsrot, KEEP of dgx_tcl_need(): no command of the core or in C" "$OUT/proc.err" || fail "-k lsrot: $(cat "$OUT/proc.err")"
+
+# a variable a procedure reads and nothing in it gives a value is warned of, once, with the name most like it
+cat >"$OUT/unset.tcl" <<'EOF2'
+const NEAR 90
+proc near {x} {
+    if {$x > $NEARR} {return 1}
+    return $NEAR$NEARR
+}
+proc wide {width} { return [expr {$widht + 1}] }
+proc none {} {
+    # set total 1
+    puts -total
+    return ${total}
+}
+oo::class create Car {
+    variable speed
+    constructor {} { set speed 1 }
+    method run {} { return $sped }
+    method stop {} { set speed 0 }
+}
+puts $top
+EOF2
+"$TCLC" "$OUT/unset.tcl" 2>"$OUT/unset.err" || fail "unset.tcl: $(cat "$OUT/unset.err")"
+sed "s|^$OUT/||" "$OUT/unset.err" >"$OUT/unset.txt"
+cat >"$OUT/unset.want" <<'EOF2'
+unset.tcl:3: warning: no value is given to the variable "NEARR" in this procedure; did you mean "NEAR"?
+unset.tcl:6: warning: no value is given to the variable "widht" in this procedure; did you mean "width"?
+unset.tcl:10: warning: no value is given to the variable "total" in this procedure
+unset.tcl:15: warning: no value is given to the variable "sped" in this procedure; did you mean "speed"?
+EOF2
+sort -t: -k2n "$OUT/unset.txt" | cmp -s - "$OUT/unset.want" || fail "unset.tcl: $(cat "$OUT/unset.txt")"
+# none of a variable that has a value, or may have one
+cat >"$OUT/given.tcl" <<'EOF2'
+proc fill {name} { upvar 1 $name a; set a 5 }
+proc callee {} { fill x; return $x }
+proc caller {} { uplevel 1 {set above 1} }
+proc above {} { caller; return $above }
+proc link {} { upvar 1 linked v; set v 1 }
+proc linked {} { link; return $linked }
+proc tail {} { tailcall set tailed 1 }
+proc tailed {} { tail; return $tailed }
+proc named {n} { set $n 1; return $gone }
+proc text {s} { eval $s; return $gone }
+proc scanned {n} { scan 1 %d $n; return $gone }
+proc linkto {n} { upvar 1 v $n; return $gone }
+proc globals {n} { global $n; return $gone }
+proc lists {l} { foreach {a b} $l { puts $a$b }; lassign $l c d; return $c$d }
+proc caught {} { catch { expr 1 } e o; try { expr 1 } on ok {r} { puts $r }; return $e$o }
+proc dicts {d} { dict for {k v} $d { puts $k$v }; dict set all a 1; return $all }
+proc others {} { global g; scan "1 2" "%d %d" p q; append t a; incr i; lappend l 1; return $g$p$q$t$i$l }
+proc later {} { if {[info exists late]} { return $late }; if {0} { puts $low }; set low 1 }
+proc escaped {} { puts \$cost }
+oo::class create Lamp {
+    variable on
+    constructor {} { set on 1 }
+    method get {} { return $on }
+}
+EOF2
+"$TCLC" "$OUT/given.tcl" 2>"$OUT/given.err" || fail "given.tcl: $(cat "$OUT/given.err")"
+[ ! -s "$OUT/given.err" ] || fail "a warning of a variable that may have a value: $(cat "$OUT/given.err")"
 
 # a subcommand made at run time keeps every subcommand of the command
 printf 'command light\ncore puts\n' | cmp -s - "$OUT/named.used" || fail "named.used: $(cat "$OUT/named.used")"

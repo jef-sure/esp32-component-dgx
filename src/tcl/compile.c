@@ -277,6 +277,7 @@ typedef struct builder
     uint32_t        evals;     /* scripts Tcl compiles when their command runs being compiled in place: as outside a procedure */
     uint8_t         nparams;   /* a procedure: its parameters, its first locals */
     bool            writes;    /* a procedure: a body run in its frame writes one of its parameters */
+    bool            finds;     /* a procedure: it names variables by values known only when it runs (dgxt_comp_finds_vars()) */
     bool            named;     /* the body of uplevel: it runs in a frame the compiler does not know, not in that of the code around it */
     uint32_t        globals[(DGXT_MAX_LOCALS + 31) / 32]; /* a procedure: its locals global names, as they may be global variables */
 } builder_t;
@@ -2532,6 +2533,11 @@ bool dgxt_comp_local(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos,
     return PUSH(c, b->locals, uint32_t, s);
 }
 
+void dgxt_comp_finds_vars(dgxt_comp_t *c)
+{
+    frame_builder(c)->finds = true;
+}
+
 bool dgxt_comp_has_locals(const dgxt_comp_t *c)
 {
     return frame_builder(c)->kind == DGXT_BLOCK_PROC;
@@ -2884,6 +2890,7 @@ static bool var_word(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cv
         }
     }
     v->form = DGXT_FORM_S;
+    dgxt_comp_finds_vars(c);
     return !push || push_word(c, w, cmd->depth, false);
 }
 
@@ -4157,7 +4164,7 @@ static bool check_var_words(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
     uint32_t    first = cmd->nwords, last = cmd->nwords;
     const char *text;
     size_t      len;
-    if ((!c->opts.cmds || !c->opts.cmds->nstructs) && c->mdef == NONE && !c->cconsts.len) return true;
+    if ((!c->opts.cmds || !c->opts.cmds->nstructs) && c->mdef == NONE && !c->cconsts.len && !c->opts.bodies) return true;
     if (cmd->core == DGXT_CORE_LSET) first = 1, last = 2;
     else if (cmd->core == DGXT_CORE_LASSIGN) first = 2;
     else if (cmd->core == DGXT_CORE_SCAN) first = 3;
@@ -4177,10 +4184,14 @@ static bool check_var_words(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
         if (sub >= 0 && (DICT_VAR_SUBS >> sub & 1)) first = 2, last = 3;
     }
     for (uint32_t i = 1; i < last && i < cmd->nwords; i++)
-        if (dgxt_comp_word(c, cmd, i).expand) return true;
+        if (dgxt_comp_word(c, cmd, i).expand) {
+            dgxt_comp_finds_vars(c);
+            return true;
+        }
     for (uint32_t i = first; i < last && i < cmd->nwords; i++) {
         if (!dgxt_comp_const(c, cmd, i, &text, &len)) {
             if (dgxt_comp_failed(c)) return false;
+            dgxt_comp_finds_vars(c);
             continue;
         }
         if (!dgxt_comp_check_var(c, text, len, false, dgxt_comp_pos(c, cmd, i))) return false;
@@ -4950,6 +4961,7 @@ bool dgxt_compile_tailcall(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
 
 bool dgxt_comp_invoke_dyn(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
 {
+    dgxt_comp_finds_vars(c);
     const char *name = dgxt_core[cmd->core].name;
     if (!dgxt_comp_push_string(c, name, strlen(name))) return false;
     if (as_list(c, cmd, 0))
@@ -5370,6 +5382,8 @@ static bool proc_body(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t s, const 
     bool raw;
     if (!compile_word_as(c, cmd->word + body, cmd->depth + 1, AS_SCRIPT, NONE, &raw) || !dgxt_comp_emit(c, DGXT_I_DONE)) return false;
     if (nparams && (c->b->writes || writes_params(c->b->code.data, c->b->code.len, nparams))) flags |= DGXT_PROC_KEEP;
+    if (c->opts.bodies && c->line_fixed == NONE && source_of(c, cmd->word + body, &from, &to))
+        c->opts.bodies(c->opts.bodies_arg, block, c->file, from, to, c->b->finds);
     if (!builder_end(c, s)) return false;
 
     *index = c->procs.len;
@@ -5541,6 +5555,7 @@ bool dgxt_compile_eval(dgxt_comp_t *c, const dgxt_ccmd_t *cmd)
             dgxt_comp_by_name(c, "eval", 4, NULL, 0, dgxt_comp_pos(c, cmd, 0));
             dgxt_comp_by_name(c, NULL, 0, NULL, 0, dgxt_comp_pos(c, cmd, i));
             if (cmd->nwords == 2 && !word_at(c, cmd->word + 1)->expand) return dgxt_comp_invoke_dyn(c, cmd);
+            dgxt_comp_finds_vars(c);
             /* several words joined by concat first, which a build that keeps only the commands its modules call keeps so */
             dgxt_ccmd_t words = *cmd;
             words.core        = DGXT_CORE_CONCAT;

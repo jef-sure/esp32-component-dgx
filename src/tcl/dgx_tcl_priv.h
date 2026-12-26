@@ -1736,6 +1736,17 @@ typedef struct
      */
     void (*phrase_calls)(void *phrases_arg, const char *cls, const dgx_tcl_command_t *d, uint32_t file, uint32_t line, const char *phrases,
                          const char *words);
+    /*
+     * The body of each procedure and method, for dgx_tclc to look for
+     * variables nothing gives a value: when it is not NULL, called with
+     * bodies_arg as each is compiled, with its block, which a later pass
+     * over the files may tell of again, its file, where the body lies in
+     * the text of the file, and whether it names variables by values known
+     * only when it runs, set $name or eval $script. A body that is no text
+     * of a file is not told of.
+     */
+    void (*bodies)(void *bodies_arg, uint32_t block, uint32_t file, uint32_t from, uint32_t to, bool finds);
+    void *bodies_arg;
 } dgxt_compile_opts_t;
 
 /*
@@ -1993,6 +2004,8 @@ void dgxt_comp_mark_global(dgxt_comp_t *c, uint8_t slot);
  * level.
  */
 bool dgxt_comp_check_var(dgxt_comp_t *c, const char *name, size_t len, bool global, uint32_t pos);
+/* tells that the procedure being compiled names a variable by a value known only when it runs (opts.bodies) */
+void dgxt_comp_finds_vars(dgxt_comp_t *c);
 /* a name of the module, made when new */
 bool dgxt_comp_name(dgxt_comp_t *c, const char *name, size_t len, dgxt_name_kind_t kind, uint16_t *index);
 /* whether the code being compiled is at the global level, where variables are global: any block but that of a procedure */

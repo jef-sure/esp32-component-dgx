@@ -35,6 +35,10 @@
  *  hides one of the same name of an earlier one. Errors are printed as
  *  file:line: text and the exit code is 1.
  *
+ *  A variable a procedure or a method reads and nothing in it gives a value
+ *  is told of as a warning, file:line: warning: text, with the name most
+ *  like it: warn_unset() says when.
+ *
  *  -p writes a line for each procedure of the module, in the order of its
  *  table, which is a list of Tcl of three elements: its name, its number
  *  there and the number of its local variables, those of its loops foreach
@@ -2064,6 +2068,206 @@ static bool add_library(dgx_tcl_memory_t *memory, const char *name)
     return true;
 }
 
+/* ---- Variables nothing gives a value ----------------------------------- */
+
+/* the bodies of the procedures, each by its block: the last pass of the compiler over the files tells of the blocks of the module */
+typedef struct
+{
+    uint32_t file, from, to;
+    bool     known, finds;
+} body_t;
+
+typedef struct
+{
+    body_t  *items;
+    uint32_t cap;
+    bool     failed;
+} bodies_t;
+
+/* opts.bodies of the compiler */
+static void add_body(void *arg, uint32_t block, uint32_t file, uint32_t from, uint32_t to, bool finds)
+{
+    bodies_t *b = arg;
+    if (block >= b->cap) {
+        uint32_t cap  = block * 2 + 16;
+        body_t  *more = realloc(b->items, cap * sizeof *more);
+        if (!more) {
+            b->failed = true;
+            return;
+        }
+        memset(more + b->cap, 0, (cap - b->cap) * sizeof *more);
+        b->items = more;
+        b->cap   = cap;
+    }
+    b->items[block] = (body_t){file, from, to, true, finds};
+}
+
+static bool name_byte(char ch)
+{
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || (unsigned char)ch >= 0x80;
+}
+
+/*
+ * The next place from at on, up to end, where text has the name as a whole
+ * word, out of comments: read, $name or ${name}, or else. An option of its
+ * name, -name, is no place of it, nor is a dollar after a backslash. end
+ * when there is none.
+ */
+static uint32_t name_next(const char *text, uint32_t at, uint32_t end, const char *name, uint32_t len, bool read)
+{
+    for (uint32_t i = at; len && i + len <= end; i++) {
+        if (memcmp(text + i, name, len) || (i && name_byte(text[i - 1])) || (i + len < end && name_byte(text[i + len]))) continue;
+        uint32_t dollar = i && text[i - 1] == '{' ? i - 1 : i, line = i;
+        bool     is     = dollar && text[dollar - 1] == '$' && !(dollar > 1 && text[dollar - 2] == '\\');
+        if (is != read) continue;
+        if (!read && i > 1 && text[i - 1] == '-' && (text[i - 2] == ' ' || text[i - 2] == '\t' || text[i - 2] == '\n')) continue;
+        while (line && text[line - 1] != '\n')
+            line--;
+        while (text[line] == ' ' || text[line] == '\t')
+            line++;
+        if (text[line] != '#') return i;
+    }
+    return end;
+}
+
+/* the changes that make one name of the other: a byte put in, left out or in place of another, or two changed over */
+static uint32_t name_distance(const char *a, size_t la, const char *b, size_t lb)
+{
+    uint32_t d[3][66];
+    if (la > 64 || lb > 64) return UINT32_MAX;
+    for (size_t j = 0; j <= lb; j++)
+        d[0][j] = (uint32_t)j;
+    for (size_t i = 1; i <= la; i++) {
+        uint32_t *row = d[i % 3], *up = d[(i + 2) % 3], *above = d[(i + 1) % 3];
+        row[0] = (uint32_t)i;
+        for (size_t j = 1; j <= lb; j++) {
+            uint32_t least = up[j - 1] + (a[i - 1] != b[j - 1]);
+            if (up[j] + 1 < least) least = up[j] + 1;
+            if (row[j - 1] + 1 < least) least = row[j - 1] + 1;
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] && above[j - 2] + 1 < least) least = above[j - 2] + 1;
+            row[j] = least;
+        }
+    }
+    return d[la % 3][lb];
+}
+
+/* the name most like one, of those near it */
+typedef struct
+{
+    const char *name;
+    size_t      len;
+    uint32_t    least; /* one more than the changes allowed at first, then those of near */
+    const char *near;
+    size_t      nlen;
+} like_t;
+
+static void like(like_t *k, const char *name, size_t len)
+{
+    uint32_t d = name_distance(k->name, k->len, name, len);
+    if (!d || d >= k->least) return;
+    k->least = d;
+    k->near  = name;
+    k->nlen  = len;
+}
+
+/* the names the lines const and variable of a file give, wherever they lie */
+static void like_given(like_t *k, const dgxt_source_t *file)
+{
+    for (uint32_t i = 0; i < file->len;) {
+        uint32_t end = i, at = i, from;
+        while (end < file->len && file->text[end] != '\n')
+            end++;
+        i = end + 1;
+        while (at < end && (file->text[at] == ' ' || file->text[at] == '\t'))
+            at++;
+        bool one = end - at > 6 && !memcmp(file->text + at, "const ", 6), all = end - at > 9 && !memcmp(file->text + at, "variable ", 9);
+        if (!one && !all) continue;
+        at += one ? 6 : 9;
+        do {
+            while (at < end && !name_byte(file->text[at]))
+                at++;
+            for (from = at; at < end && name_byte(file->text[at]);)
+                at++;
+            if (at > from) like(k, file->text + from, at - from);
+        } while (all && at < end);
+    }
+}
+
+/* whether a block reads or writes local slot as a variable of the object of its method */
+static bool slot_of_object(const dgxt_unit_t *u, uint32_t block, uint32_t slot)
+{
+    const uint8_t *code = dgxt_unit_code(u, block);
+    uint32_t       size = u->blocks[block].size;
+    dgxt_insn_t    in;
+    for (uint32_t pc = 0; pc < size && dgxt_insn_decode(code, size, pc, &in); pc += in.len)
+        if (in.op == DGXT_I_OBJVAR && code[pc + 1] == slot) return true;
+    return false;
+}
+
+/*
+ * Whether a body that reaches the variables of its caller names one: with
+ * uplevel 1 {set name 1}, upvar 1 name x or tailcall set name 1 it may
+ * give a value to that of a procedure that calls it.
+ */
+static bool caller_named(const bodies_t *bodies, const dgxt_source_t *files, const char *name, uint32_t len)
+{
+    for (uint32_t i = 0; i < bodies->cap; i++) {
+        const body_t *b = &bodies->items[i];
+        if (!b->known) continue;
+        const char *text = files[b->file].text;
+        bool        up   = name_next(text, b->from, b->to, "uplevel", 7, false) != b->to || name_next(text, b->from, b->to, "upvar", 5, false) != b->to ||
+                  name_next(text, b->from, b->to, "tailcall", 8, false) != b->to;
+        if (up && name_next(text, b->from, b->to, name, len, false) != b->to) return true;
+    }
+    return false;
+}
+
+/*
+ * A warning of each variable a procedure or a method reads and nothing in
+ * it gives a value or names otherwise: a name written wrong, as a rule. A
+ * name that stands in the body without a dollar, as that of set, or of a
+ * procedure that links to it by upvar, may have one, and so may one a
+ * procedure of the files names in its caller, and any where the body names
+ * variables by values known only when it runs.
+ */
+static void warn_unset(const dgxt_unit_t *u, const bodies_t *bodies, const dgxt_source_t *files, uint32_t nfiles, const dgxt_tcmd_t *cmds)
+{
+    for (uint32_t bi = 0; bi < u->head->nblocks && bi < bodies->cap; bi++) {
+        const body_t       *b     = &bodies->items[bi];
+        const dgxt_block_t *blk   = &u->blocks[bi];
+        const uint16_t     *names = dgxt_block_locals(u, blk);
+        if (!b->known || b->finds || blk->kind != DGXT_BLOCK_PROC) continue;
+        for (uint32_t i = blk->nparams; i < blk->nlocals; i++) {
+            if (names[i] == DGXT_NONE16) continue;
+            const dgxt_ustr_t *s    = dgxt_unit_str(u, names[i]);
+            const char        *name = dgxt_ustr_bytes(s), *text = files[b->file].text;
+            uint32_t           at   = name_next(text, b->from, b->to, name, s->len, true), line = 1;
+            if (at == b->to || name_next(text, b->from, b->to, name, s->len, false) != b->to || slot_of_object(u, bi, i) ||
+                caller_named(bodies, files, name, s->len))
+                continue;
+            for (uint32_t k = 0; k < at; k++)
+                line += text[k] == '\n';
+            like_t near = {.name = name, .len = s->len, .least = s->len < 3 ? 1 : s->len < 5 ? 2 : 3};
+            for (uint32_t k = 0; k < blk->nlocals; k++)
+                if (names[k] != DGXT_NONE16) {
+                    const dgxt_ustr_t *o     = dgxt_unit_str(u, names[k]);
+                    const char        *other = dgxt_ustr_bytes(o);
+                    /* not another name nothing gives a value */
+                    if (k < blk->nparams || slot_of_object(u, bi, k) || name_next(text, b->from, b->to, other, o->len, false) != b->to)
+                        like(&near, other, o->len);
+                }
+            for (uint32_t k = 0; k < cmds->nconsts; k++)
+                like(&near, cmds->consts[k].name, strlen(cmds->consts[k].name));
+            for (uint32_t k = 0; k < nfiles; k++)
+                like_given(&near, &files[k]);
+            fprintf(stderr, "%s:%u: warning: no value is given to the variable \"%.*s\" in this procedure", files[b->file].name, (unsigned)line,
+                    (int)s->len, name);
+            if (near.near) fprintf(stderr, "; did you mean \"%.*s\"?", (int)near.nlen, near.near);
+            fputc('\n', stderr);
+        }
+    }
+}
+
 /* ---- What a module calls, -u ------------------------------------------ */
 
 /* the calls of a module by names known only at run time, file:line each, and the lines of -u */
@@ -2894,6 +3098,9 @@ int main(int argc, char **argv)
         opts.by_instance = by_instance;
         opts.arg         = &calls;
     }
+    bodies_t bodies = {0};
+    opts.bodies     = add_body;
+    opts.bodies_arg = &bodies;
     /* with -l the tables of lines go to a file of their own, with the names of the procedures, which the module may leave out */
     dgxt_lines_made_t made = {.m = &memory};
     if (lines_out) {
@@ -2931,6 +3138,10 @@ int main(int argc, char **argv)
                     (unsigned)why.block, (unsigned)why.addr);
             status = 1;
         } else {
+            if (bodies.failed) {
+                fprintf(stderr, "dgx_tclc: out of memory\n");
+                status = 1;
+            } else warn_unset(&unit, &bodies, files, (uint32_t)nfiles, &cmds);
             if (listing) dgxt_unit_listing(&unit, put_stdout, NULL);
             if (calls_out) module_calls(&unit, &calls);
             if (lines_out && !write_lines(lines_out, &unit, &made, files, (uint32_t)nfiles)) status = 1;
@@ -2979,6 +3190,7 @@ int main(int argc, char **argv)
     free(phrases.lines.text);
     for (size_t i = 0; i < nfiles; i++)
         free((void *)files[i].text);
+    free(bodies.items);
     free(files);
     free_libraries();
     dgxt_tcmd_free(&cmds);

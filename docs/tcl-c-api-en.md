@@ -4798,6 +4798,23 @@ dgx_tclc -w module.lines [-w module.lines]... [error.txt]
   menu.tcl:2: warning: this command is named only when the script runs, and the firmware keeps the commands of the core and in C that the scripts of its build call by their names, and those that KEEP of dgx_tcl_need() names (dgx_tclc -k)
   ```
 
+- A variable that a procedure or a method reads and that nothing in it
+  gives a value is warned of: as a rule its name is misspelled. The
+  warning suggests the closest name among the constants, the parameters
+  and the other variables, when there is one:
+
+  ```
+  k.tcl:3: warning: no value is given to the variable "NEARR" in this procedure; did you mean "NEAR"?
+  ```
+
+  The module is still written, and reading the variable is the error
+  `can't read "NEARR": no such variable` when the script runs. There is no
+  warning when the variable may get a value: its name stands in the
+  procedure without the dollar sign, as in `set x 1`, `global x` or
+  `fill x`; a procedure that uses `upvar`, `uplevel` or `tailcall` names it;
+  or the procedure makes names or scripts at run time, as `set $name 1` and
+  `eval $script` do. Code outside procedures is not checked.
+
 - A file is read as `tclsh` reads one: CR LF at the end of a line, as an
   editor of Windows or git with `autocrlf` writes it, and a CR alone are
   LF. A backslash at the end of such a line goes on with the line, and a
