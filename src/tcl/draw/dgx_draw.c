@@ -14,7 +14,9 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
+#include "../../draw/dgx_draw_priv.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
 #include "dgx_snapshot.h"
@@ -471,7 +473,7 @@ dgx_tcl_status_t dgx_tcl_draw_polyline(dgx_tcl_call_t *call, dgx_screen_t *scree
     return status;
 }
 
-dgx_tcl_status_t dgx_tcl_draw_bezier(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, int32_t color, int32_t width, int32_t pieces)
+dgx_tcl_status_t dgx_tcl_draw_bezier(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, int32_t color, int32_t width, int32_t pieces, bool soft)
 {
     uint32_t c;
     bool     all_whole;
@@ -481,9 +483,13 @@ dgx_tcl_status_t dgx_tcl_draw_bezier(dgx_tcl_call_t *call, dgx_screen_t *screen,
         color_of(call, screen, color, &c) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
     if (pieces < 0 || pieces > 1000) return dgx_tcl_errorf(call, "bad pieces %d: must be from 0 to 1000", (int)pieces);
+    /* on any other screen DGX draws with a hard pen */
+    if (soft && !dgx_pen_is_soft(screen, DGX_PEN_SOFT | 1))
+        return dgx_tcl_error(call, DGX_TCL_LIT("-soft draws on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut"));
     if (points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    if (n == 3) dgx_draw_bezier3(screen, pts.p, (int)pieces, (int)width, c);
-    else dgx_draw_bezier4(screen, pts.p, (int)pieces, (int)width, c);
+    const int pen = (int)width | (soft ? DGX_PEN_SOFT : 0);
+    if (n == 3) dgx_draw_bezier3(screen, pts.p, (int)pieces, pen, c);
+    else dgx_draw_bezier4(screen, pts.p, (int)pieces, pen, c);
     points_free(&pts);
     return DGX_TCL_OK;
 }
@@ -582,8 +588,55 @@ dgx_tcl_status_t dgx_tcl_draw_texture(dgx_tcl_call_t *call, dgx_screen_t *screen
 /* the opacities of the values of a texture of 8 bits whose value 0 is not drawn */
 static const uint8_t all_but_0[256] = {[1 ... 255] = 255};
 
+/* what a quad lets through besides its colors, by the words of a script */
+typedef struct {
+    bool            transparent;
+    int32_t         opacity;
+    dgx_tcl_list_t  opacities;
+    dgx_tcl_value_t alpha;
+} seen_t;
+
+static bool opacity_ok(dgx_tcl_call_t *call, int32_t opacity)
+{
+    return (opacity >= 0 && opacity <= 255) || (dgx_tcl_errorf(call, "bad opacity %d: must be from 0 to 255", (int)opacity), false);
+}
+
+/* the opacities of the values of a texture of 8 bits into shares, and those of its pixels; false with the error set */
+static bool opacities_of(dgx_tcl_call_t *call, const seen_t *seen, dgx_texture_quad_t *q, uint8_t shares[256])
+{
+    const size_t n = dgx_tcl_list_count(seen->opacities);
+    dgx_tcl_str_t alpha;
+    if (!opacity_ok(call, seen->opacity) || dgx_tcl_value_str(call, seen->alpha, &alpha) != DGX_TCL_OK) return false;
+    if (n % 2) return dgx_tcl_error(call, DGX_TCL_LIT("bad opacities: must be {value opacity ?value opacity ...?}")), false;
+    if (alpha.len) {
+        void *object;
+        if (dgx_tcl_value_ref(call, seen->alpha, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return false;
+        q->alpha_map = object;
+        if (q->alpha_map->color_bits != 8 || q->alpha_map->width < q->texture->width || q->alpha_map->height < q->texture->height)
+            return dgx_tcl_error(call, DGX_TCL_LIT("-alpha is a screen in memory of 8 bits at least as large as the texture")), false;
+    }
+    if (seen->opacity == 255 && !n) {
+        if (seen->transparent && q->texture->color_bits == 8) q->alpha = all_but_0;
+        else if (seen->transparent) q->flags |= DGX_TEXTURE_KEY; /* the key 0 */
+        return true;
+    }
+    if (q->texture->color_bits != 8) return dgx_tcl_error(call, DGX_TCL_LIT("-opacity and -opacities are for a texture of 8 bits: one of 16 takes -alpha")), false;
+    memset(shares, (int)seen->opacity, 256);
+    if (seen->transparent) shares[0] = 0;
+    for (size_t i = 0; i < n; i += 2) {
+        int32_t value, share;
+        if (dgx_tcl_list_int(call, seen->opacities, i, &value) != DGX_TCL_OK || dgx_tcl_list_int(call, seen->opacities, i + 1, &share) != DGX_TCL_OK)
+            return false;
+        if (value < 0 || value > 255) return dgx_tcl_errorf(call, "bad value %d: must be from 0 to 255", (int)value), false;
+        if (!opacity_ok(call, share)) return false;
+        shares[value] = (uint8_t)((share * seen->opacity + 127) / 255);
+    }
+    q->alpha = shares;
+    return true;
+}
+
 /* a quad by the words that ask for more than whole pixels: its corners in sixteenths of a pixel, a whole x its left edge */
-static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_texture_quad_t *q, bool transparent,
+static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_texture_quad_t *q, const seen_t *seen,
                                   bool soft, bool bilinear, int32_t paper)
 {
     const int from = q->texture->color_bits, to = screen->color_bits;
@@ -604,14 +657,15 @@ static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dg
         q->flags |= DGX_TEXTURE_PAPER;
     }
     /* a screen of 8 bits holds brightness here, as the colors drawn on it become */
-    if (to == 8 && (soft || bilinear)) q->flags |= DGX_TEXTURE_INK;
-    if (transparent && from == 8) q->alpha = all_but_0;
-    else if (transparent) q->flags |= DGX_TEXTURE_KEY; /* the key 0 */
+    uint8_t shares[256];
+    if (!opacities_of(call, seen, q, shares)) return DGX_TCL_ERROR;
+    if (to == 8 && (soft || bilinear || q->alpha == shares || q->alpha_map)) q->flags |= DGX_TEXTURE_INK;
     return texture_done(call, dgx_draw_texture_quad_with(screen, q));
 }
 
 dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_screen_t *texture, int32_t tx, int32_t ty,
-                                   int32_t tw, int32_t th, dgx_tcl_value_t lut, bool transparent, bool soft, bool bilinear, int32_t paper)
+                                   int32_t tw, int32_t th, dgx_tcl_value_t lut, bool transparent, bool soft, bool bilinear, int32_t paper, int32_t opacity,
+                                   dgx_tcl_list_t opacities, dgx_tcl_value_t alpha)
 {
     const uint16_t *colors = NULL;
     bool     all_whole;
@@ -620,9 +674,12 @@ dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, d
     if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK) return DGX_TCL_ERROR;
     texture_part(texture, tx, ty, &tw, &th);
     if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
-    if (colors || transparent || soft || bilinear || paper != -1) {
+    const seen_t  seen = {transparent, opacity, opacities, alpha};
+    dgx_tcl_str_t map;
+    if (dgx_tcl_value_str(call, alpha, &map) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (colors || transparent || soft || bilinear || paper != -1 || opacity != 255 || dgx_tcl_list_count(opacities) || map.len) {
         dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors};
-        return quad_with(call, screen, points, &q, transparent, soft, bilinear, paper);
+        return quad_with(call, screen, points, &q, &seen, soft, bilinear, paper);
     }
     if (points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const esp_err_t err = dgx_draw_texture_quad(screen, pts.p, texture, (int)tx, (int)ty, (int)tw, (int)th);

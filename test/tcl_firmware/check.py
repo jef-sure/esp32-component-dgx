@@ -66,7 +66,7 @@ DRAW_NOT_CALLED = {"dgx_tcl_draw_fill", "dgx_tcl_draw_pixel_set", "dgx_tcl_draw_
 DRAW_NEVER = ("dgx_font_", "dgx_hw_", "dgx_utf8_", "dgx_jpeg_", "dgx_jd_", "dgx_bezier", "dgx_draw_bezier", "dgx_draw_arc",
               "dgx_fill_ring", "dgx_draw_wedge", "dgx_draw_texture", "dgx_scroll", "dgx_morph", "dgx_image_blit", "dgx_image_file_image",
               "dgx_image_file_colors", "dgx_image_file_frame", "dgx_image_file_delay", "dgx_tcl_image_image_draw",
-              "dgx_tcl_image_image_count", "dgx_tcl_image_image_delay", "dgx_tcl_image_image_frame", "dgx_tcl_morphs_", "dgx_tcl_writings_", "dgx_tcl_jpegs_", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
+              "dgx_tcl_image_image_count", "dgx_tcl_image_image_delay", "dgx_tcl_image_image_frame", "dgx_tcl_morphs_", "dgx_tcl_writings_", "dgx_tcl_strokes_", "dgx_tcl_jpegs_", "dgx_chart_", "dgx_tcl_charts_", "dgx_tcl_chart_type")
 
 
 def symbols(build):

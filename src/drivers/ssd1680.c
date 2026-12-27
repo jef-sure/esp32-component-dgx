@@ -338,9 +338,24 @@ static void ssd1680_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx
     dgx_ssd1680_set_area(_scr, 0, (uint16_t)(_scr->width - 1), 0, (uint16_t)(_scr->height - 1));
 }
 
+static esp_err_t ssd1680_refresh(dgx_screen_t *scr)
+{
+    dgx_ssd1680_refresh(scr);
+    return ESP_OK;
+}
+
+/* the ink nearest to a color */
+static uint32_t ssd1680_rgb(uint8_t r, uint8_t g, uint8_t b)
+{
+    return dgx_rgb_to_bwr(r, g, b);
+}
+
 /* e-paper has no backlight, and its picture stays without power: nothing to turn off */
 static const dgx_screen_control_t dgx_ssd1680_control = {
     .orientation = ssd1680_orientation,
+    .refresh     = ssd1680_refresh,
+    .busy        = dgx_ssd1680_busy,
+    .rgb         = ssd1680_rgb,
 };
 
 static void dgx_ssd1680_destroy(dgx_screen_t **_pscr)

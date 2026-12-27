@@ -24,6 +24,8 @@ subcommand dgx lut get {lut value} {place int}
 # colors are place color ?place color ...?
 subcommand dgx lut set {lut value} {colors args}
 subcommand dgx lut fill {lut value} {colors list}
+# a table made the mix of two, or of one and a color, from a at 0 to b at 1
+subcommand dgx lut mix {lut value} {a value} {b value} {t float}
 subcommand dgx lut destroy {lut value}
 # the palette of a picture of dgx_image.tcmd as a new table
 subcommand dgx image lut {picture value}

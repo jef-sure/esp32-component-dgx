@@ -215,16 +215,16 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   которые повторяются, они держат до 4 КБ ОЗУ на интерпретатор.
 - [Команды `dgx`](#наборы-gpio-dgx-romfs-и-vector) занимают на ESP32 с `-Os` 1,8 КБ
   flash в прошивке, чьи скрипты вызывают одну из них, `dgx line`, и 16 КБ с
-  тридцатью пятью; экраны в памяти добавляют 4 байта ОЗУ. Пять команд
-  `dgx display` добавляют ещё 0,9 КБ. Пять команд
+  тридцатью пятью; экраны в памяти добавляют 4 байта ОЗУ. Команды `dgx display`
+  добавляют ещё 1,4 КБ. Пять команд
   картинок, `dgx image`, добавляют ещё 2,3 КБ, не считая функций DGX,
   которые читают файлы и рисуют картинки. Команды графиков занимают 8,3 КБ,
   не считая 8,4 КБ графиков DGX, которые они вызывают. Четыре команды
   `dgx writing` занимают 2,8 КБ, не считая рукописного текста самой DGX,
-  `dgx morph` — 3 КБ, не считая превращений DGX, а `dgx glow` — 4 КБ
+  `dgx stroke` — 2,1 КБ, `dgx morph` — 4,5 КБ, не считая превращений DGX, а `dgx glow` — 4 КБ
   вместе со свечением DGX. `dgx overlay` занимает 3,5 КБ вместе со слоем
   DGX, а `dgx jpeg` — 1,4 КБ, не считая 26 КБ декодера. Кадр стека команды —
-  не больше 352 байт, у `dgx vscreen copy` с `-mask` 560, у
+  не больше 352 байт, у `dgx quad` 496, у `dgx vscreen copy` с `-mask` 560, у
   `dgx chart pie` 768. Функции DGX, которые они
   вызывают, стоят столько же, сколько при вызове из C. Команда держит все
   функции, к которым ведут её опции: `dgx line` тянет штрихи пера и фигуры
@@ -5067,13 +5067,14 @@ puts [format "%.1f C" [tsens celsius &chip]]
 нет. Программа без запросов добавляет его сама: `dgx_tcl_add_commands()`
 с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок, с
 `dgx_tcl_charts_commands` для графиков, с `dgx_tcl_writings_commands` для
-рукописного текста, при `DGX_ENABLE_VSCREEN` с
+рукописного текста, с `dgx_tcl_strokes_commands` для линий, которые
+рисуются по частям, при `DGX_ENABLE_VSCREEN` с
 `dgx_tcl_vscreen_commands` и, для картинок JPEG,
 `dgx_tcl_jpegs_commands`, а при `DGX_ENABLE_MORPH` с
 `dgx_tcl_morphs_commands` — они объявлены в заголовках, которые делает
 сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h`,
-`dgx_writing_tcl.h`, `dgx_vscreen_tcl.h`, `dgx_jpeg_tcl.h` и
-`dgx_morph_tcl.h`. Вызовы для программы — в `dgx_tcl_draw.h`.
+`dgx_writing_tcl.h`, `dgx_stroke_tcl.h`, `dgx_vscreen_tcl.h`,
+`dgx_jpeg_tcl.h` и `dgx_morph_tcl.h`. Вызовы для программы — в `dgx_tcl_draw.h`.
 
 Программа даёт скриптам, на чём и чем рисовать:
 
@@ -5186,13 +5187,15 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
 | `dgx snapshot` | `dgx_screen_snapshot_print()` |
-| `dgx display backlight`, `dgx display brightness` | `dgx_screen_backlight()`, `dgx_screen_brightness()` |
+| `dgx display backlight`, `dgx display brightness`, `dgx display contrast` | `dgx_screen_backlight()`, `dgx_screen_brightness()`, `dgx_screen_contrast()` |
 | `dgx display on`, `dgx display off` | `dgx_screen_display()` |
 | `dgx display turn` | `dgx_screen_orientation()` |
+| `dgx display refresh`, `dgx display busy` | `dgx_screen_refresh()`, `dgx_screen_busy()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
 | `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; с `-lut` и `-mask` — `dgx_vscreen8_region_to_screen16()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
 | `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
+| `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()` |
 | `dgx lut get`, `dgx lut destroy` | нет |
 | `dgx jpeg size` | `dgx_jpeg_size()` |
 | `dgx jpeg draw` | `dgx_jpeg_draw()` |
@@ -5204,6 +5207,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx writing size` | `dgx_hw_bounds()` |
 | `dgx writing new` | `dgx_hw_pace()`, `dgx_hw_writing_begin_with()`, `dgx_hw_text_effort()` |
 | `dgx writing step` | `dgx_hw_writing_draw_to()` |
+| `dgx stroke new`, `dgx stroke length` | `dgx_bezier3_begin()`, `dgx_bezier4_begin()`, `dgx_bezier_length()` |
+| `dgx stroke step` | `dgx_bezier_draw_to()`; для двух точек, `dgx_draw_thick_segment_part()` |
+| `dgx morph picture` | `dgx_morph_plan()` |
 | `dgx morph new` | `dgx_morph_glyph_create()`; с `-by cells` — `dgx_morph_plan()`; для рукописного шрифта — `dgx_hw_morph_create()` для одного символа и `dgx_hw_morph_text_create()` для текста длиннее |
 | `dgx morph size` | для рукописного шрифта `dgx_hw_morph_bounds()` |
 | `dgx morph draw` | `dgx_morph_glyph_draw()`, `dgx_morph_draw()` с `dgx_morph_sprite_dot()`, в свечение — с `dgx_morph_glow_dot()`; для рукописного шрифта — `dgx_hw_morph_draw_with()` |

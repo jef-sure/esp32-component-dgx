@@ -2,8 +2,9 @@
  * dgx_display.c
  *
  *  The commands dgx display of the Tcl interpreter, described in
- *  dgx_draw.tcmd: the backlight, the brightness, the picture shown or not
- *  and the turn of a display, each by the call of dgx_screen.h of that name.
+ *  dgx_draw.tcmd: the backlight, the brightness, the contrast, the picture
+ *  shown or not, the turn of a display and the refresh of e-paper, each by the
+ *  call of dgx_screen.h of that name.
  *  What a display cannot do is an error of the script.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -30,6 +31,24 @@ dgx_tcl_status_t dgx_tcl_draw_display_brightness(dgx_tcl_call_t *call, dgx_scree
 {
     if (level < 0 || level > 255) return dgx_tcl_errorf(call, "bad brightness %d: must be from 0 to 255", (int)level);
     return told(call, dgx_screen_brightness(screen, (uint8_t)level), "the screen has no brightness to set");
+}
+
+dgx_tcl_status_t dgx_tcl_draw_display_contrast(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t level)
+{
+    if (level < 0 || level > 255) return dgx_tcl_errorf(call, "bad contrast %d: must be from 0 to 255", (int)level);
+    return told(call, dgx_screen_contrast(screen, (uint8_t)level), "the screen has no contrast to set");
+}
+
+/* a second refresh would hold every script until the first one ends, about 20 s: the script waits for that itself */
+dgx_tcl_status_t dgx_tcl_draw_display_refresh(dgx_tcl_call_t *call, dgx_screen_t *screen)
+{
+    if (dgx_screen_busy(screen)) return dgx_tcl_error(call, DGX_TCL_LIT("the panel is still changing its picture: dgx display busy tells when it is done"));
+    return told(call, dgx_screen_refresh(screen), "the screen shows what is drawn by itself: only e-paper is refreshed");
+}
+
+dgx_tcl_status_t dgx_tcl_draw_display_busy(dgx_tcl_call_t *call, dgx_screen_t *screen)
+{
+    return dgx_tcl_return_bool(call, dgx_screen_busy(screen));
 }
 
 dgx_tcl_status_t dgx_tcl_draw_display_on(dgx_tcl_call_t *call, dgx_screen_t *screen)

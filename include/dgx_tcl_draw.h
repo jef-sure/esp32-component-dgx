@@ -20,7 +20,7 @@
  *     dgx triangle screen x0 y0 x1 y1 x2 y2 color ?-fill?
  *     dgx polygon screen points color ?-fill? ?paint?
  *     dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monotone? ?paint?
- *     dgx bezier screen points color ?-width w? ?-pieces n?
+ *     dgx bezier screen points color ?-width w? ?-pieces n? ?-soft?
  *     dgx text draw screen x y text ?-font font? ?-color color? ?-bg color? ?-paper color? ?-mono? ?-hard? ?-scale n?
  *              ?-field width? ?-align left|center|right?
  *                                                  gives how far the text goes along its line
@@ -29,6 +29,7 @@
  *     dgx scroll screen x y width height dx dy ?-fill color?
  *     dgx texture screen x y width height texture ?tx ty tw th?
  *     dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
+ *              ?-opacity n? ?-opacities list? ?-alpha screen?
  *     dgx clip screen ?x y width height?           without the rectangle gives the clip
  *     dgx unclip screen
  *     dgx batch screen body                        the body drawn as one update
@@ -76,6 +77,10 @@
  *     dgx display on screen                        its picture shown, or not, dgx display off
  *     dgx display turn screen degrees              its picture turned clockwise from how the program set it up
  *
+ *     dgx display contrast screen level            how strongly the pixels of a liquid crystal are driven, 0 to 255
+ *     dgx display refresh screen                   what is drawn put on e-paper
+ *     dgx display busy screen                      true while e-paper is changing its picture
+ *
  *   With DGX_ENABLE_VSCREEN, screens in memory:
  *
  *     dgx vscreen new ?name? width height ?-bits bits?
@@ -92,6 +97,7 @@
  *     dgx lut set lut place color ?place color …?  the colors from the first place to the last, even ramps between them
  *     dgx lut fill lut {place color ?place color …?}
  *                                                  the colors of a table a script made, anew
+ *     dgx lut mix lut a b t                        the mix of two tables, or of a table and a color, from a at 0 to b at 1
  *     dgx image lut picture                        the palette of a picture as a new table
  *     dgx lut destroy lut                          a table a script made, before its last reference goes
  *     dgx vscreen destroy screen                   a screen a script made, before its last reference goes
@@ -112,6 +118,13 @@
  *                                                  gives a writing, a text to be written on step by step
  *     dgx writing step writing t                   writes it on up to t, from 0 to 1; true when it is finished
  *
+ *   A line or a curve drawn as a pen goes:
+ *
+ *     dgx stroke new screen points color ?-width n? ?-pieces n? ?-soft?
+ *                                                  gives a line of 2 points, or a curve of 3 or 4, to be drawn on
+ *     dgx stroke step stroke t                     draws it on up to t, from 0 to 1; true when it is finished
+ *     dgx stroke length stroke                     gives the way of the pen in pixels
+ *
  *   With DGX_ENABLE_VSCREEN, JPEG pictures, given by their bytes or by a reference of dgx_tcl_jpeg_type:
  *
  *     dgx jpeg size picture ?-reduce 1|2|4|8?      gives {width height}
@@ -119,8 +132,11 @@
  *
  *   With DGX_ENABLE_MORPH, one text turning into another:
  *
- *     dgx morph new from to ?-font font? ?-by order|cells|strokes? ?-joined?
+ *     dgx morph new from to ?-font font? ?-by order|cells|strokes|life? ?-joined? ?-radius n? ?-merge? ?-mergeradius n?
  *                                                  gives a morph of one text into another; {} for no text
+ *     dgx morph picture from to ?-by cells|life? ?-radius n? ?-merge? ?-mergeradius n?
+ *                                                  gives a morph of the pixels of a screen that are not black into those
+ *                                                  of another; {} for no picture
  *     dgx morph size morph ?-scale n? ?-dot n? ?-width n?
  *                                                  gives {left top width height} of what its frames paint, from x y
  *     dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n? ?-stagger n? ?-soft?
@@ -156,9 +172,9 @@
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
  * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands,
- * dgx_tcl_writings_commands, dgx_tcl_vscreen_commands, dgx_tcl_jpegs_commands and dgx_tcl_morphs_commands, declared in
- * the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h, dgx_writing_tcl.h, dgx_vscreen_tcl.h,
- * dgx_jpeg_tcl.h and dgx_morph_tcl.h.
+ * dgx_tcl_writings_commands, dgx_tcl_strokes_commands, dgx_tcl_vscreen_commands, dgx_tcl_jpegs_commands and
+ * dgx_tcl_morphs_commands, declared in the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h,
+ * dgx_writing_tcl.h, dgx_stroke_tcl.h, dgx_vscreen_tcl.h, dgx_jpeg_tcl.h and dgx_morph_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
@@ -302,11 +318,17 @@ void dgx_tcl_morphs_glow_release(dgx_tcl_glow_t *glow);
 /** @brief A text of dgx writing new, from the common heap: it holds its screen, its font and a copy of the text. */
 typedef struct dgx_tcl_writing_t dgx_tcl_writing_t;
 
+/** @brief A line a script draws as a pen goes, of dgx stroke new. */
+typedef struct dgx_tcl_stroke_t dgx_tcl_stroke_t;
+
 /**
  * @brief Let a writing of a script go: what the type writing calls when the last reference to it goes. The program does
  * not call it.
  */
 void dgx_tcl_writings_release(dgx_tcl_writing_t *writing);
+
+/** @brief Lets a line go that a script drew part by part, when its last reference goes: the interpreter calls it. */
+void dgx_tcl_strokes_release(dgx_tcl_stroke_t *stroke);
 
 #ifdef __cplusplus
 // @formatter:off

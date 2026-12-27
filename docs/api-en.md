@@ -1185,7 +1185,7 @@ has `dgx_dsi_show()`, `dgx_dsi_counters()`, `dgx_dsi_frame_us()`,
 
 ### Controlling a display
 
-Declared in [include/dgx_screen.h](../include/dgx_screen.h). The same five
+Declared in [include/dgx_screen.h](../include/dgx_screen.h). The same
 calls work for every display; each driver answers through a table of its own,
 and a call the display has no use for returns `ESP_ERR_NOT_SUPPORTED`.
 
@@ -1195,9 +1195,13 @@ and a call the display has no use for returns `ESP_ERR_NOT_SUPPORTED`.
 | `dgx_screen_backlight(scr, on)` | The backlight line given to the constructor, high for on. `ESP_ERR_NOT_SUPPORTED` for a screen made with `GPIO_NUM_NC`. The line is only switched: a program that dims the backlight gives `GPIO_NUM_NC` and drives the line by its own PWM. |
 | `dgx_screen_display(scr, on)` | The picture shown or not. The display keeps its memory and the screen takes drawing meanwhile. An OLED off lights no pixel, which is what saves it from burn-in. A TFT stops showing its memory and its backlight stays as it is. |
 | `dgx_screen_brightness(scr, level)` | How bright an OLED is, 0 the dimmest it has, 255 the brightest; 0 is dim, not off. The range of an OLED is short: on a small SSD1306 the eye finds the full brightness, a dim picture and little between. |
+| `dgx_screen_contrast(scr, level)` | How strongly the pixels of a monochrome liquid crystal are driven, 0 to 255; which level gives a clean picture depends on the module and on how warm it is. |
+| `dgx_screen_refresh(scr)` | Put what is drawn on e-paper, which shows it only then. Returns once the picture is sent; the panel changes for seconds after that. |
+| `dgx_screen_busy(scr)` | True while the panel is still changing; false for a display that has nothing to refresh. |
 | `dgx_screen_wait(scr)` | Wait until the display has taken everything sent to it: before the memory the pixels came from is freed or changed, before timing, before another device of the same bus is used. Nothing to wait for on a virtual screen. |
 
 Table 5. What each display does for the four calls; a dash is `ESP_ERR_NOT_SUPPORTED`.
+The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the SSD1680.
 
 | Display | Orientation | Backlight | Display on/off | Brightness |
 | --- | --- | --- | --- | --- |
@@ -1225,7 +1229,7 @@ if (dgx_screen_brightness(scr, night ? 16 : 255) == ESP_ERR_NOT_SUPPORTED) {
 What only one controller has keeps the name of its driver:
 `dgx_ssd1322_grayscale()`, `dgx_ssd1322_display_mode()`,
 `dgx_sh1106_column_offset()`, `dgx_st7565r_contrast()`,
-`dgx_ssd1680_refresh()` and the like, see
+`dgx_ssd1351_brightness()` and the like, see
 [Supported panels](panels-en.md).
 
 ### Drawing inside a rectangle: the clip

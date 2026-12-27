@@ -118,6 +118,8 @@ pixels that are on hardly differ from the rest, with too high a voltage the
 pixels that are off show as well. The two values are those the sample code
 of a module sends as `0x20 + ratio` and after `0x81`; the driver starts with
 7 and 12, and an EA DOGM128, for one, wants 7 and 24.
+`dgx_screen_contrast()` moves the volume alone, 4 levels a step, and keeps
+the ratio.
 
 JD9165 is a MIPI-DSI display for an ESP32-P4 with PSRAM. The chip keeps a
 frame buffer for it, 1.2 MB at 16 bits per pixel for 1024x600, and drawing
@@ -539,7 +541,9 @@ the panel has changed, and the next call of the driver waits for that. A
 color is an ink, a byte a pixel: `DGX_BWR_BLACK`, `DGX_BWR_WHITE` or
 `DGX_BWR_RED` of `dgx_bits.h`, and `dgx_rgb_to_bwr()` gives the nearest of
 them, so `DGX_RED(dgx_rgb_to_bwr)` and the other colors of `dgx_colors.h`
-work. Inks do not mix: a font of soft edges is drawn with `DGX_FONT_MONO`.
+work, and so does `dgx_screen_rgb()`. The calls common to all displays,
+`dgx_screen_refresh()` and `dgx_screen_busy()`, do the same as the two of
+the driver. Inks do not mix: a font of soft edges is drawn with `DGX_FONT_MONO`.
 BUSY has to be wired. With the reset line the controller sleeps between
 refreshes; without it, it never sleeps, for only a reset wakes it. The
 panel keeps the picture with no power; its maker tests it with a refresh

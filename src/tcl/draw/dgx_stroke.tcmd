@@ -1,0 +1,15 @@
+# The commands dgx stroke of DGX, a line or a curve drawn as a pen goes: their functions are in dgx_stroke.c. A stroke is
+# a reference, and the script tells with every step how much of it is to be there, from 0 to 1. dgx_tcl_init() adds the
+# set when the scripts of the build call one of its commands.
+prefix dgx_tcl_strokes_
+include dgx_tcl_draw.h
+
+# a line a script is drawing, let go by dgx_tcl_strokes_release()
+type stroke {dgx_tcl_stroke_t *} dgx_tcl_strokes_release
+
+# points are 2 of a straight line, or the 3 or 4 of a curve of dgx bezier; the ends are round
+subcommand dgx stroke new    {screen value} {points list} {color int} {-width int 1} {-pieces int 0} {-soft}
+# draws on up to t, and gives 1 when the line is finished
+subcommand dgx stroke step   {stroke stroke} {t float}
+# the length of the way of the pen, in pixels
+subcommand dgx stroke length {stroke stroke}

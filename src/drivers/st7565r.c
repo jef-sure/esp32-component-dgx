@@ -52,6 +52,7 @@ typedef struct dgx_st7565r_t
     dgx_bus_protocols_t *bus;
     gpio_num_t           rst;
     gpio_num_t           backlight;
+    uint8_t              ratio; /* the coarse step of the voltage of the glass */
 } dgx_st7565r_t;
 
 /*
@@ -152,10 +153,12 @@ static esp_err_t dgx_st7565r_display(dgx_screen_t *scr_, bool on)
 }
 
 static esp_err_t st7565r_backlight(dgx_screen_t *scr, bool on);
+static esp_err_t st7565r_contrast(dgx_screen_t *scr, uint8_t level);
 static const dgx_screen_control_t dgx_st7565r_control = {
     .orientation = st7565r_orientation,
     .backlight   = st7565r_backlight,
     .display     = dgx_st7565r_display,
+    .contrast    = st7565r_contrast,
 };
 
 dgx_screen_t *dgx_st7565r_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight)
@@ -165,6 +168,7 @@ dgx_screen_t *dgx_st7565r_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_nu
     scr->bus                  = bus;
     scr->rst                  = rst;
     scr->backlight            = backlight;
+    scr->ratio                = 7; /* as st_init_cmds sets it */
     int16_t           width   = 128; // ST7565R width
     int16_t           height  = 64;  // ST7565R height
     dgx_bw_vscreen_t *bw_vscr = (dgx_bw_vscreen_t *)dgx_bw_init_with(width, height, bus->memory_allocator);
@@ -228,5 +232,12 @@ esp_err_t dgx_st7565r_contrast(dgx_screen_t *scr_, uint8_t resistor_ratio, uint8
     dgx_st7565r_t *scr    = (dgx_st7565r_t *)scr_;
     const uint8_t  set[3] = {ST7565R_SET_VOLTAGE_RESISTOR_RATIO | resistor_ratio, ST7565R_CONTRAST, volume};
     scr->bus->write_commands(scr->bus, set, 3 * 8u);
+    scr->ratio = resistor_ratio;
     return ESP_OK;
+}
+
+/* the fine step alone, 64 of them over the levels */
+static esp_err_t st7565r_contrast(dgx_screen_t *scr, uint8_t level)
+{
+    return dgx_st7565r_contrast(scr, ((dgx_st7565r_t *)scr)->ratio, level >> 2);
 }

@@ -12,7 +12,14 @@ type glow {dgx_tcl_glow_t *} dgx_tcl_morphs_glow_release
 
 # from and to are strings, letter i of one turning into letter i of the other, or {} for none; without -by the font
 # tells: strokes for a handwritten one, else order; -joined is of a handwritten one
-subcommand dgx morph new  {from any} {to any} {-font value &font} {-by {enum order cells strokes} order} {-joined} {given given}
+# -by life takes the dots of a new cell from its live neighbors; -radius is how far -by cells looks for a dot, in cells,
+# 0 for any distance; with -merge the dots that turn into nothing fly into the nearest cell within -mergeradius
+subcommand dgx morph new  {from any} {to any} {-font value &font} {-by {enum order cells strokes life} order} {-joined} \
+                          {-radius int 0} {-merge} {-mergeradius int 0} {given given}
+# from and to are screens, whose pixels that are not black are the cells, or {} for none; the place of a frame is that of
+# the top left corner of the pictures
+subcommand dgx morph picture {from value} {to value} {-by {enum order cells strokes life} cells} {-radius int 0} {-merge} \
+                          {-mergeradius int 0}
 # -scale is the pixels of a dot of the font, or of a cell of a handwritten one; -dot is of dots, 0 for as wide as the
 # scale, and -width of strokes, 0 for 1 pixel; -stagger is how much later each next letter that changes starts, in parts
 # of the time one letter takes; -soft is the edge of the pen; the dots go to a screen or to a glow, which has a color and

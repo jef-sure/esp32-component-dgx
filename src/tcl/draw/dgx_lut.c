@@ -164,6 +164,45 @@ dgx_tcl_status_t dgx_tcl_vscreen_lut_fill(dgx_tcl_call_t *call, dgx_tcl_value_t 
     return DGX_TCL_OK;
 }
 
+/* count colors of a table, RGB565, as parts of 8 bits */
+static void parts_of(const uint16_t *colors, int count, uint8_t (*parts)[3])
+{
+    for (int i = 0; i < count; i++) {
+        const uint32_t rgb = (uint32_t)dgx_tcl_draw_rgb_of_16(colors[i]);
+        parts[i][0] = (uint8_t)(rgb >> 16), parts[i][1] = (uint8_t)(rgb >> 8), parts[i][2] = (uint8_t)rgb;
+    }
+}
+
+dgx_tcl_status_t dgx_tcl_vscreen_lut_mix(dgx_tcl_call_t *call, dgx_tcl_value_t lut, dgx_tcl_value_t a, dgx_tcl_value_t b, float t)
+{
+    uint16_t       *table = lut_to_change(call, lut, "dgx lut mix");
+    const uint16_t *from, *to = NULL;
+    int32_t         rgb  = 0;
+    void           *object;
+    if (!table || !dgx_tcl_draw_lut_of(call, a, &from)) return DGX_TCL_ERROR;
+    /* an empty word is no table for -lut, and an error here */
+    if (!from) return dgx_tcl_value_ref(call, a, &dgx_tcl_lut_type, &object);
+    if (dgx_tcl_value_int(call, b, &rgb) == DGX_TCL_OK) {
+        if (rgb < 0 || rgb > 0xffffff) return dgx_tcl_errorf(call, "bad color %d: must be 0xRRGGBB, from 0 to 0xffffff", (int)rgb);
+    } else if (!dgx_tcl_draw_lut_of(call, b, &to)) return DGX_TCL_ERROR;
+    else if (!to) return dgx_tcl_value_ref(call, b, &dgx_tcl_lut_type, &object);
+    if (t != t) return dgx_tcl_error(call, DGX_TCL_LIT("bad time NaN: must be from 0 to 1"));
+    const uint8_t share = t <= 0 ? 0 : t >= 1 ? 255 : (uint8_t)(t * 255 + 0.5f);
+    /* a part at a time, for the stack; each is read before it is written, so the table may be one of the two */
+    enum { PART = 32 };
+    for (int at = 0; at < DGX_TCL_DRAW_COLORS; at += PART) {
+        uint8_t one[PART][3], other[PART][3];
+        parts_of(from + at, PART, one);
+        if (!to) {
+            dgx_lut_mix_color(table, at, PART, one, (uint32_t)rgb, share);
+            continue;
+        }
+        parts_of(to + at, PART, other);
+        dgx_lut_mix(table, at, PART, one, other, share);
+    }
+    return DGX_TCL_OK;
+}
+
 dgx_tcl_status_t dgx_tcl_vscreen_lut_destroy(dgx_tcl_call_t *call, dgx_tcl_value_t lut)
 {
     const dgx_tcl_vector_t *v = dgx_tcl_draw_vector_of(call, lut);

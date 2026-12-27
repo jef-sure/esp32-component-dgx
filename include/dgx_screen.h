@@ -201,7 +201,7 @@ typedef struct dgx_screen_t
     void *user_data;
     /*
      * What the display can be told besides its picture, given by its driver: dgx_screen_orientation(),
-     * dgx_screen_backlight(), dgx_screen_display() and dgx_screen_brightness() go through it. NULL for a
+     * dgx_screen_backlight(), dgx_screen_display() and the calls after them go through it. NULL for a
      * screen that is no display, a virtual one.
      */
     const struct dgx_screen_control_t *control;
@@ -212,7 +212,7 @@ typedef struct dgx_screen_t
  *
  * A function the display has no use for is NULL, and the call returns
  * ESP_ERR_NOT_SUPPORTED. A program does not call these: it calls
- * dgx_screen_orientation() and the three after it.
+ * dgx_screen_orientation() and the calls after it, and dgx_screen_rgb().
  */
 typedef struct dgx_screen_control_t
 {
@@ -224,6 +224,14 @@ typedef struct dgx_screen_control_t
     esp_err_t (*display)(dgx_screen_t *scr, bool on);
     /** How bright the pixels of a display that lights them itself are, 0 .. 255. */
     esp_err_t (*brightness)(dgx_screen_t *scr, uint8_t level);
+    /** How strongly the pixels of a liquid crystal are driven, 0 .. 255. */
+    esp_err_t (*contrast)(dgx_screen_t *scr, uint8_t level);
+    /** What is drawn put on a panel that shows it only when told to, e-paper. */
+    esp_err_t (*refresh)(dgx_screen_t *scr);
+    /** Whether such a panel is still changing its picture. */
+    bool (*busy)(dgx_screen_t *scr);
+    /** A pixel of a color, for a display whose pixels are neither colors nor brightness but inks; NULL for any other. */
+    uint32_t (*rgb)(uint8_t r, uint8_t g, uint8_t b);
 } dgx_screen_control_t;
 
 typedef struct dgx_point_2d_t
@@ -302,6 +310,48 @@ static inline esp_err_t dgx_screen_brightness(dgx_screen_t *_scr, uint8_t level)
 {
     if (!_scr->control || !_scr->control->brightness) return ESP_ERR_NOT_SUPPORTED;
     return _scr->control->brightness(_scr, level);
+}
+
+/**
+ * @brief How strongly the pixels of a monochrome liquid crystal are driven, which its contrast depends on: 0 the least, 255 the most.
+ *
+ * With too little the pixels that are on hardly differ from the rest; with too
+ * much those that are off show as well. Which level is right depends on the
+ * module and on how warm it is. The ST7565R has 64 steps, 4 levels each, and
+ * starts at 48; the coarse step, which dgx_st7565r_contrast() sets, stays.
+ *
+ * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED for a display without such a setting.
+ */
+static inline esp_err_t dgx_screen_contrast(dgx_screen_t *_scr, uint8_t level)
+{
+    if (!_scr->control || !_scr->control->contrast) return ESP_ERR_NOT_SUPPORTED;
+    return _scr->control->contrast(_scr, level);
+}
+
+/**
+ * @brief Put what is drawn on a panel that shows it only when told to: e-paper.
+ *
+ * Returns once the picture is sent; the panel then changes it for seconds,
+ * while dgx_screen_busy() is true. A call before the change before it has
+ * ended waits for that end. How often a panel may be refreshed is told by its
+ * driver, see dgx_ssd1680_refresh().
+ *
+ * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED for a display that shows what is
+ *         drawn by itself.
+ */
+static inline esp_err_t dgx_screen_refresh(dgx_screen_t *_scr)
+{
+    if (!_scr->control || !_scr->control->refresh) return ESP_ERR_NOT_SUPPORTED;
+    return _scr->control->refresh(_scr);
+}
+
+/**
+ * @brief Whether the panel is still changing its picture after dgx_screen_refresh().
+ * @return false for a display that has nothing to refresh.
+ */
+static inline bool dgx_screen_busy(dgx_screen_t *_scr)
+{
+    return _scr->control && _scr->control->busy && _scr->control->busy(_scr);
 }
 
 /**
@@ -505,6 +555,7 @@ static inline uint32_t dgx_screen_rgb(const dgx_screen_t *_scr, uint8_t r, uint8
     default:
         break;
     }
+    if (_scr->control && _scr->control->rgb) return _scr->control->rgb(r, g, b);
     const uint32_t gray = (r * 77u + g * 150u + b * 29u) >> 8;
     if (_scr->color_bits == 1) return gray >= 128;
     return _scr->color_bits == 4 ? gray & 0xf0u : gray;

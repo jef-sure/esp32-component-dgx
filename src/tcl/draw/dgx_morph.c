@@ -4,9 +4,10 @@
  *  The commands dgx morph of the Tcl interpreter, described in
  *  dgx_morph.tcmd: a morph of one text into another made, letter by letter,
  *  a frame of it drawn and the place its frames take. A morph is of one of
- *  three kinds: dot to dot in the order of the font, dots to the nearest
- *  cells, or the strokes of a handwritten font. It copies what it needs of
- *  the font, so the font may go before it. And the commands dgx glow, the
+ *  four kinds: dot to dot in the order of the font, dots to the nearest
+ *  cells, dots out of the neighbors as in Life, or the strokes of a
+ *  handwritten font. Dots morph from a picture into a picture too. A morph
+ *  copies what it needs of the font or the picture, which may go before it. And the commands dgx glow, the
  *  light of the dots of morphs. Built with DGX_ENABLE_MORPH.
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -80,18 +81,41 @@ static uint32_t char_of(const dgx_font_t *font, dgx_tcl_str_t text, size_t *at, 
     return code;
 }
 
-/* the dots of one character into the nearest of the other; NULL for no memory */
-static dgx_morph_t *plan_cells(const dgx_font_t *font, uint32_t from, uint32_t to)
+/* how the dots of cells find each other */
+typedef struct {
+    dgx_morph_from_func_t sources;
+    int                   radius;
+    dgx_morph_options_t   options;
+} way_t;
+
+static bool way_of(dgx_tcl_call_t *call, dgx_tcl_morphs_by_t by, int32_t radius, bool merge, int32_t merge_radius, way_t *way)
+{
+    *way = (way_t){.sources = dgx_morph_from_cells, .radius = (int)radius};
+    if (radius < 0 || radius > INT16_MAX) return dgx_tcl_errorf(call, "bad radius %d: must be from 0 to %d", (int)radius, INT16_MAX), false;
+    if (merge_radius < 0 || merge_radius > INT16_MAX)
+        return dgx_tcl_errorf(call, "bad mergeradius %d: must be from 0 to %d", (int)merge_radius, INT16_MAX), false;
+    if (radius && by != DGX_TCL_MORPHS_BY_CELLS) return dgx_tcl_error(call, DGX_TCL_LIT("-radius is for a morph -by cells")), false;
+    if (merge && by != DGX_TCL_MORPHS_BY_CELLS && by != DGX_TCL_MORPHS_BY_LIFE)
+        return dgx_tcl_error(call, DGX_TCL_LIT("-merge is for a morph -by cells or -by life")), false;
+    if (merge_radius && !merge) return dgx_tcl_error(call, DGX_TCL_LIT("-mergeradius goes with -merge")), false;
+    if (by == DGX_TCL_MORPHS_BY_LIFE) way->sources = dgx_morph_from_life;
+    else if (radius) way->sources = dgx_morph_from_cells_within;
+    if (merge) way->options = (dgx_morph_options_t){.orphans = DGX_MORPH_ORPHANS_MERGE, .merge_radius = (int)merge_radius};
+    return true;
+}
+
+/* the dots of one character into those of the other; NULL for no memory */
+static dgx_morph_t *plan_cells(const dgx_font_t *font, uint32_t from, uint32_t to, way_t *way)
 {
     dgx_bit_matrix_t *a = dgx_morph_glyph_matrix(font, from), *b = dgx_morph_glyph_matrix(font, to);
-    dgx_morph_t      *m = a && b ? dgx_morph_plan(a, b, dgx_morph_from_cells, NULL, NULL) : NULL;
+    dgx_morph_t      *m = a && b ? dgx_morph_plan(a, b, way->sources, &way->radius, &way->options) : NULL;
     dgx_matrix_destroy(&a);
     dgx_matrix_destroy(&b);
     return m;
 }
 
 /* the letters of a morph of dots; false for no memory */
-static bool plan_dots(dgx_tcl_morph_t *m, const dgx_font_t *font, dgx_tcl_str_t from, dgx_tcl_str_t to, size_t length)
+static bool plan_dots(dgx_tcl_morph_t *m, const dgx_font_t *font, dgx_tcl_str_t from, dgx_tcl_str_t to, size_t length, way_t *way)
 {
     size_t  at_a = 0, at_b = 0;
     int32_t pen_a = 0, pen_b = 0;
@@ -106,7 +130,7 @@ static bool plan_dots(dgx_tcl_morph_t *m, const dgx_font_t *font, dgx_tcl_str_t 
         m->changed += l->changes;
         m->length = i + 1; /* what is made so far, for the release */
         if (m->by == DGX_TCL_MORPHS_BY_ORDER) l->order = dgx_morph_glyph_create(font, a, b);
-        else l->cells = plan_cells(font, a, b);
+        else l->cells = plan_cells(font, a, b, way);
         if (!l->order && !l->cells) return false;
     }
     return true;
@@ -127,9 +151,10 @@ static bool plan_strokes(dgx_tcl_morph_t *m, const dgx_font_t *font, const char 
 }
 
 dgx_tcl_status_t dgx_tcl_morphs_morph_new(dgx_tcl_call_t *call, dgx_tcl_str_t from, dgx_tcl_str_t to, dgx_tcl_value_t font, dgx_tcl_morphs_by_t by,
-                                          bool joined, uint32_t given)
+                                          bool joined, int32_t radius, bool merge, int32_t merge_radius, uint32_t given)
 {
     void *object;
+    way_t way;
     if (dgx_tcl_value_ref(call, font, &dgx_tcl_draw_font_type, &object) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const dgx_font_t *f       = object;
     const bool        written = f->f_type == DGX_FONT_HW;
@@ -137,8 +162,10 @@ dgx_tcl_status_t dgx_tcl_morphs_morph_new(dgx_tcl_call_t *call, dgx_tcl_str_t fr
     if (written && by != DGX_TCL_MORPHS_BY_STROKES)
         return dgx_tcl_error(call, DGX_TCL_LIT("a handwritten font has no dots: its characters morph -by strokes"));
     if (!written && by == DGX_TCL_MORPHS_BY_STROKES)
-        return dgx_tcl_error(call, DGX_TCL_LIT("the font has no strokes: its characters morph -by order or -by cells"));
+        return dgx_tcl_error(call, DGX_TCL_LIT("the font has no strokes: its characters morph -by order, -by cells, or -by life"));
     if (!written && joined) return dgx_tcl_error(call, DGX_TCL_LIT("-joined is for a handwritten font"));
+
+    if (!way_of(call, by, radius, merge, merge_radius, &way)) return DGX_TCL_ERROR;
 
     const size_t     a = dgx_utf8_length(from.text), b = dgx_utf8_length(to.text), length = a > b ? a : b;
     dgx_tcl_morph_t *m = calloc(1, sizeof *m + (written ? 0 : length * sizeof m->letters[0]));
@@ -148,11 +175,59 @@ dgx_tcl_status_t dgx_tcl_morphs_morph_new(dgx_tcl_call_t *call, dgx_tcl_str_t fr
         dgx_tcl_morphs_release(m);
         return dgx_tcl_error(call, DGX_TCL_LIT("the font has no characters"));
     }
-    if (written ? !plan_strokes(m, f, from.text, to.text, length, joined) : !plan_dots(m, f, from, to, length)) {
+    if (written ? !plan_strokes(m, f, from.text, to.text, length, joined) : !plan_dots(m, f, from, to, length, &way)) {
         dgx_tcl_morphs_release(m);
         return dgx_tcl_error(call, DGX_TCL_LIT("no memory for a morph"));
     }
     return dgx_tcl_return_ref(call, &dgx_tcl_morphs_morph_type, m);
+}
+
+/* the pixels of a screen that are not black as cells, none for an empty word; false with the error set, *cells NULL then */
+static bool cells_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, dgx_bit_matrix_t **cells)
+{
+    dgx_tcl_str_t text;
+    void         *object;
+    *cells = NULL;
+    if (dgx_tcl_value_str(call, word, &text) != DGX_TCL_OK) return false;
+    if (!text.len) return true;
+    if (dgx_tcl_value_ref(call, word, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return false;
+    dgx_screen_t *s = object;
+    if (!dgx_screen_is_readable(s))
+        return dgx_tcl_error(call, DGX_TCL_LIT("the screen does not give its pixels back: a display behind a bus keeps them in the panel")), false;
+    dgx_bit_matrix_t *m = dgx_matrix_create(s->width, s->height);
+    if (!m) return dgx_tcl_error(call, DGX_TCL_LIT("no memory for a morph")), false;
+    const uint32_t black = dgx_screen_rgb(s, 0, 0, 0);
+    for (int y = 0; y < s->height; y++)
+        for (int x = 0; x < s->width; x++)
+            if (dgx_get_pixel(s, x, y) != black) dgx_matrix_set_point(m, x, y, true);
+    *cells = m;
+    return true;
+}
+
+dgx_tcl_status_t dgx_tcl_morphs_morph_picture(dgx_tcl_call_t *call, dgx_tcl_value_t from, dgx_tcl_value_t to, dgx_tcl_morphs_by_t by, int32_t radius,
+                                              bool merge, int32_t merge_radius)
+{
+    way_t             way;
+    dgx_bit_matrix_t *a, *b = NULL;
+    dgx_tcl_morph_t  *m = NULL;
+    if (by != DGX_TCL_MORPHS_BY_CELLS && by != DGX_TCL_MORPHS_BY_LIFE) return dgx_tcl_error(call, DGX_TCL_LIT("pictures morph -by cells or -by life"));
+    if (!way_of(call, by, radius, merge, merge_radius, &way)) return DGX_TCL_ERROR;
+    const bool ok = cells_of(call, from, &a) && cells_of(call, to, &b);
+    if (ok) {
+        /* one letter of dots, whose box is that of the pictures */
+        m = calloc(1, sizeof *m + sizeof m->letters[0]);
+        if (m) {
+            m->by = by, m->length = m->changed = 1;
+            m->letters[0].changes = true;
+            m->letters[0].cells   = dgx_morph_plan(a, b, way.sources, &way.radius, &way.options);
+            if (!m->letters[0].cells) dgx_tcl_morphs_release(m), m = NULL;
+        }
+        if (m) m->right = m->letters[0].cells->width, m->bottom = m->letters[0].cells->height;
+        else dgx_tcl_error(call, DGX_TCL_LIT("no memory for a morph"));
+    }
+    dgx_matrix_destroy(&a);
+    dgx_matrix_destroy(&b);
+    return m ? dgx_tcl_return_ref(call, &dgx_tcl_morphs_morph_type, m) : DGX_TCL_ERROR;
 }
 
 /* the scale, the dots and the pen of a morph; false with the error set */

@@ -51,7 +51,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5438,13 +5438,14 @@ followed by what to do with it:
 | `dgx image` | [`draw`](#dgx-image-draw), [`size`](#dgx-image-size), [`lut`](#dgx-image-lut), [`count`](#dgx-image-count), [`delay`](#dgx-image-delay), [`frame`](#dgx-image-frame) |
 | `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
 | `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
-| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`destroy`](#dgx-lut-destroy) |
+| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`mix`](#dgx-lut-mix), [`destroy`](#dgx-lut-destroy) |
 | `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
 | `dgx overlay` | [`new`, `move`, `opacity`, `dirty`, `destroy`](#dgx-overlay) |
 | `dgx writing` | [`draw`, `size`, `new`, `step`](#dgx-writing) |
+| `dgx stroke` | [`new`, `step`, `length`](#dgx-stroke) |
 | `dgx glow` | [`new`, `show`, `clear`](#dgx-glow) |
-| `dgx morph` | [`new`, `draw`, `size`](#dgx-morph) |
-| `dgx display` | [`backlight`, `brightness`, `on`, `off`, `turn`](#dgx-display) |
+| `dgx morph` | [`new`, `picture`, `draw`, `size`](#dgx-morph) |
+| `dgx display` | [`backlight`, `brightness`, `contrast`, `on`, `off`, `turn`, `refresh`, `busy`](#dgx-display) |
 
 The words the commands take:
 
@@ -5810,13 +5811,15 @@ the x of the points of a curve of -monotone must grow
 ### dgx bezier
 
 ```
-dgx bezier screen points color ?-width w? ?-pieces n?
+dgx bezier screen points color ?-width w? ?-pieces n? ?-soft?
 ```
 
 Draws a Bezier curve of three points, by `dgx_draw_bezier3()`, or of
 four, by `dgx_draw_bezier4()`, as wide as `-width` says, with round ends.
 The curve is drawn as `-pieces` straight pieces, from 0 to 1000; 0, the
-default, takes as many as keep it within half a pixel of the curve.
+default, takes as many as keep it within half a pixel of the curve. `-soft` gives the line a soft edge, on a
+screen in memory of 8 bits. [`dgx stroke`](#dgx-stroke) draws the same
+curve part by part.
 
 ### dgx text draw
 
@@ -5946,9 +5949,12 @@ Sends what was drawn on the screen and not sent yet, by
 ```
 dgx display backlight screen on
 dgx display brightness screen level
+dgx display contrast screen level
 dgx display on screen
 dgx display off screen
 dgx display turn screen degrees
+dgx display refresh screen
+dgx display busy screen
 ```
 
 Tells a display what is not its picture:
@@ -5957,8 +5963,11 @@ Tells a display what is not its picture:
 | --- | --- |
 | `backlight` | the backlight on or off, by the line the program gave the display |
 | `brightness` | how bright the display is, from 0, the dimmest it has, to 255; for a display whose pixels give the light, as an OLED |
+| `contrast` | how strongly the pixels of a monochrome liquid crystal, as that of an ST7565R, are driven, from 0 to 255. With too little the pixels that are on are hardly seen, with too much those that are off show as well |
 | `on`, `off` | the picture shown or not. The display keeps its picture and takes drawing meanwhile. The backlight stays as it is |
 | `turn` | the picture turned clockwise by 0, 90, 180 or 270 degrees from how the program set the display up |
+| `refresh` | puts what is drawn on e-paper, which shows nothing by itself |
+| `busy` | true while e-paper is changing its picture after `refresh`, false for any other display |
 
 ```tcl
 dgx display off &screen
@@ -5979,9 +5988,29 @@ dgx display backlight &screen off
 - A touch panel is not turned with the display: the program turns the places
   of the touches, by `dir_x`, `dir_y` and `swap_xy` of the screen.
 
+- E-paper changes for a long time, an SSD1680 of 2.9" about 20 s, flashing
+  several times. `refresh` returns as soon as the picture is sent, and the
+  script may draw the next one meanwhile. A second `refresh` before the
+  first one has ended is an error: wait while `busy` is true.
+- A color on e-paper is the nearest of its inks, black, white or red. Inks do
+  not mix, so draw text with `-mono` and shapes without `-soft`.
+
+```tcl
+proc show {} {
+    while {[dgx display busy &screen]} {after 200}
+    dgx display refresh &screen
+}
+dgx fill &screen 0xffffff
+dgx text draw &screen 10 40 "21.5 C" -font &title -color 0xff0000 -mono
+show
+```
+
 ```
 the screen has no backlight line of its own
 the screen has no brightness to set
+the screen has no contrast to set
+the screen shows what is drawn by itself: only e-paper is refreshed
+the panel is still changing its picture: dgx display busy tells when it is done
 the screen cannot be turned on and off
 the screen cannot be turned
 bad brightness 300: must be from 0 to 255
@@ -6002,7 +6031,7 @@ part is the whole texture unless `tx ty tw th` say otherwise; a size of
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map?
 ```
 
 Lays a part of a texture onto a convex quadrangle of four points, by
@@ -6024,6 +6053,9 @@ than a pixel a frame wants `-soft`.
 | `-soft` | soft edges: a pixel on the edge is mixed with what lies under it by how much of it the quadrangle covers |
 | `-bilinear` | takes the four nearest pixels of the texture, mixed by distance, instead of the nearest one |
 | `-paper color` | soft edges are mixed with this color instead of with what lies on the screen, for a display behind a bus |
+| `-opacity n` | the whole texture translucent, from 0, unseen, to 255; for a texture of 8 bits |
+| `-opacities list` | the opacity of single values of a texture of 8 bits, `{value opacity ?value opacity ...?}`, on top of `-opacity` |
+| `-alpha map` | the opacity of every pixel of the texture: a screen in memory of 8 bits at least as large as the texture, whose pixels are the opacities |
 
 The options take a texture of 16 bits on a screen of 16, one of 8 on one
 of 8, or one of 8 on one of 16 with `-lut`. On a screen of 8 bits `-soft`
@@ -6046,6 +6078,9 @@ bad texture: of another depth than the screen, a part outside it, or a quad that
 the texture cannot be read, or the screen takes no windows
 a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
+-opacity and -opacities are for a texture of 8 bits: one of 16 takes -alpha
+-alpha is a screen in memory of 8 bits at least as large as the texture
+bad opacity 256: must be from 0 to 255
 ```
 
 ### dgx image draw
@@ -6687,6 +6722,37 @@ puts [format 0x%06x [dgx lut get &heat 5]]
 An error leaves the table as it was. A table the program lends is the
 error `the table is the program's: dgx lut set changes one of dgx lut new`.
 
+### dgx lut mix
+
+```
+dgx lut mix lut a b t
+```
+
+Makes a table a script made the mix of two: `a` at `t` 0, `b` at 1, and in
+between each color on its way from the one to the other. `b` may be a color
+instead of a table: a fade to black or a flash to white. It takes no memory,
+and `lut` may be `a` or `b` itself. A `t` below 0 is 0 and one above 1 is 1.
+
+```tcl
+set day   [dgx lut new {0 0x000005 255 0xffffff}]
+set night [dgx lut new {0 0 255 0xff4000}]
+set now   [dgx lut new {0 0}]
+dgx lut mix $now $day $night 0.5
+puts [format 0x%06x [dgx lut get $now 255]]
+dgx lut mix $now $day 0x000000 1
+puts [format 0x%06x [dgx lut get $now 255]]
+```
+
+```
+0xffa27b
+0x000000
+```
+
+For a change of colors over many frames keep both tables and mix a third one
+from them each time, as here: a table mixed again and again into itself
+gathers the errors of rounding.
+
+
 ### dgx lut destroy
 
 ```
@@ -6878,6 +6944,51 @@ the screen the text was written on is gone
 no memory for a writing
 ```
 
+### dgx stroke
+
+```
+dgx stroke new screen points color ?-width w? ?-pieces n? ?-soft?
+dgx stroke step stroke t
+dgx stroke length stroke
+```
+
+A line or a curve drawn as a pen goes. `points` are two of a straight line,
+or the three or four of a curve of [`dgx bezier`](#dgx-bezier), whose options
+these are; they are rounded to whole pixels, and the ends are round.
+`dgx stroke new` draws nothing and returns a reference. `dgx stroke step`
+draws the line on until the part `t` of its length is there, from 0 to 1, and
+returns 1 when it is finished, 0 before.
+
+```tcl
+set s [dgx stroke new &screen {20 100 60 10 140 190 180 100} 0xffc040 -width 5]
+set ms [expr {[dgx stroke length $s] * 4}]    ;# 4 ms a pixel
+set start [clock milliseconds]
+while {![dgx stroke step $s [expr {([clock milliseconds] - $start) / $ms}]]} {
+    after 20
+}
+```
+
+- The pen goes evenly however the curve bends. `dgx stroke length` gives its
+  way in pixels, so lines of one speed take their time by it.
+- A step draws only what is new, so what lies around the line stays as it is.
+  It takes nothing back: a `t` below the last one draws nothing. To draw the
+  line again, make a new one.
+- A finished curve is the same picture as that of `dgx bezier`.
+- `-soft` draws amounts of ink into a screen of 8 bits.
+  [`dgx vscreen copy`](#dgx-vscreen-copy) puts it on another screen, with
+  `-mask` or `-lut`.
+- A stroke holds its screen until the last value that refers to it goes. It
+  takes its memory from the common heap.
+
+```
+bad points: must be 2 to 4, not 1
+bad width 0: must be from 1 to 1436
+-soft draws on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut
+the screen the stroke was begun on is gone
+no memory for a stroke
+```
+
+
 ### dgx glow
 
 ```
@@ -6942,7 +7053,8 @@ bad size 0x5: a glow is from 1x1 to 4096x4096
 ### dgx morph
 
 ```
-dgx morph new from to ?-font font? ?-by order|cells|strokes? ?-joined?
+dgx morph new from to ?-font font? ?-by order|cells|strokes|life? ?-joined? ?-radius n? ?-merge? ?-mergeradius n?
+dgx morph picture from to ?-by cells|life? ?-radius n? ?-merge? ?-mergeradius n?
 dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n? ?-stagger n? ?-soft?
 dgx morph size morph ?-scale n? ?-dot n? ?-width n?
 ```
@@ -6980,7 +7092,35 @@ what:
 | --- | --- |
 | `order` | dot by dot in the order the font lists them, so a font made for it, as CasusDotView, turns stroke into stroke; for a font of dots or pixels, and what it takes without `-by` |
 | `cells` | dots both characters have stay where they are; each new dot flies in from the nearest one that is free, and those left over fade |
+| `life` | as in the Game of Life: each new dot comes out of all its neighbors among the old ones; for a font of dots or pixels |
 | `strokes` | the strokes of a handwritten font bend into those of the other character; the only way for such a font |
+
+Two options tell more of the dots of `cells` and `life`:
+
+- `-radius n` keeps the dots of `cells` from flying far: a new dot with no
+  free one within `n` cells comes from the middle. 0, the default, is any
+  distance.
+- `-merge` makes the dots left over fly into the nearest dot of the new
+  picture and go out there, instead of fading where they are; with
+  `-mergeradius n` only into one within `n` cells.
+
+`dgx morph picture` makes the same of pictures: `from` and `to` are screens
+that give their pixels back, as those of [`dgx vscreen new`](#dgx-vscreen-new),
+and every pixel that is not black is a dot. Either may be `{}`, for nothing.
+The screens may be of different sizes and are not needed once the morph is
+made. `x y` of `dgx morph draw` is then the top left corner of the picture,
+and `-scale` the pixels in a pixel of it. Small pictures are meant, such as
+icons of 16x16 or 32x32: the time to plan grows quickly with the number of
+dots. Without `-by` it is `cells`.
+
+```tcl
+set play  [dgx vscreen new 16 16 -bits 8]
+dgx triangle $play 3 1 3 14 14 7 0xffffff -fill
+set pause [dgx vscreen new 16 16 -bits 8]
+dgx rect $pause 2 1 4 14 0xffffff -fill
+dgx rect $pause 10 1 4 14 0xffffff -fill
+set m [dgx morph picture $play $pause -merge]
+```
 
 `-joined` joins the letters of a handwritten font that has connections for
 them, as in [`dgx writing`](#dgx-writing).
@@ -7026,7 +7166,11 @@ Errors when the command runs:
 
 ```
 a handwritten font has no dots: its characters morph -by strokes
-the font has no strokes: its characters morph -by order or -by cells
+the font has no strokes: its characters morph -by order, -by cells, or -by life
+pictures morph -by cells or -by life
+-radius is for a morph -by cells
+-merge is for a morph -by cells or -by life
+-mergeradius goes with -merge
 bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots
 -width is for a morph of strokes: the size of the dots is -dot
 -joined is for a handwritten font

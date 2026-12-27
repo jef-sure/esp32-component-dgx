@@ -241,6 +241,9 @@ int main(void)
     CHECK(command_bytes - cmds == 3 && data_bytes == before);
     CHECK(dgx_st7565r_contrast(scr, 8, 40) == ESP_ERR_INVALID_ARG && dgx_st7565r_contrast(scr, 5, 64) == ESP_ERR_INVALID_ARG);
     CHECK(ratio == 5 && contrast == 40 && command_bytes - cmds == 3);
+    /* the call for every display moves the fine step and keeps the coarse one */
+    CHECK(dgx_screen_contrast(scr, 255) == ESP_OK && ratio == 5 && contrast == 63);
+    CHECK(dgx_screen_contrast(scr, 48) == ESP_OK && ratio == 5 && contrast == 12);
     CHECK(dgx_st7565r_contrast(scr, 0, 0) == ESP_OK && ratio == 0 && contrast == 0);
     CHECK(dgx_st7565r_contrast(scr, 7, 63) == ESP_OK && ratio == 7 && contrast == 63);
 

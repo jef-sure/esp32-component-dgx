@@ -38,7 +38,7 @@ command dgx polygon  {screen screen} {points list} {color int} {-fill} \
                      {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
 command dgx polyline {screen screen} {points list} {color int} {-width float 1} {-closed} {-round} {-smooth} \
                      {-monotone} {-soft} {-opacity int 255} {-paper int -1} {-linear list} {-radial list}
-command dgx bezier   {screen screen} {points list} {color int} {-width int 1} {-pieces int 0}
+command dgx bezier   {screen screen} {points list} {color int} {-width int 1} {-pieces int 0} {-soft}
 subcommand dgx text draw     {screen screen} {x int} {y int} {text any} {-font font &font} {-color int 0xffffff} \
                      {-bg int -1} {-paper int -1} {-mono} {-hard} {-scale int 1} {-field int 0} \
                      {-align {enum left center right} left}
@@ -47,8 +47,11 @@ command dgx size     {screen screen}
 command dgx scroll   {screen screen} {x int} {y int} {width int} {height int} {dx int} {dy int} {-fill int -1}
 command dgx texture  {screen screen} {x int} {y int} {width int} {height int} {texture screen} \
                      {tx int 0} {ty int 0} {tw int 0} {th int 0}
+# -opacities is a list value opacity value opacity ..., on top of -opacity, for a texture of 8 bits; -alpha is a screen of
+# 8 bits whose pixels are the opacities of those of the texture
 command dgx quad     {screen screen} {points list} {texture screen} {tx int 0} {ty int 0} {tw int 0} {th int 0} \
-                     {-lut value {}} {-transparent} {-soft} {-bilinear} {-paper int -1}
+                     {-lut value {}} {-transparent} {-soft} {-bilinear} {-paper int -1} \
+                     {-opacity int 255} {-opacities list} {-alpha value {}}
 # dgx clip screen ?x y width height?: without the rectangle it gives the one of the screen, so the words come as args
 command dgx clip     {screen screen} {args}
 command dgx unclip   {screen screen}
@@ -63,3 +66,7 @@ subcommand dgx display brightness {screen screen} {level int}
 subcommand dgx display on         {screen screen}
 subcommand dgx display off        {screen screen}
 subcommand dgx display turn       {screen screen} {degrees int}
+subcommand dgx display contrast   {screen screen} {level int}
+# e-paper: what is drawn put on the panel, and whether the panel is still changing its picture
+subcommand dgx display refresh    {screen screen}
+subcommand dgx display busy       {screen screen}

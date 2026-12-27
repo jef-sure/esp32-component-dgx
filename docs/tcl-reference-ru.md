@@ -51,7 +51,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5460,13 +5460,14 @@ gpio on 0 falling pressed
 | `dgx image` | [`draw`](#dgx-image-draw), [`size`](#dgx-image-size), [`lut`](#dgx-image-lut), [`count`](#dgx-image-count), [`delay`](#dgx-image-delay), [`frame`](#dgx-image-frame) |
 | `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
 | `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
-| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`destroy`](#dgx-lut-destroy) |
+| `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`mix`](#dgx-lut-mix), [`destroy`](#dgx-lut-destroy) |
 | `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
 | `dgx overlay` | [`new`, `move`, `opacity`, `dirty`, `destroy`](#dgx-overlay) |
 | `dgx writing` | [`draw`, `size`, `new`, `step`](#dgx-writing) |
+| `dgx stroke` | [`new`, `step`, `length`](#dgx-stroke) |
 | `dgx glow` | [`new`, `show`, `clear`](#dgx-glow) |
-| `dgx morph` | [`new`, `draw`, `size`](#dgx-morph) |
-| `dgx display` | [`backlight`, `brightness`, `on`, `off`, `turn`](#dgx-display) |
+| `dgx morph` | [`new`, `picture`, `draw`, `size`](#dgx-morph) |
+| `dgx display` | [`backlight`, `brightness`, `contrast`, `on`, `off`, `turn`, `refresh`, `busy`](#dgx-display) |
 
 Что принимают команды:
 
@@ -5827,13 +5828,15 @@ the x of the points of a curve of -monotone must grow
 ### dgx bezier
 
 ```
-dgx bezier screen points color ?-width w? ?-pieces n?
+dgx bezier screen points color ?-width w? ?-pieces n? ?-soft?
 ```
 
 Рисует кривую Безье по трём точкам, через `dgx_draw_bezier3()`, или по
 четырём, через `dgx_draw_bezier4()`, толщиной `-width`, с круглыми
 концами. Кривая рисуется `-pieces` прямыми кусками, от 0 до 1000; 0, по
-умолчанию, — столько, чтобы отойти от кривой не больше чем на полточки.
+умолчанию, — столько, чтобы отойти от кривой не больше чем на полточки. `-soft` делает край
+линии мягким, на экране в памяти в 8 бит. Ту же кривую по частям рисует
+[`dgx stroke`](#dgx-stroke).
 
 ### dgx text draw
 
@@ -5959,9 +5962,12 @@ dgx flush screen
 ```
 dgx display backlight screen on
 dgx display brightness screen level
+dgx display contrast screen level
 dgx display on screen
 dgx display off screen
 dgx display turn screen degrees
+dgx display refresh screen
+dgx display busy screen
 ```
 
 Управляет самим дисплеем, а не картинкой на нём:
@@ -5970,8 +5976,11 @@ dgx display turn screen degrees
 | --- | --- |
 | `backlight` | включает и выключает подсветку линией, которую программа дала дисплею |
 | `brightness` | задаёт яркость от 0, самой слабой у этого дисплея, до 255; для дисплеев, у которых светятся сами точки, как у OLED |
+| `contrast` | задаёт от 0 до 255, насколько сильное напряжение подаётся на пиксели одноцветного ЖК-дисплея, такого как ST7565R. При слишком малом включённые пиксели почти не видны, при слишком большом проступают и выключенные |
 | `on`, `off` | показывает или гасит картинку. Дисплей помнит её, и рисовать в это время можно. Подсветка остаётся как была |
 | `turn` | поворачивает картинку по часовой стрелке на 0, 90, 180 или 270 градусов от положения, которое задала программа |
+| `refresh` | выводит нарисованное на электронную бумагу: сама она ничего не показывает |
+| `busy` | истина, пока бумага меняет картинку после `refresh`; у любого другого дисплея ложь |
 
 ```tcl
 dgx display off &screen
@@ -5992,9 +6001,31 @@ dgx display backlight &screen off
 - Сенсорная панель вместе с дисплеем не поворачивается: места касаний
   пересчитывает программа, по `dir_x`, `dir_y` и `swap_xy` экрана.
 
+- Электронная бумага меняется долго, SSD1680 на 2,9" — около 20 с, и
+  несколько раз мигает. `refresh` возвращается, как только картинка
+  отправлена, и скрипт может тем временем рисовать следующую. Второй
+  `refresh` до конца первого — ошибка: подождите, пока `busy` не станет
+  ложью.
+- Цвет на электронной бумаге — ближайшая из её красок: чёрная, белая или
+  красная. Краски не смешиваются, поэтому текст рисуют с `-mono`, а фигуры
+  без `-soft`.
+
+```tcl
+proc show {} {
+    while {[dgx display busy &screen]} {after 200}
+    dgx display refresh &screen
+}
+dgx fill &screen 0xffffff
+dgx text draw &screen 10 40 "21.5 C" -font &title -color 0xff0000 -mono
+show
+```
+
 ```
 the screen has no backlight line of its own
 the screen has no brightness to set
+the screen has no contrast to set
+the screen shows what is drawn by itself: only e-paper is refreshed
+the panel is still changing its picture: dgx display busy tells when it is done
 the screen cannot be turned on and off
 the screen cannot be turned
 bad brightness 300: must be from 0 to 255
@@ -6015,7 +6046,7 @@ dgx texture screen x y width height texture ?tx ty tw th?
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map?
 ```
 
 Кладёт часть текстуры на выпуклый четырёхугольник из четырёх точек, через
@@ -6036,6 +6067,9 @@ dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?
 | `-soft` | мягкие края: точка на краю смешивается с тем, что под ней, по тому, какую её долю закрывает четырёхугольник |
 | `-bilinear` | берёт четыре ближайшие точки текстуры и смешивает их по расстоянию, а не берёт одну ближайшую |
 | `-paper color` | мягкие края смешиваются с этим цветом, а не с тем, что лежит на экране: для дисплея за шиной |
+| `-opacity n` | вся текстура полупрозрачна: от 0, не видна, до 255; для текстуры в 8 бит |
+| `-opacities list` | непрозрачность отдельных значений текстуры в 8 бит, `{value opacity ?value opacity ...?}`, вместе с `-opacity` |
+| `-alpha map` | непрозрачность каждой точки текстуры: экран в памяти в 8 бит, не меньше текстуры, точки которого и есть непрозрачность |
 
 С опциями текстура в 16 бит ложится на экран в 16, в 8 — на экран в 8, а
 с `-lut` в 8 — на экран в 16. На экране в 8 бит `-soft` и `-bilinear`
@@ -6058,6 +6092,9 @@ bad texture: of another depth than the screen, a part outside it, or a quad that
 the texture cannot be read, or the screen takes no windows
 a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
+-opacity and -opacities are for a texture of 8 bits: one of 16 takes -alpha
+-alpha is a screen in memory of 8 bits at least as large as the texture
+bad opacity 256: must be from 0 to 255
 ```
 
 ### dgx image draw
@@ -6692,6 +6729,38 @@ puts [format 0x%06x [dgx lut get &heat 5]]
 Ошибка оставляет таблицу прежней. Таблица, которую дала программа, —
 ошибка `the table is the program's: dgx lut set changes one of dgx lut new`.
 
+### dgx lut mix
+
+```
+dgx lut mix lut a b t
+```
+
+Записывает в таблицу, которую создал скрипт, смесь двух: при `t`, равном 0,
+это `a`, при 1 — `b`, а между ними каждый цвет — на пути от одного к
+другому. Вместо таблицы `b` может быть цветом: так картинка гаснет в чёрный
+или вспыхивает белым. Команда не берёт памяти, и `lut` может быть самой `a`
+или `b`. `t` меньше 0 — это 0, больше 1 — это 1.
+
+```tcl
+set day   [dgx lut new {0 0x000005 255 0xffffff}]
+set night [dgx lut new {0 0 255 0xff4000}]
+set now   [dgx lut new {0 0}]
+dgx lut mix $now $day $night 0.5
+puts [format 0x%06x [dgx lut get $now 255]]
+dgx lut mix $now $day 0x000000 1
+puts [format 0x%06x [dgx lut get $now 255]]
+```
+
+```
+0xffa27b
+0x000000
+```
+
+Если цвета меняются на протяжении многих кадров, держите обе таблицы и
+каждый раз смешивайте из них третью, как здесь: в таблице, которую снова и
+снова смешивают саму с собой, копятся ошибки округления.
+
+
 ### dgx lut destroy
 
 ```
@@ -6881,6 +6950,51 @@ the screen the text was written on is gone
 no memory for a writing
 ```
 
+### dgx stroke
+
+```
+dgx stroke new screen points color ?-width w? ?-pieces n? ?-soft?
+dgx stroke step stroke t
+dgx stroke length stroke
+```
+
+Линия или кривая, которую рисует движущееся перо. `points` — две точки
+прямой либо три или четыре точки кривой [`dgx bezier`](#dgx-bezier); опции
+те же, что у неё. Точки округляются до целых пикселей, концы круглые.
+`dgx stroke new` ничего не рисует и возвращает ссылку. `dgx stroke step`
+дорисовывает линию до доли `t` её длины, от 0 до 1, и возвращает 1, когда
+линия готова, а до того 0.
+
+```tcl
+set s [dgx stroke new &screen {20 100 60 10 140 190 180 100} 0xffc040 -width 5]
+set ms [expr {[dgx stroke length $s] * 4}]    ;# 4 мс на пиксель
+set start [clock milliseconds]
+while {![dgx stroke step $s [expr {([clock milliseconds] - $start) / $ms}]]} {
+    after 20
+}
+```
+
+- Перо идёт равномерно, как бы кривая ни изгибалась. `dgx stroke length`
+  возвращает длину его пути в пикселях: по ней считают время, чтобы разные
+  линии рисовались с одной скоростью.
+- Шаг рисует только новое, и всё вокруг линии остаётся как было. Назад он
+  ничего не стирает: `t` меньше прошлого не рисует ничего. Чтобы нарисовать
+  линию ещё раз, создайте новую.
+- Законченная кривая — та же картинка, что у `dgx bezier`.
+- С `-soft` в экран в 8 бит рисуется количество чернил. На другой экран его
+  кладёт [`dgx vscreen copy`](#dgx-vscreen-copy) с `-mask` или `-lut`.
+- Ссылка держит экран, пока не исчезнет последнее значение, которое на неё
+  ссылается. Память она берёт из общей кучи.
+
+```
+bad points: must be 2 to 4, not 1
+bad width 0: must be from 1 to 1436
+-soft draws on a screen in memory of 8 bits: dgx vscreen copy puts it on another with -mask or -lut
+the screen the stroke was begun on is gone
+no memory for a stroke
+```
+
+
 ### dgx glow
 
 ```
@@ -6945,7 +7059,8 @@ bad size 0x5: a glow is from 1x1 to 4096x4096
 ### dgx morph
 
 ```
-dgx morph new from to ?-font font? ?-by order|cells|strokes? ?-joined?
+dgx morph new from to ?-font font? ?-by order|cells|strokes|life? ?-joined? ?-radius n? ?-merge? ?-mergeradius n?
+dgx morph picture from to ?-by cells|life? ?-radius n? ?-merge? ?-mergeradius n?
 dgx morph draw screen x y morph t ?-scale n? ?-color color? ?-dot n? ?-width n? ?-stagger n? ?-soft?
 dgx morph size morph ?-scale n? ?-dot n? ?-width n?
 ```
@@ -6983,7 +7098,35 @@ while 1 {
 | --- | --- |
 | `order` | точка за точкой, в том порядке, в каком они записаны в шрифте; если шрифт для этого сделан, как CasusDotView, штрих переходит в штрих. Для шрифта из точек или пикселей; так и без `-by` |
 | `cells` | точки, которые есть у обоих символов, стоят на месте; каждая новая прилетает от ближайшей свободной, а лишние гаснут |
+| `life` | как в игре «Жизнь»: каждая новая точка выходит из всех своих соседей среди старых; для шрифта из точек или пикселей |
 | `strokes` | штрихи рукописного шрифта изгибаются в штрихи другого символа; для такого шрифта это единственный способ |
+
+Ещё две опции — для точек у `cells` и `life`:
+
+- `-radius n` не даёт точкам `cells` летать далеко: новая точка, у которой
+  нет свободной в пределах `n` клеток, вылетает из середины. По умолчанию 0,
+  то есть расстояние любое.
+- С `-merge` лишние точки не гаснут на месте, а летят к ближайшей точке
+  новой картинки и гаснут там; с `-mergeradius n` — только если она не
+  дальше `n` клеток.
+
+`dgx morph picture` делает то же с картинками: `from` и `to` — экраны,
+которые отдают свои точки, как экраны [`dgx vscreen new`](#dgx-vscreen-new), и
+каждая их точка, если она не чёрная, участвует в превращении. Любой может
+быть `{}`, то есть ничем. Размеры экранов могут быть разными, а после
+создания превращения экраны ему не нужны. `x y` у `dgx morph draw` здесь —
+левый верхний угол картинки, а `-scale` — сколько пикселей в одной её точке.
+Команда рассчитана на небольшие картинки, например значки 16x16 или 32x32:
+время расчёта быстро растёт с числом точек. Без `-by` это `cells`.
+
+```tcl
+set play  [dgx vscreen new 16 16 -bits 8]
+dgx triangle $play 3 1 3 14 14 7 0xffffff -fill
+set pause [dgx vscreen new 16 16 -bits 8]
+dgx rect $pause 2 1 4 14 0xffffff -fill
+dgx rect $pause 10 1 4 14 0xffffff -fill
+set m [dgx morph picture $play $pause -merge]
+```
 
 `-joined` соединяет буквы рукописного шрифта, для которых в нём есть
 соединения, как в [`dgx writing`](#dgx-writing).
@@ -7030,7 +7173,11 @@ while 1 {
 
 ```
 a handwritten font has no dots: its characters morph -by strokes
-the font has no strokes: its characters morph -by order or -by cells
+the font has no strokes: its characters morph -by order, -by cells, or -by life
+pictures morph -by cells or -by life
+-radius is for a morph -by cells
+-merge is for a morph -by cells or -by life
+-mergeradius goes with -merge
 bad scale 2.5: must be a whole number from 1 to 255 for a morph of dots
 -width is for a morph of strokes: the size of the dots is -dot
 -joined is for a handwritten font

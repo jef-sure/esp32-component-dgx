@@ -300,10 +300,10 @@ static void on_panel(const dgx_screen_t *scr, int x, int y, int *px, int *py)
 static void show(dgx_screen_t *scr)
 {
     const long before = refreshes;
-    dgx_ssd1680_refresh(scr);
+    CHECK(dgx_screen_refresh(scr) == ESP_OK);
     CHECK(refreshes == before + 1);
     int polls = 0;
-    while (dgx_ssd1680_busy(scr) && polls < 1000) ++polls;
+    while (dgx_screen_busy(scr) && polls < 1000) ++polls;
     CHECK(polls > 0 && polls < 1000); /* the model keeps BUSY high for a few reads, for ever in deep sleep */
     CHECK(!dgx_ssd1680_busy(scr));
 }
@@ -473,6 +473,10 @@ static void run(dgx_bus_protocols_t *bus, int m)
         }
     }
     CHECK(violations == 0);
+
+    /* a color by its red, green and blue is the ink nearest to it, not an amount of brightness */
+    CHECK(dgx_screen_rgb(scr, 0xff, 0xff, 0xff) == DGX_BWR_WHITE && dgx_screen_rgb(scr, 0, 0, 0) == DGX_BWR_BLACK &&
+          dgx_screen_rgb(scr, 0xff, 0, 0) == DGX_BWR_RED);
 
     /* destroyed while the glass changes: the refresh is waited for, and the controller sent to sleep */
     dgx_ssd1680_refresh(scr);
