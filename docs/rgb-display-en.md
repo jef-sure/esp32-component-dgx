@@ -361,8 +361,11 @@ One frame buffer is the faster here because of the cache. The rows the bus
 has just read are still in it, and a pixel written there right behind the
 scan takes 8 ns; 1.5 ms later it takes 50 ns.
 
-The same holds in all eight orientations: with 0.3 ms a band the whole screen
-went at 60.6 frames a second in each, with no torn pass.
+The same holds in all eight orientations: with 0.25 ms a band the whole screen
+went at 60.6 frames a second in each, with no torn pass. A mirrored or turned
+picture takes longer to copy, 17 to 29 ns a pixel, so its frames begin to fall
+behind sooner: at 0.3 ms a turned screen is at the edge, and goes at 60 or 45
+frames a second by where the linker has put the program in the flash.
 
 An ESP32-S31 has no bounce buffers, and DGX does not know which rows its GDMA
 has read: there the pieces go out as they are ready, and two frame buffers

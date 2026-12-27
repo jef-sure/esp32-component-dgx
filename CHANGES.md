@@ -59,7 +59,7 @@ Added:
 Faster:
 
 - **Pictures on a turned RGB screen.** Pixels of a virtual screen are copied
-  along the rows of the panel in all eight orientations: 15 to 26 ns a pixel
+  along the rows of the panel in all eight orientations: 17 to 29 ns a pixel
   on the CrowPanel 2.1" with the picture mirrored or on its side, where it was
   70 to 100.
 - **Charts.** A line, a curve and the area under it are drawn a column of
