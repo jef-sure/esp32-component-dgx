@@ -2034,6 +2034,10 @@ How it was measured, and the least heap of each program:
   to another screen as it is, or larger by squares or smoothed (Scale2x,
   Scale3x and their SFX variants), turned or mirrored, with transparent
   pixels; an 8-bit one through a table of colors.
+- A picture drawn and sent by bands, on any color display: the program draws
+  what has changed piece by piece in small buffers of internal memory. A
+  CO5300 AMOLED then needs no copy of its screen, and its frames are timed to
+  the scan of the panel.
 - One translucent overlay layer per screen, mixed into everything that comes
   from a virtual screen: buttons over a game.
 - Sprites and icons of 1, 4 or 8 bits a pixel kept in flash, drawn into an
@@ -2122,7 +2126,9 @@ the ESP32-S31.
 
 On the C and H chips `SPI2_HOST` is the only SPI host for displays, and the
 ESP32-C2, C3, C6 and H2 have no PSRAM: a screen kept in memory, such as that
-of the CO5300 driver, 434 KB at 466x466, does not fit there.
+of the CO5300 driver, 434 KB at 466x466, does not fit there. A screen of the
+same driver made with `no_copy` keeps none, see
+[Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md).
 
 ## Documentation
 

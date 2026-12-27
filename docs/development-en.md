@@ -82,7 +82,7 @@ Table 1. Which headers a program includes and which only a driver of a new displ
 
 | For | Headers |
 | --- | --- |
-| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_romfs.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
+| a program | `dgx_screen.h`, `dgx_draw.h`, `dgx_font.h`, `dgx_hw_font.h`, `dgx_vscreen.h`, `dgx_image.h`, `dgx_image_file.h`, `dgx_jpeg.h`, `dgx_font_file.h`, `dgx_romfs.h`, `dgx_snapshot.h`, `dgx_lut.h`, `dgx_overlay.h`, `dgx_bands.h`, `dgx_gauge.h`, `dgx_ease.h`, `dgx_morph.h`, `dgx_morph_sources.h`, `dgx_morph_render.h`, `dgx_matrix_morph.h`, `dgx_colors.h`, `dgx_bits.h`, `dgx_bitmap.h`, `dgx_bw_screen.h`, `drivers/<panel>.h`, `drivers/dgx_panel.h`, `drivers/vscreen_2h.h`, `bus/dgx_<bus>_esp32.h`, `fonts/<font>.h` |
 | a driver | `dgx_screen_with_bus.h`, `dgx_screen_functions.h`, `dgx_bw_screen_functions.h`, `dgx_pixels.h`, `dgx_spi_area_protocol.h`, `drivers/dgx_lcd_init.h`, `bus/dgx_bus_protocols.h`, `bus/dgx_dsi_driver.h`, `bus/dgx_rgb_driver.h`, `dgx_arch.h`; what they declare is not kept stable between versions as the calls of a program are |
 
 ## Host tests
@@ -97,7 +97,8 @@ morphing, the arc gauge, the clip of a screen against every drawing call) has ho
 stubs and run under ASan/UBSan. A few pieces that do depend on the platform
 are tested there too, each against a model of what is on its wires: the
 8-bit parallel bus with both drivers of IDF under it, the SPI and QSPI buses
-with the SPI master driver of IDF under them, the ST7920 and ST7789 drivers
+with the SPI master driver of IDF under them, the queue of pieces of the QSPI bus, the
+CO5300 driver with a copy of its screen and without one, the ST7920 and ST7789 drivers
 in all their orientations, the ILI9341 driver with the scroll of its panel,
 the SSD1309, SH1106 and SSD1351 drivers against models of their
 controllers, and the window on the computer against a virtual screen. What

@@ -194,6 +194,8 @@ typedef struct dgx_screen_t
     dgx_scr_solid_circle_func   solid_circle;
     /* the overlay layer of the screen, or of the screen this one is the layer of; NULL when none: see dgx_overlay.h */
     struct dgx_overlay_t *overlay;
+    /* what the picture is sent by in pieces after dgx_bands_start(); NULL before it: see dgx_bands.h */
+    struct dgx_bands_t *bands;
     /*
      * The program's own: what its functions given to the screen need, such as an update_screen of its
      * own. DGX neither reads nor writes it, and it is NULL when the screen is made.
@@ -206,6 +208,8 @@ typedef struct dgx_screen_t
      */
     const struct dgx_screen_control_t *control;
 } dgx_screen_t;
+
+struct dgx_bands_way_t;
 
 /**
  * @brief What a driver does for the calls that control a display, one table per driver.
@@ -232,6 +236,8 @@ typedef struct dgx_screen_control_t
     bool (*busy)(dgx_screen_t *scr);
     /** A pixel of a color, for a display whose pixels are neither colors nor brightness but inks; NULL for any other. */
     uint32_t (*rgb)(uint8_t r, uint8_t g, uint8_t b);
+    /** How the display takes pieces of a picture by itself, for dgx_bands_start(). NULL for one that takes them as any other picture. */
+    void (*bands)(dgx_screen_t *scr, struct dgx_bands_way_t *way);
 } dgx_screen_control_t;
 
 typedef struct dgx_point_2d_t

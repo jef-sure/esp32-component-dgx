@@ -40,7 +40,9 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
+#include "../bus/dgx_qspi_queue_priv.h"
 #include "../dgx_clip_priv.h"
+#include "../screen/dgx_bands_priv.h"
 
 #ifdef ESP_PLATFORM
 #include "esp_attr.h"
@@ -122,6 +124,15 @@ static const dgx_panel_t co5300_panels[] = {
     CO5300_PANEL(280, 456, 20, 0x00, co5300_init_cmds),     /* Waveshare and LilyGO 1.64" */
 };
 
+/* what the TE line of a panel tells */
+typedef struct {
+    gpio_num_t       gpio;
+    volatile int64_t end_us;   /* the last end of a pulse: the panel starts a scan */
+    volatile int32_t period_us;
+    volatile int64_t start_us; /* the last start of a pulse */
+    volatile int32_t pulse_us; /* how long a pulse is, the pause between two scans; 0 until one has been seen */
+} dgx_co5300_te_t;
+
 typedef struct {
     dgx_vscreen_t        base;  /* the picture, as the program draws it */
     dgx_screen_t        *panel; /* the screen of the panel it is sent to, by windows of whole pairs of columns and rows */
@@ -131,16 +142,12 @@ typedef struct {
     dgx_scr_fill_rectangle_func fill_vscreen; /* the fill of the picture alone */
     /* tear_free: what is sent goes in the order of the scan of the panel, from a time the scan allows */
     bool             tear_free;
-    gpio_num_t       te;
+    dgx_co5300_te_t  te;
     int              scan_rows;   /* the rows of memory the panel scans, from address 0 up when MY is off */
     bool             across;      /* the axes are swapped: the rows of the screen lie across the scan, no order helps */
     bool             reversed;    /* the rows of the screen run against the scan: MY is off, and they go from the last */
     uint8_t         *rows[3];     /* rows copied for sending; the bus holds two transfers at most, so the third is free */
     uint32_t         ns_per_byte; /* what the wire takes, measured on what was sent */
-    volatile int64_t te_end_us;   /* the last end of a TE pulse: the panel starts a scan */
-    volatile int32_t te_period_us;
-    volatile int64_t te_start_us; /* the last start of a pulse */
-    volatile int32_t te_pulse_us; /* how long a pulse is, the pause between two scans; 0 until one has been seen */
 } dgx_co5300_t;
 
 /*
@@ -151,18 +158,18 @@ typedef struct {
 #ifdef ESP_PLATFORM
 static void IRAM_ATTR dgx_co5300_te_isr(void *arg)
 {
-    dgx_co5300_t *scr    = (dgx_co5300_t *)arg;
-    const int64_t now    = esp_timer_get_time();
-    if (gpio_ll_get_level(&GPIO, (uint32_t)scr->te)) {
-        scr->te_start_us = now;
+    dgx_co5300_te_t *te  = (dgx_co5300_te_t *)arg;
+    const int64_t    now = esp_timer_get_time();
+    if (gpio_ll_get_level(&GPIO, (uint32_t)te->gpio)) {
+        te->start_us = now;
         return;
     }
-    const int64_t period = now - scr->te_end_us;
-    if (period > 5000 && period < 50000) scr->te_period_us = (int32_t)period;
-    scr->te_end_us = now;
+    const int64_t period = now - te->end_us;
+    if (period > 5000 && period < 50000) te->period_us = (int32_t)period;
+    te->end_us = now;
     /* no pulse takes a quarter of the period: such a one has lost an edge, as one read late has */
-    const int64_t pulse = now - scr->te_start_us;
-    if (pulse > 0 && pulse < scr->te_period_us / 4) scr->te_pulse_us = scr->te_pulse_us ? (int32_t)((scr->te_pulse_us * 7 + pulse) / 8) : (int32_t)pulse;
+    const int64_t pulse = now - te->start_us;
+    if (pulse > 0 && pulse < te->period_us / 4) te->pulse_us = te->pulse_us ? (int32_t)((te->pulse_us * 7 + pulse) / 8) : (int32_t)pulse;
 }
 
 static int64_t dgx_co5300_now(void)
@@ -170,23 +177,23 @@ static int64_t dgx_co5300_now(void)
     return esp_timer_get_time();
 }
 
-static bool dgx_co5300_te_start(dgx_co5300_t *scr)
+static bool dgx_co5300_te_start(dgx_co5300_te_t *te)
 {
     /* the service of GPIO interrupts is installed once: IDF logs an error at a second install, which serves the same */
     static bool         service_up;
-    const gpio_config_t io = {.pin_bit_mask = 1ull << scr->te, .mode = GPIO_MODE_INPUT, .intr_type = GPIO_INTR_ANYEDGE};
+    const gpio_config_t io = {.pin_bit_mask = 1ull << te->gpio, .mode = GPIO_MODE_INPUT, .intr_type = GPIO_INTR_ANYEDGE};
     if (gpio_config(&io) != ESP_OK) return false;
     if (!service_up) {
         const esp_err_t service = gpio_install_isr_service(0);
         if (service != ESP_OK && service != ESP_ERR_INVALID_STATE) return false; /* one the program has installed serves too */
         service_up = true;
     }
-    return gpio_isr_handler_add(scr->te, dgx_co5300_te_isr, scr) == ESP_OK;
+    return gpio_isr_handler_add(te->gpio, dgx_co5300_te_isr, te) == ESP_OK;
 }
 
-static void dgx_co5300_te_stop(dgx_co5300_t *scr)
+static void dgx_co5300_te_stop(dgx_co5300_te_t *te)
 {
-    gpio_isr_handler_remove(scr->te);
+    gpio_isr_handler_remove(te->gpio);
 }
 
 static void dgx_co5300_wait_until(int64_t at_us)
@@ -201,15 +208,15 @@ static int64_t dgx_co5300_now(void)
     return 0;
 }
 
-static bool dgx_co5300_te_start(dgx_co5300_t *scr)
+static bool dgx_co5300_te_start(dgx_co5300_te_t *te)
 {
-    (void)scr;
+    (void)te;
     return true;
 }
 
-static void dgx_co5300_te_stop(dgx_co5300_t *scr)
+static void dgx_co5300_te_stop(dgx_co5300_te_t *te)
 {
-    (void)scr;
+    (void)te;
 }
 
 static void dgx_co5300_wait_until(int64_t at_us)
@@ -219,11 +226,10 @@ static void dgx_co5300_wait_until(int64_t at_us)
 #endif
 
 /* the MADCTL of the screen as it lies, as dgx_panel_init() sets it */
-static uint8_t dgx_co5300_madctl(const dgx_co5300_t *scr)
+static uint8_t dgx_co5300_madctl(const dgx_screen_t *panel, const dgx_panel_t *desc)
 {
-    const dgx_screen_t *panel  = scr->panel;
-    uint8_t             m      = scr->desc->madctl;
-    const bool          across = (m & CO5300_MV) != 0;
+    uint8_t    m      = desc->madctl;
+    const bool across = (m & CO5300_MV) != 0;
     if (panel->dir_x == DgxScreenRightLeft) m ^= across ? CO5300_MY : CO5300_MX;
     if (panel->dir_y == DgxScreenBottomTop) m ^= across ? CO5300_MX : CO5300_MY;
     if (panel->swap_xy) m ^= CO5300_MV;
@@ -243,7 +249,7 @@ static uint8_t dgx_co5300_madctl(const dgx_co5300_t *scr)
 static void dgx_co5300_scan_order(dgx_co5300_t *scr)
 {
     if (!scr->tear_free) return;
-    const uint8_t m = dgx_co5300_madctl(scr);
+    const uint8_t m = dgx_co5300_madctl(scr->panel, scr->desc);
     scr->across     = (m & CO5300_MV) != 0;
     scr->reversed   = !scr->across && (m & CO5300_MY);
     if (scr->reversed) {
@@ -278,11 +284,11 @@ static bool dgx_co5300_start_span(int rows, int g0, int g1, int32_t period, int3
 /* the next time such a write may start; without pulses, or when there is no such time, it is now */
 static int64_t dgx_co5300_start_time(const dgx_co5300_t *scr, int g0, int g1, int64_t duration_us)
 {
-    const int64_t te = scr->te_end_us, now = dgx_co5300_now();
-    const int32_t period = scr->te_period_us;
+    const int64_t te = scr->te.end_us, now = dgx_co5300_now();
+    const int32_t period = scr->te.period_us;
     if (!te || period <= 0 || now - te > 4 * (int64_t)period) return now;
     int64_t first, last;
-    if (!dgx_co5300_start_span(scr->scan_rows, g0, g1, period, scr->te_pulse_us, duration_us, &first, &last)) return now;
+    if (!dgx_co5300_start_span(scr->scan_rows, g0, g1, period, scr->te.pulse_us, duration_us, &first, &last)) return now;
     for (int k = 0; k < 4; ++k) {
         const int64_t a = te + k * (int64_t)period + first, b = te + k * (int64_t)period + last;
         if (now <= b) return now > a ? now : a;
@@ -536,11 +542,14 @@ static void dgx_co5300_destroy(struct dgx_screen_t **pscr)
 {
     dgx_co5300_t *scr = (dgx_co5300_t *)*pscr;
     if (!scr) return;
-    if (scr->tear_free) dgx_co5300_te_stop(scr);
+    if (scr->tear_free) dgx_co5300_te_stop(&scr->te);
     for (int i = 0; i < 3; ++i) heap_caps_free(scr->rows[i]);
     dgx_screen_destroy(&scr->panel);
     scr->destroy_vscreen(pscr); /* the pixels and the structure, which begins with the virtual screen */
 }
+
+static dgx_screen_t *dgx_co5300_no_copy(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_color_order_t cbo, const dgx_panel_t *desc,
+                                        const dgx_co5300_options_t *options);
 
 dgx_screen_t *dgx_co5300_init(dgx_bus_protocols_t *bus, gpio_num_t rst, uint8_t color_bits, dgx_color_order_t cbo,
                               dgx_co5300_resolution_t resolution)
@@ -560,7 +569,8 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
         ESP_LOGE(TAG, "%d-bit color is not supported, only 16", (int)color_bits);
         return NULL;
     }
-    const dgx_panel_t *panel   = &co5300_panels[which];
+    const dgx_panel_t *panel = &co5300_panels[which];
+    if (options && options->no_copy) return dgx_co5300_no_copy(bus, rst, cbo, panel, options);
     dgx_vscreen_t     *vscreen = (dgx_vscreen_t *)dgx_vscreen_init(panel->width, panel->height, color_bits, cbo);
     if (!vscreen) {
         ESP_LOGE(TAG, "no memory for the picture, %d bytes", panel->width * panel->height * 2);
@@ -605,8 +615,8 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
     scr->base.base.destroy        = dgx_co5300_destroy;
     scr->base.base.control        = &dgx_co5300_control;
     if (options && options->tear_free) {
-        scr->te        = options->te;
-        scr->tear_free = dgx_co5300_te_start(scr);
+        scr->te.gpio   = options->te;
+        scr->tear_free = dgx_co5300_te_start(&scr->te);
         if (!scr->tear_free) {
             ESP_LOGE(TAG, "the TE line on GPIO %d cannot be listened to", (int)options->te);
             dgx_co5300_destroy((dgx_screen_t **)&scr);
@@ -617,4 +627,188 @@ dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uin
         if (bus->init_clock) bus->init_clock(bus, false);
     }
     return (dgx_screen_t *)scr;
+}
+
+/*
+ * The panel with no copy of its screen: the program draws what has changed
+ * band by band, see dgx_bands.h, and every piece goes into the queue of the
+ * bus with its window. The rows of a band stay in the order of the screen,
+ * also where that runs against the scan: a piece keeps clear of the scan as
+ * a whole, so only the order of the bands follows it.
+ */
+typedef struct {
+    dgx_screen_t         base;
+    dgx_screen_t        *panel; /* what the panel is set up, turned and switched by */
+    const dgx_panel_t   *desc;
+    dgx_bus_protocols_t *bus;
+    dgx_qspi_queue_t    *queue;
+    uint32_t             band;    /* bytes of the largest piece */
+    bool                 listens; /* to the TE line */
+    dgx_co5300_te_t      te;
+} dgx_co5300_bands_t;
+
+static int64_t dgx_co5300_bands_now(void *context)
+{
+    return dgx_co5300_now();
+}
+
+static bool dgx_co5300_bands_scan(void *context, dgx_bands_scan_t *scan)
+{
+    const dgx_co5300_bands_t *scr = (const dgx_co5300_bands_t *)context;
+    if (!scr->listens) return false;
+    /* a pulse may end while its time is read in two halves */
+    int64_t end;
+    do end = scr->te.end_us;
+    while (end != scr->te.end_us);
+    const int32_t period = scr->te.period_us;
+    if (!end || period <= 0 || dgx_co5300_now() - end > 4 * (int64_t)period) return false;
+    const uint8_t m    = dgx_co5300_madctl(scr->panel, scr->desc);
+    const int     rows = m & CO5300_MV ? scr->base.width : scr->base.height;
+    *scan = (dgx_bands_scan_t){
+        .at_us     = end,
+        .period_us = period,
+        .pause_us  = scr->te.pulse_us,
+        .margin_us = 8 * (period - scr->te.pulse_us) / rows, /* 8 rows, as with a copy of the screen */
+        .reversed  = (m & CO5300_MY) != 0,
+    };
+    return true;
+}
+
+static uint32_t dgx_co5300_bands_send_us(void *context, int w, int h)
+{
+    return dgx_qspi_queue_us(((dgx_co5300_bands_t *)context)->queue, (uint32_t)(w * h * 2));
+}
+
+static void dgx_co5300_bands_send(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at_us)
+{
+    dgx_co5300_bands_t *scr = (dgx_co5300_bands_t *)context;
+    const int           c0 = x + scr->panel->cg_col_shift, c1 = c0 + w - 1, r0 = y + scr->panel->cg_row_shift, r1 = r0 + h - 1;
+    const uint8_t       columns[4] = {(uint8_t)(c0 >> 8), (uint8_t)c0, (uint8_t)(c1 >> 8), (uint8_t)c1};
+    const uint8_t       rows[4]    = {(uint8_t)(r0 >> 8), (uint8_t)r0, (uint8_t)(r1 >> 8), (uint8_t)r1};
+    dgx_qspi_queue_send(scr->queue, columns, rows, pixels, (uint32_t)(w * h * 2), at_us);
+}
+
+static void dgx_co5300_bands_wait(void *context, int left)
+{
+    dgx_qspi_queue_wait(((dgx_co5300_bands_t *)context)->queue, left);
+}
+
+/* with the axes swapped the rows of the memory, which the panel scans, are columns of the screen */
+static bool dgx_co5300_bands_across(void *context)
+{
+    const dgx_co5300_bands_t *scr = (const dgx_co5300_bands_t *)context;
+    return dgx_co5300_madctl(scr->panel, scr->desc) & CO5300_MV;
+}
+
+static const dgx_bands_port_t dgx_co5300_bands_port = {
+    .now     = dgx_co5300_bands_now,
+    .scan    = dgx_co5300_bands_scan,
+    .send_us = dgx_co5300_bands_send_us,
+    .send    = dgx_co5300_bands_send,
+    .wait    = dgx_co5300_bands_wait,
+    .across  = dgx_co5300_bands_across,
+};
+
+/*
+ * Nothing but the pieces goes to the display once the panel is set up and
+ * black, so as many of them as fit are drawn in the buffer of the bus: two of
+ * three on a 466x466 panel at 80 MHz.
+ */
+static void dgx_co5300_bands_way(dgx_screen_t *_scr, struct dgx_bands_way_t *way)
+{
+    const dgx_co5300_bands_t  *scr = (const dgx_co5300_bands_t *)_scr;
+    const dgx_bus_protocols_t *bus = scr->bus;
+    *way = (dgx_bands_way_t){.port = &dgx_co5300_bands_port, .context = _scr, .step = 2, .buffers = DGX_BANDS_BUFFERS};
+    for (uint32_t i = 0; bus->buffer && i < DGX_BANDS_BUFFERS && bus->buffer_len >= (i + 1u) * scr->band; ++i) way->buffer[i] = bus->buffer + i * scr->band;
+}
+
+/* dgx_screen_wait() */
+static void dgx_co5300_bands_all_out(dgx_screen_t *_scr)
+{
+    dgx_qspi_queue_wait(((dgx_co5300_bands_t *)_scr)->queue, 0);
+}
+
+/* the panel and its bus, once no piece is on its way: commands go between pieces only so */
+static dgx_co5300_bands_t *dgx_co5300_bands_quiet(dgx_screen_t *_scr)
+{
+    dgx_co5300_bands_t *scr = (dgx_co5300_bands_t *)_scr;
+    dgx_qspi_queue_wait(scr->queue, 0);
+    return scr;
+}
+
+/* nothing on the glass changes, as on other displays; the program marks the whole screen after a turn */
+static void dgx_co5300_bands_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
+{
+    dgx_co5300_bands_t *scr = dgx_co5300_bands_quiet(_scr);
+    dgx_screen_orientation(scr->panel, dir_x, dir_y, swap_xy);
+    dgx_screen_unclip(_scr);
+    _scr->dir_x   = dir_x;
+    _scr->dir_y   = dir_y;
+    _scr->swap_xy = swap_xy;
+    _scr->width   = scr->panel->width;
+    _scr->height  = scr->panel->height;
+}
+
+static esp_err_t dgx_co5300_bands_display(dgx_screen_t *_scr, bool on)
+{
+    return dgx_screen_display(dgx_co5300_bands_quiet(_scr)->panel, on);
+}
+
+static esp_err_t dgx_co5300_bands_brightness(dgx_screen_t *_scr, uint8_t level)
+{
+    dgx_bus_protocols_t *bus = dgx_co5300_bands_quiet(_scr)->bus;
+    bus->write_command(bus, CO5300_WRDISBV);
+    bus->write_data(bus, &level, 8);
+    return ESP_OK;
+}
+
+static const dgx_screen_control_t dgx_co5300_bands_control = {
+    .orientation = dgx_co5300_bands_orientation,
+    .display     = dgx_co5300_bands_display,
+    .brightness  = dgx_co5300_bands_brightness,
+    .bands       = dgx_co5300_bands_way,
+};
+
+static void dgx_co5300_bands_destroy(struct dgx_screen_t **pscr)
+{
+    dgx_co5300_bands_t *scr = (dgx_co5300_bands_t *)*pscr;
+    if (!scr) return;
+    if (scr->listens) dgx_co5300_te_stop(&scr->te);
+    dgx_qspi_queue_free(scr->queue);
+    dgx_screen_destroy(&scr->panel);
+    free(scr);
+    *pscr = NULL;
+}
+
+static dgx_screen_t *dgx_co5300_no_copy(dgx_bus_protocols_t *bus, gpio_num_t rst, dgx_color_order_t cbo, const dgx_panel_t *desc,
+                                        const dgx_co5300_options_t *options)
+{
+    dgx_co5300_bands_t *scr = (dgx_co5300_bands_t *)calloc(1, sizeof(dgx_co5300_bands_t));
+    if (!scr) return NULL;
+    dgx_bands_screen_init(&scr->base, desc->width, desc->height, cbo);
+    scr->base.screen_name = "CO5300";
+    scr->base.wait        = dgx_co5300_bands_all_out;
+    scr->base.destroy     = dgx_co5300_bands_destroy;
+    scr->base.control     = &dgx_co5300_bands_control;
+    scr->bus              = bus;
+    scr->desc             = desc;
+    scr->band             = (uint32_t)(desc->width > desc->height ? desc->width : desc->height) * DGX_BANDS_ROWS * 2u;
+    scr->queue            = dgx_qspi_queue_new(bus, scr->band);
+    if (scr->queue) scr->panel = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, cbo, desc);
+    if (!scr->panel) {
+        ESP_LOGE(TAG, "no screen without a copy");
+        dgx_co5300_bands_destroy((dgx_screen_t **)&scr);
+        return NULL;
+    }
+    scr->panel->wait(scr->panel); /* its black is in the buffer of the bus until it is out */
+    if (options->tear_free) {
+        scr->te.gpio = options->te;
+        scr->listens = dgx_co5300_te_start(&scr->te);
+        if (!scr->listens) {
+            ESP_LOGE(TAG, "the TE line on GPIO %d cannot be listened to", (int)options->te);
+            dgx_co5300_bands_destroy((dgx_screen_t **)&scr);
+            return NULL;
+        }
+    }
+    return &scr->base;
 }

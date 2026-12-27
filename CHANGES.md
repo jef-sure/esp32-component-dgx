@@ -1,5 +1,26 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **A picture drawn and sent by bands**, include/dgx_bands.h. After
+  `dgx_bands_start()` the program marks what has changed with
+  `dgx_bands_mark()` and draws it in pieces, which `dgx_bands_next()` hands out
+  and sends. Each piece is drawn whole in a small buffer of internal memory,
+  so nothing flickers. It works on every color display of 16 or 24 bits, with
+  the overlay layer mixed in. `dgx_bands_shown_us()` tells before a frame when
+  it will be shown, the time to draw a movement for. See docs/api-en.md, "A
+  picture sent by bands".
+- **A CO5300 AMOLED with no copy of the screen in memory:** `no_copy` in
+  `dgx_co5300_options_t`. It saves 434 KB of PSRAM for 466x466, and the
+  picture goes to the panel by bands only. With the TE line of the panel, a
+  frame that can be drawn and sent between two scans is shown whole, whichever
+  way the screen is turned. On a Waveshare ESP32-S3-Touch-AMOLED-1.32 with QSPI
+  at 80 MHz the whole screen goes at 60 frames a second without tearing while a
+  band takes up to 450 µs to draw, and at 30 with 850 µs; a slower frame tears.
+  See docs/panels-en.md.
+
 ## 0.13.3 - 2026-12-27
 
 Tcl gets vectors, arrays of numbers that one command works on as a whole, and

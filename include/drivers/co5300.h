@@ -70,12 +70,27 @@ typedef struct dgx_co5300_options_t {
      */
     bool       tear_free;
     gpio_num_t te; /**< The TE line, for @c tear_free; GPIO 9 on the Waveshare ESP32-S3-Touch-AMOLED-1.32. */
+    /**
+     * Keep no copy of the screen, and take no PSRAM: 434 KB less for 466x466.
+     * The picture then goes to the panel by bands only, see dgx_bands.h:
+     * after dgx_bands_start() the program draws what has changed piece by
+     * piece. Drawing on the screen itself does nothing, and the log says so
+     * once. The calls that control the display work as with the copy; after
+     * dgx_screen_orientation() the glass keeps what it shows: mark the whole
+     * screen and draw it. With @c tear_free every frame that can is shown
+     * whole by one scan of the panel, whichever way the screen is turned, and
+     * the three buffers of 8 KB are not taken.
+     *
+     * Takes a bus of dgx_qspi_init_with() whose transfers hold 16 rows, and
+     * not one with commands_at_init_hz.
+     */
+    bool       no_copy;
 } dgx_co5300_options_t;
 
 /**
  * @brief dgx_co5300_init() with choices of the program.
  * @param options NULL for the defaults, as dgx_co5300_init().
- * @return The screen, or NULL as dgx_co5300_init(), and when the TE line of @c tear_free cannot be listened to.
+ * @return The screen, or NULL as dgx_co5300_init(), when the TE line of @c tear_free cannot be listened to, and for a bus @c no_copy does not take.
  */
 dgx_screen_t *dgx_co5300_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, uint8_t color_bits, dgx_color_order_t cbo,
                                    dgx_co5300_resolution_t resolution, const dgx_co5300_options_t *options);

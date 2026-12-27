@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "bus/dgx_qspi_esp32.h"
+#include "dgx_qspi_priv.h"
 #include "dgx_spi_esp32_priv.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -17,27 +18,6 @@
 #include "../dgx_hot_priv.h"
 
 static const char TAG[] = "DGX QSPI BUS";
-
-/*
- * A transfer of a QSPI panel is an opcode of 8 bits and an address of 24 on
- * one line, then its data. The command of the panel is the middle byte of the
- * address. With opcode 0x02 the data are the parameters of the command, on one
- * line; with 0x32 they are pixels, on four.
- *
- * Every transfer is a selection of the chip of its own, made by the SPI
- * hardware, so a transfer of another device on the host can come between two
- * pieces of a window and never reaches the panel. The first piece of a window
- * carries the command that writes memory, 0x2C; a piece that goes on where
- * the one before ended carries 0x3C, the memory write continue of the MIPI
- * DCS. Pixels with no command held before them are always such a piece.
- */
-#define DGX_QSPI_OP_COMMAND 0x02u
-#define DGX_QSPI_OP_PIXELS  0x32u
-#define DGX_QSPI_RAMWR      0x2Cu
-#define DGX_QSPI_RAMWRC     0x3Cu
-
-/* transfers the device may hold at once, as on the SPI bus: two of pixels are queued at most */
-#define DGX_QSPI_QUEUE_SIZE 7
 
 typedef struct dgx_qspi_bus_t
 {

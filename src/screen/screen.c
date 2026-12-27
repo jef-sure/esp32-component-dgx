@@ -23,6 +23,7 @@
 #include "../draw/dgx_draw_priv.h"
 #include "../dgx_clip_priv.h"
 #include "../dgx_hot_priv.h"
+#include "dgx_bands_priv.h"
 
 static void dgx_scr_set_area_sb(dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom);
 
@@ -144,7 +145,7 @@ DGX_HOT static void dgx_scr_set_pixel_sb(dgx_screen_t *scr, int x, int y, uint32
  * A display behind a bus is not read back: many SPI panels have no MISO, and
  * where the command that reads memory works it is too slow. Nothing is sent.
  */
-static uint32_t dgx_scr_get_pixel_sb(dgx_screen_t *_scr, int x, int y)
+uint32_t dgx_scr_get_pixel_sb(dgx_screen_t *_scr, int x, int y)
 {
     (void)_scr, (void)x, (void)y;
     return 0;
@@ -258,6 +259,8 @@ void dgx_scr_init_slow_bus_optimized_funcs(dgx_screen_t *scr)
 void dgx_screen_destroy(dgx_screen_t **_pscr)
 {
     if (!_pscr || !*_pscr) return;
+    /* by a pointer: a program that sends nothing by bands has none of their code */
+    if ((*_pscr)->bands) (*_pscr)->bands->stop(*_pscr);
     if ((*_pscr)->overlay) dgx_overlay_forget(*_pscr);
     if ((*_pscr)->destroy) (*_pscr)->destroy(_pscr);
     *_pscr = NULL;

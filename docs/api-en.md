@@ -1206,7 +1206,7 @@ The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the
 | Display | Orientation | Backlight | Display on/off | Brightness |
 | --- | --- | --- | --- | --- |
 | ILI9341, ST7789, ST7796S, ST7735, GC9A01, GC9B72, NV3041A, NV3007, ST77916, a panel of `dgx_panel_init()` | by the controller | the line | DISPON / DISPOFF | - |
-| CO5300 | by the controller; the picture in memory is turned with it, nothing is sent | - | DISPON / DISPOFF | the brightness of the panel, 256 steps |
+| CO5300 | by the controller; the picture in memory is turned with it, nothing is sent; with `no_copy` the program draws the screen anew | - | DISPON / DISPOFF | the brightness of the panel, 256 steps |
 | AXS15231B | in the memory of the screen, laid onto the panel as it is sent; nothing is sent at a turn | the line | DISPON / DISPOFF | - |
 | a window on the computer | as the panel | - | the window goes dark | - |
 | SSD1351 | by the controller | - | yes | the master current, 16 steps |
@@ -1365,6 +1365,82 @@ Guidelines:
   for that area.
 - A display on SPI or QSPI holds its host for the whole of a batch. Another
   device of that host is used before or after the batch, not inside it.
+
+### A picture sent by bands
+
+A program that can draw any part of its picture anew, one with a tree of
+widgets or a list of figures, can send it by the calls of
+[include/dgx_bands.h](../include/dgx_bands.h). It marks what has changed and
+gets it back in pieces, each drawn whole in a small buffer in internal
+memory. Nothing flickers, and no second picture is kept. The calls are the
+same for every color display of 16 or 24 bits; what they give depends on how
+its screen was made:
+
+| Screen | What the bands give |
+| --- | --- |
+| CO5300 with `no_copy` | no copy of the screen in memory; with the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [Supported panels](panels-en.md) |
+| DSI or RGB with two frame buffers | no torn frames, however long the drawing takes; it is done in internal memory |
+| DSI or RGB with one frame buffer, SPI, QSPI | no flicker; the pieces go out as they are ready, and a moving picture may tear |
+
+| API | Description |
+| --- | --- |
+| `dgx_bands_start(scr)` | Take the memory for the pieces: 16 rows of the longer side for each buffer, one, two on SPI and QSPI (20 KB for 320x240), three on a CO5300 with `no_copy`. `ESP_ERR_NOT_SUPPORTED` for another depth, `ESP_ERR_NO_MEM`. |
+| `dgx_bands_stop(scr)` | Give it back. `dgx_screen_destroy()` does it too. |
+| `dgx_bands_mark(scr, x, y, w, h)` | A rectangle of the picture has changed. Any number of them before a frame. `ESP_ERR_INVALID_STATE` before `dgx_bands_start()`. |
+| `dgx_bands_begin(scr)` | Begin a frame of what has been marked. `false` when nothing has. |
+| `dgx_bands_next(scr, &band)` | Send the piece given before, and give the next one to draw: `band.scr` is a virtual screen of the depth of the display, `band.x`, `band.y`, `band.w` and `band.h` its place on the display. `false` when there is none left. |
+| `dgx_bands_shown_us(scr)` | The time to draw the next frame for, on the clock of `esp_timer_get_time()`. Ask before the marks and move things to where they are at that time. On a CO5300 with `no_copy` and the TE line it is when the panel will show the frame, evened out when some frames are seen for two scans, so that the steps of a movement stay alike; elsewhere it is the time now. |
+
+```c
+#include "dgx_bands.h"
+#include "dgx_bits.h"
+#include "dgx_colors.h"
+#include "dgx_draw.h"
+
+static int bar_x;
+
+/* the whole picture, moved so that the piece begins at 0, 0; what lies past the piece is cut off */
+static void draw_picture(const dgx_band_t *band)
+{
+    dgx_fill_rectangle(band->scr, 0, 0, band->w, band->h, DGX_BLACK(dgx_rgb_to_16));
+    dgx_fill_rectangle(band->scr, bar_x - band->x, 40 - band->y, 60, 200, DGX_SKYBLUE(dgx_rgb_to_16));
+    dgx_fill_circle(band->scr, 233 - band->x, 340 - band->y, 50, DGX_YELLOW(dgx_rgb_to_16));
+}
+
+/* after dgx_bands_start(scr), and with the whole screen marked and drawn once */
+static void frame(dgx_screen_t *scr)
+{
+    /* 240 pixels a second: where the bar will be when the frame is seen */
+    const int x = (int)(dgx_bands_shown_us(scr) * 240 / 1000000 % 406);
+    dgx_bands_mark(scr, bar_x, 40, 60, 200); /* where it was */
+    dgx_bands_mark(scr, x, 40, 60, 200);
+    bar_x = x;
+    if (!dgx_bands_begin(scr)) return;
+    dgx_band_t band;
+    while (dgx_bands_next(scr, &band)) draw_picture(&band);
+}
+```
+
+- Fill every piece whole. It comes with what was drawn into its buffer
+  earlier, not with what the display shows.
+- Take a piece as it comes: DGX chooses its size and the order. On most
+  displays it is a part of 16 rows, on a CO5300 turned on its side a part of
+  16 columns.
+- Mark both places of a figure that moves, the old and the new.
+- After `dgx_screen_orientation()` the display keeps what it shows. Mark the
+  whole screen and draw it.
+- From `dgx_bands_begin()` to the last `dgx_bands_next()` draw into the pieces
+  only: they are one batch of the display. Between two frames a program may
+  draw on the display itself too. On a CO5300 with `no_copy` that does
+  nothing, and the log says so once.
+- The [overlay layer](../include/dgx_overlay.h) of the screen is mixed into
+  the pieces. Where it has changed is drawn anew without a mark: the program
+  does not call `dgx_overlay_take_dirty()`.
+- Take the pieces of a frame until `false` comes: the call after the last
+  piece sends it.
+- `dgx_screen_wait()` waits until the last piece is out.
+- On a CO5300 pieces that wait for their time are started by the task of `esp_timer`. A
+  timer callback that runs for long makes them late.
 
 ### Snapshots of a screen
 
@@ -1561,7 +1637,7 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_NV3041A` | `drivers/nv3041a.c` | needs SPI (its QSPI bus) |
 | `CONFIG_DGX_ENABLE_NV3007` | `drivers/nv3007.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_ST77916` | `drivers/st77916.c` | needs SPI (its QSPI bus, or SPI for a panel of one data line) |
-| `CONFIG_DGX_ENABLE_CO5300` | `drivers/co5300.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
+| `CONFIG_DGX_ENABLE_CO5300` | `drivers/co5300.c`, `bus/qspi_queue_esp32.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_AXS15231B` | `drivers/axs15231b.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_SSD1306` | `drivers/ssd1306.c` | needs SPI or I2C; selects `V_BW_SCREEN` |
 | `CONFIG_DGX_ENABLE_SSD1309` | `drivers/ssd1309.c` | needs SPI or I2C; selects `V_BW_SCREEN` |
@@ -1573,7 +1649,7 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_JD9365` | `drivers/jd9365.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_ST7701` | `drivers/st7701.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_V_BW_SCREEN` | `vscreen/bw_screen.c` | 1-bit virtual screen |
-| `CONFIG_DGX_ENABLE_VSCREEN` | `vscreen/vscreen.c`, `vscreen/transfer.c`, `vscreen/image.c` | color RAM-backed screen and the transfers; JPEG pictures need it |
+| `CONFIG_DGX_ENABLE_VSCREEN` | `vscreen/vscreen.c`, `vscreen/transfer.c`, `vscreen/image.c`, `screen/bands.c` | color RAM-backed screen and the transfers; JPEG pictures and pictures sent by bands need it |
 | `CONFIG_DGX_ENABLE_VSCREEN_2H` | `vscreen/vscreen_2h.c` | needs `VSCREEN` |
 | `CONFIG_DGX_ENABLE_MORPH` | `morph/*.c` | dot morphing; selects `VSCREEN` |
 | `CONFIG_DGX_DSI_PRIVATE_DMA2D` | nothing | DSI on chips with a 2D DMA: large pieces are moved past the processor through the private 2D DMA interface of IDF; on by default, an escape hatch for an IDF that no longer builds it |
@@ -1607,7 +1683,8 @@ A couple of practical limitations are worth knowing up front:
   panels that draw into a virtual back screen first (ST7920, SSD1306,
   SSD1309, SH1106, ST7565R, SSD1322, SSD1680) and a DSI display, whose frame buffer is memory of the chip
   (JD9165, JD9365, ST7701S) and an RGB display. Direct panels (ILI9341, ST7789, ...) return 0: many SPI modules
-  have no MISO line at all, and where RAMRD works it is far too slow. If you
+  have no MISO line at all, and where RAMRD works it is far too slow.
+  A CO5300 made with `no_copy` keeps no picture and returns 0 too. If you
   need to read what you drew, draw into a `vscreen` and push it with
   `dgx_vscreen_to_screen()`. `dgx_screen_is_readable()` tells which of the two
   a screen is. `dgx_scroll()` reads the picture it moves; on a screen that is

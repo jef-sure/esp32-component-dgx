@@ -112,6 +112,8 @@ void *dgx_spi_dev_direct_begin(dgx_spi_dev_t *dev);
 void  dgx_spi_dev_direct_start(dgx_spi_dev_t *dev, const uint8_t *bytes, uint32_t len);
 void  dgx_spi_dev_direct_end(dgx_spi_dev_t *dev);
 void  dgx_spi_dev_to_queue(dgx_spi_dev_t *dev);
+/* the same with nothing on its way and the clock that of pixels: from here on transfers are given to the driver past the bus */
+void  dgx_spi_dev_ready(dgx_spi_dev_t *dev);
 void  dgx_spi_dev_sync(dgx_spi_dev_t *dev);
 
 /* sends_from, memory_allocator and dispose of both buses */

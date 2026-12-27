@@ -81,6 +81,8 @@ static inline void dgx_screen_dirty_widen(dgx_screen_t *scr, int left, int right
  * can take it.
  */
 void dgx_screen_update_nothing(dgx_screen_t *scr, int left, int right, int top, int bottom);
+/* get_pixel() of a screen that is not read, by which dgx_screen_is_readable() knows it: 0 */
+uint32_t dgx_scr_get_pixel_sb(struct dgx_screen_t *scr, int x, int y);
 
 /* the area widened and sent at once, outside a batch: a call of its own, so that the pixel functions stay short */
 void dgx_screen_touch_now(dgx_screen_t *scr, int left, int right, int top, int bottom);

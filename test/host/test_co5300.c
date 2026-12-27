@@ -12,6 +12,10 @@
  * window on the computer has it (MV exchanges the counters, MX turns the
  * columns of the memory, MY its rows).
  *
+ * Then the same glasses without the picture in memory, sent by bands: what is
+ * marked is drawn and comes to its place in all eight orientations, the rest
+ * of the glass stays, and the scan is told to run the way it does.
+ *
  * The times tear_free lets a write start at are held against a scan that
  * stands still for the length of the pulse between two passes.
  */
@@ -29,6 +33,8 @@
 #undef TAG
 #include "drivers/co5300.c"
 
+#include "dgx_bands.h"
+#include "dgx_overlay.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
 #include "fonts/GLCD5x7.h"
@@ -155,6 +161,177 @@ static void test_start_span(void)
     CHECK(dgx_co5300_start_span(rows, 0, 99, period, 0, 5000, &first, &last));
 }
 
+/* ---- by bands: the queue of the bus, sending at once ---- */
+
+struct dgx_qspi_queue_t
+{
+    dgx_bus_protocols_t *bus;
+    uint32_t             most;
+    int                  on_way;
+};
+static int queues;
+static bool queue_refused;
+
+dgx_qspi_queue_t *dgx_qspi_queue_new(dgx_bus_protocols_t *bus, uint32_t most)
+{
+    if (queue_refused) return NULL;
+    dgx_qspi_queue_t *queue = calloc(1, sizeof(*queue));
+    queue->bus = bus, queue->most = most;
+    ++queues;
+    return queue;
+}
+
+void dgx_qspi_queue_free(dgx_qspi_queue_t *queue)
+{
+    if (!queue) return;
+    --queues;
+    free(queue);
+}
+
+void dgx_qspi_queue_send(dgx_qspi_queue_t *queue, const uint8_t columns[4], const uint8_t rows[4], const uint8_t *pixels, uint32_t bytes, int64_t at_us)
+{
+    CHECK(bytes <= queue->most && queue->on_way < DGX_QSPI_QUEUE_PIECES);
+    ++queue->on_way;
+    bus_command(queue->bus, 0x2A), bus_data(queue->bus, columns, 32);
+    bus_command(queue->bus, 0x2B), bus_data(queue->bus, rows, 32);
+    bus_command(queue->bus, 0x2C), bus_data(queue->bus, pixels, bytes * 8);
+}
+
+void dgx_qspi_queue_wait(dgx_qspi_queue_t *queue, int left)
+{
+    if (queue->on_way > left) queue->on_way = left;
+}
+
+uint32_t dgx_qspi_queue_us(const dgx_qspi_queue_t *queue, uint32_t bytes)
+{
+    return 35 + bytes / 40;
+}
+
+static uint16_t picture_color(int x, int y, int turn)
+{
+    return (uint16_t)(x * 97 + y * 31 * 257 + turn * 4001);
+}
+
+static int draw_bands(dgx_screen_t *scr, int turn)
+{
+    int        pieces = 0;
+    dgx_band_t band;
+    if (!dgx_bands_begin(scr)) return 0;
+    for (; dgx_bands_next(scr, &band); ++pieces)
+        for (int y = 0; y < band.h; ++y)
+            for (int x = 0; x < band.w; ++x) dgx_set_pixel(band.scr, x, y, picture_color(band.x + x, band.y + y, turn));
+    return pieces;
+}
+
+/* whether a pixel of the screen has its color on the glass, by MADCTL and where the screen lies in the window's addresses */
+static bool on_glass(int x, int y, uint32_t color, uint8_t m, int x0, int y0)
+{
+    int c = x + x0, p = y + y0;
+    int gx = m & 0x20 ? p : c, gy = m & 0x20 ? c : p;
+    if (m & 0x40) gx = MW - 1 - gx;
+    if (m & 0x80) gy = mh - 1 - gy;
+    return glass[gy][gx][0] == color >> 8 && glass[gy][gx][1] == (color & 0xff);
+}
+
+static void test_bands(dgx_bus_protocols_t *bus, dgx_co5300_resolution_t resolution, int height)
+{
+    mh = height, bad_windows = 0, outside = 0, display_on = false;
+    memset(glass, 0x55, sizeof(glass));
+    const dgx_co5300_options_t options = {.tear_free = true, .te = 9, .no_copy = true};
+    dgx_screen_t              *scr     = dgx_co5300_init_with(bus, GPIO_NUM_NC, 16, DgxScreenRGB, resolution, &options);
+    CHECK(scr != NULL);
+    if (!scr) return;
+    CHECK(display_on && queues == 1);
+    dgx_co5300_bands_t *b = (dgx_co5300_bands_t *)scr;
+
+    /* nothing marked, nothing sent; what is drawn on the screen itself goes nowhere */
+    const int before = commands;
+    CHECK(!dgx_bands_begin(scr) && dgx_bands_mark(scr, 0, 0, 9, 9) == ESP_ERR_INVALID_STATE);
+    CHECK(dgx_bands_start(scr) == ESP_OK && dgx_bands_start(scr) == ESP_OK);
+    CHECK(!dgx_bands_begin(scr));
+    dgx_fill_rectangle(scr, 0, 0, 50, 50, 0xffff);
+    dgx_set_pixel(scr, 1, 1, 0xffff);
+    dgx_draw_line(scr, 3, 3, 90, 70, 0xffff);
+    dgx_draw_circle(scr, 80, 80, 20, 0xffff);
+    dgx_fill_circle(scr, 80, 80, 20, 0xffff);
+    const dgx_font_context_t ctx = {.scr = scr, .font = &GLCD5x7, .color = 0xffff, .scale = 3};
+    dgx_font_draw(&ctx, 33, 60, "F 0.12");
+    CHECK(commands == before && !dgx_screen_is_readable(scr));
+    CHECK(dgx_screen_brightness(scr, 0x41) == ESP_OK && brightness == 0x41);
+    CHECK(dgx_screen_display(scr, false) == ESP_OK && !display_on);
+    CHECK(dgx_screen_display(scr, true) == ESP_OK && display_on);
+    CHECK(dgx_screen_backlight(scr, true) == ESP_ERR_NOT_SUPPORTED);
+
+    for (int w = 0; w < 8; ++w) {
+        CHECK(dgx_screen_orientation(scr, ways[w].x, ways[w].y, ways[w].swap) == ESP_OK);
+        CHECK(scr->width == b->panel->width && scr->height == b->panel->height);
+        const uint8_t m = madctl;
+        const int     x0 = b->panel->cg_col_shift, y0 = b->panel->cg_row_shift;
+        CHECK(!dgx_bands_begin(scr)); /* a turn marks nothing */
+        CHECK(dgx_bands_mark(scr, 0, 0, scr->width, scr->height) == ESP_OK);
+        /* with the axes swapped the bands are columns: those of the screen run along the scan */
+        const bool across = m & 0x20;
+        CHECK(draw_bands(scr, w) == ((across ? scr->width : scr->height) + 15) / 16);
+        CHECK(b->queue->on_way > 0);
+        dgx_screen_wait(scr);
+        CHECK(b->queue->on_way == 0);
+        int right = 0;
+        for (int y = 0; y < scr->height; ++y)
+            for (int x = 0; x < scr->width; ++x) right += on_glass(x, y, picture_color(x, y, w), m, x0, y0);
+        CHECK(right == scr->width * scr->height);
+        /* a part: changed inside its bands and columns, the rest as it was */
+        dgx_bands_mark(scr, 101, 50, 31, 20);
+        CHECK(draw_bands(scr, w + 8) == (across ? 3 : 2));
+        right = 0;
+        for (int y = 0; y < scr->height; ++y)
+            for (int x = 0; x < scr->width; ++x) {
+                const bool in = across ? x >= 96 && x < 144 && y >= 50 && y < 70 : x >= 100 && x < 132 && y >= 48 && y < 80;
+                right += on_glass(x, y, picture_color(x, y, in ? w + 8 : w), m, x0, y0);
+            }
+        CHECK(right == scr->width * scr->height);
+
+        /* the scan goes down the rows of the memory; the clock of the host stands at 0 */
+        dgx_bands_scan_t scan = {0};
+        b->te.end_us = 0;
+        CHECK(!dgx_co5300_bands_scan(b, &scan) && dgx_bands_shown_us(scr) == 0); /* no pulse has come */
+        b->te.end_us = -3000, b->te.period_us = 16600, b->te.pulse_us = 600;
+        CHECK(dgx_co5300_bands_scan(b, &scan));
+        CHECK(scan.at_us == -3000 && scan.period_us == 16600 && scan.pause_us == 600 && scan.margin_us > 0 && scan.reversed == !!(m & 0x80));
+        b->te.end_us = -100000; /* long ago: the panel sleeps */
+        CHECK(!dgx_co5300_bands_scan(b, &scan));
+        b->te.end_us = 0;
+    }
+    /* a layer is mixed into the pieces, and one that has changed is drawn without a mark; upright again, as the glass is read below */
+    CHECK(dgx_screen_orientation(scr, ways[0].x, ways[0].y, ways[0].swap) == ESP_OK);
+    dgx_screen_t *layer = dgx_vscreen_init(40, 30, 8, DgxScreenRGB);
+    uint16_t      lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)(i * 7919);
+    dgx_bands_mark(scr, 0, 0, scr->width, scr->height);
+    draw_bands(scr, 1);
+    CHECK(dgx_overlay_set(scr, layer, 101, 53, lut, 255) == ESP_OK);
+    dgx_fill_rectangle(layer, 3, 4, 30, 20, 9);
+    CHECK(draw_bands(scr, 1) > 0 && !dgx_bands_begin(scr));
+    int laid = 0;
+    for (int y = 0; y < scr->height; ++y)
+        for (int x = 0; x < scr->width; ++x) {
+            const bool in = x >= 104 && x < 134 && y >= 57 && y < 77;
+            laid += on_glass(x, y, in ? lut[9] : picture_color(x, y, 1), madctl, b->panel->cg_col_shift, b->panel->cg_row_shift);
+        }
+    CHECK(laid == scr->width * scr->height);
+    dgx_screen_destroy(&layer);
+
+    /* the memory given back and taken again; a frame left halfway does no harm */
+    dgx_bands_stop(scr);
+    CHECK(!scr->bands && !dgx_bands_begin(scr));
+    CHECK(dgx_bands_start(scr) == ESP_OK && dgx_bands_mark(scr, 0, 0, 40, 200) == ESP_OK && dgx_bands_begin(scr));
+    dgx_band_t left;
+    CHECK(dgx_bands_next(scr, &left) && dgx_bands_next(scr, &left));
+
+    CHECK(bad_windows == 0 && outside == 0);
+    dgx_screen_destroy(&scr);
+    CHECK(scr == NULL && queues == 0);
+}
+
 int main(void)
 {
     test_start_span();
@@ -240,5 +417,23 @@ int main(void)
         dgx_screen_destroy(&scr);
         CHECK(scr == NULL);
     }
+    /* buffers all of their own, and as many as fit in that of the bus */
+    for (int room = 0; room < 2; ++room) {
+        static uint8_t large[32000];
+        bus.buffer = room ? large : buffer, bus.buffer_len = room ? sizeof(large) : 9000;
+        for (size_t g = 0; g < sizeof(glasses) / sizeof(glasses[0]); ++g) test_bands(&bus, glasses[g].resolution, glasses[g].height);
+    }
+    commands = 0;
+    const dgx_co5300_options_t no_copy = {.no_copy = true};
+    CHECK(dgx_co5300_init_with(&bus, GPIO_NUM_NC, 18, DgxScreenRGB, DGX_CO5300_466X466, &no_copy) == NULL && commands == 0);
+    CHECK(dgx_co5300_init_with(&bus, GPIO_NUM_NC, 16, DgxScreenRGB, (dgx_co5300_resolution_t)0, &no_copy) == NULL && commands == 0);
+    queue_refused = true;
+    CHECK(dgx_co5300_init_with(&bus, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_CO5300_466X466, &no_copy) == NULL && commands == 0);
+    /* one with a copy takes the bands as any other screen: into the copy, and to the glass at the end of the frame */
+    mh                  = 466;
+    dgx_screen_t *usual = dgx_co5300_init(&bus, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_CO5300_466X466);
+    CHECK(dgx_bands_start(usual) == ESP_OK && dgx_bands_mark(usual, 33, 41, 200, 100) == ESP_OK);
+    CHECK(draw_bands(usual, 3) == 7 && glass_is_picture(usual) && dgx_get_pixel(usual, 34, 42) == picture_color(34, 42, 3));
+    dgx_screen_destroy(&usual);
     CHECK_DONE();
 }

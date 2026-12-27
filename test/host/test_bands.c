@@ -1,0 +1,579 @@
+/*
+ * A picture sent by bands (src/screen/bands.c) against a model of a display: a clock that goes only when the
+ * program draws or waits, a wire that takes one piece at a time, and a scan. Held against it:
+ * the glass has what a screen kept whole in memory has; a buffer is not drawn into while it is on its way;
+ * every changed pixel is sent, from even columns and rows to odd ones; and no scan shows a part of a frame,
+ * as long as the frame fits between two scans.
+ */
+#include <stdlib.h>
+#include <string.h>
+
+#include "check.h"
+#include "dgx_draw.h"
+#include "dgx_overlay.h"
+#include "dgx_screen_with_bus.h"
+#include "dgx_clip_priv.h"
+#include "vscreen/dgx_overlay_priv.h"
+#include "dgx_vscreen.h"
+#include "screen/dgx_bands_priv.h"
+
+#define MOST 480
+
+typedef struct {
+    int     y, h;
+    int64_t from, to; /* on the wire */
+} sent_t;
+
+typedef struct {
+    const uint8_t *pixels;
+    int            x, y, w, h;
+    int64_t        to;
+} way_t;
+
+typedef struct {
+    int64_t          t; /* the clock */
+    int              width, height;
+    bool             across; /* the bands are columns, and the scan goes along them */
+    dgx_bands_scan_t scan;
+    bool             scans;
+    int              ns_per_byte;
+    int              sooner_us; /* how much sooner than port_send_us() says a piece is out */
+    int              send_takes_us; /* the call that sends a piece, in the time of the program */
+    way_t            way[8];
+    int              ways, ways_most;
+    int64_t          wire_to;
+    uint16_t         glass[MOST * MOST];
+    sent_t           sent[4 * 30];
+    int              sents;
+    unsigned         rnd;
+} model_t;
+
+static model_t m;
+static bool    columns; /* the screens to come are turned on their side */
+
+static int any(int below)
+{
+    m.rnd = m.rnd * 1103515245u + 12345u;
+    return (int)((m.rnd >> 8) % (unsigned)below);
+}
+
+/* the clock goes on, and the pieces that are out by then are on the glass: their pixels are read as late as can be */
+static void until(int64_t t)
+{
+    if (t > m.t) m.t = t;
+    while (m.ways && m.way[0].to <= m.t) {
+        const way_t *w = &m.way[0];
+        for (int y = 0; y < w->h; ++y) memcpy(&m.glass[(w->y + y) * m.width + w->x], w->pixels + y * w->w * 2, (size_t)w->w * 2);
+        memmove(m.way, m.way + 1, sizeof(m.way[0]) * (size_t)--m.ways);
+    }
+}
+
+static int64_t port_now(void *context)
+{
+    CHECK(context == &m);
+    return m.t;
+}
+
+static bool port_scan(void *context, dgx_bands_scan_t *scan)
+{
+    if (!m.scans) return false;
+    *scan = m.scan;
+    /* the last scan that has started, as the interrupt of a display tells it */
+    scan->at_us += (m.t - scan->at_us) / scan->period_us * scan->period_us;
+    return true;
+}
+
+static uint32_t port_send_us(void *context, int w, int h)
+{
+    return 20u + (uint32_t)(w * h * 2 * m.ns_per_byte / 1000);
+}
+
+static void port_send(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at)
+{
+    CHECK(!(x & 1) && !(y & 1) && !(w & 1) && !(h & 1) && w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= m.width && y + h <= m.height);
+    CHECK(m.across ? x / DGX_BANDS_ROWS == (x + w - 1) / DGX_BANDS_ROWS : y / DGX_BANDS_ROWS == (y + h - 1) / DGX_BANDS_ROWS);
+    CHECK(m.ways < 8 && m.sents < 4 * 30);
+    int64_t from = m.t > m.wire_to ? m.t : m.wire_to;
+    if (from < at) from = at;
+    m.wire_to               = from + port_send_us(context, w, h) - m.sooner_us;
+    m.way[m.ways++]         = (way_t){pixels, x, y, w, h, m.wire_to};
+    m.sent[m.sents++]       = m.across ? (sent_t){x, w, from, m.wire_to} : (sent_t){y, h, from, m.wire_to};
+    if (m.ways > m.ways_most) m.ways_most = m.ways;
+    until(m.t + m.send_takes_us);
+}
+
+static void port_wait(void *context, int left)
+{
+    while (m.ways > left) until(m.way[0].to);
+}
+
+static bool port_across(void *context)
+{
+    return m.across;
+}
+
+static const dgx_bands_port_t port = {port_now, port_scan, port_send_us, port_send, port_wait, port_across, NULL};
+static uint8_t                memory[DGX_BANDS_BUFFERS][MOST * DGX_BANDS_ROWS * 2];
+static const dgx_bands_way_t  way = {.port = &port, .context = &m, .step = 2, .buffers = 3, .buffer = {memory[0], memory[1], memory[2]}};
+
+static void start(int width, int height, dgx_bands_scan_t scan)
+{
+    memset(&m, 0, sizeof(m));
+    m.t = 1000000, m.across = columns, m.width = width, m.height = height, m.scan = scan, m.scans = scan.period_us > 0, m.ns_per_byte = 26, m.rnd = 7;
+}
+
+/* scan n of the panel comes to row y, and has left it, as the model has it */
+static int64_t comes(int n, int y)
+{
+    const dgx_bands_scan_t *s = &m.scan;
+    const int               rows = m.across ? m.width : m.height, r = s->reversed ? rows - 1 - y : y;
+    return s->at_us + (int64_t)n * s->period_us + (int64_t)r * (s->period_us - s->pause_us) / rows + (s->pause_row && r >= s->pause_row ? s->pause_us : 0);
+}
+
+static int64_t leaves(int n, int y)
+{
+    return comes(n, y) + (m.scan.period_us - m.scan.pause_us) / (m.across ? m.width : m.height);
+}
+
+/* whether some scan shows a part of the frame whose pieces are in m.sent, or a row while it is written; the first scan that shows it into *shown */
+static bool torn(int *shown)
+{
+    int first = -1;
+    for (int i = 0; i < m.sents; ++i)
+        for (int y = m.sent[i].y; y < m.sent[i].y + m.sent[i].h; ++y) {
+            int n = (int)((m.sent[i].to - m.scan.at_us) / m.scan.period_us) - 2;
+            while (comes(n, y) < m.sent[i].to) ++n;
+            if (leaves(n - 1, y) > m.sent[i].from) return true; /* the scan before met the write */
+            if (first >= 0 && n != first) return true;
+            first = n;
+        }
+    *shown = first;
+    return false;
+}
+
+/* random rectangles, by bands and into a whole picture: the glass is the same */
+static void pictures(int width, int height, dgx_bands_scan_t scan)
+{
+    start(width, height, scan);
+    dgx_bander_t   bands;
+    dgx_screen_t *whole = dgx_vscreen_init(width, height, 16, DgxScreenRGB);
+    CHECK(dgx_bander_init(&bands, &way, width, height, 16, DgxScreenRGB));
+    dgx_band_t band;
+    CHECK(!dgx_bander_begin(&bands));
+    CHECK(!dgx_bander_next(&bands, &band));
+    static uint8_t changed[MOST * MOST];
+    for (int f = 0; f < 300; ++f) {
+        struct { int x, y, w, h; uint32_t color; } r[7];
+        const int n = 1 + any(7);
+        memset(changed, 0, sizeof(changed));
+        for (int i = 0; i < n; ++i) {
+            r[i].x = any(width + 40) - 20, r[i].y = any(height + 40) - 20, r[i].color = (uint32_t)any(65536);
+            r[i].w = 1 + any(f % 3 ? 60 : width), r[i].h = 1 + any(f % 3 ? 60 : height);
+            dgx_fill_rectangle(whole, r[i].x, r[i].y, r[i].w, r[i].h, r[i].color);
+            dgx_bander_mark(&bands, r[i].x, r[i].y, r[i].w, r[i].h);
+            for (int y = r[i].y < 0 ? 0 : r[i].y; y < r[i].y + r[i].h && y < height; ++y)
+                for (int x = r[i].x < 0 ? 0 : r[i].x; x < r[i].x + r[i].w && x < width; ++x) changed[y * width + x] = 1;
+        }
+        m.sents = 0;
+        if (!dgx_bander_begin(&bands)) continue; /* all of them past the edges */
+        int last = -1;
+        while (dgx_bander_next(&bands, &band)) {
+            CHECK(band.scr->width == band.w && band.scr->height == band.h);
+            /* the bands in the order of the scan */
+            const int at = m.across ? band.x : band.y;
+            CHECK(last < 0 || (scan.reversed ? at <= last : at >= last));
+            last = at;
+            until(m.t + any(400));
+            dgx_vscreen_region_to_screen(band.scr, 0, 0, whole, band.x, band.y, band.w, band.h, 0);
+            for (int y = band.y; y < band.y + band.h; ++y) memset(&changed[y * width + band.x], 0, (size_t)band.w);
+        }
+        CHECK(!dgx_bander_next(&bands, &band));
+        CHECK(!memchr(changed, 1, (size_t)(width * height)));
+        if (f % 5 == 0) {
+            port_wait(&m, 0);
+            CHECK(!memcmp(m.glass, ((dgx_vscreen_t *)whole)->v_array, (size_t)(width * height * 2)));
+        }
+    }
+    CHECK(m.ways_most == DGX_BANDS_BUFFERS); /* one on the wire, one behind it, and the one just handed over */
+    dgx_bander_free(&bands);
+    CHECK(!m.ways);
+    dgx_screen_destroy(&whole);
+}
+
+typedef struct {
+    int frames, torn, untimed, twice; /* twice: a frame no scan has shown before the next came */
+    double fps;
+} run_t;
+
+/* the whole screen, frame after frame; band_us a band, more or less by a fifth; `jump` tenths of it in every other hundred frames */
+static run_t frames(dgx_bands_scan_t scan, int width, int height, int band_us, int jump, int part)
+{
+    start(width, height, scan);
+    dgx_bander_t bands;
+    CHECK(dgx_bander_init(&bands, &way, width, height, 16, DgxScreenRGB));
+    run_t     run  = {.frames = 1000};
+    int       seen = -1, first = 0;
+    for (int f = 0; f < run.frames; ++f) {
+        if (part) dgx_bander_mark(&bands, any(width - part), any(height - part), part, part);
+        else dgx_bander_mark(&bands, 0, 0, width, height);
+        m.sents = 0;
+        CHECK(dgx_bander_begin(&bands));
+        const int64_t shows = bands.timed ? bands.scan_us : 0;
+        dgx_band_t    band;
+        while (dgx_bander_next(&bands, &band)) {
+            int64_t us = (int64_t)band_us * band.w * band.h / (width * DGX_BANDS_ROWS);
+            us         = us * (80 + any(41)) / 100;
+            if (jump && f % 200 >= 100) us = us * jump / 10;
+            until(m.t + us);
+        }
+        int n = -1;
+        if (torn(&n)) ++run.torn;
+        else {
+            run.twice += n == seen;
+            CHECK(n >= seen);
+            if (shows && n >= 0) CHECK(shows == scan.at_us + (int64_t)n * scan.period_us); /* the scan it said would show it */
+            if (seen < 0) first = n;
+            seen = n;
+        }
+    }
+    run.untimed = (int)bands.untimed;
+    run.fps     = run.frames * 1e6 / ((double)(seen - first + 1) * scan.period_us);
+    dgx_bander_free(&bands);
+    return run;
+}
+
+typedef enum { EVEN, UNEVEN, BURSTS, PARTS, LOADS } load_t;
+typedef struct {
+    int     late, torn, untimed;
+    int     off; /* steps of the movement that differ from the time between their frames by more than 1 ms */
+    int jerk_us; /* how much a step differs from the one before, in the mean */
+} pace_t;
+
+/*
+ * A movement: each frame is drawn for some time, and seen by some scan. It
+ * is even when as much time lies between two of them drawn as shown. `told`:
+ * the time is that of dgx_bander_shown_us(), and not the clock.
+ */
+static pace_t pace(dgx_bands_scan_t scan, load_t load, int band_us, bool told)
+{
+    start(466, 466, scan);
+    dgx_bander_t bands;
+    CHECK(dgx_bander_init(&bands, &way, 466, 466, 16, DgxScreenRGB));
+    pace_t  p      = {0};
+    int64_t before = 0, seen = 0, step = 0, jerk = 0;
+    int     n;
+    for (int f = 0; f < 1000; ++f) {
+        const int64_t t = told ? dgx_bander_shown_us(&bands) : m.t;
+        if (told) CHECK(dgx_bander_shown_us(&bands) == t && t >= before); /* the same until the frame begins, and never back */
+        until(m.t + 200 + any(300)); /* the program moves its things */
+        if (load == PARTS && f % 8) dgx_bander_mark(&bands, any(366), f % 366, 100, 100);
+        else dgx_bander_mark(&bands, 0, 0, 466, 466);
+        m.sents = 0;
+        const bool planned = bands.planned;
+        CHECK(dgx_bander_begin(&bands));
+        if (planned && bands.timed) CHECK(bands.scan_us > bands.plan_us - scan.period_us / 2); /* held to its scan, also when it could go sooner */
+        int us = band_us;
+        if (load == UNEVEN) us = us / 3 + any(us * 2 / 3);
+        if (load == BURSTS && f % 40 == 39) us *= 2;
+        dgx_band_t band;
+        while (dgx_bander_next(&bands, &band)) until(m.t + (int64_t)us * band.w * band.h / (466 * DGX_BANDS_ROWS) * (90 + any(21)) / 100);
+        const bool whole = !torn(&n);
+        p.torn += !whole;
+        const int64_t shown = scan.at_us + (int64_t)n * scan.period_us;
+        if (whole && f > 20) {
+            if (seen) p.off += llabs((shown - seen) - (t - before)) > 1000;
+            seen = shown;
+        } else seen = 0;
+        if (f > 20) jerk += llabs(t - before - step);
+        step = t - before, before = t;
+    }
+    p.jerk_us = (int)(jerk / 979);
+    p.late = (int)bands.late, p.untimed = (int)bands.untimed;
+    dgx_bander_free(&bands);
+    return p;
+}
+
+/*
+ * Handing a piece over takes the program some time too. Frames that just fit
+ * between two scans, or just do not, are where it shows: one taken to fit by
+ * its drawing alone comes too late to its last bands.
+ */
+static int handing_over(dgx_bands_scan_t scan, int band_us, int send_us)
+{
+    start(466, 466, scan);
+    m.send_takes_us = send_us;
+    dgx_bander_t bands;
+    CHECK(dgx_bander_init(&bands, &way, 466, 466, 16, DgxScreenRGB));
+    int bad = 0;
+    for (int f = 0; f < 300; ++f) {
+        dgx_bander_mark(&bands, 0, 0, 466, 466);
+        m.sents = 0;
+        CHECK(dgx_bander_begin(&bands));
+        dgx_band_t band;
+        while (dgx_bander_next(&bands, &band)) until(m.t + (int64_t)band_us * band.h / DGX_BANDS_ROWS);
+        int n;
+        if (f) bad += torn(&n); /* what the first one costs is not known before */
+    }
+    CHECK(!bands.untimed);
+    /* two frames in three scans, and not each in two */
+    if (band_us == 700 && send_us <= 80) CHECK(m.t - 1000000 < 300 * 26000);
+    dgx_bander_free(&bands);
+    return bad;
+}
+
+/* the pieces one band is cut into: marks of one row as pairs of x and w, the lefts and rights expected in any order */
+static void spans(const int (*marks)[2], int n, const int (*expected)[2], int pieces)
+{
+    start(480, 480, (dgx_bands_scan_t){0});
+    dgx_bander_t bands;
+    dgx_band_t  band;
+    CHECK(dgx_bander_init(&bands, &way, 480, 480, 16, DgxScreenRGB));
+    for (int i = 0; i < n; ++i) dgx_bander_mark(&bands, marks[i][0], 37, marks[i][1], 1);
+    int got = 0;
+    CHECK(dgx_bander_begin(&bands));
+    while (dgx_bander_next(&bands, &band)) {
+        bool found = false;
+        for (int i = 0; i < pieces; ++i) found |= expected[i][0] == band.x && expected[i][1] == band.x + band.w - 1;
+        CHECK(found && band.y == 32 && band.h == 16);
+        ++got;
+    }
+    CHECK(got == pieces);
+    CHECK(!dgx_bander_begin(&bands));
+    dgx_bander_free(&bands);
+}
+#define SPANS(marks, expected) spans(marks, (int)(sizeof(marks) / sizeof(marks[0])), expected, (int)(sizeof(expected) / sizeof(expected[0])))
+
+static void all_spans(void)
+{
+    /* to whole pairs of columns, and cut at the edges */
+    SPANS(((const int[][2]){{7, 1}}), ((const int[][2]){{6, 7}}));
+    SPANS(((const int[][2]){{-5, 8}, {479, 9}}), ((const int[][2]){{0, 3}, {478, 479}}));
+    /* 46 columns between them make one, 48 make two, whichever comes first; a third between them makes one of all */
+    SPANS(((const int[][2]){{0, 10}, {56, 10}}), ((const int[][2]){{0, 65}}));
+    SPANS(((const int[][2]){{56, 10}, {0, 10}}), ((const int[][2]){{0, 65}}));
+    SPANS(((const int[][2]){{0, 10}, {58, 10}}), ((const int[][2]){{0, 9}, {58, 67}}));
+    SPANS(((const int[][2]){{58, 10}, {0, 10}}), ((const int[][2]){{0, 9}, {58, 67}}));
+    SPANS(((const int[][2]){{0, 10}, {80, 10}, {40, 10}}), ((const int[][2]){{0, 89}}));
+    /* the fifth joins the one that grows least, a narrow one near by and not the first */
+    SPANS(((const int[][2]){{0, 4}, {100, 4}, {200, 4}, {400, 4}, {300, 4}}), ((const int[][2]){{0, 3}, {100, 103}, {200, 303}, {400, 403}}));
+}
+
+/*
+ * The wire is a little faster than the port says, and the scan is unknown for
+ * a while: pieces go one behind another, and what the reckoning is wrong by
+ * must not add up. Once the scan is known the frames keep to it.
+ */
+static void scan_comes_late(dgx_bands_scan_t scan)
+{
+    start(466, 466, scan);
+    m.scans = false, m.sooner_us = 15;
+    dgx_bander_t bands;
+    CHECK(dgx_bander_init(&bands, &way, 466, 466, 16, DgxScreenRGB));
+    int torn_late = 0;
+    for (int f = 0; f < 400; ++f) {
+        if (f == 300) m.scans = true;
+        dgx_bander_mark(&bands, 0, 0, 466, 466);
+        m.sents = 0;
+        CHECK(dgx_bander_begin(&bands));
+        /* the first frame known to the scan comes behind the last one that was not */
+        if (f > 301) CHECK(bands.timed);
+        dgx_band_t band;
+        while (dgx_bander_next(&bands, &band)) until(m.t + 300);
+        int n = -1;
+        if (f > 301) torn_late += torn(&n);
+    }
+    CHECK(!torn_late);
+    dgx_bander_free(&bands);
+}
+
+/* ---- a display with no way of its own ---- */
+
+/* one behind a bus that sends the pixels of a buffer while the program goes on: they are read as late as can be */
+static struct {
+    dgx_bus_protocols_t bus;
+    bool                in_place;
+    int                 left, right, top, bottom;
+    const uint8_t      *way; /* the pixels on their way */
+    uint32_t            bytes;
+    int                 ends; /* of batches */
+    uint8_t             room[64];
+} b;
+
+static void bus_sync(dgx_bus_protocols_t *bus)
+{
+    if (!b.way) return;
+    const size_t row = (size_t)(b.right - b.left + 1) * 2u;
+    CHECK(b.bytes == row * (size_t)(b.bottom - b.top + 1));
+    for (int y = b.top; y <= b.bottom; ++y) memcpy(&m.glass[y * m.width + b.left], b.way + (size_t)(y - b.top) * row, row);
+    b.way = NULL;
+}
+
+static bool bus_from(dgx_bus_protocols_t *bus, const void *pixels)
+{
+    return b.in_place;
+}
+
+static void any_wait(dgx_screen_t *scr)
+{
+    bus_sync(&b.bus);
+}
+
+static void any_area(dgx_screen_t *scr, uint16_t left, uint16_t right, uint16_t top, uint16_t bottom)
+{
+    CHECK(!b.way && scr->in_progress > 0);
+    b.left = left, b.right = right, b.top = top, b.bottom = bottom;
+}
+
+static void any_write(dgx_screen_t *scr, uint8_t *data, uint32_t lenbits)
+{
+    CHECK(!b.way);
+    b.way = data, b.bytes = lenbits / 8u;
+}
+
+static void any_update(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    ++b.ends;
+}
+
+/* random rectangles and a layer over them: on the glass of the bus, or in a virtual screen the pieces are copied into */
+static void any_screen(bool behind_bus)
+{
+    enum { W = 121, H = 77 }; /* odd sides, and a last band of 13 rows */
+    start(W, H, (dgx_bands_scan_t){0});
+    memset(&b, 0, sizeof(b));
+    dgx_screen_with_bus_t display = {0};
+    dgx_screen_t         *memory_of = dgx_vscreen_init(W, H, 16, DgxScreenRGB), *scr = memory_of;
+    if (behind_bus) {
+        b.in_place = true;
+        b.bus      = (dgx_bus_protocols_t){.buffer = b.room, .buffer_len = sizeof(b.room), .sync_write = bus_sync, .sends_from = bus_from};
+        display.bus = &b.bus;
+        scr         = &display.scr;
+        *scr        = (dgx_screen_t){.screen_subtype = DgxPhysicalScreenWithBus, .width = W, .height = H, .color_bits = 16, .set_area = any_area,
+                                     .write_area = any_write, .wait = any_wait};
+        dgx_screen_dirty_clear(scr);
+    }
+    scr->update_screen = any_update;
+    dgx_screen_t *whole = dgx_vscreen_init(W, H, 16, DgxScreenRGB), *layer = dgx_vscreen_init(60, 40, 8, DgxScreenRGB);
+    uint16_t      lut[256];
+    for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)any(65536);
+
+    dgx_screen_t *gray = dgx_vscreen_init(16, 16, 8, DgxScreenRGB);
+    CHECK(dgx_bands_start(NULL) == ESP_ERR_INVALID_ARG && dgx_bands_start(gray) == ESP_ERR_NOT_SUPPORTED);
+    dgx_screen_destroy(&gray);
+    CHECK(dgx_bands_mark(scr, 0, 0, 1, 1) == ESP_ERR_INVALID_STATE && !dgx_bands_begin(scr));
+    CHECK(dgx_bands_start(scr) == ESP_OK && dgx_bands_start(scr) == ESP_OK);
+    CHECK(scr->bands->bander.buffers == (behind_bus ? 2 : 1));
+    dgx_bands_mark(scr, 0, 0, W, H);
+    const uint8_t *glass = behind_bus ? (const uint8_t *)m.glass : ((dgx_vscreen_t *)memory_of)->v_array;
+    dgx_band_t     band;
+    int64_t        last_shown = 0;
+    for (int f = 0; f < 300; ++f) {
+        if (f) {
+            const int x = any(W + 20) - 10, y = any(H + 20) - 10, w = 1 + any(60), h = 1 + any(60);
+            dgx_fill_rectangle(whole, x, y, w, h, (uint32_t)any(65536));
+            dgx_bands_mark(scr, x, y, w, h);
+        }
+        /* the layer is laid, drawn into, moved and taken away: none of it is marked */
+        if (f % 50 == 10) CHECK(dgx_overlay_set(scr, layer, any(80) - 10, any(60) - 10, lut, (uint8_t)(f % 100 == 10 ? 255 : 128)) == ESP_OK);
+        if (f % 50 > 10 && f % 3 == 0) dgx_fill_rectangle(layer, any(60), any(40), 1 + any(20), 1 + any(20), (uint32_t)any(4));
+        if (f % 50 == 45) dgx_overlay_clear(scr);
+        /* no scan is known: it is the clock */
+        const int64_t shown = dgx_bands_shown_us(scr);
+        CHECK(shown > 0 && shown >= last_shown);
+        last_shown     = shown;
+        const int ends = b.ends;
+        if (dgx_bands_begin(scr)) {
+            while (dgx_bands_next(scr, &band)) {
+                CHECK(band.scr->color_bits == 16 && band.scr->width == band.w && band.scr->height == band.h);
+                dgx_vscreen_region_to_screen(band.scr, 0, 0, whole, band.x, band.y, band.w, band.h, 0);
+            }
+            CHECK(b.ends == ends + 1 && scr->in_progress == 0); /* one batch */
+        }
+        dgx_screen_wait(scr);
+        const dgx_bus_overlay_t *over = dgx_overlay_over(scr, 0, 0, W - 1, H - 1);
+        int                      wrong = 0;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const uint8_t *at   = glass + (y * W + x) * 2;
+                uint16_t       want = (uint16_t)dgx_get_pixel(whole, x, y);
+                if (over) want = dgx_overlay_pixel(over, x, y, want);
+                wrong += (at[0] << 8 | at[1]) != want;
+            }
+        CHECK(!wrong);
+    }
+    /* left halfway: the batch ends all the same */
+    dgx_bands_mark(scr, 0, 0, W, H);
+    CHECK(dgx_bands_begin(scr) && dgx_bands_next(scr, &band) && dgx_bands_next(scr, &band) && scr->in_progress == 1);
+    dgx_bands_stop(scr);
+    CHECK(!scr->bands && scr->in_progress == 0 && !b.way);
+    dgx_overlay_clear(scr);
+    int x, y, w, h;
+    dgx_overlay_take_dirty(scr, &x, &y, &w, &h); /* the record of the layer goes with the last of what it changed */
+    dgx_screen_destroy(&layer);
+    dgx_screen_destroy(&whole);
+    CHECK(dgx_bands_start(memory_of) == ESP_OK); /* what is not given back goes with the screen */
+    dgx_screen_destroy(&memory_of);
+}
+
+int main(void)
+{
+    /* the 466x466 AMOLED, its scan from the last row; the same from the first; an RGB panel that takes its first 20 rows ahead of the pause */
+    const dgx_bands_scan_t amoled = {.at_us = 990000, .period_us = 16690, .pause_us = 551, .margin_us = 277, .reversed = true};
+    const dgx_bands_scan_t plain  = {.at_us = 990000, .period_us = 16690, .pause_us = 551, .margin_us = 277};
+    const dgx_bands_scan_t rgb    = {.at_us = 990000, .period_us = 16512, .pause_us = 1092, .margin_us = 350, .pause_row = 20};
+    const dgx_bands_scan_t none   = {0};
+
+    dgx_bander_t bands;
+    CHECK(!dgx_bander_init(&bands, &way, 465, 466, 16, DgxScreenRGB));
+    CHECK(!dgx_bander_init(&bands, &way, 466, 0, 16, DgxScreenRGB));
+
+    all_spans();
+    scan_comes_late(amoled);
+    scan_comes_late(plain);
+    pictures(466, 466, amoled);
+    pictures(480, 480, rgb);
+    pictures(280, 456, none);
+
+    columns = true;
+    pictures(466, 466, amoled);
+    pictures(456, 280, plain);
+    scan_comes_late(amoled);
+    columns = false;
+    any_screen(true);
+    any_screen(false);
+
+    /* a frame of up to 0.5 ms a band goes into every scan, and the time told is that of its scan */
+    for (int l = 0; l < LOADS; ++l)
+        for (int us = 300; us <= 600; us += 100) {
+            if (l == BURSTS && us > 300) continue; /* the bursts are of twice as much */
+            const pace_t even = pace(l & 1 ? plain : amoled, (load_t)l, us, true);
+            CHECK(!even.torn && !even.untimed && even.late <= 1 && (us == 600 || (!even.off && even.jerk_us < 20)));
+        }
+    /* of 0.6 ms some are seen for two scans: the steps stay nearly alike, and no less so than by the clock */
+    const pace_t told = pace(amoled, EVEN, 600, true), clock = pace(amoled, EVEN, 600, false);
+    CHECK(told.jerk_us < 2000 && told.jerk_us < clock.jerk_us);
+    /* the movement of one drawn by the clock is not even, or this test sees nothing */
+    CHECK(clock.off > 500 && pace(amoled, PARTS, 300, false).off > 100);
+    int bad = 0;
+    for (int us = 300; us <= 800; us += 10)
+        for (int send = 0; send <= 120; send += 40) bad += handing_over(us % 20 ? amoled : plain, us, send);
+    CHECK(!bad);
+
+    for (int p = 0; p < 4; ++p) {
+        const dgx_bands_scan_t scan = p == 0 || p == 3 ? amoled : p == 1 ? plain : rgb;
+        const int              side = p == 2 ? 480 : 466;
+        columns = p == 3;
+        static const int       cost[] = {30, 100, 300, 450, 700, 850, 1200};
+        for (int c = 0; c < 7; ++c) {
+            const run_t even = frames(scan, side, side, cost[c], 0, 0), jumps = frames(scan, side, side, cost[c], 16, 0), part = frames(scan, side, side, cost[c], 0, 100);
+            /* 30 bands of 0.45 ms go into a scan, and of 0.85 ms into two; those of 1.2 ms do not, and nothing helps them */
+            if (cost[c] <= 450) CHECK(!even.torn && !even.untimed && !even.twice && even.fps > 59.5 && !jumps.torn && !jumps.untimed);
+            /* the first frame may tear: what its bands cost is not known before they are drawn */
+            if (cost[c] == 700) CHECK(even.torn <= 1 && !even.untimed && even.fps > 38);
+            if (cost[c] == 850) CHECK(even.torn <= 100 && even.fps > 29);
+            if (cost[c] == 1200) CHECK(even.untimed > 990 && even.torn > 990);
+            CHECK(!part.torn && !part.untimed && part.fps > 59.5);
+        }
+    }
+    CHECK_DONE();
+}

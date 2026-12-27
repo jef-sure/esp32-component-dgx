@@ -207,6 +207,8 @@ files:
     - "test/host/*.py"
     # the headers of ESP-IDF as test_dsi_ppa.c needs them
     - "test/host/dsi_stubs/**/*.h"
+    # esp_timer.h of ESP-IDF as test_qspi_queue.c needs it
+    - "test/host/timer_stubs/**/*.h"
     - "test/images/Makefile"
     - "test/images/*.c"
     - "test/images/*.h"

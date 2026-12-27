@@ -1,0 +1,180 @@
+#pragma once
+/*
+ * dgx_bands_priv.h
+ *
+ *  A picture sent by bands of 16 rows, drawn in small buffers. The program marks what has changed and is given it back in pieces, band
+ *  after band in the order of the scan of the panel: it draws a piece into
+ *  the virtual screen of the piece, and the next call hands that to the
+ *  display and gives the next one. With three buffers one is on the wire,
+ *  one is ready behind it, and one is being drawn.
+ *
+ *  Nothing here knows the panel or the bus: a port sends the pieces and
+ *  tells the times of the scan. A driver has a port of its own where that is
+ *  worth it; every other screen takes the pieces as it takes any picture.
+ *
+ *  Copyright (c) 2026 Anton Petrusevich
+ *      Author: Anton Petrusevich
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "dgx_bands.h"
+#include "dgx_screen.h"
+
+#define DGX_BANDS_ROWS    16 /* rows of a band, or columns; the last band of a screen may have fewer */
+#define DGX_BANDS_BUFFERS 3  /* the most there are */
+#define DGX_BANDS_SPANS   4  /* spans of changed columns a band keeps apart */
+#define DGX_BANDS_NEAR    48 /* spans with fewer columns than this between them become one */
+
+/*
+ * The scan of the panel: one scan passes row r, counted from the row it
+ * starts at, at at_us + r * passing / rows, and the next one a period later;
+ * passing is the period without the pause. The pause lies between two scans,
+ * or, on a display that takes its first rows before it, ahead of pause_row.
+ */
+typedef struct dgx_bands_scan_t
+{
+    int64_t at_us; /* when some scan was at its first row, not long ago */
+    int32_t period_us;
+    int32_t pause_us;
+    int32_t margin_us; /* how far a piece keeps from the scan, on each side */
+    int     pause_row; /* 0: the pause is between two scans */
+    bool    reversed;  /* the scan starts at the last row of the screen, or its last column where the bands are columns */
+} dgx_bands_scan_t;
+
+typedef struct dgx_bands_port_t
+{
+    int64_t (*now)(void *context);
+    /* the scan as it is known now; false when it is not: the pieces go out as they are ready */
+    bool (*scan)(void *context, dgx_bands_scan_t *scan);
+    /* what a piece of w by h pixels takes on the wire, with its window */
+    uint32_t (*send_us)(void *context, int w, int h);
+    /* a piece goes into the queue: out after those before it and not before at_us. Returns at once; its pixels stay as they are until it is out. */
+    void (*send)(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at_us);
+    /* returns when no more than `left` pieces are still to go out */
+    void (*wait)(void *context, int left);
+    /*
+     * Whether the bands are columns of the screen and not rows: the panel
+     * scans along them so when its axes are swapped. Asked when the bands are
+     * made and after a turn; NULL for rows always.
+     */
+    bool (*across)(void *context);
+    /* a frame begins, or its last piece has been handed over; may be NULL */
+    void (*frame)(void *context, bool begins);
+} dgx_bands_port_t;
+
+/* how a screen takes the pieces: what its driver answers dgx_bands_start() with */
+typedef struct dgx_bands_way_t
+{
+    const dgx_bands_port_t *port;
+    void                   *context;
+    int                     step; /* a piece starts at a multiple of so many columns and is as many wide: 1, 2, 4 .. 16; the screen is, both ways */
+    int                     buffers;                   /* 1 .. DGX_BANDS_BUFFERS */
+    uint8_t                *buffer[DGX_BANDS_BUFFERS]; /* those the driver lends, for a band of the longer side; NULL: memory is taken */
+    bool                    mixes;                     /* the port mixes the overlay layer into the pieces itself */
+} dgx_bands_way_t;
+
+typedef struct dgx_bands_span_t
+{
+    int16_t left, right; /* both ends included */
+} dgx_bands_span_t;
+
+typedef struct dgx_bands_row_t
+{
+    dgx_bands_span_t span[DGX_BANDS_SPANS]; /* changed and not drawn yet */
+    uint8_t          spans;
+    /* what the last frame changed: the next one of a movement is taken to change as much */
+    uint8_t          were;
+    dgx_bands_span_t was[DGX_BANDS_SPANS];
+    /* what drawing this band has cost, and how many pixels that was for: heavier at once, lighter by an eighth of the difference a frame */
+    uint32_t cost_us, cost_px;
+} dgx_bands_row_t;
+
+typedef struct dgx_bander_t
+{
+    const dgx_bands_port_t *port;
+    void                   *context;
+    int                     step, buffers;
+    bool                    across;               /* the bands are columns: width and height are those of the screen seen along them */
+    int                     width, height, count; /* the screen, and its bands */
+    dgx_bands_row_t        *row;
+    int                     rows; /* how many of them there is memory for */
+    uint8_t                *buffer[DGX_BANDS_BUFFERS];
+    dgx_screen_t           *screen[DGX_BANDS_BUFFERS];
+    int                     drawn; /* the buffer drawn into */
+    /* the frame under way */
+    bool             drawing; /* a piece has been given out */
+    bool             open;    /* the port has been told that a frame begins, and not that it has ended */
+    bool             timed;   /* the pieces keep to the scan `scan_us` */
+    int              at;      /* bands gone through, in the order of the scan */
+    dgx_band_t       piece;
+    int64_t          since_us;         /* when the piece was given out */
+    uint32_t         band_us, band_px; /* of the band so far */
+    uint32_t         over_us;          /* what lies between the drawing of two pieces: one handed over, the next one made ready */
+    dgx_bands_scan_t scan;
+    int64_t          scan_us;                         /* when the scan that shows the frame starts */
+    int64_t          out_us[DGX_BANDS_BUFFERS - 1];   /* when the last pieces are out, by reckoning, the last of all last */
+    int64_t          opens_us[DGX_BANDS_BUFFERS - 1]; /* when each of them was let start, */
+    uint32_t         send_us[DGX_BANDS_BUFFERS - 1];  /* and what it takes on the wire */
+    uint32_t         frames, untimed;                 /* frames begun, and those of them no scan could be found for */
+    /* the next frame, once the program has asked when it will be shown */
+    bool     asked;
+    bool     planned;               /* there is a scan for it */
+    int64_t  plan_us;               /* that scan */
+    int64_t  asked_us;              /* when the program asked */
+    int64_t  told_us;               /* the last time told: none after it is earlier */
+    int64_t  even_us;               /* the time told for the last frame that was drawn, */
+    int32_t  pace_us, next_pace_us; /* and the mean step from one to the next: with that frame, and with the one asked for */
+    uint32_t prepare_us; /* from the question to the beginning of the frame: more at once, less by an eighth of the difference a frame */
+    uint32_t late;       /* frames shown by a later scan than told */
+} dgx_bander_t;
+
+/*
+ * All the buffers of the way are there, of DGX_BANDS_ROWS rows of the longer
+ * side, in memory the port can send from; they stay the caller's. False: no
+ * memory, a size that is not whole steps, or a side longer than 2048.
+ */
+bool dgx_bander_init(dgx_bander_t *bands, const dgx_bands_way_t *way, int width, int height, uint8_t color_bits, dgx_color_order_t cbo);
+/* waits for the pieces on their way first */
+void dgx_bander_free(dgx_bander_t *bands);
+
+/*
+ * The screen has other sides, as after a turn; nothing is marked then. The
+ * buffers are to be long enough for the width, and the height no more than
+ * the longer side was at first.
+ */
+void dgx_bander_resize(dgx_bander_t *bands, int width, int height);
+
+/* a rectangle has changed: what of it lies on the screen, widened to whole steps of columns, and to whole bands */
+void dgx_bander_mark(dgx_bander_t *bands, int x, int y, int w, int h);
+
+/* a frame of what has been marked; false when nothing has */
+bool dgx_bander_begin(dgx_bander_t *bands);
+/* hands over the piece given before and gives the next one, once a buffer is free; false when there is none left */
+bool dgx_bander_next(dgx_bander_t *bands, dgx_band_t *band);
+/*
+ * The time to draw the next frame for: when the scan that will show it
+ * starts, evened out over the frames before; the frame is held to that scan.
+ * The time now when no scan is known.
+ */
+int64_t dgx_bander_shown_us(dgx_bander_t *bands);
+
+/* what a screen has after dgx_bands_start() */
+typedef struct dgx_bands_t
+{
+    dgx_bander_t    bander;
+    dgx_bands_way_t way;
+    void (*stop)(dgx_screen_t *scr); /* dgx_bands_stop(), for dgx_screen_destroy() */
+    uint8_t *own[DGX_BANDS_BUFFERS]; /* the buffers the driver has not lent */
+    int      longest;                /* the side they are for */
+    int      width, height;          /* of the screen when the bands were counted, */
+    uint8_t  turn;                   /* and how it lay, a dgx_output_orientation_t */
+} dgx_bands_t;
+
+/*
+ * A screen that keeps no picture and has no window: whatever is drawn on it
+ * goes nowhere, and the log tells of the first such drawing. For a display
+ * whose picture goes by bands only; its driver gives the rest.
+ */
+void dgx_bands_screen_init(dgx_screen_t *scr, int width, int height, dgx_color_order_t cbo);

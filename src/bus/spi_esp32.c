@@ -790,6 +790,13 @@ static bool dgx_spi_two_begin(dgx_spi_dev_t *dev, bool slow)
     return taken;
 }
 
+void dgx_spi_dev_ready(dgx_spi_dev_t *dev)
+{
+    dgx_spi_dev_sync(dev);
+    if (dev->held && dev->slow_now) dgx_spi_set_clock(dev, false);
+    dgx_spi_dev_to_queue(dev);
+}
+
 static void dgx_spi_two_command(struct dgx_bus_protocols_t *bus, uint8_t cmd)
 {
     dgx_spi_dev_t *dev   = (dgx_spi_dev_t *)bus;

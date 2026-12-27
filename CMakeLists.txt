@@ -107,7 +107,7 @@ if(CONFIG_DGX_ENABLE_NV3007)
 endif()
 
 if(CONFIG_DGX_ENABLE_CO5300)
-	list(APPEND srcs "src/drivers/co5300.c")
+	list(APPEND srcs "src/drivers/co5300.c" "src/bus/qspi_queue_esp32.c")
 endif()
 
 if(CONFIG_DGX_ENABLE_AXS15231B)
@@ -164,7 +164,7 @@ if(CONFIG_DGX_ENABLE_V_BW_SCREEN)
 endif()
 
 if(CONFIG_DGX_ENABLE_VSCREEN)
-	list(APPEND srcs "src/vscreen/vscreen.c" "src/vscreen/transfer.c" "src/vscreen/alpha.c")
+	list(APPEND srcs "src/vscreen/vscreen.c" "src/vscreen/transfer.c" "src/vscreen/alpha.c" "src/screen/bands.c")
 endif()
 
 if(CONFIG_DGX_ENABLE_VSCREEN_2H)

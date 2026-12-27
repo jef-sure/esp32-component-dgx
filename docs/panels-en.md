@@ -22,7 +22,7 @@ board does not wire.
 | NV3007 | color TFT, a 142x428 bar | SPI, P8 | `dgx_nv3007_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_NV3007` |
 | ST77916 | round color TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
 | GC9B72 | round color TFT, 360x360 | SPI | `dgx_gc9b72_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9B72` |
-| CO5300 | color AMOLED, round 466x466; 480x480, 368x448 and 280x456 described | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_CO5300` |
+| CO5300 | color AMOLED, round 466x466; 480x480, 368x448 and 280x456 described | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)`, `dgx_co5300_init_with()` also with no copy of the screen | `CONFIG_DGX_ENABLE_CO5300` |
 | AXS15231B | color IPS TFT, 320x480, the touch controller in the same chip | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | round color TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
 | SSD1351 | color OLED | SPI, P8 | `dgx_ssd1351_init(bus, rst, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SSD1351` |
@@ -347,6 +347,58 @@ memory. On that board the TE line is GPIO 9:
 const dgx_co5300_options_t options = {.tear_free = true, .te = GPIO_NUM_9};
 dgx_screen_t *scr = dgx_co5300_init_with(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466, &options);
 ```
+
+With `no_copy` the screen keeps no picture and takes no PSRAM. The program
+marks what has changed and draws it anew in pieces 16 rows high, each into a
+small buffer in internal memory:
+
+```c
+const dgx_co5300_options_t options = {.tear_free = true, .te = GPIO_NUM_9, .no_copy = true};
+dgx_screen_t *scr = dgx_co5300_init_with(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466, &options);
+dgx_bands_start(scr);
+
+/* for every place that has changed, once a frame */
+dgx_bands_mark(scr, x, y, w, h);
+if (dgx_bands_begin(scr)) {
+    dgx_band_t band;
+    while (dgx_bands_next(scr, &band)) draw_picture(&band);
+}
+```
+
+How to write `draw_picture()` is in
+[A picture sent by bands](api-en.md#a-picture-sent-by-bands). This way suits a
+program that can draw any part of its picture at any time, from a tree of
+widgets or a list of figures. A program that draws over what is already on
+the screen needs the screen with a copy.
+
+There are three buffers: one is on the wire, one is ready behind it, one is
+being drawn. For 466x466 each is 15 KB. As many as fit lie in the buffer of
+the bus: at 80 MHz two of the three, and the screen takes 18 KB more.
+
+With `tear_free` one scan of the panel shows the whole frame, as long as the
+frame can be drawn and sent between two scans. For the whole screen at 60 Hz
+that is a little under 1 ms of drawing a band. A slower frame is sent as its
+pieces are ready, and tears. If the drawing takes longer than that, mark less
+of the screen, or use the screen with a copy. How long a frame will take is
+told by the frames before, so a single frame may tear too when the drawing
+suddenly gets much slower.
+
+Table 1. The whole screen sent by bands frame after frame: a
+Waveshare ESP32-S3-Touch-AMOLED-1.32, QSPI at 80 MHz, ESP-IDF 5.5.4, 30 bands
+a frame, 4 s a row. Torn scans are counted from the times of the transfers
+and of the TE line.
+
+| Drawing a band takes | Frames a second | Torn scans |
+| --- | --- | --- |
+| 300 µs, without the TE line | 80 | 239 of 241 |
+| 300 µs | 60 | none |
+| 450 µs | 60 | none |
+| 700 µs | 40 | none |
+| 850 µs | 30 | none |
+| 1200 µs | 26 | 143 of 240 |
+
+With the axes swapped the pieces are 16 columns wide instead of 16 rows high,
+so that they lie along the scan, and the frames are timed the same way.
 
 The memory of the controller has 480 columns whatever the panel, and the
 rows of the panel. The 466x466 panel of that board lies at column 6 the way
