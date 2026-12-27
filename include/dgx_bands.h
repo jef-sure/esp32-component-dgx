@@ -35,9 +35,9 @@ extern "C"
  *   it can be sent between the two: about 1 ms a band for a whole screen of
  *   30 bands at 60 Hz. A frame that takes longer is sent as its pieces are
  *   ready, and is seen coming;
- * - an RGB display with one frame buffer, on every chip but an ESP32-S31,
- *   gets each piece right behind the scan, so that one scan shows all of a
- *   frame that is drawn and copied in less than the time of two;
+ * - a DSI display with one frame buffer, and an RGB one on every chip but an
+ *   ESP32-S31, gets each piece right behind the scan, so that one scan shows
+ *   all of a frame that is drawn and copied in less than the time of two;
  * - a DSI or RGB display with two frame buffers shows every frame whole,
  *   however long it takes to draw;
  * - any other display gets the pieces one after another, as they are ready.
@@ -128,13 +128,13 @@ bool dgx_bands_next(dgx_screen_t *scr, dgx_band_t *band);
 /**
  * @brief The time to draw the next frame for, by esp_timer_get_time(): where the things that move are when it is seen.
  *
- * Ask before the marks of the frame. On a CO5300 made with no_copy and on an
- * RGB display with one frame buffer it is the start of the scan that will
- * show the frame, reckoned from how long the last one took, and the frame is
- * held to that scan. When frames take longer than a scan and some are seen
- * for two, the time is evened out over them, so that the steps of a movement
- * stay alike. On a display that does not tell where
- * its scan is, it is the time now. It never goes back.
+ * Ask before the marks of the frame. On a CO5300 made with no_copy and on a
+ * DSI or RGB display with one frame buffer it is the start of the scan that
+ * will show the frame, reckoned from how long the last one took, and the
+ * frame is held to that scan. When frames take longer than a scan and some
+ * are seen for two, the time is evened out over them, so that the steps of a
+ * movement stay alike. On a display that does not tell where its scan is, it
+ * is the time now. It never goes back.
  */
 int64_t dgx_bands_shown_us(dgx_screen_t *scr);
 

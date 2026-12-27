@@ -154,6 +154,7 @@ static const dgx_screen_control_t dgx_jd9165_control = {
     .orientation = jd9165_orientation,
     .backlight   = jd9165_backlight,
     .display     = dgx_jd9165_display,
+    .bands       = dgx_dsi_bands,
 };
 
 dgx_screen_t *dgx_jd9165_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,

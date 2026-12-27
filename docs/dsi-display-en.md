@@ -1033,8 +1033,9 @@ The calculation differs from the measurement by 0.03%: the real pixel clock
 is slightly below the one asked for. The measurement was checked by the
 `frames` counter: 600 frames took 9850437 µs, 16417.4 a frame.
 
-The bus counts frames with two buffers and behind the scan. With one buffer
-it does not, and the number stays calculated.
+The bus counts frames whichever way the display is updated. In 0.13.3
+and earlier it did not with `DgxDsiOneFrame`, and the number stayed
+calculated.
 
 What this does not give.
 
@@ -1112,9 +1113,9 @@ if (dgx_dsi_frame_ended(bus, &ended)) {
 ```
 
 In full, with the choice of frame and the answer to being late, this is the
-function `demo_pace()` of the `dsi_demo` example, fifteen lines or so. With
-`DgxDsiOneFrame` the bus does not count frames, the call returns `false`,
-and the pace is kept by the clock.
+function `demo_pace()` of the `dsi_demo` example, fifteen lines or so. Until
+the first frame has ended the call returns `false`, and the pace is kept by
+the clock.
 
 Three ways of keeping the pace compared on the bench. JD9165 (7"), two
 buffers, 10 seconds a scene, in which the display shows 609 frames. After

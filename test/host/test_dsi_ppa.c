@@ -23,10 +23,13 @@
 
 #include "bus/dsi_esp32.c"
 
+#include "dgx_bands.h"
 #include "dgx_draw.h"
+#include "dgx_overlay.h"
 #include "dgx_screen_functions.h"
 #include "dgx_vscreen.h"
 #include "drivers/jd9365.h"
+#include "vscreen/dgx_overlay_priv.h"
 
 /* the driver of the display */
 
@@ -50,7 +53,7 @@ esp_err_t esp_lcd_dpi_panel_register_event_callbacks(esp_lcd_panel_handle_t pane
 
 esp_err_t esp_lcd_new_panel_dpi(esp_lcd_dsi_bus_handle_t bus, const esp_lcd_dpi_panel_config_t *config, esp_lcd_panel_handle_t *panel)
 {
-    const size_t size = (size_t)config->video_timing.h_size * config->video_timing.v_size * 2u;
+    const size_t size = (size_t)config->video_timing.h_size * config->video_timing.v_size * (config->in_color_format == LCD_COLOR_FMT_RGB888 ? 3u : 2u);
     for (int i = 0; i < config->num_fbs; ++i) frame_buffers[i] = calloc(1, size);
     *panel = (esp_lcd_panel_handle_t)(void *)frame_buffers;
     return ESP_OK;
@@ -77,10 +80,34 @@ esp_err_t esp_lcd_panel_del(esp_lcd_panel_handle_t panel)
     return ESP_OK;
 }
 
-int64_t esp_timer_get_time(void)
+/* the clock goes on by a microsecond each time it is asked; a timer is waited for as soon as it is started */
+static int64_t clock_us = 1000;
+int64_t        esp_timer_get_time(void) { return ++clock_us; }
+
+struct esp_timer_t {
+    esp_timer_create_args_t args;
+};
+static int timers; /* made and not deleted */
+
+esp_err_t esp_timer_create(const esp_timer_create_args_t *args, esp_timer_handle_t *timer)
 {
-    static int64_t now = 1000;
-    return ++now;
+    *timer = (esp_timer_handle_t)calloc(1, sizeof(struct esp_timer_t));
+    (*timer)->args = *args;
+    ++timers;
+    return ESP_OK;
+}
+esp_err_t esp_timer_start_once(esp_timer_handle_t timer, uint64_t us)
+{
+    clock_us += (int64_t)us;
+    timer->args.callback(timer->args.arg);
+    return ESP_OK;
+}
+esp_err_t esp_timer_stop(esp_timer_handle_t timer) { return ESP_OK; }
+esp_err_t esp_timer_delete(esp_timer_handle_t timer)
+{
+    free(timer);
+    --timers;
+    return ESP_OK;
 }
 
 bool efuse_hal_flash_encryption_enabled(void) { return false; }
@@ -93,6 +120,11 @@ bool esp_ptr_dma_ext_capable(const void *p) { return true; }
 static uint8_t *pixel(const void *picture, uint32_t width, uint32_t x, uint32_t y)
 {
     return (uint8_t *)(uintptr_t)picture + ((size_t)y * width + x) * 2u;
+}
+/* the same, of `bytes` a pixel */
+static uint8_t *pixel_of(const void *picture, uint32_t width, uint32_t x, uint32_t y, uint32_t bytes)
+{
+    return (uint8_t *)(uintptr_t)picture + ((size_t)y * width + x) * bytes;
 }
 
 /* the 2D DMA: a transfer is done as soon as both of its channels are started */
@@ -139,13 +171,13 @@ esp_err_t dma2d_start(dma2d_channel_handle_t channel)
     channel->started = true;
     if (!dma_tx.started || !dma_rx.started) return ESP_OK;
     const dma2d_descriptor_t *from = dma_tx.desc, *to = dma_rx.desc;
-    CHECK(from->pbyte == 2 && from->hb_length == to->hb_length && from->vb_size == to->vb_size);
+    const uint32_t bytes = from->pbyte;
+    CHECK((bytes == 2 || bytes == 3) && to->pbyte == bytes && from->hb_length == to->hb_length && from->vb_size == to->vb_size);
     for (uint32_t y = 0; y < from->vb_size; ++y) {
-        const uint8_t *in  = pixel(from->buffer, from->ha_length, from->x, from->y + y);
-        uint8_t       *out = pixel(to->buffer, to->ha_length, to->x, to->y + y);
-        for (uint32_t x = 0; x < from->hb_length; ++x) {
-            out[2u * x]      = in[2u * x + dma_tx.exchange];
-            out[2u * x + 1u] = in[2u * x + !dma_tx.exchange];
+        const uint8_t *in  = pixel_of(from->buffer, from->ha_length, from->x, from->y + y, bytes);
+        uint8_t       *out = pixel_of(to->buffer, to->ha_length, to->x, to->y + y, bytes);
+        for (uint32_t x = 0; x < from->hb_length * bytes; x += bytes) {
+            for (uint32_t b = 0; b < bytes; ++b) out[x + b] = in[x + (dma_tx.exchange ? bytes - 1u - b : b)];
         }
     }
     dma2d_event_data_t event;
@@ -230,14 +262,16 @@ static void turn_now(ppa_client_handle_t client, const ppa_srm_oper_config_t *co
 {
     const bool     quarter = config->rotation_angle == PPA_SRM_ROTATION_ANGLE_90;
     const uint32_t w = config->in.block_w, h = config->in.block_h, columns = quarter ? h : w, rows = quarter ? w : h;
+    const uint32_t bytes = config->in.srm_cm == PPA_SRM_COLOR_MODE_RGB888 ? 3 : 2;
+    const bool     exchange = bytes == 3 ? config->rgb_swap : config->byte_swap;
+    CHECK(config->out.srm_cm == config->in.srm_cm);
     for (uint32_t y = 0; y < rows; ++y) {
-        uint8_t *out = pixel(config->out.buffer, config->out.pic_w, config->out.block_offset_x, config->out.block_offset_y + y);
+        uint8_t *out = pixel_of(config->out.buffer, config->out.pic_w, config->out.block_offset_x, config->out.block_offset_y + y, bytes);
         for (uint32_t x = 0; x < columns; ++x) {
             const uint32_t tx = config->mirror_x ? columns - 1u - x : x, ty = config->mirror_y ? rows - 1u - y : y;
             const uint32_t u = quarter ? w - 1u - ty : tx, v = quarter ? tx : ty;
-            const uint8_t *in = pixel(config->in.buffer, config->in.pic_w, config->in.block_offset_x + u, config->in.block_offset_y + v);
-            out[2u * x]       = in[config->byte_swap];
-            out[2u * x + 1u]  = in[!config->byte_swap];
+            const uint8_t *in = pixel_of(config->in.buffer, config->in.pic_w, config->in.block_offset_x + u, config->in.block_offset_y + v, bytes);
+            for (uint32_t b = 0; b < bytes; ++b) out[bytes * x + b] = in[exchange ? bytes - 1u - b : b];
         }
     }
     ++accelerator.turned;
@@ -359,8 +393,120 @@ static void refused_mixed_later(int refuse_at)
     done_with(scr, picture);
 }
 
+/* ---- a picture sent by bands into the one frame buffer ---- */
+
+/* the frame of the panel has just ended */
+static void frame_ends(dgx_dsi_bus_t *bus) { dgx_dsi_on_refresh(NULL, NULL, bus); }
+
+/* whatever way the screen lies and whatever the pieces are, it shows what was drawn */
+static void by_bands(dgx_dsi_frames_t frames, int color_bits)
+{
+    dgx_bus_protocols_t *_bus = dgx_dsi_init(0, 2, 1000, 3, 2500);
+    dgx_dsi_bus_t       *bus  = (dgx_dsi_bus_t *)_bus;
+    dgx_screen_t        *scr  = dgx_jd9365_init(_bus, GPIO_NUM_NC, GPIO_NUM_NC, (uint8_t)color_bits, DgxScreenRGB, frames);
+    const bool two = frames == DgxDsiTwoFrames;
+    memset(&accelerator, 0, sizeof(accelerator));
+    accelerator.refuse_at = 7;
+    if (!two) frame_ends(bus);
+    CHECK(dgx_bands_start(scr) == ESP_OK && !scr->bands->way.scanned == two && timers == !two);
+    for (int lies = 0; lies < 8 && !two; ++lies) {
+        dgx_screen_orientation(scr, lies & 1 ? DgxScreenRightLeft : DgxScreenLeftRight, lies & 2 ? DgxScreenBottomTop : DgxScreenTopBottom, lies & 4);
+        const int     w = scr->width, h = scr->height;
+        dgx_screen_t *whole = dgx_vscreen_init(w, h, (uint8_t)color_bits, DgxScreenRGB), *layer = dgx_vscreen_init(200, 100, 8, DgxScreenRGB);
+        uint16_t      lut[256];
+        for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)rnd();
+        for (int f = 0; f < 3; ++f) {
+            const uint32_t colors = color_bits == 16 ? 0xffffu : 0xffffffu;
+            for (int i = 0; i < 40; ++i) {
+                const int x = (int)(rnd() % (uint32_t)w), y = (int)(rnd() % (uint32_t)h), rw = 1 + (int)(rnd() % (f ? 90u : 600u)), rh = 1 + (int)(rnd() % 90u);
+                dgx_fill_rectangle(whole, x, y, rw, rh, rnd() & colors);
+                dgx_bands_mark(scr, x, y, rw, rh);
+            }
+            if (!f) dgx_bands_mark(scr, 0, 0, w, h);
+            if (f == 2 && color_bits == 16) {
+                dgx_fill_rectangle(layer, 0, 0, 200, 100, 7);
+                CHECK(dgx_overlay_set(scr, layer, 50, 60, lut, 128) == ESP_OK);
+            }
+            /* a clip of the screen holds for the pieces too */
+            if (f == 1) dgx_screen_clip(scr, 100, 100, 400, 300);
+            dgx_screen_t *before = f == 1 ? dgx_vscreen_init(w, h, (uint8_t)color_bits, DgxScreenRGB) : NULL;
+            for (int y = 0; before && y < h; ++y)
+                for (int x = 0; x < w; ++x) dgx_set_pixel(before, x, y, dgx_get_pixel(scr, x, y));
+            frame_ends(bus);
+            CHECK(dgx_bands_begin(scr));
+            dgx_band_t band;
+            while (dgx_bands_next(scr, &band)) dgx_vscreen_region_to_screen(band.scr, 0, 0, whole, band.x, band.y, band.w, band.h, 0);
+            dgx_screen_unclip(scr);
+            const dgx_bus_overlay_t *over = dgx_overlay_over(scr, 0, 0, w - 1, h - 1);
+            int                      bad  = 0;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    uint32_t want = dgx_get_pixel(before && (x < 100 || y < 100 || x >= 500 || y >= 400) ? before : whole, x, y);
+                    if (over) want = dgx_overlay_pixel(over, x, y, (uint16_t)want);
+                    bad += dgx_get_pixel(scr, x, y) != want;
+                }
+            CHECK(!bad);
+            if (before) {
+                /* what the clip kept back is drawn again */
+                dgx_screen_destroy(&before);
+                dgx_bands_mark(scr, 0, 0, w, h);
+            }
+        }
+        dgx_overlay_clear(scr);
+        int x, y, ow, oh;
+        dgx_overlay_take_dirty(scr, &x, &y, &ow, &oh);
+        dgx_screen_destroy(&layer);
+        dgx_screen_destroy(&whole);
+    }
+    CHECK(two || accelerator.turned > 0);
+    dgx_screen_destroy(&scr);
+    _bus->dispose_bus(_bus);
+    CHECK(!timers);
+}
+
+/* where the scan is said to be: the rows of a JC8012P4A1C, 1280 and 44 of blanking, by the end of a frame */
+static void the_scan(void)
+{
+    dgx_bus_protocols_t *_bus = dgx_dsi_init(0, 2, 1000, 3, 2500);
+    dgx_dsi_bus_t       *bus  = (dgx_dsi_bus_t *)_bus;
+    dgx_screen_t        *scr  = dgx_jd9365_init(_bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, DgxDsiOneFrame);
+    CHECK(dgx_bands_start(scr) == ESP_OK);
+    dgx_bands_way_t  *way = &scr->bands->way;
+    dgx_bands_scan_t  scan;
+    CHECK(!way->scanned->scan(bus, &scan)); /* no frame has ended yet */
+    frame_ends(bus);
+    const uint32_t ended = bus->refresh_us, frame = dgx_dsi_frame_us(_bus);
+    clock_us += 3000;
+    CHECK(way->scanned->scan(bus, &scan) && scan.period_us == (int32_t)frame && !scan.reversed && !way->scanned->across(bus));
+    CHECK(frame > 16000 && frame < 17500 && bus->lines_total - bus->area.fb_height == 44);
+    /* the end may be told at the vertical sync, after the rows of the front porch */
+    const int32_t row_ns = (int32_t)(frame * 1000u / bus->lines_total), late = (int32_t)(ended - (uint32_t)scan.at_us);
+    CHECK(abs(late * 1000 - (44 - bus->lines_before) * row_ns) < 2000 && abs(scan.pause_us * 1000 - 44 * row_ns) < 2000);
+    CHECK(scan.margin_us >= bus->tuning.scan_room_us + bus->tuning.scan_lead * row_ns / 1000 && scan.margin_us < 400);
+    dgx_screen_orientation(scr, DgxScreenLeftRight, DgxScreenBottomTop, true);
+    CHECK(way->scanned->scan(bus, &scan) && scan.reversed && way->scanned->across(bus));
+    /* a piece waits until its time, and not when that has come */
+    const dgx_band_t piece = {.w = 16, .h = 16};
+    way->scanned->left(bus, &piece, clock_us + 5000);
+    const int64_t then = clock_us;
+    way->scanned->left(bus, &piece, then - 100);
+    CHECK(clock_us - then < 5);
+    way->scanned->left(bus, &piece, then + 40);
+    CHECK(clock_us >= then + 40 && clock_us < then + 45);
+    /* the display was stopped: where its scan is is not known */
+    clock_us += 200000;
+    CHECK(!way->scanned->scan(bus, &scan));
+    dgx_screen_destroy(&scr);
+    _bus->dispose_bus(_bus);
+}
+
 int main(void)
 {
+    the_scan();
+    by_bands(DgxDsiOneFrame, 16);
+    by_bands(DgxDsiOneFrameAfterScan, 16);
+    by_bands(DgxDsiOneFrame, 24);
+    by_bands(DgxDsiTwoFrames, 16);
     turned_by_the_accelerator(DgxDsiOneFrame);
     turned_by_the_accelerator(DgxDsiTwoFrames);
     turned_by_the_accelerator(DgxDsiOneFrameAfterScan);

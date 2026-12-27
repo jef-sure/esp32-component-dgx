@@ -20,6 +20,17 @@ Added:
   at 80 MHz the whole screen goes at 60 frames a second without tearing while a
   band takes up to 450 µs to draw, and at 30 with 850 µs; a slower frame tears.
   See docs/panels-en.md.
+- **A DSI display with one frame buffer and no tearing:** the pieces of
+  dgx_bands.h go into the frame buffer right behind the scan, in every
+  orientation, at 16 and 24 bits. On a Guition JC4880P443C (ESP32-P4, 480x800)
+  the whole screen goes at 61 frames a second while a band takes up to 0.22 ms
+  to draw, and at 30 with 0.47 ms; a slower frame tears. On a 10.1-inch
+  JC8012P4A1C, 800x1280, it is 58 frames with 0.08 ms and 30 with 0.26 ms. A
+  second frame buffer takes 750 KB of PSRAM on the first and 2 MB on the
+  second. See docs/dsi-usage-en.md, "One buffer and a
+  picture sent by bands".
+- **`dgx_dsi_frame_ended()` answers with `DgxDsiOneFrame` too:** the bus counts
+  the frames of the display whichever way it is updated.
 - **An RGB panel with one frame buffer and no tearing:** the pieces of
   dgx_bands.h go into the frame buffer right behind the scan. On an Elecrow
   CrowPanel 2.1" (ESP32-S3, 480x480 at 16 MHz) the whole screen goes at 60

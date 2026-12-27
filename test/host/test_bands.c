@@ -525,11 +525,28 @@ static void scanned_left(void *context, const dgx_band_t *piece, int64_t at)
     if (at > m.t) until(at - m.scan.margin_us / 2 + (held_up ? any(100) : 0));
 }
 
-static const dgx_bands_scanned_t scanned = {port_now, port_scan, port_across, scanned_left};
+static bool rows_copied(dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows, uint32_t pitch);
+
+static bool copies_itself; /* the display copies a piece itself */
+static int  start_us;      /* by a machine that takes so long to start, whatever the piece: the same of every pixel then */
+static int  whole_from;    /* the frame from which on the whole screen changes after figures did; 0: never */
+
+static void scanned_put(void *context, const dgx_band_t *piece, uint8_t *pixels)
+{
+    CHECK(context == &m);
+    rows_copied(NULL, (uint16_t)piece->x, (uint16_t)piece->y, (uint16_t)piece->w, (uint16_t)piece->h, pixels, (uint32_t)piece->w * 2u);
+    memset(pixels, 0x5a, (size_t)piece->w * (size_t)piece->h * 2u);
+}
+
+static const dgx_bands_scanned_t scanned = {.now = port_now, .scan = port_scan, .across = port_across, .left = scanned_left};
+static const dgx_bands_scanned_t scanned_puts = {.now = port_now, .scan = port_scan, .across = port_across, .left = scanned_left,
+                                                 .put = scanned_put, .copy_ps = 50000};
+static const dgx_bands_scanned_t scanned_starts = {.now = port_now, .scan = port_scan, .across = port_across, .left = scanned_left,
+                                                   .put = scanned_put, .copy_ps = 20000, .copy_us = 45};
 
 static void scanned_way(dgx_screen_t *scr, struct dgx_bands_way_t *way)
 {
-    way->scanned = &scanned;
+    way->scanned = start_us ? &scanned_starts : copies_itself ? &scanned_puts : &scanned;
     way->context = &m;
 }
 static const dgx_screen_control_t scanned_control = {.bands = scanned_way};
@@ -545,7 +562,8 @@ static bool rows_copied(dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, u
     int       n    = (int)((m.t - m.scan.at_us) / m.scan.period_us) + 1;
     while (leaves(n, last) > m.t) --n;
     const int ns = m.t - leaves(n, last) < m.scan.near_us ? m.ns_per_byte / 3 : 2 * m.ns_per_byte;
-    until(m.t + 5 + (int64_t)width * height * ns / 1000 * (90 + any(21)) / 100);
+    if (start_us) until(m.t + start_us + (int64_t)width * height * 17 / 1000);
+    else until(m.t + 5 + (int64_t)width * height * ns / 1000 * (90 + any(21)) / 100);
     CHECK(m.sents < 4 * 30);
     m.sent[m.sents++] = m.across ? (sent_t){left, width, from, m.t} : (sent_t){top, height, from, m.t};
     return true;
@@ -569,11 +587,12 @@ static run_t behind_scan(dgx_bands_scan_t scan, int width, int height, int band_
     int64_t   from = 0;
     for (int f = 0; f < run.frames; ++f) {
         if (f == 20) from = m.t;
-        if (!part || !f) {
+        const bool all = !part || !f || (whole_from && f >= whole_from);
+        if (all) {
             dgx_fill_rectangle(whole, 0, 0, width, height, (uint32_t)any(65536));
             dgx_bands_mark(scr, 0, 0, width, height);
         }
-        for (int i = 0; part && i < 2; ++i) {
+        for (int i = 0; !all && i < 2; ++i) {
             const int x = any(width - part), y = any(height - part);
             dgx_fill_rectangle(whole, x, y, part, part, (uint32_t)any(65536));
             dgx_bands_mark(scr, x, y, part, part);
@@ -675,6 +694,7 @@ int main(void)
         columns        = lies & 1;
         panel.reversed = wide.reversed = lies >> 1 & 1;
         held_up        = lies >> 2;
+        copies_itself           = (lies ^ lies >> 1) & 1;
         for (int us = 0; us <= 300; us += 100) {
             const run_t figures = behind_scan(panel, 480, 480, us, 100), all = behind_scan(panel, 480, 480, us, 0);
             CHECK(!figures.torn && !figures.untimed && !figures.twice && figures.fps > 60);
@@ -690,6 +710,17 @@ int main(void)
         const run_t figures = behind_scan(wide, columns ? 480 : 800, columns ? 800 : 480, 200, 100);
         /* what the first frame takes is not known yet, and it is taken for one that does not fit */
         CHECK(!figures.torn && figures.untimed <= 1 && figures.fps > 59);
+    }
+    /*
+     * A DSI display whose pieces a DMA copies: figures of 40x40 cost it more
+     * by the pixel than the whole screen does, and the frame of the whole
+     * screen that follows them goes behind the scan all the same.
+     */
+    const dgx_bands_scan_t dsi = {.at_us = 990000, .period_us = 16400, .pause_us = 2960, .margin_us = 250, .pause_row = 6};
+    columns = held_up = 0, start_us = 45, whole_from = 100;
+    for (int us = 0; us <= 300; us += 50) {
+        const run_t both = behind_scan(dsi, 480, 800, us, 40);
+        CHECK(!both.torn && !both.untimed && both.fps > 30);
     }
     CHECK_DONE();
 }

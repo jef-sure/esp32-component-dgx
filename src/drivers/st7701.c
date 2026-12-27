@@ -176,6 +176,7 @@ static const dgx_screen_control_t dgx_st7701_control = {
     .orientation = dgx_st7701_orientation,
     .backlight   = dgx_st7701_backlight,
     .display     = dgx_st7701_display,
+    .bands       = dgx_dsi_bands,
 };
 
 // Initialize the display

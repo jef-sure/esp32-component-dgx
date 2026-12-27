@@ -353,6 +353,7 @@ static const dgx_screen_control_t dgx_jd9365_control = {
     .orientation = jd9365_orientation,
     .backlight   = jd9365_backlight,
     .display     = dgx_jd9365_display,
+    .bands       = dgx_dsi_bands,
 };
 
 // Initialize the display

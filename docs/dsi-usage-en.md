@@ -19,6 +19,7 @@ JD9165 panel of 1024x600, except where the 10.1-inch JC8012P4A1C is named.
 - [Scrolling](#scrolling)
 - [Settings that depend on the board](#settings-that-depend-on-the-board)
 - [One buffer, after the scan](#one-buffer-after-the-scan)
+- [One buffer and a picture sent by bands](#one-buffer-and-a-picture-sent-by-bands)
 - [Several tasks](#several-tasks)
 
 ## The display and its frame buffer
@@ -55,7 +56,7 @@ constructor takes the choice in its last argument:
 
 | `frames` | Frame buffers | Tearing | Cost |
 | --- | --- | --- | --- |
-| `DgxDsiOneFrame` | 1 | possible | none: drawing shows at once |
+| `DgxDsiOneFrame` | 1 | possible; none for a picture [sent by bands](#one-buffer-and-a-picture-sent-by-bands) that is drawn in time | none: drawing shows at once |
 | `DgxDsiTwoFrames` | 2 | none | one more frame of PSRAM, 1.2 MB for 1024x600 at 16 bits |
 | `DgxDsiOneFrameAfterScan` | 1 | none for a large filled rectangle and for a virtual screen the 2D DMA puts; a large one the processor sends may tear, see [below](#one-buffer-after-the-scan) | a wait of up to one frame for each of them |
 
@@ -329,6 +330,66 @@ This mode is a compromise:
   frame later than the others;
 - the wait does not set the pace, so a program that updates more often than
   the display shows frames still has to hold itself back.
+
+## One buffer and a picture sent by bands
+
+A program that can draw any part of its picture anew does not need a second
+frame buffer against tearing. It sends the picture by bands,
+[include/dgx_bands.h](../include/dgx_bands.h), and DGX copies each piece into
+the frame buffer after the display has read the rows it goes to. All the
+pieces of a frame are there before the display comes to them again, so it
+reads the whole frame in one pass. This works with `DgxDsiOneFrame` and
+`DgxDsiOneFrameAfterScan`, in every orientation, at 16 and 24 bits, and there
+is nothing to set but `dgx_bands_start()`. How to draw by bands is in
+[A picture sent by bands](api-en.md#a-picture-sent-by-bands).
+
+A frame has a little less than two passes of the display to be drawn and
+copied in; one that takes longer tears. The time a piece waits for the
+display is left to other tasks.
+
+A Guition JC4880P443C (ESP32-P4 at 400 MHz, PSRAM at 250 MHz, ST7701S,
+480x800, 61 passes a second), ESP-IDF 5.5.4, the screen as the panel lies, 16
+and 24 bits, 1.2 s a row. Torn frames are counted by the row the DMA of the
+display reads before and after each copy:
+
+| What changes | Drawing a band of 480x16 takes | Frames a second, 16 bits | 24 bits | Torn frames |
+| --- | --- | --- | --- | --- |
+| Figures: a bar of 60x600 and a circle | 0.03 to 0.04 ms, the part of it that changes | 61 | 61 | none |
+| The whole screen | up to 0.22 ms | 61 | 61 | none |
+| The whole screen | 0.25 ms | 56 | 54 | none |
+| The whole screen | 0.3 ms | 46 | 41 | none |
+| The whole screen | 0.35 to 0.47 ms | 30 | 30 | none |
+| The whole screen | 0.5 ms | 33 | 33 | all |
+
+A Guition JC8012P4A1C, the same but for the panel, a JD9365 of 800x1280 with
+60 passes a second, 0.9 s a row. A frame has 2.7 times the pixels here:
+
+| What changes | Drawing a band of 800x16 takes | Frames a second, 16 bits | 24 bits | Torn frames |
+| --- | --- | --- | --- | --- |
+| Figures: a bar of 60x1080 and a circle | 0.02 to 0.03 ms, the part of it that changes | 60 | 60 | none |
+| The whole screen | 0.08 ms | 58 | 51 | none |
+| The whole screen | 0.14 ms | 40 | 40 | none |
+| The whole screen | 0.17 to 0.23 ms | 30 | 30 | none |
+| The whole screen | 0.26 ms | 30 | 30 | none at 16 bits, all at 24 |
+| The whole screen | 0.3 ms | 29 | 28 | all |
+
+A copy of a full band takes 9 to 12 ns a pixel by the 2D DMA, and 18 to 22 ns
+by the PPA on a screen that is turned or mirrored. On the JC4880P443C the
+whole screen, drawn in 0.1 ms a band, still goes there at 61 frames a second
+at 16 bits. At 24 bits it does so mirrored, and at 57 frames on its side,
+where a band of 800x16 takes 0.16 ms to draw. No frame tore in any
+orientation.
+
+On the JC8012P4A1C, turned or mirrored, the whole screen goes at 30 frames a
+second with 0.14 ms a band, and the first ten frames or so of it may tear
+after frames in which only small figures changed: until then DGX takes them
+for longer than they are. On its side at 24 bits that picture takes 0.25 ms a
+band of 1280x16 to draw, which is too long for one frame buffer there: take
+`DgxDsiTwoFrames` for such a picture.
+
+Without the private
+interface of the 2D DMA, `CONFIG_DGX_DSI_PRIVATE_DMA2D`, the processor
+copies, three times slower.
 
 ## Several tasks
 

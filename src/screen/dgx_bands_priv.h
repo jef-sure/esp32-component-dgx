@@ -79,6 +79,14 @@ typedef struct dgx_bands_scanned_t
     bool (*across)(void *context);
     /* returns once the scan has read the rows of the panel the piece lies on; by the times of scan() that is to be before at_us */
     void (*left)(void *context, const dgx_band_t *piece, int64_t at_us);
+    /*
+     * Copies the pixels of a piece into the frame buffer and brings them
+     * there: when it returns the display reads them. They may be spoilt. NULL:
+     * the piece goes as any virtual screen goes to this one.
+     */
+    void (*put)(void *context, const dgx_band_t *piece, uint8_t *pixels);
+    uint32_t copy_ps; /* what copying a pixel is taken to cost before a frame has been copied; 0 where nothing is known of it */
+    uint32_t copy_us; /* what a piece costs on top of its pixels, however small it is */
 } dgx_bands_scanned_t;
 
 /* how a screen takes the pieces: what its driver answers dgx_bands_start() with, either the port or `scanned`, and the context of it */

@@ -390,37 +390,60 @@ uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y
     return (uint32_t)from[r] << 16 | (uint32_t)from[1] << 8 | from[2 - r];
 }
 
-/* rows of the picture taken together where they run down the panel: as many pixels as a line of 64 bytes holds */
+/* rows of the picture taken together where they run down the panel: as many pixels of 16 bits as a line of 64 bytes holds */
 #define DGX_FB_AREA_ACROSS 32u
 
 typedef uint16_t __attribute__((may_alias)) dgx_fb_half_t;
 
-/* `count` pixels that lie `step` bytes apart, to places one after another */
-static inline __attribute__((always_inline)) void dgx_fb_area_gather(uint8_t *_to, const uint8_t *from, ptrdiff_t step, uint32_t count)
+/* `count` pixels of 16 bits that lie `step` bytes apart, to places one after another, the bytes of each exchanged or not */
+static inline __attribute__((always_inline)) void dgx_fb_area_gather_16(uint8_t *_to, const uint8_t *from, ptrdiff_t step, uint32_t count, bool exchange)
 {
-#define DGX_FB_AREA_PIXEL(n) (*(const dgx_fb_half_t *)(const void *)(from + (n) * step))
+#define DGX_FB_AREA_PIXEL(n) ((uint32_t) * (const dgx_fb_half_t *)(const void *)(from + (n) * step))
+#define DGX_FB_AREA_WORD(w)  (exchange ? dgx_fb_area_swap_word(w) : (w))
     dgx_fb_half_t *to = (dgx_fb_half_t *)(void *)_to;
     if (((uintptr_t)to & 2u) && count) {
-        *to++ = DGX_FB_AREA_PIXEL(0);
+        *to++ = (uint16_t)DGX_FB_AREA_WORD(DGX_FB_AREA_PIXEL(0));
         from += step;
         --count;
     }
     dgx_fb_word_t *wp = (dgx_fb_word_t *)(void *)to;
     for (uint32_t fours = count >> 2; fours; --fours, wp += 2, from += 4 * step) {
-        wp[0] = (uint32_t)DGX_FB_AREA_PIXEL(0) | (uint32_t)DGX_FB_AREA_PIXEL(1) << 16;
-        wp[1] = (uint32_t)DGX_FB_AREA_PIXEL(2) | (uint32_t)DGX_FB_AREA_PIXEL(3) << 16;
+        const uint32_t one = DGX_FB_AREA_PIXEL(0) | DGX_FB_AREA_PIXEL(1) << 16, two = DGX_FB_AREA_PIXEL(2) | DGX_FB_AREA_PIXEL(3) << 16;
+        wp[0] = DGX_FB_AREA_WORD(one);
+        wp[1] = DGX_FB_AREA_WORD(two);
     }
     to = (dgx_fb_half_t *)(void *)wp;
-    for (count &= 3u; count; --count, from += step) *to++ = DGX_FB_AREA_PIXEL(0);
+    for (count &= 3u; count; --count, from += step) *to++ = (uint16_t)DGX_FB_AREA_WORD(DGX_FB_AREA_PIXEL(0));
+#undef DGX_FB_AREA_WORD
 #undef DGX_FB_AREA_PIXEL
+}
+
+/* the same of 24 bits: red, green, blue into blue, green, red */
+static void dgx_fb_area_gather_24(uint8_t *to, const uint8_t *from, ptrdiff_t step, uint32_t count)
+{
+    for (; count; --count, from += step, to += 3) {
+        const uint8_t r = from[0], g = from[1], b = from[2];
+        to[0] = b, to[1] = g, to[2] = r;
+    }
+}
+
+static inline __attribute__((always_inline)) void dgx_fb_area_gather(const dgx_fb_area_t *area, uint8_t *to, const uint8_t *from, ptrdiff_t step, uint32_t count)
+{
+    if (area->pixel_bytes == 3) dgx_fb_area_gather_24(to, from, step, count);
+    else if (area->high_first) dgx_fb_area_gather_16(to, from, step, count, false);
+    else dgx_fb_area_gather_16(to, from, step, count, true);
 }
 
 void dgx_fb_area_put_rows(const dgx_fb_area_t *area, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows, uint32_t pitch)
 {
+    const uint32_t bytes = area->pixel_bytes;
     if (!area->swap_xy) {
         for (uint32_t r = 0; r < height; ++r, rows += pitch) {
-            if (area->mirror_x) dgx_fb_area_gather(dgx_fb_area_pixel(area, left + width - 1u, top + r), rows + (width - 1u) * 2u, -2, width);
-            else memcpy(dgx_fb_area_pixel(area, left, top + r), rows, (size_t)width * 2u);
+            uint8_t *to = dgx_fb_area_pixel(area, area->mirror_x ? left + width - 1u : left, top + r);
+            if (area->mirror_x) dgx_fb_area_gather(area, to, rows + (width - 1u) * bytes, -(ptrdiff_t)bytes, width);
+            else if (area->high_first) memcpy(to, rows, (size_t)width * 2u);
+            else if (bytes == 2) dgx_fb_area_write_words(to, rows, width);
+            else dgx_fb_area_gather_24(to, rows, 3, width);
         }
         return;
     }
@@ -430,7 +453,7 @@ void dgx_fb_area_put_rows(const dgx_fb_area_t *area, uint16_t left, uint16_t top
         const uint32_t  first = area->mirror_x ? r + count - 1u : r;
         const ptrdiff_t step  = area->mirror_x ? -(ptrdiff_t)pitch : (ptrdiff_t)pitch;
         for (uint32_t x = 0; x < width; ++x)
-            dgx_fb_area_gather(dgx_fb_area_pixel(area, left + x, top + first), rows + first * pitch + x * 2u, step, count);
+            dgx_fb_area_gather(area, dgx_fb_area_pixel(area, left + x, top + first), rows + first * pitch + x * bytes, step, count);
     }
 }
 

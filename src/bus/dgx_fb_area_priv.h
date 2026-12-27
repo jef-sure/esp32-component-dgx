@@ -161,17 +161,17 @@ static inline void dgx_fb_area_set_pixel_16(dgx_fb_area_t *area, uint32_t x, uin
 uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y);
 
 /**
- * @brief Copy rows of 16-bit pixels into a rectangle that lies inside the screen, however the screen lies on the panel.
+ * @brief Copy rows of pixels, as DGX keeps them, into a rectangle that lies inside the screen, however the screen lies on the panel.
  *
- * For a frame buffer kept the high byte first, as the pixels are, with red
- * and blue as they are given. The frame buffer is written along its own
+ * For a panel that takes red and blue as they are given.
+ * The frame buffer is written along its own
  * rows, so that each line of the cache is brought and written once: on a
  * turned screen that is several times faster than pixel after pixel.
  *
  * What is written is not told to dgx_fb_area_take_dirty().
  *
- * @param rows  The first pixel, at an even address.
- * @param pitch Bytes from one row to the next, an even number.
+ * @param rows  The first pixel; one of 16 bits at an even address.
+ * @param pitch Bytes from one row to the next, an even number at 16 bits.
  */
 void dgx_fb_area_put_rows(const dgx_fb_area_t *area, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows, uint32_t pitch);
 

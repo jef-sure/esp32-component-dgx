@@ -188,10 +188,10 @@ void dgx_dsi_counters(dgx_bus_protocols_t *bus, dgx_dsi_counters_t *counters);
  * and what is drawn in time is shown in the next one. How to hold back so
  * that pictures come evenly see at dgx_dsi_frame_ended().
  *
- * Reckoned from the timings of the panel at first. With two frame buffers
- * and behind the scan the bus counts frames, and half a second
- * later the number is the time of the frames counted, 256 of them at a
- * time: the clock of the display is not exactly the one that was asked.
+ * Reckoned from the timings of the panel at first. The bus counts frames,
+ * and half a second later the number is the time of the frames counted, 256
+ * of them at a time: the clock of the display is not exactly the one that
+ * was asked.
  *
  * @param bus Bus from dgx_dsi_init(), with its display made.
  */
@@ -227,8 +227,7 @@ uint32_t dgx_dsi_frame_us(dgx_bus_protocols_t *bus);
  *
  * @param bus      Bus from dgx_dsi_init(), with its display made.
  * @param ended_us Out: the time, as esp_timer_get_time() gives it.
- * @return false when the bus does not know: with DgxDsiOneFrame it does not count frames, and it does not know
- *         before the first frame has ended or after the display has been stopped.
+ * @return false when the bus does not know: before the first frame has ended and after the display has been stopped.
  */
 bool dgx_dsi_frame_ended(dgx_bus_protocols_t *bus, int64_t *ended_us);
 

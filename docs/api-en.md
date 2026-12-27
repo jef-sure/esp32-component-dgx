@@ -1380,8 +1380,8 @@ its screen was made:
 | --- | --- |
 | CO5300 with `no_copy` | no copy of the screen in memory; with the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [Supported panels](panels-en.md) |
 | DSI or RGB with two frame buffers | no torn frames, however long the drawing takes; it is done in internal memory |
-| RGB with one frame buffer, not on an ESP32-S31 | no torn frames, as long as a frame is drawn and copied in less than two scans, and no second frame buffer: see [One frame buffer and no tearing](rgb-display-en.md#one-frame-buffer-and-no-tearing) |
-| DSI with one frame buffer, SPI, QSPI | no flicker; the pieces go out as they are ready, and a moving picture may tear |
+| DSI or RGB with one frame buffer, RGB not on an ESP32-S31 | no torn frames, as long as a frame is drawn and copied in less than two scans, and no second frame buffer: see [One buffer and a picture sent by bands](dsi-usage-en.md#one-buffer-and-a-picture-sent-by-bands) for DSI and [One frame buffer and no tearing](rgb-display-en.md#one-frame-buffer-and-no-tearing) for RGB |
+| SPI, QSPI | no flicker; the pieces go out as they are ready, and a moving picture may tear |
 
 | API | Description |
 | --- | --- |
@@ -1390,7 +1390,7 @@ its screen was made:
 | `dgx_bands_mark(scr, x, y, w, h)` | A rectangle of the picture has changed. Any number of them before a frame. `ESP_ERR_INVALID_STATE` before `dgx_bands_start()`. |
 | `dgx_bands_begin(scr)` | Begin a frame of what has been marked. `false` when nothing has. |
 | `dgx_bands_next(scr, &band)` | Send the piece given before, and give the next one to draw: `band.scr` is a virtual screen of the depth of the display, `band.x`, `band.y`, `band.w` and `band.h` its place on the display. `false` when there is none left. |
-| `dgx_bands_shown_us(scr)` | The time to draw the next frame for, on the clock of `esp_timer_get_time()`. Ask before the marks and move things to where they are at that time. On a CO5300 with `no_copy` and the TE line, and on RGB with one frame buffer, it is when the panel will show the frame, evened out when some frames are seen for two scans, so that the steps of a movement stay alike; elsewhere it is the time now. |
+| `dgx_bands_shown_us(scr)` | The time to draw the next frame for, on the clock of `esp_timer_get_time()`. Ask before the marks and move things to where they are at that time. On a CO5300 with `no_copy` and the TE line, and on DSI and RGB with one frame buffer, it is when the panel will show the frame, evened out when some frames are seen for two scans, so that the steps of a movement stay alike; elsewhere it is the time now. |
 
 ```c
 #include "dgx_bands.h"

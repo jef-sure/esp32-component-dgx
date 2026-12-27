@@ -14,11 +14,24 @@
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_io.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #define IRAM_ATTR
 
+static inline BaseType_t xSemaphoreGive(SemaphoreHandle_t s) { return xSemaphoreGiveFromISR(s, NULL); }
+
 int64_t esp_timer_get_time(void);
+typedef struct esp_timer_t *esp_timer_handle_t;
+typedef struct {
+    void      (*callback)(void *arg);
+    void       *arg;
+    const char *name;
+} esp_timer_create_args_t;
+esp_err_t esp_timer_create(const esp_timer_create_args_t *args, esp_timer_handle_t *timer);
+esp_err_t esp_timer_start_once(esp_timer_handle_t timer, uint64_t us);
+esp_err_t esp_timer_stop(esp_timer_handle_t timer);
+esp_err_t esp_timer_delete(esp_timer_handle_t timer);
 bool    esp_ptr_internal(const void *p);
 
 static inline void *heap_caps_aligned_calloc(size_t alignment, size_t n, size_t size, unsigned caps)
@@ -181,7 +194,7 @@ typedef enum { PPA_OPERATION_SRM, PPA_OPERATION_BLEND, PPA_OPERATION_FILL } ppa_
 typedef enum { PPA_TRANS_MODE_BLOCKING, PPA_TRANS_MODE_NON_BLOCKING } ppa_trans_mode_t;
 typedef enum { PPA_ALPHA_NO_CHANGE, PPA_ALPHA_FIX_VALUE } ppa_alpha_update_mode_t;
 typedef enum { PPA_SRM_ROTATION_ANGLE_0, PPA_SRM_ROTATION_ANGLE_90 } ppa_srm_rotation_angle_t;
-enum { PPA_SRM_COLOR_MODE_RGB565, PPA_BLEND_COLOR_MODE_RGB565, PPA_BLEND_COLOR_MODE_A8, PPA_FILL_COLOR_MODE_RGB565, PPA_FILL_COLOR_MODE_RGB888 };
+enum { PPA_SRM_COLOR_MODE_RGB565, PPA_SRM_COLOR_MODE_RGB888, PPA_BLEND_COLOR_MODE_RGB565, PPA_BLEND_COLOR_MODE_A8, PPA_FILL_COLOR_MODE_RGB565, PPA_FILL_COLOR_MODE_RGB888 };
 typedef struct {
     int unused;
 } ppa_event_data_t;
@@ -227,7 +240,7 @@ typedef struct {
     ppa_out_pic_t            out;
     ppa_srm_rotation_angle_t rotation_angle;
     float                    scale_x, scale_y;
-    bool                     mirror_x, mirror_y, byte_swap;
+    bool                     mirror_x, mirror_y, byte_swap, rgb_swap;
     ppa_trans_mode_t         mode;
     void                    *user_data;
 } ppa_srm_oper_config_t;

@@ -529,10 +529,10 @@ static const dgx_bands_port_t dgx_bands_plain = {
 
 /* ---- a screen with one frame buffer that is scanned all the time: a piece is copied into it behind the scan ---- */
 
-/* what copying a pixel is taken to cost before a frame has been copied, and what comes on top of the pixels of a piece */
+/* what copying a pixel is taken to cost before a frame has been copied, and what is kept to spare on every piece */
 #define DGX_BANDS_COPY_PS 60000u
 #define DGX_BANDS_COPY_US 10u
-/* a smaller frame tells little of what a pixel takes */
+/* a smaller piece tells little of what a pixel takes */
 #define DGX_BANDS_COPY_PX 1024u
 
 static int64_t dgx_bands_scanned_now(void *context)
@@ -555,7 +555,8 @@ static bool dgx_bands_scanned_across(void *context)
 
 static uint32_t dgx_bands_scanned_send_us(void *context, int w, int h, bool near)
 {
-    return DGX_BANDS_COPY_US + (uint32_t)((uint64_t)(w * h) * ((const dgx_bands_t *)context)->copy_ps[near] / 1000000u);
+    const dgx_bands_t *bands = (const dgx_bands_t *)context;
+    return DGX_BANDS_COPY_US + bands->way.scanned->copy_us + (uint32_t)((uint64_t)(w * h) * bands->copy_ps[near] / 1000000u);
 }
 
 /* nothing goes out here: the copy is made where the bander waits for the buffer, so that its time is not taken for that of the call */
@@ -574,14 +575,24 @@ static void dgx_bands_scanned_wait(void *context, int left)
     bands->holds            = false;
     const dgx_band_t *piece = &bands->held;
     bands->way.scanned->left(bands->display, piece, bands->held_us);
-    const int64_t from = dgx_bands_scanned_now(bands);
-    dgx_vscreen_to_screen(bands->scr, piece->x, piece->y, piece->scr, 0);
-    const int64_t took = dgx_bands_scanned_now(bands) - from;
+    const int64_t from  = dgx_bands_scanned_now(bands);
+    dgx_screen_t *scr   = bands->scr;
+    const int     right = piece->x + piece->w - 1, bottom = piece->y + piece->h - 1;
+    if (bands->way.scanned->put && dgx_clip_holds(scr, piece->x, right, piece->y, bottom)) {
+        uint8_t *pixels = bands->bander.buffer[0];
+        dgx_bands_mix(scr, pixels, piece->x, piece->y, piece->w, piece->h);
+        bands->way.scanned->put(bands->display, piece, pixels);
+        dgx_screen_touch_inside(scr, piece->x, right, piece->y, bottom);
+    } else {
+        dgx_vscreen_to_screen(scr, piece->x, piece->y, piece->scr, 0);
+    }
+    if (piece->w * piece->h < (int)DGX_BANDS_COPY_PX) return;
+    const int64_t took = dgx_bands_scanned_now(bands) - from - bands->way.scanned->copy_us;
     /* an untimed piece may be near the scan too: it is taken for a far one */
     const dgx_bander_t *bander = &bands->bander;
     const int           band   = (bander->across ? piece->x : piece->y) / DGX_BANDS_ROWS;
     const bool near = bander->timed && from - dgx_bands_opens(bander, bander->scan_us, band) + bander->scan.margin_us < bander->scan.near_us;
-    bands->copied_us[near] += took < DGX_BANDS_COST_MOST ? (uint32_t)took : DGX_BANDS_COST_MOST;
+    if (took > 0) bands->copied_us[near] += took < DGX_BANDS_COST_MOST ? (uint32_t)took : DGX_BANDS_COST_MOST;
     bands->copied_px[near] += (uint32_t)(piece->w * piece->h);
 }
 
@@ -591,7 +602,7 @@ static void dgx_bands_scanned_count(dgx_bands_t *bands)
     for (int near = 0; near < 2; ++near) {
         const uint32_t us = bands->copied_us[near], px = bands->copied_px[near], kept = bands->copy_ps[near];
         bands->copied_us[near] = bands->copied_px[near] = 0;
-        if (px < DGX_BANDS_COPY_PX) continue;
+        if (!px) continue;
         uint64_t ps = (uint64_t)us * 1000000u / px;
         /* a frame that was held up by another task does not put the next ones off for long */
         if (ps > 2u * (uint64_t)kept) ps = 2u * (uint64_t)kept;
@@ -670,7 +681,7 @@ esp_err_t dgx_bands_start(dgx_screen_t *scr)
     if (way->scanned) {
         bands->scr     = scr;
         bands->display = way->context;
-        bands->copy_ps[0] = bands->copy_ps[1] = DGX_BANDS_COPY_PS;
+        bands->copy_ps[0] = bands->copy_ps[1] = way->scanned->copy_ps ? way->scanned->copy_ps : DGX_BANDS_COPY_PS;
         way->port      = &dgx_bands_scanned;
         way->context   = bands;
         way->step      = 1;

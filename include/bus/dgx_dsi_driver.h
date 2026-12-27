@@ -83,6 +83,15 @@ void dgx_dsi_orientation(dgx_bus_protocols_t *bus, bool mirror_x, bool mirror_y,
  */
 void dgx_dsi_screen_functions(dgx_screen_t *scr);
 
+struct dgx_bands_way_t;
+/**
+ * @brief dgx_screen_control_t.bands of a display on this bus.
+ *
+ * With one frame buffer the pieces of dgx_bands.h go into it behind the
+ * scan; with two they go as any picture does.
+ */
+void dgx_dsi_bands(dgx_screen_t *scr, struct dgx_bands_way_t *way);
+
 /** @brief Number of data lanes the bus was made with. */
 uint8_t dgx_dsi_data_lanes(dgx_bus_protocols_t *bus);
 
