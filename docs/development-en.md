@@ -128,7 +128,7 @@ game: main.c $(DGX_HOST_SRCS)
 `_VSCREEN`, `_TEXT`, `_MORPH`, `_FB`, `_ROMFS` and `_FONTS`; `DGX_HOST_DIR` is the
 directory of the file. A window of the program's own shows a virtual screen
 through `dgx_vscreen_to_argb8888()`; the window of DGX is in
-[An effect on the computer](../README.md#an-effect-on-the-computer).
+[An effect on the computer](host-window-en.md#an-effect-on-the-computer).
 
 The fonts made at build time have a test of their own, `make -C test/fonts`:
 it runs the tool on the needs in that directory, checks the characters and
@@ -245,7 +245,7 @@ docs/                    morphing articles, handwritten text guides, fonts made 
                          the converter and the tables of handwritten fonts (Russian),
                          a guide to a display on the DSI bus and notes on how its bus is made,
                          the soft pen, the NV3041A panel, the first piece of a transfer, 18-bit
-                         color, benchmarks, a cookbook of everyday recipes, pictures from PNG
+                         color, benchmarks, a cookbook with recipes by topic, pictures from PNG
                          files and a pack of files in a partition (English and Russian)
 Kconfig                  feature toggles
 CMakeLists.txt           ESP-IDF component build

@@ -2,11 +2,72 @@
 
 [English version](host-window-en.md)
 
-Что умеет окно `host/window` сверх рецепта [An effect on the
-computer](../README.md#an-effect-on-the-computer) из README, где показано,
-как программа создаёт окно и как она собирается: несколько окон, мышь и
-клавиатура, что заголовок окна говорит о плате, параметры окна, переменные
-окружения и сценарии, сборка средствами ESP-IDF под его цель linux.
+Окно `host/window` заменяет дисплей на компьютере: как программа создаёт его и
+как она собирается, несколько окон, мышь и клавиатура, что заголовок окна
+говорит о плате, параметры окна, переменные окружения и сценарии, сборка
+средствами ESP-IDF под его цель linux.
+
+## Эффект на компьютере
+
+Эффект можно написать и посмотреть на компьютере, прежде чем он попадёт на
+плату. `host/window` ставит окно SDL2 на место дисплея. Экран, который оно
+даёт, создаёт `dgx_panel_init()`, как и экран ILI9341, так что всё, что на
+нём рисуется, проходит через окно панели и буфер шины так же, как на плате,
+а панель сама себя прокручивает, как ILI9341. Различаются только строки,
+которые создают экран:
+
+```c
+#ifdef DGX_HOST_WINDOW
+#include "dgx_host_screen.h"
+#include "drivers/dgx_panel.h"
+#else
+#include "bus/dgx_spi_esp32.h"
+#include "drivers/ili9341.h"
+#endif
+
+void app_main(void)
+{
+#ifdef DGX_HOST_WINDOW
+    // the glass of the CYD upright, SPI at 40 MHz; the board held turned, as the screen lies on it below
+    const dgx_host_screen_options_t cyd = {.turn = 270};
+    dgx_screen_t *scr = dgx_host_screen_init(240, 320, 16, &cyd);
+    dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
+#else
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40000000);
+    dgx_screen_t *scr = dgx_ili9341_init(bus, GPIO_NUM_NC, 21, 16, DgxScreenRGB);
+    dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
+#endif
+    for (;;) {
+        // draw a frame of the effect
+        vTaskDelay(1);
+    }
+}
+```
+
+Собирает его Makefile рядом с `main/`; в
+[examples/morph_demo](../examples/morph_demo)
+есть такой, его можно скопировать, с объектным файлом на каждый исходник:
+
+```make
+include path/to/dgx/host/dgx_host.mk
+CPPFLAGS += $(DGX_HOST_CPPFLAGS) $(DGX_HOST_WINDOW_CPPFLAGS)
+CFLAGS   += $(DGX_HOST_CFLAGS)
+LDLIBS   += $(DGX_HOST_LDLIBS) $(DGX_HOST_WINDOW_LDLIBS)
+effect: main/main.c $(DGX_HOST_SRCS) $(DGX_HOST_WINDOW_SRCS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@ $(LDLIBS)
+```
+
+Нужны SDL2 (`sdl2-config`) и оболочка без активированного ESP-IDF.
+`app_main()` программы работает как на плате, а `esp_timer_get_time()`,
+`vTaskDelay()` и `dgx_delay()` идут по настоящему времени; окно
+показывается и его события читаются во время ожиданий и пока идут пиксели.
+Окно программы, которая никогда не ждёт, всё равно показывается, пока она
+шлёт пиксели, — не реже чем раз в 50 мс. Закрытие окна завершает программу. Тиков 1000
+в секунду: для платы со 100 тиками, как по умолчанию в ESP-IDF, программу
+собирают с `-DCONFIG_FREERTOS_HZ=100`, и `vTaskDelay(1)` тогда ждёт 10 мс.
+Задач, очередей и остального ESP-IDF там нет.
+
+Пример: [examples/morph_demo](../examples/morph_demo).
 
 ## Несколько окон, мышь и клавиатура
 

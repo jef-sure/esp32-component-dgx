@@ -4,7 +4,7 @@
 
 The calls of DGX by header, how screens are shared by tasks, how a screen is
 turned, what Kconfig switches on, and what DGX does not do. How to put them
-together: the recipes of the [README](../README.md#recipes).
+together: the recipes of the [cookbook](cookbook-en.md).
 
 - [The calls](#the-calls)
   - [Drawing primitives](#drawing-primitives)
@@ -188,7 +188,7 @@ part of the edge lighter than the paper, and the edge looks hard.
 `quad` is four `dgx_point_2d_t` vertices in the order of the region's corners:
 top-left, top-right, bottom-right, bottom-left. The texture needs the same
 color depth as the target screen; see
-[A picture at any size and angle](../README.md#a-picture-at-any-size-and-angle), and
+[A picture at any size and angle](cookbook-pictures-en.md#a-picture-at-any-size-and-angle), and
 `examples/texture_demo` for `dgx_draw_texture_quad()`.
 
 `dgx_draw_texture_quad_with()` is the quad for motion slower than a pixel a
@@ -331,7 +331,7 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 
 | Function | Description |
 | --- | --- |
-| `dgx_font_draw(ctx, x, y, str)` | Draw a UTF-8 text by a context, `dgx_font_context_t`: `scr`, `font`, `color`, `bg`, `flags`, `orientation`, `scale`, `dot_func` with `user_data` for a dot font, and `field` with `align` for a text set in a field. Returns how far the text goes along its line, scale counted; with a field, its width. See [Text with soft edges](../README.md#text-with-soft-edges). |
+| `dgx_font_draw(ctx, x, y, str)` | Draw a UTF-8 text by a context, `dgx_font_context_t`: `scr`, `font`, `color`, `bg`, `flags`, `orientation`, `scale`, `dot_func` with `user_data` for a dot font, and `field` with `align` for a text set in a field. Returns how far the text goes along its line, scale counted; with a field, its width. See [Text with soft edges](cookbook-text-en.md#text-with-soft-edges). |
 | `dgx_font_draw_char(ctx, x, y, code_point)` | One character by a context; with `DGX_FONT_FILL` it fills the cell of the one character, with a field it is a text of one character in it. |
 | `dgx_font_bounds(ctx, str, top, height)` | Measure a text as `dgx_font_draw()` draws it, scale counted: returns its length along the line, fills the top from the base line and the height. The text itself, a field not counted: it tells whether the text fits in its field. |
 | `DGX_FONT_BG`, `DGX_FONT_FILL`, `DGX_FONT_MONO`, `DGX_FONT_HARD` | The flags of a context: mix soft edges with `bg`; fill the cell with `bg` too; draw a soft font cut to one bit; draw every pixel a letter touches in full. |
@@ -345,7 +345,7 @@ Declared in [include/dgx_font.h](../include/dgx_font.h):
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | One pixel of a bitmap; `x` and `y` lie within it, they are not checked. |
 | `dgx_bw_bitmap_blit_or(dst, x, y, src)` | The set pixels of `src` set in `dst` at `x`, `y`, cut by the sides of `dst`; the others leave it as it is. Both of rows, not `is_stream`: with one of them so it does nothing. |
 | `dgx_font_dot_new(x, y)` | A `dgx_font_dot_t`, one dot of a glyph of a dot font. |
-| `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](../README.md#fonts-made-at-build-time). A need with `ROMFS` has no such name: its font is in [a pack](#a-pack-of-files). |
+| `&dgx_font_<need>` | A font made at build time for a need declared in CMake, from the generated `dgx_fonts.h`, together with `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` and `DGX_FONTS_BOARD_*`; see [Fonts made at build time](cookbook-text-en.md#fonts-made-at-build-time). A need with `ROMFS` has no such name: its font is in [a pack](#a-pack-of-files). |
 
 `orientation` is a `dgx_output_orientation_t`: `DgxOutputNormal`,
 `DgxOutputMirrorX`, `DgxOutputMirrorY`, `DgxOutputRotate180`,
@@ -492,9 +492,9 @@ are welcome. A font comes from the
 Sizing, the thick Bezier curves underneath, writing at the pace of a pen and
 both morphs are described in detail in
 [docs/handwriting-en.md](handwriting-en.md)
-([Russian](handwriting-ru.md)), with two recipes in the README:
-[Handwritten text](../README.md#handwritten-text) and
-[Morph handwritten text](../README.md#morph-handwritten-text). The format of a font
+([Russian](handwriting-ru.md)), with two recipes in the cookbook:
+[Handwritten text](cookbook-handwriting-en.md#handwritten-text) and
+[Morph handwritten text](cookbook-handwriting-en.md#morph-handwritten-text). The format of a font
 and the rules of placing and joining letters are described with the editor,
 [font-format-ru.md](https://github.com/jef-sure/hw-fonts/blob/main/font-format-ru.md)
 (in Russian); how a font is converted and how it lies in the tables of DGX
@@ -541,7 +541,7 @@ The calls one by one:
 | `dgx_morph_sprite_set_lut(sprite, lut)`, `dgx_morph_sprite_set_target(sprite, vscreen)` | Its 256 colors, or values for an 8-bit target; the virtual screen of 8, 16, 18 or 24 bits it draws into. |
 | `dgx_morph_sprite_dot` | The dot function of the sprite, for `dgx_morph_draw()` with the sprite as `user_data`: the dot put over what is there, its black transparent. |
 
-[Morph one glyph into another](../README.md#morph-one-glyph-into-another) is a short
+[Morph one glyph into another](cookbook-handwriting-en.md#morph-one-glyph-into-another) is a short
 example, and [docs/morphing-en.md](morphing-en.md) walks through all of
 it.
 
@@ -628,7 +628,7 @@ Each function fills the entries `first .. first + count - 1` only; entries
 past 255 are skipped. Entry `k` of a palette goes to `lut[first + k]`, and a
 palette may be in flash. Mixing rounds to the nearest, and `t = 0` and
 `t = 255` give the two ends exactly. A palette, a fade and a flash step by
-step: [A palette, a fade and a flash](../README.md#a-palette-a-fade-and-a-flash).
+step: [A palette, a fade and a flash](cookbook-effects-en.md#a-palette-a-fade-and-a-flash).
 
 | Function | Description |
 | --- | --- |

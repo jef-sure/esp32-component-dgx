@@ -45,6 +45,14 @@ Faster:
   on the same board with the picture mirrored or on its side, where it was
   70 to 100.
 
+Documentation:
+
+- Most recipes of the README are now in pages by topic, listed in
+  docs/cookbook-en.md: text and fonts, gauges and charts, pictures, palettes and
+  translucency, handwriting, displays. The recipe of an Arduino sketch opens
+  docs/arduino-en.md, that of the window on the computer docs/host-window-en.md.
+  The README links to each, and links to its old headings still lead there.
+
 ## 0.13.3 - 2026-12-27
 
 Tcl gets vectors, arrays of numbers that one command works on as a whole, and

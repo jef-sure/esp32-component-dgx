@@ -298,10 +298,10 @@ transparency, into `main/icon.png`, your words into `WORDS`.
 
 ## Where next
 
-- **Recipes** of the [README](../README.md#recipes): short answers by what
-  you want done, each with an example to run.
-- **The [cookbook](cookbook-en.md):** the small tasks of every program, a
-  button, a progress bar, text wrapped to a width, the backlight dimmed.
+- **The [cookbook](cookbook-en.md):** short answers by what you want done:
+  the small tasks of every program, a button, a progress bar, text wrapped to
+  a width, the backlight dimmed, and recipes by topic, from fonts to
+  handwriting, most with an example to run.
 - **The [examples](../examples)** by topic, and every call in [the API
   reference](api-en.md).
 - **A device with screens and settings,** values from other tasks, buttons

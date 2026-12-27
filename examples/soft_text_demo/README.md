@@ -39,7 +39,7 @@ What is on the screen, from the top:
 
 The display behind the bus cannot be read, so the lines on it are drawn with
 `DGX_FONT_BG` and the color of their paper. How each kind of screen mixes
-the edges: [Text with soft edges](../../README.md#text-with-soft-edges).
+the edges: [Text with soft edges](../../docs/cookbook-text-en.md#text-with-soft-edges).
 
 At start the program draws the line of 16 px twenty times each way and
 writes the mean times to the log, before it draws the page:

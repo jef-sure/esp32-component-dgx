@@ -492,7 +492,7 @@ colors between lighter than they are; light letters on dark paper looked the
 same with the curve and without it.
 
 How such a font is drawn, and what each kind of screen does with it, is in
-[Text with soft edges](../README.md#text-with-soft-edges) of the README and
+[Text with soft edges](cookbook-text-en.md#text-with-soft-edges) of the cookbook and
 in `dgx_font_context_t` of `include/dgx_font.h`. A screen of one bit or of
 32 bits, and a display behind a bus without a paper named, draw it cut to
 one bit at 110/255, as `font2c` cuts a font of one bit from the same render

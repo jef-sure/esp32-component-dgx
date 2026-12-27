@@ -4,7 +4,7 @@
 
 Вызовы DGX по заголовкам, как задачи делят экраны, как поворачивается экран,
 что включается в Kconfig и чего DGX не делает. Как собрать из них программу —
-в рецептах [README](../README.md#recipes).
+в [рецептах](cookbook-ru.md).
 
 - [Вызовы](#вызовы)
   - [Примитивы рисования](#примитивы-рисования)
@@ -186,7 +186,7 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 `quad` — четыре вершины `dgx_point_2d_t` в порядке углов области: левый
 верхний, правый верхний, правый нижний, левый нижний. Текстуре нужна та же
 глубина цвета, что и у экрана, на который она рисуется; см.
-[A picture at any size and angle](../README.md#a-picture-at-any-size-and-angle),
+[Картинка любого размера под любым углом](cookbook-pictures-ru.md#картинка-любого-размера-под-любым-углом),
 а `dgx_draw_texture_quad()` — в `examples/texture_demo`.
 
 `dgx_draw_texture_quad_with()` — квад для движения медленнее пикселя за
@@ -337,7 +337,7 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 
 | Функция | Описание |
 | --- | --- |
-| `dgx_font_draw(ctx, x, y, str)` | Рисует текст UTF-8 по контексту `dgx_font_context_t`: `scr`, `font`, `color`, `bg`, `flags`, `orientation`, `scale`, `dot_func` с `user_data` для точечного шрифта и `field` с `align` для текста в поле. Возвращает, сколько текст занял по своей строке, с учётом масштаба; с полем — ширину поля. См. [Text with soft edges](../README.md#text-with-soft-edges). |
+| `dgx_font_draw(ctx, x, y, str)` | Рисует текст UTF-8 по контексту `dgx_font_context_t`: `scr`, `font`, `color`, `bg`, `flags`, `orientation`, `scale`, `dot_func` с `user_data` для точечного шрифта и `field` с `align` для текста в поле. Возвращает, сколько текст занял по своей строке, с учётом масштаба; с полем — ширину поля. См. [Текст с мягкими краями](cookbook-text-ru.md#текст-с-мягкими-краями). |
 | `dgx_font_draw_char(ctx, x, y, code_point)` | Один символ по контексту; с `DGX_FONT_FILL` заливает ячейку этого одного символа, с полем — это текст из одного символа в поле. |
 | `dgx_font_bounds(ctx, str, top, height)` | Измеряет текст так, как его рисует `dgx_font_draw()`, с учётом масштаба: возвращает его длину по строке, заполняет верх относительно базовой линии и высоту. Меряет сам текст, без поля: так видно, помещается ли текст в своё поле. |
 | `DGX_FONT_BG`, `DGX_FONT_FILL`, `DGX_FONT_MONO`, `DGX_FONT_HARD` | Флаги контекста: смешивать мягкие края с `bg`; заливать ячейку тоже цветом `bg`; рисовать мягкий шрифт, обрезанный до одного бита; рисовать целиком каждый пиксель, которого касается буква. |
@@ -351,7 +351,7 @@ dgx_vscreen_to_screen(lcd, 0, 0, page, 0);
 | `dgx_bw_bitmap_get_pixel(bmap, x, y)`, `dgx_bw_bitmap_set_pixel(bmap, x, y, on)` | Один пиксель битовой карты; `x` и `y` должны лежать внутри неё, они не проверяются. |
 | `dgx_bw_bitmap_blit_or(dst, x, y, src)` | Ставит поставленные пиксели `src` в `dst` в точке `x`, `y`, с обрезкой по краям `dst`; остальные оставляют `dst` как есть. Обе карты должны быть построчными, не `is_stream`: если одна из них такая, вызов ничего не делает. |
 | `dgx_font_dot_new(x, y)` | `dgx_font_dot_t`, одна точка глифа точечного шрифта. |
-| `&dgx_font_<need>` | Шрифт, сделанный при сборке по запросу, объявленному в CMake, из сгенерированного `dgx_fonts.h`, вместе с `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` и `DGX_FONTS_BOARD_*`; см. [Fonts made at build time](../README.md#fonts-made-at-build-time). У запроса с `ROMFS` такого имени нет: его шрифт лежит в [пакете](#пакет-файлов). |
+| `&dgx_font_<need>` | Шрифт, сделанный при сборке по запросу, объявленному в CMake, из сгенерированного `dgx_fonts.h`, вместе с `DGX_FONT_<NEED>_MADE`, `_PX`, `_MM`, `DGX_FONT_NEEDS(X)` и `DGX_FONTS_BOARD_*`; см. [Шрифты, сделанные при сборке](cookbook-text-ru.md#шрифты-сделанные-при-сборке). У запроса с `ROMFS` такого имени нет: его шрифт лежит в [пакете](#пакет-файлов). |
 
 `orientation` — это `dgx_output_orientation_t`: `DgxOutputNormal`,
 `DgxOutputMirrorX`, `DgxOutputMirrorY`, `DgxOutputRotate180`,
@@ -495,10 +495,10 @@ if (dgx_hw_bounds(&pen, text, &left, &top, &width, &height))                    
 [font2c/README.md](../font2c/README.md).
 
 Подбор размера, толстые кривые Безье в основе, письмо в темпе пера и оба
-морфа подробно описаны в [docs/handwriting-ru.md](handwriting-ru.md), а в
-README есть два рецепта:
-[Handwritten text](../README.md#handwritten-text) и
-[Morph handwritten text](../README.md#morph-handwritten-text). Формат шрифта
+морфа подробно описаны в [docs/handwriting-ru.md](handwriting-ru.md), и у
+них есть два рецепта:
+[Рукописный текст](cookbook-handwriting-ru.md#рукописный-текст) и
+[Морфинг рукописного текста](cookbook-handwriting-ru.md#морфинг-рукописного-текста). Формат шрифта
 и правила расстановки и соединения букв описаны вместе с редактором,
 [font-format-ru.md](https://github.com/jef-sure/hw-fonts/blob/main/font-format-ru.md);
 как шрифт конвертируется и как он лежит в таблицах DGX — в
@@ -546,7 +546,7 @@ README есть два рецепта:
 | `dgx_morph_sprite_set_lut(sprite, lut)`, `dgx_morph_sprite_set_target(sprite, vscreen)` | Её 256 цветов или значений для 8-битного экрана; виртуальный экран в 8, 16, 18 или 24 бита, в который она рисует. |
 | `dgx_morph_sprite_dot` | Функция точки спрайта, для `dgx_morph_draw()` со спрайтом в `user_data`: точка ставится поверх того, что есть, её чёрный цвет прозрачен. |
 
-[Morph one glyph into another](../README.md#morph-one-glyph-into-another) —
+[Морфинг одного глифа в другой](cookbook-handwriting-ru.md#морфинг-одного-глифа-в-другой) —
 короткий пример, а [docs/morphing-ru.md](morphing-ru.md) разбирает всё это
 подробно.
 
@@ -637,7 +637,7 @@ dgx_vscreen8_to_screen16(lcd, 0, 0, band, lut, 0);
 дальше 255 пропускаются. Запись `k` палитры идёт в `lut[first + k]`, и
 палитра может лежать во flash. Смешивание округляет до ближайшего, а
 `t = 0` и `t = 255` дают оба конца точно. Палитра, затухание и вспышка шаг
-за шагом: [A palette, a fade and a flash](../README.md#a-palette-a-fade-and-a-flash).
+за шагом: [Палитра, затухание и вспышка](cookbook-effects-ru.md#палитра-затухание-и-вспышка).
 
 | Функция | Описание |
 | --- | --- |
@@ -1288,7 +1288,7 @@ dgx_screen_clip(scr, x, y, w, h);         // the clip as it was
 Если физический дисплей не надо обновлять после каждого примитива, рисуйте
 всё изображение в виртуальный экран в RAM и отправляйте его на панель, когда
 кадр готов, через `dgx_vscreen_to_screen()` (см.
-[Animation without flicker](../README.md#animation-without-flicker)).
+[Анимация без мерцания](../README-ru.md#анимация-без-мерцания)).
 Задний буфер — это виртуальный экран; `in_progress` — не буфер пикселей.
 
 Некоторые экраны копят изменения и отправляют их, когда вызывается
@@ -1318,7 +1318,7 @@ dgx_screen_clip(scr, x, y, w, h);         // the clip as it was
 | `dgx_screen_batch_end(scr)` | Закрывает пакет; самый внешний отправляет ожидающую изменённую область. Возвращает новую глубину. |
 | `dgx_screen_touch(scr, left, right, top, bottom)` | Отмечает область изменённой (границы включительно, с урезкой по обрезке экрана). Для кода, который пишет пиксели сам, например в `v_array`. |
 | `dgx_screen_flush(scr)` | Отправляет ожидающую изменённую область сейчас. |
-| `dgx_screen_take_dirty(scr, &left, &top, &width, &height)` | Забирает ожидающую изменённую область и очищает её, не отправляя; `false`, если ничего не изменилось. Для виртуального экрана, который показывают по частям: откройте пакет до того, как что-либо нарисовано, и не закрывайте его, см. [Animation without flicker](../README.md#animation-without-flicker). |
+| `dgx_screen_take_dirty(scr, &left, &top, &width, &height)` | Забирает ожидающую изменённую область и очищает её, не отправляя; `false`, если ничего не изменилось. Для виртуального экрана, который показывают по частям: откройте пакет до того, как что-либо нарисовано, и не закрывайте его, см. [Анимация без мерцания](../README-ru.md#анимация-без-мерцания). |
 | `dgx_screen_destroy(&scr)` | Уничтожает экран, созданный конструктором драйвера или виртуального экрана. |
 
 ```c
@@ -1363,7 +1363,7 @@ band->update_screen = show;
 
 Другой способ — забирать изменённую область тогда, когда это нужно
 программе, раз за кадр, через `dgx_screen_take_dirty()`, как делает
-[Animation without flicker](../README.md#animation-without-flicker). Тогда
+[Анимация без мерцания](../README-ru.md#анимация-без-мерцания). Тогда
 вокруг всего рисования должен оставаться открытым пакет, включая функции,
 которые открывают свои пакеты: любой пакет, который закрывается на глубине
 0, передаёт область тому `update_screen()`, который ничего не делает, и

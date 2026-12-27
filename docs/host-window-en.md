@@ -2,12 +2,70 @@
 
 [Русская версия](host-window-ru.md)
 
-What the window of `host/window` does beyond the recipe [An effect on the
-computer](../README.md#an-effect-on-the-computer) of the README, which shows
-how a program makes it and how it is built: several windows, the mouse and
-the keyboard, what the title tells of the board, the options, the variables
-of the environment and scripts, and the build by ESP-IDF for its linux
-target.
+The window of `host/window` stands for a display on a PC: how a program makes
+it and how it is built, several windows, the mouse and the keyboard, what the
+title tells of the board, the options, the variables of the environment and
+scripts, and the build by ESP-IDF for its linux target.
+
+## An effect on the computer
+
+An effect can be written and watched on a PC before it goes to a board.
+`host/window` puts a window of SDL2 in place of the display. The screen it
+gives is made by `dgx_panel_init()`, as the screen of an ILI9341 is, so
+whatever is drawn on it goes through the window of the panel and the buffer
+of the bus as it does on the board, and the panel scrolls itself as the
+ILI9341 does. Only the lines that make the screen differ:
+
+```c
+#ifdef DGX_HOST_WINDOW
+#include "dgx_host_screen.h"
+#include "drivers/dgx_panel.h"
+#else
+#include "bus/dgx_spi_esp32.h"
+#include "drivers/ili9341.h"
+#endif
+
+void app_main(void)
+{
+#ifdef DGX_HOST_WINDOW
+    // the panel of the CYD upright, SPI at 40 MHz; the board held turned, as the screen lies on it below
+    const dgx_host_screen_options_t cyd = {.turn = 270};
+    dgx_screen_t *scr = dgx_host_screen_init(240, 320, 16, &cyd);
+    dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
+#else
+    dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40000000);
+    dgx_screen_t *scr = dgx_ili9341_init(bus, GPIO_NUM_NC, 21, 16, DgxScreenRGB);
+    dgx_screen_orientation(scr, DgxScreenRightLeft, DgxScreenTopBottom, true);
+#endif
+    for (;;) {
+        // draw a frame of the effect
+        vTaskDelay(1);
+    }
+}
+```
+
+A Makefile beside `main/` builds it; [examples/morph_demo](../examples/morph_demo)
+has one to copy, with an object file for every source:
+
+```make
+include path/to/dgx/host/dgx_host.mk
+CPPFLAGS += $(DGX_HOST_CPPFLAGS) $(DGX_HOST_WINDOW_CPPFLAGS)
+CFLAGS   += $(DGX_HOST_CFLAGS)
+LDLIBS   += $(DGX_HOST_LDLIBS) $(DGX_HOST_WINDOW_LDLIBS)
+effect: main/main.c $(DGX_HOST_SRCS) $(DGX_HOST_WINDOW_SRCS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@ $(LDLIBS)
+```
+
+It needs SDL2 (`sdl2-config`) and a shell without ESP-IDF activated. The
+program's `app_main()` runs as on the board, and `esp_timer_get_time()`,
+`vTaskDelay()` and `dgx_delay()` keep real time; the window is shown and
+its events are read during the waits, and while pixels go. A program that
+never waits still has its window shown, at least every 50 ms while it sends
+pixels. Closing the window ends the program. Ticks are 1000 a second: a board with the 100
+of ESP-IDF builds with `-DCONFIG_FREERTOS_HZ=100`, and `vTaskDelay(1)`
+waits 10 ms then. Tasks, queues and the rest of ESP-IDF are not there.
+
+Example: [examples/morph_demo](../examples/morph_demo).
 
 ## Several windows, the mouse and the keyboard
 

@@ -2,13 +2,27 @@
 
 [Русская версия](cookbook-ru.md)
 
-Short answers to the small tasks that come up in almost every program with
-a display: text set to the right or in the middle, a value that changes, a
+Short answers to the small tasks that come up in almost every program with a
+display: text set to the right or in the middle, a value that changes, a
 button, a bar, the backlight, a picture that comes out wrong. The larger
-features of DGX have their recipes in the [README](../README.md#recipes),
-and every call is in the [API reference](api-en.md). The code here is
-functions to copy into a program as they are. The pictures were drawn by this code on a
-PC, by [docs/images/cookbook.c](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/images/cookbook.c).
+features of DGX have their recipes in pages of their own, listed below, and
+every call is in the [API reference](api-en.md). The code here is functions to
+copy into a program as they are. The pictures were drawn by this code on a PC,
+by
+[docs/images/cookbook.c](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/images/cookbook.c).
+
+## Recipes by topic
+
+- [Text and fonts](cookbook-text-en.md): fonts made at build time, soft edges, scrolling.
+- [Gauges, charts and shapes](cookbook-figures-en.md): a gauge, a pie chart, a graph, a chart with axes, shapes between pixels.
+- [Pictures and sprites](cookbook-pictures-en.md): any size and angle, pixel art, sprites, icons, PNG, SVG and JPEG files, a pack in flash.
+- [Palettes, fades and translucency](cookbook-effects-en.md): a palette, a crossfade, soft shapes, translucent buttons.
+- [Handwriting and morphing](cookbook-handwriting-en.md): text written by strokes, words and symbols that turn into others.
+- [Displays](cookbook-displays-en.md): a monochrome OLED, e-paper, MIPI-DSI, turning the screen, several tasks, LVGL.
+- [An Arduino sketch](arduino-en.md), [an effect on the computer](host-window-en.md), [scripts in Tcl](tcl-en.md).
+- In the README: [animation without flicker](../README.md#animation-without-flicker),
+  [text in your own font](../README.md#text-in-your-own-font),
+  [a dial with a needle](../README.md#a-dial-with-a-needle).
 
 ## Contents
 
@@ -594,7 +608,7 @@ Table 1. What a wrong picture usually means, and what to change.
 | A negative: black is white, every color inverted | The module needs its colors inverted, or not. See [A panel of your own module](panels-en.md#a-panel-of-your-own-module), where a module that needs them inverted gets INVON. |
 | The picture is shifted, with noise along two edges | The panel lies elsewhere in the memory of the controller: take the resolution of the driver for this panel, such as `DGX_ST7789_135X240` or `DGX_ST7735_80X160`, or describe the module in a panel of your own with its `x_offset` and `y_offset`. |
 | A 1.3" OLED sold as an SSD1306 shows garbage in the top eight rows and nothing below | It is an SH1106: `dgx_sh1106_init()`. |
-| Mirrored, upside down or turned | `dgx_screen_orientation()`, see [Rotate the screen](../README.md#rotate-the-screen). |
+| Mirrored, upside down or turned | `dgx_screen_orientation()`, see [Rotate the screen](cookbook-displays-en.md#rotate-the-screen). |
 | Stripes, shifted lines or stray pixels, more of them at a high clock | A lower SPI clock, 20 MHz in place of 40, and shorter wires. |
 | Nothing at all, or a white screen | The wiring of CS, DC and RESET, and the backlight. A constructor that fails logs an error and returns NULL. |
 
