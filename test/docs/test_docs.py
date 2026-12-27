@@ -141,7 +141,7 @@ def anchors(path):
 
 def documents():
     """The documents git keeps, or None outside a checkout of git."""
-    if not os.path.isdir(os.path.join(ROOT, ".git")):
+    if not os.path.exists(os.path.join(ROOT, ".git")):  # a file in a worktree
         return None
     try:
         files = subprocess.run(["git", "-C", ROOT, "ls-files", "*.md"], capture_output=True, text=True, check=True).stdout.split()
