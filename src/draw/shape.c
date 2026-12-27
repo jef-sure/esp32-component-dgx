@@ -97,6 +97,7 @@ typedef struct {
     dgx_sh_edge_t *edges;
     int            n, cap;
     int            ox, oy;         /* the whole pixel the outline is counted from */
+    int32_t        top, bottom;    /* the rows the clip leaves, in the units of the outline: an edge past them is not kept */
     int32_t        sx, sy, px, py; /* the start of the contour and its last point */
     bool           open;           /* a contour is begun */
     bool           failed;         /* no memory */
@@ -107,10 +108,11 @@ typedef struct {
     bool           corners;             /* its rows are cut at its corners too: a polygon, of a few long sides */
 } dgx_sh_path_t;
 
-static void dgx_sh_path_init(dgx_sh_path_t *p, int ox, int oy)
+static void dgx_sh_path_init(dgx_sh_path_t *p, const dgx_screen_t *scr, int ox, int oy)
 {
     memset(p, 0, sizeof(*p));
     p->ox = ox, p->oy = oy;
+    p->top = (int32_t)(dgx_clip_top(scr) - oy) * DGX_SH_ONE, p->bottom = (int32_t)(dgx_clip_bottom(scr) - oy) * DGX_SH_ONE;
     p->xmin = p->ymin = INT32_MAX;
     p->xmax = p->ymax = INT32_MIN;
 }
@@ -124,6 +126,8 @@ static void dgx_sh_path_free(dgx_sh_path_t *p)
 static void dgx_sh_edge(dgx_sh_path_t *p, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     if (y0 == y1 || p->failed) return; /* along a row an edge covers nothing */
+    /* a row is painted from the edges that reach it and no others */
+    if ((y0 <= p->top && y1 <= p->top) || (y0 >= p->bottom && y1 >= p->bottom)) return;
     if (p->n == p->cap) {
         const int      cap   = p->cap ? p->cap * 2 : 64;
         dgx_sh_edge_t *edges = realloc(p->edges, (size_t)cap * sizeof(*edges));
@@ -264,6 +268,8 @@ typedef struct {
     float           kx, ky, kr, t_row; /* the gradient: t of a pixel from its distance, and of the row */
     int             gx, gy;
     float           y2;
+    uint16_t       *own_row;           /* what the drawing takes from the heap: the row, the colors of the gradient */
+    uint32_t       *own_lut;
 } dgx_sh_out_t;
 
 static inline uint16_t dgx_sh_swap(uint32_t c)
@@ -403,6 +409,16 @@ static void dgx_sh_put(dgx_sh_out_t *o, int x, uint32_t color, uint32_t w)
         if (w < 32u) color = dgx_alpha_mix(o->bits, under, color, w);
     }
     dgx_sh_write(o, x, color);
+}
+
+/* the row y is drawn next */
+static inline void dgx_sh_row_begin(dgx_sh_out_t *o, int y)
+{
+    o->y = y;
+    if (o->lut) {
+        const float Y = (float)(y * 16 + 8 - o->gy);
+        o->t_row = Y * o->ky, o->y2 = Y * Y;
+    }
 }
 
 /* the weight of 32 a pixel covered `c` of 256 takes */
@@ -574,6 +590,12 @@ static void dgx_sh_hline(dgx_sh_row_t *r, int32_t x1, int32_t y1, int32_t x2, in
 /* num / den rounded down, and what is left, 0 .. den - 1; den > 0 */
 static inline int64_t dgx_sh_div(int64_t num, int64_t den, int64_t *left)
 {
+    /* the numbers of nearly every edge: a division of 64 bits is a slow call on a 32-bit chip */
+    if (num == (int32_t)num && den == (int32_t)den) {
+        const int32_t n = (int32_t)num, d = (int32_t)den, r = n % d;
+        *left = r < 0 ? r + d : r;
+        return r < 0 ? n / d - 1 : n / d;
+    }
     int64_t q = num / den, r = num % den;
     if (r < 0) --q, r += den;
     *left = r;
@@ -669,7 +691,7 @@ typedef struct {
 /* an edge within a band, and where it lies across it: the sum of the x of its ends */
 typedef struct {
     int32_t xa, ya, xb, yb, dir;
-    int64_t mid;
+    int32_t mid;
 } dgx_sh_piece_t;
 
 static int dgx_sh_by_y(const void *a, const void *b)
@@ -693,25 +715,24 @@ static int dgx_sh_by_y(const void *a, const void *b)
  */
 static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x1, int y0, int y1)
 {
-    dgx_sh_part_t  *parts  = malloc((size_t)path->n * sizeof(*parts));
-    dgx_sh_piece_t *pieces = malloc((size_t)path->n * sizeof(*pieces));
-    int            *active = malloc((size_t)path->n * sizeof(int));
-    dgx_sh_row_t    row    = {.left = x0 - path->ox, .right = x1 - path->ox};
-    if (!parts || !pieces || !active) {
-        free(parts), free(pieces), free(active);
-        return ESP_ERR_NO_MEM;
-    }
+    dgx_sh_row_t row = {.left = x0 - path->ox, .right = x1 - path->ox};
     /* the edges in the order of the rows they begin in, counted into place */
     const int32_t first_row = dgx_sh_floor256(path->ymin), rows = dgx_sh_floor256(path->ymax - 1) - first_row + 1;
-    int          *order     = malloc((size_t)path->n * sizeof(int)), *starts = calloc((size_t)rows + 1, sizeof(int));
-    if (!order || !starts) {
-        free(order), free(starts), free(parts), free(pieces), free(active);
+    /* the edges of a row, their pieces in a band, the edges begun and all of them in order: one block of memory */
+    dgx_sh_part_t *parts  = malloc((size_t)path->n * (sizeof(dgx_sh_part_t) + sizeof(dgx_sh_piece_t) + 2 * sizeof(int)));
+    int           *starts = calloc((size_t)rows + 1, sizeof(int));
+    if (!parts || !starts) {
+        free(starts), free(parts);
         return ESP_ERR_NO_MEM;
     }
+    dgx_sh_piece_t *pieces = (dgx_sh_piece_t *)(parts + path->n);
+    int            *active = (int *)(pieces + path->n), *order = active + path->n;
     for (int i = 0; i < path->n; ++i) ++starts[dgx_sh_floor256(path->edges[i].y0) - first_row + 1];
     for (int r = 1; r <= rows; ++r) starts[r] += starts[r - 1];
     for (int i = 0; i < path->n; ++i) order[starts[dgx_sh_floor256(path->edges[i].y0) - first_row]++] = i;
     free(starts);
+    /* the first and the last pixel drawn, in the units of the edges */
+    const int32_t left = row.left * DGX_SH_ONE, past = (row.right + 1) * DGX_SH_ONE;
     int next = 0, na = 0;
     for (int y = y0; y <= y1; ++y) {
         const int32_t top = (int32_t)(y - path->oy) * DGX_SH_ONE, bottom = top + DGX_SH_ONE;
@@ -765,10 +786,11 @@ static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x
                 if (a->hi < b->lo || b->hi < a->lo) continue;
                 const int32_t lo = a->ya > b->ya ? a->ya : b->ya, hi = a->yb < b->yb ? a->yb : b->yb;
                 if (hi - lo < 2) continue;
-                const int64_t dl = (int64_t)(lo == a->ya ? a->xa : dgx_sh_x_at(a->e, top + lo)) - (lo == b->ya ? b->xa : dgx_sh_x_at(b->e, top + lo));
-                const int64_t dh = (int64_t)(hi == a->yb ? a->xb : dgx_sh_x_at(a->e, top + hi)) - (hi == b->yb ? b->xb : dgx_sh_x_at(b->e, top + hi));
+                const int32_t dl = (lo == a->ya ? a->xa : dgx_sh_x_at(a->e, top + lo)) - (lo == b->ya ? b->xa : dgx_sh_x_at(b->e, top + lo));
+                const int32_t dh = (hi == a->yb ? a->xb : dgx_sh_x_at(a->e, top + hi)) - (hi == b->yb ? b->xb : dgx_sh_x_at(b->e, top + hi));
                 if (!((dl < 0 && dh > 0) || (dl > 0 && dh < 0))) continue;
-                const int32_t yc = lo + (int32_t)((hi - lo) * dl / (dl - dh));
+                /* hi - lo is at most 256; most edges of a row lie near one another */
+                const int32_t yc = lo + (dl > -(1 << 22) && dl < 1 << 22 ? (hi - lo) * dl / (dl - dh) : (int32_t)((int64_t)(hi - lo) * dl / (dl - dh)));
                 if (yc > lo && yc < hi) splits[ns++] = yc;
             }
         if (ns > 2) qsort(splits + 1, (size_t)(ns - 1), sizeof(int32_t), dgx_sh_by_y);
@@ -788,14 +810,20 @@ static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x
                 if (p->ya < to && p->yb > from && (p->ya > from || p->yb < to)) span = false;
             }
             if (!span) {
+                int32_t before = 0; /* the height of the edges left of the pixels drawn */
                 for (int i = 0; i < np; ++i) {
                     const dgx_sh_part_t *p  = &parts[i];
                     const int32_t        ya = p->ya > from ? p->ya : from, yb = p->yb < to ? p->yb : to;
-                    if (yb <= ya) continue;
+                    if (yb <= ya || p->lo >= past) continue;
+                    if (p->hi < left) {
+                        before += p->e->dir > 0 ? yb - ya : ya - yb;
+                        continue;
+                    }
                     const int32_t xa = ya == p->ya ? p->xa : dgx_sh_x_at(p->e, top + ya), xb = yb == p->yb ? p->xb : dgx_sh_x_at(p->e, top + yb);
                     if (p->e->dir > 0) dgx_sh_hline(&row, xa, ya, xb, yb);
                     else dgx_sh_hline(&row, xb, yb, xa, ya);
                 }
+                dgx_sh_cell(&row, row.left - 1, before, 0);
                 continue;
             }
             /* the edges of the band in their order across it, which they keep within it */
@@ -806,7 +834,7 @@ static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x
                 if (yb <= ya) continue;
                 dgx_sh_piece_t q = {.xa = ya == p->ya ? p->xa : dgx_sh_x_at(p->e, top + ya), .ya = ya, .yb = yb, .dir = p->e->dir};
                 q.xb             = yb == p->yb ? p->xb : dgx_sh_x_at(p->e, top + yb);
-                q.mid            = (int64_t)q.xa + q.xb;
+                q.mid            = q.xa + q.xb;
                 int j            = nq++;
                 while (j > 0 && pieces[j - 1].mid > q.mid) pieces[j] = pieces[j - 1], --j;
                 pieces[j] = q;
@@ -844,11 +872,7 @@ static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x
         int32_t acc[DGX_SH_MAX_BANDS] = {0};
         int32_t run                   = 0; /* the share of the pixels between cells */
         int32_t at                    = row.left;
-        o->y                          = y;
-        if (o->lut) {
-            const float Y = (float)(y * 16 + 8 - o->gy);
-            o->t_row = Y * o->ky, o->y2 = Y * Y;
-        }
+        dgx_sh_row_begin(o, y);
         for (int i = 0; i < row.n;) {
             const int32_t x = row.cells[i].x;
             int           j = i;
@@ -873,10 +897,86 @@ static esp_err_t dgx_sh_rows(dgx_sh_path_t *path, dgx_sh_out_t *o, int x0, int x
         if (at <= row.right) dgx_sh_span(o, path->ox + at, row.right - at + 1, run);
         dgx_sh_flush(o);
     }
-    free(parts), free(pieces), free(active), free(order);
+    free(parts);
     const bool failed = row.failed;
     free(row.cells), free(row.other), free(row.counts);
     return failed ? ESP_ERR_NO_MEM : ESP_OK;
+}
+
+static esp_err_t dgx_sh_paint_check(const dgx_paint_t *paint)
+{
+    if ((paint->flags & DGX_PAINT_LINEAR) && (paint->flags & DGX_PAINT_RADIAL)) {
+        ESP_LOGE(TAG, "a gradient is linear or radial, not both");
+        return ESP_ERR_INVALID_ARG;
+    }
+    return ESP_OK;
+}
+
+/* how the paint gets on the screen; dgx_sh_end() follows, unless this fails */
+static esp_err_t dgx_sh_begin(dgx_sh_out_t *o, dgx_screen_t *scr, const dgx_paint_t *paint)
+{
+    *o = (dgx_sh_out_t){
+        .scr        = scr,
+        .bits       = scr->color_bits,
+        .mode       = DGX_SH_RUNS,
+        .soft       = (paint->flags & DGX_PAINT_SOFT) != 0,
+        .read       = dgx_screen_is_readable(scr),
+        .paper_on   = (paint->flags & DGX_PAINT_PAPER) != 0,
+        .opacity_on = (paint->flags & DGX_PAINT_OPACITY) != 0,
+        .paper      = paint->paper,
+        .opacity    = paint->opacity,
+        .color      = paint->color,
+    };
+#ifdef DGX_SHAPE_MEMORY
+    if ((o->bits == 16 || o->bits == 8) && dgx_vscreen_is_linear(scr)) {
+        o->mode   = o->bits == 16 ? DGX_SH_MEM16 : DGX_SH_MEM8;
+        o->memory = ((dgx_vscreen_t *)scr)->v_array;
+        o->pitch  = scr->width * (o->bits / 8);
+    }
+#endif
+    if (o->mode == DGX_SH_RUNS && o->bits == 16 && scr->set_area && scr->write_area) {
+        const uint32_t row_bytes = (uint32_t)scr->width * 2u;
+        o->mode                  = DGX_SH_ROW16;
+        o->row = scr->draw_buffer && scr->draw_buffer_len >= row_bytes && !((uintptr_t)scr->draw_buffer & 1u) ? (uint16_t *)scr->draw_buffer : NULL;
+        if (!o->row) {
+            o->row = o->own_row = heap_caps_malloc(row_bytes, MALLOC_CAP_DMA);
+            if (!o->own_row) {
+                ESP_LOGE(TAG, "failed to allocate a %u-byte row", (unsigned)row_bytes);
+                return ESP_ERR_NO_MEM;
+            }
+        }
+    }
+    if (paint->flags & (DGX_PAINT_LINEAR | DGX_PAINT_RADIAL)) {
+        uint32_t *lut = o->own_lut = malloc(257 * sizeof(uint32_t));
+        if (!lut) {
+            free(o->own_row);
+            ESP_LOGE(TAG, "failed to allocate a gradient");
+            return ESP_ERR_NO_MEM;
+        }
+        for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix256(o->bits, paint->color, paint->color2, t);
+        const float vx = (float)(paint->gx[1] - paint->gx[0]), vy = (float)(paint->gy[1] - paint->gy[0]);
+        const float len2 = vx * vx + vy * vy;
+        o->lut = lut, o->gx = paint->gx[0], o->gy = paint->gy[0];
+        o->radial = (paint->flags & DGX_PAINT_RADIAL) != 0;
+        /* a gradient of no length is its end color everywhere */
+        if (len2 > 0) o->kx = vx * 256.0f / len2, o->ky = vy * 256.0f / len2, o->kr = 256.0f / sqrtf(len2);
+        else o->kx = o->ky = 0, o->kr = 1e30f;
+    }
+    dgx_screen_batch_begin(scr);
+    return ESP_OK;
+}
+
+/* the pixels x0..x1 of the rows y0..y1 are drawn */
+static void dgx_sh_end(dgx_sh_out_t *o, int x0, int x1, int y0, int y1)
+{
+    dgx_screen_t *scr = o->scr;
+    free(o->own_lut);
+    if (o->own_row) {
+        if (scr->wait) scr->wait(scr);
+        free(o->own_row);
+    }
+    if (o->mode == DGX_SH_MEM16 || o->mode == DGX_SH_MEM8 || o->mode == DGX_SH_ROW16) dgx_screen_touch(scr, x0, x1, y0, y1);
+    dgx_screen_batch_end(scr);
 }
 
 /* the outline painted on the screen */
@@ -891,11 +991,8 @@ static esp_err_t dgx_sh_fill(dgx_screen_t *scr, dgx_sh_path_t *path, const dgx_p
         ESP_LOGE(TAG, "shape reaches past %d pixels", (int)DGX_SH_REACH);
         return ESP_ERR_INVALID_ARG;
     }
-    if (!path->n) return ESP_OK;
-    if ((paint->flags & DGX_PAINT_LINEAR) && (paint->flags & DGX_PAINT_RADIAL)) {
-        ESP_LOGE(TAG, "a gradient is linear or radial, not both");
-        return ESP_ERR_INVALID_ARG;
-    }
+    esp_err_t err = dgx_sh_paint_check(paint);
+    if (err != ESP_OK || !path->n) return err;
     /* the pixels the outline may touch */
     const int px0 = path->ox + dgx_sh_floor256(path->xmin), px1 = path->ox + dgx_sh_floor256(path->xmax);
     const int py0 = path->oy + dgx_sh_floor256(path->ymin), py1 = path->oy + dgx_sh_floor256(path->ymax - 1);
@@ -904,67 +1001,66 @@ static esp_err_t dgx_sh_fill(dgx_screen_t *scr, dgx_sh_path_t *path, const dgx_p
     const int x0 = px0 > cl ? px0 : cl, x1 = px1 < cr - 1 ? px1 : cr - 1;
     const int y0 = py0 > ct ? py0 : ct, y1 = py1 < cb - 1 ? py1 : cb - 1;
     if (x0 > x1 || y0 > y1) return ESP_OK;
-
-    dgx_sh_out_t o = {
-        .scr        = scr,
-        .bits       = scr->color_bits,
-        .mode       = DGX_SH_RUNS,
-        .soft       = (paint->flags & DGX_PAINT_SOFT) != 0,
-        .read       = dgx_screen_is_readable(scr),
-        .paper_on   = (paint->flags & DGX_PAINT_PAPER) != 0,
-        .opacity_on = (paint->flags & DGX_PAINT_OPACITY) != 0,
-        .paper      = paint->paper,
-        .opacity    = paint->opacity,
-        .color      = paint->color,
-    };
-#ifdef DGX_SHAPE_MEMORY
-    if ((o.bits == 16 || o.bits == 8) && dgx_vscreen_is_linear(scr)) {
-        o.mode   = o.bits == 16 ? DGX_SH_MEM16 : DGX_SH_MEM8;
-        o.memory = ((dgx_vscreen_t *)scr)->v_array;
-        o.pitch  = scr->width * (o.bits / 8);
-    }
-#endif
-    uint16_t *own_row = NULL;
-    if (o.mode == DGX_SH_RUNS && o.bits == 16 && scr->set_area && scr->write_area) {
-        const uint32_t row_bytes = (uint32_t)scr->width * 2u;
-        o.mode                   = DGX_SH_ROW16;
-        o.row = scr->draw_buffer && scr->draw_buffer_len >= row_bytes && !((uintptr_t)scr->draw_buffer & 1u) ? (uint16_t *)scr->draw_buffer : NULL;
-        if (!o.row) {
-            o.row = own_row = heap_caps_malloc(row_bytes, MALLOC_CAP_DMA);
-            if (!own_row) {
-                ESP_LOGE(TAG, "failed to allocate a %u-byte row", (unsigned)row_bytes);
-                return ESP_ERR_NO_MEM;
-            }
-        }
-    }
-    uint32_t *lut = NULL;
-    if (paint->flags & (DGX_PAINT_LINEAR | DGX_PAINT_RADIAL)) {
-        lut = malloc(257 * sizeof(uint32_t));
-        if (!lut) {
-            free(own_row);
-            ESP_LOGE(TAG, "failed to allocate a gradient");
-            return ESP_ERR_NO_MEM;
-        }
-        for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix256(o.bits, paint->color, paint->color2, t);
-        const float vx = (float)(paint->gx[1] - paint->gx[0]), vy = (float)(paint->gy[1] - paint->gy[0]);
-        const float len2 = vx * vx + vy * vy;
-        o.lut = lut, o.gx = paint->gx[0], o.gy = paint->gy[0];
-        o.radial = (paint->flags & DGX_PAINT_RADIAL) != 0;
-        /* a gradient of no length is its end color everywhere */
-        if (len2 > 0) o.kx = vx * 256.0f / len2, o.ky = vy * 256.0f / len2, o.kr = 256.0f / sqrtf(len2);
-        else o.kx = o.ky = 0, o.kr = 1e30f;
-    }
-    dgx_screen_batch_begin(scr);
-    const esp_err_t err = dgx_sh_rows(path, &o, x0, x1, y0, y1);
+    dgx_sh_out_t o;
+    err = dgx_sh_begin(&o, scr, paint);
+    if (err != ESP_OK) return err;
+    err = dgx_sh_rows(path, &o, x0, x1, y0, y1);
     if (err != ESP_OK) ESP_LOGE(TAG, "failed to allocate the cells of a row");
-    free(lut);
-    if (own_row) {
-        if (scr->wait) scr->wait(scr);
-        free(own_row);
-    }
-    if (o.mode == DGX_SH_MEM16 || o.mode == DGX_SH_MEM8 || o.mode == DGX_SH_ROW16) dgx_screen_touch(scr, x0, x1, y0, y1);
-    dgx_screen_batch_end(scr);
+    dgx_sh_end(&o, x0, x1, y0, y1);
     return err;
+}
+
+/* how much of the pixel p a side from a to b covers, of 16; b > a, in sixteenths */
+static inline int dgx_sh_part_of(int p, int a, int b)
+{
+    const int from = p * DGX_SUBPIXEL, to = from + DGX_SUBPIXEL;
+    return (b < to ? b : to) - (a > from ? a : from);
+}
+
+/*
+ * A rectangle with no round corners, x, y, w and h in sixteenths: a pixel of
+ * it is covered by its share across times its share down, the numbers its
+ * outline would give, and there is no outline to build.
+ */
+static esp_err_t dgx_sh_rectangle(dgx_screen_t *scr, int x, int y, int w, int h, const dgx_paint_t *paint)
+{
+    const int r = x + w, b = y + h;
+    const int px0 = dgx_sh_floor_div(x, DGX_SUBPIXEL), px1 = dgx_sh_floor_div(r - 1, DGX_SUBPIXEL);
+    const int py0 = dgx_sh_floor_div(y, DGX_SUBPIXEL), py1 = dgx_sh_floor_div(b - 1, DGX_SUBPIXEL);
+    if (dgx_clip_misses(scr, px0, px1, py0, py1)) return ESP_OK;
+    const int cl = dgx_clip_left(scr), cr = dgx_clip_right(scr), ct = dgx_clip_top(scr), cb = dgx_clip_bottom(scr);
+    const int x0 = px0 > cl ? px0 : cl, x1 = px1 < cr - 1 ? px1 : cr - 1;
+    const int y0 = py0 > ct ? py0 : ct, y1 = py1 < cb - 1 ? py1 : cb - 1;
+    const int left = dgx_sh_part_of(px0, x, r), right = dgx_sh_part_of(px1, x, r);
+    if (!(paint->flags & (DGX_PAINT_SOFT | DGX_PAINT_OPACITY | DGX_PAINT_LINEAR | DGX_PAINT_RADIAL))) {
+        /* hard and of one color: the pixels covered by a half or more, the first row, the whole ones and the last one */
+        for (int row = y0; row <= y1;) {
+            const int down = dgx_sh_part_of(row, y, b);
+            const int last = down < DGX_SUBPIXEL ? row : (b >= (y1 + 1) * DGX_SUBPIXEL ? y1 : y1 - 1);
+            int       from = px0 + (left * down < 128), to = px1 - (right * down < 128);
+            if (from < x0) from = x0;
+            if (to > x1) to = x1;
+            if (from <= to && DGX_SUBPIXEL * down >= 128) dgx_fill_rectangle(scr, from, row, to - from + 1, last - row + 1, paint->color);
+            row = last + 1;
+        }
+        return ESP_OK;
+    }
+    dgx_sh_out_t    o;
+    const esp_err_t err = dgx_sh_begin(&o, scr, paint);
+    if (err != ESP_OK) return err;
+    for (int row = y0; row <= y1; ++row) {
+        const int down = dgx_sh_part_of(row, y, b);
+        int       from = x0, to = x1;
+        dgx_sh_row_begin(&o, row);
+        if (from == px0) dgx_sh_span(&o, from++, 1, left * down);
+        const bool end = to == px1 && px1 > px0;
+        if (end) --to;
+        if (from <= to) dgx_sh_span(&o, from, to - from + 1, DGX_SUBPIXEL * down);
+        if (end) dgx_sh_span(&o, px1, 1, right * down);
+        dgx_sh_flush(&o);
+    }
+    dgx_sh_end(&o, x0, x1, y0, y1);
+    return ESP_OK;
 }
 
 /* ----------------------------------------------------------------- shapes */
@@ -994,7 +1090,7 @@ esp_err_t dgx_fill_ring_with(dgx_screen_t *scr, const dgx_ring_t *ring)
     const float cx = dgx_sh_from(ring->x, ox), cy = dgx_sh_from(ring->y, oy);
     const float ro = (float)ring->r_outer / DGX_SUBPIXEL, ri = (float)ring->r_inner / DGX_SUBPIXEL;
     dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
+    dgx_sh_path_init(&p, scr, ox, oy);
     /* round ends that come near each other across the gap of a ring may overlap */
     p.simple = !ring->round || (360.0f - (b - a)) * (float)(M_PI / 180.0) * (ro + ri) * 0.5f > ro - ri + 1.0f;
     if (b - a >= 360.0f) {
@@ -1033,7 +1129,7 @@ esp_err_t dgx_draw_wedge_with(dgx_screen_t *scr, const dgx_wedge_t *wedge)
     const float r1 = (float)wedge->width[0] / (2 * DGX_SUBPIXEL), r2 = (float)wedge->width[1] / (2 * DGX_SUBPIXEL);
     const float dx = x2 - x1, dy = y2 - y1, len = sqrtf(dx * dx + dy * dy);
     dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
+    dgx_sh_path_init(&p, scr, ox, oy);
     p.simple = true;
     if (wedge->round) {
         if (len <= fabsf(r1 - r2) || len < 1e-6f) {
@@ -1069,7 +1165,7 @@ esp_err_t dgx_fill_ellipse_with(dgx_screen_t *scr, const dgx_ellipse_t *e)
     const float cx = dgx_sh_from(e->x, ox), cy = dgx_sh_from(e->y, oy);
     const float rx = (float)e->rx / DGX_SUBPIXEL, ry = (float)e->ry / DGX_SUBPIXEL;
     dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
+    dgx_sh_path_init(&p, scr, ox, oy);
     p.simple = true;
     /* the points of a circle of the larger radius, its axes scaled */
     float       rr;
@@ -1095,34 +1191,28 @@ esp_err_t dgx_fill_round_rectangle_with(dgx_screen_t *scr, const dgx_round_recta
 {
     if (!scr || !rect) return ESP_ERR_INVALID_ARG;
     if (rect->w <= 0 || rect->h <= 0) return ESP_OK;
-    const int ox = dgx_sh_pixel_of(rect->x), oy = dgx_sh_pixel_of(rect->y);
-    dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
-    p.simple = true;
     int r = rect->r < 0 ? 0 : rect->r;
     if (r > rect->w / 2) r = rect->w / 2;
     if (r > rect->h / 2) r = rect->h / 2;
     if (!r) {
-        /* whole sixteenths make whole numbers of the outline */
-        const int32_t x = (rect->x - ox * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL), y = (rect->y - oy * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL);
-        const int64_t w = (int64_t)rect->w * (DGX_SH_ONE / DGX_SUBPIXEL), h = (int64_t)rect->h * (DGX_SH_ONE / DGX_SUBPIXEL);
-        if (w > (int64_t)(DGX_SH_REACH * DGX_SH_ONE) || h > (int64_t)(DGX_SH_REACH * DGX_SH_ONE)) {
-            p.too_far = true;
-        } else {
-            dgx_sh_point_i(&p, x, y);
-            dgx_sh_point_i(&p, x + (int32_t)w, y);
-            dgx_sh_point_i(&p, x + (int32_t)w, y + (int32_t)h);
-            dgx_sh_point_i(&p, x, y + (int32_t)h);
+        if (rect->w > (int)DGX_SH_REACH * DGX_SUBPIXEL || rect->h > (int)DGX_SH_REACH * DGX_SUBPIXEL) {
+            ESP_LOGE(TAG, "shape reaches past %d pixels", (int)DGX_SH_REACH);
+            return ESP_ERR_INVALID_ARG;
         }
-    } else {
-        const float x = dgx_sh_from(rect->x, ox), y = dgx_sh_from(rect->y, oy);
-        const float w = (float)rect->w / DGX_SUBPIXEL, h = (float)rect->h / DGX_SUBPIXEL, R = (float)r / DGX_SUBPIXEL;
-        const float Q = (float)(M_PI / 2);
-        dgx_sh_arc_v(&p, x + w - R, y + R, R, 0, -1, 1, 0, Q, true);
-        dgx_sh_arc_v(&p, x + w - R, y + h - R, R, 1, 0, 0, 1, Q, true);
-        dgx_sh_arc_v(&p, x + R, y + h - R, R, 0, 1, -1, 0, Q, true);
-        dgx_sh_arc_v(&p, x + R, y + R, R, -1, 0, 0, -1, Q, true);
+        const esp_err_t err = dgx_sh_paint_check(&rect->paint);
+        return err != ESP_OK ? err : dgx_sh_rectangle(scr, rect->x, rect->y, rect->w, rect->h, &rect->paint);
     }
+    const int ox = dgx_sh_pixel_of(rect->x), oy = dgx_sh_pixel_of(rect->y);
+    dgx_sh_path_t p;
+    dgx_sh_path_init(&p, scr, ox, oy);
+    p.simple      = true;
+    const float x = dgx_sh_from(rect->x, ox), y = dgx_sh_from(rect->y, oy);
+    const float w = (float)rect->w / DGX_SUBPIXEL, h = (float)rect->h / DGX_SUBPIXEL, R = (float)r / DGX_SUBPIXEL;
+    const float Q = (float)(M_PI / 2);
+    dgx_sh_arc_v(&p, x + w - R, y + R, R, 0, -1, 1, 0, Q, true);
+    dgx_sh_arc_v(&p, x + w - R, y + h - R, R, 1, 0, 0, 1, Q, true);
+    dgx_sh_arc_v(&p, x + R, y + h - R, R, 0, 1, -1, 0, Q, true);
+    dgx_sh_arc_v(&p, x + R, y + R, R, -1, 0, 0, -1, Q, true);
     const esp_err_t err = dgx_sh_fill(scr, &p, &rect->paint);
     dgx_sh_path_free(&p);
     return err;
@@ -1138,7 +1228,7 @@ esp_err_t dgx_fill_polygon_with(dgx_screen_t *scr, const dgx_polygon_t *polygon)
     const dgx_point_2d_t *pt = polygon->points;
     const int             ox = dgx_sh_pixel_of(pt[0].x), oy = dgx_sh_pixel_of(pt[0].y);
     dgx_sh_path_t         p;
-    dgx_sh_path_init(&p, ox, oy);
+    dgx_sh_path_init(&p, scr, ox, oy);
     p.corners = true;
     for (int i = 0; i < polygon->count; ++i)
         dgx_sh_point_i(&p, (pt[i].x - ox * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL), (pt[i].y - oy * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL));
@@ -1176,8 +1266,36 @@ static void dgx_sh_pts_add(dgx_sh_pts_t *s, float x, float y)
     s->p[s->n++] = (dgx_sh_pt_t){x, y};
 }
 
-/* a cubic Bezier curve from b0, already on the way, cut into chords within the tolerance */
-static void dgx_sh_cubic(dgx_sh_pts_t *s, dgx_sh_pt_t b0, dgx_sh_pt_t b1, dgx_sh_pt_t b2, dgx_sh_pt_t b3)
+/* the rows a line has to reach to be drawn, in pixels of the outline, its half width and a pixel to spare counted in */
+typedef struct {
+    float top, bottom;
+} dgx_sh_reach_t;
+
+static inline bool dgx_sh_reaches(const dgx_sh_reach_t *reach, float ya, float yb)
+{
+    return (ya >= reach->top || yb >= reach->top) && (ya <= reach->bottom || yb <= reach->bottom);
+}
+
+/* the first of the points i..n of a curve of n chords, whose y goes from b0 to b3 and never back, that is past y */
+static int dgx_sh_first_past(float b0, float b1, float b2, float b3, int i, int n, float y)
+{
+    int past = n + 1;
+    while (i < past) {
+        const int   k = (i + past) / 2;
+        const float t = (float)k / (float)n, u = 1 - t, at = u * u * (u * b0 + 3 * t * b1) + t * t * (3 * u * b2 + t * b3);
+        if (b3 >= b0 ? at >= y : at <= y) past = k;
+        else i = k + 1;
+    }
+    return past;
+}
+
+/*
+ * A cubic Bezier curve from b0, already on the way, cut into chords within the
+ * tolerance. With `reach`, given for a curve whose y never turns back, the
+ * points past the rows drawn are left out but for those next to the points
+ * kept and to the ends: they give the joints there their directions.
+ */
+static void dgx_sh_cubic(dgx_sh_pts_t *s, dgx_sh_pt_t b0, dgx_sh_pt_t b1, dgx_sh_pt_t b2, dgx_sh_pt_t b3, const dgx_sh_reach_t *reach)
 {
     const float ax = b0.x - 2 * b1.x + b2.x, ay = b0.y - 2 * b1.y + b2.y;
     const float bx = b1.x - 2 * b2.x + b3.x, by = b1.y - 2 * b2.y + b3.y;
@@ -1186,7 +1304,15 @@ static void dgx_sh_cubic(dgx_sh_pts_t *s, dgx_sh_pt_t b0, dgx_sh_pt_t b1, dgx_sh
     int n = (int)ceilf(sqrtf(0.75f * l / DGX_SH_TOLERANCE));
     if (n < 1) n = 1;
     if (n > 1024) n = 1024;
+    int first = 0, last = n;
+    if (reach && n > 8) {
+        const bool down = b3.y >= b0.y;
+        const int  in   = dgx_sh_first_past(b0.y, b1.y, b2.y, b3.y, 0, n, down ? reach->top : reach->bottom);
+        first           = in - 2;
+        last            = dgx_sh_first_past(b0.y, b1.y, b2.y, b3.y, in, n, down ? reach->bottom : reach->top) + 1;
+    }
     for (int i = 1; i <= n; ++i) {
+        if (i > 1 && i < n - 1 && (i < first || i > last)) i = i < first && first < n - 1 ? first : n - 1;
         const float t = (float)i / (float)n, u = 1 - t;
         const float k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
         dgx_sh_pts_add(s, k0 * b0.x + k1 * b1.x + k2 * b2.x + k3 * b3.x, k0 * b0.y + k1 * b1.y + k2 * b2.y + k3 * b3.y);
@@ -1208,8 +1334,44 @@ static float dgx_sh_sign(float v)
     return (float)((v > 0) - (v < 0));
 }
 
-/* the way of a polyline as points: its own, or a curve through them cut into chords */
-static esp_err_t dgx_sh_way(const dgx_polyline_t *l, int ox, int oy, dgx_sh_pts_t *s)
+/*
+ * The slope of the curve at the point i by Steffen: between two points the
+ * curve keeps within them.
+ */
+static float dgx_sh_slope(const dgx_sh_pt_t *q, int i)
+{
+    const float h0 = q[i].x - q[i - 1].x, h1 = q[i + 1].x - q[i].x;
+    const float s0 = (q[i].y - q[i - 1].y) / h0, s1 = (q[i + 1].y - q[i].y) / h1;
+    const float pp = (s0 * h1 + s1 * h0) / (h0 + h1);
+    float       lo = fabsf(s0) < fabsf(s1) ? fabsf(s0) : fabsf(s1);
+    if (0.5f * fabsf(pp) < lo) lo = 0.5f * fabsf(pp);
+    return (dgx_sh_sign(s0) + dgx_sh_sign(s1)) * lo;
+}
+
+/* the slope at the point e, an end, next to the point j of the slope `next`: of a parabola through it, kept on the side of the slope of its piece */
+static float dgx_sh_end_slope(const dgx_sh_pt_t *q, int e, int j, float next)
+{
+    const int   a = e < j ? e : j, b = e < j ? j : e;
+    const float sl = (q[b].y - q[a].y) / (q[b].x - q[a].x), t = (3 * sl - next) * 0.5f;
+    if (dgx_sh_sign(t) != dgx_sh_sign(sl)) return 0;
+    return fabsf(t) > 3 * fabsf(sl) ? 3 * sl : t;
+}
+
+/* the piece of the curve from the point i on may be left a straight one: its chords are not so short that a point of the way is lost among them */
+static inline bool dgx_sh_plain(const dgx_sh_pt_t *q, int i)
+{
+    const float k = 500.0f * (q[i + 1].x - q[i].x) - 1;
+    return k > 0 && 72.0f * fabsf(q[i + 1].y - q[i].y) < k * k;
+}
+
+/*
+ * The way of a polyline as points: its own, or a curve through them cut into
+ * chords. A piece of a monotone curve keeps between the rows of its ends, so
+ * one that does not reach the rows drawn, nor do the pieces beside it, is left
+ * a straight one: nothing of it is seen, and the pieces that are seen, with
+ * the joints at their ends, stay the same numbers.
+ */
+static esp_err_t dgx_sh_way(const dgx_polyline_t *l, int ox, int oy, const dgx_sh_reach_t *reach, dgx_sh_pts_t *s)
 {
     const dgx_point_2d_t *pt = l->points;
     const int             m  = l->count;
@@ -1233,35 +1395,26 @@ static esp_err_t dgx_sh_way(const dgx_polyline_t *l, int ox, int oy, dgx_sh_pts_
     for (int i = 0; i < m; ++i) q[i] = (dgx_sh_pt_t){dgx_sh_from(pt[i].x, ox), dgx_sh_from(pt[i].y, oy)};
     dgx_sh_pts_add(s, q[0].x, q[0].y);
     if (l->way == DGX_POLYLINE_MONOTONE) {
-        /* Steffen's slopes: between two points the curve keeps within them */
-        float *tan = malloc((size_t)m * sizeof(float));
-        if (!tan) {
-            free(q);
-            return ESP_ERR_NO_MEM;
-        }
-        for (int i = 1; i < m - 1; ++i) {
-            const float h0 = q[i].x - q[i - 1].x, h1 = q[i + 1].x - q[i].x;
-            const float s0 = (q[i].y - q[i - 1].y) / h0, s1 = (q[i + 1].y - q[i].y) / h1;
-            const float pp = (s0 * h1 + s1 * h0) / (h0 + h1);
-            float       lo = fabsf(s0) < fabsf(s1) ? fabsf(s0) : fabsf(s1);
-            if (0.5f * fabsf(pp) < lo) lo = 0.5f * fabsf(pp);
-            tan[i] = (dgx_sh_sign(s0) + dgx_sh_sign(s1)) * lo;
-        }
-        for (int e = 0; e < 2; ++e) {
-            /* an end: the slope of a parabola through it, kept on the side of the slope of its piece */
-            const int   i = e ? m - 1 : 0, j = e ? m - 2 : 1;
-            const float sl = (q[e ? i : j].y - q[e ? j : i].y) / (q[e ? i : j].x - q[e ? j : i].x);
-            float       t  = (3 * sl - tan[j]) * 0.5f;
-            if (dgx_sh_sign(t) != dgx_sh_sign(sl)) t = 0;
-            else if (fabsf(t) > 3 * fabsf(sl)) t = 3 * sl;
-            tan[i] = t;
-        }
+        float slope = 0;
+        bool  known = false; /* the slope at the point i is */
         for (int i = 0; i < m - 1; ++i) {
-            const float h = (q[i + 1].x - q[i].x) / 3;
-            dgx_sh_cubic(s, q[i], (dgx_sh_pt_t){q[i].x + h, q[i].y + tan[i] * h}, (dgx_sh_pt_t){q[i + 1].x - h, q[i + 1].y - tan[i + 1] * h},
-                         q[i + 1]);
+            const int first = i > 0 ? i - 1 : 0, last = i + 2 < m ? i + 2 : m - 1;
+            const bool plain = dgx_sh_plain(q, i);
+            bool      near = !plain;
+            for (int k = first; k < last && !near; ++k) near = dgx_sh_reaches(reach, q[k].y, q[k + 1].y);
+            if (!near) {
+                dgx_sh_pts_add(s, q[i + 1].x, q[i + 1].y);
+                known = false;
+                continue;
+            }
+            const float next = i + 2 < m ? dgx_sh_slope(q, i + 1) : 0;
+            if (!known) slope = i ? dgx_sh_slope(q, i) : dgx_sh_end_slope(q, 0, 1, next);
+            const float end = i + 2 < m ? next : dgx_sh_end_slope(q, m - 1, m - 2, slope);
+            const float h   = (q[i + 1].x - q[i].x) / 3;
+            dgx_sh_cubic(s, q[i], (dgx_sh_pt_t){q[i].x + h, q[i].y + slope * h}, (dgx_sh_pt_t){q[i + 1].x - h, q[i + 1].y - end * h}, q[i + 1],
+                         plain ? reach : NULL);
+            slope = end, known = true;
         }
-        free(tan);
     } else {
         const int pieces = l->closed ? m : m - 1;
         for (int i = 0; i < pieces; ++i) {
@@ -1269,16 +1422,17 @@ static esp_err_t dgx_sh_way(const dgx_polyline_t *l, int ox, int oy, dgx_sh_pts_
             /* past the ends of an open line, the point across the end from its neighbour */
             const dgx_sh_pt_t p0 = l->closed || i > 0 ? q[(i + m - 1) % m] : (dgx_sh_pt_t){2 * p1.x - p2.x, 2 * p1.y - p2.y};
             const dgx_sh_pt_t p3 = l->closed || i + 2 < m ? q[(i + 2) % m] : (dgx_sh_pt_t){2 * p2.x - p1.x, 2 * p2.y - p1.y};
-            dgx_sh_cubic(s, p1, dgx_sh_catmull(p0, p1, p2), dgx_sh_catmull(p3, p2, p1), p2);
+            dgx_sh_cubic(s, p1, dgx_sh_catmull(p0, p1, p2), dgx_sh_catmull(p3, p2, p1), p2, NULL);
         }
     }
     free(q);
     return ESP_OK;
 }
 
-/* a piece of the way: its direction, of length 1, and its length */
+/* a piece of the way: its direction, of length 1, and its length; `near`: it reaches the rows drawn */
 typedef struct {
     float dx, dy, len;
+    bool  near;
 } dgx_sh_dir_t;
 
 /*
@@ -1289,25 +1443,32 @@ typedef struct {
  * too short for that. Closed, the joint at the first point too, and the
  * contour closed; open, the round end after the last point. The pieces of
  * the way are given once for both sides; a joint that turns by no more than
- * a chord takes no angle.
+ * a chord takes no angle. What a side has along a piece keeps within the rows
+ * of the piece and the half width past them, so the joints between pieces
+ * that do not reach the rows drawn are left out; the points before and after
+ * them lie on one side of those rows, and so does the edge that joins them.
+ * So does a joint past them, and it is not rounded.
  */
-static void dgx_sh_side(dgx_sh_path_t *p, const dgx_sh_pt_t *pts, const dgx_sh_dir_t *dirs, int m, bool back, bool closed, float hw, float cos_step)
+static void dgx_sh_side(dgx_sh_path_t *p, const dgx_sh_pt_t *pts, const dgx_sh_dir_t *dirs, int m, const dgx_sh_reach_t *reach, bool back, bool closed,
+                        float hw, float cos_step)
 {
     const int segments = closed ? m : m - 1;
 #define Q(i) pts[back ? m - 1 - (i) : (i)]
-    /* the piece k of the way as this side goes: the piece m - 2 - k turned round, going back */
-#define D(k, f) (back ? -dirs[(2 * m - 2 - (k)) % m].f : dirs[(k)].f)
-#define L(k) (back ? dirs[(2 * m - 2 - (k)) % m].len : dirs[(k)].len)
+    /* the piece k of the way as this side goes: the piece m - 2 - k turned round, going back, and after them the one that closes the way */
+#define PIECE(k) (back && (k) <= m - 2 ? m - 2 - (k) : (k))
     for (int k = closed ? 0 : 1; k <= (closed ? m - 1 : m - 2); ++k) {
-        const dgx_sh_pt_t v  = Q(k);
-        const int         k1 = (k + segments - 1) % segments;
-        const float       d1x = D(k1, dx), d1y = D(k1, dy), d2x = D(k, dx), d2y = D(k, dy);
+        const int         k1 = k ? k - 1 : segments - 1;
+        const dgx_sh_dir_t *before = &dirs[PIECE(k1)], *after = &dirs[PIECE(k)];
+        if (!before->near && !after->near) continue;
+        const float       way = back ? -1.0f : 1.0f;
+        const float       d1x = way * before->dx, d1y = way * before->dy, d2x = way * after->dx, d2y = way * after->dy;
         const float       n1x = -d1y, n1y = d1x, n2x = -d2y, n2y = d2x;
-        if (!closed && k == 1) dgx_sh_point(p, Q(0).x + n1x * hw, Q(0).y + n1y * hw);
+        const dgx_sh_pt_t v = Q(k);
+        if (!closed && k == 1 && before->near) dgx_sh_point(p, Q(0).x + n1x * hw, Q(0).y + n1y * hw);
         const float cross = d1x * d2y - d1y * d2x, dot = d1x * d2x + d1y * d2y;
         if (cross <= 0) {
             /* outside the turn: round, from one side to the other, the way the line turns; a turn of a chord or less, straight */
-            if (dot >= cos_step) {
+            if (dot >= cos_step || (reach && !dgx_sh_reaches(reach, v.y, v.y))) {
                 dgx_sh_point(p, v.x + n1x * hw, v.y + n1y * hw);
                 dgx_sh_point(p, v.x + n2x * hw, v.y + n2y * hw);
             } else {
@@ -1317,7 +1478,7 @@ static void dgx_sh_side(dgx_sh_path_t *p, const dgx_sh_pt_t *pts, const dgx_sh_d
         } else {
             /* inside: the sides meet hw tan(turn / 2) before the point, if both pieces are twice as long */
             const float trim = 1 + dot > 1e-3f ? hw * cross / (1 + dot) : 1e30f;
-            if (trim <= 0.5f * L(k1) && trim <= 0.5f * L(k)) {
+            if (trim <= 0.5f * before->len && trim <= 0.5f * after->len) {
                 const float k2 = hw / (1 + dot);
                 dgx_sh_point(p, v.x + (n1x + n2x) * k2, v.y + (n1y + n2y) * k2);
             } else {
@@ -1329,17 +1490,16 @@ static void dgx_sh_side(dgx_sh_path_t *p, const dgx_sh_pt_t *pts, const dgx_sh_d
     }
     if (closed) {
         dgx_sh_close(p);
-    } else {
+    } else if (dirs[PIECE(segments - 1)].near) {
         const dgx_sh_pt_t a = Q(segments - 1), b = Q(segments);
-        const float       dx = D(segments - 1, dx), dy = D(segments - 1, dy);
+        const float       way = back ? -1.0f : 1.0f, dx = way * dirs[PIECE(segments - 1)].dx, dy = way * dirs[PIECE(segments - 1)].dy;
         if (segments == 1) dgx_sh_point(p, a.x - dy * hw, a.y + dx * hw);
         dgx_sh_point(p, b.x - dy * hw, b.y + dx * hw);
         /* the round end: from this side to the other round the end of the way */
         dgx_sh_arc_v(p, b.x, b.y, hw, -dy, dx, dy, -dx, -(float)M_PI, false);
     }
 #undef Q
-#undef D
-#undef L
+#undef PIECE
 }
 
 esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
@@ -1349,82 +1509,89 @@ esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
         ESP_LOGE(TAG, "polyline takes points and a width");
         return ESP_ERR_INVALID_ARG;
     }
-    return dgx_shape_polyline_from(scr, l, dgx_sh_pixel_of(l->points[0].x), dgx_sh_pixel_of(l->points[0].y));
+    return dgx_shape_polyline_from(scr, l, NULL, 0, dgx_sh_pixel_of(l->points[0].x), dgx_sh_pixel_of(l->points[0].y));
 }
 
-esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, int ox, int oy)
+/* a line along the points of its way, which the caller frees */
+static esp_err_t dgx_sh_line(dgx_screen_t *scr, const dgx_polyline_t *l, dgx_sh_pts_t *s, const dgx_sh_reach_t *reach, int ox, int oy)
 {
-    dgx_sh_pts_t s   = {0};
-    esp_err_t    err = dgx_sh_way(l, ox, oy, &s);
-    if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
-    if (err != ESP_OK) {
-        if (err == ESP_ERR_NO_MEM) ESP_LOGE(TAG, "failed to allocate the way of a polyline");
-        free(s.p);
-        return err;
-    }
     bool closed = l->closed;
     /* a closed way that ends where it began: the last point is the first */
-    if (closed && s.n > 1 && fabsf(s.p[s.n - 1].x - s.p[0].x) < 1.0f / 512 && fabsf(s.p[s.n - 1].y - s.p[0].y) < 1.0f / 512) --s.n;
-    if (s.n < 3) closed = false;
+    if (closed && s->n > 1 && fabsf(s->p[s->n - 1].x - s->p[0].x) < 1.0f / 512 && fabsf(s->p[s->n - 1].y - s->p[0].y) < 1.0f / 512) --s->n;
+    if (s->n < 3) closed = false;
     const float   hw = (float)l->width / (2 * DGX_SUBPIXEL);
     dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
-    if (s.n == 1) {
-        dgx_sh_circle(&p, s.p[0].x, s.p[0].y, hw, 1.0f);
+    dgx_sh_path_init(&p, scr, ox, oy);
+    if (s->n == 1) {
+        dgx_sh_circle(&p, s->p[0].x, s->p[0].y, hw, 1.0f);
     } else {
         /* the pieces of the way, and the cosine of the largest turn a joint of one chord takes */
-        const int     segments = closed ? s.n : s.n - 1;
+        const int     segments = closed ? s->n : s->n - 1;
         dgx_sh_dir_t *dirs     = malloc((size_t)segments * sizeof(*dirs));
         if (!dirs) {
-            free(s.p);
             ESP_LOGE(TAG, "failed to allocate the way of a polyline");
             return ESP_ERR_NO_MEM;
         }
+        /* a line that reaches too far is refused wherever it is drawn: all of it is looked at */
+        const float limit = DGX_SH_REACH - 2 - 2 * hw;
+        bool        all = hw > DGX_SH_REACH / 4, any = false;
+        /* the points of a line are no further than 2 * 2048 pixels apart, and only a curve that is not monotone goes past them */
+        for (int i = 0; i < s->n && !all && l->way == DGX_POLYLINE_SMOOTH; ++i) all = !(fabsf(s->p[i].x) < limit && fabsf(s->p[i].y) < limit);
         for (int i = 0; i < segments; ++i) {
-            const dgx_sh_pt_t a = s.p[i], b = s.p[(i + 1) % s.n];
+            dirs[i].near = all || dgx_sh_reaches(reach, s->p[i].y, s->p[i + 1 < s->n ? i + 1 : 0].y);
+            any          = any || dirs[i].near;
+        }
+        if (!any) {
+            free(dirs);
+            return dgx_sh_paint_check(&l->paint);
+        }
+        for (int i = 0; i < segments; ++i) {
+            /* a joint takes the pieces at both its sides */
+            if (!dirs[i].near && !dirs[i ? i - 1 : segments - 1].near && !dirs[i + 1 < segments ? i + 1 : 0].near) continue;
+            const dgx_sh_pt_t a = s->p[i], b = s->p[i + 1 < s->n ? i + 1 : 0];
             const float       dx = b.x - a.x, dy = b.y - a.y, len = dgx_sh_sqrt(dx * dx + dy * dy), k = 1.0f / len;
-            dirs[i]                = (dgx_sh_dir_t){dx * k, dy * k, len};
+            dirs[i].dx = dx * k, dirs[i].dy = dy * k, dirs[i].len = len;
         }
         float rr;
         dgx_sh_chords(&p, hw, 1, &rr);
         const float cos_step = hw <= DGX_SH_TOLERANCE ? -1.0f : cosf(p.chord_step);
-        if (closed) {
-            dgx_sh_side(&p, s.p, dirs, s.n, false, true, hw, cos_step);
-            dgx_sh_side(&p, s.p, dirs, s.n, true, true, hw, cos_step);
-        } else {
-            /* one contour: along the left side, round the end, back along the other side, round the start */
-            dgx_sh_side(&p, s.p, dirs, s.n, false, false, hw, cos_step);
-            dgx_sh_side(&p, s.p, dirs, s.n, true, false, hw, cos_step);
-            dgx_sh_close(&p);
-        }
+        /* open, one contour: along the left side, round the end, back along the other side, round the start */
+        dgx_sh_side(&p, s->p, dirs, s->n, all ? NULL : reach, false, closed, hw, cos_step);
+        dgx_sh_side(&p, s->p, dirs, s->n, all ? NULL : reach, true, closed, hw, cos_step);
+        dgx_sh_close(&p);
         free(dirs);
     }
-    free(s.p);
-    err = dgx_sh_fill(scr, &p, &l->paint);
+    const esp_err_t err = dgx_sh_fill(scr, &p, &l->paint);
     dgx_sh_path_free(&p);
     return err;
 }
 
-esp_err_t dgx_shape_under_from(dgx_screen_t *scr, const dgx_polyline_t *l, int base, const dgx_paint_t *paint, int ox, int oy)
+/* the area between the points of a way whose x grows and the row `base` */
+static esp_err_t dgx_sh_under(dgx_screen_t *scr, const dgx_sh_pts_t *s, int base, const dgx_paint_t *paint, int ox, int oy)
 {
-    dgx_sh_pts_t s   = {0};
-    esp_err_t    err = dgx_sh_way(l, ox, oy, &s);
-    if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
-    if (err != ESP_OK || s.n < 2) {
-        if (err == ESP_ERR_NO_MEM) ESP_LOGE(TAG, "failed to allocate the way of an area");
-        free(s.p);
-        return err;
-    }
     dgx_sh_path_t p;
-    dgx_sh_path_init(&p, ox, oy);
+    dgx_sh_path_init(&p, scr, ox, oy);
     /* a way whose x grows meets every column once, and the row once: the outline goes round no point twice */
     p.simple = true;
-    for (int i = 0; i < s.n; ++i) dgx_sh_point(&p, s.p[i].x, s.p[i].y);
+    for (int i = 0; i < s->n; ++i) dgx_sh_point(&p, s->p[i].x, s->p[i].y);
     const float b = dgx_sh_from(base, oy);
-    dgx_sh_point(&p, s.p[s.n - 1].x, b);
-    dgx_sh_point(&p, s.p[0].x, b);
-    free(s.p);
-    err = dgx_sh_fill(scr, &p, paint);
+    dgx_sh_point(&p, s->p[s->n - 1].x, b);
+    dgx_sh_point(&p, s->p[0].x, b);
+    const esp_err_t err = dgx_sh_fill(scr, &p, paint);
     dgx_sh_path_free(&p);
+    return err;
+}
+
+esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, const dgx_paint_t *under, int base, int ox, int oy)
+{
+    const float          past  = (float)l->width / (2 * DGX_SUBPIXEL) + 1;
+    const dgx_sh_reach_t reach = {(float)(dgx_clip_top(scr) - oy) - past, (float)(dgx_clip_bottom(scr) - oy) + past};
+    dgx_sh_pts_t         s     = {0};
+    esp_err_t            err   = dgx_sh_way(l, ox, oy, &reach, &s);
+    if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
+    if (err == ESP_ERR_NO_MEM) ESP_LOGE(TAG, "failed to allocate the way of a polyline");
+    if (err == ESP_OK && under && s.n > 1) err = dgx_sh_under(scr, &s, base, under, ox, oy);
+    if (err == ESP_OK) err = dgx_sh_line(scr, l, &s, &reach, ox, oy);
+    free(s.p);
     return err;
 }

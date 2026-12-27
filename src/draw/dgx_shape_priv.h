@@ -21,16 +21,14 @@ extern "C" {
 // @formatter:on
 #endif
 
-/* dgx_draw_polyline_with(), the outline counted from the pixel (ox, oy); the polyline is checked by the caller */
-esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, int ox, int oy);
-
 /*
- * The area between the way of an open polyline whose x grows, straight or
- * DGX_POLYLINE_MONOTONE, and the row `base`, in sixteenths of a pixel,
- * painted with `paint`; the outline counted from the pixel (ox, oy). Above and
- * below the row alike. A way of one point is no area.
+ * dgx_draw_polyline_with(), the outline counted from the pixel (ox, oy); the
+ * polyline is checked by the caller. With `under`, the area between the line
+ * and the row `base`, in sixteenths of a pixel, is painted first: above and
+ * below the row alike, for an open polyline whose x grows, straight or
+ * DGX_POLYLINE_MONOTONE. A line of one point has no area.
  */
-esp_err_t dgx_shape_under_from(dgx_screen_t *scr, const dgx_polyline_t *l, int base, const dgx_paint_t *paint, int ox, int oy);
+esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, const dgx_paint_t *under, int base, int ox, int oy);
 
 #ifdef __cplusplus
 // @formatter:off

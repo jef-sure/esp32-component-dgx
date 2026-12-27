@@ -44,6 +44,14 @@ Faster:
   along the rows of the panel in all eight orientations: 15 to 26 ns a pixel
   on the same board with the picture mirrored or on its side, where it was
   70 to 100.
+- **Charts drawn by bands.** Only the parts of a line, a curve, an area or the
+  bars that reach the rows of the clip are worked out, and the picture stays
+  the same to a pixel. On a CYD (ESP32 at 240 MHz, compiled with -Og) a chart
+  of 288x160 with two series of 144 values, drawn in bands of 16 rows, takes 17
+  ms with bars, where it took 266, 153 ms with soft curves (425), 95 ms with
+  soft areas (148) and 67 ms with lines (105). In bands of 64 rows it is 8 ms
+  (173), 112 (189), 71 (89) and 47 (60).
+- **`dgx_fill_round_rectangle_with()` with square corners** builds no outline.
 
 Documentation:
 

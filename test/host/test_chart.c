@@ -1,11 +1,11 @@
 /*
  * dgx_chart.h: the scales found from the values, the places across the field and back, the chart drawn in its field
  * and nowhere else, within the clip of the program, which it gives back; bars, gaps and the area under a line where
- * they belong. A chart whose values change in a few places and is drawn again there is the same pixels as the chart
- * of the new values drawn whole, for lines, curves, bars and areas, hard and soft, opaque and translucent, on screens
- * of 16 and 8 bits. Values put in by dgx_chart_push(), moving or swept, leave the chart drawn whole. The numbers of
- * the labels; the ticks of the axes on the rows and the columns of the lines of the grid, the labels outside the
- * field, the band of an axis filled.
+ * they belong. A chart drawn by bands of rows is the same pixels as the chart drawn whole. A chart whose values
+ * change in a few places and is drawn again there is the same pixels as the chart of the new values drawn whole, for
+ * lines, curves, bars and areas, hard and soft, opaque and translucent, on screens of 16 and 8 bits. Values put in by
+ * dgx_chart_push(), moving or swept, leave the chart drawn whole. The numbers of the labels; the ticks of the axes on
+ * the rows and the columns of the lines of the grid, the labels outside the field, the band of an axis filled.
  */
 #include "draw/chart.c"
 
@@ -392,6 +392,33 @@ static void test_push(dgx_screen_t *a, dgx_screen_t *b, int rounds)
     printf("%d bits: %d values pushed, %d drew the whole chart; %d differ\n", a->color_bits, pushes, wholes, bad);
 }
 
+/* ---- drawn by bands: the picture of the chart drawn whole ---- */
+
+static void test_bands(dgx_screen_t *a, dgx_screen_t *b, int rounds)
+{
+    int bad = 0;
+    for (int round = 0; round < rounds; ++round) {
+        dgx_chart_series_t series[3];
+        dgx_chart_t        c;
+        random_chart(a, &c, series, rnd(0, 1));
+        /* every other chart is past the edges of the screen, above and left of it */
+        if (round & 1) c.x -= 30, c.y -= 40;
+        memset(memory(a), 0, size_of(a)), memset(memory(b), 0, size_of(b));
+        CHECK(dgx_chart_draw(a, &c) == ESP_OK);
+        const int rows = rnd(0, 2) ? 16 : rnd(1, 40);
+        for (int y = 0; y < H; y += rows) {
+            dgx_screen_clip(b, 0, y, W, rows);
+            CHECK(dgx_chart_draw(b, &c) == ESP_OK);
+        }
+        dgx_screen_unclip(b);
+        int       worst;
+        const int d = differ(a, b, &worst);
+        if (d && ++bad <= 5) fprintf(stderr, "round %d on %d bits: bands of %d rows, %d pixels differ\n", round, a->color_bits, rows, d);
+    }
+    CHECK(bad == 0);
+    printf("%d bits: %d charts drawn by bands; %d differ\n", a->color_bits, rounds, bad);
+}
+
 /* ---- the axes ---- */
 
 static void test_numbers(void)
@@ -563,6 +590,8 @@ int main(void)
     test_pie(a8);
     test_axes(a16);
     test_axes(a8);
+    test_bands(a16, b16, 200);
+    test_bands(a8, b8, 200);
     test_push(a16, b16, 300);
     test_push(a8, b8, 300);
     test_again(a16, b16, 600);

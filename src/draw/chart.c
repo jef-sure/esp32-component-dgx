@@ -47,6 +47,8 @@ typedef struct {
 
 static inline int64_t ch_floor_div(int64_t a, int64_t b)
 {
+    /* the numbers of nearly every chart: a division of 64 bits is a slow call on a 32-bit chip */
+    if (a >= 0 && a <= INT32_MAX && b <= INT32_MAX) return (int32_t)a / (int32_t)b;
     return a >= 0 ? a / b : -((-a + b - 1) / b);
 }
 
@@ -79,9 +81,9 @@ static bool ch_cells(const dgx_chart_t *c)
 
 static int ch_x(const dgx_chart_t *c, bool cells, int place)
 {
-    if (cells) return c->x * DGX_SUBPIXEL + (int)((int64_t)(2 * place + 1) * c->w * DGX_SUBPIXEL / (2 * c->count));
+    if (cells) return c->x * DGX_SUBPIXEL + (int)ch_floor_div((int64_t)(2 * place + 1) * c->w * DGX_SUBPIXEL, 2 * c->count);
     if (c->count == 1) return c->x * DGX_SUBPIXEL + c->w * DGX_SUBPIXEL / 2;
-    return c->x * DGX_SUBPIXEL + DGX_SUBPIXEL / 2 + (int)((int64_t)place * (c->w - 1) * DGX_SUBPIXEL / (c->count - 1));
+    return c->x * DGX_SUBPIXEL + DGX_SUBPIXEL / 2 + (int)ch_floor_div((int64_t)place * (c->w - 1) * DGX_SUBPIXEL, c->count - 1);
 }
 
 /* the distance between two places when it is a whole number of pixels, else 0 */
@@ -260,12 +262,18 @@ static esp_err_t ch_bars(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t
     const int bw = ch_bar_width(c, x, s), base = ch_base(c, sc);
     const int span = x->margin / DGX_SUBPIXEL + 1;
     int       k0 = ch_place_at(c, x->cells, l - span), k1 = ch_place_at(c, x->cells, r + span);
+    /* what the clip leaves, sixteenths */
+    int cx, cy, cw, ch;
+    dgx_screen_clip_get(scr, &cx, &cy, &cw, &ch);
+    const int left = cx * DGX_SUBPIXEL, right = left + cw * DGX_SUBPIXEL, upper = cy * DGX_SUBPIXEL, lower = upper + ch * DGX_SUBPIXEL;
     for (int k = k0; k <= k1; ++k) {
         const int32_t v = ch_value(c, s, k);
         if (v == DGX_CHART_GAP) continue;
+        const int at = ch_x(c, true, k) + offset;
+        if (at >= right || at + bw <= left) continue;
         const int y = dgx_chart_y_of(sc, c, v), top = y < base ? y : base, h = y < base ? base - y : y - base;
-        if (!h) continue;
-        const dgx_round_rectangle_t bar = {.x = ch_x(c, true, k) + offset, .y = top, .w = bw, .h = h, .paint = s->paint};
+        if (!h || top >= lower || top + h <= upper) continue;
+        const dgx_round_rectangle_t bar = {.x = at, .y = top, .w = bw, .h = h, .paint = s->paint};
         const esp_err_t             err = dgx_fill_round_rectangle_with(scr, &bar);
         if (err != ESP_OK) return err;
     }
@@ -286,11 +294,8 @@ static esp_err_t ch_run(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t 
         .way    = s->kind == DGX_CHART_CURVE ? DGX_POLYLINE_MONOTONE : DGX_POLYLINE_STRAIGHT,
         .paint  = s->paint,
     };
-    if ((s->flags & DGX_CHART_AREA) && n > 1) {
-        const esp_err_t err = dgx_shape_under_from(scr, &line, ch_base(c, sc), &s->area, x->ox, c->y);
-        if (err != ESP_OK) return err;
-    }
-    return dgx_shape_polyline_from(scr, &line, x->ox, c->y);
+    const bool area = (s->flags & DGX_CHART_AREA) && n > 1;
+    return dgx_shape_polyline_from(scr, &line, area ? &s->area : NULL, area ? ch_base(c, sc) : 0, x->ox, c->y);
 }
 
 /*
