@@ -1082,8 +1082,8 @@ of in
 [Speed and the instruction cache](tcl-c-api-en.md#speed-and-the-instruction-cache).
 So Tcl takes about 145 KB of flash more, and 5 to 22 KB of RAM less in twelve
 of the programs, 50 KB in `fire`. On a chip with 4 MB of
-flash and some 300 KB of free RAM, tens of kilobytes of flash usually matter
-less than kilobytes of RAM.
+flash and some 300 KB of free RAM, a kilobyte of flash usually matters less
+than a kilobyte of RAM.
 
 ## Tcl beside MicroPython
 

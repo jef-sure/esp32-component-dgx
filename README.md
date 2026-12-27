@@ -1981,7 +1981,7 @@ Lua takes less flash: 141 KB on the ESP32 with its compiler and four
 libraries, against about 285 KB of Tcl with the commands of these programs,
 both built with `-O2`. Of that 44 KB are the `vector` commands, which a
 firmware without vectors does not hold. On a chip with 4 MB of flash and some 300 KB of free
-RAM, tens of kilobytes of flash usually matter less than kilobytes of RAM.
+RAM, a kilobyte of flash usually matters less than a kilobyte of RAM.
 
 What each program does and how it was measured:
 [Tcl beside Lua](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/benchmarks-en.md#tcl-beside-lua).
