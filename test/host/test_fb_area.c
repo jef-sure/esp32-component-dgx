@@ -265,6 +265,33 @@ static void test_move(uint8_t pixel_bytes, bool swap_rb, bool mirror_x, bool mir
     }
 }
 
+/* rows of a picture put at once: the same as pixel after pixel, and nothing past them */
+static void test_put_rows(bool mirror_x, bool mirror_y, bool swap_xy)
+{
+    static uint16_t picture[80 * 80];
+    static uint8_t  big[70 * 45 * 2 + 8], want[70 * 45 * 2 + 8];
+    dgx_fb_area_t   area, one;
+    dgx_fb_area_init(&area, big + 4, 70, 45, 2, false);
+    dgx_fb_area_high_first(&area, true);
+    dgx_fb_area_orientation(&area, mirror_x, mirror_y, swap_xy);
+    one    = area;
+    one.fb = want + 4;
+    const int w = dgx_fb_area_width(&area), h = dgx_fb_area_height(&area);
+    for (int round = 0; round < 500; ++round) {
+        for (size_t i = 0; i < sizeof(big); ++i) big[i] = want[i] = (uint8_t)rnd(0, 255);
+        for (int i = 0; i < 80 * 80; ++i) picture[i] = (uint16_t)rnd(0, 0xffff);
+        const int width = rnd(1, w), height = rnd(1, h), x = rnd(0, w - width), y = rnd(0, h - height), pitch = rnd(width, 80), skew = rnd(0, 1);
+        for (int j = 0; j < height; ++j)
+            for (int i = 0; i < width; ++i) {
+                const uint8_t *from = (const uint8_t *)&picture[j * pitch + i + skew * (pitch * height < 80 * 80)];
+                dgx_fb_area_set_pixel(&one, (uint16_t)(x + i), (uint16_t)(y + j), (uint32_t)from[0] << 8 | from[1]);
+            }
+        dgx_fb_area_put_rows(&area, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, (const uint8_t *)&picture[skew * (pitch * height < 80 * 80)],
+                             (uint32_t)pitch * 2u);
+        CHECK(!memcmp(big, want, sizeof(big)));
+    }
+}
+
 static void test_long_rows(void)
 {
     static _Alignas(8) uint8_t long_fb[LW * LH * 2 + 32], long_model[LW * LH * 2 + 32], pixels[LW * LH * 2 + 32];
@@ -710,6 +737,7 @@ int main(void)
     high_first = false;
     for (int bits = 0; bits < 8; ++bits) {
         test_pictures(bits & 4, bits & 2, bits & 1);
+        test_put_rows(bits & 4, bits & 2, bits & 1);
     }
     test_long_rows();
     test_bounds();

@@ -674,7 +674,7 @@ static bool dgx_co5300_bands_scan(void *context, dgx_bands_scan_t *scan)
     return true;
 }
 
-static uint32_t dgx_co5300_bands_send_us(void *context, int w, int h)
+static uint32_t dgx_co5300_bands_send_us(void *context, int w, int h, bool near)
 {
     return dgx_qspi_queue_us(((dgx_co5300_bands_t *)context)->queue, (uint32_t)(w * h * 2));
 }

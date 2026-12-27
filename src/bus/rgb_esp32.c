@@ -69,6 +69,7 @@
 #include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "../dgx_clip_priv.h"
+#include "../screen/dgx_bands_priv.h"
 
 /* the GDMA reads the frame buffer from PSRAM itself; otherwise it sends bounce buffers the processor fills */
 #if CONFIG_IDF_TARGET_ESP32S31
@@ -153,6 +154,16 @@ typedef struct dgx_rgb_bus_t {
     uint8_t  core;                       /* the core the display was made on, its interrupts' */
     uint32_t sheet_min_hz, sheet_max_hz; /* what the glass allows, from its driver; 0 when not told */
     volatile uint32_t underruns;         /* frames that ran short of data */
+#if !DGX_RGB_DIRECT
+    /* for a picture sent by bands behind the scan, see dgx_rgb_bands() */
+    volatile uint32_t rows_read;  /* rows copied for the panel, those of the frames before with them; it runs over */
+    volatile uint32_t telling;    /* odd while the count of frames and the time of the last one are being changed */
+    volatile bool     waited;     /* a task waits until rows_read comes to wait_rows, */
+    volatile uint32_t wait_rows;
+    SemaphoreHandle_t read;       /* and is told by this one */
+    int64_t           scan_us;    /* when the frame began that the pieces are reckoned from, */
+    uint32_t          scan_frame; /* and which it was */
+#endif
 #if DGX_RGB_DIRECT
     int               channel;   /* the channel of the AXI GDMA that feeds the panel */
     uint32_t          head[2];   /* the first descriptor of each frame buffer */
@@ -270,9 +281,14 @@ static IRAM_ATTR bool dgx_rgb_fill(esp_lcd_panel_handle_t panel, void *buffer, i
     dgx_rgb_bus_t *bus   = (dgx_rgb_bus_t *)user;
     BaseType_t     woken = pdFALSE;
     if (pos_px == 0) {
-        bus->shown      = bus->next;
+        bus->shown = bus->next;
+        ++bus->telling;
+        __sync_synchronize();
         bus->refresh_us = (uint32_t)esp_timer_get_time();
         ++bus->refreshes;
+        __sync_synchronize();
+        ++bus->telling;
+        bus->rows_read = bus->refreshes * bus->height;
         if (bus->refreshed) xSemaphoreGiveFromISR(bus->refreshed, &woken);
     }
     uint8_t       *from  = bus->frame[bus->shown] + (size_t)pos_px * 2u;
@@ -289,6 +305,12 @@ static IRAM_ATTR bool dgx_rgb_fill(esp_lcd_panel_handle_t panel, void *buffer, i
     bus->last_copy = start;
     ++bus->copies;
     memcpy(buffer, from, (size_t)len_bytes);
+    bus->rows_read += bus->bounce_rows;
+    __sync_synchronize();
+    if (bus->waited && (int32_t)(bus->rows_read - bus->wait_rows) >= 0) {
+        bus->waited = false;
+        xSemaphoreGiveFromISR(bus->read, &woken);
+    }
     const uint32_t pos = (uint32_t)pos_px + bus->bounce_px;
     dgx_rgb_preload(pos < bus->frame_px ? bus->frame[bus->shown] + (size_t)pos * 2u : bus->frame[bus->next], (uint32_t)len_bytes);
     const uint32_t took = esp_cpu_get_cycle_count() - start;
@@ -475,6 +497,10 @@ static void dgx_rgb_video_drop(dgx_rgb_bus_t *bus)
 #endif
     if (bus->panel) esp_lcd_panel_del(bus->panel);
     if (bus->refreshed) vSemaphoreDelete(bus->refreshed);
+#if !DGX_RGB_DIRECT
+    if (bus->read) vSemaphoreDelete(bus->read);
+    bus->read = NULL;
+#endif
     if (bus->tiles.owed) dgx_fb_tiles_free(&bus->tiles);
     heap_caps_free(bus->frame[0]);
     heap_caps_free(bus->frame[1]);
@@ -552,32 +578,30 @@ uint32_t dgx_rgb_pixel_clock(dgx_bus_protocols_t *bus)
 
 /*
  * Rows of pixels of a program, kept as DGX keeps them, into a rectangle of
- * the screen: with the frame buffer in the same order a row is one copy,
- * when the screen lies on the panel as it is.
+ * the screen: the frame buffer has them in the same order. A row is one copy
+ * when the screen lies on the panel as it is, or upside down.
  */
 static bool dgx_rgb_write_rows(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows,
                                uint32_t pitch)
 {
     dgx_rgb_bus_t *bus  = (dgx_rgb_bus_t *)_bus;
     dgx_fb_area_t *area = &bus->area;
-    if (!area->fb || !area->high_first || area->swap_rb || area->mirror_x || area->mirror_y || area->swap_xy) return false;
-    if ((uint32_t)left + width > area->fb_width || (uint32_t)top + height > area->fb_height) return false;
+    if (!area->fb || !area->high_first || area->swap_rb || (((uintptr_t)rows | pitch) & 1u) || !width || !height) return false;
+    if ((uint32_t)left + width > dgx_fb_area_width(area) || (uint32_t)top + height > dgx_fb_area_height(area)) return false;
     if (bus->frames == 2) {
         dgx_rgb_draw_ready(bus);
         /* every pixel of the rectangle is written: of its tiles only what lies outside it is brought up to date */
         dgx_rgb_tiles_ready(bus, left, left + width - 1, top, top + height - 1, true, true);
     }
-    const size_t fb_pitch = (size_t)area->fb_width * 2u, row_bytes = (size_t)width * 2u;
-    uint8_t     *to       = area->fb + (size_t)top * fb_pitch + (size_t)left * 2u;
 #if DGX_RGB_DIRECT
     /* brought out of the cache at the end of the batch with what else it has drawn */
-    const uint32_t from = (uint32_t)(to - area->fb), end = from + (uint32_t)(height ? (height - 1u) * fb_pitch + row_bytes : 0u);
-    if (end > from) {
-        if (from < area->dirty_from) area->dirty_from = from;
-        if (end > area->dirty_to) area->dirty_to = end;
-    }
+    uint16_t x0, y0, x1, y1;
+    dgx_fb_area_to_panel(area, left, left + width - 1, top, top + height - 1, &x0, &y0, &x1, &y1);
+    const uint32_t from = ((uint32_t)y0 * area->fb_width + x0) * 2u, end = ((uint32_t)y1 * area->fb_width + x1 + 1u) * 2u;
+    if (from < area->dirty_from) area->dirty_from = from;
+    if (end > area->dirty_to) area->dirty_to = end;
 #endif
-    for (uint32_t r = 0; r < height; ++r, to += fb_pitch, rows += pitch) memcpy(to, rows, row_bytes);
+    dgx_fb_area_put_rows(area, left, top, width, height, rows, pitch);
     bus->rows_written = true;
     return true;
 }
@@ -1091,4 +1115,115 @@ void dgx_rgb_screen_functions(dgx_screen_t *scr)
     scr->fill_rectangle = dgx_rgb_scr_fill_rectangle;
     scr->update_screen  = dgx_rgb_scr_update_screen;
     ((dgx_screen_with_bus_t *)scr)->bus->move = dgx_rgb_move;
+}
+
+/*
+ * A picture sent by bands into one frame buffer, see dgx_bands_scanned_t.
+ * The scan is the copy into the bounce buffers: a row it has copied may be
+ * written, and the panel gets that of the next frame. The copies come a
+ * bounce buffer of rows at a time, and those of the first two stand ahead of
+ * the pause between two frames.
+ */
+#if !DGX_RGB_DIRECT
+
+/* the time for a piece to be written before the copy that takes its first row begins, on top of the rows that copy takes at once */
+#define DGX_RGB_BANDS_GUARD_US 60u
+
+/*
+ * The copy reads the frame buffer through the cache of the PSRAM, and what it
+ * has read last is still there: a piece that comes right behind it is written
+ * into the cache. On an ESP32-S3 with 64 KB of it, 480x480 at 16 MHz, that is
+ * 8 ns a pixel up to 1.2 ms behind the scan and 50 ns after that. Half the
+ * cache is reckoned with, the rest is for what the program draws from.
+ */
+#if CONFIG_IDF_TARGET_ESP32S3
+#define DGX_RGB_CACHE_BYTES CONFIG_ESP32S3_DATA_CACHE_SIZE
+#else
+#define DGX_RGB_CACHE_BYTES CONFIG_CACHE_L2_CACHE_SIZE
+#endif
+
+static int32_t dgx_rgb_bands_pause(const dgx_rgb_bus_t *bus)
+{
+    return (int32_t)((uint64_t)bus->row_clocks * (bus->frame_rows - bus->height) * 1000000u / bus->pclk_hz);
+}
+
+static int64_t dgx_rgb_bands_now(void *context)
+{
+    return esp_timer_get_time();
+}
+
+static bool dgx_rgb_bands_scan(void *context, dgx_bands_scan_t *scan)
+{
+    dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)context;
+    uint32_t       telling, frame, at;
+    do {
+        telling = bus->telling;
+        __sync_synchronize();
+        frame = bus->refreshes;
+        at    = bus->refresh_us;
+        __sync_synchronize();
+    } while ((telling & 1u) || telling != bus->telling);
+    const int64_t  now   = esp_timer_get_time();
+    const uint32_t since = (uint32_t)now - at;
+    if (!frame || since > 2u * bus->frame_us) return false;
+    bus->scan_us    = now - since;
+    bus->scan_frame = frame;
+    *scan           = (dgx_bands_scan_t){
+                  .at_us     = bus->scan_us,
+                  .period_us = (int32_t)bus->frame_us,
+                  .pause_us  = dgx_rgb_bands_pause(bus),
+                  .margin_us = (int32_t)(bus->period_us + DGX_RGB_BANDS_GUARD_US),
+                  .pause_row = (int)(2u * bus->bounce_rows),
+                  .near_us   = (int32_t)(DGX_RGB_CACHE_BYTES / 2u / (bus->width * 2u) * bus->period_us / bus->bounce_rows),
+                  .reversed  = bus->area.mirror_y,
+    };
+    return true;
+}
+
+static bool dgx_rgb_bands_across(void *context)
+{
+    return ((const dgx_rgb_bus_t *)context)->area.swap_xy;
+}
+
+/* the frame is told by the time and the rows are counted: a copy that comes late is waited for all the same */
+static void dgx_rgb_bands_left(void *context, const dgx_band_t *piece, int64_t at_us)
+{
+    dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)context;
+    if (at_us <= esp_timer_get_time()) return;
+    uint16_t x0, y0, x1, y1;
+    dgx_fb_area_to_panel(&bus->area, piece->x, piece->x + piece->w - 1, piece->y, piece->y + piece->h - 1, &x0, &y0, &x1, &y1);
+    const uint32_t rows    = y1 + 1u;
+    const int32_t  pause   = dgx_rgb_bands_pause(bus);
+    const int32_t  period  = (int32_t)bus->frame_us;
+    const int32_t  into    = (int32_t)(rows * (uint32_t)(period - pause) / bus->height) + (rows > 2u * bus->bounce_rows ? pause : 0);
+    const int64_t  start   = at_us - (int32_t)(bus->period_us + DGX_RGB_BANDS_GUARD_US) - into;
+    const int32_t  frames  = (int32_t)((start - bus->scan_us + period / 2 + 8 * (int64_t)period) / period) - 8;
+    xSemaphoreTake(bus->read, 0);
+    bus->wait_rows = (bus->scan_frame + (uint32_t)frames) * bus->height + rows;
+    __sync_synchronize();
+    bus->waited = true;
+    __sync_synchronize();
+    if ((int32_t)(bus->rows_read - bus->wait_rows) < 0) xSemaphoreTake(bus->read, pdMS_TO_TICKS(200));
+    bus->waited = false;
+}
+
+static const dgx_bands_scanned_t dgx_rgb_bands_scanned = {
+    .now    = dgx_rgb_bands_now,
+    .scan   = dgx_rgb_bands_scan,
+    .across = dgx_rgb_bands_across,
+    .left   = dgx_rgb_bands_left,
+};
+
+#endif
+
+void dgx_rgb_bands(dgx_screen_t *scr, struct dgx_bands_way_t *way)
+{
+#if !DGX_RGB_DIRECT
+    dgx_rgb_bus_t *bus = dgx_rgb_bus_of(scr);
+    if (bus->frames != 1) return;
+    if (!bus->read) bus->read = xSemaphoreCreateBinary();
+    if (!bus->read) return;
+    way->scanned = &dgx_rgb_bands_scanned;
+    way->context = bus;
+#endif
 }

@@ -40,6 +40,7 @@ typedef struct dgx_bands_scan_t
     int32_t pause_us;
     int32_t margin_us; /* how far a piece keeps from the scan, on each side */
     int     pause_row; /* 0: the pause is between two scans */
+    int32_t near_us;   /* for so long after the scan has read some rows they lie in a cache, and writing them is cheap; 0 where nothing is */
     bool    reversed;  /* the scan starts at the last row of the screen, or its last column where the bands are columns */
 } dgx_bands_scan_t;
 
@@ -48,8 +49,8 @@ typedef struct dgx_bands_port_t
     int64_t (*now)(void *context);
     /* the scan as it is known now; false when it is not: the pieces go out as they are ready */
     bool (*scan)(void *context, dgx_bands_scan_t *scan);
-    /* what a piece of w by h pixels takes on the wire, with its window */
-    uint32_t (*send_us)(void *context, int w, int h);
+    /* what a piece of w by h pixels takes on the wire, with its window; near: it goes out within near_us of the scan */
+    uint32_t (*send_us)(void *context, int w, int h, bool near);
     /* a piece goes into the queue: out after those before it and not before at_us. Returns at once; its pixels stay as they are until it is out. */
     void (*send)(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at_us);
     /* returns when no more than `left` pieces are still to go out */
@@ -64,11 +65,28 @@ typedef struct dgx_bands_port_t
     void (*frame)(void *context, bool begins);
 } dgx_bands_port_t;
 
-/* how a screen takes the pieces: what its driver answers dgx_bands_start() with */
+/*
+ * A display whose panel is sent one frame buffer over and over, as on an RGB
+ * bus. The program copies its pieces into the frame buffer itself, each one
+ * once the scan has read the rows it goes to: the bus tells where the scan
+ * is, and waits for it. One buffer is enough: nothing is sent while the next
+ * piece is drawn.
+ */
+typedef struct dgx_bands_scanned_t
+{
+    int64_t (*now)(void *context);
+    bool (*scan)(void *context, dgx_bands_scan_t *scan); /* as in dgx_bands_port_t, and so is across */
+    bool (*across)(void *context);
+    /* returns once the scan has read the rows of the panel the piece lies on; by the times of scan() that is to be before at_us */
+    void (*left)(void *context, const dgx_band_t *piece, int64_t at_us);
+} dgx_bands_scanned_t;
+
+/* how a screen takes the pieces: what its driver answers dgx_bands_start() with, either the port or `scanned`, and the context of it */
 typedef struct dgx_bands_way_t
 {
-    const dgx_bands_port_t *port;
-    void                   *context;
+    const dgx_bands_port_t    *port;
+    const dgx_bands_scanned_t *scanned; /* nothing below is asked of a driver that gives this */
+    void                      *context;
     int                     step; /* a piece starts at a multiple of so many columns and is as many wide: 1, 2, 4 .. 16; the screen is, both ways */
     int                     buffers;                   /* 1 .. DGX_BANDS_BUFFERS */
     uint8_t                *buffer[DGX_BANDS_BUFFERS]; /* those the driver lends, for a band of the longer side; NULL: memory is taken */
@@ -167,6 +185,15 @@ typedef struct dgx_bands_t
     dgx_bands_way_t way;
     void (*stop)(dgx_screen_t *scr); /* dgx_bands_stop(), for dgx_screen_destroy() */
     uint8_t *own[DGX_BANDS_BUFFERS]; /* the buffers the driver has not lent */
+    /* of a display with one frame buffer that is scanned all the time */
+    dgx_screen_t *scr;
+    void         *display; /* the context of way.scanned */
+    bool          holds;   /* a piece is drawn and not copied yet: */
+    dgx_band_t    held;
+    int64_t       held_us; /* and when it may be */
+    /* what copying a pixel takes, over a whole frame, far behind the scan and near: more at once, less by an eighth of the difference a frame */
+    uint32_t copy_ps[2];
+    uint32_t copied_us[2], copied_px[2]; /* the pieces of the frame so far */
     int      longest;                /* the side they are for */
     int      width, height;          /* of the screen when the bands were counted, */
     uint8_t  turn;                   /* and how it lay, a dgx_output_orientation_t */

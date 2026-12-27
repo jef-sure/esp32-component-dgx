@@ -79,6 +79,7 @@ void     dgx_rgb_orientation(dgx_bus_protocols_t *bus, bool mirror_x, bool mirro
 void     dgx_rgb_clock_range(dgx_bus_protocols_t *bus, uint32_t min_hz, uint32_t max_hz) { (void)bus, (void)min_hz, (void)max_hz; }
 static void destroy(dgx_screen_t **scr) { free(*scr), *scr = NULL; }
 void     dgx_rgb_screen_functions(dgx_screen_t *scr) { scr->destroy = destroy; }
+void     dgx_rgb_bands(dgx_screen_t *scr, struct dgx_bands_way_t *way) {}
 
 static void begin(bool with_spi)
 {

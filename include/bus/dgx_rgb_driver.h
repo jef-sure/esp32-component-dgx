@@ -57,6 +57,14 @@ void dgx_rgb_clock_range(dgx_bus_protocols_t *bus, uint32_t min_hz, uint32_t max
 /** @brief Give a screen on this bus the drawing functions of a screen whose pixels are memory. */
 void dgx_rgb_screen_functions(dgx_screen_t *scr);
 
+/**
+ * @brief dgx_screen_control_t.bands of a display on this bus.
+ *
+ * With one frame buffer the pieces of dgx_bands.h go into it behind the
+ * scan; with two, and on an ESP32-S31, they go as any picture does.
+ */
+void dgx_rgb_bands(dgx_screen_t *scr, struct dgx_bands_way_t *way);
+
 #ifdef __cplusplus
 // @formatter:off
 }

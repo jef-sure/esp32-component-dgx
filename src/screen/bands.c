@@ -197,24 +197,27 @@ static int64_t dgx_bands_closes(const dgx_bander_t *bands, int64_t start, int ba
 
 /* what w pixels of 16 rows, or of the last ones, will cost to draw, a sixteenth more than they have cost: more pixels than then cost as many times more
  */
-static uint32_t dgx_bands_cost(const dgx_bands_row_t *row, uint32_t px)
+static uint32_t dgx_bands_cost(const dgx_bands_row_t *row, uint32_t px, bool spare)
 {
     uint32_t us = row->cost_px ? row->cost_us : DGX_BANDS_FIRST_US;
     if (row->cost_px && px > row->cost_px) us = us * px / row->cost_px;
     if (us > DGX_BANDS_COST_MOST) us = DGX_BANDS_COST_MOST;
-    return us + us / 16u;
+    return spare ? us + us / 16u : us;
 }
 
 /*
  * Whether all of the frame goes out in time for the scan that starts at
  * `start`: the drawing and the wire gone through from now on. Drawing waits
- * for a buffer, which is free when the piece two before the last one is out.
- * `was`: of a frame like the last one, and not of what is marked.
+ * for a buffer, which is free when the piece two before the last one is out,
+ * or the last one itself where there is one buffer.
+ * `was`: of a frame like the last one, and not of what is marked. `spare`:
+ * with some time to spare.
  */
-static bool dgx_bands_in_time(const dgx_bander_t *bands, int64_t now, int64_t start, bool was)
+static bool dgx_bands_in_time(const dgx_bander_t *bands, int64_t now, int64_t start, bool was, bool spare)
 {
     int64_t out[DGX_BANDS_BUFFERS - 1];
     memcpy(out, bands->out_us, sizeof(out));
+    const int ahead = bands->buffers > 1 ? 0 : DGX_BANDS_BUFFERS - 2;
     int64_t t = now;
     for (int step = 0; step < bands->count; ++step) {
         const int              band = bands->scan.reversed ? bands->count - 1 - step : step;
@@ -226,15 +229,15 @@ static bool dgx_bands_in_time(const dgx_bander_t *bands, int64_t now, int64_t st
         uint32_t  px = 0;
         for (int i = 0; i < spans; ++i)
             px += (uint32_t)((span[i].right - span[i].left + 1) * h);
-        const uint32_t cost  = dgx_bands_cost(row, px);
+        const uint32_t cost  = dgx_bands_cost(row, px, spare);
         const int64_t  opens = dgx_bands_opens(bands, start, band), closes = dgx_bands_closes(bands, start, band);
         for (int i = 0; i < spans; ++i) {
             const int w = span[i].right - span[i].left + 1;
-            if (t < out[0]) t = out[0];
+            if (t < out[ahead]) t = out[ahead];
             t += cost * (uint32_t)(w * h) / px + bands->over_us;
             int64_t at = t > out[DGX_BANDS_BUFFERS - 2] ? t : out[DGX_BANDS_BUFFERS - 2];
             if (at < opens) at = opens;
-            at += bands->port->send_us(bands->context, w, h);
+            at += bands->port->send_us(bands->context, w, h, at - opens + bands->scan.margin_us < bands->scan.near_us);
             if (at > closes) return false;
             memmove(out, out + 1, sizeof(out) - sizeof(out[0]));
             out[DGX_BANDS_BUFFERS - 2] = at;
@@ -255,11 +258,13 @@ static bool dgx_bands_find(const dgx_bander_t *bands, int64_t now, int64_t from,
     if (start + period <= now) start += (now - start) / period * period;
     while (start < from)
         start += period;
-    for (int i = 0; i < DGX_BANDS_SCANS; ++i, start += period)
-        if (dgx_bands_in_time(bands, now, start, was)) {
-            *found = start;
-            return true;
-        }
+    /* with nothing to spare a frame may still be whole; one that keeps to no scan is not */
+    for (int spare = 1; spare >= 0; --spare)
+        for (int i = 0; i < DGX_BANDS_SCANS; ++i)
+            if (dgx_bands_in_time(bands, now, start + i * (int64_t)period, was, spare)) {
+                *found = start + i * (int64_t)period;
+                return true;
+            }
     return false;
 }
 
@@ -369,7 +374,8 @@ static void dgx_bands_hand_over(dgx_bander_t *bands)
     int64_t at = opens > now ? opens : now;
     if (at < bands->out_us[DGX_BANDS_BUFFERS - 2]) at = bands->out_us[DGX_BANDS_BUFFERS - 2];
     memmove(bands->out_us, bands->out_us + 1, sizeof(bands->out_us) - sizeof(bands->out_us[0]));
-    const uint32_t send_us               = bands->port->send_us(bands->context, piece->w, piece->h);
+    const bool     near                  = bands->timed && at - opens + bands->scan.margin_us < bands->scan.near_us;
+    const uint32_t send_us               = bands->port->send_us(bands->context, piece->w, piece->h, near);
     bands->out_us[DGX_BANDS_BUFFERS - 2] = at + send_us;
     memmove(bands->opens_us, bands->opens_us + 1, sizeof(bands->opens_us) - sizeof(bands->opens_us[0]));
     memmove(bands->send_us, bands->send_us + 1, sizeof(bands->send_us) - sizeof(bands->send_us[0]));
@@ -462,7 +468,7 @@ static bool dgx_bands_plain_scan(void *context, dgx_bands_scan_t *scan)
     return false;
 }
 
-static uint32_t dgx_bands_plain_send_us(void *context, int w, int h)
+static uint32_t dgx_bands_plain_send_us(void *context, int w, int h, bool near)
 {
     return 0; /* asked only for the times of a frame that keeps to a scan */
 }
@@ -521,6 +527,96 @@ static const dgx_bands_port_t dgx_bands_plain = {
     .frame   = dgx_bands_plain_frame,
 };
 
+/* ---- a screen with one frame buffer that is scanned all the time: a piece is copied into it behind the scan ---- */
+
+/* what copying a pixel is taken to cost before a frame has been copied, and what comes on top of the pixels of a piece */
+#define DGX_BANDS_COPY_PS 60000u
+#define DGX_BANDS_COPY_US 10u
+/* a smaller frame tells little of what a pixel takes */
+#define DGX_BANDS_COPY_PX 1024u
+
+static int64_t dgx_bands_scanned_now(void *context)
+{
+    const dgx_bands_t *bands = (const dgx_bands_t *)context;
+    return bands->way.scanned->now(bands->display);
+}
+
+static bool dgx_bands_scanned_scan(void *context, dgx_bands_scan_t *scan)
+{
+    const dgx_bands_t *bands = (const dgx_bands_t *)context;
+    return bands->way.scanned->scan(bands->display, scan);
+}
+
+static bool dgx_bands_scanned_across(void *context)
+{
+    const dgx_bands_t *bands = (const dgx_bands_t *)context;
+    return bands->way.scanned->across(bands->display);
+}
+
+static uint32_t dgx_bands_scanned_send_us(void *context, int w, int h, bool near)
+{
+    return DGX_BANDS_COPY_US + (uint32_t)((uint64_t)(w * h) * ((const dgx_bands_t *)context)->copy_ps[near] / 1000000u);
+}
+
+/* nothing goes out here: the copy is made where the bander waits for the buffer, so that its time is not taken for that of the call */
+static void dgx_bands_scanned_send(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at_us)
+{
+    dgx_bands_t *bands = (dgx_bands_t *)context;
+    bands->held        = (dgx_band_t){.scr = bands->bander.screen[bands->bander.drawn], .x = x, .y = y, .w = w, .h = h};
+    bands->held_us     = at_us;
+    bands->holds       = true;
+}
+
+static void dgx_bands_scanned_wait(void *context, int left)
+{
+    dgx_bands_t *bands = (dgx_bands_t *)context;
+    if (!bands->holds) return;
+    bands->holds            = false;
+    const dgx_band_t *piece = &bands->held;
+    bands->way.scanned->left(bands->display, piece, bands->held_us);
+    const int64_t from = dgx_bands_scanned_now(bands);
+    dgx_vscreen_to_screen(bands->scr, piece->x, piece->y, piece->scr, 0);
+    const int64_t took = dgx_bands_scanned_now(bands) - from;
+    /* an untimed piece may be near the scan too: it is taken for a far one */
+    const dgx_bander_t *bander = &bands->bander;
+    const int           band   = (bander->across ? piece->x : piece->y) / DGX_BANDS_ROWS;
+    const bool near = bander->timed && from - dgx_bands_opens(bander, bander->scan_us, band) + bander->scan.margin_us < bander->scan.near_us;
+    bands->copied_us[near] += took < DGX_BANDS_COST_MOST ? (uint32_t)took : DGX_BANDS_COST_MOST;
+    bands->copied_px[near] += (uint32_t)(piece->w * piece->h);
+}
+
+/* one piece may take more than another: what a frame takes is steadier */
+static void dgx_bands_scanned_count(dgx_bands_t *bands)
+{
+    for (int near = 0; near < 2; ++near) {
+        const uint32_t us = bands->copied_us[near], px = bands->copied_px[near], kept = bands->copy_ps[near];
+        bands->copied_us[near] = bands->copied_px[near] = 0;
+        if (px < DGX_BANDS_COPY_PX) continue;
+        uint64_t ps = (uint64_t)us * 1000000u / px;
+        /* a frame that was held up by another task does not put the next ones off for long */
+        if (ps > 2u * (uint64_t)kept) ps = 2u * (uint64_t)kept;
+        bands->copy_ps[near] = ps >= kept ? (uint32_t)ps : kept - (kept - (uint32_t)ps + 7u) / 8u;
+    }
+}
+
+static void dgx_bands_scanned_frame(void *context, bool begins)
+{
+    dgx_bands_t *bands = (dgx_bands_t *)context;
+    dgx_bands_scanned_wait(context, 0);
+    if (!begins) dgx_bands_scanned_count(bands);
+    dgx_bands_plain_frame(bands->scr, begins);
+}
+
+static const dgx_bands_port_t dgx_bands_scanned = {
+    .now     = dgx_bands_scanned_now,
+    .scan    = dgx_bands_scanned_scan,
+    .send_us = dgx_bands_scanned_send_us,
+    .send    = dgx_bands_scanned_send,
+    .wait    = dgx_bands_scanned_wait,
+    .across  = dgx_bands_scanned_across,
+    .frame   = dgx_bands_scanned_frame,
+};
+
 /* ---- the calls of the program, include/dgx_bands.h ---- */
 
 static uint8_t dgx_bands_turn(const dgx_screen_t *scr)
@@ -571,6 +667,16 @@ esp_err_t dgx_bands_start(dgx_screen_t *scr)
     bands->height        = scr->height;
     dgx_bands_way_t *way = &bands->way;
     if (scr->control && scr->control->bands) scr->control->bands(scr, way);
+    if (way->scanned) {
+        bands->scr     = scr;
+        bands->display = way->context;
+        bands->copy_ps[0] = bands->copy_ps[1] = DGX_BANDS_COPY_PS;
+        way->port      = &dgx_bands_scanned;
+        way->context   = bands;
+        way->step      = 1;
+        way->buffers   = 1;
+        way->mixes     = true;
+    }
     const bool plain = !way->port;
     if (plain) *way = (dgx_bands_way_t){.port = &dgx_bands_plain, .context = scr, .step = 1, .buffers = 1, .mixes = true};
     const size_t bytes = dgx_color_points_to_bytes(scr->color_bits, (uint32_t)longest * DGX_BANDS_ROWS);

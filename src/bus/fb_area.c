@@ -390,6 +390,50 @@ uint32_t dgx_fb_area_get_pixel(const dgx_fb_area_t *area, uint16_t x, uint16_t y
     return (uint32_t)from[r] << 16 | (uint32_t)from[1] << 8 | from[2 - r];
 }
 
+/* rows of the picture taken together where they run down the panel: as many pixels as a line of 64 bytes holds */
+#define DGX_FB_AREA_ACROSS 32u
+
+typedef uint16_t __attribute__((may_alias)) dgx_fb_half_t;
+
+/* `count` pixels that lie `step` bytes apart, to places one after another */
+static inline __attribute__((always_inline)) void dgx_fb_area_gather(uint8_t *_to, const uint8_t *from, ptrdiff_t step, uint32_t count)
+{
+#define DGX_FB_AREA_PIXEL(n) (*(const dgx_fb_half_t *)(const void *)(from + (n) * step))
+    dgx_fb_half_t *to = (dgx_fb_half_t *)(void *)_to;
+    if (((uintptr_t)to & 2u) && count) {
+        *to++ = DGX_FB_AREA_PIXEL(0);
+        from += step;
+        --count;
+    }
+    dgx_fb_word_t *wp = (dgx_fb_word_t *)(void *)to;
+    for (uint32_t fours = count >> 2; fours; --fours, wp += 2, from += 4 * step) {
+        wp[0] = (uint32_t)DGX_FB_AREA_PIXEL(0) | (uint32_t)DGX_FB_AREA_PIXEL(1) << 16;
+        wp[1] = (uint32_t)DGX_FB_AREA_PIXEL(2) | (uint32_t)DGX_FB_AREA_PIXEL(3) << 16;
+    }
+    to = (dgx_fb_half_t *)(void *)wp;
+    for (count &= 3u; count; --count, from += step) *to++ = DGX_FB_AREA_PIXEL(0);
+#undef DGX_FB_AREA_PIXEL
+}
+
+void dgx_fb_area_put_rows(const dgx_fb_area_t *area, uint16_t left, uint16_t top, uint16_t width, uint16_t height, const uint8_t *rows, uint32_t pitch)
+{
+    if (!area->swap_xy) {
+        for (uint32_t r = 0; r < height; ++r, rows += pitch) {
+            if (area->mirror_x) dgx_fb_area_gather(dgx_fb_area_pixel(area, left + width - 1u, top + r), rows + (width - 1u) * 2u, -2, width);
+            else memcpy(dgx_fb_area_pixel(area, left, top + r), rows, (size_t)width * 2u);
+        }
+        return;
+    }
+    /* a column of the picture is a run along a row of the panel, from its last pixel when the panel is mirrored */
+    for (uint32_t r = 0; r < height; r += DGX_FB_AREA_ACROSS) {
+        const uint32_t  count = height - r < DGX_FB_AREA_ACROSS ? height - r : DGX_FB_AREA_ACROSS;
+        const uint32_t  first = area->mirror_x ? r + count - 1u : r;
+        const ptrdiff_t step  = area->mirror_x ? -(ptrdiff_t)pitch : (ptrdiff_t)pitch;
+        for (uint32_t x = 0; x < width; ++x)
+            dgx_fb_area_gather(dgx_fb_area_pixel(area, left + x, top + first), rows + first * pitch + x * 2u, step, count);
+    }
+}
+
 void dgx_fb_area_fill(dgx_fb_area_t *area, uint16_t x, uint16_t y, uint16_t width, uint16_t height, uint32_t color)
 {
     /*

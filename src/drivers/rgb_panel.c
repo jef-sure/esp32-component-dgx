@@ -200,12 +200,14 @@ static esp_err_t dgx_rgb_panel_display(dgx_screen_t *scr, bool on)
 static const dgx_screen_control_t dgx_rgb_panel_control = {
     .orientation = dgx_rgb_panel_orientation,
     .backlight   = dgx_rgb_panel_backlight,
+    .bands       = dgx_rgb_bands,
 };
 
 /* of a panel that takes commands */
 static const dgx_screen_control_t dgx_rgb_panel_commands_control = {
     .orientation = dgx_rgb_panel_orientation,
     .backlight   = dgx_rgb_panel_backlight,
+    .bands       = dgx_rgb_bands,
     .display     = dgx_rgb_panel_display,
 };
 

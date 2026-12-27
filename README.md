@@ -2036,8 +2036,8 @@ How it was measured, and the least heap of each program:
   pixels; an 8-bit one through a table of colors.
 - A picture drawn and sent by bands, on any color display: the program draws
   what has changed piece by piece in small buffers of internal memory. A
-  CO5300 AMOLED then needs no copy of its screen, and its frames are timed to
-  the scan of the panel.
+  CO5300 AMOLED then needs no copy of its screen, an RGB panel no second frame
+  buffer, and the frames are timed to the scan so that they do not tear.
 - One translucent overlay layer per screen, mixed into everything that comes
   from a virtual screen: buttons over a game.
 - Sprites and icons of 1, 4 or 8 bits a pixel kept in flash, drawn into an

@@ -321,12 +321,52 @@ and the free memory did not change.
 
 ## Two frame buffers
 
-With one frame buffer a moving picture may tear: drawing goes into the
+With one frame buffer a moving picture may tear, unless it is sent by bands
+(the next section): drawing goes into the
 frame being sent. With two it does not, and the bars on the board ran even;
 in exchange a picture waits for the frame that shows it. At 33 MHz a band of
 800x160 put from a virtual screen went 35 times a second with one frame
 buffer and 29 with two, and the picture of colors took 77 ms and 96 ms. The
 second frame buffer takes another 750 KB of PSRAM.
+
+## One frame buffer and no tearing
+
+A picture sent by bands, [include/dgx_bands.h](../include/dgx_bands.h),
+goes into one frame buffer behind the scan: DGX copies a piece as soon as the
+rows it goes to have been read for the panel, and all the pieces of a frame
+are there before the next pass comes to them. So a pass shows the whole
+frame, and the second frame buffer, 450 KB for 480x480, is not needed. The
+program asks for `DgxRgbOneFrame` and calls `dgx_bands_start()`; there is
+nothing else to set. How to draw by bands is in
+[A picture sent by bands](api-en.md#a-picture-sent-by-bands).
+
+A frame has a little less than two passes of the scan to be drawn and copied
+in; one that takes longer tears.
+
+An Elecrow CrowPanel 2.1" (ESP32-S3, 480x480, 16 MHz, 60.6 passes a second,
+the bus with bounce buffers of 10 rows), ESP-IDF 5.5.4, the display and the
+drawing on the same core, 2.5 s a row. Torn passes are counted by the
+interrupt of the bus from what it copies for the panel:
+
+| What changes | Drawing a band of 16 rows takes | Frames a second | Torn passes |
+| --- | --- | --- | --- |
+| Figures: a bar of 40x300 and a circle | 0.04 ms, the part of it that changes | 60.6 | none |
+| The whole screen | up to 0.45 ms | 60.6 | none |
+| The whole screen | 0.5 ms | 40 | none |
+| The whole screen | 0.55 to 0.65 ms | 30 | none |
+| The whole screen | 0.7 ms | 30 | 1 of 152 |
+| The whole screen, two frame buffers | up to 0.35 ms | 30 | none |
+
+One frame buffer is the faster here because of the cache. The rows the bus
+has just read are still in it, and a pixel written there right behind the
+scan takes 8 ns; 1.5 ms later it takes 50 ns.
+
+The same holds in all eight orientations: with 0.3 ms a band the whole screen
+went at 60.6 frames a second in each, with no torn pass.
+
+An ESP32-S31 has no bounce buffers, and DGX does not know which rows its GDMA
+has read: there the pieces go out as they are ready, and two frame buffers
+are what keeps a picture from tearing.
 
 ## The counters
 

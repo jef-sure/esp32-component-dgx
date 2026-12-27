@@ -20,6 +20,19 @@ Added:
   at 80 MHz the whole screen goes at 60 frames a second without tearing while a
   band takes up to 450 µs to draw, and at 30 with 850 µs; a slower frame tears.
   See docs/panels-en.md.
+- **An RGB panel with one frame buffer and no tearing:** the pieces of
+  dgx_bands.h go into the frame buffer right behind the scan. On an Elecrow
+  CrowPanel 2.1" (ESP32-S3, 480x480 at 16 MHz) the whole screen goes at 60
+  frames a second while a band takes up to 0.45 ms to draw, twice as many as
+  with two frame buffers, and takes 450 KB of PSRAM less. Not on an ESP32-S31.
+  See docs/rgb-display-en.md, "One frame buffer and no tearing".
+
+Faster:
+
+- **Pictures on a turned RGB screen.** Pixels of a virtual screen are copied
+  along the rows of the panel in all eight orientations: 15 to 26 ns a pixel
+  on the same board with the picture mirrored or on its side, where it was
+  70 to 100.
 
 ## 0.13.3 - 2026-12-27
 
