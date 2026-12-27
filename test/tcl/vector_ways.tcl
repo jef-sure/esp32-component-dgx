@@ -109,17 +109,36 @@ foreach type {int8 uint8 int16 int32 float rgb565 rgb888} {
         same "$type part $x,$y" $a [at $v $n]
     }
 }
-# no vector: the index is the name of a field, as it was written
+# no vector: one index is that of a list, two are the name of a field as it was written
 set i 5
 set y 2
 set f 7
 set c [catch {set a $f($i-1)} a]
-same "field -" $a {can't read "f(5-1)": variable isn't array}
+same "field -" $a {can't read "f(4)": list index out of range}
 set c [catch {set a $f($i+1, $y-7)} a]
 same "field + and -" $a {can't read "f(5+1, 2-7)": variable isn't array}
 set c [catch {set a [expr {$f($i,$y+3) ?? 0}]} a]
 same "field ??" $a {can't read "f(5,2+3)": variable isn't array}
 set c [catch {set f($i-1) 8; list} a]
-same "field written" $a {can't set "f(5-1)": variable isn't array}
+same "field written" $a {can't set "f(4)": list index out of range}
 set c [catch {set a $f(4)} a]
-same "field 4" $a {can't read "f(4)": variable isn't array}
+same "field 4" $a {can't read "f(4)": list index out of range}
+# a vector in a list, and in a list in it
+set v [vector new int16 4]
+vector set $v 0 {5 6 7 8}
+set l [list 0 $v [list $v]]
+set i 1
+set x 3
+same "path read" "$l(1.0) $l($i.$x) $l(2.0.$i) $l($i.$x-1)" "5 8 6 7"
+set a [set l($i.$x) 70000]
+same "path set" "$a [at $v 3]" "4464 4464"
+set l($i.0) 1
+incr l($i.0)
+incr l(2.0.1) 3
+same "path written" [vector get $v] "2 9 7 4464"
+same "path ??" "[expr {$l($i.4) ?? 9}] [expr {$l($i.$x+1) ?? 0}] [expr {$l($i.$x) ?? 0}]" "9 0 4464"
+set c [catch {set l($i.4) 1} a]
+same "path outside" "$c $a" {1 can't set "l(1.4)": outside the vector of 4}
+vector destroy $v
+set c [catch {set a $l($i.0)} a]
+same "path dead" $c 1

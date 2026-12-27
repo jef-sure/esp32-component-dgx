@@ -2640,6 +2640,14 @@ static bool check_cfield(dgxt_comp_t *c, const char *name, size_t len, const cha
             name++, len--;
     const dgxt_tcmd_struct_t *st = global ? dgxt_tcmd_struct(c->opts.cmds, name, len) : NULL;
     if (!st || dgxt_cstruct_find(&st->desc, field, flen) >= 0) return true;
+    /* of a path the first step is the field */
+    if (!dgxt_path_whole(field, flen)) {
+        const char *rest = field, *step;
+        size_t      left = flen, slen;
+        dgxt_path_step(&rest, &left, &step, &slen);
+        if (dgxt_cstruct_find(&st->desc, step, slen) >= 0) return true;
+        field = step, flen = slen;
+    }
     char text[DGXT_COMPILE_ERROR_MAX];
     dgxt_cstruct_field_error(&st->desc, name, len, field, flen, text, sizeof text);
     return dgxt_comp_fail(c, pos, text, NULL);
@@ -2737,11 +2745,15 @@ typedef struct
     {
         uint32_t part, count; /* of a substitution its parts; part NONE for an integer */
         int32_t  k;
-    } v[4];
+        uint32_t start, len; /* a step written out: part is STEP */
+    } v[DGXT_PATH_MAX];
     uint32_t n;
     uint8_t  shape;
     int8_t   add[2]; /* what elem_index() took from the values */
+    bool     path;   /* the steps of a path, as PATH takes them */
 } index_t;
+
+#define STEP (NONE - 1)
 
 /* reads the index in count parts from first, skip bytes left off its start and cut off its end; false when it is no such index */
 static bool split_index(const dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t skip, uint32_t cut, index_t *ix)
@@ -2791,10 +2803,62 @@ static bool split_index(const dgxt_comp_t *c, uint32_t first, uint32_t count, ui
     return next == AFTER || next == END;
 }
 
+/*
+ * As split_index(), of a path (PATH of code.h): steps with dots between, each written out, or a substitution, or, one of
+ * them, a substitution and a small constant added to it. A name after a dot, and a step in pieces, are left to the text.
+ */
+static bool split_path(const dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t skip, uint32_t cut, index_t *ix)
+{
+    bool open = true; /* a step may begin here */
+    *ix       = (index_t){.path = true};
+    for (uint32_t i = first; i < first + count; i++) {
+        dgxt_part_t t = *part_at(c, i);
+        if (i == first) t.start += skip, t.len -= skip;
+        if (i == first + count - 1) t.len -= cut;
+        if (t.kind == DGXT_PART_BS) return false;
+        if (t.kind != DGXT_PART_TEXT) {
+            if (!open || ix->n == DGXT_PATH_MAX) return false;
+            ix->v[ix->n].part    = i;
+            ix->v[ix->n++].count = 1 + t.count;
+            open                 = false;
+            i += t.count;
+            continue;
+        }
+        const char *s = c->p.src + t.start, *end = s + t.len;
+        if (!open && s < end && *s != '.') {
+            /* after a substitution: + or - and an integer, once */
+            const char *from = s;
+            int32_t     k;
+            while (s < end && *s != '.')
+                s++;
+            if (ix->add[0] || (*from != '+' && *from != '-') || !dgxt_comp_exact_int(from + 1, (size_t)(s - from - 1), &k) || k <= 0 || k > 127)
+                return false;
+            ix->add[0] = (int8_t)(*from == '+' ? k : -k);
+            ix->shape  = (uint8_t)((ix->n - 1) << 4);
+        }
+        while (s < end) {
+            if (!open) {
+                s++, open = true;
+                continue;
+            }
+            const char *from = s;
+            while (s < end && *s != '.')
+                s++;
+            if (s == from || ix->n == DGXT_PATH_MAX || (s == end && i != first + count - 1)) return false;
+            ix->v[ix->n].part  = STEP;
+            ix->v[ix->n].start = (uint32_t)(from - c->p.src);
+            ix->v[ix->n++].len = (uint32_t)(s - from);
+            open               = false;
+        }
+    }
+    ix->shape |= (uint8_t)ix->n;
+    return !open;
+}
+
 /* an index of an instruction: a small constant after a sign is no value but a part of the instruction */
 static bool elem_index(const dgxt_comp_t *c, uint32_t first, uint32_t count, uint32_t skip, uint32_t cut, index_t *ix)
 {
-    if (!split_index(c, first, count, skip, cut, ix)) return false;
+    if (!split_index(c, first, count, skip, cut, ix)) return split_path(c, first, count, skip, cut, ix) && ix->n > 1;
     uint32_t to = 0, from = 0;
     for (uint32_t k = 0; k < ((ix->shape & DGXT_ELEM_TWO) ? 2u : 1u); k++) {
         const uint32_t sign = ix->shape >> 2 * k & DGXT_ELEM_SIGN;
@@ -2814,6 +2878,11 @@ static bool push_index(dgxt_comp_t *c, const index_t *ix, uint32_t depth)
 {
     for (uint32_t i = 0; i < ix->n; i++) {
         dgxt_num_t k = {DGXT_NUM_INT, {.i = ix->v[i].k}};
+        if (ix->v[i].part == STEP) {
+            const char *s = c->p.src + ix->v[i].start;
+            if (!(dgxt_comp_exact_int(s, ix->v[i].len, &k.i) ? push_number(c, &k) : dgxt_comp_push_text(c, s, ix->v[i].len))) return false;
+            continue;
+        }
         if (!(ix->v[i].part == NONE ? push_number(c, &k) : push_parts(c, ix->v[i].part, ix->v[i].count, depth, 0, 0))) return false;
     }
     return true;
@@ -2832,6 +2901,7 @@ static bool elem_var(dgxt_comp_t *c, const char *name, size_t len, const index_t
     v->form  = DGXT_CFORM_ELEM;
     v->shape = ix->shape;
     v->index = NONE;
+    v->path  = ix->path;
     memcpy(v->add, ix->add, sizeof v->add);
     return v->base != DGXT_ELEM_NAMED || text_const(c, name, len, &v->operand);
 }
@@ -2845,7 +2915,8 @@ bool dgxt_comp_elem(dgxt_comp_t *c, const dgxt_cvar_t *v, uint8_t what)
                        (uint8_t)(v->operand >> 8),
                        (uint8_t)v->add[0],
                        (uint8_t)v->add[1]};
-    return put(c, bytes, sizeof bytes, NONE);
+    if (v->path) bytes[0] = DGXT_I_PATH;
+    return put(c, bytes, sizeof bytes - v->path, NONE);
 }
 
 bool dgxt_comp_var_elem(dgxt_comp_t *c, const dgxt_ccmd_t *cmd, uint32_t i, dgxt_cvar_t *v)
@@ -2935,7 +3006,8 @@ static bool load_var(dgxt_comp_t *c, const char *name, size_t len, uint32_t pos,
         index_t ix;
         /* one value stays a field where a list is read: that of a structure is made a list in its place */
         if (elem_index(c, index_part, index_count, 0, 0, &ix) && !index_of_field(&ix) && (ix.n > 1 || ix.shape || op != DGXT_VAR_LOAD_LIST))
-            return push_index(c, &ix, depth + 1) && elem_var(c, name, len, &ix, &v) && dgxt_comp_elem(c, &v, DGXT_ELEM_LOAD);
+            return push_index(c, &ix, depth + 1) && elem_var(c, name, len, &ix, &v) &&
+                   dgxt_comp_elem(c, &v, ix.path && op == DGXT_VAR_LOAD_LIST ? DGXT_PATH_LIST >> DGXT_ELEM_SHIFT | DGXT_ELEM_LOAD : DGXT_ELEM_LOAD);
         if (!push_parts(c, index_part, index_count, depth + 1, 0, 0)) return false;
     }
     return dgxt_comp_var_op(c, &v, op, 0);
@@ -3378,9 +3450,9 @@ static bool elem_else(dgxt_comp_t *c, uint32_t part, uint32_t depth, uint8_t wha
     const char       *name = c->p.src + t.start;
     index_t           ix;
     dgxt_cvar_t       v;
-    if (!elem_index(c, part + 1, t.count, 0, 0, &ix))
-        return dgxt_comp_fail(c, t.start, "bad index of an element before \"??\": must be integer?[+-]integer?, or two of them with a comma between",
-                              NULL);
+    if (!elem_index(c, part + 1, t.count, 0, 0, &ix) && !split_path(c, part + 1, t.count, 0, 0, &ix))
+        return dgxt_comp_fail(
+            c, t.start, "bad index of an element before \"??\": must be integer?[+-]integer?, two of them with a comma between, or a path", NULL);
     if (what == DGXT_ELEM_LOAD) return push_index(c, &ix, depth);
     return var_base(c, name, t.len, t.start, true, &v) && elem_var(c, name, t.len, &ix, &v) && dgxt_comp_elem(c, &v, what);
 }

@@ -359,7 +359,7 @@ INST_CASES := $(sort $(wildcard cases/inst/*.cases))
 
 all: $(addprefix run-, $(TESTS))
 all: $(addprefix $(BUILD)/, $(TOOLS))
-all: run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-example run-lines run-consts run-phrases
+all: run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-example run-lines run-consts run-phrases run-path-ways
 all: run-tclc-build
 ifeq ($(PAGES),0)
 all: run-pages
@@ -448,6 +448,10 @@ run-lines: $(BUILD)/dgx_tclc $(BUILD)/test_tcl_lines
 run-oracle:
 	python3 oracle.py $(CASES)
 
+# a path as an instruction beside the same path as a text
+run-path-ways: $(BUILD)/dgx_tclsh
+	python3 path_ways.py $< 1 40
+
 run-%: $(BUILD)/%
 	./$<
 
@@ -478,7 +482,7 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-pages run-race run-example run-lines run-consts run-phrases
+.PHONY: all clean run-path-ways run-cases run-cases-nolines run-cases-inst run-oracle run-gen run-libs run-build run-pages run-race run-example run-lines run-consts run-phrases
 .PHONY: run-tclc-build
 .PHONY: run-32
 .PHONY: $(OOM_RUNS)

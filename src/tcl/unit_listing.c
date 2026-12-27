@@ -15,6 +15,9 @@
 /* ---- Instructions ------------------------------------------------------- */
 
 // clang-format off
+/* by dgxt_elem_what_t */
+static const char *const elem_whats[DGXT_ELEM_WHATS] = {"load", "load.zero", "load.else", "store", "incr", "store.void", "incr.void"};
+
 const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_INVALID]       = "invalid",
     [DGXT_I_PUSH_EMPTY]    = "push.empty",
@@ -115,6 +118,7 @@ const char *const dgxt_insn_names[DGXT_I_COUNT] = {
     [DGXT_I_UPVAR_L]      = "upvar.l",
     [DGXT_I_ELEM]         = "elem",
     [DGXT_I_ELEM_CALL]    = "elem.call",
+    [DGXT_I_PATH]         = "path",
     [DGXT_I_ADD_LLS] = "add.lls",
     [DGXT_I_SUB_LLS] = "sub.lls",
     [DGXT_I_MUL_LLS] = "mul.lls",
@@ -551,11 +555,27 @@ static void out_operands(out_t *o, const dgxt_unit_t *u, uint32_t block, const d
     case DGXT_I_LSET_G:
         out_name(o, u, in->a);
         break;
+    case DGXT_I_PATH: {
+        /* load.list v s.s+1.s: what is done, the variable, the steps as they lie, each an s, and the constant added to one */
+        const uint32_t form = in->b & DGXT_ELEM_FORM;
+        out_str(o, elem_whats[(in->b & ~DGXT_PATH_LIST) >> DGXT_ELEM_SHIFT]);
+        if (in->b & DGXT_PATH_LIST) out_str(o, ".list");
+        out(o, " ", 1);
+        if (form == DGXT_ELEM_LOCAL) out_local(o, u, block, in->a);
+        else if (form == DGXT_ELEM_GLOBAL) out_name(o, u, in->a);
+        else out_str_const(o, u, in->a);
+        for (uint32_t k = 0; k < (in->cmp & 15u); k++) {
+            out(o, k ? ".s" : " s", 2);
+            if (!in->imm || k != in->cmp >> 4) continue;
+            if (in->imm > 0) out(o, "+", 1);
+            out_int(o, in->imm);
+        }
+        break;
+    }
     case DGXT_I_ELEM: {
         /* load v i-i,i+1: what is done, the variable, the values of the index as they lie, each an i, and the constants added */
-        static const char *const what[DGXT_ELEM_WHATS] = {"load", "load.zero", "load.else", "store", "incr", "store.void", "incr.void"};
-        const uint32_t           form                  = in->b & DGXT_ELEM_FORM;
-        out_str(o, what[in->b >> DGXT_ELEM_SHIFT]);
+        const uint32_t form = in->b & DGXT_ELEM_FORM;
+        out_str(o, elem_whats[in->b >> DGXT_ELEM_SHIFT]);
         out(o, " ", 1);
         if (form == DGXT_ELEM_LOCAL) out_local(o, u, block, in->a);
         else if (form == DGXT_ELEM_GLOBAL) out_name(o, u, in->a);

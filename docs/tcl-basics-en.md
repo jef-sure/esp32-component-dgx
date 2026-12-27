@@ -949,6 +949,26 @@ kitchen: 21.5 C
 hall: 19.0 C
 ```
 
+A structure in a list is changed in its place by a path: the index of the
+element, a dot and the field.
+
+```tcl
+struct lamp {name {on 0}}
+set room [list [lamp desk] [lamp shelf]]
+set i 1
+set room($i.on) 1
+puts "$room($i.name) $room($i.on)"
+puts $room
+```
+
+```
+shelf 1
+{name desk on 0} {name shelf on 1}
+```
+
+A path may go on, `$cards(0.flaps.end.rush)`, through lists and structures
+at any depth. See [Paths](tcl-reference-en.md#paths) in the reference.
+
 A field the structure does not have is an error, and so are more values
 than fields:
 

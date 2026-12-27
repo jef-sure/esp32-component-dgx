@@ -172,6 +172,7 @@ typedef enum
     OPS_NAME8_N,       /* u8 u8 */
     OPS_NAME8_N_CONST, /* u8 u8 u16 */
     OPS_ELEM,          /* u8 u8 u16 i8 i8 */
+    OPS_PATH,          /* u8 u8 u16 i8 */
 } ops_t;
 
 static uint16_t u16_at(const uint8_t *p)
@@ -186,7 +187,7 @@ static int32_t i32_at(const uint8_t *p)
 
 /* by the opcodes from DGXT_I_JOINED on (code.h) */
 // clang-format off
-const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX] = {
+const uint8_t dgxt_joined[DGXT_I_JOINED_END - DGXT_I_JOINED][DGXT_JOINED_MAX] = {
 #define J(op) [DGXT_I_##op - DGXT_I_JOINED]
     J(ADD_LLS)         = {DGXT_I_LOAD_L, DGXT_I_ADD_L},
     J(SUB_LLS)         = {DGXT_I_LOAD_L, DGXT_I_SUB_L},
@@ -291,7 +292,7 @@ static uint8_t joins_at(const uint8_t *code, uint32_t size, uint32_t pc, uint32_
     uint8_t  best   = 0;
     uint32_t second = pc + first < size ? code[pc + first] : DGXT_I_INVALID;
     *len            = 0;
-    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_JOINED_END; op++) {
         const uint8_t *of = dgxt_joined[op - DGXT_I_JOINED];
         if (of[0] != code[pc] || of[1] != second) continue;
         uint32_t n = dgxt_joined_len(code, size, pc, (uint8_t)op);
@@ -418,6 +419,8 @@ static ops_t layout(uint8_t op)
         return OPS_FOREACH;
     case DGXT_I_ELEM:
         return OPS_ELEM;
+    case DGXT_I_PATH:
+        return OPS_PATH;
     default:
         return OPS_NONE;
     }
@@ -430,7 +433,7 @@ static const uint8_t ops_len[] = {
     [OPS_SLOT_NAME] = 3, [OPS_FOREACH] = 3,       [OPS_FN_N] = 2,         [OPS_CONST_TGT] = 4, [OPS_I32] = 4,
     [OPS_SLOT] = 1,      [OPS_SLOT_INT] = 2,      [OPS_NAME_INT] = 3,     [OPS_CMP] = 3,       [OPS_I32_CMP] = 7,
     [OPS_SLOTS_CMP] = 5, [OPS_SLOT_I32_CMP] = 8,  [OPS_NAME_N_CONST] = 5, [OPS_FLAGS_I32] = 5, [OPS_SLOT_NAME_INT] = 4,
-    [OPS_NAME8_N] = 2,   [OPS_NAME8_N_CONST] = 4, [OPS_ELEM] = 6,
+    [OPS_NAME8_N] = 2,   [OPS_NAME8_N_CONST] = 4, [OPS_ELEM] = 6,          [OPS_PATH] = 5,
 };
 
 bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn_t *in)
@@ -441,7 +444,7 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
     memset(in, 0, sizeof *in);
     in->target = DGXT_NONE16;
     if (op == DGXT_I_INVALID || op >= DGXT_I_COUNT) return false;
-    if (op >= DGXT_I_JOINED) {
+    if (op >= DGXT_I_JOINED && op < DGXT_I_JOINED_END) {
         in->joined = (uint8_t)op;
         op         = dgxt_insn_first((uint8_t)op);
     }
@@ -568,6 +571,12 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
         in->cmp = p[2];
         in->a   = u16_at(p + 3);
         in->imm = u16_at(p + 5);
+        break;
+    case OPS_PATH:
+        in->b   = p[1];
+        in->cmp = p[2];
+        in->a   = u16_at(p + 3);
+        in->imm = (int8_t)p[5];
         break;
     case OPS_NAME_INT:
         in->a   = u16_at(p + 1);
@@ -738,6 +747,12 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
         in->pop  = dgxt_elem_values(in->cmp) + (in->b >> DGXT_ELEM_SHIFT >= DGXT_ELEM_LOAD_ELSE);
         in->push = in->b >> DGXT_ELEM_SHIFT < DGXT_ELEM_STORE_VOID;
         break;
+    case DGXT_I_PATH: {
+        const uint32_t what = (in->b & ~DGXT_PATH_LIST) >> DGXT_ELEM_SHIFT;
+        in->pop             = (in->cmp & 15) + (what >= DGXT_ELEM_LOAD_ELSE);
+        in->push            = what < DGXT_ELEM_STORE_VOID;
+        break;
+    }
     default:
         /* PARAM_SET, _SET_VOID and _INCR pop a value; PARAM, PARAM_SET, PARAM_INCR and FIELD push one */
         if (op >= DGXT_I_PARAM && op <= DGXT_I_FIELD) in->pop = 0x0eu >> (op - DGXT_I_PARAM) & 1, in->push = 0x2bu >> (op - DGXT_I_PARAM) & 1;
@@ -1064,6 +1079,13 @@ static const char *check_operands(const dgxt_unit_t *u, uint32_t block, const dg
             const uint32_t added = in->imm >> 8 * k & 0xff;
             if (!added != !(shape & DGXT_ELEM_ADD << k) || added == 0x80 || (added && (k ? second : sign))) return "bad shape";
         }
+        if (form == DGXT_ELEM_LOCAL) return in->a < locals ? NULL : "local out of range";
+        return (form == DGXT_ELEM_GLOBAL ? name_is(u, in->a, DGXT_NAME_VARIABLE) : str_const(u, in->a)) ? NULL : "bad variable name";
+    }
+    case DGXT_I_PATH: {
+        const uint32_t form = in->b & DGXT_ELEM_FORM, what = (in->b & ~DGXT_PATH_LIST) >> DGXT_ELEM_SHIFT, steps = in->cmp & 15, at = in->cmp >> 4;
+        if (what >= DGXT_ELEM_WHATS || form > DGXT_ELEM_NAMED || ((in->b & DGXT_PATH_LIST) && what != DGXT_ELEM_LOAD)) return "bad flags";
+        if (!steps || steps > DGXT_PATH_MAX || (in->imm ? at >= steps || in->imm == INT8_MIN : at)) return "bad shape";
         if (form == DGXT_ELEM_LOCAL) return in->a < locals ? NULL : "local out of range";
         return (form == DGXT_ELEM_GLOBAL ? name_is(u, in->a, DGXT_NAME_VARIABLE) : str_const(u, in->a)) ? NULL : "bad variable name";
     }
@@ -1574,6 +1596,9 @@ static bool writes_self(const dgxt_insn_t *in)
         return !in->b;
     case DGXT_I_ELEM:
         /* a field written, when the variable holds no vector */
+        return (in->b & DGXT_ELEM_FORM) == DGXT_ELEM_LOCAL && in->b >> DGXT_ELEM_SHIFT >= DGXT_ELEM_STORE && !in->a;
+    case DGXT_I_PATH:
+        /* a read as a list writes too, the value becomes one where it lies: DGXT_PATH_LIST makes what greater than any write */
         return (in->b & DGXT_ELEM_FORM) == DGXT_ELEM_LOCAL && in->b >> DGXT_ELEM_SHIFT >= DGXT_ELEM_STORE && !in->a;
     default:
         return false;

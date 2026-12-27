@@ -84,7 +84,7 @@
  * function of expr, a core command, raises DGXT_VERSION. A change that gives
  * another meaning to what older modules hold raises DGXT_VERSION_MIN to it too.
  */
-#define DGXT_VERSION     20
+#define DGXT_VERSION     21
 #define DGXT_VERSION_MIN 20
 _Static_assert(DGXT_VERSION_MIN <= DGXT_VERSION, "a program takes the modules of its own format");
 
@@ -1053,6 +1053,10 @@ typedef enum
     DGXT_I_JUMP_CMP_SF,             /* push.float f, jump.cmp */
     DGXT_I_JUMP_CMP_SL,             /* load.l b, jump.cmp */
     DGXT_I_FOREACH_NEXT_LL,         /* foreach.next.l of one list and one variable, store.l.void d */
+    DGXT_I_JOINED_END,
+
+    /* new instructions go here, at the end: modules hold the numbers of those above */
+    DGXT_I_PATH = DGXT_I_JOINED_END, /* what, shape, variable, i8: pops the steps of a path, then a value; reads or writes where it leads */
 
     DGXT_I_COUNT
 } dgxt_insn_op_t;
@@ -1093,6 +1097,17 @@ typedef enum
  * that holds no vector is one with fields: then the values are joined to
  * the text written, by shape, which is the name of the field. An index that
  * is an integer written is LOAD_LE and the other forms of a field.
+ *
+ * PATH is $c($i.flap.end), set c($i.x) value and the like: a path of up
+ * to DGXT_PATH_MAX steps, each of them written out, or a value, or, one at
+ * most, a value + or - a constant. The steps lie on the stack in their
+ * order, then the value as for ELEM, whose what it has. The low four bits
+ * of shape are the number of steps; the i8, unless 0, is added to the step
+ * whose number the high four bits are. A step that is no integer and holds
+ * a dot, or is empty, is not one step: then the steps are joined to the
+ * text written, which is a path in the forms of a field. The compiler
+ * leaves a path with a name after a dot to those forms, and one step too,
+ * but before ??.
  *
  * ELEM_CALL stands before a call of a command in C, vector get with an
  * index or vector set, and does what the call would do when that is one
@@ -1366,9 +1381,15 @@ typedef enum
  *
  * The name of .s, or the field of .le and .ge, lies under the values the
  * operation takes: it is pushed first, as Tcl substitutes words from left
- * to right. A field is that of a structure, a value with named fields; a
- * variable that holds no structure has no fields: can't read "x(i)":
- * variable isn't array. A field the structure does not have is the error
+ * to right. A field is that of a structure, a value with named fields, or an
+ * element of a list by its index, as lindex takes one; in any other value
+ * the error is can't read "x(i)": variable isn't array. i may be a path,
+ * its steps separated by dots, i.f.end: each goes into the value found by
+ * the one before it. A name that begins with a dot is one name to the end
+ * of i, and one that begins with two dots is the name after them. An index
+ * out of the list is the error can't read "x(i)": list index out of range,
+ * but SET at the end of the list appends. An element can't be unset, as a
+ * field can't. A field the structure does not have is the error
  * can't read "x(i)": no such field in struct; a field always has a value,
  * and UNSET of one is the error can't unset "x(i)": struct fields can't be
  * unset. Writing a field changes the structure in place while only the
@@ -1606,6 +1627,8 @@ typedef enum
 #define DGXT_ELEM_SIGN  3u
 #define DGXT_ELEM_TWO   0x10u /* two integers, else one */
 #define DGXT_ELEM_SPACE 0x20u /* ", " between them, else "," */
+#define DGXT_PATH_LIST  0x80u /* in what of PATH, of a load: the value is read as a list, and becomes one where it lies */
+#define DGXT_PATH_MAX   8u    /* steps of a PATH */
 #define DGXT_ELEM_ADD   0x40u /* to the first the i8 of the instruction is added, which is not 0; 0x80 to the second the one after it */
 
 /*
@@ -1663,6 +1686,7 @@ _Static_assert(DGXT_I_EXISTS_GE == DGXT_I_VAR_OP(DGXT_VAR_EXISTS, DGXT_FORM_GE) 
                    DGXT_I_LOAD_LIST_GE == DGXT_I_VAR_OP(DGXT_VAR_LOAD_LIST, DGXT_FORM_GE),
                "variable instructions by operation and form");
 _Static_assert(DGXT_I_COUNT <= 256, "an opcode is a byte");
+_Static_assert(DGXT_I_JOINED_END == 223, "modules hold the numbers of the instructions: a new one goes at the end");
 _Static_assert(DGXT_I_PARAM_SET == DGXT_I_PARAM + 1 && DGXT_I_PARAM_SET_VOID == DGXT_I_PARAM + 2 && DGXT_I_PARAM_INCR == DGXT_I_PARAM + 3 &&
                    DGXT_I_PARAM_INCR_K == DGXT_I_PARAM + 4 && DGXT_I_FIELD == DGXT_I_PARAM + 5,
                "the instructions of the fields of an owner follow one another, as unit.c takes them");

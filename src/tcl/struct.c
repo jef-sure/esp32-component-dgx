@@ -32,7 +32,7 @@ dgxt_struct_t *dgxt_struct_make(dgxt_mem_t *m, uint8_t tkind, const void *type, 
     s->refs     = 1;
     s->count    = (uint16_t)count;
     s->tkind    = tkind;
-    s->reserved = 0;
+    s->dotted   = false;
     s->type     = type;
     s->text     = dgxt_value_none();
     for (uint32_t i = 0; i < count; i++)
@@ -86,7 +86,7 @@ dgxt_value_t dgxt_struct_key(const dgxt_struct_t *s, size_t i)
  * name a script writes in the same module as the declaration is the very
  * module string of the type, so most names match at their first byte.
  */
-size_t dgxt_struct_find(const dgxt_struct_t *s, const char *name, size_t len)
+DGXT_PATHS size_t dgxt_struct_find(const dgxt_struct_t *s, const char *name, size_t len)
 {
     if (s->tkind == DGXT_STYPE_C) {
         int i = dgxt_cstruct_find(ctype(s), name, len);
@@ -119,7 +119,7 @@ dgxt_status_t dgxt_struct_new(dgxt_mem_t *m, const dgxt_ulist_t *type, const dgx
     return DGXT_OK;
 }
 
-dgxt_status_t dgxt_struct_unique(dgxt_mem_t *m, dgxt_value_t *v)
+DGXT_PATHS dgxt_status_t dgxt_struct_unique(dgxt_mem_t *m, dgxt_value_t *v)
 {
     dgxt_struct_t *s = v->strct;
     if (s->refs == 1) {
@@ -129,6 +129,7 @@ dgxt_status_t dgxt_struct_unique(dgxt_mem_t *m, dgxt_value_t *v)
     }
     dgxt_struct_t *copy = dgxt_struct_make(m, s->tkind, s->type, s->count);
     if (!copy) return DGXT_ERR_NOMEM;
+    copy->dotted = s->dotted;
     for (uint32_t i = 0; i < s->count; i++)
         copy->fields[i] = dgxt_ref(s->fields[i]);
     dgxt_drop(m, *v);

@@ -531,6 +531,37 @@ static void test_traces(void)
     CHECK(memory.used == 0 && said("") && told(""));
 }
 
+/* a step into the list a variable of the program or a field holds: read, changed, converted and written back; the watches a write of a path calls */
+static void test_paths(void)
+{
+    dgx_tcl_t tcl;
+    program_reset();
+    CHECK(setup(&tcl, &memory));
+    CHECK(run(&tcl, "set settings(name) {a b c}\nset settings(name.1) xy\nset settings(name.end+1) d\nappend settings(name.0) z\n"
+                    "puts \"$settings(name) $settings(name.end) [info exists settings(name.7)] [info exists settings(volume.0)]\""));
+    CHECK(said("az xy c d d 0 1\n") && !strcmp(settings.name, "az xy c d") && changed("cccc"));
+    CHECK(run(&tcl, "set title {a b}; set title(1) c; incr knob(0) 4; puts \"$title $title(0) $knob\"") && said("a c a 4\n") && !strcmp(title, "a c"));
+    CHECK(run(&tcl, "proc p {} {upvar #0 settings(name) n; set n(0) q; upvar 0 n(end) e; set e r; return $n}; puts [p]") && said("q xy c r\n"));
+    CHECK(!strcmp(settings.name, "q xy c r") && changed("cc"));
+    /* what does not fit, or is not there, leaves the memory as it was */
+    CHECK(run(&tcl, "catch {set settings(name.0) 0123456789} m; puts $m; catch {set settings(name.9) x} m; puts $m; catch {set settings(name.x)} m; puts $m\n"
+                    "catch {incr settings(volume.0) 500} m; puts $m; catch {unset settings(name.0)} m; puts $m; catch {lset title(1) 0 abcdef} m; puts $m"));
+    CHECK(said("can't set \"settings(name.0)\": a text of 17 bytes does not fit string 16, which holds at most 15\n"
+               "can't set \"settings(name.9)\": list index out of range\n"
+               "can't read \"settings(name.x)\": variable isn't array\n"
+               "can't set \"settings(volume.0)\": 505 is out of the range of int8, -128 to 127\n"
+               "can't unset \"settings(name.0)\": list elements can't be unset\n"
+               "can't set \"title(1)\": a text of 8 bytes does not fit string 6, which holds at most 5\n"));
+    CHECK(!strcmp(settings.name, "q xy c r") && settings.volume == 5 && !strcmp(title, "a c") && changed(""));
+    /* a watch sees the writes of what it watches, of what lies in it and of what it lies in, and no other */
+    CHECK(run(&tcl, "struct card {x text}\nset cards [list [card 1 a] [card 2 b]]\nbind cards(1.text)\nbind cards(0)\n"
+                    "set cards(1.text) c\nset cards(1.x) 3\nset cards(0.x) 4\nset cards(end.text) d\nset cards(1) [card 5 e]\n"
+                    "proc p {} {upvar #0 cards(1) c; set c(text) f}\np\nset cards(01.text) g\nset cards [list [card 6 h]]"));
+    CHECK(saw(0, "c d e f g -") && saw(1, "x 4 text a x 4 text a x 6 text h"));
+    done(&tcl);
+    CHECK(memory.used == 0 && told(""));
+}
+
 /* a local variable is not kept, nor watched; a handle of nothing is no variable */
 static void test_watch_refused(void)
 {
@@ -677,6 +708,10 @@ static void test_build(void)
     CHECK(compile_error("proc p {} {set settings(volum) 1}; set f volum; set settings($f) 1; bind [string cat settings(volum)]", ""));
     CHECK(compile_error("scan 1 {*}{%d settings(volum)}; dict size settings(volum); proc q {} {upvar 1 settings(volum) x}", ""));
     CHECK(compile_error("info exists settings(volum); proc p {} {global settings; info exists settings(volum)}", ""));
+    /* a path: its first step is the field */
+    snprintf(want, sizeof want, "1: bad field \"volum\" of settings: must be %s", fields);
+    CHECK(compile_error("puts $settings(volum.0)", want) && compile_error("set settings(volum.1.2) 1", want));
+    CHECK(compile_error("puts $settings(name.0); set settings(name.0.1) 1; bind settings(name.0)", ""));
     /* the lines of a description */
     CHECK(reads_as("include app.h\ninclude <stdio.h>\nstruct s t {a int8} {b string 2}\nstruct u {struct u} {c bool}\n", ""));
     CHECK(reads_as("struct s t\n", "1: wrong # args: should be \"struct name type field ?field ...?\""));
@@ -741,6 +776,8 @@ static void test_oom(void)
                                 "set settings $q\n"
                                 "dict set settings volume 3\n"
                                 "catch {set settings {a b}} m\n"
+                                "set settings(name.0) xy\n"
+                                "append settings(name.0) z\n"
                                 "puts \"$settings(name) $settings(volume) [catch {set settings(name) 0123456789abcdef} e] $e $title\"\n";
     dgxt_compile_error_t err;
     size_t               size;
@@ -763,7 +800,7 @@ static void test_oom(void)
         }
         if (!f.failed) {
             CHECK(said("xyz 3 1 can't set \"settings(name)\": a text of 16 bytes does not fit string 16, which holds at most 15 hi\n"));
-            CHECK(!strcmp(settings.name, "xyz") && settings.volume == 3 && changed("ccca"));
+            CHECK(!strcmp(settings.name, "xyz") && settings.volume == 3 && changed("cccacc"));
             break;
         }
     }
@@ -777,6 +814,7 @@ int main(void)
     test_read_write();
     test_link_refused();
     test_watch();
+    test_paths();
     test_watch_refused();
     test_traces();
     test_inside();

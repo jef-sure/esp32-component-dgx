@@ -641,6 +641,9 @@ DGXT_HOT static void frame_pop(dgxt_ctx_t *x)
 
 /* a flag of a read by dgxt_var_take(): the value is taken out of the variable, which has none meanwhile */
 #define VAR_TAKE 0x40u
+/* a flag of a read of an element: DGXT_ELEM_OUTSIDE past the end of a list, not an error */
+#define VAR_ELSE 0x02u
+_Static_assert(!(VAR_ELSE & (VAR_TAKE | DGXT_VAR_QUIET | DGXT_UNSET_NOCOMPLAIN | DGXT_VAR_ASIDE)), "the flags of an operation on a variable differ");
 _Static_assert(!(VAR_TAKE & (DGXT_VAR_QUIET | DGXT_UNSET_NOCOMPLAIN | DGXT_VAR_ASIDE)) && !(DGXT_VAR_ASIDE & (DGXT_VAR_QUIET | DGXT_UNSET_NOCOMPLAIN)),
                "the flags of an operation on a variable differ");
 
@@ -1105,6 +1108,7 @@ static int32_t lappend_values(dgxt_ctx_t *x, dgxt_value_t *cell, const dgxt_valu
 
 static int32_t cvar_op(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t field, const vname_t *nm, dgxt_value_t *vals, uint32_t n,
                        uint8_t flags, dgxt_value_t *out);
+static NOINLINE int32_t cfield_store(dgxt_ctx_t *x, dgxt_var_t *g, int32_t i, dgxt_value_t v, const vname_t *nm, uint8_t flags, dgxt_value_t *out);
 
 /* an operation on a variable found: vals are the values it takes, flags those of UNSET; *out its result */
 DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
@@ -1330,52 +1334,239 @@ static int32_t elem_op(dgxt_ctx_t *x, dgxt_var_op_t op, const dgxt_elements_t *e
     return c;
 }
 
+static inline dgxt_clink_t *clink_of(const dgxt_var_t *g)
+{
+    return (dgxt_clink_t *)g->value.obj;
+}
+
+/* a field of a variable that has none, or of no variable */
+static COLD int32_t fail_no_fields(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, const vname_t *nm, uint8_t flags, dgxt_value_t *out)
+{
+    const bool has = base->cell && base->cell->kind != DGXT_NONE;
+    *out           = op == DGXT_VAR_EXISTS ? dgxt_value_int(0) : dgxt_value_empty();
+    if (op == DGXT_VAR_EXISTS || (op == DGXT_VAR_UNSET && (flags & DGXT_UNSET_NOCOMPLAIN))) return DGX_TCL_OK;
+    /* where a write finds no variable, Tcl makes an array: the message says what to use instead */
+    bool        make = op != DGXT_VAR_LOAD && op != DGXT_VAR_LOAD_LIST && op != DGXT_VAR_UNSET;
+    const char *why  = has  ? "\": variable isn't array"
+                     : make ? "\": no such variable (DGX has no arrays, use a dict or a list)"
+                            : "\": no such variable";
+    int32_t     c    = fail_var(x, out, field_verb(op), nm, why);
+    /* the element of a local the procedure compiles: Tcl's code names no variable */
+    if (base->slot) DGXT_ERROR_CODE_TEXT(x, out, "TCL LOOKUP VARNAME");
+    return c;
+}
+
+/* ---- Paths: a(1.b.c) ---- */
+
+/* a path (dgxt_path_step()); then, unless NULL, one more after it: that of c(text) where c stands for a(1) */
+typedef struct
+{
+    const char *at;
+    size_t      len;
+    const char *then;
+    size_t      tlen;
+    bool        num; /* the path is the index i */
+    int32_t     i;
+} path_t;
+
+/* the next step of a path; false when it is the last */
+static bool path_next(path_t *p, const char **step, size_t *len)
+{
+    dgxt_path_step(&p->at, &p->len, step, len);
+    if (p->at || !p->then) return p->at != NULL;
+    p->at   = p->then;
+    p->len  = p->tlen;
+    p->then = NULL;
+    return true;
+}
+
+/* the text of a path of two parts, *n bytes to be freed; NULL without memory, or, *n 0, when its first part ends with a name after a dot, which would
+ * take the second for its own */
+static COLD char *path_join(dgxt_mem_t *m, const path_t *p, size_t *n)
+{
+    *n = 0;
+    const char *at = p->at, *last = at, *step;
+    size_t      len = p->len, slen;
+    for (; at; dgxt_path_step(&at, &len, &step, &slen))
+        last = at;
+    if (p->len && last < p->at + p->len && *last == '.') return NULL;
+    *n        = p->tlen > SIZE_MAX / 4 ? SIZE_MAX / 2 : p->len + 1 + p->tlen;
+    char *tmp = dgxt_alloc(m, *n);
+    if (!tmp) return NULL;
+    memcpy(tmp, p->at, p->len);
+    tmp[p->len] = '.';
+    memcpy(tmp + p->len + 1, p->then, p->tlen);
+    return tmp;
+}
+
+static NOINLINE int32_t cvar_path(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t field, const vname_t *nm, const path_t *p,
+                                  dgxt_value_t *vals, uint32_t n, uint8_t flags, dgxt_value_t *out);
+
+/*
+ * An operation on the value a path leads to from the variable base, step by
+ * step: a field of a structure, an element of a vector, which is the last,
+ * or an element of anything else read as a list. What is written is changed
+ * where it lies, each structure and list on the way copied first when
+ * others hold it too; an error changes nothing. STORE at the place after
+ * the last element of a list appends, as lset does. flags with VAR_ELSE:
+ * an element past the end of a list or of a vector gives DGXT_ELEM_OUTSIDE.
+ */
+static NOINLINE int32_t path_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, const vname_t *nm, path_t p, dgxt_value_t *vals, uint32_t n,
+                                uint8_t flags, dgxt_value_t *out)
+{
+    dgxt_mem_t   *m     = mem_of(x);
+    dgxt_value_t *cell  = base->cell, tmp = dgxt_value_none();
+    const path_t  whole = p;
+    const char   *step  = NULL, *why, *verb = field_verb(op);
+    const bool    write = writes(op) || (flags & VAR_TAKE);
+    size_t        len   = 0, jlen = 0;
+    char         *joined = NULL;
+    int32_t       c;
+    if (!cell || dgxt_is_link(cell->kind) || cell->kind == DGXT_NONE) return fail_no_fields(x, op, base, nm, flags, out);
+    *out = dgxt_value_empty();
+    if (op == DGXT_VAR_UNSET && (flags & DGXT_UNSET_NOCOMPLAIN)) return DGX_TCL_OK;
+    /* a trace is told of a path of one part */
+    if (p.then && writes(op) && base->global && (base->global->flags & DGXT_VAR_TRACED) && !(joined = path_join(m, &p, &jlen)) && jlen) goto nomem;
+    for (bool first = true, more = true; more; first = false) {
+        if (cell->kind == DGXT_CVAR) {
+            const dgx_tcl_struct_t *d = ((const dgxt_clink_t *)cell->obj)->desc;
+            int                     i = -1;
+            if (d) {
+                more = path_next(&p, &step, &len);
+                i    = dgxt_cstruct_find(d, step, len);
+                why  = "\": no such field in struct";
+                if (i < 0) goto fail;
+                if (!more) return cvar_op(x, op, base->global, i, nm, vals, n, flags, out);
+            }
+            return cvar_path(x, op, base->global, i, nm, &p, vals, n, flags, out);
+        }
+        const dgxt_elements_t *els = elements_of(cell);
+        dgxt_index_t           ix  = {.off = p.i};
+        size_t                 count, i;
+        if (p.num) more = false;
+        else more = path_next(&p, &step, &len);
+        if (els) {
+            int32_t  at[2];
+            uint32_t k = more ? 0 : index_text(step, len, at);
+            if (k) c = elem_op(x, op, els, cell, at, k, nm, false, vals, flags & VAR_ELSE, out);
+            else if (op == DGXT_VAR_EXISTS) *out = dgxt_value_int(0), c = DGX_TCL_OK;
+            else c = fail_elem(x, out, verb, nm, NULL, 0, BAD_INDEX);
+            goto done;
+        }
+        if (cell->kind == DGXT_STRUCT) {
+            i   = dgxt_struct_find(cell->strct, step, len);
+            why = cell->strct->dotted ? "\": no such field in struct: the field a.b is written ..a.b" : "\": no such field in struct";
+            if (i == DGXT_DICT_NONE) goto fail;
+            why = "\": struct fields can't be unset";
+            if (!more && op == DGXT_VAR_UNSET) goto fail;
+            if (write && dgxt_struct_unique(m, cell) != DGXT_OK) goto nomem;
+            cell = &cell->strct->fields[i];
+            continue;
+        }
+        why = first ? "\": variable isn't array" : "\": a step is no field of a structure and no index of a list";
+        if (cell->kind == DGXT_REF || (!p.num && !dgxt_index_parse(step, len, &ix))) goto fail;
+        if (cell->kind == DGXT_DICT && !write) count = 2 * dgxt_dict_count(*cell);
+        else {
+            dgxt_status_t st = dgxt_list_get(m, cell, NULL);
+            if (st == DGXT_ERR_NOMEM) goto nomem;
+            if (st != DGXT_OK) goto fail;
+            count = dgxt_list_count(*cell);
+        }
+        const int64_t at = ix.end ? (int64_t)count - 1 + ix.off : ix.off;
+        const bool    add = !more && op == DGXT_VAR_STORE && at == (int64_t)count;
+        why               = "\": list index out of range";
+        if (!add && (at < 0 || at >= (int64_t)count)) {
+            if (flags & VAR_ELSE) {
+                c = DGXT_ELEM_OUTSIDE;
+                goto done;
+            }
+            goto fail;
+        }
+        why = "\": list elements can't be unset";
+        if (!more && op == DGXT_VAR_UNSET) goto fail;
+        i = (size_t)at;
+        if (write) {
+            if (dgxt_list_unique(m, cell, add, NULL) != DGXT_OK) goto nomem;
+            if (add) cell->list->items[cell->list->count++] = dgxt_value_none();
+            cell = &cell->list->items[i];
+        } else if (cell->kind == DGXT_LIST) cell = &cell->list->items[i];
+        else {
+            /* an element with no cell of its own: of a constant list, or a key or a value of a dictionary */
+            dgxt_value_t v = dgxt_ref(cell->kind != DGXT_DICT ? dgxt_list_item(*cell, i)
+                                      : i & 1                 ? dgxt_dict_value(*cell, i / 2)
+                                                              : dgxt_dict_key(*cell, i / 2));
+            dgxt_drop(m, tmp);
+            tmp  = v;
+            cell = &tmp;
+        }
+    }
+    ref_t r = {cell, NULL, NULL, false};
+    c       = var_op(x, op, &r, nm, vals, n, flags, out);
+    if (!c && writes(op) && base->global && (base->global->flags & (DGXT_VAR_WATCHED | DGXT_VAR_TRACED)) && !(flags & DGXT_VAR_QUIET)) {
+        char   text[DGXT_NUM_TEXT_MAX];
+        /* with the first part alone, which is not where the value lies, the result of the command stays what it wrote */
+        told(x, base->global, nm,
+             joined      ? joined
+             : whole.num ? text
+                         : whole.at,
+             joined      ? jlen
+             : whole.num ? dgxt_num_int_text(whole.i, text)
+                         : whole.len,
+             DGXT_TRACE_WRITE | (whole.then && !joined ? DGXT_VAR_ASIDE : flags & DGXT_VAR_ASIDE));
+    }
+done:
+    dgxt_drop(m, tmp);
+    if (joined) dgxt_free(m, joined, jlen);
+    return c;
+fail:
+    if (op == DGXT_VAR_EXISTS) *out = dgxt_value_int(0), c = DGX_TCL_OK;
+    else c = fail_var(x, out, verb, nm, why);
+    /* the element of a local the procedure compiles: Tcl's code names no variable */
+    if (c && base->slot && cell == base->cell && cell->kind != DGXT_STRUCT) DGXT_ERROR_CODE_TEXT(x, out, "TCL LOOKUP VARNAME");
+    goto done;
+nomem:
+    c = dgxt_fail_nomem(out);
+    goto done;
+}
+
+/* an operation on what lies at path p in a field of the variable g of the program, or in its value when field is -1: read, changed, written back */
+static NOINLINE int32_t cvar_path(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_var_t *g, int32_t field, const vname_t *nm, const path_t *p,
+                                  dgxt_value_t *vals, uint32_t n, uint8_t flags, dgxt_value_t *out)
+{
+    dgxt_mem_t   *m = mem_of(x);
+    dgxt_clink_t *l = clink_of(g);
+    dgxt_value_t  v = dgxt_value_empty(), res;
+    if ((field < 0 ? dgxt_clink_read(m, l, &v) : dgxt_cfield_read(m, l->mem + l->desc->fields[field].offset, &l->desc->fields[field], &v)) != DGXT_OK)
+        return dgxt_fail_nomem(out);
+    ref_t   r = {&v, NULL, NULL, false};
+    int32_t c = path_op(x, op, &r, nm, *p, vals, n, flags & (uint8_t)~VAR_TAKE, &res);
+    if (!c && writes(op) && op != DGXT_VAR_UNSET && (c = cfield_store(x, g, field, v, nm, flags, out))) dgxt_drop(m, res);
+    else *out = res;
+    dgxt_drop(m, v);
+    return c;
+}
+
 /* field_op() of the field of len bytes at name, nm naming the variable in messages: as written, or the variable that stands for the field */
 static int32_t field_op_at(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, const vname_t *nm, const char *name, size_t len, dgxt_value_t *vals,
                            uint32_t n, uint8_t flags, dgxt_value_t *out)
 {
-    dgxt_value_t *cell       = base->cell;
-    bool          has        = cell && cell->kind != DGXT_NONE;
-    bool          nocomplain = op == DGXT_VAR_UNSET && (flags & DGXT_UNSET_NOCOMPLAIN);
-    const char   *verb       = field_verb(op);
-    *out                     = dgxt_value_empty();
-    if (has && cell->kind == DGXT_CVAR && ((const dgxt_clink_t *)cell->obj)->desc) {
+    dgxt_value_t *cell = base->cell;
+    if (cell && cell->kind == DGXT_CVAR && ((const dgxt_clink_t *)cell->obj)->desc) {
         int i = dgxt_cstruct_find(((const dgxt_clink_t *)cell->obj)->desc, name, len);
         if (i >= 0) return cvar_op(x, op, base->global, i, nm, vals, n, flags, out);
-        if (op == DGXT_VAR_EXISTS) *out = dgxt_value_int(0);
-        if (op == DGXT_VAR_EXISTS || nocomplain) return DGX_TCL_OK;
-        return fail_var(x, out, verb, nm, "\": no such field in struct");
     }
-    const dgxt_elements_t *els = has ? elements_of(cell) : NULL;
-    if (els) {
-        int32_t  at[2];
-        uint32_t count = nocomplain ? 0 : index_text(name, len, at);
-        if (count) return elem_op(x, op, els, cell, at, count, nm, false, vals, false, out);
-        if (op == DGXT_VAR_EXISTS) *out = dgxt_value_int(0);
-        return op == DGXT_VAR_EXISTS || nocomplain ? DGX_TCL_OK : fail_elem(x, out, verb, nm, NULL, 0, BAD_INDEX);
-    }
-    if (!has || cell->kind != DGXT_STRUCT) {
-        if (op == DGXT_VAR_EXISTS) *out = dgxt_value_int(0);
-        if (op == DGXT_VAR_EXISTS || nocomplain) return DGX_TCL_OK;
-        /* where a write finds no variable, Tcl makes an array: the message says what to use instead */
-        bool        make = op != DGXT_VAR_LOAD && op != DGXT_VAR_LOAD_LIST && op != DGXT_VAR_UNSET;
-        const char *why  = has  ? "\": variable isn't array"
-                         : make ? "\": no such variable (DGX has no arrays, use a dict or a list)"
-                                : "\": no such variable";
-        int32_t     c    = fail_var(x, out, verb, nm, why);
-        /* the element of a local the procedure compiles: Tcl's code names no variable */
-        if (base->slot) DGXT_ERROR_CODE_TEXT(x, out, "TCL LOOKUP VARNAME");
-        return c;
-    }
+    size_t i = cell && cell->kind == DGXT_STRUCT ? dgxt_struct_find(cell->strct, name, len) : DGXT_DICT_NONE;
+    /* what is no name of a field as it is may be a path */
+    if (i == DGXT_DICT_NONE || (cell->strct->dotted && !dgxt_path_whole(name, len)))
+        return path_op(x, op, base, nm, (path_t){.at = name, .len = len}, vals, n, flags, out);
     dgxt_mem_t *m = mem_of(x);
-    size_t      i = dgxt_struct_find(cell->strct, name, len);
+    *out          = dgxt_value_empty();
     if (op == DGXT_VAR_EXISTS) {
-        *out = dgxt_value_int(i != DGXT_DICT_NONE);
+        *out = dgxt_value_int(1);
         return DGX_TCL_OK;
     }
-    if (nocomplain) return DGX_TCL_OK;
-    if (i == DGXT_DICT_NONE) return fail_var(x, out, verb, nm, "\": no such field in struct");
-    if (op == DGXT_VAR_UNSET) return fail_var(x, out, verb, nm, "\": struct fields can't be unset");
+    if (op == DGXT_VAR_UNSET)
+        return flags & DGXT_UNSET_NOCOMPLAIN ? DGX_TCL_OK : fail_var(x, out, field_verb(op), nm, "\": struct fields can't be unset");
     /* a field written, or taken out to be written, is changed in a structure of its own */
     if ((op != DGXT_VAR_LOAD && op != DGXT_VAR_LOAD_LIST) || (flags & VAR_TAKE))
         if (dgxt_struct_unique(m, cell) != DGXT_OK) return dgxt_fail_nomem(out);
@@ -1386,6 +1577,21 @@ static int32_t field_op_at(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, c
     return c;
 }
 
+/* the field of len bytes at name of a variable found, which may itself stand for a field of another: then the path goes on from there */
+static int32_t part_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, const vname_t *nm, const char *name, size_t len, dgxt_value_t *vals,
+                       uint32_t n, uint8_t flags, dgxt_value_t *out)
+{
+    if (!base->field) return field_op_at(x, op, base, nm, name, len, vals, n, flags, out);
+    return path_op(x, op, base, nm, (path_t){.at = base->field->name, .len = base->field->len, .then = name, .tlen = len}, vals, n, flags, out);
+}
+
+/* whether the value of a cell has no fields: an index of it is that of a list */
+static inline bool listed(const dgxt_value_t *cell)
+{
+    const uint8_t k = cell->kind;
+    return k != DGXT_NONE && k != DGXT_STRUCT && k != DGXT_REF && k != DGXT_CVAR && !dgxt_is_link(k);
+}
+
 static int32_t field_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, const vname_t *nm, dgxt_value_t *vals, uint32_t n, uint8_t flags,
                         dgxt_value_t *out)
 {
@@ -1393,8 +1599,11 @@ static int32_t field_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, cons
     size_t      len;
     dgxt_text_t t; /* the text of a number lies in it */
     if (nm->field.kind != DGXT_NONE) {
-        const dgxt_elements_t *els = nm->field.kind == DGXT_INT && base->cell ? elements_of(base->cell) : NULL;
-        if (els && op != DGXT_VAR_UNSET) return elem_op(x, op, els, base->cell, &nm->field.i, 1, nm, false, vals, false, out);
+        if (nm->field.kind == DGXT_INT && base->cell && !base->field) {
+            const dgxt_elements_t *els = elements_of(base->cell);
+            if (els && op != DGXT_VAR_UNSET) return elem_op(x, op, els, base->cell, &nm->field.i, 1, nm, false, vals, false, out);
+            if (listed(base->cell)) return path_op(x, op, base, nm, (path_t){.num = true, .i = nm->field.i}, vals, n, flags, out);
+        }
         if (dgxt_text_of(mem_of(x), nm->field, &t) != DGXT_OK) return dgxt_fail_nomem(out);
         name = t.bytes;
         len  = t.len;
@@ -1403,15 +1612,10 @@ static int32_t field_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *base, cons
         name      = nm->text + at;
         len       = nm->len - at - 1;
     }
-    return field_op_at(x, op, base, nm, name, len, vals, n, flags, out);
+    return part_op(x, op, base, nm, name, len, vals, n, flags, out);
 }
 
 /* ---- Variables in the memory of the program ---- */
-
-static inline dgxt_clink_t *clink_of(const dgxt_var_t *g)
-{
-    return (dgxt_clink_t *)g->value.obj;
-}
 
 /* a value that does not fit a field: can't set "name and why, which begins with \": "; no code of its own */
 static COLD int32_t fail_fit(dgxt_ctx_t *x, dgxt_value_t *out, const vname_t *nm, const char *why)
@@ -1631,14 +1835,6 @@ DGXT_STEP DGXT_NEAR_STEP static int32_t ref_op(dgxt_ctx_t *x, dgxt_var_op_t op, 
     return var_op(x, op, r, nm, vals, n, flags, out);
 }
 
-/* a field of a variable that stands for a field: a structure has no fields of a field here, as an element of Tcl has no elements */
-static COLD int32_t fail_nested(dgxt_ctx_t *x, dgxt_var_op_t op, const vname_t *nm, uint8_t flags, dgxt_value_t *out)
-{
-    *out = op == DGXT_VAR_EXISTS ? dgxt_value_int(0) : dgxt_value_empty();
-    if (op == DGXT_VAR_EXISTS || (op == DGXT_VAR_UNSET && (flags & DGXT_UNSET_NOCOMPLAIN))) return DGX_TCL_OK;
-    return fail_var(x, out, field_verb(op), nm, "\": variable isn't array");
-}
-
 DGXT_STEP int32_t dgxt_var_take(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t name, bool *taken, dgxt_value_t *out)
 {
     x->taken  = false;
@@ -1680,7 +1876,7 @@ DGXT_STEP int32_t dgxt_var_named(dgxt_ctx_t *x, dgxt_var_op_t op, dgxt_value_t n
     size_t  field = field_at(t.bytes, t.len);
     c             = resolve(x, t.bytes, field ? field - 1 : t.len, !field && creates(op), writes(op) || (flags & VAR_TAKE), &r, out);
     if (c) return c;
-    if (field) return r.field ? fail_nested(x, op, &nm, flags, out) : field_op(x, op, &r, &nm, vals, n, flags, out);
+    if (field) return field_op(x, op, &r, &nm, vals, n, flags, out);
     return ref_op(x, op, &r, &nm, vals, n, flags, out);
 }
 
@@ -2022,17 +2218,21 @@ static COLD int32_t upvar_pair(dgxt_ctx_t *x, uint32_t f, dgxt_value_t other, dg
         if (!(og = var_make(x->tcl, bn, blen))) return dgxt_fail_nomem(out);
         ocell = &og->value;
     } else if (!(ocell = local_by_name(x, fh, bn, blen, true))) return dgxt_fail_nomem(out);
-    /* a field is that of a structure, or of a structure of the program; a variable with no value may get one */
-    bool found  = target_of(ocell, og, &t);
-    bool fields = found && (t.cell->kind == DGXT_NONE || t.cell->kind == DGXT_STRUCT ||
-                            (t.cell->kind == DGXT_CVAR && ((const dgxt_clink_t *)t.cell->obj)->desc));
-    if (!found || (ofield && (t.field || !fields))) {
+    /* what has fields or elements by an index; a variable with no value may get one */
+    bool         found = target_of(ocell, og, &t), fields = false;
+    path_t       path  = {.at = t.field, .len = t.flen, .then = ot.bytes + ofield, .tlen = ofield ? ot.len - ofield - 1 : 0};
+    if (found && ofield) {
+        const char  *rest = path.then, *step;
+        size_t       len = path.tlen, slen;
+        dgxt_index_t ix;
+        dgxt_path_step(&rest, &len, &step, &slen);
+        fields = t.field || t.cell->kind == DGXT_NONE || t.cell->kind == DGXT_STRUCT ||
+                 (t.cell->kind == DGXT_CVAR && ((const dgxt_clink_t *)t.cell->obj)->desc) || elements_of(t.cell) ||
+                 (t.cell->kind != DGXT_REF && dgxt_index_parse(step, slen, &ix));
+    }
+    if (!found || (ofield && !fields)) {
         *out = dgxt_value_empty();
         return fail_var(x, out, "can't access \"", &onm, "\": variable isn't array");
-    }
-    if (ofield) {
-        t.field = ot.bytes + ofield;
-        t.flen  = ot.len - ofield - 1;
     }
 
     /* my variable: global at the global level or when named with ::, which cannot stand for a local */
@@ -2058,8 +2258,23 @@ static COLD int32_t upvar_pair(dgxt_ctx_t *x, uint32_t f, dgxt_value_t other, dg
     } else if (!(mcell = local_by_name(x, h, mn, mlen, true))) return dgxt_fail_nomem(out);
 
     /* a parameter linked may change by the short way from now on */
-    int32_t c = og ? DGX_TCL_OK : keep_words(x, fh, ocell, out);
-    return c ? c : make_link(x, h, mcell, mv, &t, mt.bytes, mt.len, out);
+    int32_t c      = og ? DGX_TCL_OK : keep_words(x, fh, ocell, out);
+    char   *joined = NULL;
+    size_t  jlen   = 0;
+    if (c) return c;
+    if (ofield && t.field) {
+        /* a field of what a link already stands for: the path goes on */
+        if (!(joined = path_join(m, &path, &jlen)) && jlen) return dgxt_fail_nomem(out);
+        if (!joined) return fail_var(x, out, "can't access \"", &onm, "\": variable isn't array");
+        t.field = joined;
+        t.flen  = jlen;
+    } else if (ofield) {
+        t.field = path.then;
+        t.flen  = path.tlen;
+    }
+    c = make_link(x, h, mcell, mv, &t, mt.bytes, mt.len, out);
+    if (joined) dgxt_free(m, joined, jlen);
+    return c;
 }
 
 /* the frame whose variables upvar links to: that of the level word gives, or of the caller for NULL */
@@ -2506,7 +2721,7 @@ DGXT_STEP static NOINLINE int32_t var_insn(dgxt_ctx_t *x, const uint8_t *pc, dgx
     if (form == DGXT_FORM_S) c = dgxt_var_named(x, vop, *key, vals, nvals, flags, &res);
     else if (named) {
         nm.field = *key;
-        c        = r.field ? fail_nested(x, vop, &nm, flags, &res) : field_op(x, vop, &r, &nm, vals, nvals, flags, &res);
+        c        = field_op(x, vop, &r, &nm, vals, nvals, flags, &res);
     } else c = ref_op(x, vop, &r, &nm, vals, nvals, flags, &res);
     if (c) {
         *out = res;
@@ -2637,6 +2852,181 @@ static inline bool vector_store(const dgx_tcl_vector_t *v, size_t i, const dgxt_
     return from->kind == DGXT_INT ? vector_put_int(v, i, from->i) : from->kind == DGXT_FLOAT && vector_put_float(v, i, from->f);
 }
 
+/* lets a value go, with the test of its kind here */
+#define LET_GO(m, v)                              \
+    do {                                               \
+        if (DGXT_COUNTED((v).kind)) dgxt_drop((m), v); \
+    } while (0)
+
+/* a step of a path: the integer i, unless text is not NULL */
+typedef struct
+{
+    const char *text;
+    size_t      len;
+    int32_t     i;
+} step_t;
+
+/* the step a value on the stack is; false when it may be several, or is no integer and no string */
+static inline bool step_of(const dgxt_value_t *v, step_t *s)
+{
+    s->text = NULL;
+    s->len  = 0;
+    s->i    = v->i;
+    if (v->kind == DGXT_INT) return true;
+    if (v->kind == DGXT_USTR) s->text = dgxt_ustr_bytes(v->ustr), s->len = v->ustr->len;
+    else if (v->kind == DGXT_STR) s->text = v->str->bytes, s->len = v->str->len;
+    else return false;
+    if (!s->len) return false;
+    for (size_t i = 0; i < s->len; i++)
+        if (s->text[i] == '.') return false;
+    return true;
+}
+
+/* the place of a step in a list of count elements, in *at, which may lie outside it; false when it is no index */
+static inline bool step_place(const step_t *s, size_t count, int64_t *at)
+{
+    dgxt_index_t ix = {.off = s->i};
+    if (s->text && !dgxt_index_parse(s->text, s->len, &ix)) return false;
+    *at = ix.end ? (int64_t)count - 1 + ix.off : ix.off;
+    return true;
+}
+
+/* the instruction for path_quick(): what as in PATH, its shape and constant; PATH_LOCAL for a local slot of the frame on top */
+#define PATH_INSN(what, shape, add) ((uint32_t)(what) | (uint32_t)(shape) << 8 | (uint32_t)(uint8_t)(add) << 16)
+#define PATH_LOCAL                  (1u << 24)
+
+/*
+ * The steps on the stack from the value a variable holds, cell, of the
+ * global variable g or NULL, to a field of a structure, an element of a
+ * list or of a vector, which is read or written: the way with no text made
+ * of the path, for what the values are as they lie, with no trace, no
+ * watch and no error. Gives the new top of the stack; NULL leaves all as it
+ * was, but for structures and lists that are now held by the variable
+ * alone, for path_op(), which does the rest and tells of what does not fit.
+ */
+DGXT_PATHS static NOINLINE dgxt_value_t *path_quick(dgxt_ctx_t *x, dgxt_value_t *cell, dgxt_var_t *g, uint32_t insn, dgxt_value_t *sp)
+{
+    const uint32_t what = (insn & 0x7f) >> DGXT_ELEM_SHIFT, steps = insn >> 8 & 15, bent = insn >> 12 & 15;
+    const int8_t   add   = (int8_t)(insn >> 16);
+    const bool     write = what >= DGXT_ELEM_STORE;
+    dgxt_mem_t    *m     = mem_of(x);
+    dgxt_value_t  *val = sp - (what >= DGXT_ELEM_LOAD_ELSE), *const key = val - steps, now, res;
+    const char    *link  = NULL; /* what is left of the path of a link, whose steps come first */
+    size_t         left  = 0;
+    ref_t          r;
+    step_t         s;
+    int64_t        at;
+    ref_follow(cell, g, &r);
+    if (!r.cell) return NULL;
+    if (r.field) link = r.field->name, left = r.field->len;
+    cell = r.cell;
+    if (write) {
+        if (r.global && (r.global->flags & (DGXT_VAR_WATCHED | DGXT_VAR_TRACED))) return NULL;
+        if (insn & PATH_LOCAL) {
+            /* a parameter whose words are not kept yet: keep_words() */
+            dgxt_value_t *h = frame_at(x, x->frame), *params = &x->cells[f_locals(h)];
+            if (f_kind(h) == DGXT_FRAME_PROC && cell >= params && cell < params + f_nparams(h) && !frame_copies(x, h) && !frame_words(h)) return NULL;
+        }
+    }
+    now = *cell;
+    for (uint32_t k = 0; k < steps;) {
+        bool more = true;
+        if (link) {
+            dgxt_path_step(&link, &left, &s.text, &s.len);
+            s.i = 0;
+            if (now.kind == DGXT_REF) return NULL;
+        } else {
+            if (!step_of(&key[k], &s)) return NULL;
+            if (add && k == bent) {
+                if (s.text || __builtin_add_overflow(s.i, (int32_t)add, &s.i)) return NULL;
+            }
+            more = ++k < steps;
+        }
+        if (now.kind == DGXT_STRUCT) {
+            size_t i;
+            if (!s.text || (i = dgxt_struct_find(now.strct, s.text, s.len)) == DGXT_DICT_NONE) return NULL;
+            if (write) {
+                if (dgxt_struct_unique(m, cell) != DGXT_OK) return NULL;
+                cell = &cell->strct->fields[i];
+                now  = *cell;
+            } else now = now.strct->fields[i];
+            continue;
+        }
+        if (now.kind == DGXT_LIST || now.kind == DGXT_ULIST) {
+            const size_t count = dgxt_list_count(now);
+            if (!step_place(&s, count, &at)) return NULL;
+            const bool grow = at == (int64_t)count && !more && (what == DGXT_ELEM_STORE || what == DGXT_ELEM_STORE_VOID);
+            if (!grow && (at < 0 || at >= (int64_t)count)) {
+                if (what != DGXT_ELEM_LOAD_ELSE && what != DGXT_ELEM_LOAD_ZERO) return NULL;
+                res = what == DGXT_ELEM_LOAD_ELSE ? *val : dgxt_value_int(0);
+                goto loaded;
+            }
+            if (write) {
+                if (dgxt_list_unique(m, cell, grow, NULL) != DGXT_OK) return NULL;
+                if (grow) cell->list->items[cell->list->count++] = dgxt_value_none();
+                cell = &cell->list->items[(size_t)at];
+                now  = *cell;
+            } else now = dgxt_list_item(now, (size_t)at);
+            continue;
+        }
+        /* the last step, into a vector of numbers without rows apart */
+        const dgx_tcl_vector_t *v = more || s.text ? NULL : vector_in(x, &now);
+        if (!v || v->stride != v->width || (uint32_t)s.i >= v->count) return NULL;
+        if (write) {
+            if (what == DGXT_ELEM_INCR || what == DGXT_ELEM_INCR_VOID ? val->kind != DGXT_INT || !vector_incr(v, (uint32_t)s.i, val->i)
+                                                                      : !vector_store(v, (uint32_t)s.i, val))
+                return NULL;
+        }
+        vector_load(v, (uint32_t)s.i, &res);
+        /* a number written is counted by nothing */
+        if (what == DGXT_ELEM_LOAD_ELSE) LET_GO(m, *val);
+        goto loaded;
+    }
+    if (!write) {
+        if ((insn & DGXT_PATH_LIST) && now.kind != DGXT_LIST && now.kind != DGXT_ULIST && now.kind != DGXT_DICT && now.kind != DGXT_STRUCT)
+            return NULL;
+        res = dgxt_ref(now);
+        if (what == DGXT_ELEM_LOAD_ELSE) LET_GO(m, *val);
+    } else if (what == DGXT_ELEM_INCR || what == DGXT_ELEM_INCR_VOID) {
+        if (now.kind != DGXT_INT || val->kind != DGXT_INT || __builtin_add_overflow(now.i, val->i, &now.i)) return NULL;
+        *cell = res = now;
+    } else {
+        /* the value goes from the stack to its place; the old one is let go last, as its release may read the variable */
+        *cell = *val;
+        res   = what == DGXT_ELEM_STORE ? dgxt_ref(*val) : dgxt_value_none();
+        *val  = dgxt_value_none();
+        for (uint32_t k = 0; k < steps; k++)
+            LET_GO(m, key[k]);
+        *key = res;
+        LET_GO(m, now);
+        return key + (what == DGXT_ELEM_STORE);
+    }
+loaded:
+    for (uint32_t k = 0; k < steps; k++)
+        LET_GO(m, key[k]);
+    *key = res;
+    return key + (what < DGXT_ELEM_STORE_VOID);
+}
+
+/* PATH at pc by path_quick() */
+DGXT_PATHS static NOINLINE dgxt_value_t *path_at(dgxt_ctx_t *x, dgxt_module_t *mod, dgxt_value_t *locals, const uint8_t *pc, dgxt_value_t *sp)
+{
+    const uint32_t form = pc[1] & DGXT_ELEM_FORM, insn = PATH_INSN(pc[1], pc[2], pc[5]);
+    if (form == DGXT_ELEM_LOCAL) return path_quick(x, &locals[U16(pc + 3)], NULL, insn | PATH_LOCAL, sp);
+    dgxt_var_t *g = form == DGXT_ELEM_GLOBAL ? mod->unit.links[U16(pc + 3)] : NULL;
+    return g ? path_quick(x, &g->value, g, insn, sp) : NULL;
+}
+
+/* a form .le or .ge of LOAD, STORE or INCR, op, whose field on the stack is one step */
+DGXT_PATHS static NOINLINE dgxt_value_t *field_quick(dgxt_ctx_t *x, dgxt_module_t *mod, dgxt_value_t *locals, const uint8_t *pc, uint32_t what,
+                                                     dgxt_value_t *sp)
+{
+    if ((*pc - DGXT_I_VAR) % DGXT_FORMS == DGXT_FORM_LE)
+        return path_quick(x, &locals[pc[1]], NULL, PATH_INSN(what << DGXT_ELEM_SHIFT, 1, 0) | PATH_LOCAL, sp);
+    dgxt_var_t *g = mod->unit.links[U16(pc + 1)];
+    return g ? path_quick(x, &g->value, g, PATH_INSN(what << DGXT_ELEM_SHIFT, 1, 0), sp) : NULL;
+}
+
 /*
  * ELEM at pc on an element of a vector that a local or a global variable
  * holds, with integers for its index and a number to read or write: what the
@@ -2644,17 +3034,22 @@ static inline bool vector_store(const dgx_tcl_vector_t *v, size_t i, const dgxt_
  * NULL leaves all as it was for elem_insn(), which does the rest and tells
  * of what does not fit.
  */
-static NOINLINE dgxt_value_t *elem_quick(dgxt_ctx_t *x, dgxt_module_t *mod, const dgxt_value_t *locals, const uint8_t *pc, dgxt_value_t *sp)
+static NOINLINE dgxt_value_t *elem_quick(dgxt_ctx_t *x, dgxt_module_t *mod, dgxt_value_t *locals, const uint8_t *pc, dgxt_value_t *sp)
 {
     const uint32_t          what = pc[1] >> DGXT_ELEM_SHIFT, form = pc[1] & DGXT_ELEM_FORM, shape = pc[2];
-    const dgxt_value_t     *cell = &locals[U16(pc + 3)];
+    dgxt_value_t           *cell = &locals[U16(pc + 3)];
+    dgxt_var_t             *g    = NULL;
     const dgx_tcl_vector_t *v;
     if (form == DGXT_ELEM_GLOBAL) {
-        const dgxt_var_t *g = mod->unit.links[U16(pc + 3)];
+        g = mod->unit.links[U16(pc + 3)];
         if (!g) return NULL;
         cell = &g->value;
     } else if (form != DGXT_ELEM_LOCAL) return NULL;
-    if (!(v = vector_in(x, cell))) return NULL;
+    if (!(v = vector_in(x, cell))) {
+        /* one step into a list or a structure */
+        if (shape & ~DGXT_ELEM_ADD) return NULL;
+        return path_quick(x, cell, g, PATH_INSN(pc[1] & ~DGXT_ELEM_FORM, 1, pc[5]) | (g ? 0 : PATH_LOCAL), sp);
+    }
     dgxt_value_t *const val = sp - (what >= DGXT_ELEM_LOAD_ELSE), *const key = val - dgxt_elem_values(shape);
     const dgxt_value_t *k = key;
     uint32_t            at[2], n = 0, mark = shape;
@@ -2702,8 +3097,29 @@ static NOINLINE dgxt_value_t *elem_quick(dgxt_ctx_t *x, dgxt_module_t *mod, cons
     return key + 1;
 }
 
+/* the text of a path of n steps at v, add added to step bent */
+static COLD int32_t path_name(dgxt_ctx_t *x, const dgxt_value_t *v, uint32_t n, uint32_t bent, int8_t add, dgxt_value_t *name)
+{
+    dgxt_value_t part[2 * DGXT_PATH_MAX + 1], s = dgxt_value_empty(), e = dgxt_value_empty();
+    uint32_t     count = 0;
+    for (uint32_t k = 0; k < n; k++) {
+        if (k) part[count++] = dgxt_value_ctext(".", 1);
+        part[count++] = v[k];
+        if (!add || k != bent) continue;
+        if (add > 0) part[count++] = dgxt_value_ctext("+", 1);
+        part[count++] = dgxt_value_int(add);
+    }
+    int32_t c = append_texts(x, &s, part, count, &e);
+    if (c) {
+        dgxt_drop(mem_of(x), s);
+        s = e;
+    }
+    *name = s;
+    return c;
+}
+
 /*
- * ELEM at pc, as var_insn(): the values of the index are added up when the
+ * ELEM or PATH at pc, as var_insn(): the values of the index are added up when the
  * variable holds a vector, and joined to the name of a field otherwise.
  */
 static NOINLINE int32_t elem_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t *out)
@@ -2713,12 +3129,15 @@ static NOINLINE int32_t elem_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t
         [DGXT_ELEM_STORE] = DGXT_VAR_STORE,    [DGXT_ELEM_INCR] = DGXT_VAR_INCR,      [DGXT_ELEM_STORE_VOID] = DGXT_VAR_STORE,
         [DGXT_ELEM_INCR_VOID] = DGXT_VAR_INCR,
     };
-    const uint32_t         what = pc[1] >> DGXT_ELEM_SHIFT, form = pc[1] & DGXT_ELEM_FORM, shape = pc[2], operand = U16(pc + 3);
-    const dgxt_var_op_t    op       = (dgxt_var_op_t)ops[what];
-    const int8_t           added[2] = {(int8_t)pc[5], (int8_t)pc[6]};
-    dgxt_value_t          *val = x->cells + x->sp - (what >= DGXT_ELEM_LOAD_ELSE), *key = val - dgxt_elem_values(shape), *h = frame_at(x, x->frame);
+    const bool             path  = pc[0] == DGXT_I_PATH;
+    const uint32_t         what = (path ? pc[1] & ~DGXT_PATH_LIST : pc[1]) >> DGXT_ELEM_SHIFT, form = pc[1] & DGXT_ELEM_FORM, shape = pc[2],
+                   operand          = U16(pc + 3);
+    const dgxt_var_op_t    op       = path && (pc[1] & DGXT_PATH_LIST) ? DGXT_VAR_LOAD_LIST : (dgxt_var_op_t)ops[what];
+    const int8_t           added[2] = {(int8_t)pc[5], path ? 0 : (int8_t)pc[6]};
+    dgxt_value_t          *val = x->cells + x->sp - (what >= DGXT_ELEM_LOAD_ELSE), *key = val - (path ? shape & 15 : dgxt_elem_values(shape)),
+                 *h            = frame_at(x, x->frame);
     const dgxt_unit_t     *u = &f_mod(h)->unit;
-    const dgxt_elements_t *els;
+    const dgxt_elements_t *els = NULL;
     const dgxt_ustr_t     *s;
     dgxt_value_t           res = dgxt_value_empty();
     ref_t                  r;
@@ -2737,8 +3156,13 @@ static NOINLINE int32_t elem_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t
         if ((c = resolve(x, dgxt_ustr_bytes(s), s->len, false, writes(op), &r, out))) return c;
     }
     vname_t    nm   = {dgxt_ustr_bytes(s), s->len, dgxt_value_none()};
-    const bool text = shape == 0 && key->kind != DGXT_INT; /* one value that is no number may be an index written as text */
-    if (!r.field && r.cell && !text && (els = elements_of(r.cell))) {
+    const bool other = what == DGXT_ELEM_LOAD_ELSE || what == DGXT_ELEM_LOAD_ZERO;
+    const bool text  = path || (shape == 0 && key->kind != DGXT_INT); /* one value that is no number may be an index written as text */
+    /* an index of a list is one number, unless it is written with end */
+    bool list = !path && !r.field && r.cell && !(shape & DGXT_ELEM_TWO) && listed(r.cell);
+    for (uint32_t k = 0; list && k < dgxt_elem_values(shape); k++)
+        list = key[k].kind == DGXT_INT;
+    if (list || (!r.field && r.cell && !text && (els = elements_of(r.cell)))) {
         const dgxt_value_t *v = key;
         uint32_t            n = 0, mark = shape;
         do {
@@ -2752,22 +3176,26 @@ static NOINLINE int32_t elem_insn(dgxt_ctx_t *x, const uint8_t *pc, dgxt_value_t
             at[n] = index_add(at[n], added[n]);
             mark >>= 2;
         } while (++n < ((shape & DGXT_ELEM_TWO) ? 2u : 1u));
-        c = elem_op(x, op, els, r.cell, at, n, &nm, true, val, what == DGXT_ELEM_LOAD_ELSE || what == DGXT_ELEM_LOAD_ZERO, &res);
-        if (c == DGXT_ELEM_OUTSIDE) {
-            c   = DGX_TCL_OK;
-            res = dgxt_value_int(0);
-            if (what == DGXT_ELEM_LOAD_ELSE) res = *val, val->kind = DGXT_NONE;
-        }
+        if (list) {
+            nm.field = dgxt_value_int(at[0]);
+            if (writes(op) && form == DGXT_ELEM_LOCAL) c = keep_words(x, h, r.cell, &res);
+            if (!c) c = field_op(x, op, &r, &nm, val, 1, other ? VAR_ELSE : 0, &res);
+        } else c = elem_op(x, op, els, r.cell, at, n, &nm, true, val, other, &res);
     } else {
         if (shape == 0) nm.field = dgxt_ref(*key);
-        else if ((c = index_name(x, shape, added, key, &nm.field))) {
+        else if ((c = path ? path_name(x, key, shape & 15, shape >> 4, added[0], &nm.field) : index_name(x, shape, added, key, &nm.field))) {
             *out = nm.field;
             return c;
         }
         /* a field of a parameter written: info level tells the words of the call */
         if (writes(op) && r.cell && form == DGXT_ELEM_LOCAL) c = keep_words(x, h, r.cell, &res);
-        if (!c) c = r.field ? fail_nested(x, op, &nm, 0, &res) : field_op(x, op, &r, &nm, val, 1, 0, &res);
+        if (!c) c = field_op(x, op, &r, &nm, val, 1, other ? VAR_ELSE : 0, &res);
         dgxt_drop(mem_of(x), nm.field);
+    }
+    if (c == DGXT_ELEM_OUTSIDE) {
+        c   = DGX_TCL_OK;
+        res = dgxt_value_int(0);
+        if (what == DGXT_ELEM_LOAD_ELSE) res = *val, val->kind = DGXT_NONE;
     }
     if (c) {
         *out = res;
@@ -6811,7 +7239,7 @@ static int32_t kept_op(dgxt_ctx_t *x, const dgxt_keep_t *k, dgxt_var_op_t op, dg
     /* the value written is not the result of a command its traces could change */
     if (!k->flen) return ref_op(x, op, &r, &nm, vals, n, DGXT_VAR_ASIDE, out);
     nm.field = dgxt_value_ctext(k->field, k->flen);
-    return r.field ? fail_nested(x, op, &nm, 0, out) : field_op_at(x, op, &r, &nm, k->field, k->flen, vals, n, DGXT_VAR_ASIDE, out);
+    return part_op(x, op, &r, &nm, k->field, k->flen, vals, n, DGXT_VAR_ASIDE, out);
 }
 
 /*
@@ -9956,6 +10384,10 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_STORE_LE]                           = &&l_store_le,
         [DGXT_I_INCR_LE]                            = &&l_incr_le,
         [DGXT_I_ELEM_CALL]                          = &&l_elem_call,
+        [DGXT_I_LOAD_GE]                            = &&l_load_ge,
+        [DGXT_I_STORE_GE]                           = &&l_store_ge,
+        [DGXT_I_INCR_GE]                            = &&l_incr_ge,
+        [DGXT_I_PATH]                               = &&l_path,
         [DGXT_I_ADD_LLS]                            = &&l_add_lls,
         [DGXT_I_SUB_LLS]                            = &&l_sub_lls,
         [DGXT_I_MUL_LLS]                            = &&l_mul_lls,
@@ -11054,7 +11486,13 @@ elem_rest:
     /* v(3): the integer on the stack is the element of a vector, or a field of anything else */
 l_load_le:
     vec = vector_in(x, &run.locals[pc[1]]);
-    if (!vec || sp[-1].kind != DGXT_INT || (n = (uint32_t)sp[-1].i) >= vec->count || vec->stride != vec->width) goto l_var;
+    if (!vec) {
+        if (sp[-1].kind != DGXT_INT) goto l_load_ge;
+        n    = (uint32_t)sp[-1].i;
+        step = 2;
+        goto list_load;
+    }
+    if (sp[-1].kind != DGXT_INT || (n = (uint32_t)sp[-1].i) >= vec->count || vec->stride != vec->width) goto l_var;
     sp--;
     pc += 2;
     goto elem_push;
@@ -11062,7 +11500,14 @@ l_store_le:
 l_incr_le:
     /* the value it leaves is not used, as POP comes next */
     vec = vector_in(x, &run.locals[pc[1]]);
-    if (!vec || pc[2] != DGXT_I_POP || sp[-2].kind != DGXT_INT || (n = (uint32_t)sp[-2].i) >= vec->count || vec->stride != vec->width) goto l_var;
+    if (!vec && *pc == DGXT_I_STORE_LE) {
+        if (pc[2] != DGXT_I_POP || sp[-2].kind != DGXT_INT) goto l_store_ge;
+        n    = (uint32_t)sp[-2].i;
+        step = 3;
+        goto list_store;
+    }
+    if (!vec) goto l_incr_ge;
+    if (pc[2] != DGXT_I_POP || sp[-2].kind != DGXT_INT || (n = (uint32_t)sp[-2].i) >= vec->count || vec->stride != vec->width) goto l_var;
     from = sp - 1;
     top  = sp - 2;
     step = 3;
@@ -11070,17 +11515,48 @@ l_incr_le:
     if (from->kind != DGXT_INT) goto l_var;
     ir = from->i;
     goto elem_incr;
+    /* a field of a structure, or an element of a list, by one step */
+l_load_ge:
+    n = DGXT_ELEM_LOAD;
+    goto field;
+l_store_ge:
+    n = DGXT_ELEM_STORE;
+    goto field;
+l_incr_ge:
+    n = DGXT_ELEM_INCR;
+field:
+    if (!(top = field_quick(x, run.mod, run.locals, pc, n, sp))) goto l_var;
+    pc += *pc == DGXT_I_LOAD_LE || *pc == DGXT_I_STORE_LE || *pc == DGXT_I_INCR_LE ? 2 : 3;
+    sp = top;
+    NEXT();
+l_path:
+    if ((top = path_at(x, run.mod, run.locals, pc, sp))) {
+        pc += 6;
+        sp = top;
+        NEXT();
+    }
+    SAVE();
+    ec = elem_insn(x, pc, &ev);
+    n  = 6;
+    goto var_done;
 l_elem: {
     /* the integers of the index on the stack, and with a constant at most added to each; the rest in elem_quick() */
     const uint32_t what = pc[1], shape = pc[2]; /* what << DGXT_ELEM_SHIFT when the variable is a local */
     _Static_assert(DGXT_ELEM_LOCAL == 0, "the form of a local adds nothing to what");
     if (pc[4] || (shape & 0xf)) goto elem_else;
     vec = vector_in(x, &run.locals[pc[3]]);
-    if (!vec) goto elem_else;
     const bool          loads = what == DGXT_ELEM_LOAD << DGXT_ELEM_SHIFT || what == DGXT_ELEM_LOAD_ZERO << DGXT_ELEM_SHIFT;
     const dgxt_value_t *key   = sp - 1 - !loads;
     if (key->kind != DGXT_INT) goto elem_else;
     n = (uint32_t)key->i;
+    if (!vec) {
+        if (shape & DGXT_ELEM_TWO) goto elem_else;
+        n += (uint32_t)(int8_t)pc[5];
+        step = 7;
+        if (loads) goto list_load;
+        if (what == DGXT_ELEM_STORE_VOID << DGXT_ELEM_SHIFT) goto list_store;
+        goto elem_else;
+    }
     if (shape & DGXT_ELEM_TWO) {
         const uint32_t row = n + (uint32_t)(int8_t)pc[6];
         key--;
@@ -11104,6 +11580,45 @@ l_elem: {
     ir = from->i;
     goto elem_incr;
 }
+    /*
+     * element n of the list a local holds, by the integer on the stack: read, or set to the value on top, which leaves
+     * nothing; in an instruction of step bytes. A list held by others too, a parameter, whose words info level may ask
+     * for, and all that is no element go the general way.
+     */
+list_load: {
+    const dgxt_value_t *l = &run.locals[*pc == DGXT_I_ELEM ? pc[3] : pc[1]];
+    if (l->kind == DGXT_ALIAS) l = l->link;
+    if (l->kind == DGXT_LIST) {
+        if (n >= l->list->count) goto list_else;
+        rv = l->list->items[n];
+    } else {
+        if (l->kind != DGXT_ULIST || n >= l->ulist->count) goto list_else;
+        rv = dgxt_ulist_value(l->ulist, n);
+    }
+    REF(rv);
+    sp[-1] = rv;
+    pc += step;
+    NEXT();
+}
+list_store: {
+    const uint32_t      slot = *pc == DGXT_I_ELEM ? pc[3] : pc[1];
+    const dgxt_value_t *h    = x->cells + x->frame;
+    dgxt_value_t       *cell = &run.locals[slot];
+    if (f_kind(h) == DGXT_FRAME_PROC && slot < f_nparams(h)) goto list_else;
+    if (cell->kind == DGXT_ALIAS && !(cell = alias_cell(cell))) goto list_else;
+    if (cell->kind != DGXT_LIST) goto list_else;
+    dgxt_list_t *l = cell->list;
+    if (l->refs != 1 || n >= l->count) goto list_else;
+    DROP(l->text);
+    l->text.kind = DGXT_NONE;
+    REPLACE(&l->items[n], sp[-1]);
+    sp -= 2;
+    pc += step;
+    NEXT();
+}
+list_else:
+    if (*pc == DGXT_I_LOAD_LE) goto l_load_ge;
+    if (*pc == DGXT_I_STORE_LE) goto l_store_ge;
 elem_else:
     if ((top = elem_quick(x, run.mod, run.locals, pc, sp))) {
         pc += 7;
@@ -12345,6 +12860,8 @@ static COLD bool insn_void(dgxt_ctx_t *x)
     if (op == DGXT_I_STORE_L_VOID || op == DGXT_I_STORE_G_VOID || op == DGXT_I_INCR_L_VOID || op == DGXT_I_INCR_G_VOID || op == DGXT_I_INCR_L_K ||
         op == DGXT_I_INCR_G_K)
         return true;
+    if (op == DGXT_I_PATH)
+        return (dgxt_unit_code(&f_mod(h)->unit, f_block(h))[x->at + 1] & ~DGXT_PATH_LIST) >> DGXT_ELEM_SHIFT >= DGXT_ELEM_STORE_VOID;
     if (op == DGXT_I_ELEM) return dgxt_unit_code(&f_mod(h)->unit, f_block(h))[x->at + 1] >> DGXT_ELEM_SHIFT >= DGXT_ELEM_STORE_VOID;
     return op >= DGXT_I_VAR && op < DGXT_I_VAR_END && (op - DGXT_I_VAR) / DGXT_FORMS == DGXT_VAR_UNSET;
 }

@@ -517,12 +517,32 @@ dgx_tcl_status_t dgx_tcl_watch(dgx_tcl_t *tcl, dgx_tcl_var_t var, dgx_tcl_watch_
     return DGX_TCL_OK;
 }
 
+/*
+ * Whether two paths of one variable lead to places neither of which lies in
+ * the other. Indexes tell it only when both are written as integers: end
+ * may be any of them.
+ */
+static bool paths_apart(const char *a, size_t alen, const char *b, size_t blen)
+{
+    while (a && b) {
+        const char  *s, *t;
+        size_t       slen, tlen;
+        dgxt_index_t i, j;
+        dgxt_path_step(&a, &alen, &s, &slen);
+        dgxt_path_step(&b, &blen, &t, &tlen);
+        if (slen == tlen && !memcmp(s, t, slen)) continue;
+        if (!dgxt_index_parse(s, slen, &i) || !dgxt_index_parse(t, tlen, &j)) return true;
+        return i.end == j.end && i.off != j.off;
+    }
+    return false;
+}
+
 void dgxt_notify(dgx_tcl_t *tcl, dgxt_var_t *g, const char *field, size_t len)
 {
     tcl->notifying++;
     for (dgxt_keep_t *k = tcl->keeps; k; k = k->next) {
         if (k->var != g || !k->fn || k->busy || k->gone) continue;
-        if (field && k->flen && (k->flen != len || memcmp(k->field, field, len))) continue;
+        if (field && k->flen && paths_apart(k->field, k->flen, field, len)) continue;
         /* outside the command that wrote, if one did: what the function reads is its own, and is let go when it returns */
         dgx_tcl_call_t *call = tcl->call;
         dgxt_value_t    held = tcl->held;

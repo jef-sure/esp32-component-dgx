@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /* ---- Numbers: num.c ---------------------------------------------------- */
 
@@ -1345,6 +1346,10 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
  * constants: read from flash mapped for code, one costs some 6 cycles more
  * at every instruction of a script.
  *
+ * DGXT_PATHS marks the functions of paths into structures and lists. They
+ * go after the loop, one after another, so no two of them share a set; with
+ * those of DGXT_NEAR and the table of handlers they share none either.
+ *
  * DGXT_NEAR_STEP is DGXT_NEAR for a function that is not DGXT_HOT. On the
  * ESP32-S3 it lays the function, as DGXT_NEAR_FEW does, in the piece of
  * DGXT_HOT: its cache of instructions, 16 KB in eight ways, is just filled by
@@ -1376,6 +1381,7 @@ bool dgxt_parse_literal(dgxt_parse_t *p, uint32_t start, uint32_t len, uint32_t 
 #define DGXT_NEAR                 DGXT_PIECE(1)
 #define DGXT_NEAR_STEP            DGXT_NEAR
 #define DGXT_LOOP                 DGXT_PIECE(2)
+#define DGXT_PATHS                DGXT_PIECE(3)
 #if !defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
 /* where the piece begins, by the linker fragment */
 extern const char _dgxt_loop_start[];
@@ -1392,6 +1398,7 @@ extern const char _dgxt_loop_start[];
 #endif
 #define DGXT_NEAR
 #define DGXT_LOOP
+#define DGXT_PATHS
 #endif
 #ifndef DGXT_TABLES
 #define DGXT_TABLES       1u
@@ -1563,12 +1570,12 @@ extern const char *const dgxt_insn_names[DGXT_I_COUNT];
 
 /* the opcodes of the instructions a joined one stands for, in their order, 0 after the last */
 #define DGXT_JOINED_MAX 5
-extern const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX];
+extern const uint8_t dgxt_joined[DGXT_I_JOINED_END - DGXT_I_JOINED][DGXT_JOINED_MAX];
 
 /* the opcode of the first instruction op stands for: op itself unless it is joined */
 static inline uint8_t dgxt_insn_first(uint8_t op)
 {
-    return op >= DGXT_I_JOINED && op < DGXT_I_COUNT ? dgxt_joined[op - DGXT_I_JOINED][0] : op;
+    return op >= DGXT_I_JOINED && op < DGXT_I_JOINED_END ? dgxt_joined[op - DGXT_I_JOINED][0] : op;
 }
 
 /* the bytes of the instructions at pc of code when they are those op, a joined instruction, stands for; else 0 */
@@ -1847,6 +1854,7 @@ typedef struct
     uint8_t  shape;   /* DGXT_CFORM_ELEM: the shape of ELEM (code.h), what its operand is, as in form */
     uint8_t  base;
     int8_t   add[2]; /* the constants of ELEM */
+    bool     path;   /* DGXT_CFORM_ELEM: a PATH, shape and add[0] its own */
 } dgxt_cvar_t;
 
 #define DGXT_CFORM_PARAM DGXT_FORMS
@@ -3156,6 +3164,7 @@ typedef struct dgxt_command
     struct dgxt_module *mod;  /* the module that defines it */
     uint16_t            proc; /* PROC: the procedure; STRUCT: the list constant of its type */
     uint8_t             kind;
+    uint8_t             dotted; /* STRUCT: dgxt_struct_t::dotted of its structures */
 } dgxt_command_t;
 
 /* whether a command entry has been defined, by a module */
@@ -4257,7 +4266,7 @@ typedef struct dgxt_struct
     uint32_t    refs;
     uint16_t    count; /* fields */
     uint8_t     tkind; /* dgxt_stype_kind_t */
-    uint8_t     reserved;
+    uint8_t     dotted; /* a field has a name dgxt_path_whole() is false for */
     const void *type;
     /* a value whose text is the text of the structure, made for it; DGXT_NONE when there is none yet, and again after a
      * field changes */
@@ -4274,6 +4283,38 @@ static inline uint32_t dgxt_stype_fields(const dgxt_ulist_t *type)
 /* The name of the struct of a structure, and the name of field i, as module strings: they take no memory. */
 dgxt_value_t dgxt_struct_name(const dgxt_struct_t *s);
 dgxt_value_t dgxt_struct_key(const dgxt_struct_t *s, size_t i);
+
+/*
+ * The path in the parentheses of a name, cards(1.flap.end.rush): each step
+ * goes into what the one before found, a field of a structure by its name,
+ * an element of a list or of a vector by its index. What is left of a path
+ * is one name when it begins with a dot, as a path of Tk does, the dot a
+ * part of it; and one name without its two dots when it begins with two:
+ * s(..a.b) is the field a.b.
+ */
+
+/* Takes the next step off a path of *len bytes at *at, which is NULL after the last one. */
+static inline void dgxt_path_step(const char **at, size_t *len, const char **step, size_t *slen)
+{
+    const char *s = *at, *dot;
+    size_t      n = *len;
+    *at = NULL;
+    *len = 0;
+    if (n >= 2 && s[0] == '.' && s[1] == '.') s += 2, n -= 2;
+    else if (n && s[0] != '.' && (dot = (const char *)memchr(s, '.', n))) {
+        *at  = dot + 1;
+        *len = n - (size_t)(dot + 1 - s);
+        n    = (size_t)(dot - s);
+    }
+    *step = s;
+    *slen = n;
+}
+
+/* Whether a path is one step that is the text itself: no dot in it, or one dot before it all. */
+static inline bool dgxt_path_whole(const char *s, size_t len)
+{
+    return len < 2 || (s[0] == '.' ? s[1] != '.' : !memchr(s, '.', len));
+}
 
 /* The field of a name: its number, or DGXT_DICT_NONE when the structure has no such field. */
 size_t dgxt_struct_find(const dgxt_struct_t *s, const char *name, size_t len);

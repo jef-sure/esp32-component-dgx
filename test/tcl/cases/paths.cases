@@ -1,0 +1,394 @@
+### path-read [dgx]: a field of a structure in a list, and an element of a list in it
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1 a 2 {{start 5 rush 1} {start 6 rush 0}} {p q}] [card 2]]
+list $c(0.text) $c(end.x) $c(0.images.1) $c(0.images.end) $c(0.flap.0) $($c(0.flaps) + 1)
+>>> a 2 q q {start 5 rush 1} 3
+### path-set [dgx]: set, incr, append and lappend change the value where it lies
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1] [card 2]]
+list [set c(1.text) hi] [incr c(1.flaps) 3] [append c(1.text) ! ?] [lappend c(1.flap) [flap 5]] [set c(1.flap.end.rush) 7] $c
+>>> hi 3 hi!? {{start 5 rush 0}} 7 {{x 1 text {} flaps 0 flap {} images {}} {x 2 text hi!? flaps 3 flap {{start 5 rush 7}} images {}}}
+### path-text [dgx]: a structure read from its text is a list of its names and values
+set c {{x 1 y 2}}
+list $c(0.1) [set c(0.3) 5] $c
+>>> 1 5 {{x 1 y 5}}
+### path-proc [dgx]: in a procedure, a local and a global variable
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+proc f {l i} {
+    global g
+    set l($i.text) here
+    incr g($i.x) 10
+    set ::g($i.text) there
+    return $l
+}
+set g [list [card 1] [card 2]]
+list [f $g 1] $g
+>>> {{x 1 text {} flaps 0 flap {} images {}} {x 2 text here flaps 0 flap {} images {}}} {{x 1 text {} flaps 0 flap {} images {}} {x 12 text there flaps 0 flap {} images {}}}
+### path-index [dgx]: the forms of an index, spaces of none
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1] [card 2] [card 3]]
+set i 1
+list $c($i+1.x) $c($i-1.x) $c(end-1.x) $c([expr {$i + 1}].x) $c($($i - 1).x)
+>>> 3 1 2 3 1
+### path-built [dgx]: a name made when the script runs
+set c {{1 2} {3 4}}
+set n c(1.0)
+set p 1.1
+list [set $n] [set $n 9] $c($p) [incr c($p)] $c
+>>> 3 9 4 5 {{1 2} {9 5}}
+### path-list [dgx]: an element of a list in a variable: read, written, and appended at its end
+set l {a b c}
+set i 1
+list $l(0) $l(end) $l($i) $l($i+1) [set l($i) B] [set l(3) d] [set l(end+1) e] $l
+>>> a c b c B d e {a B c d e}
+### path-list-proc [dgx]: the same in a procedure
+proc f {} {
+    set l {1 2 3}
+    set i 0
+    set l($i+1) 7
+    incr l($i)
+    incr l($i+2) $l($i+1)
+    set l(3) $l
+    list $l($i) $l(end) $l
+}
+f
+>>> 2 {2 7 10} {2 7 10 {2 7 10}}
+### path-list-empty [dgx]: a list filled in order from nothing
+set l {}
+for {set i 0} {$i < 4} {incr i} {set l($i) $($i * $i)}
+set l
+>>> 0 1 4 9
+### path-scalar [dgx]: a number is a list of one
+set y 1
+list $y(0) "$y(0)" ${y(0)} [set y(1) 2] $y
+>>> 1 1 1 2 {1 2}
+### path-else [dgx]: ?? gives a value past the end of a list
+set l {1 2}
+set i 1
+list [expr {$l($i) ?? 5}] [expr {$l($i+1) ?? 5}] [expr {$l(7) ?? 6}] [expr {($l(-1) ?? 0) == 0}] [expr {$l($i+5) ?? 0 ? 1 : 2}]
+>>> 2 5 6 1 2
+### path-else-proc [dgx]: the same in a procedure, of a list written as a text too
+proc f {} {
+    set s {a b}
+    set i 2
+    set r [expr {$s($i) ?? {none}}]
+    if {$s($i) ?? 0} {append r bad}
+    list $r [expr {$s($i-1) ?? 0}]
+}
+f
+>>> none b
+### path-copy [dgx]: a copy keeps what it was, at every level
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1 a 0 {{start 1 rush 2}}]]
+set all $c
+set one $c(0)
+set flaps $c(0.flap)
+set c(0.flap.0) [flap 9 9]
+set c(0.text) b
+list $all $one $flaps $c
+>>> {{x 1 text a flaps 0 flap {{start 1 rush 2}} images {}}} {x 1 text a flaps 0 flap {{start 1 rush 2}} images {}} {{start 1 rush 2}} {{x 1 text b flaps 0 flap {{start 9 rush 9}} images {}}}
+### path-self [dgx]: a value put into itself
+set l {a b}
+set l(1) $l
+set l(1.0) $l
+set l
+>>> a {{a {a b}} b}
+### path-const-list [dgx]: a list written in the script is not changed by a write
+proc f {} {set l {{1 2} {3 4}}; set l(1.0) x; return $l}
+list [f] [f]
+>>> {{1 2} {x 4}} {{1 2} {x 4}}
+### path-dict [dgx]: a dictionary is read as a list, and stays a dictionary when read
+set d [dict create a 1 b 2]
+list $d(0) $d(3) [dict get $d b] [set d(1) 5] [dict get $d a]
+>>> a 2 2 5 5
+### path-commands [dgx]: the commands that take the name of a variable
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card] [card]]
+lassign {7 8} c(0.x) c(1.x)
+scan 5,6 %d,%d c(0.flaps) c(1.flaps)
+set c(1.images) {{a b} {c d}}
+lset c(1.images) 1 0 C
+lset c(1.images) 0 A
+lset c(1.images.0) 0 AA
+foreach c(0.text) {p q} {}
+catch {error no} c(1.text)
+dict set c(0.flap) k v
+dict incr c(0.flap) n
+set c
+>>> {x 7 text q flaps 5 flap {k v n 1} images {}} {x 8 text no flaps 6 flap {} images {AA {C d}}}
+### path-lset-error [dgx]: an error of lset leaves the element as it was
+set c {{1 2} {3 4}}
+list [catch {lset c(1) 5 x} m] $m [catch {lset c(1.0) 2 x} m] $m $c
+>>> 1 {list index out of range} 1 {list index out of range} {{1 2} {3 4}}
+### path-exists [dgx]: info exists of a path
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card]]
+set s 5
+list [info exists c(0)] [info exists c(0.x)] [info exists c(0.y)] [info exists c(1.x)] [info exists c(0.images.0)] [info exists c(z)] [info exists s(0)] [info exists s(a)] [info exists none(0)] [info exists c(0.)]
+>>> 1 1 0 0 0 0 1 0 0 0
+### path-exists-bad-list [dgx]: a text that is no list has no elements
+set s "a \{"
+list [info exists s(0)] [catch {set s(0)} m] $m
+>>> 0 1 {can't read "s(0)": variable isn't array}
+### path-names [dgx]: a name with a dot before it is one name, two dots stand before a name with others
+struct s {{.w.ok 1} {a.b 2} {a {3 4}} {..c 5}}
+set v [s]
+set w .w.ok
+set l [list $v]
+list $v(.w.ok) $v($w) $v(..a.b) $v(a.1) $v(....c) $l(0..w.ok) $l(0...a.b) [set v(..a.b) x] [set l(0..w.ok) y] $v $l
+>>> 1 1 2 4 5 1 2 x y {.w.ok 1 a.b x a {3 4} ..c 5} {{.w.ok y a.b 2 a {3 4} ..c 5}}
+### path-names-of-dot [dgx]: a field of a name with a dot is no path
+struct s {{a.b 2} {a {3 4}}}
+set v [s]
+set v(a.b)
+!!! can't read "v(a.b)": a step is no field of a structure and no index of a list
+### path-names-none [dgx]: the error tells how such a name is written
+struct s {{a.b 2}}
+set v [s]
+set v(a.b)
+!!! can't read "v(a.b)": no such field in struct: the field a.b is written ..a.b
+### path-error-field [dgx]: no such field, and nothing changed
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1]]
+set all $c
+list [catch {set c(0.y) 1} m] $m [catch {set c(0.y)} m] $m [catch {incr c(0.text.x)} m] $m [catch {set c(0.)} m] $m [string equal $c $all]
+>>> 1 {can't set "c(0.y)": no such field in struct} 1 {can't read "c(0.y)": no such field in struct} 1 {can't read "c(0.text.x)": a step is no field of a structure and no index of a list} 1 {can't read "c(0.)": no such field in struct} 1
+### path-error-index [dgx]: an index out of the list
+set c {{1 2} {3 4}}
+list [catch {set c(2.0)} m] $m [catch {set c(2.0) x} m] $m [catch {set c(1.3) x} m] $m [catch {incr c(1.2)} m] $m [catch {set c(-1)} m] $m [catch {append c(2) x} m] $m $c
+>>> 1 {can't read "c(2.0)": list index out of range} 1 {can't set "c(2.0)": list index out of range} 1 {can't set "c(1.3)": list index out of range} 1 {can't read "c(1.2)": list index out of range} 1 {can't read "c(-1)": list index out of range} 1 {can't set "c(2)": list index out of range} {{1 2} {3 4}}
+### path-error-step [dgx]: a step that is no index
+set c {{1 2} {3 4}}
+list [catch {set c(1.x)} m] $m [catch {set c(x)} m] $m [catch {set c()} m] $m [catch {set c(1.0.0.0)} m] $m
+>>> 1 {can't read "c(1.x)": a step is no field of a structure and no index of a list} 1 {can't read "c(x)": variable isn't array} 1 {can't read "c()": variable isn't array} 0 3
+### path-error-integer [dgx]: incr of a text leaves it
+set c {{1 2} {3 x}}
+list [catch {incr c(1.1)} m] $m [catch {incr c(1.0) y} m] $m $c
+>>> 1 {expected integer but got "x"} 1 {expected integer but got "y"} {{1 2} {3 x}}
+### path-error-unset [dgx]: an element stays
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card]]
+list [catch {unset c(0)} m] $m [catch {unset c(0.x)} m] $m [catch {unset -nocomplain c(0) c(7.x)} m] $m $c
+>>> 1 {can't unset "c(0)": list elements can't be unset} 1 {can't unset "c(0.x)": struct fields can't be unset} 0 {} {{x 0 text {} flaps 0 flap {} images {}}}
+### path-error-none [dgx]: no variable of the name
+list [catch {set none(0.x)} m] $m [catch {set none(0) 1} m] $m
+>>> 1 {can't read "none(0.x)": no such variable} 1 {can't set "none(0)": no such variable (DGX has no arrays, use a dict or a list)}
+### path-error-code [dgx]: the code of an error names the variable
+set c {1 2}
+catch {set c(5)} m o
+list $m [dict get $o -errorcode]
+>>> {can't read "c(5)": list index out of range} {TCL LOOKUP VARNAME c}
+### path-upvar [dgx]: a variable that stands for an element, and its own fields
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set cards [list [card 1] [card 2]]
+proc f {i} {
+    upvar #0 cards($i) c
+    set c(text) new
+    incr c(flaps)
+    lappend c(flap) [flap 3]
+    set c(flap.0.rush) 4
+    upvar 0 c(flap.end) last
+    incr last(start) 10
+    list $c(x) $c(text) [info exists c(y)] [info exists c(flap.1)] $last
+}
+list [f 1] $cards
+>>> {2 new 0 0 {start 13 rush 4}} {{x 1 text {} flaps 0 flap {} images {}} {x 2 text new flaps 1 flap {{start 13 rush 4}} images {}}}
+### path-upvar-local [dgx]: of a list of the caller, and of the procedure itself
+proc f {name} {upvar 1 ${name}(1) e; set e(0) x; set e(2) z; return $e}
+proc g {} {set l {{1 2} {3 4}}; upvar 0 l(0) m; set m(1) y; list [f l] $l}
+g
+>>> {x 4 z} {{1 y} {x 4 z}}
+### path-upvar-again [dgx]: the same variable stands for one element after another
+proc f {} {
+    set l {{1} {2} {3}}
+    for {set i 0} {$i < 3} {incr i} {
+        upvar 0 l($i) e
+        incr e(0) 10
+        lappend e $i
+    }
+    return $l
+}
+f
+>>> {11 0} {12 1} {13 2}
+### path-upvar-moves [dgx]: it is the place in the list, not the value
+set l {{a} {b} {c}}
+proc f {} {global l; upvar 0 l(1) e; set l [lrange $l 1 end]; list $e(0) $e}
+f
+>>> c c
+### path-upvar-gone [dgx]: an element that is gone
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set l {{a} {b}}
+proc f {} {global l; upvar 0 l(1) e; set l {{a}}; list [catch {set e} m] $m [catch {set e(0)} m] $m [info exists e] [info exists e(0)]}
+f
+>>> 1 {can't read "e": list index out of range} 1 {can't read "e(0)": list index out of range} 0 0
+### path-upvar-dotted [dgx]: a link to a field of a name with a dot has fields too, but no link to them
+struct s {{.w {1 2}}}
+set v [s]
+proc f {} {global v; upvar 0 v(.w) e; set e(1) x; list $e(0) $v [catch {upvar 0 e(1) d} m] $m}
+f
+>>> 1 {.w {1 x}} 1 {can't access "e(1)": variable isn't array}
+### path-method [dgx]: in a method, a variable of the object
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+oo::class create Clock {
+    variable cards
+    constructor {} {set cards [list [card 1] [card 2]]}
+    method add {i t} {set cards($i.text) $t; incr cards($i.flaps); upvar 0 cards($i) c; set c(x) 9; return $cards}
+}
+set c [Clock new]
+$c add 1 t
+>>> {x 1 text {} flaps 0 flap {} images {}} {x 9 text t flaps 1 flap {} images {}}
+### path-trace [dgx]: a trace of the variable tells the path
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+proc t {n f op} {upvar 1 $n v; puts "$n $f $op"}
+set c [list [card] [card]]
+trace add variable c write t
+set c(1.text) a
+set i 0
+set l [set c($i.x) 5]
+proc f {} {upvar #0 c(1) d; set d(x) 6}
+set r [f]
+lset c(1.images) 0 z
+puts "$l $r $c"
+---
+c 1.text write
+c 0.x write
+d x write
+c 1.images write
+5 6 {x 5 text {} flaps 0 flap {} images {}} {x 6 text a flaps 0 flap {} images z}
+### path-trace-value [dgx]: the result of set is what the trace left
+proc t {n f op} {global c; trace remove variable c write t; set c(1.0) T; trace add variable c write t}
+set c {{1} {2}}
+trace add variable c write t
+proc f {} {upvar #0 c(1) d; set d(0) 6}
+list [set c(1.0) x] [f] $c
+>>> T T {1 T}
+### path-vector-less [dgx]: words after the parentheses are text, as they were
+struct s {{f a}}
+set v [s]
+set l {x y}
+list "$v(f).txt" "$l(0).$l(1)" $v(f).b
+>>> a.txt x.y a.b
+### path-foreach [dgx]: a list at a path given to foreach, lindex and {*}
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps 0} {flap {}} {images {}}}
+set c [list [card 1 a 0 {} {p q r}]]
+set r {}
+foreach v $c(0.images) {lappend r <$v>}
+lappend r [lindex $c(0.images) 1] {*}$c(0.images) [llength $c(0.images)]
+set r
+>>> <p> <q> <r> q p q r 3
+### path-index-end [dgx]: end from a variable, with a number after it, and a number read from a text
+proc f {} {set l {a b c}; set i end; set k [string range x1 1 1]; list $l($i) $l($i-1) $l($k+1) [set l($i+1) d] [set l($i-2) A] $l [expr {$l($i+1) ?? "none"}]}
+f
+>>> c b c d A {a A c d} none
+### path-else-path [dgx]: ?? after a path gives a value for an index out of any list on the way, not for a field that is not there
+struct card {x {flaps {}}}
+proc f {i} {set c [list [card 1] [card 2 {{a 1} {b 2}}]]; list [expr {$c($i.x) ?? -1}] [expr {$c($i.flaps.end.0) ?? "none"}] [expr {$c($i+1.x) ?? 0}] [catch {expr {$c(0.y) ?? 0}} m] $m}
+list [f 0] [f 1] [f 2]
+>>> {1 none 2 1 {can't read "c(0.y)": no such field in struct}} {2 b 0 1 {can't read "c(0.y)": no such field in struct}} {-1 none 0 1 {can't read "c(0.y)": no such field in struct}}
+### path-else-end [dgx]: the last element, or a value when the list is empty
+proc f {l} {expr {$l(end) ?? "empty"}}
+list [f {1 2}] [f {}] [f 7]
+>>> 2 empty 7
+### path-value-with-dots [dgx]: a value with dots in it goes on as a path
+struct odd {{a.b 2} {a {3 4}}}
+proc f {} {set c [list {1 {2 3}} [odd]]; set p 1.1; set w .z; set n .a.b; set f 1.0; list $c(0.$p) [set c(0.$p) x] [catch {set c(1.$w)} m] $m [catch {set c(1.$n)} m] $m [catch {set c($f.x)} m] $m}
+f
+>>> 3 x 1 {can't read "c(1..z)": no such field in struct: the field a.b is written ..a.b} 1 {can't read "c(1..a.b)": no such field in struct: the field a.b is written ..a.b} 1 {can't read "c(1.0.x)": no such field in struct: the field a.b is written ..a.b}
+### path-index-end-path [dgx]: end from a variable with a number after it, inside a path
+proc f {} {set c {{1 2 3} {4 5 6}}; set e end; list $c(0.$e) $c($e.0) $c(0.$e-1) $c($e-1.1) [set c(1.$e+1) 7] [incr c($e-1.$e) 5] $c}
+f
+>>> 3 4 2 2 7 8 {{1 2 8} {4 5 6 7}}
+### path-number-field [dgx]: a field whose name is a number
+struct s {{7 a} {8 {1 2}}}
+proc f {} {set c [list [s]]; set i 7; set c(0.$i) b; list $c(0.7) $c(0.$i) $c(0.8) [incr c(0.8.1)] $c}
+f
+>>> b b {1 2} 3 {{7 b 8 {1 3}}}
+### path-level [dgx]: info level keeps the words of the call when a parameter is written by a path
+struct card {{x 0} {l {1 2}}}
+proc f {c} {set c(1.x) 5; incr c(0.l.1); list $c(1.x) [info level 0]}
+proc g {c} {set c(x) 5; incr c(x); list $c [info level 0]}
+proc h {l} {set l(0) 5; incr l(1); list $l [info level 0]}
+list [f [list [card] [card]]] [g [card]] [h {1 2}]
+>>> {5 {f {{x 0 l {1 2}} {x 0 l {1 2}}}}} {{x 6 l {1 2}} {g {x 0 l {1 2}}}} {{5 3} {h {1 2}}}
+### path-own-value [dgx]: a value put into what it was read from
+proc f {} {set l {{1 2} {3 4}}; set l(0.1) $l(1); set l(1.0) $l; set l(0) $l(0.1.0); set l}
+f
+>>> 3 {{{1 {3 4}} {3 4}} 4}
+### path-long [dgx]: a path of more steps than one instruction takes
+proc f {} {set l {{{{{{{{{{1 2}}}}}}}}}}; set i 0; set l($i.0.0.0.0.0.0.0.0.1) x; list $l($i.0.0.0.0.0.0.0.0.1) $l(0.0.0.0.0.0.0.0) $l}
+f
+>>> x {{1 x}} {{{{{{{{{{1 x}}}}}}}}}}
+### path-trace-instruction [dgx]: a trace runs for a write by a path and by one field, with and without its result
+struct card {{x 0} {l {1 2}}}
+proc t {n f op} {puts "$n $f"}
+set c [list [card]]
+set d [card]
+trace add variable c write t
+trace add variable d write t
+proc f {} {global c d; set i 0; set c($i.x) 1; set r [incr c($i.x)]; incr c($i.l.1); set d(x) 4; append r [set d(x) 5]; set c(0) 1; set r}
+puts [f]
+---
+c 0.x
+c 0.x
+c 0.l.1
+d x
+d x
+c 0
+25
+### path-list-element [dgx]: elements of a list by an integer: read, set, by a constant, past the end, from a list written as a text
+proc f {} {
+    set l {5 6 7 8}
+    set i 1
+    set r [list $l($i) $l($i+1) $l($i-1) $l(3) [catch {set x $l($i+3)} m] $m [catch {set x $l($i-2)} m] $m]
+    set old $l
+    set l($i) a
+    set l($i+1) {b c}
+    set l(0) [list d $l(3)]
+    set l($i+2) [incr i]
+    set l($i+2) end
+    lappend r $l $old [catch {set l($i+4) x} m] $m [llength $l] $l
+    return $r
+}
+f
+>>> 6 7 5 8 1 {can't read "l(4)": list index out of range} 1 {can't read "l(-1)": list index out of range} {{d 8} a {b c} 2 end} {5 6 7 8} 1 {can't set "l(6)": list index out of range} 5 {{d 8} a {b c} 2 end}
+### path-list-element-shared [dgx]: a list written by an element: a copy, a parameter, a link, the list put into itself
+proc p {l} {set i 0; set l($i) x; set l($i+1) y; list $l [info level 0]}
+proc q {} {upvar 1 l u; set i 1; set a $u($i); set u($i) z; set u(2) $a}
+proc f {} {
+    set i 1
+    set l [list 1 2 3]
+    set old $l
+    set l($i) $l
+    set l($i) $l($i)
+    set r [list $l $old]
+    q
+    set text "$l"
+    set l($i) w
+    lappend r $l $text [p [list 1 2 3]]
+}
+f
+>>> {1 {1 2 3} 3} {1 2 3} {1 w {1 2 3}} {1 z {1 2 3}} {{x y 3} {p {1 2 3}}}
+### path-list-element-trace [dgx]: a trace of a global variable runs for an element written through a link
+proc t {n f op} {puts "$n $f"}
+set l [list 1 2 3]
+trace add variable l write t
+proc f {} {upvar #0 l u; set i 1; set u($i) 5; set u(0) 6; set u}
+puts [f]
+---
+u 1
+u 0
+6 5 3

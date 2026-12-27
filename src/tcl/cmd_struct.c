@@ -36,6 +36,12 @@ int32_t dgxt_struct_define(dgxt_ctx_t *x, dgxt_module_t *mod, uint16_t type, dgx
     c->kind = DGXT_COMMAND_STRUCT;
     c->mod  = mod;
     c->proc = type;
+    c->dotted = false;
+    const dgxt_ulist_t *fields = dgxt_unit_list(&mod->unit, type);
+    for (uint32_t i = 0; i < dgxt_stype_fields(fields) && !c->dotted; i++) {
+        const dgxt_ustr_t *f = dgxt_ulist_item(fields, 1 + 2 * (size_t)i);
+        c->dotted            = !dgxt_path_whole(dgxt_ustr_bytes(f), f->len);
+    }
     return DGX_TCL_OK;
 }
 
@@ -93,5 +99,6 @@ int32_t dgxt_struct_construct(dgxt_ctx_t *x, const dgxt_command_t *c, const dgxt
     const dgxt_ulist_t *type = dgxt_unit_list(&c->mod->unit, c->proc);
     if (n > dgxt_stype_fields(type)) return too_many(x, type, out);
     if (dgxt_struct_new(x->tcl->config.memory, type, words, n, out) != DGXT_OK) return dgxt_fail_nomem(out);
+    out->strct->dotted = c->dotted;
     return DGX_TCL_OK;
 }

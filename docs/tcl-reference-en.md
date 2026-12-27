@@ -100,8 +100,8 @@ A script follows the twelve rules of the
     one word.
 
 Rule 8 differs from Tcl, where `$name(key)` is an element of an array. DGX
-has no arrays, and the parentheses name a field of a structure, see
-[Structures](#structures). With no name before them they hold an
+has no arrays, and the parentheses name a field of a structure, an element
+of a list or a vector, or a path to one, see [Paths](#paths). With no name before them they hold an
 expression: `$($x + 1)` is `[expr {$x + 1}]`, see [expr](#expr).
 
 ```tcl
@@ -775,7 +775,8 @@ Makes `localVar` stand for the variable `otherVar` of a caller, which is
 how a procedure changes a variable passed by its name. The level is a
 number of levels up, 1 when it is left out, or `#n` for level n, `#0`
 being the global level. `upvar 0` gives a second name to a variable of the
-same level. `otherVar` may name a field of a structure, `p(x)`.
+same level. `otherVar` may name a field of a structure, `p(x)`, or any
+place a [path](#paths) leads to, `cards(1)`.
 
 ```tcl
 proc swap {aName bName} {
@@ -805,6 +806,30 @@ A level above the global one is the error `bad level "5"`. `upvar -1`,
 which `tclsh` 8.6 takes, is the error `bad level "-1"`: the level is a
 number from 0 up or `#n`, as the Tcl manual page says.
 
+A variable that stands for an element of a list or for a field has fields
+and elements of its own, and a write goes to the list it is in:
+
+```tcl
+struct card {{x 0} {text ""}}
+set cards [list [card 10] [card 90]]
+proc show {i text} {
+    upvar #0 cards($i) c
+    set c(text) $text
+    puts "$c(text) at $c(x)"
+}
+show 1 58
+puts [lindex $cards 1]
+```
+
+```
+58 at 90
+x 90 text 58
+```
+
+Such a variable keeps the path, not the element: when the list gets
+another element at that place, the variable stands for the new one, and
+when there is none, reading it is the error `list index out of range`.
+
 ### info exists
 
 ```
@@ -812,8 +837,9 @@ info exists varName
 ```
 
 Returns 1 when the variable exists and has a value, 0 otherwise. The name
-may name a field of a structure, `p(x)`; a field the structure does not
-have gives 0, including a misspelt field of a structure the program
+may name a field of a structure, `p(x)`, or a [path](#paths),
+`cards(1.text)`; a field the structure does not have, or an index out of
+the list, gives 0, including a misspelt field of a structure the program
 declares in C, which elsewhere is a build error.
 
 ```tcl
@@ -4285,6 +4311,65 @@ files of a module or in a library:
 begins with `&` or a dot cannot name a structure, see
 [Differences from Tcl 8.6](#differences-from-tcl-86).
 
+### Paths
+
+The name in the parentheses may be a path, its steps separated by dots,
+each going into the value the one before found. It is read and written in
+place, however deep it lies:
+
+```tcl
+struct flap {start {rush 0}}
+struct card {{x 0} {text ""} {flaps {}}}
+set cards [list [card 10] [card 90]]
+set i 1
+set cards($i.text) 58
+incr cards($i.x) 5
+lappend cards($i.flaps) [flap 100] [flap 200]
+set cards($i.flaps.end.rush) 1
+puts $cards($i.flaps.end)
+puts $cards($i)
+
+set colors {red green}
+set colors(2) blue
+puts "$colors(0) $colors(end) $colors($i+1)"
+```
+
+```
+start 200 rush 1
+x 95 text 58 flaps {{start 100 rush 0} {start 200 rush 1}}
+red blue blue
+```
+
+| The value | A step into it |
+| --- | --- |
+| a structure | the name of a field |
+| a [vector](#the-elements-of-a-vector) | the index of an element, the last step |
+| any other | the index of an element of a list, as `lindex` takes one: `0`, `end`, `end-1`, `$i+1`, with no space in it |
+
+- The first step may be an index too: `$colors(0)`, `set colors(2) blue`.
+- `set` at the place after the last element appends one, as `lset` does.
+  Any other index out of the list is the error `list index out of range`.
+  In an expression `??` gives a value for it: `$colors($i) ?? "none"`,
+  `$cards($i.x) ?? 0`. Before `??` a path may have at most eight steps and
+  one sum, as in `$i+1`, and no name with a dot in it.
+- Every command that takes the name of a variable takes a path: `incr`,
+  `append`, `lappend`, `lset`, `lassign`, `foreach`, `info exists`,
+  [`upvar`](#upvar), and a word of the kind `var` of a command written in C.
+  `unset` of a field or an element is an error; `lreplace` takes an element out.
+- Copies stay as they were: after `set old $cards` a write to `cards` leaves
+  `old` alone.
+- A dictionary is read as a list of its keys and values. An element by its
+  key is what [`dict get`](#dict) and `dict set` are for.
+- A step that is neither is the error
+  `can't read "c(1.x)": a step is no field of a structure and no index of a list`.
+  When it is the first step, the error is that of Tcl, `variable isn't array`.
+
+A name that begins with a dot is one name, dots and all, as the path of a
+widget is: `$state(.main.ok)`, or `$state($w)` with the path in `w`. The
+name of a field with a dot elsewhere is written after two dots: `$s(..a.b)`
+is the field `a.b`. The same holds after a step: `$cards(1..main.ok)`,
+`$cards(1...a.b)`. Such a name is always the last step.
+
 ## Constants and enums
 
 ### const
@@ -7731,7 +7816,8 @@ gives the same result in `tclsh` 8.6.
 5. `$p(x)` reads a field of a structure held as a value in a variable,
    see [struct](#struct). In Tcl it is the error
    `can't read "p(x)": variable isn't array`. In the same way `$v(5)` and
-   `$v($x,$y)` read an element of a vector, and `??` after one in an
+   `$v($x,$y)` read an element of a vector, `$l(0)` one of a list,
+   `$l(0.x)` a field of that element, see [Paths](#paths), and `??` after one in an
    expression gives a value past the edge, see
    [The elements of a vector](#the-elements-of-a-vector).
 6. Some errors that Tcl finds when the script runs are found at build time

@@ -350,12 +350,12 @@ proc f {} { upvar 1 p(x) v p pp; set pp 5; set v }
 set p [point 1 2]
 f
 !!! can't read "v": variable isn't array
-### upvar-field-of-field [dgx]: a link to a field has no fields
+### upvar-field-of-field [dgx]: a link to a field that has no fields
 struct point {x y}
-proc f {} { upvar 1 p(x) v; upvar 0 v(y) w }
+proc f {} { upvar 1 p(x) v; upvar 0 v(y) w; set w }
 set p [point 1 2]
 f
-!!! can't access "v(y)": variable isn't array
+!!! can't read "w": a step is no field of a structure and no index of a list
 ### upvar-namespace [dgx]: there are no namespaces
 proc f {} { upvar 1 a::b v }
 f

@@ -125,15 +125,15 @@ set y 1; set x ${y}0; set x
 ### man-syntax-49: syntax manual page
 set y 1; set x $y0
 !!! can't read "y0": no such variable
-### man-syntax-50: syntax manual page
+### man-syntax-50 [dgx]: a value is a list, whose element an index gives
 set y 1; set x $y(0)
-!!! can't read "y(0)": variable isn't array
-### man-syntax-51: syntax manual page
+>>> 1
+### man-syntax-51 [dgx]: the same in braces
 set y 1; set x ${y(0)}
-!!! can't read "y(0)": variable isn't array
-### man-syntax-52: syntax manual page
+>>> 1
+### man-syntax-52 [dgx]: the same in quotes
 set y 1; set x "$y(0)"
-!!! can't read "y(0)": variable isn't array
+>>> 1
 ### man-syntax-53: syntax manual page
 set y 1; set x "${y}(0)"
 >>> 1(0)

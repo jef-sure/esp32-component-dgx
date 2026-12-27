@@ -105,7 +105,7 @@ set a $($y $y)
 ### dollar-expr-named [dgx]: with a name before it, it is an element, and ${} is the empty name
 set {} 7
 list ${} [catch {set y 5; set z $y($y-1)} m] $m
->>> 7 1 {can't read "y(5-1)": variable isn't array}
+>>> 7 1 {can't read "y(4)": list index out of range}
 ### dollar-expr-described [dgx]: a constant of a file of descriptions
 list $HALF_MS
 >>> 7

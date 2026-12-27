@@ -958,6 +958,27 @@ kitchen: 21.5 C
 hall: 19.0 C
 ```
 
+Структура в списке меняется на своём месте по пути: индекс элемента, точка
+и поле.
+
+```tcl
+struct lamp {name {on 0}}
+set room [list [lamp desk] [lamp shelf]]
+set i 1
+set room($i.on) 1
+puts "$room($i.name) $room($i.on)"
+puts $room
+```
+
+```
+shelf 1
+{name desk on 0} {name shelf on 1}
+```
+
+Путь может идти и дальше, `$cards(0.flaps.end.rush)`, через списки и
+структуры любой вложенности. См. [Пути](tcl-reference-ru.md#пути) в
+справочнике.
+
 Обращение к полю, которого у структуры нет, — ошибка, как и лишние
 значения:
 

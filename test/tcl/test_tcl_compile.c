@@ -546,6 +546,54 @@ static void test_listings(void)
             "   57        done\n"
             "   58        done\n");
 
+    /*
+     * a path: its steps on the stack, a small constant in the instruction; a name after a dot, a step in pieces and one field
+     * are a text
+     */
+    LISTING("proc f {c i} {\n    set a $c($i+1.flap.end)\n    set c(2.x) 5\n    foreach v $c($i.x) {}\n    return [expr {$c(end) ?? 0}]\n}\n"
+            "incr ::k($n.x)\nset p(1..x) 2\nset p($a$b.x) 2\n",
+            "proc 0 \"f\": block 1, params \"c\" \"i\"\n"
+            "block 0 script, a.tcl:1, stack 3\n"
+            "    0     1  proc           0 \"f\"\n"
+            "    3     7  load.g         \"n\"\n"
+            "    6        push.const     \"x\"\n"
+            "    9        push.int       1\n"
+            "   11        path           incr.void \"::k\" s.s\n"
+            "   17     8  push.const     \"1..x\"\n"
+            "   20        push.int       2\n"
+            "   22        store.ge       \"p\"\n"
+            "   25        pop\n"
+            "   26     9  load.g         \"a\"\n"
+            "   29        load.g         \"b\"\n"
+            "   32        push.const     \".x\"\n"
+            "   35        concat         3\n"
+            "   37        push.int       2\n"
+            "   39        store.ge       \"p\"\n"
+            "   42        done\n"
+            "block 1 proc \"f\", a.tcl:1, locals \"c\" \"i\" \"a\" - - \"v\", stack 3\n"
+            "    0     2  load.l         1 \"i\"\n"
+            "    2        push.const     \"flap\"\n"
+            "    5        push.const     \"end\"\n"
+            "    8        path           load 0 \"c\" s+1.s.s\n"
+            "   14        store.l.void   2 \"a\"\n"
+            "   16     3  push.int       2\n"
+            "   18        push.const     \"x\"\n"
+            "   21        push.int       5\n"
+            "   23        path           store.void 0 \"c\" s.s\n"
+            "   29     4  load.l         1 \"i\"\n"
+            "   31        push.const     \"x\"\n"
+            "   34        path           load.list 0 \"c\" s.s\n"
+            "   40        foreach.start.l 1 3 -\n"
+            "   43        foreach.next.l 1 3 - 54 (1)  = foreach.next.ll\n"
+            "   49        store.l.void   5 \"v\"\n"
+            "   51        jump           43\n"
+            "   54        foreach.end.l  1 3 -\n"
+            "   57     5  push.const     \"end\"\n"
+            "   60        path           load.zero 0 \"c\" s\n"
+            "   66        try.num\n"
+            "   67        done\n"
+            "   68        done\n");
+
     /* {*}: words joined into a list for the call; list itself needs no call, nor llength, nor lindex of one constant index */
     LISTING("proc f {args} {}\nlist {*}$a b\nputs {*}$x\nf {*}$args c d\n{*}$cmd\n$cmd a\nlindex {a b c} 1\nllength $l\n",
             "proc 0 \"f\": block 1, params \"args\" (args)\n"
@@ -1656,6 +1704,61 @@ static void joined_added(uint8_t *m, dgxt_unit_t *u)
     find_joined(m, u, 1, DGXT_I_ELEM_LL)[7] = 1; /* a constant the shape tells nothing of */
 }
 
+static void path_steps(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[2] = DGXT_PATH_MAX + 1;
+}
+
+static void path_no_steps(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[2] = 0;
+}
+
+static void path_bent(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[2] |= 2 << 4;
+}
+
+static void path_unbent(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[5] = 0;
+}
+
+static void path_what(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[1] = DGXT_ELEM_WHATS << DGXT_ELEM_SHIFT | DGXT_ELEM_GLOBAL;
+}
+
+static void path_list(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[1] |= DGXT_PATH_LIST | DGXT_ELEM_STORE << DGXT_ELEM_SHIFT;
+}
+
+static void path_local(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[1] &= (uint8_t)~DGXT_ELEM_FORM;
+}
+
+static void path_name(uint8_t *m, dgxt_unit_t *u)
+{
+    find_insn(m, u, 0, DGXT_I_PATH)[4] = 0x7f;
+}
+
+static void test_path_spoiled(void)
+{
+    size_t   size;
+    uint8_t *module = make("puts $c(0.$i+1)\n", &size);
+    SPOILED(module, size, path_steps, "bad shape");
+    SPOILED(module, size, path_no_steps, "bad shape");
+    SPOILED(module, size, path_bent, "bad shape");
+    SPOILED(module, size, path_unbent, "bad shape");
+    SPOILED(module, size, path_what, "bad flags");
+    SPOILED(module, size, path_list, "bad flags");
+    SPOILED(module, size, path_local, "local out of range");
+    SPOILED(module, size, path_name, "bad variable name");
+    dgxt_free(&memory, module, size);
+}
+
 /* a joined instruction is refused unless those it stands for follow it, and every one of them is made by the compiler */
 static void test_joined(void)
 {
@@ -1664,7 +1767,7 @@ static void test_joined(void)
     dgxt_unit_error_t why;
     uint8_t          *module = make(joined_script, &size);
     CHECK(dgxt_unit_open(&memory, &u, module, size, &why));
-    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_JOINED_END; op++) {
         uint8_t *at = find_joined(module, &u, 1, (uint8_t)op);
         /* the calls of the commands vector get and vector set, which this program has not: test_tcl_vector.c */
         if (op == DGXT_I_ELEM_GET || op == DGXT_I_ELEM_PUT_K || op == DGXT_I_ELEM_PUT_L) continue;
@@ -3216,6 +3319,7 @@ int main(void)
     test_module();
     test_spoiled();
     test_joined();
+    test_path_spoiled();
     test_built();
     test_check_time();
     test_shared();

@@ -615,7 +615,7 @@ static void test_joined(void)
           "2; expected integer but got \"1+1\"\n"
           "can't read \"line(2,1)\": the vector has no rows\n"
           "can not find ve\n"
-          "can't read \"v(2)\": variable isn't array\n"
+          "can't read \"v(2)\": list index out of range\n"
           "can't read \"v(2,1)\": no such variable\n");
     /* written: the value a number that is an integer, a float, a text */
     ALONE("proc go {} {\n  set v [vector new uint8 3]\n  set f [vector new float 3]\n  set i 1\n  foreach x {7 300 -1 2.5 0x10 a} {\n"
