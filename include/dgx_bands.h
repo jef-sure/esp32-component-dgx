@@ -35,6 +35,9 @@ extern "C"
  *   it can be sent between the two: about 1 ms a band for a whole screen of
  *   30 bands at 60 Hz. A frame that takes longer is sent as its pieces are
  *   ready, and is seen coming;
+ * - an AXS15231B made with no_copy does the same without the 300 KB of its
+ *   320x480 screen; at 40 MHz a whole screen takes a little longer on the
+ *   wire than a scan, 57 frames a second at the most;
  * - a DSI display with one frame buffer, and an RGB one on every chip but an
  *   ESP32-S31, gets each piece right behind the scan, so that one scan shows
  *   all of a frame that is drawn and copied in less than the time of two;
@@ -59,7 +62,8 @@ extern "C"
  * Every piece is drawn whole: it comes with whatever was in its buffer. A
  * piece is a rectangle of the size and place the display takes best, in any
  * order, wider and higher than what was marked: on most a part of 16 rows,
- * on a CO5300 turned on its side a part of 16 columns.
+ * on a CO5300 or an AXS15231B made with no_copy and turned on its side a
+ * part of 16 columns.
  *
  * The overlay layer of the screen (dgx_overlay.h) is mixed into the pieces,
  * and where it has changed is drawn anew with no mark: dgx_bands_begin()
@@ -85,9 +89,10 @@ typedef struct dgx_band_t
  *
  * Internal DMA memory of 16 rows of the longer side of the screen for each
  * buffer: one; two where the bus sends one piece while the next is drawn, on
- * SPI and QSPI, 20 KB for 320x240; three on a CO5300 made with no_copy, 45 KB
- * for 466x466, those of them that fit in the buffer of the bus taken from
- * there. A second call does nothing.
+ * SPI and QSPI, 20 KB for 320x240; three on a screen made with no_copy, 45 KB
+ * for a CO5300 of 466x466 and 30 KB for an AXS15231B, whose bands always lie
+ * along its shorter side, those of them that fit in the buffer of the bus
+ * taken from there. A second call does nothing.
  *
  * @return ESP_OK; ESP_ERR_NOT_SUPPORTED for a depth other than 16 and 24 bits or a side longer than 2048 pixels;
  *         ESP_ERR_NO_MEM, also when a side of the screen is odd and its panel takes only pairs of columns and rows.
@@ -128,9 +133,9 @@ bool dgx_bands_next(dgx_screen_t *scr, dgx_band_t *band);
 /**
  * @brief The time to draw the next frame for, by esp_timer_get_time(): where the things that move are when it is seen.
  *
- * Ask before the marks of the frame. On a CO5300 made with no_copy and on a
- * DSI or RGB display with one frame buffer it is the start of the scan that
- * will show the frame, reckoned from how long the last one took, and the
+ * Ask before the marks of the frame. On a screen made with no_copy and
+ * tear_free and on a DSI or RGB display with one frame buffer it is the start
+ * of the scan that will show the frame, reckoned from how long the last one took, and the
  * frame is held to that scan. When frames take longer than a scan and some
  * are seen for two, the time is evened out over them, so that the steps of a
  * movement stay alike. On a display that does not tell where its scan is, it

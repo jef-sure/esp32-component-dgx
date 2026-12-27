@@ -32,6 +32,7 @@
 #include "drivers/panel.c"
 #undef TAG
 #include "drivers/co5300.c"
+#include "drivers/te.c"
 
 #include "dgx_bands.h"
 #include "dgx_overlay.h"

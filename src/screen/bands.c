@@ -53,6 +53,7 @@ static const char TAG[] = "DGX BANDS";
 static void dgx_bands_lay(dgx_bander_t *bands, int width, int height)
 {
     bands->across = bands->port->across && bands->port->across(bands->context);
+    bands->lays   = bands->port->lays && bands->port->lays(bands->context);
     bands->width  = bands->across ? height : width;
     bands->height = bands->across ? width : height;
     bands->count  = (bands->height + DGX_BANDS_ROWS - 1) / DGX_BANDS_ROWS;
@@ -360,16 +361,45 @@ bool dgx_bander_begin(dgx_bander_t *bands)
     return true;
 }
 
-/* the piece that has been drawn goes to the port, and its cost to its band */
-static void dgx_bands_hand_over(dgx_bander_t *bands)
+/* how long the port waited for a buffer from `since` on; one it has found free took the time of the call */
+static int64_t dgx_bands_waited(const dgx_bander_t *bands, int64_t since)
+{
+    const int64_t waited = bands->port->now(bands->context) - since;
+    return waited > DGX_BANDS_NO_WAIT_US ? waited : 0;
+}
+
+/*
+ * The piece drawn is laid as the panel takes it, into the buffer that is
+ * drawn into next, once that one is out. The two change places: the laid one
+ * is sent, and the one drawn into is free at once. Returns the time it took,
+ * with the wait; the laying is a part of what the band costs.
+ */
+static int64_t dgx_bands_lay_piece(dgx_bander_t *bands, int64_t now)
+{
+    uint8_t **drawn = &bands->buffer[bands->drawn], **next = &bands->buffer[(bands->drawn + 1) % bands->buffers];
+    bands->port->wait(bands->context, bands->buffers - 2);
+    const int64_t waited = dgx_bands_waited(bands, now);
+    bands->port->lay(bands->context, *drawn, bands->piece.w, bands->piece.h, *next);
+    uint8_t *laid = *next;
+    *next         = *drawn;
+    *drawn        = laid;
+    const int64_t took = bands->port->now(bands->context) - now;
+    bands->band_us += (uint32_t)(took - waited);
+    return took;
+}
+
+/* the piece that has been drawn goes to the port, and its cost to its band; returns the time that was no part of handing it over */
+static int64_t dgx_bands_hand_over(dgx_bander_t *bands)
 {
     const dgx_band_t *piece = &bands->piece;
-    const int64_t     now   = bands->port->now(bands->context);
+    int64_t           now   = bands->port->now(bands->context);
     const int         band  = (bands->across ? piece->x : piece->y) / DGX_BANDS_ROWS;
-    const int64_t     opens = bands->timed ? dgx_bands_opens(bands, bands->scan_us, band) : now;
     bands->drawing          = false;
     bands->band_us += (uint32_t)(now - bands->since_us);
     bands->band_px += (uint32_t)(piece->w * piece->h);
+    const int64_t laid = bands->lays ? dgx_bands_lay_piece(bands, now) : 0;
+    now += laid;
+    const int64_t opens = bands->timed ? dgx_bands_opens(bands, bands->scan_us, band) : now;
     bands->port->send(bands->context, bands->buffer[bands->drawn], piece->x, piece->y, piece->w, piece->h, opens);
     int64_t at = opens > now ? opens : now;
     if (at < bands->out_us[DGX_BANDS_BUFFERS - 2]) at = bands->out_us[DGX_BANDS_BUFFERS - 2];
@@ -382,6 +412,7 @@ static void dgx_bands_hand_over(dgx_bander_t *bands)
     bands->opens_us[DGX_BANDS_BUFFERS - 2] = opens;
     bands->send_us[DGX_BANDS_BUFFERS - 2]  = send_us;
     bands->drawn                           = (bands->drawn + 1) % bands->buffers;
+    return laid;
 }
 
 /*
@@ -396,7 +427,7 @@ static void dgx_bands_freed(dgx_bander_t *bands)
     for (int i = 0; i < DGX_BANDS_BUFFERS - 1; ++i) {
         const int64_t from = before > bands->opens_us[i] ? before : bands->opens_us[i];
         if (bands->out_us[i] > from + bands->send_us[i]) bands->out_us[i] = from + bands->send_us[i];
-        before = bands->out_us[i];
+        if (before < bands->out_us[i]) before = bands->out_us[i];
     }
 }
 
@@ -420,7 +451,7 @@ bool dgx_bander_next(dgx_bander_t *bands, dgx_band_t *band)
 {
     const bool    more = bands->drawing;
     const int64_t came = more ? bands->port->now(bands->context) : 0;
-    if (more) dgx_bands_hand_over(bands);
+    const int64_t laid = more ? dgx_bands_hand_over(bands) : 0;
     for (; bands->at < bands->count; ++bands->at) {
         const int        at  = bands->scan.reversed ? bands->count - 1 - bands->at : bands->at;
         dgx_bands_row_t *row = &bands->row[at];
@@ -432,8 +463,7 @@ bool dgx_bander_next(dgx_bander_t *bands, dgx_band_t *band)
         const int              w = span.right - span.left + 1, h = dgx_bands_rows(bands, at);
         const int64_t handed = more ? bands->port->now(bands->context) : 0;
         bands->port->wait(bands->context, bands->buffers - 1);
-        int64_t waited = more ? bands->port->now(bands->context) - handed : 0;
-        if (waited <= DGX_BANDS_NO_WAIT_US) waited = 0;
+        const int64_t waited = more ? dgx_bands_waited(bands, handed) : 0;
         dgx_bands_freed(bands);
         const int top = at * DGX_BANDS_ROWS;
         bands->piece =
@@ -442,7 +472,7 @@ bool dgx_bander_next(dgx_bander_t *bands, dgx_band_t *band)
         dgx_vscreen_array_set(bands->piece.scr, bands->buffer[bands->drawn], bands->piece.w, bands->piece.h);
         bands->drawing  = true;
         bands->since_us = bands->port->now(bands->context);
-        if (more) bands->over_us = dgx_bands_kept(bands->over_us, bands->since_us - came - waited);
+        if (more) bands->over_us = dgx_bands_kept(bands->over_us, bands->since_us - came - laid - waited);
         *band = bands->piece;
         return true;
     }
@@ -690,7 +720,7 @@ esp_err_t dgx_bands_start(dgx_screen_t *scr)
     }
     const bool plain = !way->port;
     if (plain) *way = (dgx_bands_way_t){.port = &dgx_bands_plain, .context = scr, .step = 1, .buffers = 1, .mixes = true};
-    const size_t bytes = dgx_color_points_to_bytes(scr->color_bits, (uint32_t)longest * DGX_BANDS_ROWS);
+    const size_t bytes = dgx_color_points_to_bytes(scr->color_bits, (uint32_t)(way->longest ? way->longest : longest) * DGX_BANDS_ROWS);
     bool         made  = true;
     for (int i = 0; made && i < way->buffers; ++i) {
         if (!way->buffer[i]) way->buffer[i] = bands->own[i] = (uint8_t *)heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);

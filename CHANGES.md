@@ -20,6 +20,13 @@ Added:
   at 80 MHz the whole screen goes at 60 frames a second without tearing while a
   band takes up to 450 µs to draw, and at 30 with 850 µs; a slower frame tears.
   See docs/panels-en.md.
+- **An AXS15231B with no copy of the screen in memory:**
+  `dgx_axs15231b_init_with()` with `no_copy` and `tear_free` in its options.
+  It saves 300 KB of PSRAM, and the picture goes to the panel by bands only, in
+  all eight orientations. On a Guition JC3248W535 with QSPI at 40 MHz the whole
+  screen goes at 57 frames a second without tearing while a band takes up to
+  0.45 ms to draw, on its side 51, and at 30 with 0.8 ms; a slower frame tears.
+  See docs/panels-en.md.
 - **A DSI display with one frame buffer and no tearing:** the pieces of
   dgx_bands.h go into the frame buffer right behind the scan, in every
   orientation, at 16 and 24 bits. On a Guition JC4880P443C (ESP32-P4, 480x800)

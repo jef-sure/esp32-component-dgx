@@ -24,7 +24,7 @@
 | ST77916 | круглый цветной TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
 | GC9B72 | круглый цветной TFT, 360x360 | SPI | `dgx_gc9b72_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9B72` |
 | CO5300 | цветной AMOLED, круглый 466x466; описаны 480x480, 368x448 и 280x456 | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)`, `dgx_co5300_init_with()` ещё и без копии экрана | `CONFIG_DGX_ENABLE_CO5300` |
-| AXS15231B | цветной IPS TFT, 320x480, контроллер касаний в том же чипе | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_AXS15231B` |
+| AXS15231B | цветной IPS TFT, 320x480, контроллер касаний в том же чипе | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)`, `dgx_axs15231b_init_with()` ещё и без копии экрана | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | круглый цветной TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
 | SSD1351 | цветной OLED | SPI, P8 | `dgx_ssd1351_init(bus, rst, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SSD1351` |
 | SSD1322 | OLED, 16 оттенков серого, 256x64, 240x128, 128x64 | P8, SPI | `dgx_ssd1322_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1322` |
@@ -451,8 +451,41 @@ dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21
 dgx_screen_t *scr = dgx_axs15231b_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480);
 ```
 
-Линии сброса панели на плате нет. Её линия TE, GPIO 38, даёт 60 импульсов в
-секунду; драйвер её не использует. Контроллер касаний отвечает по I2C на
+С `no_copy` в `dgx_axs15231b_init_with()` экран не хранит картинку и не
+занимает PSRAM. Программа помечает, что изменилось, и рисует это заново
+кусками, как на CO5300 выше. С `tear_free` куски уходят в такт развёртке
+панели, о которой сообщает её линия TE; на этой плате это GPIO 38:
+
+```c
+const dgx_axs15231b_options_t options = {.no_copy = true, .tear_free = true, .te = GPIO_NUM_38};
+dgx_screen_t *scr =
+    dgx_axs15231b_init_with(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &options);
+dgx_bands_start(scr);
+```
+
+Кусок — это 16 строк панели или 16 столбцов экрана, повёрнутого набок.
+Буферов три, по 10 КБ, на 40 МГц один из них лежит в буфере шины. Если экран
+не в прямом положении, процессор перед отправкой раскладывает каждый кусок
+так, как его принимает панель: 0,07–0,1 мс на кусок 320x16.
+
+Сколько кадров в секунду идёт без разрывов на этой плате на 40 МГц, когда
+заново рисуется весь экран, в зависимости от того, сколько программа рисует
+один кусок:
+
+| Рисование куска | Прямо | С отражением обеих осей | Набок |
+| --- | --- | --- | --- |
+| до 0,1 мс | 57 | 57 | 57 |
+| 0,45 мс | 57 | 57 | 51 |
+| 0,6 мс | 40 | 30 | 30 |
+| 0,8 мс | 30 | 30 | 30 |
+
+Пиксели всего экрана идут по проводу 17,3 мс, дольше одной развёртки, поэтому
+60 кадров в секунду получается, только когда меняется не весь экран: часть
+100x100 пикселей идёт с 60. Кадр, который не успевает нарисоваться и уйти
+между двумя развёртками, отправляется по мере готовности кусков и рвётся.
+
+Линии сброса панели на плате нет. Экран с копией линию TE не использует, а
+`tear_free` без `no_copy` не принимается. Контроллер касаний отвечает по I2C на
 адресе 0x3B, SDA на GPIO 4, SCL на GPIO 8. Последовательность инициализации
 та же, что у ESPHome для этой платы: регистры производителя открываются, в
 C1h записывается 33h, регистры закрываются снова, выход из сна. Перед тем

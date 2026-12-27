@@ -846,8 +846,8 @@ the ESP32-S31.
 
 On the C and H chips `SPI2_HOST` is the only SPI host for displays, and the
 ESP32-C2, C3, C6 and H2 have no PSRAM: a screen kept in memory, such as that
-of the CO5300 driver, 434 KB at 466x466, does not fit there. A screen of the
-same driver made with `no_copy` keeps none, see
+of the CO5300 driver, 434 KB at 466x466, does not fit there. A CO5300 or
+AXS15231B screen made with `no_copy` keeps none, see
 [Supported panels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/panels-en.md).
 
 ## Documentation

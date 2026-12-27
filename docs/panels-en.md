@@ -23,7 +23,7 @@ board does not wire.
 | ST77916 | round color TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
 | GC9B72 | round color TFT, 360x360 | SPI | `dgx_gc9b72_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9B72` |
 | CO5300 | color AMOLED, round 466x466; 480x480, 368x448 and 280x456 described | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)`, `dgx_co5300_init_with()` also with no copy of the screen | `CONFIG_DGX_ENABLE_CO5300` |
-| AXS15231B | color IPS TFT, 320x480, the touch controller in the same chip | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_AXS15231B` |
+| AXS15231B | color IPS TFT, 320x480, the touch controller in the same chip | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)`, `dgx_axs15231b_init_with()` also with no copy of the screen | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | round color TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
 | SSD1351 | color OLED | SPI, P8 | `dgx_ssd1351_init(bus, rst, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SSD1351` |
 | SSD1322 | 16-gray OLED, 256x64, 240x128, 128x64 | P8, SPI | `dgx_ssd1322_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1322` |
@@ -440,8 +440,40 @@ dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_21
 dgx_screen_t *scr = dgx_axs15231b_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480);
 ```
 
-The board has no reset line for the panel. Its TE line, GPIO 38, gives 60
-pulses a second; the driver does not use it. The touch controller answers on
+With `no_copy` in `dgx_axs15231b_init_with()` the screen keeps no picture and
+takes no PSRAM. The program marks what has changed and draws it anew in
+pieces, as on the CO5300 above. With `tear_free` the pieces go out in step
+with the scan of the panel, told by its TE line, GPIO 38 on that board:
+
+```c
+const dgx_axs15231b_options_t options = {.no_copy = true, .tear_free = true, .te = GPIO_NUM_38};
+dgx_screen_t *scr =
+    dgx_axs15231b_init_with(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &options);
+dgx_bands_start(scr);
+```
+
+A piece is 16 rows of the panel, or 16 columns of a screen that lies on its
+side. There are three buffers of 10 KB, one of them in the buffer of the bus
+at 40 MHz. On a screen that is not upright the processor lays each piece as
+the panel takes it: 0.07 to 0.1 ms for a piece of 320x16.
+
+Frames a second without tearing on that board at 40 MHz, the whole screen
+drawn anew, by the time the program takes to draw one piece:
+
+| Drawing a piece | Upright | Mirrored in both axes | On its side |
+| --- | --- | --- | --- |
+| up to 0.1 ms | 57 | 57 | 57 |
+| 0.45 ms | 57 | 57 | 51 |
+| 0.6 ms | 40 | 30 | 30 |
+| 0.8 ms | 30 | 30 | 30 |
+
+The pixels of the whole screen take 17.3 ms on the wire, longer than a scan,
+so 60 frames a second are reached only when less than the screen changes: a
+part of 100x100 pixels goes at 60. A frame that cannot be drawn and sent
+between two scans is sent as its pieces are ready, and tears.
+
+The board has no reset line for the panel. The screen with a copy does not
+use the TE line, and `tear_free` without `no_copy` is refused. The touch controller answers on
 I2C at 0x3B, SDA on GPIO 4 and SCL on GPIO 8. The init sequence is the one
 ESPHome has for this board: the vendor registers unlocked, C1h set to 33h,
 the registers locked again, sleep out. The memory is cleared to black before

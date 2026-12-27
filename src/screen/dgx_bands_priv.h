@@ -63,6 +63,15 @@ typedef struct dgx_bands_port_t
     bool (*across)(void *context);
     /* a frame begins, or its last piece has been handed over; may be NULL */
     void (*frame)(void *context, bool begins);
+    /*
+     * For a panel that does not turn the picture itself. lays: whether the
+     * screen lies otherwise than the panel, asked when across is; NULL: it
+     * never does. lay: the w by h pixels of a piece in the order the panel
+     * takes them, into another buffer, which is sent instead. It takes two
+     * buffers at least.
+     */
+    bool (*lays)(void *context);
+    void (*lay)(void *context, const uint8_t *pixels, int w, int h, uint8_t *laid);
 } dgx_bands_port_t;
 
 /*
@@ -97,7 +106,8 @@ typedef struct dgx_bands_way_t
     void                      *context;
     int                     step; /* a piece starts at a multiple of so many columns and is as many wide: 1, 2, 4 .. 16; the screen is, both ways */
     int                     buffers;                   /* 1 .. DGX_BANDS_BUFFERS */
-    uint8_t                *buffer[DGX_BANDS_BUFFERS]; /* those the driver lends, for a band of the longer side; NULL: memory is taken */
+    uint8_t                *buffer[DGX_BANDS_BUFFERS]; /* those the driver lends, for the longest band; NULL: memory is taken */
+    int                     longest;                   /* the pixels along the longest band, however the screen lies; 0: those of its longer side */
     bool                    mixes;                     /* the port mixes the overlay layer into the pieces itself */
 } dgx_bands_way_t;
 
@@ -123,6 +133,7 @@ typedef struct dgx_bander_t
     void                   *context;
     int                     step, buffers;
     bool                    across;               /* the bands are columns: width and height are those of the screen seen along them */
+    bool                    lays;                 /* the port lays a drawn piece into another buffer */
     int                     width, height, count; /* the screen, and its bands */
     dgx_bands_row_t        *row;
     int                     rows; /* how many of them there is memory for */
@@ -157,8 +168,8 @@ typedef struct dgx_bander_t
 } dgx_bander_t;
 
 /*
- * All the buffers of the way are there, of DGX_BANDS_ROWS rows of the longer
- * side, in memory the port can send from; they stay the caller's. False: no
+ * All the buffers of the way are there, of DGX_BANDS_ROWS rows of the longest
+ * band, in memory the port can send from; they stay the caller's. False: no
  * memory, a size that is not whole steps, or a side longer than 2048.
  */
 bool dgx_bander_init(dgx_bander_t *bands, const dgx_bands_way_t *way, int width, int height, uint8_t color_bits, dgx_color_order_t cbo);

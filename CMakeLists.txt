@@ -107,11 +107,16 @@ if(CONFIG_DGX_ENABLE_NV3007)
 endif()
 
 if(CONFIG_DGX_ENABLE_CO5300)
-	list(APPEND srcs "src/drivers/co5300.c" "src/bus/qspi_queue_esp32.c")
+	list(APPEND srcs "src/drivers/co5300.c")
 endif()
 
 if(CONFIG_DGX_ENABLE_AXS15231B)
 	list(APPEND srcs "src/drivers/axs15231b.c")
+endif()
+
+# pictures by bands on QSPI: the TE line of the panel and the queue of the pieces
+if(CONFIG_DGX_ENABLE_CO5300 OR CONFIG_DGX_ENABLE_AXS15231B)
+	list(APPEND srcs "src/drivers/te.c" "src/bus/qspi_queue_esp32.c")
 endif()
 
 if(CONFIG_DGX_ENABLE_JD9165)

@@ -21,6 +21,10 @@
  *  driver lays the picture onto the glass itself as it copies the rows to
  *  send, in all eight orientations.
  *
+ *  Without the picture in memory, no_copy, the program draws what has
+ *  changed band by band, 16 rows of the glass, and the driver lays each piece
+ *  as the glass takes it.
+ *
  *  The init sequence is that of ESPHome's model of this board: the vendor
  *  registers unlocked, C1h set to 33h and locked again, then sleep out. The
  *  memory is cleared to black before the display is turned on.
@@ -33,6 +37,7 @@
 #include <string.h>
 
 #include "dgx_backlight_priv.h"
+#include "dgx_te_priv.h"
 #include "dgx_vscreen.h"
 #include "drivers/dgx_lcd_init.h"
 #include "drivers/dgx_panel.h"
@@ -41,12 +46,15 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
+#include "../bus/dgx_qspi_queue_priv.h"
 #include "../dgx_clip_priv.h"
+#include "../screen/dgx_bands_priv.h"
 
 #define AXS15231B_SLPOUT 0x11 // Sleep out
 #define AXS15231B_NORON  0x13 // Normal display mode on
 #define AXS15231B_INVOFF 0x20 // Display inversion off
 #define AXS15231B_DISPON 0x29 // Display on
+#define AXS15231B_TEON   0x35 // Tearing effect line on
 #define AXS15231B_MADCTL 0x36 // Memory data access control
 #define AXS15231B_COLMOD 0x3A // Interface pixel format
 #define AXS15231B_UNLOCK 0xBB // Vendor registers: unlocked by 5A A5 in the last two bytes, locked by zeros
@@ -74,6 +82,11 @@ static const dgx_lcd_init_cmd_t axs15231b_init_cmds[] = {
 static const dgx_lcd_init_cmd_t axs15231b_on_cmds[] = {
     {AXS15231B_DISPON, 0, 0,    200, {0}}, //
     {0,                0, 0xff, 0,   {0}}  // Stop
+};
+
+static const dgx_lcd_init_cmd_t axs15231b_te_cmds[] = {
+    {AXS15231B_TEON, 0, 1,    0, {0}}, // a pulse in the pause between two scans
+    {0,              0, 0xff, 0, {0}}  // Stop
 };
 
 /* the glasses, by dgx_axs15231b_resolution_t from 1 on */
@@ -110,15 +123,22 @@ static void dgx_axs15231b_to_glass(const dgx_screen_t *scr, int gw, int gh, int 
     *gx = u, *gy = v;
 }
 
-/* the rectangle of the screen x0..x1, y0..y1 on the glass, widened to whole blocks */
-static void dgx_axs15231b_glass_rect(const dgx_axs15231b_t *scr, int x0, int x1, int y0, int y1, int *g)
+/* the rectangle of the screen x0..x1, y0..y1 on the glass of the panel */
+static void dgx_axs15231b_glass_rect(const dgx_screen_t *scr, const dgx_screen_t *panel, int x0, int x1, int y0, int y1, int *g)
 {
-    const int gw = scr->panel->width, gh = scr->panel->height;
-    int       ax, ay, bx, by;
-    dgx_axs15231b_to_glass(&scr->base.base, gw, gh, x0, y0, &ax, &ay);
-    dgx_axs15231b_to_glass(&scr->base.base, gw, gh, x1, y1, &bx, &by);
+    int ax, ay, bx, by;
+    dgx_axs15231b_to_glass(scr, panel->width, panel->height, x0, y0, &ax, &ay);
+    dgx_axs15231b_to_glass(scr, panel->width, panel->height, x1, y1, &bx, &by);
     g[0] = ax < bx ? ax : bx, g[1] = ax < bx ? bx : ax;
     g[2] = ay < by ? ay : by, g[3] = ay < by ? by : ay;
+}
+
+/* a row of the glass: n pixels from src on, each `step` pixels after the one before */
+static void dgx_axs15231b_row(const uint16_t *src, ptrdiff_t step, int n, uint16_t *out)
+{
+    if (step == 1) memcpy(out, src, (size_t)n * sizeof(uint16_t));
+    else
+        for (int i = 0; i < n; ++i, src += step) out[i] = *src;
 }
 
 /*
@@ -137,15 +157,10 @@ static void dgx_axs15231b_glass_row(const dgx_axs15231b_t *scr, int gy, int gx0,
     /* the first pixel of the row on the screen and the step to the next one */
     const int u0 = back ? gw - 1 - gx0 : gx0;
     if (!s->swap_xy) {
-        const uint16_t *src = p + (size_t)v * (size_t)pitch + u0;
-        if (!back) memcpy(out, src, (size_t)n * sizeof(uint16_t));
-        else
-            for (int i = 0; i < n; ++i) out[i] = src[-i];
+        dgx_axs15231b_row(p + (size_t)v * (size_t)pitch + u0, back ? -1 : 1, n, out);
     } else {
         /* u is the row of the screen, v its column */
-        const uint16_t *src  = p + (size_t)u0 * (size_t)pitch + v;
-        const ptrdiff_t step = back ? -(ptrdiff_t)pitch : (ptrdiff_t)pitch;
-        for (int i = 0; i < n; ++i, src += step) out[i] = *src;
+        dgx_axs15231b_row(p + (size_t)u0 * (size_t)pitch + v, back ? -(ptrdiff_t)pitch : (ptrdiff_t)pitch, n, out);
     }
 }
 
@@ -176,7 +191,7 @@ static void dgx_axs15231b_update_screen(dgx_screen_t *_scr, int left, int right,
 {
     dgx_axs15231b_t *scr = (dgx_axs15231b_t *)_scr;
     int              g[4];
-    dgx_axs15231b_glass_rect(scr, left, right, top, bottom, g);
+    dgx_axs15231b_glass_rect(&scr->base.base, scr->panel, left, right, top, bottom, g);
     /* whole blocks: the glass is a whole number of them */
     g[0] &= ~(AXS15231B_BLOCK - 1);
     g[1] |= AXS15231B_BLOCK - 1;
@@ -206,7 +221,7 @@ static void dgx_axs15231b_fill_rectangle(dgx_screen_t *_scr, int x, int y, int w
     if (w <= 0 || h <= 0) return;
     dgx_bus_protocols_t *bus = scr->bus;
     int                  g[4];
-    dgx_axs15231b_glass_rect(scr, x, x + w - 1, y, y + h - 1, g);
+    dgx_axs15231b_glass_rect(_scr, scr->panel, x, x + w - 1, y, y + h - 1, g);
     const int      gw = g[1] - g[0] + 1, gh = g[3] - g[2] + 1;
     const uint32_t row_bytes = (uint32_t)gw * 2u;
     const bool     blocks    = !((g[0] | gw | g[2] | gh) & (AXS15231B_BLOCK - 1));
@@ -339,8 +354,8 @@ static void dgx_axs15231b_destroy(struct dgx_screen_t **pscr)
     scr->destroy_vscreen(pscr); /* the pixels and the structure, which begins with the virtual screen */
 }
 
-dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
-                                 dgx_axs15231b_resolution_t resolution)
+/* the glass asked for, or NULL for a depth or a resolution there is none of */
+static const dgx_panel_t *dgx_axs15231b_glass(uint8_t color_bits, dgx_axs15231b_resolution_t resolution)
 {
     const unsigned which = (unsigned)resolution - (unsigned)DGX_AXS15231B_320X480;
     if (which >= sizeof(axs15231b_panels) / sizeof(axs15231b_panels[0])) {
@@ -351,8 +366,23 @@ dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_
         ESP_LOGE(TAG, "%d-bit color is not supported, only 16", (int)color_bits);
         return NULL;
     }
-    const dgx_panel_t *desc    = &axs15231b_panels[which];
-    dgx_vscreen_t     *vscreen = (dgx_vscreen_t *)dgx_vscreen_init(desc->width, desc->height, color_bits, cbo);
+    return &axs15231b_panels[which];
+}
+
+/* dark until there is a picture */
+static void dgx_axs15231b_dark(gpio_num_t backlight)
+{
+    if (backlight < 0) return;
+    dgx_gpio_set_direction(backlight, GPIO_MODE_OUTPUT);
+    dgx_backlight_set(backlight, false);
+}
+
+dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                                 dgx_axs15231b_resolution_t resolution)
+{
+    const dgx_panel_t *desc = dgx_axs15231b_glass(color_bits, resolution);
+    if (!desc) return NULL;
+    dgx_vscreen_t *vscreen = (dgx_vscreen_t *)dgx_vscreen_init(desc->width, desc->height, color_bits, cbo);
     if (!vscreen) {
         ESP_LOGE(TAG, "no memory for the picture, %d bytes", desc->width * desc->height * 2);
         return NULL;
@@ -372,11 +402,7 @@ dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_
         free(scr);
         return NULL;
     }
-    /* dark until there is a picture */
-    if (backlight >= 0) {
-        dgx_gpio_set_direction(backlight, GPIO_MODE_OUTPUT);
-        dgx_backlight_set(backlight, false);
-    }
+    dgx_axs15231b_dark(backlight);
     scr->panel = dgx_panel_init(bus, rst, GPIO_NUM_NC, color_bits, cbo, desc);
     if (!scr->panel) {
         for (int i = 0; i < 3; ++i) heap_caps_free(scr->rows[i]);
@@ -400,4 +426,251 @@ dgx_screen_t *dgx_axs15231b_init(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_
     dgx_lcd_init((dgx_screen_with_bus_t *)scr->panel, axs15231b_on_cmds);
     if (backlight >= 0) dgx_backlight_set(backlight, true);
     return (dgx_screen_t *)scr;
+}
+
+/*
+ * The panel with no copy of its screen: the program draws what has changed
+ * band by band, see dgx_bands.h, and every piece goes into the queue of the
+ * bus with its window. A band is 16 rows of the glass, whole blocks, whichever
+ * way the screen lies: with the axes swapped it is 16 columns of the screen.
+ */
+typedef struct {
+    dgx_screen_t         base;
+    dgx_screen_t        *panel; /* what the panel is set up and switched by, always upright */
+    dgx_bus_protocols_t *bus;
+    dgx_qspi_queue_t    *queue;
+    gpio_num_t           backlight;
+    bool                 listens; /* to the TE line */
+    dgx_te_t             te;
+} dgx_axs15231b_bands_t;
+
+/* the bytes of a whole band */
+static uint32_t dgx_axs15231b_band_bytes(int glass_width)
+{
+    return (uint32_t)glass_width * DGX_BANDS_ROWS * 2u;
+}
+
+static int64_t dgx_axs15231b_bands_now(void *context)
+{
+    return dgx_te_now();
+}
+
+/* the panel scans its glass from the top row down */
+static bool dgx_axs15231b_bands_scan(void *context, dgx_bands_scan_t *scan)
+{
+    const dgx_axs15231b_bands_t *scr = (const dgx_axs15231b_bands_t *)context;
+    return scr->listens && dgx_te_scan(&scr->te, scr->panel->height, scr->base.dir_y == DgxScreenBottomTop, scan);
+}
+
+static uint32_t dgx_axs15231b_bands_send_us(void *context, int w, int h, bool near)
+{
+    return dgx_qspi_queue_us(((dgx_axs15231b_bands_t *)context)->queue, (uint32_t)(w * h * 2));
+}
+
+static void dgx_axs15231b_window(dgx_axs15231b_bands_t *scr, const int g[4], const uint8_t *pixels, int64_t at_us)
+{
+    const uint8_t columns[4] = {(uint8_t)(g[0] >> 8), (uint8_t)g[0], (uint8_t)(g[1] >> 8), (uint8_t)g[1]};
+    const uint8_t rows[4]    = {(uint8_t)(g[2] >> 8), (uint8_t)g[2], (uint8_t)(g[3] >> 8), (uint8_t)g[3]};
+    dgx_qspi_queue_send(scr->queue, columns, rows, pixels, (uint32_t)((g[1] - g[0] + 1) * (g[3] - g[2] + 1) * 2), at_us);
+}
+
+static void dgx_axs15231b_bands_send(void *context, const uint8_t *pixels, int x, int y, int w, int h, int64_t at_us)
+{
+    dgx_axs15231b_bands_t *scr = (dgx_axs15231b_bands_t *)context;
+    int                    g[4];
+    dgx_axs15231b_glass_rect(&scr->base, scr->panel, x, x + w - 1, y, y + h - 1, g);
+    dgx_axs15231b_window(scr, g, pixels, at_us);
+}
+
+static void dgx_axs15231b_bands_wait(void *context, int left)
+{
+    dgx_qspi_queue_wait(((dgx_axs15231b_bands_t *)context)->queue, left);
+}
+
+static bool dgx_axs15231b_bands_across(void *context)
+{
+    return ((const dgx_axs15231b_bands_t *)context)->base.swap_xy;
+}
+
+static bool dgx_axs15231b_bands_lays(void *context)
+{
+    const dgx_screen_t *s = (const dgx_screen_t *)context;
+    return s->swap_xy || s->dir_x == DgxScreenRightLeft || s->dir_y == DgxScreenBottomTop;
+}
+
+/* two pixels at once: the sides of a piece are whole blocks, and its rows start at whole words */
+typedef uint32_t __attribute__((may_alias)) dgx_axs15231b_pair_t;
+
+/* the rows of a piece as they lie on the glass, by the turn of dgx_axs15231b_to_glass() */
+static void dgx_axs15231b_bands_lay(void *context, const uint8_t *pixels, int w, int h, uint8_t *laid)
+{
+    const dgx_screen_t         *s     = (const dgx_screen_t *)context;
+    const bool                  right = s->dir_x == DgxScreenRightLeft, bottom = s->dir_y == DgxScreenBottomTop;
+    const dgx_axs15231b_pair_t *in  = (const dgx_axs15231b_pair_t *)pixels;
+    dgx_axs15231b_pair_t       *out = (dgx_axs15231b_pair_t *)laid;
+    const int                   row = w / 2; /* pairs in a row of the piece */
+    if (!s->swap_xy) {
+        for (int i = 0; i < h; ++i, out += row) {
+            const dgx_axs15231b_pair_t *src = in + (bottom ? h - 1 - i : i) * row;
+            if (!right) {
+                memcpy(out, src, (size_t)row * sizeof(*out));
+                continue;
+            }
+            src += row;
+            for (int k = 0; k < row; ++k) {
+                const uint32_t two = *--src;
+                out[k]             = two << 16 | two >> 16;
+            }
+        }
+        return;
+    }
+    /* two columns of the piece become two rows of the glass, h pixels long */
+    const ptrdiff_t down = right ? -row : row;
+    for (int i = 0; i < row; ++i, out += h) {
+        const dgx_axs15231b_pair_t *src   = in + (right ? (h - 1) * row : 0) + (bottom ? row - 1 - i : i);
+        dgx_axs15231b_pair_t       *first = bottom ? out + h / 2 : out, *second = bottom ? out : out + h / 2; /* the row of either column */
+        for (int k = 0; k < h / 2; ++k, src += 2 * down) {
+            const uint32_t one = src[0], next = src[down];
+            first[k]  = (one & 0xffffu) | next << 16;
+            second[k] = one >> 16 | (next & 0xffff0000u);
+        }
+    }
+}
+
+static const dgx_bands_port_t dgx_axs15231b_bands_port = {
+    .now     = dgx_axs15231b_bands_now,
+    .scan    = dgx_axs15231b_bands_scan,
+    .send_us = dgx_axs15231b_bands_send_us,
+    .send    = dgx_axs15231b_bands_send,
+    .wait    = dgx_axs15231b_bands_wait,
+    .across  = dgx_axs15231b_bands_across,
+    .lays    = dgx_axs15231b_bands_lays,
+    .lay     = dgx_axs15231b_bands_lay,
+};
+
+/* nothing but the pieces goes to the display once it is set up, so as many of them as fit are drawn in the buffer of the bus */
+static void dgx_axs15231b_bands_way(dgx_screen_t *_scr, struct dgx_bands_way_t *way)
+{
+    const dgx_axs15231b_bands_t *scr = (const dgx_axs15231b_bands_t *)_scr;
+    const dgx_bus_protocols_t   *bus = scr->bus;
+    const uint32_t               band = dgx_axs15231b_band_bytes(scr->panel->width);
+    *way = (dgx_bands_way_t){.port    = &dgx_axs15231b_bands_port,
+                             .context = _scr,
+                             .step    = AXS15231B_BLOCK,
+                             .buffers = DGX_BANDS_BUFFERS,
+                             .longest = scr->panel->width};
+    for (uint32_t i = 0; bus->buffer && i < DGX_BANDS_BUFFERS && bus->buffer_len >= (i + 1u) * band; ++i) way->buffer[i] = bus->buffer + i * band;
+}
+
+/* dgx_screen_wait() */
+static void dgx_axs15231b_bands_all_out(dgx_screen_t *_scr)
+{
+    dgx_axs15231b_bands_wait(_scr, 0);
+}
+
+/* nothing on the glass changes, as on other displays; the program marks the whole screen after a turn */
+static void dgx_axs15231b_bands_orientation(dgx_screen_t *_scr, dgx_orientation_t dir_x, dgx_orientation_t dir_y, bool swap_xy)
+{
+    const dgx_screen_t *panel = ((dgx_axs15231b_bands_t *)_scr)->panel;
+    dgx_axs15231b_bands_wait(_scr, 0);
+    dgx_screen_unclip(_scr);
+    _scr->dir_x   = dir_x;
+    _scr->dir_y   = dir_y;
+    _scr->swap_xy = swap_xy;
+    _scr->width   = swap_xy ? panel->height : panel->width;
+    _scr->height  = swap_xy ? panel->width : panel->height;
+}
+
+static esp_err_t dgx_axs15231b_bands_backlight(dgx_screen_t *_scr, bool on)
+{
+    return dgx_backlight_set(((dgx_axs15231b_bands_t *)_scr)->backlight, on);
+}
+
+/* commands go to the panel only when no piece is on its way */
+static esp_err_t dgx_axs15231b_bands_display(dgx_screen_t *_scr, bool on)
+{
+    dgx_axs15231b_bands_wait(_scr, 0);
+    return dgx_screen_display(((dgx_axs15231b_bands_t *)_scr)->panel, on);
+}
+
+static const dgx_screen_control_t dgx_axs15231b_bands_control = {
+    .orientation = dgx_axs15231b_bands_orientation,
+    .backlight   = dgx_axs15231b_bands_backlight,
+    .display     = dgx_axs15231b_bands_display,
+    .bands       = dgx_axs15231b_bands_way,
+};
+
+static void dgx_axs15231b_bands_destroy(struct dgx_screen_t **pscr)
+{
+    dgx_axs15231b_bands_t *scr = (dgx_axs15231b_bands_t *)*pscr;
+    if (!scr) return;
+    if (scr->listens) dgx_te_stop(&scr->te);
+    dgx_qspi_queue_free(scr->queue);
+    dgx_screen_destroy(&scr->panel);
+    free(scr);
+    *pscr = NULL;
+}
+
+/* the memory of the panel black, by the windows its pieces come in */
+static bool dgx_axs15231b_bands_clear(dgx_axs15231b_bands_t *scr)
+{
+    const int width = scr->panel->width, height = scr->panel->height;
+    uint8_t  *black = (uint8_t *)heap_caps_calloc(1, dgx_axs15231b_band_bytes(width), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!black) return false;
+    for (int y = 0; y < height; y += DGX_BANDS_ROWS) {
+        const int g[4] = {0, width - 1, y, y + DGX_BANDS_ROWS - 1};
+        dgx_axs15231b_window(scr, g, black, 0);
+    }
+    dgx_qspi_queue_wait(scr->queue, 0);
+    heap_caps_free(black);
+    return true;
+}
+
+static dgx_screen_t *dgx_axs15231b_no_copy(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, dgx_color_order_t cbo,
+                                           const dgx_panel_t *desc, const dgx_axs15231b_options_t *options)
+{
+    dgx_axs15231b_bands_t *scr = (dgx_axs15231b_bands_t *)calloc(1, sizeof(dgx_axs15231b_bands_t));
+    if (!scr) return NULL;
+    dgx_bands_screen_init(&scr->base, desc->width, desc->height, cbo);
+    scr->base.screen_name = "AXS15231B";
+    scr->base.wait        = dgx_axs15231b_bands_all_out;
+    scr->base.destroy     = dgx_axs15231b_bands_destroy;
+    scr->base.control     = &dgx_axs15231b_bands_control;
+    scr->bus              = bus;
+    scr->backlight        = backlight;
+    scr->queue            = dgx_qspi_queue_new(bus, dgx_axs15231b_band_bytes(desc->width));
+    if (scr->queue) {
+        dgx_axs15231b_dark(backlight);
+        scr->panel = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, cbo, desc);
+    }
+    if (!scr->panel || !dgx_axs15231b_bands_clear(scr)) {
+        ESP_LOGE(TAG, "no screen without a copy");
+        dgx_axs15231b_bands_destroy((dgx_screen_t **)&scr);
+        return NULL;
+    }
+    if (options->tear_free) {
+        dgx_lcd_init((dgx_screen_with_bus_t *)scr->panel, axs15231b_te_cmds);
+        scr->te.gpio = options->te;
+        scr->listens = dgx_te_start(&scr->te);
+        if (!scr->listens) {
+            ESP_LOGE(TAG, "the TE line on GPIO %d cannot be listened to", (int)options->te);
+            dgx_axs15231b_bands_destroy((dgx_screen_t **)&scr);
+            return NULL;
+        }
+    }
+    dgx_lcd_init((dgx_screen_with_bus_t *)scr->panel, axs15231b_on_cmds);
+    if (backlight >= 0) dgx_backlight_set(backlight, true);
+    return &scr->base;
+}
+
+dgx_screen_t *dgx_axs15231b_init_with(dgx_bus_protocols_t *bus, gpio_num_t rst, gpio_num_t backlight, uint8_t color_bits, dgx_color_order_t cbo,
+                                      dgx_axs15231b_resolution_t resolution, const dgx_axs15231b_options_t *options)
+{
+    if (options && options->tear_free && !options->no_copy) {
+        ESP_LOGE(TAG, "tear_free goes with no_copy: the picture kept in memory is sent without the TE line");
+        return NULL;
+    }
+    if (!options || !options->no_copy) return dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution);
+    const dgx_panel_t *desc = dgx_axs15231b_glass(color_bits, resolution);
+    return desc ? dgx_axs15231b_no_copy(bus, rst, backlight, cbo, desc, options) : NULL;
 }

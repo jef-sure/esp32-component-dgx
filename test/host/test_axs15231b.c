@@ -11,9 +11,14 @@
  * model: memory of the size of the glass, MADCTL as the window on the
  * computer has it (MV exchanges the counters, MX turns the columns of the
  * memory, MY its rows).
+ *
+ * Then the same panel without the picture in memory, sent by bands: the
+ * windows are whole blocks still, and what is drawn into the pieces is on
+ * the glass where that orientation has it.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "check.h"
@@ -25,9 +30,12 @@
 #include "drivers/panel.c"
 #undef TAG
 #include "drivers/axs15231b.c"
+#include "drivers/te.c"
 
+#include "dgx_bands.h"
 #include "dgx_draw.h"
 #include "dgx_font.h"
+#include "dgx_overlay.h"
 #include "fonts/GLCD5x7.h"
 
 /* ---- the controller ---- */
@@ -148,9 +156,193 @@ static void draw_scene(dgx_screen_t *scr)
     dgx_screen_batch_end(scr);
 }
 
+/* ---- by bands: the queue of the bus, sending when it is waited for, as late as can be ---- */
+
+struct dgx_qspi_queue_t
+{
+    dgx_bus_protocols_t *bus;
+    uint32_t             most;
+    int                  on_way;
+    struct {
+        uint8_t        columns[4], rows[4];
+        const uint8_t *pixels;
+        uint32_t       bytes;
+    } piece[DGX_QSPI_QUEUE_PIECES];
+};
+static int  queues, bad_order;
+static bool queue_refused;
+
+dgx_qspi_queue_t *dgx_qspi_queue_new(dgx_bus_protocols_t *bus, uint32_t most)
+{
+    if (queue_refused) return NULL;
+    dgx_qspi_queue_t *queue = calloc(1, sizeof(*queue));
+    queue->bus = bus, queue->most = most;
+    ++queues;
+    return queue;
+}
+
+void dgx_qspi_queue_free(dgx_qspi_queue_t *queue)
+{
+    if (!queue) return;
+    dgx_qspi_queue_wait(queue, 0);
+    --queues;
+    free(queue);
+}
+
+void dgx_qspi_queue_send(dgx_qspi_queue_t *queue, const uint8_t columns[4], const uint8_t rows[4], const uint8_t *pixels, uint32_t bytes, int64_t at_us)
+{
+    dgx_qspi_queue_wait(queue, DGX_QSPI_QUEUE_PIECES - 1);
+    CHECK(bytes <= queue->most);
+    memcpy(queue->piece[queue->on_way].columns, columns, 4);
+    memcpy(queue->piece[queue->on_way].rows, rows, 4);
+    queue->piece[queue->on_way].pixels  = pixels;
+    queue->piece[queue->on_way++].bytes = bytes;
+}
+
+void dgx_qspi_queue_wait(dgx_qspi_queue_t *queue, int left)
+{
+    while (queue->on_way > left) {
+        bus_command(queue->bus, 0x2A), bus_data(queue->bus, queue->piece[0].columns, 32);
+        bus_command(queue->bus, 0x2B), bus_data(queue->bus, queue->piece[0].rows, 32);
+        bus_command(queue->bus, 0x2C), bus_data(queue->bus, queue->piece[0].pixels, queue->piece[0].bytes * 8);
+        memmove(queue->piece, queue->piece + 1, sizeof(queue->piece[0]) * (size_t)--queue->on_way);
+    }
+}
+
+uint32_t dgx_qspi_queue_us(const dgx_qspi_queue_t *queue, uint32_t bytes)
+{
+    return 65 + bytes / 20;
+}
+
+/* a command of the driver itself while a piece is on its way would land between its window and its pixels */
+static dgx_screen_t *by_bands;
+static void bus_command_alone(struct dgx_bus_protocols_t *bus, uint8_t value)
+{
+    if (by_bands && ((dgx_axs15231b_bands_t *)by_bands)->queue->on_way) ++bad_order;
+    bus_command(bus, value);
+}
+
+static uint16_t picture_color(int x, int y, int turn)
+{
+    return (uint16_t)(x * 97 + y * 31 * 257 + turn * 4001);
+}
+
+static int draw_bands(dgx_screen_t *scr, int turn)
+{
+    int        pieces = 0;
+    dgx_band_t band;
+    if (!dgx_bands_begin(scr)) return 0;
+    for (; dgx_bands_next(scr, &band); ++pieces)
+        for (int y = 0; y < band.h; ++y)
+            for (int x = 0; x < band.w; ++x) dgx_set_pixel(band.scr, x, y, picture_color(band.x + x, band.y + y, turn));
+    dgx_screen_wait(scr);
+    return pieces;
+}
+
+/* whether a pixel of the screen has its color where that orientation has it on the glass */
+static bool on_glass(const dgx_screen_t *scr, int x, int y, uint32_t color)
+{
+    int gx = scr->swap_xy ? y : x, gy = scr->swap_xy ? x : y;
+    if (scr->dir_x == DgxScreenRightLeft) gx = GW - 1 - gx;
+    if (scr->dir_y == DgxScreenBottomTop) gy = GH - 1 - gy;
+    return glass[gy][gx][0] == color >> 8 && glass[gy][gx][1] == (color & 0xff);
+}
+
+static void test_bands(dgx_bus_protocols_t *bus, uint32_t buffer_len)
+{
+    const dgx_axs15231b_options_t options = {.no_copy = true, .tear_free = true, .te = 38};
+    bus->buffer_len    = buffer_len;
+    bus->write_command = bus_command_alone;
+    bad_windows = bad_pieces = swapped = outside = bad_order = 0, display_on = false, madctl = 0xff;
+    memset(glass, 0x55, sizeof(glass));
+    dgx_screen_t *scr = dgx_axs15231b_init_with(bus, GPIO_NUM_NC, (gpio_num_t)1, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &options);
+    CHECK(scr && scr->width == GW && scr->height == GH && queues == 1);
+    if (!scr) return;
+    by_bands = scr;
+    CHECK(madctl == 0x00 && display_on && glass_black());
+    dgx_axs15231b_bands_t *b = (dgx_axs15231b_bands_t *)scr;
+
+    /* what is drawn on the screen itself goes nowhere */
+    const int before = commands;
+    CHECK(!dgx_bands_begin(scr) && dgx_bands_mark(scr, 0, 0, 9, 9) == ESP_ERR_INVALID_STATE);
+    CHECK(dgx_bands_start(scr) == ESP_OK && !dgx_bands_begin(scr));
+    draw_scene(scr);
+    CHECK(commands == before && !dgx_screen_is_readable(scr));
+    CHECK(dgx_screen_backlight(scr, false) == ESP_OK && dgx_screen_backlight(scr, true) == ESP_OK);
+    CHECK(dgx_screen_brightness(scr, 0x80) == ESP_ERR_NOT_SUPPORTED);
+
+    for (int w = 0; w < 8; ++w) {
+        static uint8_t kept[GH][GW][2];
+        memcpy(kept, glass, sizeof(glass));
+        CHECK(dgx_screen_orientation(scr, ways[w].x, ways[w].y, ways[w].swap) == ESP_OK);
+        const bool across = ways[w].swap;
+        CHECK(scr->width == (across ? GH : GW) && scr->height == (across ? GW : GH));
+        CHECK(!dgx_bands_begin(scr) && !memcmp(kept, glass, sizeof(glass))); /* a turn marks nothing and keeps the glass */
+        dgx_bands_mark(scr, 0, 0, scr->width, scr->height);
+        CHECK(draw_bands(scr, w) == GH / 16);
+        int right = 0;
+        for (int y = 0; y < scr->height; ++y)
+            for (int x = 0; x < scr->width; ++x) right += on_glass(scr, x, y, picture_color(x, y, w));
+        CHECK(right == GW * GH);
+        /* a part: changed inside its bands, to whole blocks, the rest as it was */
+        dgx_bands_mark(scr, 101, 50, 31, 21);
+        CHECK(draw_bands(scr, w + 8) == (across ? 3 : 2));
+        right = 0;
+        for (int y = 0; y < scr->height; ++y)
+            for (int x = 0; x < scr->width; ++x) {
+                const bool in = across ? x >= 96 && x < 144 && y >= 48 && y < 72 : x >= 100 && x < 132 && y >= 48 && y < 80;
+                right += on_glass(scr, x, y, picture_color(x, y, in ? w + 8 : w));
+            }
+        CHECK(right == GW * GH);
+
+        dgx_bands_scan_t scan = {0};
+        b->te.end_us = 0;
+        CHECK(!dgx_axs15231b_bands_scan(b, &scan)); /* no pulse has come */
+        b->te.end_us = -3000, b->te.period_us = 16669, b->te.pulse_us = 600;
+        CHECK(dgx_axs15231b_bands_scan(b, &scan));
+        CHECK(scan.at_us == -3000 && scan.period_us == 16669 && scan.pause_us == 600 && scan.margin_us > 0);
+        CHECK(scan.reversed == (ways[w].y == DgxScreenBottomTop));
+        b->te.end_us = 0;
+
+        /* a layer is mixed into the pieces before they are laid, and drawn without a mark */
+        dgx_screen_t *layer = dgx_vscreen_init(40, 30, 8, DgxScreenRGB);
+        uint16_t      lut[256];
+        for (int i = 0; i < 256; ++i) lut[i] = (uint16_t)(i * 7919);
+        dgx_bands_mark(scr, 0, 0, scr->width, scr->height);
+        draw_bands(scr, w);
+        CHECK(dgx_overlay_set(scr, layer, 101, 53, lut, 255) == ESP_OK);
+        dgx_fill_rectangle(layer, 3, 4, 30, 20, 9);
+        CHECK(draw_bands(scr, w) > 0);
+        right = 0;
+        for (int y = 0; y < scr->height; ++y)
+            for (int x = 0; x < scr->width; ++x) {
+                const bool in = x >= 104 && x < 134 && y >= 57 && y < 77;
+                right += on_glass(scr, x, y, in ? lut[9] : picture_color(x, y, w));
+            }
+        CHECK(right == GW * GH);
+        dgx_overlay_clear(scr);
+        dgx_screen_destroy(&layer);
+        draw_bands(scr, w); /* what the layer lay over is drawn anew */
+    }
+
+    /* a frame left halfway, its pieces on their way: the display is switched and turned once they are out */
+    dgx_bands_mark(scr, 0, 0, scr->width, scr->height);
+    dgx_band_t left;
+    CHECK(dgx_bands_begin(scr) && dgx_bands_next(scr, &left) && dgx_bands_next(scr, &left) && dgx_bands_next(scr, &left) && b->queue->on_way);
+    CHECK(dgx_screen_display(scr, false) == ESP_OK && !display_on && dgx_screen_display(scr, true) == ESP_OK && display_on);
+    dgx_bands_stop(scr);
+    CHECK(!scr->bands && !dgx_bands_begin(scr) && dgx_bands_start(scr) == ESP_OK);
+
+    CHECK(bad_windows == 0 && bad_pieces == 0 && swapped == 0 && outside == 0 && bad_order == 0 && madctl == 0x00);
+    by_bands = NULL;
+    dgx_screen_destroy(&scr);
+    CHECK(scr == NULL && queues == 0);
+    bus->write_command = bus_command;
+}
+
 int main(void)
 {
-    static uint8_t      buffer[16000];
+    static uint8_t      buffer[32000];
     static uint8_t      reference[GH][GW][2];
     dgx_bus_protocols_t bus = {.bus_type         = DGX_BUS_QSPI,
                                .write_command    = bus_command,
@@ -158,7 +350,7 @@ int main(void)
                                .write_data_async = bus_data,
                                .sync_write       = bus_sync,
                                .buffer           = buffer,
-                               .buffer_len       = sizeof(buffer)};
+                               .buffer_len       = 16000};
     /* a depth not set up, or a glass there is none of, gives no screen, and nothing is sent */
     CHECK(dgx_axs15231b_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB, DGX_AXS15231B_320X480) == NULL && commands == 0);
     CHECK(dgx_axs15231b_init(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, (dgx_axs15231b_resolution_t)0) == NULL && commands == 0);
@@ -236,6 +428,27 @@ int main(void)
             CHECK(bad_windows == 0 && bad_pieces == 0 && swapped == 0 && outside == 0);
             dgx_screen_destroy(&scr);
         }
+    }
+    /* one band of three in the buffer of the bus, all of them, none */
+    test_bands(&bus, 19000);
+    test_bands(&bus, 32000);
+    test_bands(&bus, 4000);
+    /* refused before anything is sent: a depth and a glass there are none of, a bus with no queue, the TE line for the copy */
+    {
+        const dgx_axs15231b_options_t none = {0}, no_copy = {.no_copy = true}, copy_in_step = {.tear_free = true, .te = 38};
+        commands = 0;
+        CHECK(!dgx_axs15231b_init_with(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 18, DgxScreenRGB, DGX_AXS15231B_320X480, &no_copy));
+        CHECK(!dgx_axs15231b_init_with(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, (dgx_axs15231b_resolution_t)2, &no_copy));
+        CHECK(!dgx_axs15231b_init_with(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &copy_in_step));
+        queue_refused = true;
+        CHECK(!dgx_axs15231b_init_with(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &no_copy));
+        queue_refused = false;
+        CHECK(commands == 0 && queues == 0);
+        /* one with a copy takes the bands as any other screen */
+        dgx_screen_t *usual = dgx_axs15231b_init_with(&bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, DGX_AXS15231B_320X480, &none);
+        CHECK(usual && dgx_bands_start(usual) == ESP_OK && dgx_bands_mark(usual, 33, 41, 200, 100) == ESP_OK);
+        CHECK(draw_bands(usual, 3) == 7 && glass_is_picture(usual) && dgx_get_pixel(usual, 34, 42) == picture_color(34, 42, 3));
+        dgx_screen_destroy(&usual);
     }
     CHECK_DONE();
 }

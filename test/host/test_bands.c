@@ -34,6 +34,7 @@ typedef struct {
     int64_t          t; /* the clock */
     int              width, height;
     bool             across; /* the bands are columns, and the scan goes along them */
+    bool             lays;   /* a piece goes with its rows and columns exchanged, as to a panel that does not turn the picture */
     dgx_bands_scan_t scan;
     bool             scans;
     int              ns_per_byte;
@@ -50,6 +51,8 @@ typedef struct {
 
 static model_t m;
 static bool    columns; /* the screens to come are turned on their side */
+static bool    laid;    /* and their panels do not turn the picture */
+static int     wire_ns = 26;
 
 static int any(int below)
 {
@@ -63,7 +66,12 @@ static void until(int64_t t)
     if (t > m.t) m.t = t;
     while (m.ways && m.way[0].to <= m.t) {
         const way_t *w = &m.way[0];
-        for (int y = 0; y < w->h; ++y) memcpy(&m.glass[(w->y + y) * m.width + w->x], w->pixels + y * w->w * 2, (size_t)w->w * 2);
+        for (int y = 0; y < w->h; ++y) {
+            uint16_t *to = &m.glass[(w->y + y) * m.width + w->x];
+            if (!m.lays) memcpy(to, w->pixels + y * w->w * 2, (size_t)w->w * 2);
+            else
+                for (int x = 0; x < w->w; ++x) to[x] = ((const uint16_t *)w->pixels)[x * w->h + y];
+        }
         memmove(m.way, m.way + 1, sizeof(m.way[0]) * (size_t)--m.ways);
     }
 }
@@ -112,14 +120,30 @@ static bool port_across(void *context)
     return m.across;
 }
 
-static const dgx_bands_port_t port = {port_now, port_scan, port_send_us, port_send, port_wait, port_across, NULL};
+static bool port_lays(void *context)
+{
+    return m.lays;
+}
+
+/* 18 ns a pixel */
+static void port_lay(void *context, const uint8_t *pixels, int w, int h, uint8_t *out)
+{
+    CHECK(pixels != out && m.ways <= DGX_BANDS_BUFFERS - 2);
+    for (int i = 0; i < m.ways; ++i) CHECK(m.way[i].pixels != out);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) ((uint16_t *)out)[x * h + y] = ((const uint16_t *)pixels)[y * w + x];
+    until(m.t + w * h * 18 / 1000);
+}
+
+static const dgx_bands_port_t port = {port_now, port_scan, port_send_us, port_send, port_wait, port_across, NULL, port_lays, port_lay};
 static uint8_t                memory[DGX_BANDS_BUFFERS][MOST * DGX_BANDS_ROWS * 2];
 static const dgx_bands_way_t  way = {.port = &port, .context = &m, .step = 2, .buffers = 3, .buffer = {memory[0], memory[1], memory[2]}};
 
 static void start(int width, int height, dgx_bands_scan_t scan)
 {
     memset(&m, 0, sizeof(m));
-    m.t = 1000000, m.across = columns, m.width = width, m.height = height, m.scan = scan, m.scans = scan.period_us > 0, m.ns_per_byte = 26, m.rnd = 7;
+    m.t = 1000000, m.across = columns, m.width = width, m.height = height, m.scan = scan, m.scans = scan.period_us > 0, m.ns_per_byte = wire_ns, m.rnd = 7;
+    m.lays = laid;
 }
 
 /* scan n of the panel comes to row y, and has left it, as the model has it */
@@ -194,7 +218,8 @@ static void pictures(int width, int height, dgx_bands_scan_t scan)
             CHECK(!memcmp(m.glass, ((dgx_vscreen_t *)whole)->v_array, (size_t)(width * height * 2)));
         }
     }
-    CHECK(m.ways_most == DGX_BANDS_BUFFERS); /* one on the wire, one behind it, and the one just handed over */
+    /* one on the wire, one behind it, and the one just handed over; a piece that is laid waits for a buffer before it is handed over */
+    CHECK(m.ways_most == DGX_BANDS_BUFFERS - m.lays);
     dgx_bander_free(&bands);
     CHECK(!m.ways);
     dgx_screen_destroy(&whole);
@@ -213,6 +238,7 @@ static run_t frames(dgx_bands_scan_t scan, int width, int height, int band_us, i
     CHECK(dgx_bander_init(&bands, &way, width, height, 16, DgxScreenRGB));
     run_t     run  = {.frames = 1000};
     int       seen = -1, first = 0;
+    int       sooner = 0; /* times the last piece was reckoned to be out before it was: a frame taken to fit would then be late */
     for (int f = 0; f < run.frames; ++f) {
         if (part) dgx_bander_mark(&bands, any(width - part), any(height - part), part, part);
         else dgx_bander_mark(&bands, 0, 0, width, height);
@@ -225,7 +251,9 @@ static run_t frames(dgx_bands_scan_t scan, int width, int height, int band_us, i
             us         = us * (80 + any(41)) / 100;
             if (jump && f % 200 >= 100) us = us * jump / 10;
             until(m.t + us);
+            sooner += m.ways && bands.out_us[DGX_BANDS_BUFFERS - 2] < m.wire_to;
         }
+        sooner += bands.out_us[DGX_BANDS_BUFFERS - 2] < m.wire_to;
         int n = -1;
         if (torn(&n)) ++run.torn;
         else {
@@ -236,6 +264,7 @@ static run_t frames(dgx_bands_scan_t scan, int width, int height, int band_us, i
             seen = n;
         }
     }
+    CHECK(!sooner);
     run.untimed = (int)bands.untimed;
     run.fps     = run.frames * 1e6 / ((double)(seen - first + 1) * scan.period_us);
     dgx_bander_free(&bands);
@@ -649,7 +678,12 @@ int main(void)
     pictures(466, 466, amoled);
     pictures(456, 280, plain);
     scan_comes_late(amoled);
+    laid = true;
+    pictures(456, 280, plain);
+    scan_comes_late(amoled);
     columns = false;
+    pictures(466, 466, amoled);
+    laid = false;
     any_screen(true);
     any_screen(false);
 
@@ -686,6 +720,24 @@ int main(void)
             CHECK(!part.torn && !part.untimed && part.fps > 59.5);
         }
     }
+
+    /*
+     * A panel of 320x480 at 40 MHz, 0.53 ms a band on the wire, whichever way
+     * it is turned. A whole frame takes nearly a scan to send: some scans show
+     * the one before again.
+     */
+    wire_ns = 50;
+    for (int lies = 0; lies < 4; ++lies) {
+        const dgx_bands_scan_t ips = {.at_us = 990000, .period_us = 16669, .pause_us = 500, .margin_us = 270, .reversed = lies & 1};
+        columns = laid = lies >> 1;
+        const int width = columns ? 480 : 320, height = columns ? 320 : 480;
+        for (int us = 100; us <= 400; us += 150) {
+            const run_t all = frames(ips, width, height, columns ? us * 480 / 320 : us, 0, 0), part = frames(ips, width, height, us, 0, 100);
+            CHECK(all.torn <= 1 && !all.untimed && all.fps > 50);
+            CHECK(!part.torn && !part.untimed && part.fps > 59.5);
+        }
+    }
+    columns = laid = false, wire_ns = 26;
 
     /* the same RGB panel by itself, turned upside down and on its sides, and one of 800x480 whose first rows are more */
     dgx_bands_scan_t panel = rgb, wide = {.at_us = 990000, .period_us = 16800, .pause_us = 1400, .margin_us = 380, .pause_row = 40};

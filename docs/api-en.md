@@ -1207,7 +1207,7 @@ The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the
 | --- | --- | --- | --- | --- |
 | ILI9341, ST7789, ST7796S, ST7735, GC9A01, GC9B72, NV3041A, NV3007, ST77916, a panel of `dgx_panel_init()` | by the controller | the line | DISPON / DISPOFF | - |
 | CO5300 | by the controller; the picture in memory is turned with it, nothing is sent; with `no_copy` the program draws the screen anew | - | DISPON / DISPOFF | the brightness of the panel, 256 steps |
-| AXS15231B | in the memory of the screen, laid onto the panel as it is sent; nothing is sent at a turn | the line | DISPON / DISPOFF | - |
+| AXS15231B | in the memory of the screen, laid onto the panel as it is sent; nothing is sent at a turn; with `no_copy` the program draws the screen anew | the line | DISPON / DISPOFF | - |
 | a window on the computer | as the panel | - | the window goes dark | - |
 | SSD1351 | by the controller | - | yes | the master current, 16 steps |
 | SSD1306, SSD1309, SH1106 | in the memory of the screen | - | yes | the contrast, doubled every 32 levels: 1 at level 0, 16 at 128, 255 at 255 |
@@ -1378,19 +1378,19 @@ its screen was made:
 
 | Screen | What the bands give |
 | --- | --- |
-| CO5300 with `no_copy` | no copy of the screen in memory; with the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [Supported panels](panels-en.md) |
+| CO5300 or AXS15231B with `no_copy` | no copy of the screen in memory; with `tear_free` and the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [Supported panels](panels-en.md) |
 | DSI or RGB with two frame buffers | no torn frames, however long the drawing takes; it is done in internal memory |
 | DSI or RGB with one frame buffer, RGB not on an ESP32-S31 | no torn frames, as long as a frame is drawn and copied in less than two scans, and no second frame buffer: see [One buffer and a picture sent by bands](dsi-usage-en.md#one-buffer-and-a-picture-sent-by-bands) for DSI and [One frame buffer and no tearing](rgb-display-en.md#one-frame-buffer-and-no-tearing) for RGB |
 | SPI, QSPI | no flicker; the pieces go out as they are ready, and a moving picture may tear |
 
 | API | Description |
 | --- | --- |
-| `dgx_bands_start(scr)` | Take the memory for the pieces: 16 rows of the longer side for each buffer, one, two on SPI and QSPI (20 KB for 320x240), three on a CO5300 with `no_copy`. `ESP_ERR_NOT_SUPPORTED` for another depth, `ESP_ERR_NO_MEM`. |
+| `dgx_bands_start(scr)` | Take the memory for the pieces: 16 rows of the longer side for each buffer, one, two on SPI and QSPI (20 KB for 320x240), three on a screen with `no_copy`; an AXS15231B with `no_copy` takes 16 rows of its shorter side, 30 KB in all. `ESP_ERR_NOT_SUPPORTED` for another depth, `ESP_ERR_NO_MEM`. |
 | `dgx_bands_stop(scr)` | Give it back. `dgx_screen_destroy()` does it too. |
 | `dgx_bands_mark(scr, x, y, w, h)` | A rectangle of the picture has changed. Any number of them before a frame. `ESP_ERR_INVALID_STATE` before `dgx_bands_start()`. |
 | `dgx_bands_begin(scr)` | Begin a frame of what has been marked. `false` when nothing has. |
 | `dgx_bands_next(scr, &band)` | Send the piece given before, and give the next one to draw: `band.scr` is a virtual screen of the depth of the display, `band.x`, `band.y`, `band.w` and `band.h` its place on the display. `false` when there is none left. |
-| `dgx_bands_shown_us(scr)` | The time to draw the next frame for, on the clock of `esp_timer_get_time()`. Ask before the marks and move things to where they are at that time. On a CO5300 with `no_copy` and the TE line, and on DSI and RGB with one frame buffer, it is when the panel will show the frame, evened out when some frames are seen for two scans, so that the steps of a movement stay alike; elsewhere it is the time now. |
+| `dgx_bands_shown_us(scr)` | The time to draw the next frame for, on the clock of `esp_timer_get_time()`. Ask before the marks and move things to where they are at that time. On a screen with `no_copy` and `tear_free`, and on DSI and RGB with one frame buffer, it is when the panel will show the frame, evened out when some frames are seen for two scans, so that the steps of a movement stay alike; elsewhere it is the time now. |
 
 ```c
 #include "dgx_bands.h"
@@ -1425,14 +1425,14 @@ static void frame(dgx_screen_t *scr)
 - Fill every piece whole. It comes with what was drawn into its buffer
   earlier, not with what the display shows.
 - Take a piece as it comes: DGX chooses its size and the order. On most
-  displays it is a part of 16 rows, on a CO5300 turned on its side a part of
-  16 columns.
+  displays it is a part of 16 rows, on a CO5300 or an AXS15231B with `no_copy`
+  turned on its side a part of 16 columns.
 - Mark both places of a figure that moves, the old and the new.
 - After `dgx_screen_orientation()` the display keeps what it shows. Mark the
   whole screen and draw it.
 - From `dgx_bands_begin()` to the last `dgx_bands_next()` draw into the pieces
   only: they are one batch of the display. Between two frames a program may
-  draw on the display itself too. On a CO5300 with `no_copy` that does
+  draw on the display itself too. On a screen with `no_copy` that does
   nothing, and the log says so once.
 - The [overlay layer](../include/dgx_overlay.h) of the screen is mixed into
   the pieces. Where it has changed is drawn anew without a mark: the program
@@ -1440,8 +1440,8 @@ static void frame(dgx_screen_t *scr)
 - Take the pieces of a frame until `false` comes: the call after the last
   piece sends it.
 - `dgx_screen_wait()` waits until the last piece is out.
-- On a CO5300 pieces that wait for their time are started by the task of `esp_timer`. A
-  timer callback that runs for long makes them late.
+- On a screen with `no_copy` and `tear_free` pieces that wait for their time are
+  started by the task of `esp_timer`. A timer callback that runs for long makes them late.
 
 ### Snapshots of a screen
 
@@ -1639,7 +1639,7 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_NV3007` | `drivers/nv3007.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_ST77916` | `drivers/st77916.c` | needs SPI (its QSPI bus, or SPI for a panel of one data line) |
 | `CONFIG_DGX_ENABLE_CO5300` | `drivers/co5300.c`, `bus/qspi_queue_esp32.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
-| `CONFIG_DGX_ENABLE_AXS15231B` | `drivers/axs15231b.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
+| `CONFIG_DGX_ENABLE_AXS15231B` | `drivers/axs15231b.c`, `bus/qspi_queue_esp32.c` | needs SPI (its QSPI bus); selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_SSD1306` | `drivers/ssd1306.c` | needs SPI or I2C; selects `V_BW_SCREEN` |
 | `CONFIG_DGX_ENABLE_SSD1309` | `drivers/ssd1309.c` | needs SPI or I2C; selects `V_BW_SCREEN` |
 | `CONFIG_DGX_ENABLE_SH1106` | `drivers/sh1106.c` | needs SPI or I2C; selects `V_BW_SCREEN` |
@@ -1685,7 +1685,7 @@ A couple of practical limitations are worth knowing up front:
   SSD1309, SH1106, ST7565R, SSD1322, SSD1680) and a DSI display, whose frame buffer is memory of the chip
   (JD9165, JD9365, ST7701S) and an RGB display. Direct panels (ILI9341, ST7789, ...) return 0: many SPI modules
   have no MISO line at all, and where RAMRD works it is far too slow.
-  A CO5300 made with `no_copy` keeps no picture and returns 0 too. If you
+  A CO5300 or an AXS15231B made with `no_copy` keeps no picture and returns 0 too. If you
   need to read what you drew, draw into a `vscreen` and push it with
   `dgx_vscreen_to_screen()`. `dgx_screen_is_readable()` tells which of the two
   a screen is. `dgx_scroll()` reads the picture it moves; on a screen that is
