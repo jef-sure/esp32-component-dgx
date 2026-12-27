@@ -1,6 +1,14 @@
 # Changes
 
-## Unreleased
+## 0.13.4 - 2026-12-28
+
+A display with no tearing and no second copy of the picture: a frame is drawn
+and sent in bands, in step with the scan of the panel, on CO5300, AXS15231B,
+RGB and DSI displays. Lines of charts are drawn two to ten times as fast, and
+Tcl gets paths into structures and lists.
+
+Scripts and programs in C need no change. A pack of files with scripts made
+with 0.13.3 runs as before; one made with 0.13.4 needs a firmware of 0.13.4.
 
 Added:
 
@@ -34,8 +42,7 @@ Added:
   to draw, and at 30 with 0.47 ms; a slower frame tears. On a 10.1-inch
   JC8012P4A1C, 800x1280, it is 58 frames with 0.08 ms and 30 with 0.26 ms. A
   second frame buffer takes 750 KB of PSRAM on the first and 2 MB on the
-  second. See docs/dsi-usage-en.md, "One buffer and a
-  picture sent by bands".
+  second. See docs/dsi-usage-en.md, "One buffer and a picture sent by bands".
 - **`dgx_dsi_frame_ended()` answers with `DgxDsiOneFrame` too:** the bus counts
   the frames of the display whichever way it is updated.
 - **An RGB panel with one frame buffer and no tearing:** the pieces of
@@ -44,19 +51,23 @@ Added:
   frames a second while a band takes up to 0.45 ms to draw, twice as many as
   with two frame buffers, and takes 450 KB of PSRAM less. Not on an ESP32-S31.
   See docs/rgb-display-en.md, "One frame buffer and no tearing".
+- **Paths in Tcl.** `$cards($i.flaps.end.rush)` reads a value through lists and
+  structures at any depth, and `set`, `incr`, `lappend`, `upvar` and every
+  other command that takes the name of a variable write it in place. `$l(0)` is
+  an element of a list. See docs/tcl-reference-en.md, "Paths".
 
 Faster:
 
 - **Pictures on a turned RGB screen.** Pixels of a virtual screen are copied
   along the rows of the panel in all eight orientations: 15 to 26 ns a pixel
-  on the same board with the picture mirrored or on its side, where it was
+  on the CrowPanel 2.1" with the picture mirrored or on its side, where it was
   70 to 100.
 - **Charts.** A line, a curve and the area under it are drawn a column of
   pixels at a time, without the outline they used to be built from. Of these
   and of bars only what reaches the rows of the clip is worked out, which
-  matters most for a chart drawn by bands. On a CYD (ESP32 at
-  240 MHz, compiled with -Og) a chart of 288x160 with its axes and two series
-  of 144 values, in milliseconds, 0.13.3 in brackets:
+  matters most for a chart drawn by bands. On a CYD (ESP32 at 240 MHz, compiled
+  with -Og) a chart of 288x160 with its axes and two series of 144 values, in
+  milliseconds, 0.13.3 in brackets:
 
   | | bands of 16 rows | bands of 64 rows |
   | --- | --- | --- |
@@ -72,6 +83,8 @@ Changed:
 
 - **Some pixels at the edges of the lines of charts are a shade lighter or
   darker.** Close teeth of a line no longer have grey dots at their tips.
+- **`$y(0)` of a Tcl variable that holds a number or a list** is its element,
+  where it was the error "variable isn't array".
 
 Documentation:
 

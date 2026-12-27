@@ -287,7 +287,7 @@ Table 4. Commands of DGX 0.12, and what to write instead.
 | `dgx lut`, `dgx relut` | `dgx lut new`, `dgx lut fill` |
 | `dgx destroy` | `dgx vscreen destroy`, `dgx lut destroy` |
 
-- **A description of commands has one line `prefix`.** DGX 0.13.1 to 0.13.3
+- **A description of commands has one line `prefix`.** DGX 0.13.1 to 0.13.4
   take several in one file; in 1.0 the second is an error. The line
   `functions` does their work, see
   [The description file](tcl-c-api-en.md#the-description-file).
