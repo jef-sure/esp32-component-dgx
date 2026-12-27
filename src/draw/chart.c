@@ -7,14 +7,8 @@
  *  Charts of values. A chart is drawn in strips of columns of pixels, laid
  *  from the left edge of its field at a width of its own: a strip is clipped
  *  to its columns and gets the paper, the grid and every series, each line
- *  with the points around the strip that its pieces there depend on, the
- *  neighbours that turn a curve and the pieces that join it. Every outline is
- *  counted from the top left pixel of the field, and a strip takes the same
- *  points whenever it is drawn, so it is the same outlines, which shape.c
- *  makes into the same pixels. Drawing again what some values change draws
- *  the strips that take them, whole: where a line lies over itself, at a
- *  sharp turn, a pixel is counted by all the edges of its row, so a value
- *  that changes far off along the row may change it.
+ *  with the points around the strip that its pieces there depend on. Drawing
+ *  again what some values change draws the strips that take them, whole.
  */
 #include <limits.h>
 #include <math.h>
@@ -32,7 +26,10 @@ static const char TAG[] = "DGX CHART";
 #define CH_POINTS 96
 /* about how many places a strip covers, and the most columns it is wide: what a change draws again */
 #define CH_STRIP_PLACES 48
-#define CH_STRIP_MAX 32
+#define CH_STRIP_MAX DGX_SHAPE_COLUMNS
+/* places a strip takes on either side past the nearest one: where a piece begins, and what the slopes of a curve depend on */
+#define CH_SPARE_LINE 1
+#define CH_SPARE_CURVE 2
 
 typedef struct {
     dgx_chart_scale_t scale[2];
@@ -42,7 +39,6 @@ typedef struct {
     int               margin; /* how far a line or a bar reaches from its place, sixteenths */
     int               strip;  /* the width of a strip, pixels */
     int               phase;  /* how far left of the field the strips begin, pixels: they go with the values */
-    int               ox;     /* the column outlines are counted from: it goes with the values too */
 } ch_ctx_t;
 
 static inline int64_t ch_floor_div(int64_t a, int64_t b)
@@ -232,13 +228,11 @@ static void ch_context(const dgx_chart_t *c, ch_ctx_t *x)
     if (x->strip > CH_STRIP_MAX) x->strip = CH_STRIP_MAX;
     if (x->strip < 8) x->strip = 8;
     /*
-     * Values that move by whole pixels take their strips and the pixel their
-     * outlines are counted from with them, so the picture moved is the one
-     * they would be drawn as; the pixel comes back every strip places.
+     * Values that move by whole pixels take their strips with them, so the
+     * picture moved is the one they would be drawn as.
      */
     const int step = ch_whole_step(c, x->cells);
     x->phase       = step ? (int)(c->shifted % (uint32_t)x->strip) * step % x->strip : 0;
-    x->ox          = c->x - (step ? (int)(c->shifted % (uint32_t)x->strip) * step : 0);
 }
 
 static int ch_bar_width(const dgx_chart_t *c, const ch_ctx_t *x, const dgx_chart_series_t *s)
@@ -282,7 +276,7 @@ static esp_err_t ch_bars(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t
 
 /* one run of values with no gap, its points from place a to place b, drawn: the area under it, then the line */
 static esp_err_t ch_run(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t *x, const dgx_chart_series_t *s, dgx_point_2d_t *pts,
-                        int a, int b)
+                        int a, int b, int l, int r)
 {
     const dgx_chart_scale_t *sc = &x->scale[(s->flags & DGX_CHART_RIGHT) != 0];
     const int                n  = b - a + 1;
@@ -295,29 +289,56 @@ static esp_err_t ch_run(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t 
         .paint  = s->paint,
     };
     const bool area = (s->flags & DGX_CHART_AREA) && n > 1;
-    return dgx_shape_polyline_from(scr, &line, area ? &s->area : NULL, area ? ch_base(c, sc) : 0, x->ox, c->y);
+    return dgx_shape_columns(scr, &line, area ? &s->area : NULL, area ? ch_base(c, sc) : 0, c->y, l, r);
 }
 
-/*
- * The line of a series in the strip of columns l..r. Every piece that reaches
- * the strip is drawn with a point more on either side, which turns the curve
- * at its ends as in the whole line, and the pieces it joins; the pieces past
- * them, at the ends of what is drawn here, do not reach the strip.
- */
-/* the places whose values the strip of columns l..r takes */
-static void ch_strip_places(const dgx_chart_t *c, const ch_ctx_t *x, int l, int r, int *k0, int *k1)
+/* the places whose values the strip of columns l..r takes, `spare` of them past the nearest on either side */
+static void ch_strip_places(const dgx_chart_t *c, const ch_ctx_t *x, int spare, int l, int r, int *k0, int *k1)
 {
     const int span = x->margin / DGX_SUBPIXEL + 1;
-    *k0            = ch_place_at(c, x->cells, l - span) - 3;
-    *k1            = ch_place_at(c, x->cells, r + span) + 3;
+    *k0            = ch_place_at(c, x->cells, l - span) - spare;
+    *k1            = ch_place_at(c, x->cells, r + span) + spare;
     if (*k0 < 0) *k0 = 0;
     if (*k1 > c->count - 1) *k1 = c->count - 1;
 }
 
+/* no line between the values of the places k0..k1, nor the area under it, reaches the rows of the clip */
+static bool ch_passes(const dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t *x, const dgx_chart_series_t *s, int k0, int k1)
+{
+    const dgx_chart_scale_t *sc     = &x->scale[(s->flags & DGX_CHART_RIGHT) != 0];
+    const int64_t            span   = sc->max > sc->min ? (int64_t)sc->max - sc->min : 1;
+    const int                high   = (c->h - 1) * DGX_SUBPIXEL; /* the rows of the scale, as dgx_chart_y_of() counts them */
+    const int                bottom = (c->y + c->h - 1) * DGX_SUBPIXEL + DGX_SUBPIXEL / 2, reach = ch_line_width(s) / 2 + DGX_SUBPIXEL;
+    if (high <= 0 || reach > high) return false;
+    int cx, cy, cw, ch;
+    dgx_screen_clip_get(scr, &cx, &cy, &cw, &ch);
+    /* the rows a line stands past when it is out of the clip, and the values past which it surely does */
+    const int     over = cy * DGX_SUBPIXEL - reach, under = (cy + ch) * DGX_SUBPIXEL + reach;
+    const int64_t most  = sc->min + ch_floor_div((int64_t)(bottom - over + 1) * span, high) + 1;
+    const int64_t least = sc->min + ch_floor_div((int64_t)(bottom - under - 1) * span, high);
+    bool          above = most < INT32_MAX, below = least > INT32_MIN;
+    if (s->flags & DGX_CHART_AREA) {
+        const int base = ch_base(c, sc);
+        above          = above && base < over;
+        below          = below && base > under;
+    }
+    const int32_t mo = most < INT32_MIN ? INT32_MIN : (int32_t)(most > INT32_MAX ? INT32_MAX : most);
+    const int32_t le = least > INT32_MAX ? INT32_MAX : (int32_t)(least < INT32_MIN ? INT32_MIN : least);
+    for (int k = k0; k <= k1 && (above || below); ++k) {
+        const int32_t v = ch_value(c, s, k);
+        if (v == DGX_CHART_GAP) continue;
+        above = above && v > mo;
+        below = below && v < le;
+    }
+    return above || below;
+}
+
+/* the line of a series in the strip of columns l..r */
 static esp_err_t ch_line(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t *x, const dgx_chart_series_t *s, int l, int r)
 {
     int k0, k1;
-    ch_strip_places(c, x, l, r, &k0, &k1);
+    ch_strip_places(c, x, s->kind == DGX_CHART_CURVE ? CH_SPARE_CURVE : CH_SPARE_LINE, l, r, &k0, &k1);
+    if (ch_passes(scr, c, x, s, k0, k1)) return ESP_OK;
     dgx_point_2d_t  own[CH_POINTS];
     dgx_point_2d_t *pts = own;
     if (k1 - k0 + 1 > CH_POINTS) {
@@ -335,7 +356,7 @@ static esp_err_t ch_line(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx_t
         }
         int e = k;
         while (e < k1 && ch_value(c, s, e + 1) != DGX_CHART_GAP) ++e;
-        err = ch_run(scr, c, x, s, pts, k, e);
+        err = ch_run(scr, c, x, s, pts, k, e, l, r);
         k   = e + 1;
     }
     if (pts != own) free(pts);
@@ -422,7 +443,7 @@ static esp_err_t ch_strips(dgx_screen_t *scr, const dgx_chart_t *c, const ch_ctx
         if (r < c->x) continue;
         if (!all) {
             int k0, k1;
-            ch_strip_places(c, x, l, r, &k0, &k1);
+            ch_strip_places(c, x, CH_SPARE_CURVE, l, r, &k0, &k1);
             if (k1 < from || k0 > to) continue;
         }
         err = ch_strip(scr, c, x, l, r);

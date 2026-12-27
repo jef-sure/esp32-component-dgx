@@ -44,14 +44,27 @@ Faster:
   along the rows of the panel in all eight orientations: 15 to 26 ns a pixel
   on the same board with the picture mirrored or on its side, where it was
   70 to 100.
-- **Charts drawn by bands.** Only the parts of a line, a curve, an area or the
-  bars that reach the rows of the clip are worked out, and the picture stays
-  the same to a pixel. On a CYD (ESP32 at 240 MHz, compiled with -Og) a chart
-  of 288x160 with two series of 144 values, drawn in bands of 16 rows, takes 17
-  ms with bars, where it took 266, 153 ms with soft curves (425), 95 ms with
-  soft areas (148) and 67 ms with lines (105). In bands of 64 rows it is 8 ms
-  (173), 112 (189), 71 (89) and 47 (60).
+- **Charts.** A line, a curve and the area under it are drawn a column of
+  pixels at a time, without the outline they used to be built from. Of these
+  and of bars only what reaches the rows of the clip is worked out, which
+  matters most for a chart drawn by bands. On a CYD (ESP32 at
+  240 MHz, compiled with -Og) a chart of 288x160 with its axes and two series
+  of 144 values, in milliseconds, 0.13.3 in brackets:
+
+  | | bands of 16 rows | bands of 64 rows |
+  | --- | --- | --- |
+  | lines | 28 (105) | 18 (60) |
+  | soft lines, 2 pixels wide | 33 (122) | 23 (70) |
+  | the same with soft areas | 57 (148) | 43 (89) |
+  | soft curves | 43 (425) | 26 (189) |
+  | bars | 15 (266) | 8 (173) |
+
 - **`dgx_fill_round_rectangle_with()` with square corners** builds no outline.
+
+Changed:
+
+- **Some pixels at the edges of the lines of charts are a shade lighter or
+  darker.** Close teeth of a line no longer have grey dots at their tips.
 
 Documentation:
 

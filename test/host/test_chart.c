@@ -1,14 +1,16 @@
 /*
  * dgx_chart.h: the scales found from the values, the places across the field and back, the chart drawn in its field
  * and nowhere else, within the clip of the program, which it gives back; bars, gaps and the area under a line where
- * they belong. A chart drawn by bands of rows is the same pixels as the chart drawn whole. A chart whose values
- * change in a few places and is drawn again there is the same pixels as the chart of the new values drawn whole, for
- * lines, curves, bars and areas, hard and soft, opaque and translucent, on screens of 16 and 8 bits. Values put in by
- * dgx_chart_push(), moving or swept, leave the chart drawn whole. The numbers of the labels; the ticks of the axes on
- * the rows and the columns of the lines of the grid, the labels outside the field, the band of an axis filled.
+ * they belong. Lines, curves and areas lie where their shapes do, sampled 64 times a pixel. A chart drawn by bands of
+ * rows is the same pixels as the chart drawn whole. A chart whose values change in a few places and is drawn again
+ * there is the same pixels as the chart of the new values drawn whole, for lines, curves, bars and areas, hard and
+ * soft, opaque and translucent, on screens of 24, 16, 8 and 1 bits. Values put in by dgx_chart_push(), moving or
+ * swept, leave the chart drawn whole. The numbers of the labels; the ticks of the axes on the rows and the columns of
+ * the lines of the grid, the labels outside the field, the band of an axis filled.
  */
 #include "draw/chart.c"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +38,7 @@ static uint8_t *memory(dgx_screen_t *s)
 
 static size_t size_of(dgx_screen_t *s)
 {
-    return (size_t)W * H * ((s->color_bits + 7) / 8);
+    return ((size_t)W * H * s->color_bits + 7) / 8;
 }
 
 static uint32_t pixel(dgx_screen_t *s, int x, int y)
@@ -367,7 +369,7 @@ static void test_push(dgx_screen_t *a, dgx_screen_t *b, int rounds)
         c.next = rnd(0, c.count - 1);
         memset(memory(b), 0, size_of(b));
         if (rnd(0, 3)) CHECK(dgx_chart_draw(b, &c) == ESP_OK);
-        /* more than a strip of values: the pixel the outlines are counted from comes back */
+        /* more than a strip of values: the strips begin where they did */
         const int n = rnd(1, 40);
         for (int p = 0; p < n; ++p) {
             int32_t v[3];
@@ -417,6 +419,119 @@ static void test_bands(dgx_screen_t *a, dgx_screen_t *b, int rounds)
     }
     CHECK(bad == 0);
     printf("%d bits: %d charts drawn by bands; %d differ\n", a->color_bits, rounds, bad);
+}
+
+/* ---- lines against the shapes they stand for, sampled ---- */
+
+#define SAMPLES 8
+
+static double sign_of(double v)
+{
+    return (v > 0) - (v < 0);
+}
+
+/* the points of a line, or of a monotone curve in chords far shorter than a pixel, in pixels */
+static int way_of(const dgx_chart_t *c, const dgx_chart_scale_t *sc, const int32_t *v, bool curve, double *px, double *py)
+{
+    double    x[MAXC], y[MAXC], m[MAXC];
+    const int n = c->count;
+    for (int i = 0; i < n; ++i) x[i] = dgx_chart_x_of(c, i) / 16., y[i] = dgx_chart_y_of(sc, c, v[i]) / 16.;
+    if (!curve || n < 3) {
+        for (int i = 0; i < n; ++i) px[i] = x[i], py[i] = y[i];
+        return n;
+    }
+    for (int i = 1; i < n - 1; ++i) {
+        const double h0 = x[i] - x[i - 1], h1 = x[i + 1] - x[i], a = (y[i] - y[i - 1]) / h0, b = (y[i + 1] - y[i]) / h1;
+        m[i] = (sign_of(a) + sign_of(b)) * fmin(fmin(fabs(a), fabs(b)), .5 * fabs((a * h1 + b * h0) / (h0 + h1)));
+    }
+    for (int e = 0; e < 2; ++e) {
+        const int    i = e ? n - 1 : 0, j = e ? n - 2 : 1;
+        const double a = (y[i] - y[j]) / (x[i] - x[j]);
+        double       t = (3 * a - m[j]) / 2;
+        if (sign_of(t) != sign_of(a)) t = 0;
+        else if (fabs(t) > 3 * fabs(a)) t = 3 * a;
+        m[i] = t;
+    }
+    int k = 0;
+    px[k] = x[0], py[k++] = y[0];
+    for (int i = 0; i + 1 < n; ++i)
+        for (int j = 1; j <= 16; ++j) {
+            const double h = x[i + 1] - x[i], t = j / 16., d = y[i + 1] - y[i], c1 = m[i] * h, c3 = c1 + m[i + 1] * h - 2 * d;
+            px[k] = x[i] + h * t, py[k++] = y[i] + t * (c1 + t * (d - c1 - c3 + t * c3));
+        }
+    return k;
+}
+
+/* the share of the pixel (x, y) the line covers, or the area between it and the row `base` */
+static double share_of(const double *px, const double *py, int n, double hw, bool area, double base, int x, int y)
+{
+    int in = 0, k0 = 0, k1 = n - 1;
+    while (k0 + 1 < k1 && px[k0 + 1] + hw < x) ++k0;
+    while (k1 > k0 + 1 && px[k1 - 1] - hw > x + 1) --k1;
+    for (int j = 0; j < SAMPLES * SAMPLES; ++j) {
+        const double sx = x + (j % SAMPLES + .5) / SAMPLES, sy = y + (j / SAMPLES + .5) / SAMPLES;
+        for (int k = k0; k < k1; ++k) {
+            const double dx = px[k + 1] - px[k], dy = py[k + 1] - py[k];
+            if (area) {
+                if (sx < px[k] || sx >= px[k + 1]) continue;
+                const double at = py[k] + dy * (sx - px[k]) / dx;
+                in += sy >= fmin(at, base) && sy < fmax(at, base);
+                break;
+            }
+            double t = ((sx - px[k]) * dx + (sy - py[k]) * dy) / (dx * dx + dy * dy);
+            t        = t < 0 ? 0 : t > 1 ? 1 : t;
+            const double ex = px[k] + t * dx - sx, ey = py[k] + t * dy - sy;
+            if (ex * ex + ey * ey <= hw * hw) {
+                ++in;
+                break;
+            }
+        }
+    }
+    return (double)in / (SAMPLES * SAMPLES);
+}
+
+static void test_true(int rounds)
+{
+    enum { FW = 100, FH = 70 };
+    static double px[MAXC * 16], py[MAXC * 16];
+    dgx_screen_t *s = dgx_vscreen_init(FW, FH, 24, DgxScreenRGB);
+    CHECK(s);
+    static const char *const kinds[] = {"lines", "curves", "areas", "areas under curves"};
+    for (int kind = 0; kind < 4; ++kind) {
+        const bool curve = kind & 1, area = kind & 2;
+        double     worst = 0, sum = 0;
+        int        lit   = 0;
+        for (int round = 0; round < rounds; ++round) {
+            /* values that wander, and in every fourth chart leap */
+            const int n = rnd(1, 40), leap = round % 4 ? 12 : 60;
+            values[0][0] = rnd(0, 100);
+            for (int k = 1; k < n; ++k) values[0][k] = values[0][k - 1] + rnd(-leap, leap);
+            dgx_chart_series_t one = {.values = values[0], .kind = curve ? DGX_CHART_CURVE : DGX_CHART_LINE, .width = round % 8 == 7 ? rnd(130, 300) : rnd(16, 80)};
+            const dgx_paint_t  ink = {.color = 0xffffff, .flags = DGX_PAINT_SOFT}, none = {.color = 0};
+            one.paint              = area ? none : ink;
+            if (area) one.flags = DGX_CHART_AREA, one.area = ink, one.width = 16;
+            dgx_chart_t       c = {.x = 7, .y = 3, .w = rnd(40, 90), .h = 60, .count = n, .series = &one, .series_count = 1, .min = {-20}, .max = {120}};
+            dgx_chart_scale_t sc;
+            dgx_chart_scale(&c, 0, &sc);
+            dgx_fill_rectangle(s, 0, 0, FW, FH, 0);
+            CHECK(dgx_chart_draw(s, &c) == ESP_OK);
+            const int    m    = way_of(&c, &sc, values[0], curve, px, py);
+            const double base = dgx_chart_y_of(&sc, &c, 0) / 16., hw = one.width / 32.;
+            for (int y = c.y; y < c.y + c.h; ++y)
+                for (int x = c.x; x < c.x + c.w; ++x) {
+                    /* a line of one value is a dot; the black line over an area hides its edge */
+                    const double u = n == 1 ? (area ? 0 : hypot(x + .5 - px[0], y + .5 - py[0]) < hw) : share_of(px, py, m, hw, area, base, x, y);
+                    if (n == 1 && !area && fabs(hypot(x + .5 - px[0], y + .5 - py[0]) - hw) < 1) continue;
+                    if (area && share_of(px, py, m, hw + .1, false, 0, x, y) > 0) continue;
+                    const double e = fabs((pixel(s, x, y) & 255) / 255. - u);
+                    lit += u > 0, sum += e;
+                    if (e > worst) worst = e;
+                }
+        }
+        printf("%d charts, %s: a pixel off by %.3f at the most, by %.4f on average\n", rounds, kinds[kind], worst, sum / lit);
+        CHECK(worst < 0.3 && sum / lit < 0.02);
+    }
+    dgx_screen_destroy(&s);
 }
 
 /* ---- the axes ---- */
@@ -590,12 +705,22 @@ int main(void)
     test_pie(a8);
     test_axes(a16);
     test_axes(a8);
+    test_true(60);
     test_bands(a16, b16, 200);
     test_bands(a8, b8, 200);
     test_push(a16, b16, 300);
     test_push(a8, b8, 300);
     test_again(a16, b16, 600);
     test_again(a8, b8, 600);
+    static const uint8_t others[] = {24, 1};
+    for (int i = 0; i < 2; ++i) {
+        dgx_screen_t *a = dgx_vscreen_init(W, H, others[i], DgxScreenRGB), *b = dgx_vscreen_init(W, H, others[i], DgxScreenRGB);
+        CHECK(a && b);
+        test_bands(a, b, 100);
+        test_push(a, b, 60);
+        test_again(a, b, 200);
+        dgx_screen_destroy(&a), dgx_screen_destroy(&b);
+    }
     dgx_screen_destroy(&a16), dgx_screen_destroy(&b16), dgx_screen_destroy(&a8), dgx_screen_destroy(&b8);
     CHECK_DONE();
 }

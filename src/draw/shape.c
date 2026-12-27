@@ -464,10 +464,9 @@ static void dgx_sh_run16(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint
     }
 }
 
-/* n pixels from x on, each covered `c` of 256 */
-static void dgx_sh_span(dgx_sh_out_t *o, int x, int n, int32_t c)
+/* n pixels from x on, each of the weight w of 32 */
+static void dgx_sh_span_of(dgx_sh_out_t *o, int x, int n, uint32_t w)
 {
-    const uint32_t w = dgx_sh_weight(o, c);
     if (!w) {
         dgx_sh_flush(o);
         return;
@@ -492,6 +491,12 @@ static void dgx_sh_span(dgx_sh_out_t *o, int x, int n, int32_t c)
         return;
     }
     for (int i = 0; i < n; ++i) dgx_sh_put(o, x + i, dgx_sh_color(o, x + i), w);
+}
+
+/* n pixels from x on, each covered `c` of 256 */
+static inline void dgx_sh_span(dgx_sh_out_t *o, int x, int n, int32_t c)
+{
+    dgx_sh_span_of(o, x, n, dgx_sh_weight(o, c));
 }
 
 /* -------------------------------------------------------------- the cells */
@@ -1502,16 +1507,6 @@ static void dgx_sh_side(dgx_sh_path_t *p, const dgx_sh_pt_t *pts, const dgx_sh_d
 #undef PIECE
 }
 
-esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
-{
-    if (!scr || !l) return ESP_ERR_INVALID_ARG;
-    if (!l->points || l->count < 1 || l->width < 1) {
-        ESP_LOGE(TAG, "polyline takes points and a width");
-        return ESP_ERR_INVALID_ARG;
-    }
-    return dgx_shape_polyline_from(scr, l, NULL, 0, dgx_sh_pixel_of(l->points[0].x), dgx_sh_pixel_of(l->points[0].y));
-}
-
 /* a line along the points of its way, which the caller frees */
 static esp_err_t dgx_sh_line(dgx_screen_t *scr, const dgx_polyline_t *l, dgx_sh_pts_t *s, const dgx_sh_reach_t *reach, int ox, int oy)
 {
@@ -1566,32 +1561,469 @@ static esp_err_t dgx_sh_line(dgx_screen_t *scr, const dgx_polyline_t *l, dgx_sh_
     return err;
 }
 
-/* the area between the points of a way whose x grows and the row `base` */
-static esp_err_t dgx_sh_under(dgx_screen_t *scr, const dgx_sh_pts_t *s, int base, const dgx_paint_t *paint, int ox, int oy)
+esp_err_t dgx_draw_polyline_with(dgx_screen_t *scr, const dgx_polyline_t *l)
 {
-    dgx_sh_path_t p;
-    dgx_sh_path_init(&p, scr, ox, oy);
-    /* a way whose x grows meets every column once, and the row once: the outline goes round no point twice */
-    p.simple = true;
-    for (int i = 0; i < s->n; ++i) dgx_sh_point(&p, s->p[i].x, s->p[i].y);
-    const float b = dgx_sh_from(base, oy);
-    dgx_sh_point(&p, s->p[s->n - 1].x, b);
-    dgx_sh_point(&p, s->p[0].x, b);
-    const esp_err_t err = dgx_sh_fill(scr, &p, paint);
-    dgx_sh_path_free(&p);
-    return err;
-}
-
-esp_err_t dgx_shape_polyline_from(dgx_screen_t *scr, const dgx_polyline_t *l, const dgx_paint_t *under, int base, int ox, int oy)
-{
+    if (!scr || !l) return ESP_ERR_INVALID_ARG;
+    if (!l->points || l->count < 1 || l->width < 1) {
+        ESP_LOGE(TAG, "polyline takes points and a width");
+        return ESP_ERR_INVALID_ARG;
+    }
+    const int            ox = dgx_sh_pixel_of(l->points[0].x), oy = dgx_sh_pixel_of(l->points[0].y);
     const float          past  = (float)l->width / (2 * DGX_SUBPIXEL) + 1;
     const dgx_sh_reach_t reach = {(float)(dgx_clip_top(scr) - oy) - past, (float)(dgx_clip_bottom(scr) - oy) + past};
     dgx_sh_pts_t         s     = {0};
     esp_err_t            err   = dgx_sh_way(l, ox, oy, &reach, &s);
     if (err == ESP_OK && s.failed) err = ESP_ERR_NO_MEM;
     if (err == ESP_ERR_NO_MEM) ESP_LOGE(TAG, "failed to allocate the way of a polyline");
-    if (err == ESP_OK && under && s.n > 1) err = dgx_sh_under(scr, &s, base, under, ox, oy);
     if (err == ESP_OK) err = dgx_sh_line(scr, l, &s, &reach, ox, oy);
     free(s.p);
     return err;
 }
+
+/*
+ * Built with -O2 whatever the program takes: with -Og a chart takes a sixth
+ * longer.
+ */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("O2")
+#endif
+
+/* ------------------------------------------------- a line over its columns */
+
+/*
+ * A line through points whose x grows, a line of a chart, needs no outline: it
+ * meets a column of pixels in one stretch, its width and its round joints
+ * counted in. Where the stretch begins and ends is found at four places of
+ * every pixel, and a pixel takes the area between the two sides over it. The
+ * sides are found for all of a strip of columns whatever the clip leaves of
+ * it, so a pixel does not depend on the clip, and one the line lies over twice
+ * is counted once.
+ */
+#define DGX_CO_ROWS 16                          /* rows painted at a time */
+#define DGX_CO_FINE 4                           /* places of a pixel */
+#define DGX_CO_STEP (DGX_SH_ONE / DGX_CO_FINE)  /* from one to the next, 1/256 of a pixel */
+#define DGX_CO_PART 128                         /* the area of a pixel between two places */
+#define DGX_CO_ROUND 64                         /* the widest half of a line whose joints are looked up, 1/16 of a pixel */
+#define DGX_CO_OFF 8.0f                         /* a side goes on past a joint this far off at most, 1/256 of a pixel */
+#define DGX_CO_TOLERANCE 16.0f                  /* how far a chord of a curve may lie from it, 1/256 of a pixel */
+#define DGX_CO_CHORD 128.0f                     /* the shortest chord along x: between shorter ones there are no places */
+
+/* the sides of a line over the columns drawn; INT32_MAX and INT32_MIN where it is not */
+typedef struct {
+    int     n;          /* the places, both ends of the columns among them */
+    bool    cut;        /* its ends are cut upright, at the places `from` and `to`, 1/256 of a pixel */
+    int32_t from, to;
+    int32_t top[DGX_SHAPE_COLUMNS * DGX_CO_FINE + 1], bottom[DGX_SHAPE_COLUMNS * DGX_CO_FINE + 1];
+} dgx_co_t;
+
+static inline int32_t dgx_co_ceil(float v)
+{
+    const int32_t i = (int32_t)v;
+    return i + (v > (float)i);
+}
+
+static inline int32_t dgx_co_floor(float v)
+{
+    const int32_t i = (int32_t)v;
+    return i - (v < (float)i);
+}
+
+/* the upper or the lower side of a piece, a straight line of the slope m through (x, y), from xa to xb */
+static void dgx_co_side(dgx_co_t *g, float x, float y, float m, float xa, float xb, bool upper)
+{
+    int32_t a = dgx_co_ceil(xa * (1.0f / DGX_CO_STEP)), b = dgx_co_floor(xb * (1.0f / DGX_CO_STEP));
+    if (a < 0) a = 0;
+    if (b > g->n - 1) b = g->n - 1;
+    if (a > b) return;
+    const float at = y + ((float)(a * DGX_CO_STEP) - x) * m, by = m * (DGX_CO_STEP * 256.0f);
+    int32_t     v  = (int32_t)(at * 256.0f);
+    const int32_t step = by > 1e9f ? 1000000000 : by < -1e9f ? -1000000000 : (int32_t)by;
+    int32_t      *side = (upper ? g->top : g->bottom) + a;
+    if (upper)
+        for (int32_t i = b - a;; ++side, v += step) {
+            if (v >> 8 < *side) *side = v >> 8;
+            if (--i < 0) break;
+        }
+    else
+        for (int32_t i = b - a;; ++side, v += step) {
+            if (v >> 8 > *side) *side = v >> 8;
+            if (--i < 0) break;
+        }
+}
+
+/* half the height of a round joint at each 1/16 of a pixel from its middle */
+typedef struct {
+    int     hw; /* -1: too wide for the table */
+    int32_t h[DGX_CO_ROUND + 1];
+} dgx_co_round_t;
+
+static void dgx_co_round(dgx_co_round_t *t, int width)
+{
+    t->hw = width / 2;
+    if (t->hw > DGX_CO_ROUND) {
+        t->hw = -1;
+        return;
+    }
+    for (int i = 0; i <= t->hw; ++i) t->h[i] = (int32_t)(dgx_sh_sqrt((float)(width * width - 4 * i * i)) * (DGX_SH_ONE / (2.0f * DGX_SUBPIXEL)));
+}
+
+/* a round joint or end; the points of a line stand on 1/16 of a pixel, as the places do, and those between them of a curve nearly */
+static void dgx_co_disc(dgx_co_t *g, const dgx_co_round_t *t, float x, float y, float hw)
+{
+    const int32_t yy = (int32_t)y;
+    if (t->hw >= 0) {
+        const int32_t at = dgx_co_floor(x + 8) >> 4, step = DGX_CO_STEP / 16;
+        int32_t       a = at - t->hw + step - 1 >= 0 ? (at - t->hw + step - 1) / step : 0, b = at + t->hw >= 0 ? (at + t->hw) / step : -1;
+        if (b > g->n - 1) b = g->n - 1;
+        for (int32_t d = a * step - at; a <= b; ++a, d += step) {
+            const int32_t h = t->h[d < 0 ? -d : d];
+            if (yy - h < g->top[a]) g->top[a] = yy - h;
+            if (yy + h > g->bottom[a]) g->bottom[a] = yy + h;
+        }
+        return;
+    }
+    int32_t a = dgx_co_ceil((x - hw) * (1.0f / DGX_CO_STEP)), b = dgx_co_floor((x + hw) * (1.0f / DGX_CO_STEP));
+    if (a < 0) a = 0;
+    if (b > g->n - 1) b = g->n - 1;
+    for (; a <= b; ++a) {
+        const float   d = (float)(a * DGX_CO_STEP) - x;
+        const int32_t h = (int32_t)dgx_sh_sqrt(hw * hw - d * d);
+        if (yy - h < g->top[a]) g->top[a] = yy - h;
+        if (yy + h > g->bottom[a]) g->bottom[a] = yy + h;
+    }
+}
+
+/* what lies under the line from ya to yb, `whole` wide between them, added to the rows painted: a part of a row, and all of the rows from one on */
+static void dgx_co_under(int32_t *part, int32_t *from, int rows, int32_t ya, int32_t yb, int32_t whole)
+{
+    if (ya > yb) {
+        const int32_t t = ya;
+        ya = yb, yb = t;
+    }
+    const int32_t ra = ya >> 8, rb = yb >> 8;
+    if (rb < 0) {
+        from[0] += whole;
+        return;
+    }
+    if (ra >= rows) return;
+    if (ra == rb) {
+        part[ra] += whole - whole * (ya + yb - 512 * ra) / 512;
+        from[ra + 1] += whole;
+        return;
+    }
+    /* only a side between two places climbs, so `whole` is a whole part here; no product is past DGX_CO_PART * 65536 */
+    const int32_t q = DGX_CO_PART * 65536 / (yb - ya);
+    const int32_t w = whole < 0 ? -1 : 1;
+    int32_t       r = ra < 0 ? 0 : ra, x = r == ra ? 0 : ((256 * r - ya) * q) >> 16;
+    for (; r <= rb && r < rows; ++r) {
+        const int32_t e = r == rb ? DGX_CO_PART : ((256 * (r + 1) - ya) * q) >> 16;
+        const int32_t t = r == ra ? ya - 256 * r : 0, u = r == rb ? yb - 256 * r : 256;
+        part[r] += w * (x + (((e - x) * (512 - t - u)) >> 9));
+        x = e;
+    }
+    if (rb < rows) from[rb + 1] += whole;
+}
+
+/* four weights at once */
+typedef uint32_t __attribute__((may_alias)) dgx_co_four_t;
+
+/* the weights painted, a row at a time; the rows sa..sb-1 are of the weight `full` from side to side */
+static void dgx_co_put(dgx_sh_out_t *o, const uint8_t *w, int x, int y, int from, int cols, int r0, int r1, int sa, int sb, uint32_t full)
+{
+    const bool plain = o->mode == DGX_SH_MEM16 && !o->lut && !o->paper_on;
+    for (int r = r0; r <= r1; ++r) {
+        const uint8_t *row = w + r * DGX_SHAPE_COLUMNS;
+        dgx_sh_row_begin(o, y + r);
+        if (r >= sa && r < sb) {
+            dgx_sh_span_of(o, x + from, cols - from, full);
+            dgx_sh_flush(o);
+            continue;
+        }
+        uint16_t *to = plain ? (uint16_t *)(o->memory + o->y * o->pitch) + x : NULL;
+        for (int c = 0; c < cols;) {
+            if (!(c & 3) && !*(const dgx_co_four_t *)(row + c)) {
+                c += 4;
+                continue;
+            }
+            const uint32_t v = row[c];
+            if (v) {
+                if (plain) to[c] = v == 32u ? dgx_sh_swap(o->color) : dgx_sh_swap(dgx_alpha_mix16(dgx_sh_swap(to[c]), (uint16_t)o->color, v));
+                else dgx_sh_put(o, x + c, dgx_sh_color(o, x + c), v);
+            }
+            ++c;
+        }
+        dgx_sh_flush(o);
+    }
+}
+
+/* a piece of the line from (x, y) to x1, its slope, how far above and below it its sides lie, and how far along x they are moved */
+typedef struct {
+    float x, y, x1, m, v, off;
+} dgx_co_piece_t;
+
+static void dgx_co_piece(dgx_co_t *g, const dgx_co_piece_t *p, float next_off, bool link)
+{
+    /* a line that goes on nearly the same way has no joint: its side is taken on to where the next one begins */
+    const float up = link && next_off > p->off ? next_off : p->off, down = link && next_off < p->off ? next_off : p->off;
+    dgx_co_side(g, p->x, p->y - p->v, p->m, p->x + p->off, p->x1 + up, true);
+    dgx_co_side(g, p->x, p->y + p->v, p->m, p->x - p->off, p->x1 - down, false);
+}
+
+/* the line as its points come */
+typedef struct {
+    dgx_co_t             *g;
+    const dgx_co_round_t *round; /* NULL: the line has no width and no joints */
+    float                 hw, right, x, y;
+    bool                  have;
+    dgx_co_piece_t        p;
+} dgx_co_line_t;
+
+static void dgx_co_to(dgx_co_line_t *l, float x1, float y1)
+{
+    const float x = l->x, y = l->y, hw = l->hw;
+    l->x = x1, l->y = y1;
+    if (x1 + hw < 0 || x - hw > l->right) return; /* does not reach the columns */
+    const float          m = (y1 - y) / (x1 - x), v = dgx_sh_sqrt(1.0f + m * m), k = 1.0f / v; /* the length of the piece by its width; its cosine */
+    const dgx_co_piece_t q = {.x = x, .y = y, .x1 = x1, .m = m, .v = hw * v, .off = hw * m * k};
+    bool                 link = false;
+    if (l->have) {
+        /* the cosine of the turn from 1, by the steeper side: how far off the side taken on would come */
+        const float pv = l->p.v > q.v ? l->p.v : q.v;
+        link           = !l->round || (1.0f - hw * k * (1.0f + l->p.m * m) / l->p.v) * pv <= DGX_CO_OFF;
+        dgx_co_piece(l->g, &l->p, q.off, link);
+    }
+    if (!link && l->round) dgx_co_disc(l->g, l->round, x, y, hw);
+    l->p = q, l->have = true;
+}
+
+static void dgx_co_end(dgx_co_line_t *l)
+{
+    if (l->have) dgx_co_piece(l->g, &l->p, 0, false);
+    if (l->round) dgx_co_disc(l->g, l->round, l->x, l->y, l->hw);
+}
+
+static inline int32_t dgx_co_in_row(int32_t v)
+{
+    return v < 0 ? 0 : v > DGX_SH_ONE ? DGX_SH_ONE : v;
+}
+
+/* how much of a row, whose lower edge is `under`, lies under a side: of 8 * 256 */
+static inline int32_t dgx_co_row(const int32_t *s, int32_t under)
+{
+    return dgx_co_in_row(under - s[0]) + 2 * (dgx_co_in_row(under - s[1]) + dgx_co_in_row(under - s[2]) + dgx_co_in_row(under - s[3])) + dgx_co_in_row(under - s[4]);
+}
+
+/* the middle row of a side over a pixel */
+static inline int32_t dgx_co_mean(const int32_t *s)
+{
+    return (s[0] + 2 * (s[1] + s[2] + s[3]) + s[4]) >> 3;
+}
+
+/* the columns x0..x1 of the rows y0..y1 painted; the places begin at the column l, the sides are counted from the row oy */
+static void dgx_co_paint(dgx_sh_out_t *o, const dgx_co_t *g, int l, int oy, int x0, int x1, int y0, int y1)
+{
+    uint32_t block[DGX_CO_ROWS * DGX_SHAPE_COLUMNS / 4];
+    uint8_t      *w    = (uint8_t *)block;
+    const uint8_t full = (uint8_t)dgx_sh_weight(o, 256);
+    /* the rows every column is covered in whole: under a line nearly all */
+    int32_t tm = INT32_MIN, bm = INT32_MAX;
+    for (int i = (x0 - l) * DGX_CO_FINE, e = (x1 - l + 1) * DGX_CO_FINE; i <= e; ++i) {
+        if (g->top[i] > tm) tm = g->top[i];
+        if (g->bottom[i] < bm) bm = g->bottom[i];
+    }
+    const int wa = bm > tm ? oy + dgx_sh_floor256(tm + 255) : 0, wb = bm > tm ? oy + dgx_sh_floor256(bm) : 0;
+    for (int y = y0; y <= y1; y += DGX_CO_ROWS) {
+        const int     rows = y1 - y + 1 < DGX_CO_ROWS ? y1 - y + 1 : DGX_CO_ROWS;
+        const int32_t up = (int32_t)(y - oy) * DGX_SH_ONE, high = rows * DGX_SH_ONE;
+        int           first = rows, last = -1;
+        const int     sa = wa <= y ? 0 : wa - y < rows ? wa - y : rows, sb = wb - y < sa ? sa : wb - y < rows ? wb - y : rows; /* sa..sb-1 */
+        memset(block, 0, sizeof(block));
+        for (int c = x0 - l; c <= x1 - l; ++c) {
+            const int32_t *t = g->top + c * DGX_CO_FINE, *b = g->bottom + c * DGX_CO_FINE;
+            int32_t        lo = t[0], th = t[0], bl = b[0], hi = b[0];
+            for (int i = 1; i <= DGX_CO_FINE; ++i) {
+                const int32_t ti = t[i], bi = b[i];
+                lo = ti < lo ? ti : lo, th = ti > th ? ti : th;
+                bl = bi < bl ? bi : bl, hi = bi > hi ? bi : hi;
+            }
+            if (lo >= hi) continue;
+            lo -= up, hi -= up;
+            if (lo >= high || hi <= 0) continue;
+            if (th != INT32_MAX && (th - up) >> 8 == lo >> 8 && (bl - up) >> 8 == hi >> 8) {
+                /* each side within one row: nearly every column of a line that does not climb */
+                const int     rt = lo >> 8, rb = hi >> 8;
+                const int32_t at = dgx_co_mean(t) - up - rt * 256, ab = dgx_co_mean(b) - up - rb * 256;
+                uint8_t      *to = w + c;
+                if (rt == rb) {
+                    if (rt >= 0 && rt < rows) to[rt * DGX_SHAPE_COLUMNS] = (uint8_t)dgx_sh_weight(o, ab - at);
+                } else {
+                    if (rt >= 0) to[rt * DGX_SHAPE_COLUMNS] = (uint8_t)dgx_sh_weight(o, 256 - at);
+                    if (rb < rows) to[rb * DGX_SHAPE_COLUMNS] = (uint8_t)dgx_sh_weight(o, ab);
+                    const int e = rb < rows ? rb : rows;
+                    int       r = rt < 0 ? 0 : rt + 1;
+                    if (sa < sb) {
+                        for (; r < sa; ++r) to[r * DGX_SHAPE_COLUMNS] = full;
+                        r = sb;
+                    }
+                    for (; r < e; ++r) to[r * DGX_SHAPE_COLUMNS] = full;
+                }
+                if (rt < first) first = rt < 0 ? 0 : rt;
+                if (rb > last) last = rb < rows ? rb : rows - 1;
+                continue;
+            }
+            if (th != INT32_MAX && th - up - lo <= 2 * DGX_SH_ONE && hi - (bl - up) <= 2 * DGX_SH_ONE) {
+                /* sides that do not climb much: the share of a row under each from its places, evenly */
+                const int rt = lo >> 8, rl = (th - up) >> 8, rm = (bl - up) >> 8, rb = hi >> 8;
+                int       r = rt < 0 ? 0 : rt;
+                const int e = rb < rows ? rb : rows - 1;
+                uint8_t  *to = w + c;
+                if (r < first) first = r;
+                if (e > last) last = e;
+                for (; r <= e; ++r) {
+                    if (r > rl && r < rm) {
+                        to[r * DGX_SHAPE_COLUMNS] = full;
+                        continue;
+                    }
+                    const int32_t under = up + (r + 1) * DGX_SH_ONE;
+                    int32_t       a = r > rl ? DGX_SH_ONE * 8 : dgx_co_row(t, under);
+                    if (r >= rm) a -= dgx_co_row(b, under);
+                    to[r * DGX_SHAPE_COLUMNS] = (uint8_t)dgx_sh_weight(o, a >> 3);
+                }
+                continue;
+            }
+            int32_t part[DGX_CO_ROWS] = {0}, from[DGX_CO_ROWS + 1] = {0};
+            for (int i = 0; i < DGX_CO_FINE; ++i) {
+                int32_t ta = t[i], tb = t[i + 1], ba = b[i], bb = b[i + 1], whole = DGX_CO_PART;
+                if (ta == INT32_MAX && tb == INT32_MAX) continue;
+                if (g->cut && (ta == INT32_MAX || tb == INT32_MAX)) {
+                    /* cut upright between the two: as wide as it is there */
+                    const int32_t at = (c * DGX_CO_FINE + i) * DGX_CO_STEP;
+                    whole            = (ta == INT32_MAX ? at + DGX_CO_STEP - g->from : g->to - at) * DGX_CO_PART / DGX_CO_STEP;
+                    if (ta == INT32_MAX) ta = tb, ba = bb;
+                    else tb = ta, bb = ba;
+                } else if (ta == INT32_MAX) {
+                    ta = ba = (tb + bb) / 2; /* a round end between the two: it closes there */
+                } else if (tb == INT32_MAX) {
+                    tb = bb = (ta + ba) / 2;
+                }
+                dgx_co_under(part, from, rows, ta - up, tb - up, whole);
+                dgx_co_under(part, from, rows, ba - up, bb - up, -whole);
+            }
+            const int r0 = lo < 0 ? 0 : lo >> 8, r1 = hi >= high ? rows - 1 : hi >> 8;
+            int32_t   sum = 0;
+            for (int r = 0; r <= r1; ++r) {
+                sum += from[r];
+                if (r < r0 || (r >= sa && r < sb)) continue;
+                int32_t a = (sum + part[r]) / (DGX_CO_PART * DGX_CO_FINE / 256);
+                w[r * DGX_SHAPE_COLUMNS + c] = (uint8_t)dgx_sh_weight(o, a < 0 ? 0 : a > 256 ? 256 : a);
+            }
+            if (r0 < first) first = r0;
+            if (r1 > last) last = r1;
+        }
+        dgx_co_put(o, w, l, y, x0 - l, x1 - l + 1, first, last, sa, sb, full);
+    }
+}
+
+/* a piece of a monotone curve in chords, from the slope m0 to m1; its control points stand at the thirds of x, so its y is a cubic of x */
+static void dgx_co_curve(dgx_co_line_t *l, float x1, float y1, float m0, float m1)
+{
+    const float x0 = l->x, y0 = l->y, h = x1 - x0, dy = y1 - y0;
+    if (x1 + l->hw < 0 || x0 - l->hw > l->right) {
+        l->x = x1, l->y = y1;
+        return;
+    }
+    /* y = y0 + t (c1 + t (c2 + t c3)) */
+    const float c1 = m0 * h, c3 = c1 + m1 * h - 2 * dy, c2 = dy - c1 - c3;
+    const float a = fabsf(c2), b = fabsf(c2 + 3 * c3), bend = a > b ? a : b; /* a chord of n lies off the curve by at most bend / (4 n^2) */
+    int         n = (int)(dgx_sh_sqrt(bend * (0.25f / DGX_CO_TOLERANCE))) + 1;
+    const int   most = (int)(h * (1.0f / DGX_CO_CHORD)) + 1; /* chords shorter than that are lost between the places */
+    if (n > most) n = most;
+    const float k = 1.0f / (float)n;
+    for (int i = 1; i < n; ++i) {
+        const float t = (float)i * k;
+        dgx_co_to(l, x0 + h * t, y0 + t * (c1 + t * (c2 + t * c3)));
+    }
+    dgx_co_to(l, x1, y1);
+}
+
+/* the sides of the area between a line of no width and the row b */
+static void dgx_co_area(dgx_co_t *g, int32_t b)
+{
+    for (int i = 0; i < g->n; ++i) {
+        const int32_t t = g->top[i];
+        if (t == INT32_MAX) continue;
+        if (t > b) g->top[i] = b, g->bottom[i] = t;
+        else g->bottom[i] = b;
+    }
+}
+
+/* the points of the line as they come */
+static void dgx_co_way(dgx_co_line_t *way, const dgx_polyline_t *line, float sx, float sy)
+{
+    const dgx_point_2d_t *pt = line->points;
+    const int             n  = line->count;
+    const float           k  = (float)DGX_SH_ONE / DGX_SUBPIXEL;
+#define AT(i) ((dgx_sh_pt_t){((float)pt[i].x - sx) * k, ((float)pt[i].y - sy) * k})
+    way->x = AT(0).x, way->y = AT(0).y;
+    if (line->way != DGX_POLYLINE_MONOTONE || n < 3) {
+        for (int i = 1; i < n; ++i) dgx_co_to(way, AT(i).x, AT(i).y);
+        return;
+    }
+    dgx_sh_pt_t q[3] = {AT(0), AT(1), AT(2)}; /* the point the slope is asked at, and those beside it */
+    float       next = dgx_sh_slope(q, 1), slope = dgx_sh_end_slope(q, 0, 1, next);
+    for (int i = 1; i < n; ++i) {
+        dgx_co_curve(way, AT(i).x, AT(i).y, slope, next);
+        slope = next;
+        if (i + 2 < n) q[0] = q[1], q[1] = q[2], q[2] = AT(i + 2), next = dgx_sh_slope(q, 1);
+        else next = dgx_sh_end_slope(q, 2, 1, slope);
+    }
+#undef AT
+}
+
+esp_err_t dgx_shape_columns(dgx_screen_t *scr, const dgx_polyline_t *line, const dgx_paint_t *under, int base, int oy, int l, int r)
+{
+    const dgx_point_2d_t *pt = line->points;
+    const int             n  = line->count;
+    if (n < 2) under = NULL;
+    esp_err_t err = under ? dgx_sh_paint_check(under) : ESP_OK;
+    if (err == ESP_OK) err = dgx_sh_paint_check(&line->paint);
+    const int x0 = l > dgx_clip_left(scr) ? l : dgx_clip_left(scr), x1 = r < dgx_clip_right(scr) - 1 ? r : dgx_clip_right(scr) - 1;
+    if (err != ESP_OK || x0 > x1) return err;
+    /* the rows it may touch */
+    int lo = pt[0].y, hi = pt[0].y;
+    for (int i = 1; i < n; ++i) {
+        if (pt[i].y < lo) lo = pt[i].y;
+        if (pt[i].y > hi) hi = pt[i].y;
+    }
+    if (under) lo = base < lo ? base : lo, hi = base > hi ? base : hi;
+    int y0 = dgx_sh_pixel_of(lo - line->width / 2 - 1), y1 = dgx_sh_pixel_of(hi + line->width / 2 + 1);
+    if (y0 < dgx_clip_top(scr)) y0 = dgx_clip_top(scr);
+    if (y1 > dgx_clip_bottom(scr) - 1) y1 = dgx_clip_bottom(scr) - 1;
+    if (y0 > y1) return ESP_OK;
+    const float    k = (float)DGX_SH_ONE / DGX_SUBPIXEL, sx = (float)(l * DGX_SUBPIXEL), sy = (float)(oy * DGX_SUBPIXEL);
+    dgx_co_t       g;
+    dgx_co_round_t round;
+    dgx_co_round(&round, line->width);
+    g.n    = (r - l + 1) * DGX_CO_FINE + 1;
+    g.from = (pt[0].x - l * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL), g.to = (pt[n - 1].x - l * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL);
+    /* the area first, then the line over it */
+    for (int pass = under ? 0 : 1; pass < 2; ++pass) {
+        for (int i = 0; i < g.n; ++i) g.top[i] = INT32_MAX, g.bottom[i] = INT32_MIN;
+        dgx_co_line_t way = {.g = &g, .round = pass ? &round : NULL, .hw = pass ? (float)line->width * k * 0.5f : 0, .right = (float)((g.n - 1) * DGX_CO_STEP)};
+        g.cut             = !pass;
+        dgx_co_way(&way, line, sx, sy);
+        dgx_co_end(&way);
+        if (!pass) dgx_co_area(&g, (base - oy * DGX_SUBPIXEL) * (DGX_SH_ONE / DGX_SUBPIXEL));
+        dgx_sh_out_t o;
+        err = dgx_sh_begin(&o, scr, pass ? &line->paint : under);
+        if (err != ESP_OK) return err;
+        dgx_co_paint(&o, &g, l, oy, x0, x1, y0, y1);
+        dgx_sh_end(&o, x0, x1, y0, y1);
+    }
+    return ESP_OK;
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

@@ -175,10 +175,9 @@ esp_err_t dgx_chart_draw(dgx_screen_t *scr, dgx_chart_t *chart);
  * The values are counted by their places, from 0 at the left, not by their
  * indices in the arrays. A strip that takes a value has every pixel of its
  * own drawn again, paper, grid and every series, so the chart is the same as
- * one drawn whole: where a line lies over itself, at a sharp turn, a value
- * may change a pixel farther off than the line reaches from it. A scale found from the values may change with them: then the whole
- * chart is drawn, and @p whole tells it, for the marks of its axes have to be
- * drawn again too. So is a chart not drawn yet.
+ * one drawn whole. A scale found from the values may change with them: then
+ * the whole chart is drawn, and @p whole tells it, for the marks of its axes
+ * have to be drawn again too. So is a chart not drawn yet.
  *
  * @param scr   The screen to draw on.
  * @param chart The chart.
