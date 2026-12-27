@@ -1,5 +1,64 @@
 # Changes
 
+## 0.13.3 - 2026-12-27
+
+Tcl gets vectors, arrays of numbers that one command works on as a whole, and
+the drawing it lacked: e-paper, lines drawn part by part, translucent textures
+and morphs of pictures.
+
+A pack of files with scripts is made again with 0.13.3: the format of compiled
+scripts is new, and a firmware refuses the modules of an earlier version.
+Scripts and programs in C need no change.
+
+Added:
+
+- **Vectors.** `vector new` makes an array of integers, floats or colors, of one
+  or two dimensions; `$v(5)` and `$v($x,$y)` read an element, and `set v(5) 1`
+  writes one. `vector for` computes an expression for every element and
+  `vector reduce` makes one value of them all, on the ESP32-S3, the ESP32-P4
+  and the ESP32-S31 with the vector instructions of the chip. Commands in C
+  take and return vectors, see dgx_tcl_vector.h.
+- **`$(expression)`** is a short form of `[expr {expression}]`, and `float()`
+  in an expression is the same as `double()`.
+- **Tables of colors are vectors**: `$heat(5)` is a color of a table of
+  `dgx lut new`, and `vector for` computes them all. `dgx lut mix` mixes two
+  tables, or a table and a color, for a fade or a change of colors.
+- **`dgx display refresh`** puts what is drawn on e-paper, and
+  `dgx display busy` tells whether it is still changing.
+  `dgx display contrast` sets the contrast of an ST7565R.
+- **`dgx stroke`** draws a line or a curve part by part, as a pen goes.
+- **`dgx morph picture`** turns one small picture into another.
+  `dgx morph new` takes `-by life`, `-radius`, `-merge` and `-mergeradius`.
+- **`dgx quad`** draws a translucent texture with `-opacity`, `-opacities` and
+  `-alpha`, and `dgx bezier` a curve with a soft edge with `-soft`.
+- **`dgx chart values`** takes a vector.
+- **`dgx_screen_refresh()`, `dgx_screen_busy()` and `dgx_screen_contrast()`**
+  in C work on every display, or return `ESP_ERR_NOT_SUPPORTED`.
+- **A warning of a variable that nothing gives a value**, with the closest
+  name: a misspelled variable of a procedure is found when the script is
+  compiled.
+- **Descriptions of commands written in C** share their enums of numbers and
+  their constants, whatever the order of the files. `OLD` of
+  `dgx_tcl_commands()` names earlier descriptions, so that modules compiled
+  with them go on running after a command has got a new option.
+
+Changed:
+
+- **`dgx chart values`** with a list is about ten times as fast: 240 values
+  take 0.3 ms on an ESP32, and 0.09 ms from a vector.
+- **The error of a module of another format** says what to do: compile the
+  script again, or build the program with a newer DGX.
+
+Fixed:
+
+- **`dgx_screen_rgb()` on an SSD1680** gave a brightness instead of an ink, so
+  white of a Tcl script came out red.
+
+Documentation:
+
+- Tcl is measured beside Lua and MicroPython again, with vectors, in the README
+  and docs/benchmarks-en.md.
+
 ## 0.13.2 - 2026-12-26
 
 Added:

@@ -143,14 +143,14 @@ ESP32-P4, а написан он так, чтобы работать на люб
 Добавить в проект:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.13.2"
+idf.py add-dependency "jef-sure/dgx^0.13.3"
 ```
 
 или вписать в `main/idf_component.yml` самому:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.13.2"
+  jef-sure/dgx: "^0.13.3"
 ```
 
 Затем включите нужные драйверы в `menuconfig`, в меню **DGX**. Драйвер
