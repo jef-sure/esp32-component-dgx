@@ -3926,6 +3926,8 @@ static bool for_refused(dgxt_comp_t *c, for_t *f, const dgxt_expr_t *e)
 {
     if (e->kind == DGXT_EXPR_CALL && (e->op == DGXT_FN_RAND || e->op == DGXT_FN_SRAND))
         return dgxt_comp_fail(c, e->start, "rand() has no value of its own for each element: use vector fill -random", NULL);
+    if (e->kind == DGXT_EXPR_CALL && e->op == DGXT_FN_MULDIV)
+        return dgxt_comp_fail(c, e->start, "muldiv() does not work on the elements of a vector", NULL);
     if (e->kind == DGXT_EXPR_CALL && e->nargs > 32) return dgxt_comp_fail(c, e->start, "expression of \"", f->what, "\" is too long", NULL);
     if (e->kind != DGXT_EXPR_BINARY || e->op < DGXT_OP_STR_EQ || e->op > DGXT_OP_NI) return true;
     char name[FOR_NAME], op[4] = {0};

@@ -403,6 +403,29 @@ expr {bits(1.5)}
 set s 99999999999
 expr {bits($s)}
 !!! integer overflow
+### expr-muldiv [dgx]: a product beyond 32 bits, divided, rounds down as / does
+set a 3000000
+list [expr {muldiv($a, 1000, 4096)}] [expr {muldiv(-$a, 1000, 4096)}] [expr {muldiv(7, 1, -2)}] [expr {muldiv("0x10", 3, 2) + 1}]
+>>> 732421 -732422 -4 25
+### expr-muldiv-edges [dgx]: the largest and the least results of muldiv
+list [expr {muldiv(2147483647, 2147483647, 2147483647)}] [expr {muldiv(-2147483648, 65536, 65536)}] [expr {muldiv(0, 5, 3)}]
+>>> 2147483647 -2147483648 0
+### expr-muldiv-overflow [dgx]: a result of muldiv beyond 32 bits
+expr {muldiv(65536, 65536, 2)}
+!!! integer overflow
+### expr-muldiv-zero [dgx]: muldiv by zero
+set z 0
+list [catch {expr {muldiv(6, 7, $z)}} m] $m [catch {expr {muldiv(3000000, 1000, $z)}} m] $m
+>>> 1 {divide by zero} 1 {divide by zero}
+### expr-muldiv-float [dgx]: a float for muldiv
+expr {muldiv(2, 1.5, 3)}
+!!! expected integer but got "1.5"
+### expr-muldiv-text [dgx]: a text that is no number for muldiv
+expr {muldiv(2, 3, "x")}
+!!! expected integer but got "x"
+### expr-muldiv-few [dgx]: muldiv with two arguments
+expr {muldiv(2, 3)}
+!!c not enough arguments for math function "muldiv"
 ### expr-float [dgx]: float is double by another name
 set n 7
 list [expr {float(3)}] [expr {float($n) / 2}] [expr {float("0.5")}] [expr {float($n) == double($n)}]

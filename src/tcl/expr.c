@@ -42,6 +42,7 @@ const dgxt_fn_info_t dgxt_fns[DGXT_FN_COUNT] = {
     [DGXT_FN_SRAND]      = {"srand",      1, 1},
     [DGXT_FN_BITS]       = {"bits",       1, 1},
     [DGXT_FN_SMOOTHSTEP] = {"smoothstep", 1, 1},
+    [DGXT_FN_MULDIV]     = {"muldiv",     3, 3},
 };
 // clang-format on
 

@@ -3673,6 +3673,23 @@ static int32_t fn_arg(dgxt_ctx_t *x, dgxt_value_t v, bool floating, dgxt_num_t *
     }
 }
 
+/* an argument of a math function that takes integers only */
+static int32_t fn_int_arg(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_value_t *out)
+{
+    dgxt_num_t num;
+    switch (dgxt_num_of(v, &num)) {
+    case DGXT_NUM_INT:
+        *i = num.i;
+        return DGX_TCL_OK;
+    case DGXT_NUM_OVERFLOW:
+        return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
+    default:
+        /* a float is a number but no integer; anything else is no number */
+        return coded(x, fail_value(x, out, "expected integer but got \"", v, true, "\""), out,
+                     num.kind == DGXT_NUM_FLOAT ? DGXT_EC_INTEGER : DGXT_EC_NUMBER);
+    }
+}
+
 /* the generator of rand(), as Tcl's: the minimal standard of Park and Miller */
 #define RAND_IM 2147483647
 
@@ -3741,24 +3758,23 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
     case DGXT_FN_RAND:
         *r = dgxt_value_float(rand_next(x->tcl));
         return DGX_TCL_OK;
+    case DGXT_FN_MULDIV: {
+        int32_t v[3];
+        for (uint32_t k = 0; k < 3; k++)
+            if ((c = fn_int_arg(x, args[k], &v[k], out))) return c;
+        if ((st = dgxt_int_muldiv(v[0], v[1], v[2], &i)) != DGXT_NUM_OK) return fail_num(x, out, st);
+        *r = dgxt_value_int(i);
+        return DGX_TCL_OK;
+    }
     case DGXT_FN_SRAND:
     case DGXT_FN_BITS:
-        switch (dgxt_num_of(args[0], &a)) {
-        case DGXT_NUM_INT:
-            break;
-        case DGXT_NUM_OVERFLOW:
-            return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
-        default:
-            /* a float is a number but no integer; anything else is no number */
-            return coded(x, fail_value(x, out, "expected integer but got \"", args[0], true, "\""), out,
-                         a.kind == DGXT_NUM_FLOAT ? DGXT_EC_INTEGER : DGXT_EC_NUMBER);
-        }
+        if ((c = fn_int_arg(x, args[0], &i, out))) return c;
         if (fn == DGXT_FN_BITS) {
             /* the ones of the 32 bits, a negative number in two's complement */
-            *r = dgxt_value_int(__builtin_popcount((uint32_t)a.i));
+            *r = dgxt_value_int(__builtin_popcount((uint32_t)i));
             return DGX_TCL_OK;
         }
-        rand_seed(x->tcl, (uint32_t)a.i);
+        rand_seed(x->tcl, (uint32_t)i);
         *r = dgxt_value_float(rand_next(x->tcl));
         return DGX_TCL_OK;
     default:

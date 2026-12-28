@@ -632,6 +632,25 @@ static void test_arithmetic(void)
         CHECK((int64_t)q * b + m == a && (m == 0 || (m < 0) == (b < 0)) && llabs(m) < llabs(b));
     }
 
+    /* a * b / c rounds down as / does, and only its result has to fit */
+    static const int32_t edges[] = {INT32_MIN, INT32_MIN + 1, -65536, -3, -2, -1, 0, 1, 2, 3, 65536, INT32_MAX - 1, INT32_MAX};
+    const int            nedges  = sizeof edges / sizeof edges[0];
+    for (int i = 0; i < 200000; i++) {
+        const bool    edge = i < nedges * nedges * nedges;
+        const int32_t a    = edge ? edges[i % nedges] : (int32_t)rng() >> (rng() % 32);
+        const int32_t b    = edge ? edges[i / nedges % nedges] : (int32_t)rng() >> (rng() % 32);
+        const int32_t c    = edge ? edges[i / nedges / nedges] : (int32_t)rng() >> (rng() % 32);
+        int32_t       q    = 12345;
+        const dgxt_num_status_t s = dgxt_int_muldiv(a, b, c, &q);
+        if (s != DGXT_NUM_OK) CHECK(q == 12345);
+        if (c == 0) {
+            CHECK(s == DGXT_NUM_ERR_DIVZERO);
+            continue;
+        }
+        const int64_t v = (int64_t)a * b, low = v % c, m = low && (low < 0) != (c < 0) ? low + c : low, want = (v - m) / c;
+        CHECK(want < INT32_MIN || want > INT32_MAX ? s == DGXT_NUM_ERR_OVERFLOW : s == DGXT_NUM_OK && q == want);
+    }
+
     static const struct
     {
         float             f;

@@ -677,6 +677,19 @@ dgxt_num_status_t dgxt_int_div(int32_t a, int32_t b, int32_t *r)
     return DGXT_NUM_OK;
 }
 
+dgxt_num_status_t dgxt_int_muldiv(int32_t a, int32_t b, int32_t c, int32_t *r)
+{
+    int32_t p;
+    if (!__builtin_mul_overflow(a, b, &p)) return dgxt_int_div(p, c, r); /* most products, without a division of 64 bits */
+    if (c == 0) return DGXT_NUM_ERR_DIVZERO;
+    const int64_t v = (int64_t)a * b;
+    int64_t       q = v / c;
+    if (((v < 0) != (c < 0)) && q * c != v) q--;
+    if (q < INT32_MIN || q > INT32_MAX) return DGXT_NUM_ERR_OVERFLOW;
+    *r = (int32_t)q;
+    return DGXT_NUM_OK;
+}
+
 dgxt_num_status_t dgxt_int_mod(int32_t a, int32_t b, int32_t *r)
 {
     if (b == 0) return DGXT_NUM_ERR_DIVZERO;

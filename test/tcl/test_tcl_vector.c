@@ -856,6 +856,7 @@ static void test_for(void)
     NOT_COMPILED("vector for $t i {$c($i*2)}",
                  "bad index of \"c\": must be integer?[+-]integer?, or two of them with a comma between; $(...) takes any expression");
     NOT_COMPILED("vector for $t i {$i(2)}", "\"i\" of \"vector for\" is a number, not a vector");
+    NOT_COMPILED("vector for $t i {muldiv($i, 3, 2)}", "muldiv() does not work on the elements of a vector");
     NOT_COMPILED("vector for $t i {rand() * $i}", "rand() has no value of its own for each element: use vector fill -random");
 }
 

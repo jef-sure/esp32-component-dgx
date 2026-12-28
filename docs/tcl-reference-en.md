@@ -1162,6 +1162,7 @@ it is a truth value as [Booleans](#booleans) says, of the logical ones:
 | `srand(n)` | seeds `rand()` with an integer and returns its first number |
 | `bits(n)` | the number of ones in the 32 bits of an integer, a negative one in two's complement |
 | `smoothstep(s)` | a float: 0 for `s` below 0, 1 above 1, and `3s² - 2s³` between them, a curve flat at both ends |
+| `muldiv(a, b, c)` | the integer `a * b / c` of three integers, rounded down as `/` does; the product may be beyond 32 bits, the result may not |
 
 ```tcl
 puts [expr {abs(-3)}]
@@ -1175,6 +1176,7 @@ puts [expr {min(3, 1.5, 2)}]
 puts [expr {srand(1) == srand(1)}]
 puts [expr {bits(-1)}]
 puts [expr {smoothstep(0.25)}]
+puts [expr {muldiv(3000000, 1000, 4096)}]
 ```
 
 ```
@@ -1189,16 +1191,23 @@ puts [expr {smoothstep(0.25)}]
 1
 32
 0.15625
+732421
 ```
 
 `tclsh` prints 0.7853981633974483 for `atan2(1, 1)`, as it computes in
 `double`.
 
-`float`, `bits` and `smoothstep` are functions of DGX; Tcl 8.6 has none of
-them, and a script for both writes `double`.
+`float`, `bits`, `smoothstep` and `muldiv` are functions of DGX; Tcl 8.6 has
+none of them, and a script for both writes `double`.
 `bits` of a float is an error, `expected integer but got "1.5"`, as for
 `srand`. `smoothstep(t / 0.5) * 80` moves a point 80 pixels in half a
 second without a jerk at the start or at the end.
+
+`3000000 * 1000 / 4096` is an `integer overflow`, as the product does not fit
+in 32 bits, though the result does. `muldiv(3000000, 1000, 4096)` multiplies
+in 64 bits and gives 732421. A result outside 32 bits is still an
+`integer overflow`, a `c` of 0 is `divide by zero`, and a float is an error, as
+for `bits`.
 
 The other functions of Tcl 8.6, `cosh`, `entier`, `isqrt`, `sinh`, `tanh`
 and `wide`, are build errors with the message Tcl gives for an unknown
@@ -7735,8 +7744,8 @@ vector for $wave i {round(sin($i * 0.0628) * 1000)}
   [The elements of a vector](#the-elements-of-a-vector), and an index may be an
   element itself, which looks a value up in a table.
 - The operators, `? :` and the functions are those of `expr`, without the ones
-  on strings, `rand()` and `srand()`. Integers have 32 bits, and a result that
-  does not fit keeps its low bits, where `expr` gives the error
+  on strings, `rand()`, `srand()` and `muldiv()`. Integers have 32 bits, and a
+  result that does not fit keeps its low bits, where `expr` gives the error
   `integer overflow`. A division by 0 is an error only in an element that needs
   its result.
 - The result is converted to the type of the vector as `vector copy` converts

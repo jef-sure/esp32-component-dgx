@@ -124,6 +124,7 @@ dgxt_num_status_t dgxt_int_add(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_sub(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_mul(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_div(int32_t a, int32_t b, int32_t *r);
+dgxt_num_status_t dgxt_int_muldiv(int32_t a, int32_t b, int32_t c, int32_t *r); /* a * b / c, the product in 64 bits */
 dgxt_num_status_t dgxt_int_mod(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_pow(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_shl(int32_t a, int32_t b, int32_t *r);
@@ -1132,6 +1133,7 @@ typedef enum
     DGXT_FN_SRAND,
     DGXT_FN_BITS,
     DGXT_FN_SMOOTHSTEP,
+    DGXT_FN_MULDIV,
     DGXT_FN_COUNT
 } dgxt_fn_t;
 

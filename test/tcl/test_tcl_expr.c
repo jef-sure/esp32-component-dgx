@@ -668,7 +668,7 @@ static void test_dgx(void)
             if (dgxt_parse_expr(&p, 0, p.len, 0, &root) == DGXT_PARSE_OK) CHECK(nodes[root].op == fn && nodes[root].nargs == n);
         }
     }
-    CHECK(DGXT_FN_COUNT == 27 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
+    CHECK(DGXT_FN_COUNT == 28 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
 }
 
 /* an expression inside a script keeps its offsets and lines; the quote of an error is the expression's own */
