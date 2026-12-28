@@ -3100,34 +3100,97 @@ static void test_morph_pictures(void)
     dgx_screen_destroy(&one), dgx_screen_destroy(&two);
 }
 
-/* a QR code of a text of a script as the same call of DGX draws it, and what is refused */
+/* QR codes: of a text at once and made for many drawings, as the same calls of DGX draw them, and what is refused */
 static void test_qr(void)
 {
-    dgx_tcl_t tcl;
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(400);
     CHECK(setup(&tcl, 0));
     dgx_fill_rectangle(screen, 0, 0, 64, 48, 0x1234);
     dgx_fill_rectangle(expect, 0, 0, 64, 48, 0x1234);
-    CHECK(run(&tcl, "set ip 192.168.4.1\nputs <[dgx qr &screen 5 2 50 44 http://$ip/]>\n") && said("<>\n"));
+    CHECK(run(&tcl, "set ip 192.168.4.1\nputs <[dgx qr draw &screen 5 2 50 44 http://$ip/]>\n") && said("<>\n"));
     CHECK(dgx_qr_draw_text(expect, 5, 2, 50, 44, "http://192.168.4.1/") == ESP_OK);
     CHECK(same(screen, expect));
     /* a number, a text of letters outside ASCII and one that begins as an option does */
-    CHECK(run(&tcl, "dgx qr &screen 0 0 64 48 1234567890\n"));
+    CHECK(run(&tcl, "dgx qr draw &screen 0 0 64 48 1234567890\n"));
     CHECK(dgx_qr_draw_text(expect, 0, 0, 64, 48, "1234567890") == ESP_OK);
     CHECK(same(screen, expect));
-    CHECK(run(&tcl, "dgx qr &screen 0 0 64 48 -h\u00e9\n"));
+    CHECK(run(&tcl, "dgx qr draw &screen 0 0 64 48 -h\u00e9\n"));
     CHECK(dgx_qr_draw_text(expect, 0, 0, 64, 48, "-h\xc3\xa9") == ESP_OK);
     CHECK(same(screen, expect));
 
-    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 28 48 hi} e]:$e\n") && said("1:the QR code does not fit in 28x48 pixels\n"));
-    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 64 48 [string repeat a 2954]} e]:$e\n") &&
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &screen 0 0 28 48 hi} e]:$e\n") && said("1:the QR code does not fit in 28x48 pixels\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &screen 0 0 64 48 [string repeat a 2954]} e]:$e\n") &&
           said("1:a text of 2954 bytes is too long for a QR code\n"));
-    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 64 48 a\\0b} e]:$e\n") && said("1:a character of code 0 in the text of a QR code\n"));
-    CHECK(run(&tcl, "puts [catch {dgx qr &screen 40000 0 64 48 hi} e]:$e\n") && said("1:bad rectangle: 40000 must be from -32767 to 32767\n"));
-    CHECK(run(&tcl, "puts [catch {dgx qr &font 0 0 64 48 hi} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &screen 0 0 64 48 a\\0b} e]:$e\n") && said("1:a character of code 0 in the text of a QR code\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &screen 40000 0 64 48 hi} e]:$e\n") && said("1:bad rectangle: 40000 must be from -32767 to 32767\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &font 0 0 64 48 hi} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr draw &screen 0 0 64 48 &font} e]:$e\n") && said("1:expected reference to qr but \"&font\" refers to font\n"));
     CHECK(same(screen, expect));
-    CHECK(refused(&cmds, "dgx qr &screen 0 0 hi\n", "wrong # args: should be \"dgx qr screen x y width height text\""));
+
+    /* without a drawing memory there is no code to keep, and a text is drawn all the same */
+    CHECK(run(&tcl, "puts [catch {dgx qr new hi} e]:$e\n") &&
+          said("1:no memory for a QR code: the program gives it by dgx_tcl_draw_memory()\n"));
+    dgx_tcl_draw_memory(&pixels);
+
+    /* a code is drawn again and again, and its modules are those of the code DGX makes, at every level */
+    static const char *const level[] = {"low", "medium", "quartile", "high"};
+    for (int ecc = DGX_QR_ECC_LOW; ecc <= DGX_QR_ECC_HIGH; ecc++) {
+        char      text[400];
+        dgx_qr_t *qr = dgx_qr_create("&a-text-of-24-characters", (dgx_qr_ecc_t)ecc);
+        CHECK(qr);
+        snprintf(text, sizeof text,
+                 "set c [dgx qr new &a-text-of-24-characters -ecc %s]\nset n [dgx qr size $c]\nset bits {}\n"
+                 "for {set y -1} {$y <= $n} {incr y} {\n  for {set x -1} {$x <= $n} {incr x} { append bits [dgx qr module $c $x $y] }\n}\n"
+                 "dgx qr draw &screen 0 0 64 48 $c\nputs $n:$bits\n",
+                 level[ecc]);
+        dgx_fill_rectangle(screen, 0, 0, 64, 48, 0), dgx_fill_rectangle(expect, 0, 0, 64, 48, 0);
+        CHECK(run(&tcl, text));
+        static char want[4096];
+        const int   n  = dgx_qr_size(qr);
+        size_t      at = (size_t)snprintf(want, sizeof want, "%d:", n);
+        for (int y = -1; y <= n; y++)
+            for (int x = -1; x <= n; x++)
+                want[at++] = dgx_qr_module(qr, x, y) ? '1' : '0';
+        memcpy(want + at, "\n", 2);
+        CHECK(said(want));
+        CHECK(dgx_qr_draw(expect, 0, 0, 64, 48, qr) == ESP_OK);
+        CHECK(same(screen, expect));
+        dgx_qr_destroy(&qr);
+    }
+    /* the lowest level without -ecc */
+    CHECK(run(&tcl, "set c [dgx qr new hi]\ndgx qr draw &screen 0 0 64 48 $c\n") && dgx_qr_draw_text(expect, 0, 0, 64, 48, "hi") == ESP_OK);
+    CHECK(same(screen, expect));
+
+    /* a text that begins with & is drawn through a code, which goes at once */
+    CHECK(run(&tcl, "set c {}\nset text &hi\ndgx qr draw &screen 0 0 64 48 [dgx qr new $text]\nputs [catch {dgx qr draw &screen 0 0 64 48 $text}]\n") && said("1\n"));
+    CHECK(dgx_qr_draw_text(expect, 0, 0, 64, 48, "&hi") == ESP_OK && same(screen, expect) && pixels.used == 0);
+    CHECK(run(&tcl, "set c [dgx qr new hi]\ndgx qr draw &screen 0 0 64 48 $c\n") && dgx_qr_draw_text(expect, 0, 0, 64, 48, "hi") == ESP_OK);
+
+    /* its memory goes back with the last reference: of a variable, and of one of a procedure that has returned */
+    CHECK(pixels.used > 0);
+    CHECK(run(&tcl, "set d $c\nunset c\n") && pixels.used > 0);
+    CHECK(run(&tcl, "unset d\n") && pixels.used == 0);
+    CHECK(run(&tcl, "proc side {text} {\n  set c [dgx qr new $text]\n  return [dgx qr size $c]\n}\nputs [side hi]\n") && said("21\n") && pixels.used == 0);
+    CHECK(run(&tcl, "puts [catch {dgx qr new [string repeat a 300]} e][string match {no memory for a QR code of * bytes: the drawing memory holds 0 of the 400 "
+                    "bytes it may} $e]\n") &&
+          said("11\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr new [string repeat a 1274] -ecc high} e]:$e\n") && said("1:a text of 1274 bytes is too long for a QR code\n"));
+    CHECK(pixels.used == 0);
+
+    CHECK(refused(&cmds, "dgx qr draw &screen 0 0 hi\n", "wrong # args: should be \"dgx qr draw screen x y width height what\""));
+    CHECK(refused(&cmds, "dgx qr new hi -ecc best\n", "bad ecc \"best\": must be low, medium, quartile, or high"));
+
+    /* a code the program lends stays the program's */
+    dgx_qr_t *lent = dgx_qr_create("hi", DGX_QR_ECC_LOW);
+    CHECK(dgx_tcl_ref_add(&tcl, "&code", &dgx_tcl_qrs_qr_type, lent) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [dgx qr size &code]\n") && said("21\n"));
     CHECK(!error[0]);
     done(&tcl);
+    CHECK(dgx_qr_size(lent) == 21);
+    dgx_qr_destroy(&lent);
+    CHECK(pixels.used == 0);
+    dgx_tcl_draw_memory(NULL);
 }
 
 int main(void)

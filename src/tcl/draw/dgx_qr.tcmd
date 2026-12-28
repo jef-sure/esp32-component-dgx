@@ -1,7 +1,17 @@
-# The command dgx qr of DGX, dgx_qr.h: its function is in dgx_qr.c. dgx_tcl_init() adds the set when the scripts of the
-# build call it, and only then does the firmware hold the encoder of QR codes.
+# The commands dgx qr of DGX, dgx_qr.h: their functions are in dgx_qr.c. dgx_tcl_init() adds the set when the scripts of
+# the build call one of its commands, and only then does the firmware hold the encoder of QR codes.
 prefix dgx_tcl_qrs_
 include dgx_tcl_draw.h
 
-# the QR code of a text in the middle of a rectangle, as large as it takes, black on white
-command dgx qr {screen value} {x int} {y int} {width int} {height int} {text any}
+# a code a script made, in the drawing memory, let go by dgx_tcl_qrs_release()
+type qr {dgx_qr_t *} dgx_tcl_qrs_release
+
+# in the middle of a rectangle, as large as it takes, black on white; what is a text, or a code of dgx qr new, whose name
+# begins with &
+subcommand dgx qr draw    {screen value} {x int} {y int} {width int} {height int} {what value}
+# -ecc is the least level of correction, raised where the code does not grow by it
+subcommand dgx qr new     {text any} {-ecc {enum low medium quartile high} low}
+# the modules along a side, without the light margin
+subcommand dgx qr size    {code qr}
+# 1 for a dark module, 0 for a light one and outside the code
+subcommand dgx qr module  {code qr} {x int} {y int}

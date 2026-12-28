@@ -5548,6 +5548,7 @@ gpio on 0 falling pressed
 | `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
 | `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`mix`](#dgx-lut-mix), [`destroy`](#dgx-lut-destroy) |
 | `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
+| `dgx qr` | [`draw`, `new`, `size`, `module`](#dgx-qr) |
 | `dgx overlay` | [`new`, `move`, `opacity`, `dirty`, `destroy`](#dgx-overlay) |
 | `dgx writing` | [`draw`, `size`, `new`, `step`](#dgx-writing) |
 | `dgx stroke` | [`new`, `step`, `length`](#dgx-stroke) |
@@ -6590,33 +6591,59 @@ while {1} {
 ### dgx qr
 
 ```
-dgx qr screen x y width height text
+dgx qr draw screen x y width height text
+dgx qr draw screen x y width height code
+dgx qr new text ?-ecc low|medium|quartile|high?
+dgx qr size code
+dgx qr module code x y
 ```
 
-Рисует QR-код текста в середине прямоугольника, чёрным по белому, через
-`dgx_qr_draw_text()`. Клетки настолько крупные, насколько помещается код
-вместе со светлым полем в четыре клетки, которое нужно для чтения. Уровень
-коррекции ошибок самый низкий и повышается там, где код от этого не растёт.
-
-Закрашиваются только код и его поле. Если скрипт ставит на то же место
-другой текст, он сначала очищает прямоугольник: новый код может оказаться
-меньше.
+`dgx qr draw` рисует QR-код в середине прямоугольника, чёрным по белому, через
+`dgx_qr_draw()`. Клетки настолько крупные, насколько помещается код вместе со
+светлым полем в четыре клетки, которое нужно для чтения. Закрашиваются только
+код и его поле. Если скрипт ставит на то же место другой текст, он сначала
+очищает прямоугольник: новый код может оказаться меньше.
 
 ```tcl
 dgx rect &screen 0 40 240 240 0x000000 -fill
-dgx qr &screen 0 40 240 240 "http://$ip/"
+dgx qr draw &screen 0 40 240 240 "http://$ip/"
 ```
 
-Команда каждый раз делает код заново, а это намного дольше, чем нарисовать
-его. Код, который виден в каждом кадре, рисуют один раз на экране в памяти и
-копируют оттуда командой [`dgx vscreen copy`](#dgx-vscreen-copy). Прошивка,
-скрипты которой вызывают `dgx qr`, больше примерно на 9 КБ на ESP32.
+Сделать код намного дольше, чем нарисовать, а из текста `dgx qr draw` каждый
+раз делает его заново. `dgx qr new` делает код один раз и возвращает ссылку на
+него:
+
+```tcl
+set code [dgx qr new "http://$ip/"]
+dgx qr draw &screen 0 40 240 240 $code
+```
+
+- Слово, которое начинается с `&`, — это ссылка на код, ведь так начинается
+  имя любой ссылки, а всякое другое — текст. `dgx qr new` любое слово
+  считает текстом, поэтому текст, который начинается с `&`, или пришедший
+  извне, который может начинаться с чего угодно, рисуют через неё:
+  `dgx qr draw &screen 0 40 240 240 [dgx qr new $text]`.
+- `-ecc` — какую часть кода можно испортить, чтобы он ещё читался: около 7%
+  при `low`, 15% при `medium`, 25% при `quartile` и 30% при `high`. Без этой
+  опции и в `dgx qr draw` с текстом берётся `low`, с ним клетки крупнее всего.
+  Уровень повышается там, где код от этого не растёт.
+- `dgx qr size` возвращает число клеток в стороне кода без светлого поля, от 21
+  до 177. `dgx qr module` возвращает 1 для тёмной клетки и 0 для светлой,
+  левая верхняя клетка — `0 0`; за пределами кода возвращается 0. С ними скрипт
+  рисует код по-своему или печатает его.
+- Код из `dgx qr new` хранится в памяти рисования, которую даёт программа, по
+  биту на клетку, и освобождается с последней ссылкой на него: при выходе из
+  процедуры, в переменной которой он лежит, или по [`unset`](#unset).
+- Прошивка, скрипты которой вызывают `dgx qr`, больше примерно на 9 КБ на
+  ESP32.
 
 ```
 the QR code does not fit in 28x48 pixels
 a text of 2954 bytes is too long for a QR code
 a character of code 0 in the text of a QR code
 no memory for the QR code
+no memory for a QR code: the program gives it by dgx_tcl_draw_memory()
+expected reference to qr but "&font" refers to font
 bad rectangle: 40000 must be from -32767 to 32767
 ```
 

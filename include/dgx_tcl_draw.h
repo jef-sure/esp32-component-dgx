@@ -68,7 +68,12 @@
  *
  *   QR codes, dgx_qr.h:
  *
- *     dgx qr screen x y width height text          black on white in the middle of the rectangle, as large as it takes
+ *     dgx qr draw screen x y width height text|code
+ *                                                  black on white in the middle of the rectangle, as large as it takes
+ *     dgx qr new text ?-ecc low|medium|quartile|high?
+ *                                                  gives a code, to be drawn many times
+ *     dgx qr size code                             gives the modules along its side
+ *     dgx qr module code x y                       gives 1 for a dark module, 0 for a light one
  *
  *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
@@ -165,8 +170,8 @@
  * program does not lend is not in the firmware. A color is an integer 0xRRGGBB, which dgx_screen_rgb() makes a color
  * of the screen it is drawn on.
  *
- * The pixels of the screens the scripts make, the records and values of their charts and what they take from a pack,
- * the pictures and fonts of dgx_tcl_romfs.h, come from the drawing memory the program gives by dgx_tcl_draw_memory(),
+ * The pixels of the screens the scripts make, the records and values of their charts, their QR codes and what they take
+ * from a pack, the pictures and fonts of dgx_tcl_romfs.h, come from the drawing memory the program gives by dgx_tcl_draw_memory(),
  * apart from the memory of the interpreter, with a limit of their own.
  *
  * A font or a picture that romfs made goes with the last value that refers to it, so a command of the program that
@@ -183,6 +188,7 @@
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"
+#include "dgx_qr.h"
 #include "dgx_screen.h"
 #include "dgx_tcl.h"
 
@@ -334,6 +340,9 @@ void dgx_tcl_writings_release(dgx_tcl_writing_t *writing);
 
 /** @brief Lets a line go that a script drew part by part, when its last reference goes: the interpreter calls it. */
 void dgx_tcl_strokes_release(dgx_tcl_stroke_t *stroke);
+
+/** @brief Lets a QR code of dgx qr new go when its last reference goes: the interpreter calls it. A code the program lends stays. */
+void dgx_tcl_qrs_release(dgx_qr_t *qr);
 
 #ifdef __cplusplus
 // @formatter:off

@@ -5525,6 +5525,7 @@ followed by what to do with it:
 | `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
 | `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`mix`](#dgx-lut-mix), [`destroy`](#dgx-lut-destroy) |
 | `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
+| `dgx qr` | [`draw`, `new`, `size`, `module`](#dgx-qr) |
 | `dgx overlay` | [`new`, `move`, `opacity`, `dirty`, `destroy`](#dgx-overlay) |
 | `dgx writing` | [`draw`, `size`, `new`, `step`](#dgx-writing) |
 | `dgx stroke` | [`new`, `step`, `length`](#dgx-stroke) |
@@ -6577,33 +6578,58 @@ while {1} {
 ### dgx qr
 
 ```
-dgx qr screen x y width height text
+dgx qr draw screen x y width height text
+dgx qr draw screen x y width height code
+dgx qr new text ?-ecc low|medium|quartile|high?
+dgx qr size code
+dgx qr module code x y
 ```
 
-Draws the QR code of a text in the middle of a rectangle, black on white, by
-`dgx_qr_draw_text()`. Its modules, the small squares, are as large as fits
-together with the light margin of four modules that readers need. The code
-has the lowest level of error correction, raised where that does not make it
-larger.
-
-Only the code and its margin are painted. A script that puts another text in
-the same place clears the rectangle first, as the new code may be smaller:
+`dgx qr draw` draws a QR code in the middle of a rectangle, black on white, by
+`dgx_qr_draw()`. Its modules, the small squares, are as large as fits together
+with the light margin of four modules that readers need. Only the code and its
+margin are painted. A script that puts another text in the same place clears
+the rectangle first, as the new code may be smaller:
 
 ```tcl
 dgx rect &screen 0 40 240 240 0x000000 -fill
-dgx qr &screen 0 40 240 240 "http://$ip/"
+dgx qr draw &screen 0 40 240 240 "http://$ip/"
 ```
 
-The command makes the code anew every time, which takes much longer than
-drawing it. A code shown in every frame is drawn once on a screen in memory
-and copied from there by [`dgx vscreen copy`](#dgx-vscreen-copy). A firmware
-whose scripts call `dgx qr` is about 9 KB larger on an ESP32.
+Making a code takes much longer than drawing it, and with a text
+`dgx qr draw` makes it anew every time. `dgx qr new` makes a code once and
+returns its reference:
+
+```tcl
+set code [dgx qr new "http://$ip/"]
+dgx qr draw &screen 0 40 240 240 $code
+```
+
+- A word that begins with `&` is the reference to a code, as the name of
+  every reference does, and any other is a text. `dgx qr new` takes every
+  word as a text, so a text that begins with `&`, or one that comes from
+  outside and may begin with anything, is drawn through it:
+  `dgx qr draw &screen 0 40 240 240 [dgx qr new $text]`.
+- `-ecc` is how much of the code may be spoiled and still be read: about 7% at
+  `low`, 15% at `medium`, 25% at `quartile` and 30% at `high`. Without it, and
+  in `dgx qr draw` of a text, it is `low`, which gives the largest modules. The
+  level is raised where that does not make the code larger.
+- `dgx qr size` returns the number of modules along a side, without the light
+  margin, from 21 to 177. `dgx qr module` returns 1 for a dark module and 0 for
+  a light one, the first at the top left being `0 0`; outside the code it
+  returns 0. With them a script draws a code in its own way or prints it.
+- A code of `dgx qr new` is kept in the drawing memory the program gives, a
+  bit a module, and goes with the last reference to it: when the procedure
+  whose variable holds it returns, or by [`unset`](#unset).
+- A firmware whose scripts call `dgx qr` is about 9 KB larger on an ESP32.
 
 ```
 the QR code does not fit in 28x48 pixels
 a text of 2954 bytes is too long for a QR code
 a character of code 0 in the text of a QR code
 no memory for the QR code
+no memory for a QR code: the program gives it by dgx_tcl_draw_memory()
+expected reference to qr but "&font" refers to font
 bad rectangle: 40000 must be from -32767 to 32767
 ```
 

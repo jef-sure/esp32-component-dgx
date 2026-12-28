@@ -14,6 +14,7 @@
 
 #include "dgx_draw.h"
 #include "dgx_qr.h"
+#include "dgx_qr_priv.h"
 #include "esp_log.h"
 #include "qrcodegen_priv.h"
 
@@ -42,7 +43,7 @@ static int qr_version(const char *text, enum qrcodegen_Ecc ecc)
     return 0;
 }
 
-static esp_err_t qr_make(const char *text, dgx_qr_ecc_t ecc, dgx_qr_t **made)
+esp_err_t dgx_qr_make(const char *text, dgx_qr_ecc_t ecc, dgx_qr_t **made)
 {
     static const enum qrcodegen_Ecc levels[] = {[DGX_QR_ECC_LOW]      = qrcodegen_Ecc_LOW,
                                                 [DGX_QR_ECC_MEDIUM]   = qrcodegen_Ecc_MEDIUM,
@@ -74,10 +75,15 @@ static esp_err_t qr_make(const char *text, dgx_qr_ecc_t ecc, dgx_qr_t **made)
     return ESP_OK;
 }
 
+size_t dgx_qr_bytes(const dgx_qr_t *qr)
+{
+    return sizeof *qr + qrcodegen_BUFFER_LEN_FOR_VERSION((qr->size - 17) / 4);
+}
+
 dgx_qr_t *dgx_qr_create(const char *text, dgx_qr_ecc_t ecc)
 {
     dgx_qr_t *qr;
-    qr_make(text, ecc, &qr);
+    dgx_qr_make(text, ecc, &qr);
     return qr;
 }
 
@@ -134,7 +140,7 @@ esp_err_t dgx_qr_draw_text(dgx_screen_t *scr, int x, int y, int w, int h, const 
 {
     if (!scr) return ESP_ERR_INVALID_ARG;
     dgx_qr_t *qr;
-    esp_err_t err = qr_make(text, DGX_QR_ECC_LOW, &qr);
+    esp_err_t err = dgx_qr_make(text, DGX_QR_ECC_LOW, &qr);
     if (err != ESP_OK) return err;
     err = dgx_qr_draw(scr, x, y, w, h, qr);
     dgx_qr_destroy(&qr);

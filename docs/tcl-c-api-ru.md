@@ -5184,7 +5184,9 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx chart place` | `dgx_chart_place_at()` |
 | `dgx chart at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
 | `dgx chart pie` | `dgx_chart_pie_draw()` |
-| `dgx qr` | `dgx_qr_draw_text()` |
+| `dgx qr draw` | `dgx_qr_draw()`; для текста — сначала `dgx_qr_create()` |
+| `dgx qr new` | `dgx_qr_create()` |
+| `dgx qr size`, `dgx qr module` | `dgx_qr_size()`, `dgx_qr_module()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
@@ -5226,7 +5228,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 `unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, display, ellipse, fill, flush, image, line, pixel, polygon, polyline, qr, quad, rect, ring, scroll, sector, size, snapshot, stroke, text, texture, triangle, unclip, wedge, or writing`.
 
 Точки экранов, которые создают скрипты, их таблицы цветов, записи и
-значения графиков, а также картинки и шрифты из [пакета](#набор-romfs)
+значения графиков, QR-коды, а также картинки и шрифты из [пакета](#набор-romfs)
 берутся из памяти рисования, которую даёт программа через
 `dgx_tcl_draw_memory()`, а не из памяти интерпретатора: большая картинка не
 занимает места переменных, а они — её места.
@@ -5247,7 +5249,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   и таблиц цветов:
   `no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()`.
 - Одна запись служит всем интерпретаторам программы и должна жить, пока
-  живы экраны, графики, картинки и шрифты, которым она дала память.
+  живы экраны, графики, QR-коды, картинки и шрифты, которым она дала память.
   Интерпретаторы разных задач могут брать из неё одновременно, если это
   допускает её распределитель памяти, как допускает общая куча.
 - Точки возвращаются, когда экран уходит: с последней ссылкой на него, по

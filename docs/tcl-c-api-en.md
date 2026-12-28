@@ -5192,7 +5192,9 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx chart place` | `dgx_chart_place_at()` |
 | `dgx chart at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
 | `dgx chart pie` | `dgx_chart_pie_draw()` |
-| `dgx qr` | `dgx_qr_draw_text()` |
+| `dgx qr draw` | `dgx_qr_draw()`; with a text, `dgx_qr_create()` first |
+| `dgx qr new` | `dgx_qr_create()` |
+| `dgx qr size`, `dgx qr module` | `dgx_qr_size()`, `dgx_qr_module()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
@@ -5234,8 +5236,8 @@ option they are not described, and a script that calls one does not build:
 `unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, display, ellipse, fill, flush, image, line, pixel, polygon, polyline, qr, quad, rect, ring, scroll, sector, size, snapshot, stroke, text, texture, triangle, unclip, wedge, or writing`.
 
 The pixels of the screens the scripts make, their tables of colors, the
-records and values of their charts, and the pictures and fonts they take from
-[a pack](#the-romfs-set), come from the drawing memory the program gives with
+records and values of their charts, their QR codes, and the pictures and fonts
+they take from [a pack](#the-romfs-set), come from the drawing memory the program gives with
 `dgx_tcl_draw_memory()`, not from the memory of the interpreter, so that
 a large picture does not take the room of the variables, nor they its.
 
@@ -5255,7 +5257,7 @@ a large picture does not take the room of the variables, nor they its.
   and no table of colors:
   `no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()`.
 - The record serves every interpreter of the program and must live as
-  long as the screens, charts, pictures and fonts it gave memory to.
+  long as the screens, charts, QR codes, pictures and fonts it gave memory to.
   Interpreters of different tasks may take from it at once, if its
   allocator allows that, as the common heap does.
 - The pixels go back when the screen goes: with its last reference, by `dgx

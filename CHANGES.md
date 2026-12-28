@@ -11,7 +11,9 @@ Added:
   Project Nayuki, with no names seen outside DGX, so it does not clash with
   `espressif/qrcode`. It takes about 9 KB of flash on an ESP32, and only in a
   program that uses it.
-- Tcl: `dgx qr` draws the QR code of a text.
+- Tcl: `dgx qr draw` draws the QR code of a text, or a code `dgx qr new` made
+  once to be drawn many times; `dgx qr size` and `dgx qr module` read a code
+  module by module.
 
 Changed:
 
