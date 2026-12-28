@@ -3017,14 +3017,30 @@ DGXT_PATHS static NOINLINE dgxt_value_t *path_at(dgxt_ctx_t *x, dgxt_module_t *m
     return g ? path_quick(x, &g->value, g, insn, sp) : NULL;
 }
 
-/* a form .le or .ge of LOAD, STORE or INCR, op, whose field on the stack is one step */
+/*
+ * A form .le or .ge of LOAD, STORE or INCR, op, whose field on the stack is
+ * one step. A field read by a name written in the module of the struct, as
+ * nearly all are, is found here, without the ways of path_quick(): no name
+ * of such a structure, one that is not dotted, is a path.
+ */
 DGXT_PATHS static NOINLINE dgxt_value_t *field_quick(dgxt_ctx_t *x, dgxt_module_t *mod, dgxt_value_t *locals, const uint8_t *pc, uint32_t what,
                                                      dgxt_value_t *sp)
 {
-    if ((*pc - DGXT_I_VAR) % DGXT_FORMS == DGXT_FORM_LE)
-        return path_quick(x, &locals[pc[1]], NULL, PATH_INSN(what << DGXT_ELEM_SHIFT, 1, 0) | PATH_LOCAL, sp);
-    dgxt_var_t *g = mod->unit.links[U16(pc + 1)];
-    return g ? path_quick(x, &g->value, g, PATH_INSN(what << DGXT_ELEM_SHIFT, 1, 0), sp) : NULL;
+    const bool  local = *pc == DGXT_I_LOAD_LE || *pc == DGXT_I_STORE_LE || *pc == DGXT_I_INCR_LE;
+    dgxt_var_t *g     = local ? NULL : mod->unit.links[U16(pc + 1)];
+    if (!local && !g) return NULL;
+    dgxt_value_t *cell = local ? &locals[pc[1]] : &g->value;
+    if (what == DGXT_ELEM_LOAD && sp[-1].kind == DGXT_USTR) {
+        const dgxt_value_t *v = cell->kind == DGXT_ALIAS ? cell->link : cell;
+        if (v->kind == DGXT_STRUCT && v->strct->tkind == DGXT_STYPE_MODULE && !v->strct->dotted) {
+            const size_t i = dgxt_struct_place(v->strct, dgxt_ustr_bytes(sp[-1].ustr));
+            if (i != DGXT_DICT_NONE) {
+                sp[-1] = dgxt_ref(v->strct->fields[i]);
+                return sp;
+            }
+        }
+    }
+    return path_quick(x, cell, g, PATH_INSN(what << DGXT_ELEM_SHIFT, 1, 0) | (local ? PATH_LOCAL : 0), sp);
 }
 
 /*

@@ -4280,6 +4280,21 @@ static inline uint32_t dgxt_stype_fields(const dgxt_ulist_t *type)
     return (type->count - 1) / 2;
 }
 
+/*
+ * The field of a structure whose type lies in a module, whose name is the
+ * module string of these bytes; DGXT_DICT_NONE when it is none of them,
+ * though another string may hold the same text.
+ */
+static inline size_t dgxt_struct_place(const dgxt_struct_t *s, const char *bytes)
+{
+    const dgxt_ulist_t *type = (const dgxt_ulist_t *)s->type;
+    const int32_t      *at   = (const int32_t *)(type + 1) + 1;
+    const intptr_t      want = (intptr_t)((uintptr_t)bytes - sizeof(dgxt_ustr_t) - (uintptr_t)type);
+    for (size_t i = 0, n = s->count; i < n; i++, at += 2)
+        if (*at == want) return i;
+    return DGXT_DICT_NONE;
+}
+
 /* The name of the struct of a structure, and the name of field i, as module strings: they take no memory. */
 dgxt_value_t dgxt_struct_name(const dgxt_struct_t *s);
 dgxt_value_t dgxt_struct_key(const dgxt_struct_t *s, size_t i);

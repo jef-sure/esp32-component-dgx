@@ -84,7 +84,9 @@ dgxt_value_t dgxt_struct_key(const dgxt_struct_t *s, size_t i)
 /*
  * The names are compared one after another: a struct has few fields. A
  * name a script writes in the same module as the declaration is the very
- * module string of the type, so most names match at their first byte.
+ * module string of the type: it is looked for by its place first, which
+ * reads the places in the list and none of the names. On an ESP32 each name
+ * read is a line of the flash cache more.
  */
 DGXT_PATHS size_t dgxt_struct_find(const dgxt_struct_t *s, const char *name, size_t len)
 {
@@ -92,9 +94,11 @@ DGXT_PATHS size_t dgxt_struct_find(const dgxt_struct_t *s, const char *name, siz
         int i = dgxt_cstruct_find(ctype(s), name, len);
         return i < 0 ? DGXT_DICT_NONE : (size_t)i;
     }
+    const size_t at = dgxt_struct_place(s, name);
+    if (at != DGXT_DICT_NONE && type_item(s, 1 + 2 * at)->len == len) return at;
     for (size_t i = 0; i < s->count; i++) {
         const dgxt_ustr_t *u = type_item(s, 1 + 2 * i);
-        if (u->len == len && (dgxt_ustr_bytes(u) == name || !memcmp(dgxt_ustr_bytes(u), name, len))) return i;
+        if (u->len == len && !memcmp(dgxt_ustr_bytes(u), name, len)) return i;
     }
     return DGXT_DICT_NONE;
 }
