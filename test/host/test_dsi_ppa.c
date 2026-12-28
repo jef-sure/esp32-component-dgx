@@ -14,6 +14,7 @@
 #define SOC_DMA2D_SUPPORTED          1
 #define SOC_PPA_SUPPORTED            1
 
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -78,6 +79,84 @@ esp_err_t esp_lcd_panel_del(esp_lcd_panel_handle_t panel)
         frame_buffers[i] = NULL;
     }
     return ESP_OK;
+}
+
+/*
+ * The test and the task of the bus, one at a time: each goes on until it waits
+ * for what is not there, and then the other does. So a piece handed to the
+ * task is copied as late as it can be.
+ */
+static struct {
+    pthread_mutex_t lock;
+    pthread_cond_t  turn;
+    int             runs; /* 0: the test, 1: the task */
+    int             tasks;
+    void (*task)(void *);
+    void *context;
+} two = {.lock = PTHREAD_MUTEX_INITIALIZER, .turn = PTHREAD_COND_INITIALIZER};
+static __thread int who;
+
+static void other_goes_on(bool come_back)
+{
+    pthread_mutex_lock(&two.lock);
+    two.runs = !who;
+    pthread_cond_broadcast(&two.turn);
+    while (come_back && two.runs != who) pthread_cond_wait(&two.turn, &two.lock);
+    pthread_mutex_unlock(&two.lock);
+}
+
+SemaphoreHandle_t host_semaphore(int most, int count)
+{
+    SemaphoreHandle_t s = (SemaphoreHandle_t)calloc(2, sizeof(int));
+    s[0] = count, s[1] = most;
+    return s;
+}
+
+BaseType_t host_semaphore_give(SemaphoreHandle_t s)
+{
+    if (s[0] == s[1]) return pdFALSE;
+    ++s[0];
+    return pdTRUE;
+}
+
+BaseType_t host_semaphore_take(SemaphoreHandle_t s, uint32_t ticks)
+{
+    if (!s[0] && ticks != portMAX_DELAY) return pdFALSE;
+    if (!s[0] && two.tasks) other_goes_on(true);
+    if (!s[0]) {
+        fprintf(stderr, "xSemaphoreTake: the semaphore was not given, the task would wait for ever\n");
+        exit(EXIT_FAILURE);
+    }
+    --s[0];
+    return pdTRUE;
+}
+
+static void *task_runs(void *arg)
+{
+    who = 1;
+    pthread_mutex_lock(&two.lock);
+    while (two.runs != 1) pthread_cond_wait(&two.turn, &two.lock);
+    pthread_mutex_unlock(&two.lock);
+    two.task(two.context);
+    return NULL;
+}
+
+BaseType_t xTaskCreatePinnedToCore(void (*task)(void *), const char *name, uint32_t stack, void *context, unsigned priority, TaskHandle_t *handle,
+                                   BaseType_t core)
+{
+    CHECK(!two.tasks && core == 1);
+    pthread_t thread;
+    two.task = task, two.context = context, two.tasks = 1;
+    CHECK(!pthread_create(&thread, NULL, task_runs, NULL) && !pthread_detach(thread));
+    return pdPASS;
+}
+
+void vTaskDelete(TaskHandle_t task)
+{
+    CHECK(who == 1 && !task);
+    two.tasks = 0;
+    other_goes_on(false);
+    pthread_exit(NULL);
 }
 
 /* the clock goes on by a microsecond each time it is asked; a timer is waited for as soon as it is started */
@@ -395,6 +474,8 @@ static void refused_mixed_later(int refuse_at)
 
 /* ---- a picture sent by bands into the one frame buffer ---- */
 
+static int tasks(void) { return two.tasks; } /* a function here has a `two` of its own */
+
 /* the frame of the panel has just ended */
 static void frame_ends(dgx_dsi_bus_t *bus) { dgx_dsi_on_refresh(NULL, NULL, bus); }
 
@@ -408,7 +489,8 @@ static void by_bands(dgx_dsi_frames_t frames, int color_bits)
     memset(&accelerator, 0, sizeof(accelerator));
     accelerator.refuse_at = 7;
     if (!two) frame_ends(bus);
-    CHECK(dgx_bands_start(scr) == ESP_OK && !scr->bands->way.scanned == two && timers == !two);
+    CHECK(dgx_bands_start(scr) == ESP_OK && !scr->bands->way.scanned == two && timers == !two && tasks() == !two);
+    CHECK(two || scr->bands->bander.buffers == DGX_BANDS_BUFFERS);
     for (int lies = 0; lies < 8 && !two; ++lies) {
         dgx_screen_orientation(scr, lies & 1 ? DgxScreenRightLeft : DgxScreenLeftRight, lies & 2 ? DgxScreenBottomTop : DgxScreenTopBottom, lies & 4);
         const int     w = scr->width, h = scr->height;
@@ -461,7 +543,7 @@ static void by_bands(dgx_dsi_frames_t frames, int color_bits)
     CHECK(two || accelerator.turned > 0);
     dgx_screen_destroy(&scr);
     _bus->dispose_bus(_bus);
-    CHECK(!timers);
+    CHECK(!timers && !tasks());
 }
 
 /* where the scan is said to be: the rows of a JC8012P4A1C, 1280 and 44 of blanking, by the end of a frame */

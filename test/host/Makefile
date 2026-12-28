@@ -69,6 +69,8 @@ $(BUILD)/test_panel_streams: LIB_SRCS := $(DGX_HOST_SRCS) $(PANEL_DRIVERS)
 $(BUILD)/test_panel_streams: CFLAGS += -include panel_record.h
 $(BUILD)/test_panel_streams: panel_record.h
 
+# the memory for the pieces of a picture is refused to it
+$(BUILD)/test_bands: LDLIBS += -Wl,--wrap=malloc
 # the bus of a DSI display with the driver of a panel on it; what they take of ESP-IDF is in dsi_stubs
 $(BUILD)/test_dsi_ppa: LIB_SRCS := $(DGX_HOST_SRCS) $(addprefix $(ROOT)/src/drivers/, dgx_lcd_init.c jd9365.c)
 $(BUILD)/test_dsi_ppa: CPPFLAGS += -Idsi_stubs -include $(DGX_HOST_DIR)/stubs/driver/gpio.h

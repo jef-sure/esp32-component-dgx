@@ -31,6 +31,7 @@
 #include "hal/efuse_hal.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 
 #include "sdkconfig.h"
 #if CONFIG_DGX_DSI_LOCK_INTERRUPT_CODE
@@ -193,6 +194,7 @@
 #endif
 
 typedef struct dgx_dsi_bus_t dgx_dsi_bus_t;
+typedef struct dgx_dsi_bands_t dgx_dsi_bands_t; /* the copies of a picture sent by bands, see dgx_dsi_bands() */
 /*
  * What writes behind the scan of the display, each at a speed of its own,
  * which the bus measures as it goes: the 2D DMA copying from PSRAM and from
@@ -212,6 +214,7 @@ typedef enum {
 static bool dgx_dsi_wait_scan_outside(dgx_dsi_bus_t *bus, uint32_t first, uint32_t last, dgx_dsi_scan_kind_t kind, uint32_t bytes);
 static void dgx_dsi_scan_timed(dgx_dsi_bus_t *bus, dgx_dsi_scan_kind_t kind, uint32_t bytes, uint32_t us);
 #endif
+static void dgx_dsi_bands_free(dgx_dsi_bands_t *bands);
 static inline bool dgx_dsi_margin_short(const dgx_dsi_tuning_t *tuning);
 static inline bool dgx_dsi_lanes_full(const dgx_dsi_tuning_t *tuning);
 
@@ -395,9 +398,7 @@ struct dgx_dsi_bus_t {
     /* rows of blanking between the end of a frame, where it is counted, and its first row */
     uint16_t          lines_before;
     SemaphoreHandle_t refreshed;
-    /* a picture sent by bands, see dgx_dsi_bands(): the timer that ends a wait for the scan to leave the rows of a piece, and what it gives */
-    esp_timer_handle_t bands_timer;
-    SemaphoreHandle_t  bands_time;
+    dgx_dsi_bands_t  *bands; /* NULL until a picture is sent by bands */
     volatile uint32_t refreshes;         /* frames the display has been sent, counted where a frame ends */
     /* when the last one ended, the low 32 bits of the time: read whole from a task */
     volatile uint32_t refresh_us;
@@ -1996,6 +1997,8 @@ static uint8_t *dgx_dsi_memory_allocator(uint32_t len)
  */
 static void dgx_dsi_video_drop(dgx_dsi_bus_t *bus)
 {
+    dgx_dsi_bands_free(bus->bands); /* its task copies into the frame buffer */
+    bus->bands = NULL;
 #if DGX_DSI_DMA2D
     /*
      * No piece left for after a flip may be copied once the panel has freed
@@ -2006,13 +2009,6 @@ static void dgx_dsi_video_drop(dgx_dsi_bus_t *bus)
 #endif
     if (bus->panel) esp_lcd_panel_del(bus->panel);
     if (bus->refreshed) vSemaphoreDelete(bus->refreshed);
-    if (bus->bands_timer) {
-        esp_timer_stop(bus->bands_timer);
-        esp_timer_delete(bus->bands_timer);
-    }
-    bus->bands_timer = NULL;
-    if (bus->bands_time) vSemaphoreDelete(bus->bands_time);
-    bus->bands_time = NULL;
     if (bus->tiles.owed) dgx_fb_tiles_free(&bus->tiles);
     dgx_fb_area_count_rows(&bus->area, NULL);
     free(bus->dirty_rows);
@@ -3885,6 +3881,11 @@ static bool dgx_dsi_move(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16
  * told by the time since the end of the last frame. The display reads the
  * first rows of a frame as soon as the one before has ended, `scan_lead` of
  * them, and every other one that many rows before it is shown.
+ *
+ * The 2D DMA and the accelerator copy past the processor, so a task of the
+ * bus waits for the scan and for the copy, and the program draws the next
+ * piece meanwhile. The pieces come to it one behind another; while any is
+ * there nothing else uses the bus.
  */
 
 /* what starting a copy takes, by the 2D DMA or the accelerator; and a pixel on top of it before one has been copied, a little more than on a turned screen */
@@ -3900,6 +3901,26 @@ static bool dgx_dsi_move(struct dgx_bus_protocols_t *_bus, uint16_t left, uint16
 #define DGX_DSI_BANDS_TURN_FROM 1600u /* pixels */
 /* a wait shorter than this is not worth a timer */
 #define DGX_DSI_BANDS_SPIN_US 60
+
+/* the task sleeps but for starting a copy, or making a small one: it goes before the program, and after what the system does in time */
+#define DGX_DSI_BANDS_PRIORITY (configMAX_PRIORITIES - 5)
+#define DGX_DSI_BANDS_STACK    4096
+
+typedef struct {
+    dgx_band_t piece;
+    uint8_t   *pixels; /* NULL: there will be no more, and the task ends */
+    int64_t    at_us;
+    uint32_t   took_us;
+} dgx_dsi_piece_t;
+
+struct dgx_dsi_bands_t {
+    dgx_dsi_bus_t     *bus;
+    esp_timer_handle_t timer; /* ends a wait for the scan to leave the rows of a piece, */
+    SemaphoreHandle_t  time;  /* and gives this */
+    dgx_dsi_piece_t    piece[DGX_BANDS_BUFFERS]; /* in turn */
+    SemaphoreHandle_t  handed, copied;           /* a count of them each, from the program to the task and back */
+    int                put, told;                /* the next one to hand over, and to tell of */
+};
 
 static int64_t dgx_dsi_bands_now(void *context)
 {
@@ -3931,16 +3952,16 @@ static bool dgx_dsi_bands_across(void *context)
 
 static void dgx_dsi_bands_timer(void *context)
 {
-    xSemaphoreGive(((dgx_dsi_bus_t *)context)->bands_time);
+    xSemaphoreGive(((dgx_dsi_bands_t *)context)->time);
 }
 
 static void dgx_dsi_bands_left(void *context, const dgx_band_t *piece, int64_t at_us)
 {
-    dgx_dsi_bus_t *bus  = (dgx_dsi_bus_t *)context;
-    const int64_t  wait = at_us - esp_timer_get_time();
+    dgx_dsi_bands_t *bands = ((dgx_dsi_bus_t *)context)->bands;
+    const int64_t    wait  = at_us - esp_timer_get_time();
     if (wait > DGX_DSI_BANDS_SPIN_US) {
-        xSemaphoreTake(bus->bands_time, 0);
-        if (esp_timer_start_once(bus->bands_timer, (uint64_t)wait) == ESP_OK) xSemaphoreTake(bus->bands_time, portMAX_DELAY);
+        xSemaphoreTake(bands->time, 0);
+        if (esp_timer_start_once(bands->timer, (uint64_t)wait) == ESP_OK) xSemaphoreTake(bands->time, portMAX_DELAY);
     }
     while (esp_timer_get_time() < at_us) {
     }
@@ -3973,12 +3994,86 @@ static void dgx_dsi_bands_put(void *context, const dgx_band_t *piece, uint8_t *p
     dgx_dsi_bring_out(area->fb + (size_t)y0 * pitch + x0 * bytes, (size_t)(y1 - y0) * pitch + (x1 - x0 + 1u) * bytes);
 }
 
+static void dgx_dsi_bands_task(void *context)
+{
+    dgx_dsi_bands_t *bands = (dgx_dsi_bands_t *)context;
+    for (int next = 0;; next = (next + 1) % DGX_BANDS_BUFFERS) {
+        xSemaphoreTake(bands->handed, portMAX_DELAY);
+        dgx_dsi_piece_t *piece = &bands->piece[next];
+        if (!piece->pixels) break;
+        dgx_dsi_bands_left(bands->bus, &piece->piece, piece->at_us);
+        const int64_t from = esp_timer_get_time();
+        dgx_dsi_bands_put(bands->bus, &piece->piece, piece->pixels);
+        piece->took_us = (uint32_t)(esp_timer_get_time() - from);
+        xSemaphoreGive(bands->copied);
+    }
+    xSemaphoreGive(bands->copied);
+    vTaskDelete(NULL);
+}
+
+static void dgx_dsi_bands_hand(void *context, const dgx_band_t *piece, uint8_t *pixels, int64_t at_us)
+{
+    dgx_dsi_bands_t *bands   = ((dgx_dsi_bus_t *)context)->bands;
+    bands->piece[bands->put] = (dgx_dsi_piece_t){.piece = *piece, .pixels = pixels, .at_us = at_us};
+    bands->put               = (bands->put + 1) % DGX_BANDS_BUFFERS;
+    xSemaphoreGive(bands->handed);
+}
+
+static uint32_t dgx_dsi_bands_copied(void *context)
+{
+    dgx_dsi_bands_t *bands = ((dgx_dsi_bus_t *)context)->bands;
+    xSemaphoreTake(bands->copied, portMAX_DELAY);
+    const uint32_t took_us = bands->piece[bands->told].took_us;
+    bands->told            = (bands->told + 1) % DGX_BANDS_BUFFERS;
+    return took_us;
+}
+
+/* what there is of it: the task, which is made last, is there with all of the rest */
+static void dgx_dsi_bands_drop(dgx_dsi_bands_t *bands)
+{
+    if (bands->timer) esp_timer_delete(bands->timer);
+    if (bands->time) vSemaphoreDelete(bands->time);
+    if (bands->handed) vSemaphoreDelete(bands->handed);
+    if (bands->copied) vSemaphoreDelete(bands->copied);
+    free(bands);
+}
+
+/* no piece is on its way: whoever sent them has waited for the last one */
+static void dgx_dsi_bands_free(dgx_dsi_bands_t *bands)
+{
+    if (!bands) return;
+    dgx_dsi_bands_hand(bands->bus, &(dgx_band_t){0}, NULL, 0);
+    xSemaphoreTake(bands->copied, portMAX_DELAY);
+    dgx_dsi_bands_drop(bands);
+}
+
+static dgx_dsi_bands_t *dgx_dsi_bands_new(dgx_dsi_bus_t *bus)
+{
+    dgx_dsi_bands_t *bands = (dgx_dsi_bands_t *)calloc(1, sizeof(dgx_dsi_bands_t));
+    if (!bands) return NULL;
+    const esp_timer_create_args_t timer = {.callback = dgx_dsi_bands_timer, .arg = bands, .name = "dgx_dsi_bands"};
+    bands->bus    = bus;
+    bands->time   = xSemaphoreCreateBinary();
+    bands->handed = xSemaphoreCreateCounting(DGX_BANDS_BUFFERS, 0);
+    bands->copied = xSemaphoreCreateCounting(DGX_BANDS_BUFFERS, 0);
+    /* on the other processor, where there is one: the program draws on this one */
+    const BaseType_t core = portNUM_PROCESSORS > 1 ? !xPortGetCoreID() : 0;
+    if (!bands->time || !bands->handed || !bands->copied || esp_timer_create(&timer, &bands->timer) != ESP_OK ||
+        xTaskCreatePinnedToCore(dgx_dsi_bands_task, "dgx dsi", DGX_DSI_BANDS_STACK, bands, DGX_DSI_BANDS_PRIORITY, NULL, core) != pdPASS) {
+        dgx_dsi_bands_drop(bands);
+        return NULL;
+    }
+    return bands;
+}
+
 static const dgx_bands_scanned_t dgx_dsi_bands_scanned = {
     .now     = dgx_dsi_bands_now,
     .scan    = dgx_dsi_bands_scan,
     .across  = dgx_dsi_bands_across,
     .left    = dgx_dsi_bands_left,
     .put     = dgx_dsi_bands_put,
+    .hand    = dgx_dsi_bands_hand,
+    .copied  = dgx_dsi_bands_copied,
     .copy_ps = DGX_DSI_BANDS_COPY_PS,
     .copy_us = DGX_DSI_BANDS_COPY_US,
 };
@@ -3987,9 +4082,8 @@ void dgx_dsi_bands(dgx_screen_t *scr, struct dgx_bands_way_t *way)
 {
     dgx_dsi_bus_t *bus = dgx_dsi_bus_of(scr);
     if (bus->frames != 1 || !bus->refreshed || bus->area.swap_rb) return;
-    const esp_timer_create_args_t timer = {.callback = dgx_dsi_bands_timer, .arg = bus, .name = "dgx_dsi_bands"};
-    if (!bus->bands_time) bus->bands_time = xSemaphoreCreateBinary();
-    if (!bus->bands_time || (!bus->bands_timer && esp_timer_create(&timer, &bus->bands_timer) != ESP_OK)) return;
+    if (!bus->bands) bus->bands = dgx_dsi_bands_new(bus);
+    if (!bus->bands) return;
     way->scanned = &dgx_dsi_bands_scanned;
     way->context = bus;
 }

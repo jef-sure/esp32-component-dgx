@@ -17,7 +17,8 @@
 #include "dgx_vscreen.h"
 #include "screen/dgx_bands_priv.h"
 
-#define MOST 480
+#define MOST  480
+#define BANDS 80 /* the most a screen here has */
 
 typedef struct {
     int     y, h;
@@ -43,8 +44,8 @@ typedef struct {
     way_t            way[8];
     int              ways, ways_most;
     int64_t          wire_to;
-    uint16_t         glass[800 * MOST];
-    sent_t           sent[4 * 30];
+    uint16_t         glass[800 * 1280];
+    sent_t           sent[4 * BANDS];
     int              sents;
     unsigned         rnd;
 } model_t;
@@ -100,7 +101,7 @@ static void port_send(void *context, const uint8_t *pixels, int x, int y, int w,
 {
     CHECK(!(x & 1) && !(y & 1) && !(w & 1) && !(h & 1) && w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= m.width && y + h <= m.height);
     CHECK(m.across ? x / DGX_BANDS_ROWS == (x + w - 1) / DGX_BANDS_ROWS : y / DGX_BANDS_ROWS == (y + h - 1) / DGX_BANDS_ROWS);
-    CHECK(m.ways < 8 && m.sents < 4 * 30);
+    CHECK(m.ways < 8 && m.sents < 4 * BANDS);
     int64_t from = m.t > m.wire_to ? m.t : m.wire_to;
     if (from < at) from = at;
     m.wire_to               = from + port_send_us(context, w, h, false) - m.sooner_us;
@@ -251,9 +252,9 @@ static run_t frames(dgx_bands_scan_t scan, int width, int height, int band_us, i
             us         = us * (80 + any(41)) / 100;
             if (jump && f % 200 >= 100) us = us * jump / 10;
             until(m.t + us);
-            sooner += m.ways && bands.out_us[DGX_BANDS_BUFFERS - 2] < m.wire_to;
+            sooner += m.ways && bands.out_us[DGX_BANDS_BUFFERS - 1] < m.wire_to;
         }
-        sooner += bands.out_us[DGX_BANDS_BUFFERS - 2] < m.wire_to;
+        sooner += bands.out_us[DGX_BANDS_BUFFERS - 1] < m.wire_to;
         int n = -1;
         if (torn(&n)) ++run.torn;
         else {
@@ -546,7 +547,16 @@ static void any_screen(bool behind_bus)
 
 /* ---- a display with one frame buffer that is scanned all the time ---- */
 
-static bool held_up; /* the scan is behind its times: the bus lets a piece go later than they say */
+/* the memory of the pieces is refused from the one numbered `refused` on; the linker puts this in place of malloc() */
+static size_t piece_bytes;
+static int    refused, given;
+void         *__real_malloc(size_t size);
+void         *__wrap_malloc(size_t size)
+{
+    return piece_bytes && size == piece_bytes && given++ >= refused ? NULL : __real_malloc(size);
+}
+
+static int held_up; /* the scan is behind its times: the bus lets a piece go later than they say */
 
 static void scanned_left(void *context, const dgx_band_t *piece, int64_t at)
 {
@@ -573,9 +583,53 @@ static const dgx_bands_scanned_t scanned_puts = {.now = port_now, .scan = port_s
 static const dgx_bands_scanned_t scanned_starts = {.now = port_now, .scan = port_scan, .across = port_across, .left = scanned_left,
                                                    .put = scanned_put, .copy_ps = 20000, .copy_us = 45};
 
+/*
+ * A display that copies past the processor: a piece waits there for those
+ * before it and for the scan, and the clock of the program goes on
+ * meanwhile. Its pixels are read when the copy ends, by until().
+ */
+static bool     copies_in_turn;
+static int64_t  turn_from, turn_to;
+static uint32_t turn_us[8];
+static int      turns, told;
+
+static void scanned_hand(void *context, const dgx_band_t *piece, uint8_t *pixels, int64_t at)
+{
+    CHECK(context == &m && turns - told < DGX_BANDS_BUFFERS);
+    int64_t from = m.t > turn_to ? m.t : turn_to;
+    if (at > from) from = at - m.scan.margin_us / 2 + (held_up ? any(100) : 0);
+    if (from < turn_to) from = turn_to;
+    turn_from          = from;
+    turn_us[turns % 8] = (uint32_t)(start_us + piece->w * piece->h * 17 / 1000 * (90 + any(21)) / 100);
+    turn_to            = from + turn_us[turns++ % 8];
+    m.way[m.ways++]    = (way_t){pixels, piece->x, piece->y, piece->w, piece->h, turn_to};
+    CHECK(m.sents < 4 * BANDS);
+    m.sent[m.sents++] = m.across ? (sent_t){piece->x, piece->w, turn_from, turn_to} : (sent_t){piece->y, piece->h, turn_from, turn_to};
+    until(m.t + 10);
+}
+
+static uint32_t scanned_copied(void *context)
+{
+    CHECK(context == &m && told < turns);
+    const int still = turns - told - 1; /* on their way when this one is not */
+    while (m.ways > still)
+        until(m.way[0].to);
+    return turn_us[told++ % 8];
+}
+
+static const dgx_bands_scanned_t scanned_turns = {.now     = port_now,
+                                                  .scan    = port_scan,
+                                                  .across  = port_across,
+                                                  .left    = scanned_left,
+                                                  .put     = scanned_put,
+                                                  .hand    = scanned_hand,
+                                                  .copied  = scanned_copied,
+                                                  .copy_ps = 20000,
+                                                  .copy_us = 45};
+
 static void scanned_way(dgx_screen_t *scr, struct dgx_bands_way_t *way)
 {
-    way->scanned = start_us ? &scanned_starts : copies_itself ? &scanned_puts : &scanned;
+    way->scanned = copies_in_turn ? &scanned_turns : start_us ? &scanned_starts : copies_itself ? &scanned_puts : &scanned;
     way->context = &m;
 }
 static const dgx_screen_control_t scanned_control = {.bands = scanned_way};
@@ -593,10 +647,13 @@ static bool rows_copied(dgx_bus_protocols_t *bus, uint16_t left, uint16_t top, u
     const int ns = m.t - leaves(n, last) < m.scan.near_us ? m.ns_per_byte / 3 : 2 * m.ns_per_byte;
     if (start_us) until(m.t + start_us + (int64_t)width * height * 17 / 1000);
     else until(m.t + 5 + (int64_t)width * height * ns / 1000 * (90 + any(21)) / 100);
-    CHECK(m.sents < 4 * 30);
+    CHECK(m.sents < 4 * BANDS);
     m.sent[m.sents++] = m.across ? (sent_t){left, width, from, m.t} : (sent_t){top, height, from, m.t};
     return true;
 }
+
+static int dear_every, dear; /* every so many frames one costs `dear` times as much, as a window that opens */
+static int piece_us;         /* what drawing a piece costs beside its pixels, however few they are */
 
 /* figures that move, or the whole screen: the picture is right, and no scan shows a part of a frame */
 static run_t behind_scan(dgx_bands_scan_t scan, int width, int height, int band_us, int part)
@@ -610,7 +667,8 @@ static run_t behind_scan(dgx_bands_scan_t scan, int width, int height, int band_
     *scr = (dgx_screen_t){.screen_subtype = DgxPhysicalScreenWithBus, .width = width, .height = height, .color_bits = 16, .set_area = any_area,
                           .write_area = any_write, .wait = any_wait, .update_screen = any_update, .control = &scanned_control};
     dgx_screen_dirty_clear(scr);
-    CHECK(dgx_bands_start(scr) == ESP_OK && scr->bands->bander.buffers == 1);
+    turn_from = turn_to = 0, turns = told = 0;
+    CHECK(dgx_bands_start(scr) == ESP_OK && scr->bands->bander.buffers == (refused ? refused : copies_in_turn ? DGX_BANDS_BUFFERS : 1));
     run_t     run  = {.frames = 600};
     int       last = -1;
     int64_t   from = 0;
@@ -630,10 +688,12 @@ static run_t behind_scan(dgx_bands_scan_t scan, int width, int height, int band_
         CHECK(dgx_bands_begin(scr));
         dgx_band_t band;
         while (dgx_bands_next(scr, &band)) {
-            until(m.t + (int64_t)band_us * band.w * band.h / ((m.across ? height : width) * DGX_BANDS_ROWS) * (90 + any(21)) / 100);
+            until(m.t + piece_us +
+                  (int64_t)band_us * (dear_every && f % dear_every == dear_every - 1 ? dear : 1) * band.w * band.h /
+                      ((m.across ? height : width) * DGX_BANDS_ROWS) * (90 + any(21)) / 100);
             dgx_vscreen_region_to_screen(band.scr, 0, 0, whole, band.x, band.y, band.w, band.h, 0);
         }
-        CHECK(scr->in_progress == 0 && !scr->bands->holds); /* all of it is in the frame buffer */
+        CHECK(scr->in_progress == 0 && !scr->bands->holds && !m.ways); /* all of it is in the frame buffer */
         CHECK(!memcmp(m.glass, ((dgx_vscreen_t *)whole)->v_array, (size_t)(width * height * 2)));
         int shown = -1;
         if (f > 1) {
@@ -653,6 +713,81 @@ static run_t behind_scan(dgx_bands_scan_t scan, int width, int height, int band_
     CHECK(m.sents == 1 && scr->in_progress == 0);
     dgx_screen_destroy(&whole);
     return run;
+}
+
+/* pieces the clip of the screen cuts go past the queue, those inside it through it: the picture is right in both, and as it was outside */
+static void clipped_in_turn(dgx_bands_scan_t scan, int width, int height)
+{
+    start(width, height, scan);
+    memset(&b, 0, sizeof(b));
+    b.bus = (dgx_bus_protocols_t){.buffer = b.room, .buffer_len = sizeof(b.room), .sync_write = bus_sync, .write_rows = rows_copied};
+    dgx_screen_with_bus_t display = {.bus = &b.bus};
+    dgx_screen_t         *scr     = &display.scr;
+    *scr                          = (dgx_screen_t){.screen_subtype = DgxPhysicalScreenWithBus,
+                                                   .width          = width,
+                                                   .height         = height,
+                                                   .color_bits     = 16,
+                                                   .set_area       = any_area,
+                                                   .write_area     = any_write,
+                                                   .wait           = any_wait,
+                                                   .update_screen  = any_update,
+                                                   .control        = &scanned_control};
+    dgx_screen_dirty_clear(scr);
+    turn_from = turn_to = 0, turns = told = 0;
+    CHECK(dgx_bands_start(scr) == ESP_OK);
+    const int left = 100, top = 200, right = width - 90, bottom = height - 170;
+    dgx_screen_clip(scr, left, top, right - left, bottom - top);
+    for (int f = 1; f <= 20; ++f) {
+        m.sents = 0;
+        dgx_bands_mark(scr, 0, 0, width, height);
+        dgx_bands_mark(scr, 150, 250, 40, 40);
+        CHECK(dgx_bands_begin(scr));
+        dgx_band_t band;
+        while (dgx_bands_next(scr, &band)) {
+            until(m.t + 60);
+            for (int y = 0; y < band.h; ++y)
+                for (int x = 0; x < band.w; ++x)
+                    dgx_set_pixel(band.scr, x, y, (uint32_t)((band.x + x) * 7 + (band.y + y) * 13 + f) & 0xffffu);
+        }
+        CHECK(!m.ways);
+        int wrong = 0;
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                const uint8_t *at     = (const uint8_t *)&m.glass[y * width + x];
+                const bool     inside = x >= left && x < right && y >= top && y < bottom;
+                wrong += (at[0] << 8 | at[1]) != (inside ? ((x * 7 + y * 13 + f) & 0xffff) : 0);
+            }
+        CHECK(!wrong);
+        /* a part of the screen that lies inside goes through the queue */
+        const int through = turns;
+        dgx_bands_mark(scr, 150, 250, 40, 40);
+        m.sents = 0;
+        CHECK(dgx_bands_begin(scr));
+        while (dgx_bands_next(scr, &band)) {
+            for (int y = 0; y < band.h; ++y)
+                for (int x = 0; x < band.w; ++x)
+                    dgx_set_pixel(band.scr, x, y, (uint32_t)((band.x + x) * 7 + (band.y + y) * 13 + f) & 0xffffu);
+        }
+        CHECK(turns > through);
+    }
+    dgx_bands_stop(scr);
+}
+
+/* a display with a queue goes with the buffers there are, and with one the program copies: the picture is right and whole */
+static void short_of_memory(dgx_bands_scan_t scan)
+{
+    piece_bytes = 1280u * DGX_BANDS_ROWS * 2u;
+    for (refused = 1; refused <= 2; ++refused) {
+        given              = 0;
+        const run_t turned = behind_scan(scan, 1280, 530, 140, 0);
+        /* with one buffer the first frame, whose cost is not known, is taken for one that does not fit */
+        CHECK(!turned.torn && turned.untimed <= (refused == 1) && turned.fps > (refused == 1 ? 29 : 50));
+    }
+    given = refused = 0;
+    start(1280, 530, scan);
+    dgx_screen_t none = {.width = 1280, .height = 530, .color_bits = 16, .control = &scanned_control};
+    CHECK(dgx_bands_start(&none) == ESP_ERR_NO_MEM && !none.bands);
+    piece_bytes = 0;
 }
 
 int main(void)
@@ -708,15 +843,16 @@ int main(void)
         const dgx_bands_scan_t scan = p == 0 || p == 3 ? amoled : p == 1 ? plain : rgb;
         const int              side = p == 2 ? 480 : 466;
         columns = p == 3;
-        static const int       cost[] = {30, 100, 300, 450, 700, 850, 1200};
-        for (int c = 0; c < 7; ++c) {
+        static const int cost[]     = {30, 100, 300, 450, 700, 850, 1050, 1400};
+        for (int c = 0; c < 8; ++c) {
             const run_t even = frames(scan, side, side, cost[c], 0, 0), jumps = frames(scan, side, side, cost[c], 16, 0), part = frames(scan, side, side, cost[c], 0, 100);
-            /* 30 bands of 0.45 ms go into a scan, and of 0.85 ms into two; those of 1.2 ms do not, and nothing helps them */
+            /* 30 bands of 0.45 ms go into a scan, and of 1.05 ms into two; those of 1.4 ms do not, and nothing helps them */
             if (cost[c] <= 450) CHECK(!even.torn && !even.untimed && !even.twice && even.fps > 59.5 && !jumps.torn && !jumps.untimed);
             /* the first frame may tear: what its bands cost is not known before they are drawn */
             if (cost[c] == 700) CHECK(even.torn <= 1 && !even.untimed && even.fps > 38);
             if (cost[c] == 850) CHECK(even.torn <= 100 && even.fps > 29);
-            if (cost[c] == 1200) CHECK(even.untimed > 990 && even.torn > 990);
+            if (cost[c] == 1050 && p != 2) CHECK(even.torn <= 5 && !even.untimed && even.fps > 29);
+            if (cost[c] == 1400) CHECK(even.untimed > 990 && even.torn > 990);
             CHECK(!part.torn && !part.untimed && part.fps > 59.5);
         }
     }
@@ -737,6 +873,10 @@ int main(void)
             CHECK(!part.torn && !part.untimed && part.fps > 59.5);
         }
     }
+    /* one of 320x480 on its side, laid by the program: the third piece is drawn while the first waits for the scan, and a frame at the edge fits */
+    const dgx_bands_scan_t edge = {.at_us = 990000, .period_us = 16650, .pause_us = 2700, .margin_us = 232};
+    const run_t            full = frames(edge, 480, 320, 1240, 0, 0);
+    CHECK(full.torn <= 1 && !full.untimed && full.fps > 30);
     columns = laid = false, wire_ns = 26;
 
     /* the same RGB panel by itself, turned upside down and on its sides, and one of 800x480 whose first rows are more */
@@ -769,10 +909,55 @@ int main(void)
      * screen that follows them goes behind the scan all the same.
      */
     const dgx_bands_scan_t dsi = {.at_us = 990000, .period_us = 16400, .pause_us = 2960, .margin_us = 250, .pause_row = 6};
-    columns = held_up = 0, start_us = 45, whole_from = 100;
+    columns = false, held_up = 0, start_us = 45, whole_from = 100;
     for (int us = 0; us <= 300; us += 50) {
         const run_t both = behind_scan(dsi, 480, 800, us, 40);
         CHECK(!both.torn && !both.untimed && both.fps > 30);
     }
+    /*
+     * The same with a queue, on a panel of 800x1280 turned on its side, a part of
+     * it 530 high or all of the screen: drawing goes on while a piece is copied,
+     * and a frame takes the longer of the two and not both.
+     */
+    const dgx_bands_scan_t tall = {.at_us = 990000, .period_us = 16680, .pause_us = 700, .margin_us = 230, .pause_row = 6};
+    columns = true, whole_from = 0;
+    const run_t alone  = behind_scan(tall, 1280, 530, 140, 0);
+    copies_in_turn     = true;
+    const run_t turned = behind_scan(tall, 1280, 530, 140, 0), all = behind_scan(tall, 1280, 800, 140, 0);
+    CHECK(!alone.torn && alone.fps < 31);
+    CHECK(!turned.torn && !turned.untimed && !turned.twice && turned.fps > 59.5);
+    CHECK(!all.torn && !all.untimed && all.fps > 44);
+    clipped_in_turn(tall, 1280, 800);
+    short_of_memory(tall);
+    /*
+     * Small figures cost more by the pixel to draw than the whole screen that
+     * follows them. The first of its frames is given the most time there is,
+     * and those after it go by what it took.
+     */
+    whole_from = 100;
+    for (piece_us = 40; piece_us <= 160; piece_us += 40) {
+        const run_t both = behind_scan(tall, 1280, 800, 280 - piece_us, 60);
+        CHECK(!both.torn && !both.untimed && both.fps > 30);
+    }
+    piece_us = 0, whole_from = 0;
+    /* a frame that costs five times as much, too much for any scan, now and then: it tears, and those after it do not */
+    dear_every = 60, dear = 5;
+    for (int us = 100; us <= 200; us += 50) {
+        const run_t some = behind_scan(tall, 1280, 530, us, 0);
+        CHECK(some.torn <= some.frames / dear_every && !some.untimed && some.fps > 50);
+    }
+    dear_every = 0;
+    /* the same of copying: a piece of a figure takes three times as much by the pixel, and that is forgotten with the first frame of them all */
+    start_us           = 110;
+    const run_t costly = behind_scan(tall, 1280, 800, 140, 100);
+    CHECK(costly.torn <= 1 && costly.untimed <= 1 && costly.fps > 30);
+    start_us = 45, whole_from = 0;
+    columns = false;
+    for (held_up = 0; held_up < 2; ++held_up) {
+        const run_t light = behind_scan(dsi, 480, 800, 250, 0), heavy = behind_scan(dsi, 480, 800, 450, 0);
+        CHECK(!light.torn && !light.untimed && !light.twice && light.fps > 60);
+        CHECK(!heavy.torn && !heavy.untimed && heavy.fps > 30);
+    }
+    clipped_in_turn(dsi, 480, 800);
     CHECK_DONE();
 }

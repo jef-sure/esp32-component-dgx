@@ -344,13 +344,54 @@ is nothing to set but `dgx_bands_start()`. How to draw by bands is in
 [A picture sent by bands](api-en.md#a-picture-sent-by-bands).
 
 A frame has a little less than two passes of the display to be drawn and
-copied in; one that takes longer tears. The time a piece waits for the
-display is left to other tasks.
+copied in; one that takes longer tears.
 
-A Guition JC4880P443C (ESP32-P4 at 400 MHz, PSRAM at 250 MHz, ST7701S,
-480x800, 61 passes a second), ESP-IDF 5.5.4, the screen as the panel lies, 16
-and 24 bits, 1.2 s a row. Torn frames are counted by the row the DMA of the
+The 2D DMA copies the pieces, or the PPA on a turned screen, and the program
+draws the next piece meanwhile, so a frame takes the longer of the two and not
+their sum. For that there are three buffers of 16 rows of the longer side in
+internal memory: one is copied, one waits for the display, one is drawn into.
+They take 77 KB for 480x800 and 123 KB for 800x1280 at 16 bits, half as much
+again at 24. With no room for three, DGX says so in the log and goes with two,
+or with one, where the program waits for every copy. A task of the bus starts
+the copies, on the other core than the one that has called
+`dgx_bands_start()`, with a stack of 4 KB.
+
+A Guition JC8012P4A1C (ESP32-P4 at 400 MHz, PSRAM at 250 MHz, a JD9365 of
+800x1280, 60 passes a second), ESP-IDF 5.5.4, the screen as the panel lies, 16
+and 24 bits, 0.9 s a row. Torn frames are counted by the row the DMA of the
 display reads before and after each copy:
+
+| What changes | Drawing a band of 800x16 takes | Frames a second, 16 bits | 24 bits | Torn frames |
+| --- | --- | --- | --- | --- |
+| Figures: a bar of 60x1080 and a circle | 0.02 to 0.03 ms, the part of it that changes | 60 | 60 | none |
+| The whole screen | up to 0.17 ms | 60 | 60 | none |
+| The whole screen | 0.2 ms | 57 | 57 | none |
+| The whole screen | 0.23 ms | 48 | 48 | none |
+| The whole screen | 0.26 ms | 40 | 40 | none |
+| The whole screen | 0.3 ms | 30 | 30 | none |
+
+The same board on its side, 1280x800, 16 bits, 0.7 s a row. Here the PPA
+copies, and the time of a band is that of the part drawn:
+
+| What changes | Drawing a band takes | Frames a second | Torn frames |
+| --- | --- | --- | --- |
+| 1280x199, 1280x331 | up to 0.08 and 0.12 ms | 60 | none |
+| 1280x530 | up to 0.19 ms | 60 | none |
+| The whole screen | 0.13 to 0.22 ms | 50 | none |
+| The whole screen | 0.28 ms | 40 | none |
+
+A copy of a full band takes about 9 ns a pixel by the 2D DMA and 18 ns by the
+PPA, which copies wherever the screen is turned or mirrored. Mirrored, the
+whole screen goes at 50 frames a second at 16 and 24 bits; on its side at 24
+bits, where this picture takes 0.27 ms a band to draw, at 30.
+
+The first frame of the whole screen after frames of small figures may tear:
+what it takes is not known before it has been drawn.
+
+With one buffer a frame takes the sum of drawing and copying. That is what is
+left where the memory is short, and how DGX 0.13.4 did it everywhere. A
+Guition JC4880P443C, the same but for the panel, an ST7701S of 480x800 with 61
+passes a second, 1.2 s a row, with DGX 0.13.4:
 
 | What changes | Drawing a band of 480x16 takes | Frames a second, 16 bits | 24 bits | Torn frames |
 | --- | --- | --- | --- | --- |
@@ -360,32 +401,6 @@ display reads before and after each copy:
 | The whole screen | 0.3 ms | 46 | 41 | none |
 | The whole screen | 0.35 to 0.47 ms | 30 | 30 | none |
 | The whole screen | 0.5 ms | 33 | 33 | all |
-
-A Guition JC8012P4A1C, the same but for the panel, a JD9365 of 800x1280 with
-60 passes a second, 0.9 s a row. A frame has 2.7 times the pixels here:
-
-| What changes | Drawing a band of 800x16 takes | Frames a second, 16 bits | 24 bits | Torn frames |
-| --- | --- | --- | --- | --- |
-| Figures: a bar of 60x1080 and a circle | 0.02 to 0.03 ms, the part of it that changes | 60 | 60 | none |
-| The whole screen | 0.08 ms | 58 | 51 | none |
-| The whole screen | 0.14 ms | 40 | 40 | none |
-| The whole screen | 0.17 to 0.23 ms | 30 | 30 | none |
-| The whole screen | 0.26 ms | 30 | 30 | none at 16 bits, all at 24 |
-| The whole screen | 0.3 ms | 29 | 28 | all |
-
-A copy of a full band takes 9 to 12 ns a pixel by the 2D DMA, and 18 to 22 ns
-by the PPA on a screen that is turned or mirrored. On the JC4880P443C the
-whole screen, drawn in 0.1 ms a band, still goes there at 61 frames a second
-at 16 bits. At 24 bits it does so mirrored, and at 57 frames on its side,
-where a band of 800x16 takes 0.16 ms to draw. No frame tore in any
-orientation.
-
-On the JC8012P4A1C, turned or mirrored, the whole screen goes at 30 frames a
-second with 0.14 ms a band, and the first ten frames or so of it may tear
-after frames in which only small figures changed: until then DGX takes them
-for longer than they are. On its side at 24 bits that picture takes 0.25 ms a
-band of 1280x16 to draw, which is too long for one frame buffer there: take
-`DgxDsiTwoFrames` for such a picture.
 
 Without the private
 interface of the 2D DMA, `CONFIG_DGX_DSI_PRIVATE_DMA2D`, the processor

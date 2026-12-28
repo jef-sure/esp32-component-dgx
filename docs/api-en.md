@@ -1385,7 +1385,7 @@ its screen was made:
 
 | API | Description |
 | --- | --- |
-| `dgx_bands_start(scr)` | Take the memory for the pieces: 16 rows of the longer side for each buffer, one, two on SPI and QSPI (20 KB for 320x240), three on a screen with `no_copy`; an AXS15231B with `no_copy` takes 16 rows of its shorter side, 30 KB in all. `ESP_ERR_NOT_SUPPORTED` for another depth, `ESP_ERR_NO_MEM`. |
+| `dgx_bands_start(scr)` | Take the memory for the pieces: 16 rows of the longer side for each buffer, one, two on SPI and QSPI (20 KB for 320x240), three on a screen with `no_copy` and on a DSI display with one frame buffer (77 KB for 480x800); an AXS15231B with `no_copy` takes 16 rows of its shorter side, 30 KB in all. `ESP_ERR_NOT_SUPPORTED` for another depth, `ESP_ERR_NO_MEM`. |
 | `dgx_bands_stop(scr)` | Give it back. `dgx_screen_destroy()` does it too. |
 | `dgx_bands_mark(scr, x, y, w, h)` | A rectangle of the picture has changed. Any number of them before a frame. `ESP_ERR_INVALID_STATE` before `dgx_bands_start()`. |
 | `dgx_bands_begin(scr)` | Begin a frame of what has been marked. `false` when nothing has. |

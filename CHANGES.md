@@ -1,5 +1,40 @@
 # Changes
 
+## Unreleased
+
+Changed:
+
+- **Pictures sent by bands to a DSI display with one frame buffer go faster:**
+  a piece is copied while the next one is drawn, so a frame takes the longer of
+  the two and not their sum. On a Guition JC8012P4A1C, 800x1280, the whole
+  screen goes at 60 frames a second while a band takes up to 0.17 ms to draw,
+  where it was 30; on its side 1280x530 goes at 60 instead of 31, and the
+  whole screen at 50 instead of 30, without tearing. This takes three buffers
+  of internal memory in place of one, 123 KB in all for 800x1280 at 16 bits and
+  77 KB for 480x800, and a task with a stack of 4 KB. With less memory
+  `dgx_bands_start()` goes with fewer buffers and says so in the log. See
+  docs/dsi-usage-en.md.
+- Pictures sent by bands: the code that runs for every piece lies together in
+  flash, so the frame rate on an ESP32-S3 depends less on where the linker puts
+  the rest of the program. On an Elecrow CrowPanel 2.1", turned, with 0.3 ms a
+  band, builds that differed only in that gave 30 to 60 frames a second and now
+  give 60.
+
+Fixed:
+
+- Pictures sent by bands: when the whole screen changed after frames of small
+  figures, the first ten frames or so could tear on a DSI display. DGX took
+  them for longer than they are, by what the small pieces had cost. Now what
+  the first of those frames took is what counts. This holds for every display
+  whose frames are timed to its scan.
+- Pictures sent by bands: after one frame that took much longer to draw, as when
+  a window opens, the next two or three could tear, though they were cheap
+  again. And frames that take nearly two scans of the panel to draw now stay
+  whole closer to that limit.
+- Pictures sent by bands with three buffers, on a CO5300 or an AXS15231B with
+  `no_copy`: a frame that just fitted between two scans could be put off to the
+  next one.
+
 ## 0.13.4 - 2026-12-28
 
 A display with no tearing and no second copy of the picture: a frame is drawn

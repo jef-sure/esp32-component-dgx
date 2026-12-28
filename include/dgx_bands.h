@@ -92,7 +92,10 @@ typedef struct dgx_band_t
  * SPI and QSPI, 20 KB for 320x240; three on a screen made with no_copy, 45 KB
  * for a CO5300 of 466x466 and 30 KB for an AXS15231B, whose bands always lie
  * along its shorter side, those of them that fit in the buffer of the bus
- * taken from there. A second call does nothing.
+ * taken from there. Three on a DSI display with one frame buffer too, 77 KB
+ * for 480x800 of 16 bits: a piece is copied while the next is drawn. Where
+ * there is no room for three it goes with fewer, and frames take longer. A
+ * second call does nothing.
  *
  * @return ESP_OK; ESP_ERR_NOT_SUPPORTED for a depth other than 16 and 24 bits or a side longer than 2048 pixels;
  *         ESP_ERR_NO_MEM, also when a side of the screen is odd and its panel takes only pairs of columns and rows.

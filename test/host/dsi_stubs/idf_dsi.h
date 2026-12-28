@@ -21,6 +21,28 @@
 
 static inline BaseType_t xSemaphoreGive(SemaphoreHandle_t s) { return xSemaphoreGiveFromISR(s, NULL); }
 
+/*
+ * The bus may have a task, and a task waits: the test has a second one, see
+ * test_dsi_ppa.c. A semaphore is its count and the most it may be.
+ */
+SemaphoreHandle_t host_semaphore(int most, int count);
+BaseType_t        host_semaphore_give(SemaphoreHandle_t s);
+BaseType_t        host_semaphore_take(SemaphoreHandle_t s, uint32_t ticks);
+#define xSemaphoreCreateBinary()              host_semaphore(1, 0)
+#define xSemaphoreCreateCounting(most, count) host_semaphore((int)(most), (int)(count))
+#define xSemaphoreGive(s)                     host_semaphore_give(s)
+#define xSemaphoreGiveFromISR(s, woken)       (*(woken) = pdFALSE, host_semaphore_give(s))
+#define xSemaphoreTake(s, ticks)              host_semaphore_take(s, ticks)
+
+#define pdPASS               1
+#define portNUM_PROCESSORS   2
+#define configMAX_PRIORITIES 25
+#define xPortGetCoreID()     0
+typedef void *TaskHandle_t;
+BaseType_t xTaskCreatePinnedToCore(void (*task)(void *), const char *name, uint32_t stack, void *context, unsigned priority, TaskHandle_t *handle,
+                                   BaseType_t core);
+void       vTaskDelete(TaskHandle_t task);
+
 int64_t esp_timer_get_time(void);
 typedef struct esp_timer_t *esp_timer_handle_t;
 typedef struct {

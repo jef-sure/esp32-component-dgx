@@ -78,8 +78,10 @@ typedef struct dgx_bands_port_t
  * A display whose panel is sent one frame buffer over and over, as on an RGB
  * bus. The program copies its pieces into the frame buffer itself, each one
  * once the scan has read the rows it goes to: the bus tells where the scan
- * is, and waits for it. One buffer is enough: nothing is sent while the next
- * piece is drawn.
+ * is, and waits for it. One buffer is enough where the processor copies:
+ * nothing is sent while the next piece is drawn. A display that copies past
+ * the processor has a queue for the pieces, hand and copied, and three
+ * buffers: one is copied, one waits for the scan, and one is drawn into.
  */
 typedef struct dgx_bands_scanned_t
 {
@@ -94,6 +96,17 @@ typedef struct dgx_bands_scanned_t
      * the piece goes as any virtual screen goes to this one.
      */
     void (*put)(void *context, const dgx_band_t *piece, uint8_t *pixels);
+    /*
+     * The queue, both or neither; where it is, put is there too. hand: a
+     * piece is to be copied after those before it, once the scan has read the
+     * rows it lies on. Returns at once; the pixels stay as they are until it
+     * is copied, and nothing else is asked of the display before. No more
+     * than DGX_BANDS_BUFFERS pieces are there. copied: returns when the
+     * first piece it has not told of yet is copied, with the microseconds
+     * that took, the wait for the scan and for the pieces before not counted.
+     */
+    void (*hand)(void *context, const dgx_band_t *piece, uint8_t *pixels, int64_t at_us);
+    uint32_t (*copied)(void *context);
     uint32_t copy_ps; /* what copying a pixel is taken to cost before a frame has been copied; 0 where nothing is known of it */
     uint32_t copy_us; /* what a piece costs on top of its pixels, however small it is */
 } dgx_bands_scanned_t;
@@ -124,7 +137,9 @@ typedef struct dgx_bands_row_t
     uint8_t          were;
     dgx_bands_span_t was[DGX_BANDS_SPANS];
     /* what drawing this band has cost, and how many pixels that was for: heavier at once, lighter by an eighth of the difference a frame */
-    uint32_t cost_us, cost_px;
+    uint16_t lately_us[2]; /* what it cost the last two times, no more than fits */
+    uint16_t cost_px;      /* of 16 rows of a side of 2048 pixels at most */
+    uint32_t cost_us;
 } dgx_bands_row_t;
 
 typedef struct dgx_bander_t
@@ -149,12 +164,13 @@ typedef struct dgx_bander_t
     int64_t          since_us;         /* when the piece was given out */
     uint32_t         band_us, band_px; /* of the band so far */
     uint32_t         over_us;          /* what lies between the drawing of two pieces: one handed over, the next one made ready */
+    uint32_t         lay_us;           /* what laying a piece takes, kept as over_us is */
     dgx_bands_scan_t scan;
-    int64_t          scan_us;                         /* when the scan that shows the frame starts */
-    int64_t          out_us[DGX_BANDS_BUFFERS - 1];   /* when the last pieces are out, by reckoning, the last of all last */
-    int64_t          opens_us[DGX_BANDS_BUFFERS - 1]; /* when each of them was let start, */
-    uint32_t         send_us[DGX_BANDS_BUFFERS - 1];  /* and what it takes on the wire */
-    uint32_t         frames, untimed;                 /* frames begun, and those of them no scan could be found for */
+    int64_t          scan_us;                     /* when the scan that shows the frame starts */
+    int64_t          out_us[DGX_BANDS_BUFFERS];   /* when the last pieces are out, by reckoning, the last of all last */
+    int64_t          opens_us[DGX_BANDS_BUFFERS]; /* when each of them was let start, */
+    uint32_t         send_us[DGX_BANDS_BUFFERS];  /* and what it takes on the wire */
+    uint32_t         frames, untimed;             /* frames begun, and those of them no scan could be found for */
     /* the next frame, once the program has asked when it will be shown */
     bool     asked;
     bool     planned;               /* there is a scan for it */
@@ -210,9 +226,13 @@ typedef struct dgx_bands_t
     bool          holds;   /* a piece is drawn and not copied yet: */
     dgx_band_t    held;
     int64_t       held_us; /* and when it may be */
+    bool          queued;  /* or it goes into the queue of the display: */
+    int           on_way;  /* pieces handed over and not known to be copied, */
+    uint32_t      way_px[DGX_BANDS_BUFFERS]; /* the pixels of the last ones, the last of all last */
     /* what copying a pixel takes, over a whole frame, far behind the scan and near: more at once, less by an eighth of the difference a frame */
     uint32_t copy_ps[2];
     uint32_t copied_us[2], copied_px[2]; /* the pieces of the frame so far */
+    uint32_t copy_px[2];                 /* the pixels copy_ps is known from */
     int      longest;                /* the side they are for */
     int      width, height;          /* of the screen when the bands were counted, */
     uint8_t  turn;                   /* and how it lay, a dgx_output_orientation_t */

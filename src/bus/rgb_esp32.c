@@ -69,6 +69,7 @@
 #include "dgx_screen_functions.h"
 #include "dgx_screen_with_bus.h"
 #include "../dgx_clip_priv.h"
+#include "../dgx_hot_priv.h"
 #include "../screen/dgx_bands_priv.h"
 
 /* the GDMA reads the frame buffer from PSRAM itself; otherwise it sends bounce buffers the processor fills */
@@ -1147,7 +1148,7 @@ static int32_t dgx_rgb_bands_pause(const dgx_rgb_bus_t *bus)
     return (int32_t)((uint64_t)bus->row_clocks * (bus->frame_rows - bus->height) * 1000000u / bus->pclk_hz);
 }
 
-static int64_t dgx_rgb_bands_now(void *context)
+DGX_HOT static int64_t dgx_rgb_bands_now(void *context)
 {
     return esp_timer_get_time();
 }
@@ -1186,7 +1187,7 @@ static bool dgx_rgb_bands_across(void *context)
 }
 
 /* the frame is told by the time and the rows are counted: a copy that comes late is waited for all the same */
-static void dgx_rgb_bands_left(void *context, const dgx_band_t *piece, int64_t at_us)
+DGX_HOT static void dgx_rgb_bands_left(void *context, const dgx_band_t *piece, int64_t at_us)
 {
     dgx_rgb_bus_t *bus = (dgx_rgb_bus_t *)context;
     if (at_us <= esp_timer_get_time()) return;
