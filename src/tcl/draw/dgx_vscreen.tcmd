@@ -7,7 +7,7 @@
 prefix dgx_tcl_vscreen_
 include dgx_tcl_draw.h
 
-# a table of colors is a vector of 256 colors of rgb565, dgx_tcl_vector.h: the commands take it as a value, one of
+# a table of colors is a vector of 256 colors of rgb565 or rgb888, dgx_tcl_vector.h: the commands take it as a value, one of
 # dgx lut new or any other such vector, or one the program lends as a reference of dgx_tcl_lut_type
 
 # dgx vscreen new ?name? width height: a name before the size, which a description cannot say, so the words come as args
@@ -15,11 +15,11 @@ subcommand dgx vscreen new {args} {-bits int 16}
 subcommand dgx vscreen copy {source value} {to value} {x int 0} {y int 0} {-transparent} {-scale float 1} {-lut value {}} \
                              {-smooth {enum none plain sfx} none} \
                              {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} \
-                             {-opacity int 255} {-mask int -1} {-paper int -1} {-from list}
+                             {-opacity int 255} {-mask int -1} {-paper int -1} {-from list} {-dither}
 subcommand dgx vscreen destroy {screen value}
 
-# dgx lut new ?name? colors: a name before the colors, as that of dgx vscreen new before the size
-subcommand dgx lut new {args}
+# dgx lut new ?name? colors ?-rgb888?: a name before the colors, as that of dgx vscreen new before the size
+subcommand dgx lut new {args} {-rgb888}
 subcommand dgx lut get {lut value} {place int}
 # colors are place color ?place color ...?
 subcommand dgx lut set {lut value} {colors args}
@@ -28,7 +28,7 @@ subcommand dgx lut fill {lut value} {colors list}
 subcommand dgx lut mix {lut value} {a value} {b value} {t float}
 subcommand dgx lut destroy {lut value}
 # the palette of a picture of dgx_image.tcmd as a new table
-subcommand dgx image lut {picture value}
+subcommand dgx image lut {picture value} {-rgb888}
 
 subcommand dgx pixel get {screen value} {x int} {y int}
 

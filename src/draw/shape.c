@@ -32,6 +32,8 @@
 #include "dgx_shape_priv.h"
 #include "dgx_vscreen.h"
 #include "../dgx_clip_priv.h"
+#include "../dgx_dither_priv.h"
+#include "../dgx_hot_priv.h"
 #include "../vscreen/dgx_alpha_priv.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -251,6 +253,18 @@ static inline int32_t dgx_sh_floor256(int32_t v)
 
 enum { DGX_SH_MEM16, DGX_SH_MEM8, DGX_SH_ROW16, DGX_SH_RUNS };
 
+/* a row of a gradient with every row the same: the longest piece of it painted whole, and that of the like row above it, none when `above_n` is 0 */
+typedef struct {
+    int y, x, n;
+    int above_x, above_n;
+} dgx_sh_whole_t;
+
+/* what a dither keeps, in the memory of its gradient: with it in dgx_sh_out_t, on the stack, the shapes that are not dithered are slower */
+typedef struct {
+    uint32_t       threshold[4]; /* what is added to the colors in the row, for the pixel x that of x & 3 */
+    dgx_sh_whole_t whole[4];     /* as that of dgx_sh_out_t, for the last of each four rows */
+} dgx_sh_grain_t;
+
 typedef struct {
     dgx_screen_t   *scr;
     uint8_t         bits;
@@ -267,8 +281,8 @@ typedef struct {
     const uint32_t *lut; /* the 257 colors of a gradient whose color changes along a row, or NULL */
     bool            radial;
     bool            across;                 /* a linear gradient with every row the same */
-    int             full_y, full_x, full_n; /* of such a one in memory: the row painted last and the longest piece of it painted whole */
-    int             above_x, above_n;       /* and the same of the row above it, none when `above_n` is 0 */
+    dgx_sh_whole_t  whole;                  /* of such a one in memory: the row painted last */
+    dgx_sh_grain_t *grain; /* of a gradient dithered on 16 bits, else NULL: its colors are those of dgx_dither_color(), `color` too */
     float           kx, ky, kr, t_row; /* the gradient: t of a pixel from its distance, and of the row */
     int             gx, gy;
     float           y2;
@@ -309,6 +323,14 @@ static uint32_t dgx_sh_mix256(uint8_t bits, uint32_t a, uint32_t b, uint32_t t)
         return dgx_sh_channel(a, b, t, 24, 255) | dgx_sh_channel(a, b, t, 16, 255) | dgx_sh_channel(a, b, t, 8, 255) |
                dgx_sh_channel(a, b, t, 0, 255);
     }
+}
+
+/* an RGB565 color between a and b, t of 256 of the way, as fine as dgx_dither_color() has it */
+static uint32_t dgx_sh_mix_fine(uint32_t a, uint32_t b, uint32_t t)
+{
+    const uint32_t u = 256u - t;
+    return (((a >> 11 & 31u) * u + (b >> 11 & 31u) * t + 16u) >> 5) << 16 | (((a >> 5 & 63u) * u + (b >> 5 & 63u) * t + 32u) >> 6) << 8 |
+           ((a & 31u) * u + (b & 31u) * t + 16u) >> 5;
 }
 
 /* n pixels of one value, 16 bits each: two at a time where they are aligned */
@@ -384,13 +406,26 @@ static inline uint32_t dgx_sh_shade(const uint32_t *lut, float t)
     return lut[t > 0 ? t < 256.0f ? (int)(t + 0.5f) : 256 : 0];
 }
 
-/* the color of the paint at the pixel x of the row */
-static inline uint32_t dgx_sh_color(const dgx_sh_out_t *o, int x)
+/* the color of the paint at the pixel x of the row, before the dither */
+static inline uint32_t dgx_sh_color_of(const dgx_sh_out_t *o, int x)
 {
     if (!o->lut) return o->color;
     const float X = (float)(x * 16 + 8 - o->gx);
     const float t = o->radial ? dgx_sh_sqrt(X * X + o->y2) * o->kr : X * o->kx + o->t_row;
     return dgx_sh_shade(o->lut, t);
+}
+
+/* the same dithered, out of the way of the paint that is not */
+DGX_ASIDE static uint32_t dgx_sh_color_dithered(const dgx_sh_out_t *o, int x)
+{
+    return dgx_dither_565(dgx_sh_color_of(o, x) + o->grain->threshold[x & 3]);
+}
+
+/* the color of the paint at the pixel x of the row */
+static inline uint32_t dgx_sh_color(const dgx_sh_out_t *o, int x)
+{
+    if (__builtin_expect(o->grain != NULL, 0)) return dgx_sh_color_dithered(o, x);
+    return dgx_sh_color_of(o, x);
 }
 
 /* `color` at x by the weight w of 32: mixed with what lies under it, the paper or nothing */
@@ -419,6 +454,11 @@ static void dgx_sh_put(dgx_sh_out_t *o, int x, uint32_t color, uint32_t w)
     dgx_sh_write(o, x, color);
 }
 
+DGX_ASIDE static void dgx_sh_row_threshold(dgx_sh_out_t *o)
+{
+    dgx_dither_row(o->grain->threshold, 0, o->y);
+}
+
 /* the row y is drawn next; a gradient straight down the screen is one color there, and the row is painted as one */
 static inline void dgx_sh_row_begin(dgx_sh_out_t *o, int y)
 {
@@ -427,6 +467,7 @@ static inline void dgx_sh_row_begin(dgx_sh_out_t *o, int y)
         const float Y = (float)(y * 16 + 8 - o->gy);
         o->t_row = Y * o->ky, o->y2 = Y * Y;
         if (!o->lut) o->color = dgx_sh_shade(o->own_lut, o->t_row);
+        if (__builtin_expect(o->grain != NULL, 0)) dgx_sh_row_threshold(o);
     }
 }
 
@@ -465,8 +506,50 @@ static inline __attribute__((always_inline)) void dgx_sh_ramp_of(const dgx_sh_ou
     }
 }
 
+/* the same dithered, 16 bits a pixel */
+DGX_ASIDE static void dgx_sh_ramp_dithered(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint32_t w)
+{
+    const uint32_t *lut = o->lut, *threshold = o->grain->threshold;
+    const float     kx = o->kx, kr = o->kr, t_row = o->t_row, y2 = o->y2;
+    const bool      radial = o->radial, paper_on = o->paper_on;
+    const uint16_t  paper = (uint16_t)o->paper;
+    int             X     = x * 16 + 8 - o->gx;
+    for (int i = 0; i < n; ++i, X += 16) {
+        const float fx = (float)X;
+        uint16_t    c  = dgx_dither_565(dgx_sh_shade(lut, radial ? dgx_sh_sqrt(fx * fx + y2) * kr : fx * kx + t_row) + threshold[(x + i) & 3]);
+        if (w < 32u) c = dgx_alpha_mix16(paper_on ? paper : dgx_sh_swap(at[i]), c, w);
+        at[i] = dgx_sh_swap(c);
+    }
+}
+
+/* n pixels of a row of one color of a gradient dithered: four pixels over and over */
+DGX_ASIDE static void dgx_sh_row_dithered(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint32_t w)
+{
+    uint16_t four[4];
+    for (int k = 0; k < 4; ++k) {
+        four[k] = dgx_dither_565(o->color + o->grain->threshold[(x + k) & 3]);
+        if (w < 32u && o->paper_on) four[k] = dgx_alpha_mix16((uint16_t)o->paper, four[k], w);
+    }
+    if (w < 32u && !o->paper_on) {
+        for (int i = 0; i < n; ++i) at[i] = dgx_sh_swap(dgx_alpha_mix16(dgx_sh_swap(at[i]), four[i & 3], w));
+        return;
+    }
+    for (int k = 0; k < 4; ++k) four[k] = dgx_sh_swap(four[k]);
+    int i = 0;
+    if (n > 0 && ((uintptr_t)at & 2u)) at[i++] = four[0];
+    /* two pixels at a time, the memory of a word being the lower one first */
+    const uint32_t one = (uint32_t)four[i] | (uint32_t)four[i + 1] << 16, two = (uint32_t)four[i + 2] | (uint32_t)four[(i + 3) & 3] << 16;
+    uint32_t      *to  = (uint32_t *)(at + i);
+    for (; i + 4 <= n; i += 4, to += 2) to[0] = one, to[1] = two;
+    for (; i < n; ++i) at[i] = four[i & 3];
+}
+
 static __attribute__((noinline)) void dgx_sh_ramp(const dgx_sh_out_t *o, void *at, int x, int n, uint32_t w, bool bytes)
 {
+    if (o->grain) {
+        dgx_sh_ramp_dithered(o, at, x, n, w);
+        return;
+    }
     if (bytes) {
         if (w == 32u) dgx_sh_ramp_of(o, at, x, n, w, true, true);
         else dgx_sh_ramp_of(o, at, x, n, w, true, false);
@@ -482,6 +565,10 @@ static __attribute__((noinline)) void dgx_sh_ramp(const dgx_sh_out_t *o, void *a
  */
 static void dgx_sh_run16(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint32_t w)
 {
+    if (!o->lut && o->grain) {
+        dgx_sh_row_dithered(o, at, x, n, w);
+        return;
+    }
     if (!o->lut) {
         if (w == 32u) {
             dgx_sh_fill16(at, n, dgx_sh_swap(o->color));
@@ -502,25 +589,26 @@ static void dgx_sh_run16(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint
 /*
  * n pixels from x on of a gradient with every row the same, whole, in the
  * memory of the screen: those painted whole in the row above are copied from
- * it.
+ * it. Dithered, the rows are the same four apart.
  */
 static void dgx_sh_across(dgx_sh_out_t *o, int x, int n)
 {
-    const int bytes = o->mode == DGX_SH_MEM8 ? 1 : 2, end = x + n;
-    uint8_t  *row  = o->memory + o->y * o->pitch;
-    int       from = end, to = end; /* the pixels that are copied */
-    if (o->full_y != o->y) {
-        o->above_x = o->full_x, o->above_n = o->full_y == o->y - 1 ? o->full_n : 0;
-        o->full_y = o->y, o->full_n = 0;
+    const int       bytes = o->mode == DGX_SH_MEM8 ? 1 : 2, end = x + n, apart = o->grain ? 4 : 1;
+    dgx_sh_whole_t *whole = o->grain ? &o->grain->whole[o->y & 3] : &o->whole;
+    uint8_t        *row   = o->memory + o->y * o->pitch;
+    int             from = end, to = end; /* the pixels that are copied */
+    if (whole->y != o->y) {
+        whole->above_x = whole->x, whole->above_n = whole->y == o->y - apart ? whole->n : 0;
+        whole->y = o->y, whole->n = 0;
     }
-    if (o->above_x < end && o->above_x + o->above_n > x) {
-        from = o->above_x > x ? o->above_x : x;
-        to   = o->above_x + o->above_n < end ? o->above_x + o->above_n : end;
-        memcpy(row + from * bytes, row - o->pitch + from * bytes, (size_t)((to - from) * bytes));
+    if (whole->above_x < end && whole->above_x + whole->above_n > x) {
+        from = whole->above_x > x ? whole->above_x : x;
+        to   = whole->above_x + whole->above_n < end ? whole->above_x + whole->above_n : end;
+        memcpy(row + from * bytes, row - apart * o->pitch + from * bytes, (size_t)((to - from) * bytes));
     }
     if (from > x) dgx_sh_ramp(o, row + x * bytes, x, from - x, 32u, bytes == 1);
     if (end > to) dgx_sh_ramp(o, row + to * bytes, to, end - to, 32u, bytes == 1);
-    if (n > o->full_n) o->full_x = x, o->full_n = n;
+    if (n > whole->n) whole->x = x, whole->n = n;
 }
 
 /* n pixels from x on, each of the weight w of 32 */
@@ -547,7 +635,7 @@ static void dgx_sh_span_of(dgx_sh_out_t *o, int x, int n, uint32_t w)
         o->run_n += n;
         return;
     }
-    if (w == 32u && !o->lut && o->mode != DGX_SH_ROW16) {
+    if (w == 32u && !o->lut && !o->grain && o->mode != DGX_SH_ROW16) {
         if (o->mode == DGX_SH_MEM8) {
             memset(o->memory + o->y * o->pitch + x, (int)(o->color & 0xffu), (size_t)n);
         } else {
@@ -1019,13 +1107,19 @@ static esp_err_t dgx_sh_begin(dgx_sh_out_t *o, dgx_screen_t *scr, const dgx_pain
         }
     }
     if (paint->flags & (DGX_PAINT_LINEAR | DGX_PAINT_RADIAL)) {
-        uint32_t *lut = o->own_lut = malloc(257 * sizeof(uint32_t));
+        const bool dither = (paint->flags & DGX_PAINT_DITHER) && o->bits == 16;
+        uint32_t  *lut = o->own_lut = malloc(257 * sizeof(uint32_t) + (dither ? sizeof(dgx_sh_grain_t) : 0));
         if (!lut) {
             free(o->own_row);
             ESP_LOGE(TAG, "failed to allocate a gradient");
             return ESP_ERR_NO_MEM;
         }
-        for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix256(o->bits, paint->color, paint->color2, t);
+        if (dither) {
+            o->grain = (dgx_sh_grain_t *)(lut + 257);
+            for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix_fine(paint->color, paint->color2, t);
+        } else {
+            for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix256(o->bits, paint->color, paint->color2, t);
+        }
         const float vx = (float)(paint->gx[1] - paint->gx[0]), vy = (float)(paint->gy[1] - paint->gy[0]);
         const float len2 = vx * vx + vy * vy;
         o->gx = paint->gx[0], o->gy = paint->gy[0];
@@ -1036,7 +1130,8 @@ static esp_err_t dgx_sh_begin(dgx_sh_out_t *o, dgx_screen_t *scr, const dgx_pain
         /* straight down each row is one color, dgx_sh_row_begin(); straight across, in memory, each row is the one above */
         if (o->radial || o->kx != 0) o->lut = lut;
         o->across = o->lut && !o->radial && o->ky == 0 && (o->mode == DGX_SH_MEM16 || o->mode == DGX_SH_MEM8);
-        o->full_y = INT_MIN;
+        o->whole.y = INT_MIN;
+        for (int i = 0; dither && i < 4; ++i) o->grain->whole[i].y = INT_MIN;
     }
     dgx_screen_batch_begin(scr);
     return ESP_OK;
@@ -1802,7 +1897,7 @@ typedef uint32_t __attribute__((may_alias)) dgx_co_four_t;
 /* the weights painted, a row at a time; the rows sa..sb-1 are of the weight `full` from side to side */
 static void dgx_co_put(dgx_sh_out_t *o, const uint8_t *w, int x, int y, int from, int cols, int r0, int r1, int sa, int sb, uint32_t full)
 {
-    const bool plain = o->mode == DGX_SH_MEM16 && !o->lut && !o->paper_on;
+    const bool plain = o->mode == DGX_SH_MEM16 && !o->lut && !o->paper_on && !o->grain;
     for (int r = r0; r <= r1; ++r) {
         const uint8_t *row = w + r * DGX_SHAPE_COLUMNS;
         dgx_sh_row_begin(o, y + r);

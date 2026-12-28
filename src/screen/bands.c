@@ -161,7 +161,9 @@ void dgx_bander_mark(dgx_bander_t *bands, int x, int y, int w, int h)
     if (right > bands->width) right = bands->width;
     if (bottom > bands->height) bottom = bands->height;
     if (x >= right || y >= bottom) return;
-    const dgx_bands_span_t span = {.left = (int16_t)(x & ~(bands->step - 1)), .right = (int16_t)((right - 1) | (bands->step - 1))};
+    /* a piece begins at a multiple of 4: the grain of a dither goes by the pixels of the piece, and stands still on the display so */
+    const int              grid = bands->step > 4 ? bands->step : 4;
+    const dgx_bands_span_t span = {.left = (int16_t)(x & ~(grid - 1)), .right = (int16_t)((right - 1) | (bands->step - 1))};
     for (int i = y / DGX_BANDS_ROWS; i <= (bottom - 1) / DGX_BANDS_ROWS; ++i)
         dgx_bands_add(&bands->row[i], span);
 }

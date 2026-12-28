@@ -334,13 +334,15 @@ list(APPEND dgx_priv_requires esp_ringbuf)
 # - The code marked DGX_HOT, what a display behind a bus runs for every window and the shapes made of such
 #   windows, goes into flash in one piece: see src/dgx_hot_priv.h. The code every step of a Tcl script runs, marked
 #   DGXT_HOT, joins it on the chips other than the ESP32: see src/tcl/dgx_tcl_priv.h.
+# - The code marked DGX_ASIDE, what lies among the busy functions and most drawing never calls, goes into a piece of its
+#   own: see src/dgx_hot_priv.h.
 # - The loop of the executor of Tcl and what it calls most go into a piece of their own on the ESP32, and its table of
 #   handlers across from it: DGXT_LOOP, DGXT_NEAR and DGXT_TABLE, there too.
 # - Code kept in IRAM by request, past the flash cache: see docs/pen-en.md, and DGX_JPEG_IN_IRAM and DGX_TCL_IN_IRAM in
 #   Kconfig.
 set(dgx_ldfragments "")
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
-	set(dgx_lf_entries "    * (dgx_hot_flash)\n")
+	set(dgx_lf_entries "    * (dgx_hot_flash)\n    * (dgx_aside_flash)\n")
 	if(CONFIG_DGX_HW_FONT_IN_IRAM)
 		string(APPEND dgx_lf_entries "    hw_font (noflash_text)\n")
 		string(APPEND dgx_lf_entries "    font:dgx_font_glyph (noflash_text)\n")
@@ -367,7 +369,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT dgx_linux)
 		string(APPEND dgx_lf_entries "    * (dgxt_loop_flash);\n        dgxt_loop -> flash_text SORT(name) SURROUND(dgxt_loop)\n")
 	endif()
 	set(dgx_ldfragments "${CMAKE_CURRENT_BINARY_DIR}/dgx.lf")
-	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")
+	file(WRITE "${dgx_ldfragments}" "${dgx_lf_step}[sections:dgx_hot]\nentries:\n    .dgx_hot+\n\n[scheme:dgx_hot_flash]\nentries:\n    dgx_hot -> flash_text\n\n[sections:dgx_aside]\nentries:\n    .dgx_aside+\n\n[scheme:dgx_aside_flash]\nentries:\n    dgx_aside -> flash_text\n\n[mapping:dgx]\narchive: lib${COMPONENT_NAME}.a\nentries:\n${dgx_lf_entries}")
 endif()
 
 idf_component_register(
@@ -407,7 +409,7 @@ if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	endif()
 endif()
 if(dgx_ldfragments)
-	# the section of DGX_HOT has a place only with the fragment
+	# the sections of DGX_HOT and DGX_ASIDE have a place only with the fragment
 	target_compile_definitions(${COMPONENT_LIB} PRIVATE DGX_HOT_SECTION=1)
 	# An Xtensa linker gathers the constants of all functions at the start of the code in flash, far from the
 	# functions that load them. Kept in the function, they lie in the same lines of the flash cache as its code,

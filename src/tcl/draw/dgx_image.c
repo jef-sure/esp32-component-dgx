@@ -81,13 +81,13 @@ static const dgx_output_orientation_t turns[] = {
  * silhouette or a picture of 16 bits does not take them.
  */
 static __attribute__((noinline)) esp_err_t blit_in_colors(dgx_screen_t *scr, int x, int y, const dgx_image_file_t *file, const dgx_image_t *image,
-                                                          const uint16_t *lut, dgx_image_blit_t how)
+                                                          const dgx_tcl_draw_colors_t *table, dgx_image_blit_t how)
 {
     uint32_t colors[256];
     uint8_t  alpha[256];
     if (dgx_image_file_colors(file, scr, colors, alpha) != ESP_OK) return ESP_ERR_INVALID_ARG;
-    for (int i = 0; lut && i < 256; i++) {
-        const int32_t rgb = dgx_tcl_draw_rgb_of_16(lut[i]);
+    for (int i = 0; (table->lut || table->rgb) && i < 256; i++) {
+        const int32_t rgb = dgx_tcl_draw_color_at(table, i);
         colors[i]         = dgx_screen_rgb(scr, (uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb);
     }
     how.colors = colors, how.alpha = alpha;
@@ -98,7 +98,7 @@ dgx_tcl_status_t dgx_tcl_image_image_draw(dgx_tcl_call_t *call, dgx_tcl_value_t 
                                           int32_t index, int32_t scale, dgx_tcl_image_turn_t turn, int32_t color, int32_t bg, int32_t paper, bool soft,
                                           bool silhouette, dgx_tcl_value_t lut)
 {
-    const uint16_t  *table = NULL;
+    dgx_tcl_draw_colors_t table;
     void            *ref;
     dgx_image_t      image;
     dgx_image_blit_t how = {.orientation = turns[turn], .scale = (uint8_t)scale};
@@ -106,8 +106,8 @@ dgx_tcl_status_t dgx_tcl_image_image_draw(dgx_tcl_call_t *call, dgx_tcl_value_t 
     dgx_screen_t *scr = ref;
     if (!index_ok(call, picture, index)) return DGX_TCL_ERROR;
     if (scale < 1 || scale > 255) return dgx_tcl_errorf(call, "bad scale %d: must be from 1 to 255", (int)scale);
-    if (!dgx_tcl_draw_lut_of(call, lut, &table)) return DGX_TCL_ERROR;
-    if (table && (silhouette || picture->kind != DGX_IMAGE_FILE_INDEXED))
+    if (!dgx_tcl_draw_colors_of(call, lut, &table)) return DGX_TCL_ERROR;
+    if ((table.lut || table.rgb) && (silhouette || picture->kind != DGX_IMAGE_FILE_INDEXED))
         return dgx_tcl_error(call, DGX_TCL_LIT("-lut gives the colors of a picture with a palette, not of a mask, a silhouette or a picture of colors"));
     if (bg != -1 && paper != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-bg and -paper exclude each other"));
     const bool mask = picture->kind == DGX_IMAGE_FILE_MASK;
@@ -130,7 +130,7 @@ dgx_tcl_status_t dgx_tcl_image_image_draw(dgx_tcl_call_t *call, dgx_tcl_value_t 
     if (mask || silhouette) how.flags |= DGX_IMAGE_SILHOUETTE;
     if (dgx_image_file_image(picture, (unsigned)index, &image) != ESP_OK)
         return dgx_tcl_error(call, DGX_TCL_LIT("the file gives no picture DGX draws: a file of pixels of another depth than 16"));
-    const esp_err_t err = picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette ? blit_in_colors(scr, (int)x, (int)y, picture, &image, table, how)
+    const esp_err_t err = picture->kind == DGX_IMAGE_FILE_INDEXED && !silhouette ? blit_in_colors(scr, (int)x, (int)y, picture, &image, &table, how)
                                                                                  : dgx_image_blit(scr, (int)x, (int)y, &image, &how);
     if (err == ESP_OK) return DGX_TCL_OK;
     /* an error of DGX with its code, as ESP_ERR ESP_ERR_NO_MEM 257 */

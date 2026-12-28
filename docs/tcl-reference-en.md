@@ -5580,6 +5580,7 @@ The words the commands take:
   | `-paper color` | soft edges and translucent paint are mixed with this color instead of with what lies on the screen |
   | `-linear {x0 y0 x1 y1 color}` | a gradient along the line from `x0 y0`, in the color of the shape, to `x1 y1`, in `color` |
   | `-radial {x0 y0 x1 y1 color}` | a gradient out from `x0 y0`, in the color of the shape, to the circle through `x1 y1`, in `color` |
+  | `-dither` | the colors of the gradient dithered on a screen of 16 bits, so that a slow one shows no bands; nothing without a gradient. See [Dithering](api-en.md#dithering) |
 
   A shape with paint is drawn by the shapes of DGX, see
   [Shapes between pixels](api-en.md#shapes-between-pixels); one without
@@ -5592,7 +5593,7 @@ The words the commands take:
 The commands are checked against their descriptions when the script is
 compiled: `dgx line &screen 0 0 1 1 red` stops the build with
 `expected integer but got "red"`, `dgx circle &screen 0 0 10 0xff -fil`
-with `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, or -radial`.
+with `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, -radial, or -dither`.
 An option is a word written as it is, so a misspelt one stops the build.
 
 The options are read when the command runs, so a firmware keeps the code
@@ -5660,7 +5661,8 @@ dgx line screen x0 y0 x1 y1 color -dash mask -bits n -bg color
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws a line from `x0 y0` to `x1 y1`: one pixel wide by
@@ -5703,7 +5705,8 @@ dgx rect screen x y width height color ?-fill? ?-radius r? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of a rectangle with its top left corner at `x y`, by
@@ -5725,7 +5728,8 @@ dgx circle screen x y radius color ?-fill? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of a circle with its center at `x y`, by
@@ -5745,7 +5749,8 @@ dgx ellipse screen x y rx ry color ?-fill? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of an ellipse with its center at `x y` and its axes
@@ -5783,7 +5788,8 @@ dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Fills the pixels from `inner` to `outer` away from the middle of pixel
@@ -5810,7 +5816,8 @@ dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws a straight line whose width changes evenly from `width0` at
@@ -5840,7 +5847,8 @@ dgx polygon screen points color ?-fill? ?paint?
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws the outline of a polygon of three corners or more, its last corner
@@ -5862,7 +5870,8 @@ dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monot
 ```
 
 `paint` stands for any of `-soft`, `-opacity n`, `-paper color` and one
-gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`:
+gradient, `-linear {x0 y0 x1 y1 color}` or `-radial {x0 y0 x1 y1 color}`,
+with `-dither` or without:
 see "Paint" in [The dgx commands](#the-dgx-commands).
 
 Draws a line through the points, by `dgx_draw_polyline()`: straight from
@@ -6117,7 +6126,7 @@ part is the whole texture unless `tx ty tw th` say otherwise; a size of
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map? ?-dither?
 ```
 
 Lays a part of a texture onto a convex quadrangle of four points, by
@@ -6142,6 +6151,7 @@ than a pixel a frame wants `-soft`.
 | `-opacity n` | the whole texture translucent, from 0, unseen, to 255; for a texture of 8 bits |
 | `-opacities list` | the opacity of single values of a texture of 8 bits, `{value opacity ?value opacity ...?}`, on top of `-opacity` |
 | `-alpha map` | the opacity of every pixel of the texture: a screen in memory of 8 bits at least as large as the texture, whose pixels are the opacities |
+| `-dither` | the colors of `-lut`, a table of `dgx lut new -rgb888`, dithered: a slow shade shows no bands. The grain stands still on the screen while the quadrangle moves, and is that of `dgx vscreen copy -dither` |
 
 The options take a texture of 16 bits on a screen of 16, one of 8 on one
 of 8, or one of 8 on one of 16 with `-lut`. On a screen of 8 bits `-soft`
@@ -6164,6 +6174,7 @@ bad texture: of another depth than the screen, a part outside it, or a quad that
 the texture cannot be read, or the screen takes no windows
 a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
+-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888
 -opacity and -opacities are for a texture of 8 bits: one of 16 takes -alpha
 -alpha is a screen in memory of 8 bits at least as large as the texture
 bad opacity 256: must be from 0 to 255
@@ -6233,7 +6244,7 @@ index past the last is `no picture 9: the file holds 3, from 0`.
 ### dgx image lut
 
 ```
-dgx image lut picture
+dgx image lut picture ?-rgb888?
 ```
 
 Returns the palette of a picture of 1, 4 or 8 bits as a new table of
@@ -6246,6 +6257,9 @@ set night [dgx image lut &map]
 dgx lut set $night 3 0x202840
 dgx image draw &screen 0 0 &map -lut $night
 ```
+
+With `-rgb888` it is a table of exact colors, the ones of the file, as that
+of [`dgx lut new -rgb888`](#dgx-lut-new).
 
 - The place in the table is the value of the pixel. In a palette that is not
   full, the value 0 has no entry and is transparent, and the colors begin
@@ -6690,7 +6704,7 @@ no memory for screens: the program gives it by dgx_tcl_draw_memory()
 
 ```
 dgx vscreen copy source to ?x y? ?-from {x y width height}? ?-scale n? ?-smooth how? ?-turn way? ?-transparent?
-                 ?-opacity n? ?-lut lut? ?-mask color? ?-paper color?
+                 ?-opacity n? ?-lut lut? ?-mask color? ?-paper color? ?-dither?
 ```
 
 Puts the screen in memory `source` on the screen `to`, a display or another
@@ -6709,6 +6723,7 @@ in memory first does not flicker on the display.
 | `-lut lut` | puts a screen of 8 bits on one of 16, each value as its color in the table of [`dgx lut new`](#dgx-lut-new), by `dgx_vscreen8_to_screen16()` |
 | `-mask color` | puts a screen of 8 bits on one of 16 as a shape of one color: a value is how much of the color goes over what lies there, 0 none, 255 all |
 | `-paper color` | with `-mask`, the color goes over this one instead of over what lies there |
+| `-dither` | the colors of `-lut`, a table of `dgx lut new -rgb888`, dithered: a slow shade shows no bands. Not with `-scale 1.5` |
 
 - With `-lut` the picture takes a byte a pixel, and shows in other colors
   with another table, without being drawn again.
@@ -6739,6 +6754,8 @@ the screen copied from is not one in memory
 bad scale 2.5: must be 1.5 or a whole number from 1 to 255
 -smooth is for -scale 1.5, 2, 3 or 4, not 1.0
 -lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8
+-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888
+-dither is for a whole -scale, not 1.5
 the display does not give its pixels back: give the color under the mask by -paper
 -paper is the color under a -mask
 bad part: must be {x y width height}
@@ -6759,7 +6776,7 @@ not in the set, and a script that calls one does not build:
 ### dgx lut new
 
 ```
-dgx lut new ?name? {place color ?place color ...?}
+dgx lut new ?name? {place color ?place color ...?} ?-rgb888?
 ```
 
 Makes a table of 256 colors for screens of 8 bits and returns its
@@ -6784,15 +6801,29 @@ dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 - Without a name the table lives while a value refers to it, with one
   until `dgx lut destroy &heat`, as a screen of
   [`dgx vscreen new`](#dgx-vscreen-new) does.
+- With `-rgb888` the table keeps its colors exact, three bytes each, about 830
+  bytes in all: for `-dither` of [`dgx vscreen copy`](#dgx-vscreen-copy) and
+  [`dgx quad`](#dgx-quad). Without `-dither`, and in every other command, it
+  shows the colors a table without `-rgb888` does.
 - A table is a [vector](#the-vector-commands) of 256 elements of `rgb565`, so
   `$heat(5)` is a color of it, and the commands `vector` read and change it.
   Any other such vector is a table too: `-lut` and the commands `dgx lut` take
-  one of `vector new rgb565 256` or a `vector part` of 256 elements.
+  one of `vector new rgb565 256` or a `vector part` of 256 elements, and
+  vectors of `rgb888` as tables of exact colors.
 - A table of `dgx lut new` takes about 570 bytes of the
   drawing memory, which the program gives by `dgx_tcl_draw_memory()`.
 - The program may lend a table of its own under a name, as it lends
   fonts. A script uses it in `-lut` and reads it by `dgx lut get`, but
   cannot change it, unless the program lends it as a vector.
+
+A dark card whose shade goes slowly from one side to the other, without bands:
+
+```tcl
+set card [dgx vscreen new 120 80 -bits 8]
+dgx rect $card 0 0 120 80 0xff -fill -linear {0 0 0 80 0x808080}
+set shade [dgx lut new {0 0x000005 255 0x505050} -rgb888]
+dgx vscreen copy $card &screen 0 0 -lut $shade -dither
+```
 
 [`vector for`](#vector-for) gives each color by an expression, for a table whose
 colors do not go evenly between a few places:
@@ -6810,7 +6841,7 @@ is an error then, not in the build. The errors of the colors, here and in
 bad colors: must be {place color ?place color ...?}
 bad place 256: must be from 0 to 255
 bad place 9 after 9: the places must grow
-a table of colors is a vector of rgb565 of 256 elements, one after another
+a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another
 no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
 ```
 
@@ -6837,7 +6868,8 @@ dgx lut get lut place
 ```
 
 Returns the color of one value of a table, from 0 to 255, as `0xRRGGBB`
-the way the table keeps it: `0x123456` reads back as `0x103452`. A color
+the way the table keeps it: `0x123456` reads back as `0x103452`, and as it was
+from a table made with `-rgb888`. A color
 read and put back does not change. A table the program lends is read too.
 
 ### dgx lut set
@@ -6876,6 +6908,8 @@ Makes a table a script made the mix of two: `a` at `t` 0, `b` at 1, and in
 between each color on its way from the one to the other. `b` may be a color
 instead of a table: a fade to black or a flash to white. It takes no memory,
 and `lut` may be `a` or `b` itself. A `t` below 0 is 0 and one above 1 is 1.
+Tables with `-rgb888` and without mix with each other; for a `lut` of exact
+colors `a` and `b` should have them too.
 
 ```tcl
 set day   [dgx lut new {0 0x000005 255 0xffffff}]

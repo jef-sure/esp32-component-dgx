@@ -5137,7 +5137,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. The scripts
   only read a lent table, so it may be a constant, cast to `void *`. One the
   scripts may change too is lent as a vector of 256 elements of
-  `DGX_TCL_VECTOR_RGB565`, see [The vector set](#the-vector-set).
+  `DGX_TCL_VECTOR_RGB565`, or, for `-dither`, of `DGX_TCL_VECTOR_RGB888`, see [The vector set](#the-vector-set).
 - A JPEG picture for `dgx jpeg` is the bytes of its file, or a reference: one
   of `romfs jpeg`, or the program's own `dgx_jpeg_t` of
   [dgx_jpeg.h](../include/dgx_jpeg.h) with a picture in memory, lent as
@@ -5204,10 +5204,10 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx display turn` | `dgx_screen_orientation()` |
 | `dgx display refresh`, `dgx display busy` | `dgx_screen_refresh()`, `dgx_screen_busy()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
-| `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; with `-lut` and `-mask`, `dgx_vscreen8_region_to_screen16()` |
+| `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; with `-lut` and `-mask`, `dgx_vscreen8_region_to_screen16()`; with a table of `-rgb888`, `dgx_vscreen8_rgb_region_to_screen16()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
-| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
-| `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()` |
+| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()`; for a table of `-rgb888`, `dgx_rgb_gradient()` |
+| `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()`; for a table of `-rgb888`, `dgx_rgb_mix()`, `dgx_rgb_mix_color()` |
 | `dgx lut get`, `dgx lut destroy` | none |
 | `dgx jpeg size` | `dgx_jpeg_size()` |
 | `dgx jpeg draw` | `dgx_jpeg_draw()` |

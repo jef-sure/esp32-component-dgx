@@ -5128,7 +5128,8 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
   `dgx_tcl_ref_add(&tcl, "&heat", &dgx_tcl_lut_type, heat)`. Такую таблицу
   скрипты только читают, поэтому она может быть константой, приведённой к
   `void *`. Таблицу, которую скрипты могут и менять, программа даёт вектором из
-  256 элементов `DGX_TCL_VECTOR_RGB565`, см. [Набор vector](#набор-vector).
+  256 элементов `DGX_TCL_VECTOR_RGB565` или, для `-dither`,
+  `DGX_TCL_VECTOR_RGB888`, см. [Набор vector](#набор-vector).
 - Картинка JPEG для `dgx jpeg` — это байты её файла либо ссылка: из
   `romfs jpeg` или на собственную запись программы `dgx_jpeg_t` из
   [dgx_jpeg.h](../include/dgx_jpeg.h) с картинкой в памяти, данная как
@@ -5196,10 +5197,10 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx display turn` | `dgx_screen_orientation()` |
 | `dgx display refresh`, `dgx display busy` | `dgx_screen_refresh()`, `dgx_screen_busy()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
-| `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; с `-lut` и `-mask` — `dgx_vscreen8_region_to_screen16()` |
+| `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; с `-lut` и `-mask` — `dgx_vscreen8_region_to_screen16()`; с таблицей `-rgb888` — `dgx_vscreen8_rgb_region_to_screen16()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
-| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()` |
-| `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()` |
+| `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()`; для таблицы `-rgb888` — `dgx_rgb_gradient()` |
+| `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()`; для таблицы `-rgb888` — `dgx_rgb_mix()`, `dgx_rgb_mix_color()` |
 | `dgx lut get`, `dgx lut destroy` | нет |
 | `dgx jpeg size` | `dgx_jpeg_size()` |
 | `dgx jpeg draw` | `dgx_jpeg_draw()` |

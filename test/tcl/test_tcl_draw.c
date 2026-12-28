@@ -796,7 +796,7 @@ static void test_lut(void)
     CHECK(run(&tcl, "puts [catch {dgx lut new {}} e]:$e\n") && said("1:bad colors: must be {place color ?place color ...?}\n"));
     CHECK(run(&tcl, "puts [catch {dgx lut new {0 red}} e]:$e\n") && said("1:expected integer but got \"red\"\n"));
     CHECK(run(&tcl, "puts [catch {dgx lut new 1 2 3} e]:$e\n") &&
-          said("1:wrong # args: should be \"dgx lut new ?name? colors\"\n"));
+          said("1:wrong # args: should be \"dgx lut new ?name? colors ?-rgb888?\"\n"));
     clear();
     CHECK(run(&tcl, "dgx vscreen copy $p &screen -lut $l\n"));
     dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
@@ -858,6 +858,92 @@ static void test_lut(void)
     CHECK(pixels.used == 0);
 }
 
+/* a table of exact colors, dgx lut new -rgb888: as another one without -dither, and dithered with it */
+static void test_exact(void)
+{
+    dgx_tcl_t        tcl;
+    static uint8_t   exact[256][3], other[256][3];
+    uint16_t         lut[256];
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(16384);
+    clear();
+    CHECK(setup(&tcl, 8192));
+    dgx_tcl_draw_memory(&pixels);
+    CHECK(run(&tcl, "set l [dgx lut new -rgb888 {0 0x000005 255 0x909090}]\nputs [format %06x [dgx lut get $l 1]]\n") && said("010106\n"));
+    CHECK(pixels.used >= 768 && pixels.used <= 848);
+    dgx_rgb_gradient(exact, 0, 256, 0x000005, 0x909090);
+    dgx_lut_from_rgb(lut, 0, 256, exact);
+    CHECK(run(&tcl, "set p [dgx vscreen new 20 16 -bits 8]\nfor {set i 0} {$i < 320} {incr i} {\n"
+                    "dgx pixel set $p [expr {$i % 20}] [expr {$i / 20}] [expr {$i * 255 / 319 * 0x10101}]}\n"));
+    dgx_screen_t *p = dgx_vscreen_init(20, 16, 8, DgxScreenRGB);
+    for (int i = 0; i < 320; i++) dgx_set_pixel(p, i % 20, i / 20, rgb(p, (uint32_t)(i * 255 / 319) * 0x10101u));
+    /* the word of a dither puts it on, and nothing else is changed */
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen 3 4 -lut $l\n"));
+    dgx_vscreen8_to_screen16(expect, 3, 4, p, lut, 0);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen 3 4 -lut $l -dither\n"));
+    CHECK(!same(screen, expect));
+    dgx_vscreen8_rgb_to_screen16(expect, 3, 4, p, exact, DGX_VSCREEN_DITHER);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "dgx vscreen copy $p &screen 5 1 -lut $l -dither -scale 2 -turn 90 -transparent -opacity 100 -from {1 2 9 8}\n"));
+    dgx_vscreen8_rgb_region_to_screen16(expect, 5, 1, p, 1, 2, 9, 8, exact,
+                                        DGX_VSCREEN_DITHER | DGX_VSCREEN_SCALE(2) | DGX_VSCREEN_ORIENTED(DgxOutputRotate90CW) |
+                                            DGX_VSCREEN_TRANSPARENT | DGX_VSCREEN_ALPHA(100));
+    CHECK(same(screen, expect));
+    /* a quad */
+    for (int way = 0; way < 2; way++) {
+        CHECK(run(&tcl, way ? "dgx quad &screen {4 5 40 6 38 30 2 28} $p -lut $l -dither -soft -bilinear\n"
+                            : "dgx quad &screen {4 5 40 6 38 30 2 28} $p -lut $l -soft -bilinear\n"));
+        const dgx_texture_quad_t q = {.x = {64, 640, 608, 32}, .y = {80, 96, 480, 448}, .texture = p, .tw = 20, .th = 16, .rgb = exact,
+                                      .flags = DGX_TEXTURE_SOFT | DGX_TEXTURE_BILINEAR | (way ? DGX_TEXTURE_DITHER : 0u)};
+        CHECK(dgx_draw_texture_quad_with(expect, &q) == ESP_OK && same(screen, expect));
+    }
+    /* a gradient, and paint of one color, which has nothing to dither */
+    CHECK(run(&tcl, "dgx rect &screen 0 0 40 30 0x4a4a4a -fill -linear {0 0 0 30 0x1c1c1c} -dither\n"));
+    dgx_round_rectangle_t r = {.w = 640, .h = 480, .paint = {.color = rgb(expect, 0x4a4a4a), .color2 = rgb(expect, 0x1c1c1c), .gx = {8, 8}, .gy = {8, 488},
+                                                             .flags = DGX_PAINT_LINEAR | DGX_PAINT_DITHER}};
+    CHECK(dgx_fill_round_rectangle_with(expect, &r) == ESP_OK && same(screen, expect));
+    CHECK(run(&tcl, "dgx rect &screen 2 2 10 10 0x123456 -fill -dither\ndgx rect &screen 20 2 10 10 0x654321 -dither\n"));
+    dgx_fill_rectangle(expect, 2, 2, 10, 10, rgb(expect, 0x123456)), dgx_draw_rectangle(expect, 20, 2, 10, 10, rgb(expect, 0x654321));
+    CHECK(same(screen, expect));
+    /* the tables changed: a part, the whole, mixes of the two kinds and with a color, into the table itself too */
+    CHECK(run(&tcl, "set m [dgx lut new -rgb888 {0 0x102030 255 0x405060}]\ndgx lut set $l 10 0x010203 20 0x0b0c0d\ndgx lut mix $l $l $m 0.4\n"
+                    "dgx lut mix $l $l 0x808182 0.1\ndgx vscreen copy $p &screen -lut $l -dither\nputs [format %06x [dgx lut get $l 10]]\n"));
+    dgx_rgb_gradient(other, 0, 256, 0x102030, 0x405060);
+    dgx_rgb_gradient(exact, 10, 11, 0x010203, 0x0b0c0d);
+    dgx_rgb_mix(exact, 0, 256, exact, other, 102);
+    dgx_rgb_mix_color(exact, 0, 256, exact, 0x808182, 26);
+    char text[16];
+    snprintf(text, sizeof text, "%02x%02x%02x\n", exact[10][0], exact[10][1], exact[10][2]);
+    CHECK(said(text));
+    dgx_vscreen8_rgb_to_screen16(expect, 0, 0, p, exact, DGX_VSCREEN_DITHER);
+    CHECK(same(screen, expect));
+    /* exact colors mixed into a table of 16 bits, and those of 16 bits into an exact one */
+    CHECK(run(&tcl, "set c [dgx lut new {0 0}]\ndgx lut mix $c $l $m 0.5\ndgx vscreen copy $p &screen -lut $c\ndgx lut fill $c {0 0xff8040}\n"
+                    "dgx lut mix $m $c 0 0\nputs [format %06x [dgx lut get $m 3]]\n") && said("ff8242\n"));
+    dgx_lut_mix(lut, 0, 256, exact, other, 128);
+    dgx_vscreen8_to_screen16(expect, 0, 0, p, lut, 0);
+    CHECK(same(screen, expect));
+    /* a vector of the scripts is such a table, and a layer takes one as its colors of 16 bits */
+    CHECK(run(&tcl, "set v [vector new rgb888 256]\ndgx lut fill $v {0 0x112233}\nputs [format %06x [dgx lut get $v 9]]\n"
+                    "set s [dgx vscreen new 8 8]\nset q [dgx vscreen new 8 8 -bits 8]\ndgx fill $q 0x050505\nset o [dgx overlay new $s $q 0 0 $v]\n"
+                    "set u [dgx vscreen new 8 8]\ndgx vscreen copy $u $s\nputs [format %06x [dgx pixel get $s 1 1]]\ndgx overlay destroy $o\n") &&
+          said("112233\n102031\n"));
+    /* what the word is not for */
+    CHECK(run(&tcl, "puts [catch {dgx vscreen copy $p &screen -lut $c -dither} e]:$e\nputs [catch {dgx quad &screen {0 0 9 0 9 9 0 9} $p -dither} e]:$e\n"
+                    "puts [catch {dgx vscreen copy $p &screen -lut $l -dither -scale 1.5} e]:$e\n") &&
+          said("1:-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888\n"
+               "1:-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888\n1:-dither is for a whole -scale, not 1.5\n"));
+    /* the example of docs/tcl-reference: neighbours of a row differ, as in no table of 16 bits */
+    CHECK(run(&tcl, "set card [dgx vscreen new 120 80 -bits 8]\ndgx rect $card 0 0 120 80 0xff -fill -linear {0 0 0 80 0x808080}\n"
+                    "set shade [dgx lut new {0 0x000005 255 0x505050} -rgb888]\ndgx vscreen copy $card &screen 0 0 -lut $shade -dither\n"
+                    "set n 0\nfor {set y 0} {$y < 16} {incr y} {incr n [expr {[dgx pixel get &screen 0 $y] != [dgx pixel get &screen 1 $y]}]}\n"
+                    "puts [expr {$n > 8}]\n") && said("1\n"));
+    dgx_screen_destroy(&p);
+    CHECK(!error[0]);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+}
+
 /* a table of colors is a vector of 256 colors of rgb565: the commands vector change one, and -lut takes any such vector */
 static void test_lut_vector(void)
 {
@@ -913,12 +999,12 @@ static void test_lut_vector(void)
     CHECK(run(&tcl, "set a [vector new uint8 256]\nset b [vector new rgb565 16]\nset c [vector part [vector new rgb565 {32 16}] {0 0} {16 16}]\n"
                     "foreach v \"$a $b $c\" {puts [catch {dgx vscreen copy $p &screen -lut $v} e]:$e}\n"
                     "puts [catch {dgx lut set $a 0 0} e]:$e\nputs [catch {dgx lut get $b 0} e]:$e\nputs [catch {dgx lut destroy $b} e]:$e\nputs [vector size $b]\n") &&
-          said("1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
-               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
-               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
-               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
-               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n"
-               "1:a table of colors is a vector of rgb565 of 256 elements, one after another\n16\n"));
+          said("1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n"
+               "1:a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another\n16\n"));
     /* vector destroy lets a table go too, its memory after the last part of it */
     CHECK(run(&tcl, "dgx vscreen destroy $p\nset g {}\n"));
     const size_t held = pixels.used;
@@ -957,6 +1043,13 @@ static void test_picture_lut(void)
              (unsigned)on16((uint32_t)set_file.palette[4] << 16 | (uint32_t)set_file.palette[5] << 8 | set_file.palette[6]));
     CHECK(run(&tcl, "set l [dgx image lut &set]\nputs \"[dgx lut get $l 0] [dgx lut get $l 1] [dgx lut get $l 2] [dgx lut get $l 3]\"\n") && said(want));
     CHECK(pixels.used >= 512 && pixels.used <= 592);
+    /* and an exact one the colors as the file has them */
+    snprintf(want, sizeof want, "0 %u 0\n", (unsigned)((uint32_t)set_file.palette[4] << 16 | (uint32_t)set_file.palette[5] << 8 | set_file.palette[6]));
+    CHECK(run(&tcl, "set e [dgx image lut &set -rgb888]\nputs \"[dgx lut get $e 0] [dgx lut get $e 2] [dgx lut get $e 3]\"\n") && said(want));
+    CHECK(run(&tcl, "dgx fill &screen 0x204060\ndgx image draw &screen 5 6 &set -index 2 -scale 3 -lut $e\ndgx lut destroy $e\n"));
+    dgx_image_blit_t own = {.scale = 3, .colors = colors, .alpha = alpha};
+    dgx_fill_rectangle(expect, 0, 0, 64, 48, rgb(expect, 0x204060));
+    CHECK(dgx_image_blit(expect, 5, 6, &image, &own) == ESP_OK && same(screen, expect));
     /* drawn through its own table it is the picture as it is */
     CHECK(run(&tcl, "dgx fill &screen 0x204060\ndgx image draw &screen 5 6 &set -index 2 -scale 3 -lut $l\n"));
     dgx_image_blit_t how = {.scale = 3, .colors = colors, .alpha = alpha};
@@ -1084,13 +1177,13 @@ static void test_compile(void)
 {
     CHECK(refused(&cmds, "dgx line &screen 0 0 1 1 0xffffff\ndgx rect &screen 0 0 4 4 0 -fill\ndgx text draw &screen 0 9 hi -bg 0 -font &f\n", ""));
     CHECK(refused(&cmds, "set s [dgx vscreen new 4 4 -bits 8]\ndgx vscreen copy $s &screen -transparent 5 6\ndgx pixel get $s 0 0\ndgx vscreen destroy $s\n", ""));
-    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value? ?-dash value? ?-bits value? ?-bg value?\""));
+    CHECK(refused(&cmds, "dgx line &screen 0 0 1 1\n", "wrong # args: should be \"dgx line screen x0 y0 x1 y1 color ?-width value? ?-round? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value? ?-dither? ?-dash value? ?-bits value? ?-bg value?\""));
     CHECK(refused(&cmds, "dgx fill &screen red\n", "expected integer but got \"red\""));
-    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill, -soft, -opacity, -paper, -linear, or -radial"));
-    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
+    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 -fil\n", "bad option \"-fil\": must be -fill, -soft, -opacity, -paper, -linear, -radial, or -dither"));
+    CHECK(refused(&cmds, "dgx circle &screen 1 2 3 4 5\n", "wrong # args: should be \"dgx circle screen x y radius color ?-fill? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value? ?-dither?\""));
     CHECK(refused(&cmds, "dgx text draw &screen 0 0 hi -font title\n", "expected reference to font but got \"title\""));
     /* the options are words of the script as they are: a flag from a variable is a value, here one too many */
-    CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill? ?-radius value? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value?\""));
+    CHECK(refused(&cmds, "set f -fill\ndgx rect &screen 0 0 1 1 0 $f\n", "wrong # args: should be \"dgx rect screen x y width height color ?-fill? ?-radius value? ?-soft? ?-opacity value? ?-paper value? ?-linear value? ?-radial value? ?-dither?\""));
     CHECK(!strncmp(compiled(&cmds, "dgx arcs &screen\n"), "unknown or ambiguous subcommand \"arcs\": must be arc,", 52));
     CHECK(refused(&cmds, "dgx vscreen new 1 1 -bits many\n", "expected integer but got \"many\""));
     /* the words of a group, told apart at build time */
@@ -3209,6 +3302,7 @@ int main(void)
     test_vscreen();
     test_copy();
     test_lut();
+    test_exact();
     test_lut_vector();
     test_picture_lut();
     test_quad_with();

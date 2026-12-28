@@ -5603,6 +5603,7 @@ gpio on 0 falling pressed
   | `-paper color` | мягкие края и полупрозрачная краска смешиваются с этим цветом, а не с тем, что лежит на экране |
   | `-linear {x0 y0 x1 y1 color}` | переход цвета вдоль линии от `x0 y0`, где цвет фигуры, до `x1 y1`, где `color` |
   | `-radial {x0 y0 x1 y1 color}` | переход цвета от `x0 y0`, где цвет фигуры, к окружности через `x1 y1`, где `color` |
+  | `-dither` | дизеринг градиента на экране в 16 бит, чтобы на плавном переходе не было видно полос; без градиента ничего не меняет. См. [Дизеринг](api-ru.md#дизеринг) |
 
   Фигуру с краской рисуют фигуры DGX, см.
   [Фигуры между пикселями](api-ru.md#фигуры-между-пикселями), фигуру без
@@ -5616,7 +5617,7 @@ gpio on 0 falling pressed
 Команды проверяются по описаниям при компиляции скрипта:
 `dgx line &screen 0 0 1 1 red` останавливает сборку с ошибкой
 `expected integer but got "red"`, `dgx circle &screen 0 0 10 0xff -fil`
-— с ошибкой `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, or -radial`.
+— с ошибкой `bad option "-fil": must be -fill, -soft, -opacity, -paper, -linear, -radial, or -dither`.
 Опция — слово, записанное как есть, поэтому опечатка в ней останавливает
 сборку.
 
@@ -5684,7 +5685,8 @@ dgx line screen x0 y0 x1 y1 color -dash mask -bits n -bg color
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует линию от `x0 y0` до `x1 y1`: в одну точку толщиной через
@@ -5726,7 +5728,8 @@ dgx rect screen x y width height color ?-fill? ?-radius r? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует контур прямоугольника с левым верхним углом в `x y`, через
@@ -5747,7 +5750,8 @@ dgx circle screen x y radius color ?-fill? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует окружность с центром в `x y`, через `dgx_draw_circle()`, а с
@@ -5766,7 +5770,8 @@ dgx ellipse screen x y rx ry color ?-fill? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует контур эллипса с центром в `x y` и осями вдоль строк и столбцов,
@@ -5802,7 +5807,8 @@ dgx ring screen x y inner outer color ?-from a? ?-to b? ?-round? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Заливает точки, которые лежат от середины точки `x y` дальше `inner` и не
@@ -5829,7 +5835,8 @@ dgx wedge screen x0 y0 x1 y1 width0 width1 color ?-round? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует прямую, толщина которой ровно меняется от `width0` в `x0 y0` до
@@ -5858,7 +5865,8 @@ dgx polygon screen points color ?-fill? ?краска?
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует контур многоугольника из трёх углов и больше, последний угол
@@ -5881,7 +5889,8 @@ dgx polyline screen points color ?-width w? ?-closed? ?-round? ?-smooth? ?-monot
 ```
 
 `краска` — это любые из опций `-soft`, `-opacity n`, `-paper color` и один
-градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`:
+градиент, `-linear {x0 y0 x1 y1 color}` или `-radial {x0 y0 x1 y1 color}`,
+с `-dither` или без неё:
 см. «Краска» в разделе [Команды dgx](#команды-dgx).
 
 Рисует линию через точки, через `dgx_draw_polyline()`: прямо от одной к
@@ -6133,7 +6142,7 @@ dgx texture screen x y width height texture ?tx ty tw th?
 ### dgx quad
 
 ```
-dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map?
+dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?-bilinear? ?-paper color? ?-opacity n? ?-opacities list? ?-alpha map? ?-dither?
 ```
 
 Кладёт часть текстуры на выпуклый четырёхугольник из четырёх точек, через
@@ -6157,6 +6166,7 @@ dgx quad screen points texture ?tx ty tw th? ?-lut lut? ?-transparent? ?-soft? ?
 | `-opacity n` | вся текстура полупрозрачна: от 0, не видна, до 255; для текстуры в 8 бит |
 | `-opacities list` | непрозрачность отдельных значений текстуры в 8 бит, `{value opacity ?value opacity ...?}`, вместе с `-opacity` |
 | `-alpha map` | непрозрачность каждой точки текстуры: экран в памяти в 8 бит, не меньше текстуры, точки которого и есть непрозрачность |
+| `-dither` | дизеринг цветов `-lut`, таблицы из `dgx lut new -rgb888`: на плавном переходе не видно полос. Четырёхугольник движется, а зерно стоит на экране на месте, и оно то же, что у `dgx vscreen copy -dither` |
 
 С опциями текстура в 16 бит ложится на экран в 16, в 8 — на экран в 8, а
 с `-lut` в 8 — на экран в 16. На экране в 8 бит `-soft` и `-bilinear`
@@ -6179,6 +6189,7 @@ bad texture: of another depth than the screen, a part outside it, or a quad that
 the texture cannot be read, or the screen takes no windows
 a texture of 8 bits on a screen of 16: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut
 -lut puts a texture of 8 bits on a screen of 16, not one of 16 bits on one of 16
+-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888
 -opacity and -opacities are for a texture of 8 bits: one of 16 takes -alpha
 -alpha is a screen in memory of 8 bits at least as large as the texture
 bad opacity 256: must be from 0 to 255
@@ -6246,7 +6257,7 @@ dgx image size picture ?-index n?
 ### dgx image lut
 
 ```
-dgx image lut picture
+dgx image lut picture ?-rgb888?
 ```
 
 Возвращает палитру картинки в 1, 4 или 8 бит новой таблицей цветов, такой
@@ -6259,6 +6270,9 @@ set night [dgx image lut &map]
 dgx lut set $night 3 0x202840
 dgx image draw &screen 0 0 &map -lut $night
 ```
+
+С `-rgb888` это таблица точных цветов, таких, как в файле, — как из
+[`dgx lut new -rgb888`](#dgx-lut-new).
 
 - Место в таблице — значение точки. В неполной палитре у значения 0 записи
   нет, оно прозрачное, а цвета начинаются с 1. Значение без записи в
@@ -6701,7 +6715,7 @@ no memory for screens: the program gives it by dgx_tcl_draw_memory()
 
 ```
 dgx vscreen copy source to ?x y? ?-from {x y width height}? ?-scale n? ?-smooth how? ?-turn way? ?-transparent?
-                 ?-opacity n? ?-lut lut? ?-mask color? ?-paper color?
+                 ?-opacity n? ?-lut lut? ?-mask color? ?-paper color? ?-dither?
 ```
 
 Кладёт экран в памяти `source` на экран `to` — дисплей или другой экран в
@@ -6720,6 +6734,7 @@ dgx vscreen copy source to ?x y? ?-from {x y width height}? ?-scale n? ?-smooth 
 | `-lut lut` | кладёт экран в 8 бит на экран в 16, каждое значение — цветом из таблицы [`dgx lut new`](#dgx-lut-new), через `dgx_vscreen8_to_screen16()` |
 | `-mask color` | кладёт экран в 8 бит на экран в 16 как форму одного цвета: значение говорит, сколько этого цвета ложится поверх того, что есть на экране, 0 — нисколько, 255 — целиком |
 | `-paper color` | вместе с `-mask`: цвет ложится поверх этого, а не того, что есть на экране |
+| `-dither` | дизеринг цветов `-lut`, таблицы из `dgx lut new -rgb888`: на плавном переходе не видно полос. Не вместе с `-scale 1.5` |
 
 - С `-lut` картинка занимает байт на точку, а с другой таблицей видна в
   других цветах, и рисовать её заново не надо.
@@ -6748,6 +6763,8 @@ the screen copied from is not one in memory
 bad scale 2.5: must be 1.5 or a whole number from 1 to 255
 -smooth is for -scale 1.5, 2, 3 or 4, not 1.0
 -lut puts a screen of 8 bits on one of 16, not one of 8 bits on one of 8
+-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888
+-dither is for a whole -scale, not 1.5
 the display does not give its pixels back: give the color under the mask by -paper
 -paper is the color under a -mask
 bad part: must be {x y width height}
@@ -6768,7 +6785,7 @@ dgx vscreen destroy screen
 ### dgx lut new
 
 ```
-dgx lut new ?name? {place color ?place color ...?}
+dgx lut new ?name? {place color ?place color ...?} ?-rgb888?
 ```
 
 Создаёт таблицу из 256 цветов для экранов в 8 бит и возвращает ссылку на
@@ -6792,15 +6809,29 @@ dgx vscreen copy $map &screen 0 0 -lut &heat -scale 4
 - Без имени таблица живёт, пока на неё ссылается хоть одно значение, с
   именем — до `dgx lut destroy &heat`, как экран из
   [`dgx vscreen new`](#dgx-vscreen-new).
+- С `-rgb888` таблица хранит точные цвета, по три байта, всего около 830 байт:
+  для опции `-dither` команд [`dgx vscreen copy`](#dgx-vscreen-copy) и
+  [`dgx quad`](#dgx-quad). Без `-dither` и во всех других командах цвета те же,
+  что у таблицы без `-rgb888`.
 - Таблица — это [вектор](#команды-vector) из 256 элементов `rgb565`: `$heat(5)`
   даёт её цвет, а команды `vector` её читают и меняют. Любой другой такой вектор
   — тоже таблица: `-lut` и команды `dgx lut` берут и `vector new rgb565 256`, и
-  `vector part` из 256 элементов.
+  `vector part` из 256 элементов, а векторы из `rgb888` — как таблицы точных
+  цветов.
 - Таблица из `dgx lut new` занимает около 570 байт памяти
   рисования, которую программа даёт через `dgx_tcl_draw_memory()`.
 - Программа может дать под именем свою таблицу, как даёт шрифты. Скрипт
   берёт её в `-lut` и читает через `dgx lut get`, а изменить не может, если
   только программа не дала её вектором.
+
+Тёмная карточка, тон которой медленно меняется от края к краю, без полос:
+
+```tcl
+set card [dgx vscreen new 120 80 -bits 8]
+dgx rect $card 0 0 120 80 0xff -fill -linear {0 0 0 80 0x808080}
+set shade [dgx lut new {0 0x000005 255 0x505050} -rgb888]
+dgx vscreen copy $card &screen 0 0 -lut $shade -dither
+```
 
 [`vector for`](#vector-for) вычисляет каждый цвет по выражению — для таблицы, в
 которой цвета не переходят плавно между несколькими местами:
@@ -6818,7 +6849,7 @@ vector for $squares i {($i * $i / 255) << 16 | $i << 8}
 bad colors: must be {place color ?place color ...?}
 bad place 256: must be from 0 to 255
 bad place 9 after 9: the places must grow
-a table of colors is a vector of rgb565 of 256 elements, one after another
+a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another
 no memory for tables of colors: the program gives it by dgx_tcl_draw_memory()
 ```
 
@@ -6845,7 +6876,8 @@ dgx lut get lut place
 ```
 
 Возвращает цвет одного значения таблицы, от 0 до 255, в виде `0xRRGGBB`,
-каким его хранит таблица: `0x123456` читается обратно как `0x103452`. Если
+каким его хранит таблица: `0x123456` читается обратно как `0x103452`, а из
+таблицы, созданной с `-rgb888`, — без изменений. Если
 прочитанный цвет записать обратно, он не изменится. Таблица, которую дала
 программа, тоже читается.
 
@@ -6885,7 +6917,9 @@ dgx lut mix lut a b t
 это `a`, при 1 — `b`, а между ними каждый цвет — на пути от одного к
 другому. Вместо таблицы `b` может быть цветом: так картинка гаснет в чёрный
 или вспыхивает белым. Команда не берёт памяти, и `lut` может быть самой `a`
-или `b`. `t` меньше 0 — это 0, больше 1 — это 1.
+или `b`. `t` меньше 0 — это 0, больше 1 — это 1. Таблицы с `-rgb888` и без
+неё смешиваются друг с другом; если точные цвета нужны в `lut`, пусть они
+будут и в `a`, и в `b`.
 
 ```tcl
 set day   [dgx lut new {0 0x000005 255 0xffffff}]

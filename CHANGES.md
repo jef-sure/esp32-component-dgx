@@ -14,6 +14,19 @@ Added:
 - Tcl: `dgx qr draw` draws the QR code of a text, or a code `dgx qr new` made
   once to be drawn many times; `dgx qr size` and `dgx qr module` read a code
   module by module.
+- **Dithering for screens of 16 bits**, for shades that change slowly and show
+  bands in RGB565. `dgx_vscreen8_rgb_to_screen16()` and
+  `dgx_vscreen8_rgb_region_to_screen16()` put an 8-bit screen through a table of
+  RGB888 colors, dithered with `DGX_VSCREEN_DITHER`; `dgx_texture_quad_t` takes
+  such a table in `rgb`, with `DGX_TEXTURE_DITHER`, and mixes its exact colors
+  when bilinear; `DGX_PAINT_DITHER` dithers the gradients of the shapes. The
+  grain stands still on the screen while a picture moves over it. The tables are
+  filled by `dgx_rgb_gradient()`, `dgx_rgb_mix()` and `dgx_rgb_mix_color()`. On
+  an ESP32 a bilinear quad of 148 by 62 pixels takes 6.1 ms dithered and 4.3 ms
+  without, a copy of that size 1.0 and 0.6 ms. See docs/api-en.md, "Dithering".
+- Tcl: `dgx lut new -rgb888` and `dgx image lut -rgb888` make tables of exact
+  colors, and `-dither` dithers `dgx vscreen copy`, `dgx quad` and the gradients
+  of the shapes.
 
 Changed:
 
@@ -32,6 +45,9 @@ Changed:
   the rest of the program. On an Elecrow CrowPanel 2.1", turned, with 0.3 ms a
   band, builds that differed only in that gave 30 to 60 frames a second and now
   give 60.
+- A piece of a picture sent by bands begins at a multiple of 4 pixels, where it
+  could begin at 2 or 1 on some displays: the grain of a dither stands still
+  then, whatever has changed.
 - **Large letters cost less where only a part of them is drawn:** in a band, or
   under any other clip of the screen, bitmap fonts go through only the columns
   and rows of a letter that lie inside, not through all of it.

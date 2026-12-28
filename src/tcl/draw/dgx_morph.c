@@ -410,14 +410,13 @@ void dgx_tcl_morphs_glow_release(dgx_tcl_glow_t *g)
     free(g);
 }
 
-/* the colors of a table, RGB565, as a glow of the depth takes them */
-static void glow_lut(dgx_tcl_glow_t *g, const uint16_t *lut, uint32_t *colors)
+/* the colors of a table as a glow of the depth takes them */
+static void glow_lut(dgx_tcl_glow_t *g, const dgx_tcl_draw_colors_t *table, uint32_t *colors)
 {
     for (int i = 0; i < 256; i++) {
-        /* the bits of a part repeated below it: the full 31 or 63 is 255 */
-        const uint32_t c = lut[i], r = c >> 11, green = c >> 5 & 63, b = c & 31;
-        const uint8_t  r8 = (uint8_t)(r << 3 | r >> 2), g8 = (uint8_t)(green << 2 | green >> 4), b8 = (uint8_t)(b << 3 | b >> 2);
-        colors[i] = g->bits == 16 ? c : g->bits == 18 ? dgx_rgb_to_18(r8, g8, b8) : dgx_rgb_to_24(r8, g8, b8);
+        const uint32_t c = (uint32_t)dgx_tcl_draw_color_at(table, i);
+        const uint8_t  r8 = (uint8_t)(c >> 16), g8 = (uint8_t)(c >> 8), b8 = (uint8_t)c;
+        colors[i] = g->bits == 16 ? dgx_rgb_to_16(r8, g8, b8) : g->bits == 18 ? dgx_rgb_to_18(r8, g8, b8) : dgx_rgb_to_24(r8, g8, b8);
     }
     dgx_morph_glow_set_lut(g->glow, colors);
 }
@@ -425,26 +424,27 @@ static void glow_lut(dgx_tcl_glow_t *g, const uint16_t *lut, uint32_t *colors)
 dgx_tcl_status_t dgx_tcl_morphs_glow_new(dgx_tcl_call_t *call, int32_t width, int32_t height, int32_t cell, dgx_tcl_value_t table, int32_t blur,
                                          int32_t bits)
 {
-    const uint16_t *lut;
+    dgx_tcl_draw_colors_t lut;
     if (width < 1 || width > GLOW_SIDE_MAX || height < 1 || height > GLOW_SIDE_MAX)
         return dgx_tcl_errorf(call, "bad size %dx%d: a glow is from 1x1 to %dx%d", (int)width, (int)height, GLOW_SIDE_MAX, GLOW_SIDE_MAX);
     if (cell < 1 || cell > SCALE_MAX) return dgx_tcl_errorf(call, "bad cell %d: must be from 1 to %d", (int)cell, SCALE_MAX);
     if (blur < 0 || blur > BLUR_MAX) return dgx_tcl_errorf(call, "bad blur %d: must be from 0 to %d", (int)blur, BLUR_MAX);
     if (bits != 16 && bits != 18 && bits != 24) return dgx_tcl_errorf(call, "bad bits %d: a glow is of 16, 18, or 24", (int)bits);
-    if (!dgx_tcl_draw_lut_of(call, table, &lut)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_colors_of(call, table, &lut)) return DGX_TCL_ERROR;
 
+    const bool      given  = lut.lut || lut.rgb;
     dgx_tcl_glow_t *g      = calloc(1, sizeof *g);
-    uint32_t       *colors = g && lut ? malloc(256 * sizeof *colors) : NULL;
+    uint32_t       *colors = g && given ? malloc(256 * sizeof *colors) : NULL;
     if (g) {
         g->bits = (int)bits, g->blur = (int)blur, g->dot = dgx_morph_glow_dot;
-        if (!lut || colors) g->glow = dgx_morph_glow_create((int)width, (int)height, (int)cell, (uint8_t)bits);
+        if (!given || colors) g->glow = dgx_morph_glow_create((int)width, (int)height, (int)cell, (uint8_t)bits);
     }
     if (!g || !g->glow || (blur && dgx_morph_glow_set_filter(g->glow, dgx_morph_glow_blur, &g->blur) != ESP_OK)) {
         free(colors);
         if (g) dgx_tcl_morphs_glow_release(g);
         return dgx_tcl_errorf(call, "no memory for a glow of %dx%d", (int)width, (int)height);
     }
-    if (lut) glow_lut(g, lut, colors);
+    if (given) glow_lut(g, &lut, colors);
     free(colors);
     return dgx_tcl_return_ref(call, &dgx_tcl_morphs_glow_type, g);
 }

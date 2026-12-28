@@ -21,20 +21,34 @@
 /** The vector a word refers to, of any type and size; NULL for another word, which the command goes on reading. */
 dgx_tcl_vector_t *dgx_tcl_draw_vector_of(dgx_tcl_call_t *call, dgx_tcl_value_t word);
 
-/** Whether a vector is a table of colors: 256 of RGB565, one after another. False with the error of Tcl set. */
+/** Whether a vector is a table of colors: 256 of RGB565 or of RGB888, one after another. False with the error of Tcl set. */
 bool dgx_tcl_draw_is_table(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v);
 
+/** The colors of a table: one of the two, as the table holds them, and neither for {}. */
+typedef struct {
+    const uint16_t *lut;       /**< RGB565 */
+    const uint8_t (*rgb)[3];   /**< RGB888 */
+} dgx_tcl_draw_colors_t;
+
 /**
- * The colors of a table a word refers to: a vector, as dgx lut new makes one, or an array the program lends as a
- * reference of dgx_tcl_lut_type; NULL for {}. False with the error of Tcl set for a word that is neither.
+ * The colors of a table a word refers to: a vector, as dgx lut new makes one, or an array of RGB565 the program lends
+ * as a reference of dgx_tcl_lut_type; neither for {}. False with the error of Tcl set for a word that is no table.
  */
-bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut);
+bool dgx_tcl_draw_colors_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, dgx_tcl_draw_colors_t *colors);
 
 /** A color of a table as 0xRRGGBB, the high bits of each channel repeated below, as dgx pixel get gives one of 16 bits. */
 static inline int32_t dgx_tcl_draw_rgb_of_16(uint16_t color)
 {
     const uint32_t r = color >> 11, g = (color >> 5) & 0x3fu, b = color & 0x1fu;
     return (int32_t)((r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2));
+}
+
+/** The color at a place of a table that has colors, as 0xRRGGBB. */
+static inline int32_t dgx_tcl_draw_color_at(const dgx_tcl_draw_colors_t *colors, int place)
+{
+    if (!colors->rgb) return dgx_tcl_draw_rgb_of_16(colors->lut[place]);
+    const uint8_t *c = colors->rgb[place];
+    return (int32_t)((uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]);
 }
 
 /** The drawing memory given now, NULL for none. */

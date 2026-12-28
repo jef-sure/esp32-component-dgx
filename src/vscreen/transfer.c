@@ -19,12 +19,15 @@
 #include "dgx_pixels.h"
 #include "dgx_draw.h"
 #include "dgx_halves_priv.h"
+#include "dgx_lut.h"
 #include "dgx_overlay_priv.h"
 #include "dgx_scale_priv.h"
 #include "dgx_screen_with_bus.h"
 #include "dgx_vscreen_priv.h"
 #include "dgx_vscreen.h"
 #include "../dgx_clip_priv.h"
+#include "../dgx_dither_priv.h"
+#include "../dgx_hot_priv.h"
 
 static const char TAG[] = "DGX V-Screen";
 
@@ -42,10 +45,15 @@ typedef struct {
     uint32_t weight; /* of the picture over what lies under it, 0 to 32: 32 without DGX_VSCREEN_ALPHA */
 } dgx_transfer_asked_t;
 
-/* whole scales and 1.5 are taken, no other fraction */
+/* whole scales and 1.5 are taken, no other fraction; a dither only by the calls that take exact colors, which leave its flag out here */
 static inline bool dgx_transfer_scale_taken(uint32_t flags)
 {
-    if (__builtin_expect(!(flags & DGX_VSCREEN_SCALE_PART_) || (flags & (0xff00u | DGX_VSCREEN_SCALE_PART_)) == DGX_VSCREEN_SCALE(1.5), 1)) return true;
+    if (__builtin_expect(!(flags & (DGX_VSCREEN_SCALE_PART_ | DGX_VSCREEN_DITHER)), 1)) return true;
+    if (flags & DGX_VSCREEN_DITHER) {
+        ESP_LOGE(TAG, "DGX_VSCREEN_DITHER takes a table of RGB888: dgx_vscreen8_rgb_to_screen16()");
+        return false;
+    }
+    if (__builtin_expect((flags & (0xff00u | DGX_VSCREEN_SCALE_PART_)) == DGX_VSCREEN_SCALE(1.5), 1)) return true;
     ESP_LOGE(TAG, "a scale is a whole number or 1.5");
     return false;
 }
@@ -1088,6 +1096,172 @@ static bool dgx_transfer16_squares(dgx_screen_t *dst, const dgx_transfer_place_t
 }
 
 /* ------------------------------------------------------------------------- */
+/*  8 bits through a table of RGB888                                         */
+/* ------------------------------------------------------------------------- */
+
+/* the colors of a transfer through RGB888: `fine` holds them ready for the dither, NULL when each is made where it is put */
+typedef struct {
+    const uint8_t (*rgb)[3];
+    const uint32_t *fine;
+    bool            dithered; /* else they are cut down to 16 bits */
+} dgx_exact_t;
+
+/* the indices of a row as its pixels go: each `scale` times, `left` of the first one */
+typedef struct {
+    const uint8_t *at;
+    int            step;
+    uint32_t       scale, left;
+} dgx_exact_walk_t;
+
+static inline uint8_t dgx_exact_next(dgx_exact_walk_t *w)
+{
+    const uint8_t index = *w->at;
+    if (!--w->left) w->at += w->step, w->left = w->scale;
+    return index;
+}
+
+/* the color of an index at the pixel (x, y) of the destination, RGB565 */
+DGX_ASIDE static uint16_t dgx_exact_pixel(const dgx_exact_t *c, uint8_t index, int x, int y)
+{
+    const uint8_t *rgb = c->rgb[index];
+    if (!c->dithered) return (uint16_t)dgx_rgb_to_16(rgb[0], rgb[1], rgb[2]);
+    return dgx_dither_565((c->fine ? c->fine[index] : dgx_dither_color(rgb[0], rgb[1], rgb[2])) + dgx_dither_at(x, y));
+}
+
+/* n pixels of the row y from x on, the high byte of each first; a pixel of index 0 left out when transparent */
+static inline __attribute__((always_inline)) void dgx_exact_row_of(uint8_t *to, dgx_exact_walk_t *w, uint32_t n, const dgx_exact_t *c, int x, int y,
+                                                                   bool transparent)
+{
+    if (c->fine && w->scale == 1) {
+        uint32_t threshold[4];
+        dgx_dither_row(threshold, x, y);
+        const uint32_t *const fine = c->fine;
+        const uint8_t        *at   = w->at;
+        const int             step = w->step;
+        for (uint32_t i = 0; i < n; ++i, at += step, to += 2) {
+            const uint8_t index = *at;
+            if (transparent && !index) continue;
+            const uint16_t color = dgx_dither_565(fine[index] + threshold[i & 3u]);
+            to[0] = (uint8_t)(color >> 8), to[1] = (uint8_t)color;
+        }
+        w->at = at;
+        return;
+    }
+    for (uint32_t i = 0; i < n; ++i, to += 2) {
+        const uint8_t index = dgx_exact_next(w);
+        if (transparent && !index) continue;
+        const uint16_t color = dgx_exact_pixel(c, index, x + (int)i, y);
+        to[0] = (uint8_t)(color >> 8), to[1] = (uint8_t)color;
+    }
+}
+
+DGX_ASIDE static void dgx_exact_row(uint8_t *to, dgx_exact_walk_t *w, uint32_t n, const dgx_exact_t *c, int x, int y)
+{
+    dgx_exact_row_of(to, w, n, c, x, y, false);
+}
+
+DGX_ASIDE static void dgx_exact_row_holes(uint8_t *to, dgx_exact_walk_t *w, uint32_t n, const dgx_exact_t *c, int x, int y)
+{
+    dgx_exact_row_of(to, w, n, c, x, y, true);
+}
+
+/* the same into the memory of a virtual screen, mixed with what lies there and with the overlay layer */
+DGX_ASIDE static void dgx_exact_row_mixed(uint8_t *to, dgx_exact_walk_t *w, uint32_t n, const dgx_exact_t *c, int x, int y,
+                                                          bool transparent, const dgx_bus_overlay_t *over, const dgx_alpha_t *alpha)
+{
+    for (uint32_t i = 0; i < n; ++i, ++x, to += 2) {
+        const uint8_t index = dgx_exact_next(w);
+        if (transparent && !index) continue;
+        uint16_t color = dgx_exact_pixel(c, index, x, y);
+        if (alpha) color = (uint16_t)dgx_alpha_apply(alpha, 16u, (uint16_t)(to[0] << 8 | to[1]), color);
+        if (over) color = dgx_overlay_pixel(over, x, y, color);
+        to[0] = (uint8_t)(color >> 8), to[1] = (uint8_t)color;
+    }
+}
+
+/* n pixels of the row y from x on through the window of a display, the window being set already */
+DGX_ASIDE static void dgx_exact_send(dgx_vscreen_halves_t *halves, dgx_exact_walk_t *w, uint32_t n, const dgx_exact_t *c, int x, int y,
+                           const dgx_bus_overlay_t *over, const dgx_alpha_t *alpha)
+{
+    while (n) {
+        const uint32_t room = dgx_vscreen_halves_room(halves) / 2u, chunk = n < room ? n : room;
+        dgx_exact_row(halves->at, w, chunk, c, x, y);
+        if (alpha) dgx_alpha_row_on(alpha, halves->scr, halves->at, x, y, chunk, 2u);
+        if (over) dgx_overlay_row(over, halves->at, x, y, (int)chunk);
+        halves->at += 2u * chunk;
+        x += (int)chunk, n -= chunk;
+        if (chunk == room) dgx_vscreen_halves_send(halves);
+    }
+}
+
+/*
+ * A picture of indices through colors of RGB888, every way the transfers
+ * above take one but half again as large: into the memory of a virtual
+ * screen, through the window of a display, the whole or a window for each run
+ * of a transparent one, or pixel by pixel. The grain goes by the pixels of
+ * the destination, so no row is a copy of another.
+ */
+static esp_err_t dgx_exact_transfer(dgx_screen_t *dst, const dgx_transfer_place_t *p, const dgx_bus_indexed_t *picture, const dgx_exact_t *c,
+                                    bool transparent, const dgx_alpha_t *alpha)
+{
+    const dgx_bus_overlay_t *over  = picture->overlay;
+    const uint32_t           scale = p->scale, cut_x = (uint32_t)p->u % scale, cut_y = (uint32_t)p->v % scale, n = (uint32_t)p->w;
+    const uint8_t           *first = picture->pixels + (size_t)((uint32_t)p->v / scale) * picture->pitch + (uint32_t)p->u / scale;
+    /* turned or smoothed, the rows are the lines of the larger picture */
+    dgx_transfer_rows_t rows  = {0};
+    const bool          lines = p->turn || picture->smooth;
+    if (lines && !dgx_transfer_rows_begin(&rows, p, picture, NULL, picture->smooth, 2u, 16u, transparent)) return ESP_ERR_NO_MEM;
+    const bool bus    = dgx_transfer_bus_takes(dst, 2) && !(transparent && dgx_screen_is_readable(dst));
+    const bool memory = !bus && dgx_vscreen_is_linear(dst);
+    dgx_vscreen_halves_t halves;
+    if (bus && !transparent) dgx_vscreen_halves_window(&halves, dst, p->x, p->y, p->w, p->h, 2u);
+    for (int r = 0; r < p->h; ++r) {
+        const int        y = p->y + r;
+        dgx_exact_walk_t w;
+        if (lines) {
+            const uint8_t *line = dgx_scale_line(&rows.lines, rows.at + r * rows.across);
+            w                   = (dgx_exact_walk_t){.at = rows.dir > 0 ? line : line + n - 1u, .step = rows.dir, .scale = 1u, .left = 1u};
+        } else {
+            w = (dgx_exact_walk_t){.at = first + ((uint32_t)r + cut_y) / scale * picture->pitch, .step = 1, .scale = scale, .left = scale - cut_x};
+        }
+        if (memory) {
+            uint8_t *to = DGX_VSCR_PTR((dgx_vscreen_t *)dst, DGX_VSCR_OFFSET((dgx_vscreen_t *)dst, p->x, y));
+            if (alpha || over) dgx_exact_row_mixed(to, &w, n, c, p->x, y, transparent, over, alpha);
+            else (transparent ? dgx_exact_row_holes : dgx_exact_row)(to, &w, n, c, p->x, y);
+        } else if (bus && !transparent) {
+            dgx_exact_send(&halves, &w, n, c, p->x, y, over, alpha);
+        } else if (bus) {
+            for (uint32_t i = 0; i < n;) {
+                /* a run of pixels that are put, a window of its own */
+                dgx_exact_walk_t ahead = w;
+                uint32_t         end   = i;
+                if (!dgx_exact_next(&ahead)) {
+                    w = ahead, ++i;
+                    continue;
+                }
+                do ++end;
+                while (end < n && dgx_exact_next(&ahead));
+                dgx_vscreen_halves_window(&halves, dst, p->x + (int)i, y, (int)(end - i), 1, 2u);
+                dgx_exact_send(&halves, &w, end - i, c, p->x + (int)i, y, over, alpha);
+                dgx_vscreen_halves_end(&halves);
+                i = end;
+            }
+        } else {
+            for (int x = p->x; x < p->x + p->w; ++x) {
+                const uint8_t index = dgx_exact_next(&w);
+                if (transparent && !index) continue;
+                uint32_t color = dgx_exact_pixel(c, index, x, y);
+                if (alpha) color = dgx_alpha_pixel(alpha, dst, x, y, color);
+                dst->set_pixel(dst, x, y, over ? dgx_overlay_pixel(over, x, y, (uint16_t)color) : color);
+            }
+        }
+    }
+    if (bus && !transparent) dgx_vscreen_halves_end(&halves);
+    if (lines) free(rows.scratch);
+    return ESP_OK;
+}
+
+/* ------------------------------------------------------------------------- */
 /*  The calls                                                                */
 /* ------------------------------------------------------------------------- */
 
@@ -1205,18 +1379,23 @@ esp_err_t dgx_vscreen_to_screen(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dg
     return dgx_vscreen_region_to_screen(_scr_dst, x_dst, y_dst, _scr_src, 0, 0, _scr_src->width, _scr_src->height, flags);
 }
 
+static inline __attribute__((always_inline)) bool dgx_transfer8_taken(const dgx_screen_t *dst, dgx_screen_t *src, uint32_t flags)
+{
+    if (dst->color_bits != 16 || src->color_bits != 8) {
+        ESP_LOGE(TAG, "vscreen8_to_screen16: source color bits %d != 8 or destination %d != 16", src->color_bits, dst->color_bits);
+        return false;
+    }
+    if (!dgx_transfer_virtual(src) || !dgx_vscreen_is_linear(src)) {
+        ESP_LOGE(TAG, "vscreen8_to_screen16: source is not a virtual screen of rows of bytes");
+        return false;
+    }
+    return dgx_transfer_scale_taken(flags);
+}
+
 esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, int x_src, int y_src, int width,
                                           int height, const uint16_t *lut, uint32_t flags)
 {
-    if (_scr_dst->color_bits != 16 || _scr_src->color_bits != 8) {
-        ESP_LOGE(TAG, "vscreen8_to_screen16: source color bits %d != 8 or destination %d != 16", _scr_src->color_bits, _scr_dst->color_bits);
-        return ESP_ERR_INVALID_ARG;
-    }
-    if (!dgx_transfer_virtual(_scr_src) || !dgx_vscreen_is_linear(_scr_src)) {
-        ESP_LOGE(TAG, "vscreen8_to_screen16: source is not a virtual screen of rows of bytes");
-        return ESP_ERR_INVALID_ARG;
-    }
-    if (!dgx_transfer_scale_taken(flags)) return ESP_ERR_INVALID_ARG;
+    if (!dgx_transfer8_taken(_scr_dst, _scr_src, flags)) return ESP_ERR_INVALID_ARG;
     const dgx_transfer_asked_t asked = dgx_transfer_asked(flags);
     dgx_transfer_place_t       p;
     if (!dgx_transfer_place(_scr_dst, _scr_src, x_dst, y_dst, x_src, y_src, width, height, &asked, &p)) return ESP_OK;
@@ -1332,4 +1511,64 @@ esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int
 esp_err_t dgx_vscreen8_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, const uint16_t *lut, uint32_t flags)
 {
     return dgx_vscreen8_region_to_screen16(_scr_dst, x_dst, y_dst, _scr_src, 0, 0, _scr_src->width, _scr_src->height, lut, flags);
+}
+
+/* a table of the colors made ready pays from so many pixels on; fewer make the color of each */
+#define DGX_EXACT_TABLE_PIXELS 512
+
+esp_err_t dgx_vscreen8_rgb_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, int x_src, int y_src, int width,
+                                              int height, const uint8_t (*rgb)[3], uint32_t flags)
+{
+    dgx_exact_t colors = {.rgb = rgb, .dithered = (flags & DGX_VSCREEN_DITHER) != 0};
+    flags &= ~DGX_VSCREEN_DITHER;
+    if (!dgx_transfer8_taken(_scr_dst, _scr_src, flags)) return ESP_ERR_INVALID_ARG;
+    const dgx_transfer_asked_t asked = dgx_transfer_asked(flags);
+    const bool                 mask  = (flags & DGX_VSCREEN_MASK) != 0;
+    if (colors.dithered && (asked.halved || mask)) {
+        ESP_LOGE(TAG, "a dither goes neither with DGX_VSCREEN_SCALE(1.5) nor with DGX_VSCREEN_MASK");
+        return ESP_ERR_INVALID_ARG;
+    }
+    dgx_transfer_place_t p;
+    if (!dgx_transfer_place(_scr_dst, _scr_src, x_dst, y_dst, x_src, y_src, width, height, &asked, &p)) return ESP_OK;
+    if (!colors.dithered) {
+        uint16_t *lut = malloc(256u * sizeof *lut);
+        if (lut) {
+            dgx_lut_from_rgb(lut, 0, 256, rgb);
+            const esp_err_t err = dgx_vscreen8_region_to_screen16(_scr_dst, x_dst, y_dst, _scr_src, x_src, y_src, width, height, lut, flags);
+            free(lut);
+            return err;
+        }
+        /* these two need memory of their own as well */
+        if (asked.halved || mask) return ESP_ERR_NO_MEM;
+    }
+    const dgx_alpha_t  alpha_of = {.weight = asked.weight, .read = dgx_screen_is_readable(_scr_dst)};
+    const dgx_alpha_t *alpha    = asked.weight < 32u ? &alpha_of : NULL;
+    if (alpha && !alpha->weight && alpha->read) return ESP_OK; /* nothing of the picture, and what lies under stays */
+    uint32_t *fine = colors.dithered && (int64_t)p.w * p.h >= DGX_EXACT_TABLE_PIXELS ? malloc(256u * sizeof *fine) : NULL;
+    if (fine)
+        for (int i = 0; i < 256; ++i) fine[i] = dgx_dither_color(rgb[i][0], rgb[i][1], rgb[i][2]);
+    colors.fine = fine;
+    const dgx_bus_indexed_t picture = {
+        .pixels      = ((dgx_vscreen_t *)_scr_src)->v_array,
+        .pitch       = (uint32_t)_scr_src->width,
+        .width       = (uint32_t)_scr_src->width,
+        .height      = (uint32_t)_scr_src->height,
+        .x           = (uint32_t)p.u,
+        .y           = (uint32_t)p.v,
+        .scale       = p.scale,
+        .smooth      = asked.smooth,
+        .orientation = p.turn,
+        .overlay     = dgx_overlay_over(_scr_dst, p.x, p.y, p.x + p.w - 1, p.y + p.h - 1),
+    };
+    dgx_screen_batch_begin(_scr_dst);
+    const esp_err_t err = dgx_exact_transfer(_scr_dst, &p, &picture, &colors, asked.transparent, alpha);
+    dgx_screen_touch(_scr_dst, p.x, p.x + p.w - 1, p.y, p.y + p.h - 1);
+    dgx_screen_batch_end(_scr_dst);
+    free(fine);
+    return err;
+}
+
+esp_err_t dgx_vscreen8_rgb_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, const uint8_t (*rgb)[3], uint32_t flags)
+{
+    return dgx_vscreen8_rgb_region_to_screen16(_scr_dst, x_dst, y_dst, _scr_src, 0, 0, _scr_src->width, _scr_src->height, rgb, flags);
 }

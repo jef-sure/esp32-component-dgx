@@ -376,13 +376,13 @@ static void spans(const int (*marks)[2], int n, const int (*expected)[2], int pi
 static void all_spans(void)
 {
     /* to whole pairs of columns, and cut at the edges */
-    SPANS(((const int[][2]){{7, 1}}), ((const int[][2]){{6, 7}}));
-    SPANS(((const int[][2]){{-5, 8}, {479, 9}}), ((const int[][2]){{0, 3}, {478, 479}}));
+    SPANS(((const int[][2]){{7, 1}}), ((const int[][2]){{4, 7}}));
+    SPANS(((const int[][2]){{-5, 8}, {479, 9}}), ((const int[][2]){{0, 3}, {476, 479}}));
     /* 46 columns between them make one, 48 make two, whichever comes first; a third between them makes one of all */
     SPANS(((const int[][2]){{0, 10}, {56, 10}}), ((const int[][2]){{0, 65}}));
     SPANS(((const int[][2]){{56, 10}, {0, 10}}), ((const int[][2]){{0, 65}}));
-    SPANS(((const int[][2]){{0, 10}, {58, 10}}), ((const int[][2]){{0, 9}, {58, 67}}));
-    SPANS(((const int[][2]){{58, 10}, {0, 10}}), ((const int[][2]){{0, 9}, {58, 67}}));
+    SPANS(((const int[][2]){{0, 10}, {60, 10}}), ((const int[][2]){{0, 9}, {60, 69}}));
+    SPANS(((const int[][2]){{60, 10}, {0, 10}}), ((const int[][2]){{0, 9}, {60, 69}}));
     SPANS(((const int[][2]){{0, 10}, {80, 10}, {40, 10}}), ((const int[][2]){{0, 89}}));
     /* the fifth joins the one that grows least, a narrow one near by and not the first */
     SPANS(((const int[][2]){{0, 4}, {100, 4}, {200, 4}, {400, 4}, {300, 4}}), ((const int[][2]){{0, 3}, {100, 103}, {200, 303}, {400, 403}}));

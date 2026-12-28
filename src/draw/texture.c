@@ -6,8 +6,11 @@
 #include "dgx_bits.h"
 #include "dgx_pixels.h"
 #include "dgx_draw.h"
+#include "dgx_lut.h"
 #include "dgx_vscreen.h"
 #include "../dgx_clip_priv.h"
+#include "../dgx_dither_priv.h"
+#include "../dgx_hot_priv.h"
 #include "../vscreen/dgx_alpha_priv.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -405,6 +408,7 @@ typedef struct {
     const uint8_t            *alpha_map; /* the opacity of each texel, rows of `alpha_pitch` bytes; else NULL */
     int                       alpha_pitch;
     uint8_t                   bits; /* a pixel of the screen: 16, or 8, where `row` holds bytes */
+    const uint32_t           *fine; /* the colors of q->rgb ready for the dither; NULL when each is made where it is put */
 } dgx_tq_t;
 
 /* an RGB565 value as the wire takes it, stored as 16 bits on a little-endian chip, and back */
@@ -620,7 +624,7 @@ static void dgx_tq_point(dgx_tq_map_t *m, int32_t *s, int32_t *v)
 }
 
 /* the pixels from m->k on that go by one piece, n at most; returns how many, and the map goes on past them */
-static int dgx_tq_piece(dgx_tq_map_t *m, int n, dgx_tq_piece_t *p)
+static inline __attribute__((always_inline)) int dgx_tq_piece(dgx_tq_map_t *m, int n, dgx_tq_piece_t *p)
 {
     dgx_tq_point(m, &p->s, &p->v);
     if (m->half < 0) {
@@ -956,6 +960,229 @@ static void dgx_tq_inside(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_map_t *
 }
 
 /*
+ * ---- An 8-bit texture dithered on a screen of 16 bits, see dgx_dither_priv.h ----
+ *
+ * The colors are those of dgx_dither_color(), 8 bits a channel. Four of them
+ * are mixed in two words, red and blue together and green alone, first down
+ * the columns, two bits finer than they were, then along the row, to 15 bits
+ * a channel. The threshold is added there, half a part of the color finer
+ * than to a color that is not mixed: a point in the centre of a texel gives
+ * the pixel that texel alone does.
+ */
+
+typedef struct {
+    uint32_t rb, g;
+} dgx_tq_fine_t;
+
+/* the color and the opacity of a texel, by its place in the region */
+static inline uint32_t dgx_tq_fine_texel(const dgx_tq_t *t, int u, int v, uint32_t *alpha)
+{
+    const dgx_texture_quad_t *q = t->q;
+    const uint8_t             i = t->texels[(size_t)(q->ty + v) * (size_t)t->pitch + (size_t)(q->tx + u)];
+    *alpha                      = q->alpha ? q->alpha[i] : 255u;
+    if (t->alpha_map) {
+        const uint32_t m = t->alpha_map[(size_t)(q->ty + v) * (size_t)t->alpha_pitch + (size_t)(q->tx + u)];
+        *alpha           = *alpha == 255u ? m : (*alpha * m + 127u) / 255u;
+    }
+    return t->fine ? t->fine[i] : dgx_dither_color(q->rgb[i][0], q->rgb[i][1], q->rgb[i][2]);
+}
+
+/* two texels of a column mixed, w of 32 of b: 10 bits a channel */
+static inline __attribute__((always_inline)) dgx_tq_fine_t dgx_tq_fine_down(uint32_t a, uint32_t b, uint32_t w)
+{
+    const uint32_t up = 32u - w;
+    return (dgx_tq_fine_t){.rb = ((a & 0x00ff00ffu) * up + (b & 0x00ff00ffu) * w) >> 3 & 0x03ff03ffu,
+                           .g  = ((a >> 8 & 0xffu) * up + (b >> 8 & 0xffu) * w) >> 3};
+}
+
+/* what is added to a mix of 15 bits a channel, for the pixels x to x + 3 of the row y */
+static inline void dgx_tq_fine_row(dgx_tq_fine_t at[4], int x, int y)
+{
+    for (int k = 0; k < 4; ++k) {
+        const uint32_t o = dgx_dither_order(x + k, y);
+        at[k]            = (dgx_tq_fine_t){.rb = ((15u - o) << 6) * 0x10001u, .g = o << 5};
+    }
+}
+
+/* two mixed columns mixed, w of 32 of b, and the pixel of that, RGB565 */
+static inline __attribute__((always_inline)) uint16_t dgx_tq_fine_across(const dgx_tq_fine_t *a, const dgx_tq_fine_t *b, uint32_t w,
+                                                                         const dgx_tq_fine_t *at)
+{
+    const uint32_t rb = (a->rb << 5) + (b->rb - a->rb) * w + at->rb, g = (a->g << 5) + (b->g - a->g) * w + at->g;
+    return (uint16_t)((rb >> 15 & 0xf800u) | (g >> 4 & 0x07e0u) | (rb >> 10 & 0x001fu));
+}
+
+/* dgx_tq_weighted() for such colors, 8 bits a channel, with the threshold of the pixel (x, y) */
+DGX_ASIDE static uint16_t dgx_tq_fine_weighted(const uint32_t c[4], const uint32_t a[4], uint32_t fu, uint32_t fv, int x, int y,
+                                                               uint32_t *alpha)
+{
+    const uint32_t w[4] = {(32u - fu) * (32u - fv) * a[0], fu * (32u - fv) * a[1], (32u - fu) * fv * a[2], fu * fv * a[3]};
+    const uint32_t sum = w[0] + w[1] + w[2] + w[3];
+    uint32_t       r = 0, g = 0, b = 0;
+    *alpha = sum / 1024u;
+    if (!sum) return 0;
+    for (int i = 0; i < 4; ++i) r += (c[i] >> 16) * w[i], g += (c[i] >> 8 & 0xffu) * w[i], b += (c[i] & 0xffu) * w[i];
+    return dgx_dither_565(((r / sum) << 16 | (g / sum) << 8 | b / sum) + dgx_dither_at(x, y));
+}
+
+/* dgx_tq_sample() dithered: the pixel (x, y) of the screen, which has the point (s, v) of the texture */
+DGX_ASIDE static uint16_t dgx_tq_fine_sample(const dgx_tq_t *t, int32_t s, int32_t v, int x, uint32_t *alpha)
+{
+    const dgx_texture_quad_t *q    = t->q;
+    const int                 umax = q->tw - 1, vmax = q->th - 1;
+    if (!(q->flags & DGX_TEXTURE_BILINEAR))
+        return dgx_dither_565(dgx_tq_fine_texel(t, dgx_tq_clamp(s >> 16, umax), dgx_tq_clamp(v >> 16, vmax), alpha) + dgx_dither_at(x, t->y));
+    const int32_t  s0 = s - DGX_TQ_CENTRE, v0 = v - DGX_TQ_CENTRE;
+    const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
+    const int      ua = dgx_tq_clamp(s0 >> 16, umax), ub = dgx_tq_clamp((s0 >> 16) + 1, umax);
+    const int      va = dgx_tq_clamp(v0 >> 16, vmax), vb = dgx_tq_clamp((v0 >> 16) + 1, vmax);
+    uint32_t       c[4], a[4];
+    c[0] = dgx_tq_fine_texel(t, ua, va, &a[0]), c[1] = dgx_tq_fine_texel(t, ub, va, &a[1]);
+    c[2] = dgx_tq_fine_texel(t, ua, vb, &a[2]), c[3] = dgx_tq_fine_texel(t, ub, vb, &a[3]);
+    if ((a[0] & a[1] & a[2] & a[3]) != 255u) return dgx_tq_fine_weighted(c, a, fu, fv, x, t->y, alpha);
+    const dgx_tq_fine_t left = dgx_tq_fine_down(c[0], c[2], fv), right = dgx_tq_fine_down(c[1], c[3], fv);
+    dgx_tq_fine_t       at[4];
+    dgx_tq_fine_row(at, x, t->y);
+    *alpha = 255u;
+    return dgx_tq_fine_across(&left, &right, fu, at);
+}
+
+/* the loops below take the colors in `fine`, and the opacities in r->alphas; at[k & 3] is of their pixel k */
+
+static inline __attribute__((always_inline)) void dgx_tq_fine_nearest_loop(const dgx_tq_run_t *r, const uint32_t *fine, const uint32_t threshold[4],
+                                                                           uint16_t *at, int n, const dgx_tq_piece_t *p, bool plain)
+{
+    const uint8_t *const base = r->base, *const alphas = r->alphas;
+    const int            umax = r->umax, vmax = r->vmax, pitch = r->pitch;
+    const int32_t        dds = plain ? 0 : p->dds, ddv = plain ? 0 : p->ddv;
+    int32_t              s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (int k = 0; k < n; ++k, ++at) {
+        int u = s >> 16, w = v >> 16;
+        s += ds, v += dv;
+        if (!plain) ds += dds, dv += ddv;
+        if (!plain && (unsigned)u > (unsigned)umax) u = u < 0 ? 0 : umax;
+        if (!plain && (unsigned)w > (unsigned)vmax) w = w < 0 ? 0 : vmax;
+        const uint8_t  i     = base[w * pitch + u];
+        const uint32_t alpha = alphas ? alphas[i] : 255u;
+        if (!alpha) continue;
+        const uint16_t color = dgx_dither_565(fine[i] + threshold[k & 3]);
+        if (alpha == 255u) *at = dgx_tq_swap(color);
+        else dgx_tq_over(at, color, alpha, r->paper, r->paper_color);
+    }
+}
+
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_fine_nearest(const dgx_tq_run_t *r, const uint32_t *fine, uint16_t *at, int x, int y, int n,
+                                                                       const dgx_tq_piece_t *p)
+{
+    uint32_t threshold[4];
+    dgx_dither_row(threshold, x, y);
+    if (dgx_tq_plain(r, n, p)) dgx_tq_fine_nearest_loop(r, fine, threshold, at, n, p, true);
+    else dgx_tq_fine_nearest_loop(r, fine, threshold, at, n, p, false);
+}
+
+/* a pixel with texels around it that are not opaque, from the rows of texels ra and rb on */
+DGX_ASIDE static void dgx_tq_fine_through(const dgx_tq_run_t *r, const uint32_t *fine, uint16_t *at, int x, int y,
+                                                          const dgx_tq_around_t *o)
+{
+    const uint8_t  i[4] = {r->base[o->ra + o->ua], r->base[o->ra + o->ub], r->base[o->rb + o->ua], r->base[o->rb + o->ub]};
+    uint32_t       c[4], a[4], alpha;
+    for (int k = 0; k < 4; ++k) c[k] = fine[i[k]], a[k] = r->alphas[i[k]];
+    if (!(a[0] | a[1] | a[2] | a[3])) return;
+    const uint16_t color = dgx_tq_fine_weighted(c, a, o->fu, o->fv, x, y, &alpha);
+    dgx_tq_over(at, color, alpha, r->paper, r->paper_color);
+}
+
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_fine_bilinear(const dgx_tq_run_t *r, const uint32_t *fine, uint16_t *at, int x, int y, int n,
+                                                                        const dgx_tq_piece_t *p)
+{
+    const uint8_t *const alphas = r->alphas;
+    int32_t              s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    dgx_tq_fine_t        threshold[4];
+    dgx_tq_fine_row(threshold, x, y);
+    for (int k = 0; k < n; ++k, ++at) {
+        const dgx_tq_around_t o  = dgx_tq_around(r->pitch, r->umax, r->vmax, s, v);
+        const uint8_t *const  ra = r->base + o.ra, *const rb = r->base + o.rb;
+        const uint32_t        i00 = ra[o.ua], i10 = ra[o.ub], i01 = rb[o.ua], i11 = rb[o.ub];
+        s += ds, v += dv, ds += p->dds, dv += p->ddv;
+        if (alphas && (alphas[i00] & alphas[i10] & alphas[i01] & alphas[i11]) != 255u) {
+            dgx_tq_fine_through(r, fine, at, x + k, y, &o);
+            continue;
+        }
+        const dgx_tq_fine_t left = dgx_tq_fine_down(fine[i00], fine[i01], o.fv), right = dgx_tq_fine_down(fine[i10], fine[i11], o.fv);
+        *at                      = dgx_tq_swap(dgx_tq_fine_across(&left, &right, o.fu, &threshold[k & 3]));
+    }
+}
+
+/* a row of the texture, its columns mixed first, as dgx_tq_level_loop() goes; the highest bit marks a column that is not opaque */
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_fine_level(const dgx_tq_run_t *r, const uint32_t *fine, uint16_t *at, int x, int y, int n,
+                                                                     const dgx_tq_piece_t *p)
+{
+    dgx_tq_around_t      o    = dgx_tq_around(r->pitch, r->umax, r->vmax, 0, p->v);
+    const uint8_t *const row  = r->base + o.ra, *const alphas = r->alphas;
+    const int            down = o.rb - o.ra, umax = r->umax;
+    const int32_t        ds   = p->ds;
+    const int            step = ds < 0 ? -ds : ds, most = step ? ((DGX_TQ_COLUMNS - 2) << 16) / step : n;
+    int32_t              s    = p->s - DGX_TQ_CENTRE;
+    dgx_tq_fine_t        columns[DGX_TQ_COLUMNS], threshold[4];
+    while (n > 0) {
+        const int count = n < most ? n : most;
+        const int here = s >> 16, there = (s + (count - 1) * ds) >> 16, left = here < there ? here : there, right = (here < there ? there : here) + 1;
+        uint32_t  through = 0;
+        {
+            const uint32_t fv = o.fv;
+            dgx_tq_fine_t *to = columns;
+            for (int i = left; i <= right; ++i, ++to) {
+                const uint8_t *const texel = row + ((unsigned)i <= (unsigned)umax ? i : i < 0 ? 0 : umax);
+                const uint32_t       a = texel[0], b = texel[down];
+                *to = dgx_tq_fine_down(fine[a], fine[b], fv);
+                if (alphas && (alphas[a] & alphas[b]) != 255u) to->rb |= 0x80000000u, through = 1;
+            }
+        }
+        int32_t t = s - left * 65536; /* from the first of the columns */
+        dgx_tq_fine_row(threshold, x, y);
+        for (int k = 0; k < count; ++k, ++at, t += ds) {
+            const dgx_tq_fine_t *const c = columns + (t >> 16);
+            if (through && (int32_t)(c[0].rb | c[1].rb) < 0) {
+                const int u = (t >> 16) + left;
+                o.ua = dgx_tq_clamp(u, umax), o.ub = dgx_tq_clamp(u + 1, umax), o.fu = (uint32_t)(t & 0xffff) >> 11;
+                dgx_tq_fine_through(r, fine, at, x + k, y, &o);
+                continue;
+            }
+            *at = dgx_tq_swap(dgx_tq_fine_across(&c[0], &c[1], (uint32_t)(t & 0xffff) >> 11, &threshold[k & 3]));
+        }
+        n -= count, s += count * ds, x += count;
+    }
+}
+
+/* the pixels taken one by one: an opacity for every texel, alpha_map, and colors that got no memory */
+DGX_ASIDE static void dgx_tq_fine_sampled(const dgx_tq_t *t, uint16_t *at, int x, int n, const dgx_tq_piece_t *p)
+{
+    const dgx_texture_quad_t *q     = t->q;
+    const bool                paper = (q->flags & DGX_TEXTURE_PAPER) != 0;
+    int32_t                   s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (int k = 0; k < n; ++k, s += ds, v += dv, ds += p->dds, dv += p->ddv) {
+        uint32_t       alpha;
+        const uint16_t color = dgx_tq_fine_sample(t, s, v, x + k, &alpha);
+        dgx_tq_over(at + k, color, alpha, paper, (uint16_t)q->paper);
+    }
+}
+
+/* dgx_tq_inside() dithered: n pixels from x on, in memory */
+DGX_ASIDE static void dgx_tq_fine_inside(const dgx_tq_t *t, uint16_t *at, int x, int n, dgx_tq_map_t *map)
+{
+    const dgx_tq_run_t r        = dgx_tq_run_of(t);
+    const bool         bilinear = (t->q->flags & DGX_TEXTURE_BILINEAR) != 0, sampled = t->alpha_map || !t->fine;
+    while (n > 0) {
+        dgx_tq_piece_t p;
+        const int      k     = dgx_tq_piece(map, n, &p);
+        const bool     level = bilinear && !map->half && !p.dv && p.ds <= DGX_TQ_LEVEL_STEP && p.ds >= -DGX_TQ_LEVEL_STEP;
+        if (sampled) dgx_tq_fine_sampled(t, at, x, k, &p);
+        else (level ? dgx_tq_fine_level : bilinear ? dgx_tq_fine_bilinear : dgx_tq_fine_nearest)(&r, t->fine, at, x, t->y, k, &p);
+        at += k, x += k, n -= k;
+    }
+}
+
+/*
  * ---- The same on a screen of 8 bits ----
  *
  * A pixel there is a value: an index, or an amount of ink. It is copied, or
@@ -1010,7 +1237,7 @@ static int dgx_tq8_under(const dgx_tq_t *t, int x)
 }
 
 /* the pixel x of the row, by the point of the texture at it and the share of it the quad covers, 1 to 32 */
-static void dgx_tq8_put(dgx_tq_t *t, int x, int32_t s, int32_t v, uint32_t cover)
+DGX_ASIDE static void dgx_tq8_put(dgx_tq_t *t, int x, int32_t s, int32_t v, uint32_t cover)
 {
     const dgx_texture_quad_t *q = t->q;
     uint32_t                  alpha, value;
@@ -1069,7 +1296,7 @@ static inline __attribute__((always_inline)) uint8_t dgx_tq8_nearest(const uint8
 }
 
 /* n pixels the quad covers whole, from x on; a texture that is copied with nothing left out, in memory, by loops of its own */
-static __attribute__((noinline, aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, int x, int n, dgx_tq_map_t *map)
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, int x, int n, dgx_tq_map_t *map)
 {
     const dgx_texture_quad_t *q      = t->q;
     const bool                copied = t->memory && !(q->flags & DGX_TEXTURE_INK) && !q->inverse && !q->alpha && !t->alpha_map;
@@ -1095,13 +1322,32 @@ static __attribute__((noinline, aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, i
     }
 }
 
+/* w pixels, one at least, of a row of dgx_tq_flat() with the colors of a table: a function of its own, so that its loops keep to the registers */
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_flat_row(const dgx_tq_run_t *r, const uint8_t *from, uint16_t *at, int w)
+{
+    const uint8_t *const  alphas = r->alphas;
+    const uint16_t *const lut    = r->lut;
+    const bool            paper = r->paper;
+    const uint16_t        paper_color = r->paper_color;
+    if (!alphas) {
+        for (int i = 0; i < w; ++i) at[i] = dgx_tq_swap(lut[from[i]]);
+        return;
+    }
+    for (int i = 0; i < w; ++i) {
+        const uint8_t  index = from[i];
+        const uint32_t a     = alphas[index];
+        if (a == 255u) at[i] = dgx_tq_swap(lut[index]);
+        else if (a) dgx_tq_over(at + i, lut[index], a, paper, paper_color);
+    }
+}
+
 /*
  * The region upright at whole pixels, as large as it is: the pixel (x, y) has
  * the texel (u, v) alone, whatever the sampling and the edges, and so on to
  * the right and down, w by h of them, all on the screen, a virtual one with
  * its rows in memory. Rows with nothing to look at are copied.
  */
-static __attribute__((noinline, aligned(16))) void dgx_tq_flat(dgx_tq_t *t, int x, int y, int u, int v, int w, int h)
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_flat(dgx_tq_t *t, int x, int y, int u, int v, int w, int h)
 {
     const dgx_texture_quad_t *q      = t->q;
     const dgx_tq_run_t        r      = dgx_tq_run_of(t);
@@ -1119,27 +1365,44 @@ static __attribute__((noinline, aligned(16))) void dgx_tq_flat(dgx_tq_t *t, int 
             dgx_tq_map_t map = {.s = (u - x) * 65536 + 32768, .v = v * 65536 + 32768, .ds = 65536, .k = x};
             t->y             = y;
             dgx_tq8_inside(t, x, w, &map);
-        } else if (t->indexed && !t->alpha_map) {
-            const uint8_t *from = r.base + v * r.pitch + u, *const end = from + w, *const alphas = r.alphas;
-            const uint16_t *lut = r.lut;
-            uint16_t       *at  = (uint16_t *)to;
-            if (!alphas) {
-                for (; from < end; ++from, ++at)
-                    *at = dgx_tq_swap(lut[*from]);
-                continue;
-            }
-            for (; from < end; ++from, ++at) {
-                const uint8_t  i = *from;
-                const uint32_t a = alphas[i];
-                if (a == 255u) *at = dgx_tq_swap(lut[i]);
-                else if (a) dgx_tq_over(at, lut[i], a, r.paper, r.paper_color);
-            }
+        } else if (t->indexed && !t->alpha_map && r.lut) {
+            dgx_tq_flat_row(&r, r.base + v * r.pitch + u, (uint16_t *)to, w);
         } else {
             uint16_t *at = (uint16_t *)to;
             for (int i = 0; i < w; ++i) {
                 uint32_t       a;
                 const uint16_t color = dgx_tq_texel(t, u + i, v, &a);
                 dgx_tq_over(at + i, color, a, r.paper, r.paper_color);
+            }
+        }
+    }
+}
+
+/* dgx_tq_flat() dithered */
+DGX_ASIDE static __attribute__((aligned(16))) void dgx_tq_fine_flat(dgx_tq_t *t, int x, int y, int u, int v, int w, int h)
+{
+    const dgx_tq_run_t r = dgx_tq_run_of(t);
+    for (; h > 0; --h, ++y, ++v) {
+        uint16_t      *at = (uint16_t *)(t->memory + y * t->memory_pitch) + x;
+        uint32_t       threshold[4], a;
+        const uint8_t *from = r.base + v * r.pitch + u, *const alphas = r.alphas;
+        const uint32_t *fine = t->fine;
+        dgx_dither_row(threshold, x, y);
+        if (!fine || t->alpha_map) {
+            for (int i = 0; i < w; ++i) {
+                const uint32_t c = dgx_tq_fine_texel(t, u + i, v, &a);
+                dgx_tq_over(at + i, dgx_dither_565(c + threshold[i & 3]), a, r.paper, r.paper_color);
+            }
+        } else if (!alphas) {
+            for (int i = 0; i < w; ++i) at[i] = dgx_tq_swap(dgx_dither_565(fine[from[i]] + threshold[i & 3]));
+        } else {
+            for (int i = 0; i < w; ++i) {
+                const uint8_t index = from[i];
+                a                   = alphas[index];
+                if (!a) continue;
+                const uint16_t color = dgx_dither_565(fine[index] + threshold[i & 3]);
+                if (a == 255u) at[i] = dgx_tq_swap(color);
+                else dgx_tq_over(at + i, color, a, r.paper, r.paper_color);
             }
         }
     }
@@ -1238,6 +1501,39 @@ static __attribute__((noinline)) uint32_t dgx_tq_cover(const dgx_tq_sides_t *s, 
     return c <= 0 ? 0u : c >= 32 ? 32u : (uint32_t)c;
 }
 
+/* the colors of a table of RGB888 made ready for the dither; NULL with no memory for them, and each is made where it is put */
+DGX_ASIDE static uint32_t *dgx_tq_fine_table(const uint8_t (*rgb)[3])
+{
+    uint32_t *fine = malloc(256u * sizeof *fine);
+    for (int i = 0; fine && i < 256; ++i) fine[i] = dgx_dither_color(rgb[i][0], rgb[i][1], rgb[i][2]);
+    return fine;
+}
+
+/* the quad with the colors of its table of RGB888 cut down to 16 bits, in `lut` */
+DGX_ASIDE static esp_err_t dgx_tq_cut_into(dgx_screen_t *scr, const dgx_texture_quad_t *q, uint16_t *lut)
+{
+    dgx_texture_quad_t with = *q;
+    dgx_lut_from_rgb(lut, 0, 256, q->rgb);
+    with.lut = lut;
+    return dgx_draw_texture_quad_with(scr, &with);
+}
+
+DGX_ASIDE static esp_err_t dgx_tq_cut_on_stack(dgx_screen_t *scr, const dgx_texture_quad_t *q)
+{
+    uint16_t lut[256];
+    return dgx_tq_cut_into(scr, q, lut);
+}
+
+/* a table of RGB888 without the dither is one of 16 bits, made for the call, on the stack when the heap has no 512 bytes */
+DGX_ASIDE static esp_err_t dgx_tq_cut(dgx_screen_t *scr, const dgx_texture_quad_t *q)
+{
+    uint16_t *lut = malloc(256u * sizeof *lut);
+    if (!lut) return dgx_tq_cut_on_stack(scr, q);
+    const esp_err_t err = dgx_tq_cut_into(scr, q, lut);
+    free(lut);
+    return err;
+}
+
 esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t *q)
 {
     if (!scr || !q || !q->texture) return ESP_ERR_INVALID_ARG;
@@ -1259,8 +1555,14 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         ESP_LOGE(TAG, "the pixels of a 16-bit texture start at an odd address, %p", (const void *)((dgx_vscreen_t *)texture)->v_array);
         return ESP_ERR_INVALID_ARG;
     }
-    if (indexed && !q->lut && (!eight || (q->inverse && !(q->flags & DGX_TEXTURE_INK)))) {
-        ESP_LOGE(TAG, "an 8-bit texture takes the table of its colors, lut");
+    const bool dither = (q->flags & DGX_TEXTURE_DITHER) != 0;
+    if (dither && (!indexed || eight || !q->rgb)) {
+        ESP_LOGE(TAG, "DGX_TEXTURE_DITHER takes an 8-bit texture with a table of RGB888, rgb, on a screen of 16 bits");
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (indexed && !q->lut && !dither && (!eight || (q->inverse && !(q->flags & DGX_TEXTURE_INK)))) {
+        if (q->rgb) return dgx_tq_cut(scr, q);
+        ESP_LOGE(TAG, "an 8-bit texture takes the table of its colors, lut or rgb");
         return ESP_ERR_INVALID_ARG;
     }
     dgx_screen_t *alpha_map = q->alpha_map;
@@ -1367,7 +1669,9 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         keyed.alpha                  = keyed_alpha;
         q                            = &keyed;
     }
-    dgx_tq_t t = {
+    uint32_t *fine = dither ? dgx_tq_fine_table(q->rgb) : NULL;
+    dgx_tq_t  t    = {
+        .fine    = fine,
         .dst     = scr,
         .q       = q,
         .texels  = ((dgx_vscreen_t *)texture)->v_array,
@@ -1386,6 +1690,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         t.row = own_row = heap_caps_malloc(row_bytes, MALLOC_CAP_DMA);
         if (!own_row) {
             ESP_LOGE(TAG, "failed to allocate a %u-byte row", (unsigned)row_bytes);
+            free(fine);
             return ESP_ERR_NO_MEM;
         }
     }
@@ -1396,7 +1701,8 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         /* no row is without a pixel, and nothing of it past the sides of the quad */
         const int x0 = ox > cl ? ox : cl, x1 = ox + q->tw < cr ? ox + q->tw : cr;
         const int y0 = oy > ct ? oy : ct, y1 = oy + q->th < cb ? oy + q->th : cb;
-        dgx_tq_flat(&t, x0, y0, x0 - ox, y0 - oy, x1 - x0, y1 - y0);
+        (dither ? dgx_tq_fine_flat : dgx_tq_flat)(&t, x0, y0, x0 - ox, y0 - oy, x1 - x0, y1 - y0);
+        free(fine);
         dgx_screen_touch(scr, x0, x1 - 1, y0, y1 - 1);
         return ESP_OK;
     }
@@ -1474,7 +1780,8 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
                     continue;
                 }
                 uint16_t *mem = t.memory ? (uint16_t *)(t.memory + y * t.memory_pitch) + x : NULL;
-                dgx_tq_inside(&t, mem ? mem : dgx_tq_at(&t, x), n, &map);
+                if (dither) dgx_tq_fine_inside(&t, mem, x, n, &map);
+                else dgx_tq_inside(&t, mem ? mem : dgx_tq_at(&t, x), n, &map);
                 if (!mem) t.run_n += n;
                 for (int i = 0; i < 4; ++i) dist[i] += n * step[i];
                 x += n - 1;
@@ -1497,7 +1804,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
                     goto next;
                 }
                 uint32_t       alpha;
-                const uint16_t color = dgx_tq_sample(&t, s, v, &alpha);
+                const uint16_t color = dither ? dgx_tq_fine_sample(&t, s, v, x, &alpha) : dgx_tq_sample(&t, s, v, &alpha);
                 const uint32_t w     = alpha == 255u ? cover : (cover * alpha + 127u) / 255u;
                 if (w) dgx_tq_put(&t, x, color, w);
                 else dgx_tq_flush(&t);
@@ -1514,6 +1821,7 @@ next:
         if (scr->wait) scr->wait(scr);
         free(own_row);
     }
+    free(fine);
     dgx_screen_touch(scr, bx0, bx1, by0, by1);
     dgx_screen_batch_end(scr);
     return ESP_OK;

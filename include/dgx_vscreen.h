@@ -311,6 +311,30 @@ esp_err_t dgx_vscreen_to_argb8888(dgx_screen_t *scr, int x, int y, int width, in
  * no_bus of 24 bits, get an error in the log and no picture.
  */
 #define DGX_VSCREEN_MASK 0x10u
+/**
+ * Dithered, for dgx_vscreen8_rgb_to_screen16() and
+ * dgx_vscreen8_rgb_region_to_screen16() only. A pixel of 16 bits has 32 steps
+ * of red and of blue and 64 of green, so a dark or slow gradient is seen as a
+ * few bands of one color. With the flag the pixels of a color that lies
+ * between two steps take the one or the other, as many of each 4 by 4 as
+ * bring their mean to the color of the table.
+ *
+ * - Which pixels take which goes by their place on the screen the picture is
+ *   put on, not by the picture: one that moves goes under a grain that stands
+ *   still, and what is put anew in its place has the same pixels. A picture
+ *   made in pieces has no seams when the pieces start at multiples of 4, as
+ *   those of dgx_bands.h do.
+ * - Black and white stay whole.
+ * - A mean is the color of the table; without the flag a color is cut down to
+ *   the bits of a pixel, up to one step darker.
+ * - It takes a virtual screen and a display of 16 bits, a whole scale,
+ *   smoothing, a turn, DGX_VSCREEN_TRANSPARENT, DGX_VSCREEN_ALPHA() and the
+ *   overlay layer, which are mixed with the dithered pixels. With
+ *   DGX_VSCREEN_SCALE(1.5) and with DGX_VSCREEN_MASK, whose table is one
+ *   color, it is ESP_ERR_INVALID_ARG, and so with the calls that take no
+ *   table of RGB888.
+ */
+#define DGX_VSCREEN_DITHER 0x20u
 
 /**
  * @brief Put a virtual screen on a screen of the same depth: a display, or another virtual screen.
@@ -421,6 +445,34 @@ esp_err_t dgx_vscreen8_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst,
  */
 esp_err_t dgx_vscreen8_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, int x_src, int y_src, int width,
                                           int height, const uint16_t *lut, uint32_t flags);
+
+/**
+ * @brief Put an 8-bit virtual screen on a 16-bit screen through a table of exact colors, dithered or not.
+ *
+ * The same as dgx_vscreen8_to_screen16() with a table of RGB888. Without
+ * DGX_VSCREEN_DITHER the pixels are those of a table dgx_lut_from_rgb() makes
+ * of it; with it they are dithered, see the flag.
+ *
+ * @code
+ *     static uint8_t shade[256][3];
+ *     dgx_rgb_gradient(shade, 0, 256, 0x000005, 0x909090);
+ *     dgx_vscreen8_rgb_to_screen16(lcd, 0, 0, card, shade, DGX_VSCREEN_DITHER);
+ * @endcode
+ *
+ * For its time the call takes a table from the heap, 512 bytes or, dithered,
+ * 1 KB. When there is no room for it the pixels are the same and are made
+ * slower, right from @p rgb. A dithered picture goes to a DSI display through
+ * the processor, not by its 2D DMA.
+ *
+ * @param rgb   256 colors as {r, g, b} bytes, RGB888.
+ * @param flags As for dgx_vscreen8_to_screen16(), and DGX_VSCREEN_DITHER.
+ * @return As dgx_vscreen8_to_screen16().
+ */
+esp_err_t dgx_vscreen8_rgb_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, const uint8_t (*rgb)[3], uint32_t flags);
+
+/** @brief The same for a rectangular region of the source, placed as by dgx_vscreen8_region_to_screen16(). */
+esp_err_t dgx_vscreen8_rgb_region_to_screen16(dgx_screen_t *_scr_dst, int x_dst, int y_dst, dgx_screen_t *_scr_src, int x_src, int y_src, int width,
+                                              int height, const uint8_t (*rgb)[3], uint32_t flags);
 
 /**
  * @brief Copy the whole source virtual screen into a same-sized destination.

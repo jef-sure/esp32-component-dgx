@@ -176,27 +176,28 @@ dgx_tcl_vector_t *dgx_tcl_draw_vector_of(dgx_tcl_call_t *call, dgx_tcl_value_t w
 
 bool dgx_tcl_draw_is_table(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v)
 {
-    if (v->kind == DGX_TCL_VECTOR_RGB565 && v->count == DGX_TCL_DRAW_COLORS && v->stride == v->width) return true;
-    dgx_tcl_error(call, DGX_TCL_LIT("a table of colors is a vector of rgb565 of 256 elements, one after another"));
+    if ((v->kind == DGX_TCL_VECTOR_RGB565 || v->kind == DGX_TCL_VECTOR_RGB888) && v->count == DGX_TCL_DRAW_COLORS && v->stride == v->width) return true;
+    dgx_tcl_error(call, DGX_TCL_LIT("a table of colors is a vector of rgb565 or rgb888 of 256 elements, one after another"));
     return false;
 }
 
-bool dgx_tcl_draw_lut_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, const uint16_t **lut)
+bool dgx_tcl_draw_colors_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, dgx_tcl_draw_colors_t *colors)
 {
     dgx_tcl_str_t t;
     void         *object;
-    *lut = NULL;
+    *colors = (dgx_tcl_draw_colors_t){NULL, NULL};
     if (dgx_tcl_value_str(call, word, &t) != DGX_TCL_OK) return false;
     if (!t.len) return true;
     /* a value tried one way may be tried another: a word that is neither keeps the error of a table the program lends */
     const dgx_tcl_vector_t *v = dgx_tcl_draw_vector_of(call, word);
     if (v) {
         if (!dgx_tcl_draw_is_table(call, v)) return false;
-        *lut = v->data;
+        if (v->kind == DGX_TCL_VECTOR_RGB888) colors->rgb = v->data;
+        else colors->lut = v->data;
         return true;
     }
     if (dgx_tcl_value_ref(call, word, &dgx_tcl_lut_type, &object) != DGX_TCL_OK) return false;
-    *lut = object;
+    colors->lut = object;
     return true;
 }
 

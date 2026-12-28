@@ -91,7 +91,7 @@ static dgx_tcl_status_t gradient_of(dgx_tcl_call_t *call, const dgx_screen_t *sc
  * gradient. painted tells whether any word asked for more than one color with hard edges.
  */
 static dgx_tcl_status_t paint_of(dgx_tcl_call_t *call, const dgx_screen_t *screen, int32_t color, bool soft, int32_t opacity, int32_t paper,
-                                 dgx_tcl_list_t linear, dgx_tcl_list_t radial, dgx_paint_t *paint, bool *painted)
+                                 dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither, dgx_paint_t *paint, bool *painted)
 {
     *paint = (dgx_paint_t){0};
     if (color_of(call, screen, color, &paint->color) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -109,6 +109,7 @@ static dgx_tcl_status_t paint_of(dgx_tcl_call_t *call, const dgx_screen_t *scree
     if (lin && rad) return dgx_tcl_error(call, DGX_TCL_LIT("a gradient is -linear or -radial, not both"));
     if (lin && gradient_of(call, screen, linear, DGX_PAINT_LINEAR, paint) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (rad && gradient_of(call, screen, radial, DGX_PAINT_RADIAL, paint) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dither && (lin || rad)) paint->flags |= DGX_PAINT_DITHER;
     *painted = paint->flags != 0;
     return DGX_TCL_OK;
 }
@@ -219,12 +220,12 @@ static dgx_tcl_status_t dashed_line(dgx_tcl_call_t *call, dgx_screen_t *screen, 
 }
 
 dgx_tcl_status_t dgx_tcl_draw_line(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t color, int32_t width,
-                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial,
+                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither,
                                    uint32_t dash, int32_t bits, int32_t bg, uint32_t given)
 {
     dgx_paint_t paint;
     bool        painted;
-    if (width_ok(call, width) != DGX_TCL_OK || paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK)
+    if (width_ok(call, width) != DGX_TCL_OK || paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
     const uint32_t dashed = DGX_TCL_DRAW_LINE_GIVEN_DASH | DGX_TCL_DRAW_LINE_GIVEN_BITS | DGX_TCL_DRAW_LINE_GIVEN_BG;
     if (given & dashed) {
@@ -248,7 +249,7 @@ dgx_tcl_status_t dgx_tcl_draw_line(dgx_tcl_call_t *call, dgx_screen_t *screen, i
 }
 
 dgx_tcl_status_t dgx_tcl_draw_rect(dgx_tcl_call_t *call, dgx_screen_t *screen, float x, float y, float width, float height, int32_t color, bool fill,
-                                   float radius, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                   float radius, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t paint;
     bool        painted;
@@ -256,7 +257,7 @@ dgx_tcl_status_t dgx_tcl_draw_rect(dgx_tcl_call_t *call, dgx_screen_t *screen, f
         in_range(call, "height", height) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
     if (!isfinite(radius) || radius < 0 || radius > SIDE_MAX) return dgx_tcl_errorf(call, "bad radius %g: must be from 0 to 32767", radius);
-    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!fill) {
         /* an outline is of whole pixels */
         if (painted) return dgx_tcl_error(call, DGX_TCL_LIT("paint is for the inside of a rectangle: add -fill"));
@@ -278,12 +279,12 @@ dgx_tcl_status_t dgx_tcl_draw_rect(dgx_tcl_call_t *call, dgx_screen_t *screen, f
 }
 
 dgx_tcl_status_t dgx_tcl_draw_circle(dgx_tcl_call_t *call, dgx_screen_t *screen, int32_t x, int32_t y, int32_t radius, int32_t color, bool fill, bool soft,
-                                     int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                     int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t paint;
     bool        painted;
     if (radius < 0 || radius > RADIUS_MAX) return dgx_tcl_errorf(call, "bad radius %d: must be from 0 to %d", (int)radius, RADIUS_MAX);
-    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!painted) {
         if (fill) dgx_fill_circle(screen, (int)x, (int)y, (int)radius, paint.color);
         else dgx_draw_circle(screen, (int)x, (int)y, (int)radius, paint.color);
@@ -306,14 +307,14 @@ dgx_tcl_status_t dgx_tcl_draw_circle(dgx_tcl_call_t *call, dgx_screen_t *screen,
 }
 
 dgx_tcl_status_t dgx_tcl_draw_ellipse(dgx_tcl_call_t *call, dgx_screen_t *screen, float x, float y, float rx, float ry, int32_t color, bool fill, bool soft,
-                                      int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                      int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t paint;
     bool        painted;
     if (in_range(call, "x", x) != DGX_TCL_OK || in_range(call, "y", y) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!isfinite(rx) || !isfinite(ry) || rx < 0 || ry < 0 || rx > SIDE_MAX || ry > SIDE_MAX)
         return dgx_tcl_errorf(call, "bad radii %g %g: each must be from 0 to 32767", rx, ry);
-    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!fill) {
         if (painted) return dgx_tcl_error(call, DGX_TCL_LIT("paint is for the inside of an ellipse: add -fill"));
         dgx_draw_ellipse(screen, (int)lroundf(x), (int)lroundf(y), (int)lroundf(rx), (int)lroundf(ry), paint.color);
@@ -364,14 +365,14 @@ dgx_tcl_status_t dgx_tcl_draw_sector(dgx_tcl_call_t *call, dgx_screen_t *screen,
 }
 
 dgx_tcl_status_t dgx_tcl_draw_ring(dgx_tcl_call_t *call, dgx_screen_t *screen, float x, float y, float inner, float outer, int32_t color, float from, float to,
-                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                   bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t paint;
     bool        painted;
     if (in_range(call, "x", x) != DGX_TCL_OK || in_range(call, "y", y) != DGX_TCL_OK || angles_ok(call, from, to) != DGX_TCL_OK) return DGX_TCL_ERROR;
     if (!isfinite(inner) || !isfinite(outer) || inner < 0 || outer < inner || outer > SIDE_MAX)
         return dgx_tcl_errorf(call, "bad radii %g %g: from 0 to 32767, the inner one not past the outer one", inner, outer);
-    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
     /* the pixels from inner to outer away from the middle of pixel x y: the ring of 0 and r is the disc of dgx ellipse r r */
     const int        in16 = len16(inner) - 8;
     const dgx_ring_t ring = {
@@ -380,7 +381,7 @@ dgx_tcl_status_t dgx_tcl_draw_ring(dgx_tcl_call_t *call, dgx_screen_t *screen, f
 }
 
 dgx_tcl_status_t dgx_tcl_draw_wedge(dgx_tcl_call_t *call, dgx_screen_t *screen, float x0, float y0, float x1, float y1, float width0, float width1,
-                                    int32_t color, bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                    int32_t color, bool round, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t paint;
     bool        painted;
@@ -389,7 +390,7 @@ dgx_tcl_status_t dgx_tcl_draw_wedge(dgx_tcl_call_t *call, dgx_screen_t *screen, 
         return DGX_TCL_ERROR;
     if (!isfinite(width0) || !isfinite(width1) || width0 < 0 || width1 < 0 || width0 > SIDE_MAX || width1 > SIDE_MAX)
         return dgx_tcl_errorf(call, "bad widths %g %g: each must be from 0 to 32767", width0, width1);
-    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK) return DGX_TCL_ERROR;
     const dgx_wedge_t wedge = {
         .x = {mid16(x0), mid16(x1)}, .y = {mid16(y0), mid16(y1)}, .width = {len16(width0), len16(width1)}, .round = round, .paint = paint};
     return shape_done(call, dgx_draw_wedge_with(screen, &wedge));
@@ -406,7 +407,7 @@ dgx_tcl_status_t dgx_tcl_draw_triangle(dgx_tcl_call_t *call, dgx_screen_t *scree
 }
 
 dgx_tcl_status_t dgx_tcl_draw_polygon(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, int32_t color, bool fill, bool soft,
-                                      int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial)
+                                      int32_t opacity, int32_t paper, dgx_tcl_list_t linear, dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t      paint;
     bool             painted, all_whole;
@@ -414,7 +415,7 @@ dgx_tcl_status_t dgx_tcl_draw_polygon(dgx_tcl_call_t *call, dgx_screen_t *screen
     points_t         pts;
     dgx_tcl_status_t status;
     if (points_check(call, points, 3, SIZE_MAX, &n, &all_whole) != DGX_TCL_OK ||
-        paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK)
+        paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
     if (!fill && !painted) {
         /* the outline of whole pixels: a polyline of a pen of 1 whose last point is its first */
@@ -437,7 +438,7 @@ dgx_tcl_status_t dgx_tcl_draw_polygon(dgx_tcl_call_t *call, dgx_screen_t *screen
 
 dgx_tcl_status_t dgx_tcl_draw_polyline(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, int32_t color, float width, bool closed,
                                        bool round, bool smooth, bool monotone, bool soft, int32_t opacity, int32_t paper, dgx_tcl_list_t linear,
-                                       dgx_tcl_list_t radial)
+                                       dgx_tcl_list_t radial, bool dither)
 {
     dgx_paint_t      paint;
     bool             painted, all_whole;
@@ -448,7 +449,7 @@ dgx_tcl_status_t dgx_tcl_draw_polyline(dgx_tcl_call_t *call, dgx_screen_t *scree
     if (monotone && closed) return dgx_tcl_error(call, DGX_TCL_LIT("a curve of -monotone goes right and cannot be -closed"));
     if (!isfinite(width) || width < 0.0625f || width > WIDTH_MAX) return dgx_tcl_errorf(call, "bad width %g: must be from 0.0625 to %d", width, WIDTH_MAX);
     if (points_check(call, points, 1, SIZE_MAX, &n, &all_whole) != DGX_TCL_OK ||
-        paint_of(call, screen, color, soft, opacity, paper, linear, radial, &paint, &painted) != DGX_TCL_OK)
+        paint_of(call, screen, color, soft, opacity, paper, linear, radial, dither, &paint, &painted) != DGX_TCL_OK)
         return DGX_TCL_ERROR;
     if (!painted && !smooth && !monotone && all_whole && whole(width)) {
         if (points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -640,8 +641,9 @@ static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dg
                                   bool soft, bool bilinear, int32_t paper)
 {
     const int from = q->texture->color_bits, to = screen->color_bits;
-    if (q->lut ? from != 8 || to != 16 : from != to || (to != 8 && to != 16)) {
-        if (q->lut) return dgx_tcl_errorf(call, "-lut puts a texture of 8 bits on a screen of 16, not one of %d bits on one of %d", from, to);
+    const bool colored = q->lut || q->rgb;
+    if (colored ? from != 8 || to != 16 : from != to || (to != 8 && to != 16)) {
+        if (colored) return dgx_tcl_errorf(call, "-lut puts a texture of 8 bits on a screen of 16, not one of %d bits on one of %d", from, to);
         return dgx_tcl_errorf(call, "a texture of %d bits on a screen of %d: these options take 16 on 16, 8 on 8, or 8 on 16 with -lut", from, to);
     }
     for (size_t i = 0; i < 4; i++) {
@@ -665,20 +667,22 @@ static dgx_tcl_status_t quad_with(dgx_tcl_call_t *call, dgx_screen_t *screen, dg
 
 dgx_tcl_status_t dgx_tcl_draw_quad(dgx_tcl_call_t *call, dgx_screen_t *screen, dgx_tcl_list_t points, dgx_screen_t *texture, int32_t tx, int32_t ty,
                                    int32_t tw, int32_t th, dgx_tcl_value_t lut, bool transparent, bool soft, bool bilinear, int32_t paper, int32_t opacity,
-                                   dgx_tcl_list_t opacities, dgx_tcl_value_t alpha)
+                                   dgx_tcl_list_t opacities, dgx_tcl_value_t alpha, bool dither)
 {
-    const uint16_t *colors = NULL;
+    dgx_tcl_draw_colors_t colors;
     bool     all_whole;
     size_t   n;
     points_t pts;
     if (points_check(call, points, 4, 4, &n, &all_whole) != DGX_TCL_OK) return DGX_TCL_ERROR;
     texture_part(texture, tx, ty, &tw, &th);
-    if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_colors_of(call, lut, &colors)) return DGX_TCL_ERROR;
+    if (dither && !colors.rgb) return dgx_tcl_error(call, DGX_TCL_LIT("-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888"));
     const seen_t  seen = {transparent, opacity, opacities, alpha};
     dgx_tcl_str_t map;
     if (dgx_tcl_value_str(call, alpha, &map) != DGX_TCL_OK) return DGX_TCL_ERROR;
-    if (colors || transparent || soft || bilinear || paper != -1 || opacity != 255 || dgx_tcl_list_count(opacities) || map.len) {
-        dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors};
+    if (colors.lut || colors.rgb || transparent || soft || bilinear || paper != -1 || opacity != 255 || dgx_tcl_list_count(opacities) || map.len) {
+        dgx_texture_quad_t q = {.texture = texture, .tx = (int)tx, .ty = (int)ty, .tw = (int)tw, .th = (int)th, .lut = colors.lut, .rgb = colors.rgb,
+                                .flags = dither ? DGX_TEXTURE_DITHER : 0u};
         return quad_with(call, screen, points, &q, &seen, soft, bilinear, paper);
     }
     if (points_make(call, points, n, false, &pts) != DGX_TCL_OK) return DGX_TCL_ERROR;

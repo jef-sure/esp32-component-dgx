@@ -90,6 +90,16 @@ void dgx_lut_mix(uint16_t *lut, int first, int count, const uint8_t (*a)[3], con
 void dgx_lut_mix_color(uint16_t *lut, int first, int count, const uint8_t (*a)[3], uint32_t rgb, uint8_t t);
 
 /**
+ * The same three for a table of RGB888, uint8_t rgb[256][3], in place of one of RGB565: a ramp between two colors, a
+ * mix of two palettes, a mix of a palette with one color. Such a table keeps the colors a pixel of 16 bits has no room
+ * for, and dgx_vscreen8_rgb_to_screen16() and dgx_draw_texture_quad_with() put it on a screen dithered or not, as they
+ * are asked. A palette mixed may be the table itself, when @p first is 0.
+ */
+void dgx_rgb_gradient(uint8_t (*rgb)[3], int first, int count, uint32_t rgb_from, uint32_t rgb_to);
+void dgx_rgb_mix(uint8_t (*rgb)[3], int first, int count, const uint8_t (*a)[3], const uint8_t (*b)[3], uint8_t t);
+void dgx_rgb_mix_color(uint8_t (*rgb)[3], int first, int count, const uint8_t (*a)[3], uint32_t color, uint8_t t);
+
+/**
  * The way back from a color to an index of a table: for each of the 4096 colors of 12 bits, its red in the four high
  * ones, the index of the color of the table nearest to it, red, green and blue counted 2, 4 and 3 times as the eye
  * weighs them. What dgx_draw_texture_quad_with() takes as `inverse`. A table of 4 KB, made once for a palette, not

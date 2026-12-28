@@ -20,3 +20,18 @@
 #else
 #define DGX_HOT
 #endif
+
+/*
+ * DGX_ASIDE marks the other kind: functions that lie among the busy ones and
+ * that most drawing never calls, the loops of a dither, or those of a texture
+ * quad on a screen of 8 bits. The fragment gathers them into a piece of their
+ * own, so that the busy ones that are left stay within 16 KB of each other.
+ * With the loops of the dither between them, a texture quad with no dither at
+ * all took up to 1.7 times as long on an ESP32 in some builds. Such a function
+ * is not inlined, and elsewhere that is all the mark says.
+ */
+#ifdef DGX_HOT_SECTION
+#define DGX_ASIDE __attribute__((noinline, section(".dgx_aside." DGX_HOT_STR(__COUNTER__))))
+#else
+#define DGX_ASIDE __attribute__((noinline))
+#endif

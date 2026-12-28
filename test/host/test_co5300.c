@@ -286,7 +286,7 @@ static void test_bands(dgx_bus_protocols_t *bus, dgx_co5300_resolution_t resolut
         right = 0;
         for (int y = 0; y < scr->height; ++y)
             for (int x = 0; x < scr->width; ++x) {
-                const bool in = across ? x >= 96 && x < 144 && y >= 50 && y < 70 : x >= 100 && x < 132 && y >= 48 && y < 80;
+                const bool in = across ? x >= 96 && x < 144 && y >= 48 && y < 70 : x >= 100 && x < 132 && y >= 48 && y < 80;
                 right += on_glass(x, y, picture_color(x, y, in ? w + 8 : w), m, x0, y0);
             }
         CHECK(right == scr->width * scr->height);

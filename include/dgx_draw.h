@@ -832,6 +832,17 @@ esp_err_t dgx_draw_texture_rect(dgx_screen_t *scr, int x, int y, int w, int h, d
  * samples mix them as they are. Without it they are copied.
  */
 #define DGX_TEXTURE_INK 0x10u
+/**
+ * An 8-bit texture with dgx_texture_quad_t::rgb on a 16-bit screen is
+ * dithered: the pixels of a color between two steps of RGB565 take the one or
+ * the other, and their mean is the color. Which take which goes by their
+ * place on the screen, as with DGX_VSCREEN_DITHER of dgx_vscreen.h: a flap
+ * that comes to rest meets the card copied there with no jump of the grain.
+ * With DGX_TEXTURE_BILINEAR the colors of the four texels are mixed as fine
+ * as the table has them, and the mix is dithered. Soft edges and translucent
+ * texels mix the dithered pixel with what lies under it.
+ */
+#define DGX_TEXTURE_DITHER 0x20u
 
 /**
  * @brief A texture put on a quadrilateral, for dgx_draw_texture_quad_with().
@@ -858,11 +869,21 @@ typedef struct dgx_texture_quad_t {
     /** With DGX_TEXTURE_KEY: the color of a 16-bit texture that is not drawn; on an 8-bit screen the value of an 8-bit one. */
     uint32_t        key;
     uint32_t        paper;         /**< With DGX_TEXTURE_PAPER: what soft edges and translucent texels are mixed with, a pixel of the screen. */
-    uint32_t        flags;         /**< DGX_TEXTURE_BILINEAR, DGX_TEXTURE_SOFT, DGX_TEXTURE_KEY, DGX_TEXTURE_PAPER, DGX_TEXTURE_INK. */
+    uint32_t        flags;         /**< DGX_TEXTURE_BILINEAR, DGX_TEXTURE_SOFT, DGX_TEXTURE_KEY, DGX_TEXTURE_PAPER, DGX_TEXTURE_INK, DGX_TEXTURE_DITHER. */
     /* an 8-bit screen, see dgx_draw_texture_quad_with() */
     const uint8_t  *remap;         /**< What each of the 256 values of an 8-bit texture is on the screen; NULL for the same value. */
     const uint16_t *screen_lut;    /**< The 256 colors of the indices of the screen, RGB565; NULL when they are those of @c lut. */
     const uint8_t  *inverse;       /**< The index of the screen for each color of 12 bits, 4096 of them, as dgx_lut_inverse() makes; NULL: no mixing. */
+    /**
+     * In place of @c lut: the 256 colors as {r, g, b} bytes, RGB888, for
+     * DGX_TEXTURE_DITHER; without the flag they are cut down to RGB565 as
+     * dgx_lut_from_rgb() does. The call makes a table of its own from them on
+     * the heap, 1 KB with the flag and 512 bytes without. When there is no room
+     * for it, the pixels are the same: with the flag they take longer, without
+     * it the table lies on the stack. With both given @c lut is used without
+     * the flag and @c rgb with it.
+     */
+    const uint8_t (*rgb)[3];
 } dgx_texture_quad_t;
 
 /**
@@ -915,7 +936,8 @@ typedef struct dgx_texture_quad_t {
  * @param scr  The screen to draw on, of 16 or 8 bits a pixel.
  * @param quad The quad, the texture and the choices.
  * @return ESP_OK, also when nothing of it falls on the screen; ESP_ERR_INVALID_ARG for a region outside the texture, an
- *         8-bit texture without @c lut where its colors are needed, an @c alpha_map smaller than the texture, a quad wider than 32767 pixels, a
+ *         8-bit texture without @c lut and @c rgb where its colors are needed, DGX_TEXTURE_DITHER with anything but
+ *         an 8-bit texture with @c rgb on a 16-bit screen, an @c alpha_map smaller than the texture, a quad wider than 32767 pixels, a
  *         quad that is not convex: its sides cross or it bends inward, or a 16-bit texture whose pixels start at an
  *         odd address: they are read as 16-bit words;
  *         ESP_ERR_NOT_SUPPORTED for a screen of another depth or without windows, a 16-bit texture on an 8-bit screen without
@@ -938,6 +960,15 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
 #define DGX_PAINT_LINEAR 0x20u
 /** A gradient out from the centre (gx[0], gy[0]), of `color`, to the circle through (gx[1], gy[1]), of `color2`. */
 #define DGX_PAINT_RADIAL 0x40u
+/**
+ * The colors of a gradient dithered on a screen of 16 bits: the pixels of a
+ * color between two steps of RGB565 take the one or the other, and a slow
+ * gradient shows no bands. Which take which goes by their place on the
+ * screen, as with DGX_VSCREEN_DITHER of dgx_vscreen.h. The two colors of the
+ * paint stay whole. On a screen of another depth and with paint of one color
+ * the flag changes nothing.
+ */
+#define DGX_PAINT_DITHER 0x80u
 
 /**
  * @brief How a shape is painted, for the calls of shapes below: one color or
@@ -970,7 +1001,7 @@ typedef struct dgx_paint_t {
     int      gx[2], gy[2]; /**< Of a gradient: where it starts and ends, in sixteenths of a pixel on the screen. */
     uint32_t paper;        /**< With DGX_PAINT_PAPER: what soft edges and translucent paint are mixed with. */
     uint8_t  opacity;      /**< With DGX_PAINT_OPACITY: 0, nothing, to 255, opaque. */
-    uint32_t flags;        /**< DGX_PAINT_SOFT, DGX_PAINT_PAPER, DGX_PAINT_OPACITY, DGX_PAINT_LINEAR or DGX_PAINT_RADIAL. */
+    uint32_t flags;        /**< DGX_PAINT_SOFT, DGX_PAINT_PAPER, DGX_PAINT_OPACITY, DGX_PAINT_LINEAR or DGX_PAINT_RADIAL, DGX_PAINT_DITHER. */
 } dgx_paint_t;
 
 /**

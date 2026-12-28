@@ -212,6 +212,8 @@ its centre. The flags of the quad:
   drawn.
 - `DGX_TEXTURE_PAPER`: soft edges and translucent texels are mixed with
   `paper` instead of with what the screen has.
+- `DGX_TEXTURE_DITHER`: an 8-bit texture is dithered, with its colors in
+  `rgb`: see [Dithering](#dithering).
 
 An 8-bit texture is indices: `lut` gives each its RGB565 color and `alpha` its
 opacity, 0 to 255, or `NULL` for all opaque. `alpha_map`, a virtual screen of
@@ -289,6 +291,9 @@ The paint, `dgx_paint_t`, is a color or a gradient and its flags:
   that line, in 256 steps. `DGX_PAINT_RADIAL`: from `color` at the centre
   `(gx[0], gy[0])` to `color2` on the circle through `(gx[1], gy[1])`. The
   points are on the screen, so a shape moves over its gradient.
+- `DGX_PAINT_DITHER`: a gradient on a screen of 16 bits is dithered, so a
+  slow one shows no bands: see [Dithering](#dithering). With paint of one
+  color and on a screen of another depth the flag changes nothing.
 - `DGX_PAINT_PAPER`: soft edges and translucent paint are mixed with `paper`
   instead of with what the screen has.
 
@@ -656,7 +661,57 @@ step: [A palette, a fade and a flash](cookbook-effects-en.md#a-palette-a-fade-an
 | `dgx_lut_gradient(lut, first, count, rgb_from, rgb_to)` | A ramp from one color to another; the first and the last entry exactly these colors. |
 | `dgx_lut_mix(lut, first, count, a, b, t)` | A mix of two RGB888 palettes: `t = 0` is `a`, `t = 255` is `b`. |
 | `dgx_lut_mix_color(lut, first, count, a, rgb, t)` | A mix of an RGB888 palette with one color: a fade to black, a flash to white. |
+| `dgx_rgb_gradient(rgb, first, count, rgb_from, rgb_to)`, `dgx_rgb_mix(rgb, first, count, a, b, t)`, `dgx_rgb_mix_color(rgb, first, count, a, color, t)` | The same ramp and mixes into a table of exact colors, `uint8_t rgb[256][3]`, RGB888: see [Dithering](#dithering). |
 | `dgx_lut_inverse(lut, count, inverse)` | The way back: for each of the 4096 colors of 12 bits the index of the nearest color of the table, for `dgx_draw_texture_quad_with()` on a screen of indices. 159 ms for 256 colors on an ESP32 at 240 MHz: once for a palette. |
+
+#### Dithering
+
+RGB565 has 32 steps of red and of blue and 64 of green, so a shade that
+changes slowly, a card in half-light or a dark sky, is seen as a few wide
+bands. A dither puts the two nearest colors side by side, as many pixels of
+each in every 4 by 4 as bring their mean to the color wanted. For this DGX
+needs the colors as they were before they were cut down to 16 bits: a table
+of RGB888, `uint8_t rgb[256][3]`, 768 bytes, in place of `uint16_t lut[256]`.
+
+```c
+static uint8_t shade[256][3];
+dgx_rgb_gradient(shade, 0, 256, 0x000005, 0x909090);
+dgx_vscreen8_rgb_to_screen16(frame, 8, 0, card, shade, DGX_VSCREEN_DITHER);
+```
+
+- The flag alone turns the dither on: without it the same call with the same
+  table gives the pixels of `dgx_lut_from_rgb()`.
+- `DGX_VSCREEN_DITHER` goes with a whole scale, smoothing, a turn,
+  `DGX_VSCREEN_TRANSPARENT`, `DGX_VSCREEN_ALPHA()` and an overlay layer, into
+  a virtual screen and straight to a display. With `DGX_VSCREEN_SCALE(1.5)` and
+  with `DGX_VSCREEN_MASK` it is `ESP_ERR_INVALID_ARG`.
+- `dgx_draw_texture_quad_with()` takes the same table in `rgb`, with
+  `DGX_TEXTURE_DITHER`. With `DGX_TEXTURE_BILINEAR` it mixes the exact colors
+  of the four texels and dithers the mix.
+- `DGX_PAINT_DITHER` dithers the gradients of the shapes, between their two
+  colors as the screen has them.
+- Which pixels take which color goes by their place on the screen drawn on.
+  A picture that moves goes under a grain that stands still, a quad that comes
+  to rest has the pixels of a copy put there, and a picture drawn in pieces has
+  no seams. In a virtual screen of its own a piece should start at a multiple of
+  4 pixels each way of the display, as the bands of `dgx_bands.h` do.
+- A dithered shade is up to a step lighter than one without: a color of 16 bits
+  is cut down, and a dither keeps the mean.
+- A call takes 1 KB from the heap for its time. When it is not there, the
+  pixels are the same and take about three times as long.
+
+What it costs, a region of 148 by 62 pixels of 8 bits into a virtual screen of
+16 bits, in milliseconds, on an ESP32-D0WDQ6 and a Waveshare ESP32-S3-Zero, both
+at 240 MHz:
+
+| | ESP32 | dithered | ESP32-S3 | dithered |
+|---|---|---|---|---|
+| Copy | 0.60 | 0.97 | 0.48 | 0.89 |
+| Copy with `DGX_VSCREEN_TRANSPARENT` | 0.60 | 1.20 | 0.48 | 1.08 |
+| Quad in perspective, nearest texel | 2.4 | 3.3 | 2.1 | 2.9 |
+| Quad in perspective, `DGX_TEXTURE_BILINEAR` | 4.3 | 6.1 | 3.8 | 5.4 |
+| Rectangle, 16 bits, gradient straight down | 0.82 | 0.93 | 0.67 | 0.77 |
+| Rectangle, 16 bits, gradient aslant | 2.3 | 3.3 | 1.9 | 2.8 |
 
 [include/dgx_bits.h](../include/dgx_bits.h), the header of the packers of
 [Colors](#colors), has a few small helpers a program may use:
@@ -689,6 +744,7 @@ still includes `dgx_bw_screen.h`:
 | `dgx_vscreen_region_to_screen(dst, x, y, src, x_src, y_src, w, h, flags)` | The same for a sub-region; `x`, `y` are where the corner of the region goes, scaled and turned as the flags ask. |
 | `dgx_vscreen8_to_screen16(dst, x, y, src, lut, flags)` | Expand an 8-bit indexed screen into 16-bit through a LUT, `uint16_t lut[256]` of RGB565 colors: see [Tables for 8-bit screens](#tables-for-8-bit-screens). |
 | `dgx_vscreen8_region_to_screen16(dst, x, y, src, x_src, y_src, w, h, lut, flags)` | The same for a sub-region. These two return as `dgx_vscreen_to_screen()`, `ESP_ERR_INVALID_ARG` also for a destination not of 16 bits. |
+| `dgx_vscreen8_rgb_to_screen16(dst, x, y, src, rgb, flags)`, `dgx_vscreen8_rgb_region_to_screen16(dst, x, y, src, x_src, y_src, w, h, rgb, flags)` | The same two through a table of RGB888, `uint8_t rgb[256][3]`, dithered with `DGX_VSCREEN_DITHER`: see [Dithering](#dithering). |
 | `dgx_vscreen_to_argb8888(scr, x, y, w, h, lut, dst, dst_stride)` | Read a rectangle of a screen as 0xAARRGGBB colors, the layout of `SDL_PIXELFORMAT_ARGB8888`: for a window on a PC. An 8-bit screen goes through `lut`, or as grey without one. |
 | `dgx_overlay_set(display, layer, x, y, lut, alpha)` | Lay an 8-bit virtual screen over a 16-bit screen at `x`, `y` (`dgx_overlay.h`), or move it, or give it other colors: index 0 empty, the others the colors of `lut` mixed with what lies under them by `alpha` (0 to 255, in 32 steps). One layer a screen. Mixed into what comes from virtual screens: `dgx_vscreen8_to_screen16()`, `dgx_vscreen8_region_to_screen16()`, `dgx_vscreen_to_screen()`, `dgx_vscreen_region_to_screen()`, with all their flags; not into what is drawn straight on the screen. |
 | `dgx_overlay_set_alphas(display, alphas)` | A share of its own for every index, 0 to 255, times the `alpha` of the layer: a button solid and its shadow faint, the alpha of the layer still fading all. Kept when the layer is moved or gets other colors or another alpha, until it is taken away; NULL for 255 each. The place of the layer becomes changed. |
@@ -702,7 +758,7 @@ still includes `dgx_bw_screen.h`:
 | `dgx_bw_screen_is_paged(scr)` | True when the screen keeps its bits in 8-row pages (`dgx_bw_init()`, SSD1306, SSD1309, SH1106, ST7565R). |
 | `dgx_bw_blit_or(scr, x, y, bmap)` | OR a 1-bpp bitmap into a page screen, clipped. |
 
-The last argument of the four transfers is 0 or these added together:
+The last argument of the transfers is 0 or these added together:
 
 | Flag | What it does |
 | --- | --- |
@@ -713,6 +769,7 @@ The last argument of the four transfers is 0 or these added together:
 | `DGX_VSCREEN_ORIENTED(o)` | Turned or mirrored, `o` a `dgx_output_orientation_t`; scaled and smoothed first. |
 | `DGX_VSCREEN_ALPHA(a)` | The picture over what lies under it by `a`, 0 to 255, in 32 steps: a virtual screen and a display that is read (DSI) give what they have, a display behind a bus that cannot be read has black under it. Steps of `a` make a crossfade, or a fade to black and from it, of 33 different pictures at most at any depth. A pixel under an overlay layer is read with the layer in it. |
 | `DGX_VSCREEN_MASK` | Through a table only: the 8-bit picture is a mask, a pixel how much of `lut[255]` goes over what lies under it, 0 to 255, in 32 steps, times `DGX_VSCREEN_ALPHA`. A soft shape drawn once into an 8-bit screen is put on any picture of a virtual screen or a DSI display; on a display that cannot be read the flag changes nothing, so give it a table from the paper to the ink there. 16-bit destinations only, as every transfer through a table: a 24-bit one gets an error in the log and no picture. |
+| `DGX_VSCREEN_DITHER` | Through a table of RGB888 only: the colors dithered to RGB565, see [Dithering](#dithering). |
 | `DGX_VSCREEN_EXACT` | Through a table: its colors to the last bit, no hardware that mixes two colors. With `DGX_VSCREEN_ALPHA` on a DSI display, through a table or of 16 bits: mixed by the processor, not by the accelerator, which may give red, green or blue ±1 off, rarely seen by the eye. |
 
 Free any screen with `dgx_screen_destroy(&scr)`.

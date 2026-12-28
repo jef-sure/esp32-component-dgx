@@ -125,10 +125,10 @@ static bool rgb_ok(dgx_tcl_call_t *call, int32_t rgb)
 
 dgx_tcl_status_t dgx_tcl_vscreen_vscreen_copy(dgx_tcl_call_t *call, dgx_tcl_value_t source, dgx_tcl_value_t to, int32_t x, int32_t y, bool transparent,
                                               float scale, dgx_tcl_value_t lut, dgx_tcl_vscreen_smooth_t smooth, dgx_tcl_vscreen_turn_t turn,
-                                              int32_t opacity, int32_t mask, int32_t paper, dgx_tcl_list_t region)
+                                              int32_t opacity, int32_t mask, int32_t paper, dgx_tcl_list_t region, bool dither)
 {
-    const uint16_t *colors;
-    dgx_screen_t   *src = screen_of(call, source), *dst = src ? screen_of(call, to) : NULL;
+    dgx_tcl_draw_colors_t table;
+    dgx_screen_t         *src = screen_of(call, source), *dst = src ? screen_of(call, to) : NULL;
     if (!dst) return DGX_TCL_ERROR;
     const bool half = scale == 1.5f;
     /* the bounds first: an integer made of a number past them would be undefined */
@@ -137,7 +137,10 @@ dgx_tcl_status_t dgx_tcl_vscreen_vscreen_copy(dgx_tcl_call_t *call, dgx_tcl_valu
     if (smooth != DGX_TCL_VSCREEN_SMOOTH_NONE && !half && !(scale >= 2.0f && scale <= 4.0f))
         return dgx_tcl_errorf(call, "-smooth is for -scale 1.5, 2, 3 or 4, not %g", (double)scale);
     if (opacity < 0 || opacity > 255) return dgx_tcl_errorf(call, "bad opacity %d: must be from 0 to 255", (int)opacity);
-    if (!dgx_tcl_draw_lut_of(call, lut, &colors)) return DGX_TCL_ERROR;
+    if (!dgx_tcl_draw_colors_of(call, lut, &table)) return DGX_TCL_ERROR;
+    const bool colors = table.lut || table.rgb;
+    if (dither && !table.rgb) return dgx_tcl_error(call, DGX_TCL_LIT("-dither takes a table of exact colors by -lut, one of dgx lut new -rgb888"));
+    if (dither && half) return dgx_tcl_error(call, DGX_TCL_LIT("-dither is for a whole -scale, not 1.5"));
     if (mask == -1 && paper != -1) return dgx_tcl_error(call, DGX_TCL_LIT("-paper is the color under a -mask"));
     if (mask != -1) {
         if (!rgb_ok(call, mask) || (paper != -1 && !rgb_ok(call, paper))) return DGX_TCL_ERROR;
@@ -167,8 +170,9 @@ dgx_tcl_status_t dgx_tcl_vscreen_vscreen_copy(dgx_tcl_call_t *call, dgx_tcl_valu
     } else {
         flags |= DGX_VSCREEN_ALPHA(opacity);
         const int sx = (int)part.from[0], sy = (int)part.from[1], w = (int)part.from[2], h = (int)part.from[3];
-        err = colors ? dgx_vscreen8_region_to_screen16(dst, part.x, part.y, src, sx, sy, w, h, colors, flags)
-                     : dgx_vscreen_region_to_screen(dst, part.x, part.y, src, sx, sy, w, h, flags);
+        if (table.rgb) err = dgx_vscreen8_rgb_region_to_screen16(dst, part.x, part.y, src, sx, sy, w, h, table.rgb, dither ? flags | DGX_VSCREEN_DITHER : flags);
+        else if (table.lut) err = dgx_vscreen8_region_to_screen16(dst, part.x, part.y, src, sx, sy, w, h, table.lut, flags);
+        else err = dgx_vscreen_region_to_screen(dst, part.x, part.y, src, sx, sy, w, h, flags);
     }
     if (err == ESP_ERR_NO_MEM) return dgx_tcl_error(call, DGX_TCL_LIT("no memory for the lines of the copy"));
     if (err != ESP_OK) return dgx_tcl_error(call, DGX_TCL_LIT("the screen copied from is not one in memory"));
@@ -259,12 +263,22 @@ static bool opacities_of(dgx_tcl_call_t *call, dgx_tcl_list_t list, uint8_t *sha
     return true;
 }
 
+/* the colors of a layer are of 16 bits, and the table is not kept */
+static __attribute__((noinline)) esp_err_t overlay_set(dgx_screen_t *screen, dgx_screen_t *layer, int x, int y, const dgx_tcl_draw_colors_t *table,
+                                                       uint8_t opacity)
+{
+    if (table->lut) return dgx_overlay_set(screen, layer, x, y, table->lut, opacity);
+    uint16_t colors[256];
+    dgx_lut_from_rgb(colors, 0, 256, table->rgb);
+    return dgx_overlay_set(screen, layer, x, y, colors, opacity);
+}
+
 dgx_tcl_status_t dgx_tcl_vscreen_overlay_new(dgx_tcl_call_t *call, dgx_tcl_value_t on, dgx_tcl_value_t from, int32_t x, int32_t y, dgx_tcl_value_t lut,
                                              int32_t opacity, dgx_tcl_list_t opacities)
 {
     void           *object;
-    const uint16_t *colors;
     uint8_t         shares[256];
+    dgx_tcl_draw_colors_t table;
     if (dgx_tcl_value_ref(call, on, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return DGX_TCL_ERROR;
     dgx_screen_t *screen = object;
     if (dgx_tcl_value_ref(call, from, &dgx_tcl_draw_screen_type, &object) != DGX_TCL_OK) return DGX_TCL_ERROR;
@@ -272,15 +286,15 @@ dgx_tcl_status_t dgx_tcl_vscreen_overlay_new(dgx_tcl_call_t *call, dgx_tcl_value
     if (screen->color_bits != 16) return dgx_tcl_errorf(call, "a layer lies over a screen of 16 bits, and this one is of %d", (int)screen->color_bits);
     if (layer->color_bits != 8 || !dgx_vscreen_is_linear(layer)) return dgx_tcl_error(call, DGX_TCL_LIT("a layer is a screen in memory of 8 bits"));
     if (!overlay_place_ok(call, x, y) || !opacity_ok(call, opacity) || !opacities_of(call, opacities, shares) ||
-        !dgx_tcl_draw_lut_of(call, lut, &colors))
+        !dgx_tcl_draw_colors_of(call, lut, &table))
         return DGX_TCL_ERROR;
-    if (!colors) return dgx_tcl_error(call, DGX_TCL_LIT("a layer needs a table of colors, of dgx lut new"));
+    if (!table.lut && !table.rgb) return dgx_tcl_error(call, DGX_TCL_LIT("a layer needs a table of colors, of dgx lut new"));
     /* one a script or the program has laid is not put out silently */
     if (screen->overlay && screen->overlay->layer) return dgx_tcl_error(call, DGX_TCL_LIT("the screen has a layer already"));
     if (layer->overlay) return dgx_tcl_error(call, DGX_TCL_LIT("the layer lies over a screen already"));
 
     dgx_tcl_overlay_t *o = calloc(1, sizeof *o);
-    if (!o || dgx_overlay_set(screen, layer, (int)x, (int)y, colors, (uint8_t)opacity) != ESP_OK) {
+    if (!o || overlay_set(screen, layer, (int)x, (int)y, &table, (uint8_t)opacity) != ESP_OK) {
         free(o);
         return dgx_tcl_error(call, DGX_TCL_LIT("no memory for a layer"));
     }
