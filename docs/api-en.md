@@ -227,11 +227,26 @@ is written in its memory. The quad moved by whole pixels has the same
 pixels, moved: a picture drawn into strips of rows, or under a clip, has no
 seams.
 
-On the Waveshare ESP32-S3-Touch-AMOLED-1.32 at 240 MHz, a turned picture
-drawn into the memory of the screen takes 0.18 µs a pixel with the nearest
-texel, where `dgx_draw_texture_quad()` takes 0.16, and 0.57 µs bilinear; soft
-edges add about 0.05 µs. An 8-bit texture with opacities takes 0.45 µs, and
-0.93 µs bilinear. In perspective a pixel costs a division of floats more.
+In the memory of a 16-bit virtual screen, a pixel of a picture of 148x124 with
+soft edges takes this long, the edges counted in; the 8-bit texture has
+opacities. Both chips run at 240 MHz, with the screen and the texture in
+internal memory:
+
+| Quad | ESP32-D0WDQ6, 16 / 8 bits | Waveshare ESP32-S3-Zero, 16 / 8 bits |
+| --- | --- | --- |
+| upright, at whole pixels, not scaled | 0.01 / 0.10 µs | 0.01 / 0.08 µs |
+| a flap, its edges level above and below, bilinear | 0.39 / 0.48 µs | 0.35 / 0.43 µs |
+| the same, the nearest texel | 0.19 / 0.26 µs | 0.17 / 0.23 µs |
+| turned, bilinear | 0.70 / 0.86 µs | 0.63 / 0.78 µs |
+| the same, the nearest texel | 0.28 / 0.35 µs | 0.25 / 0.31 µs |
+| any other, in perspective, bilinear | 0.79 / 0.95 µs | 0.71 / 0.87 µs |
+| the same, the nearest texel | 0.44 / 0.51 µs | 0.40 / 0.45 µs |
+
+A quad that is the region itself, upright, at whole pixels and as large as it
+is, has its texels copied, whatever its flags, so a program need not call a
+transfer for that case. A flap that turns over, a card or a page seen in
+perspective with level edges above and below, is the cheapest of the bilinear
+ones: the texels of a row lie in the same two rows of the texture.
 
 On a screen of 8 bits a pixel is a value, and the program knows what it
 means, an index into a table of colors or an amount of ink:
@@ -320,7 +335,12 @@ of the screen, which lies in PSRAM:
 
 Writing a filled shape is bound by the PSRAM there: the comparison circle
 spends its time on it. A soft edge reads the pixel under it, and a gradient
-finds a color for every pixel.
+finds a color for every pixel, unless it goes straight down, where a row is one
+color, or straight across, where in memory a row is copied from the one above.
+On an ESP32 at 240 MHz a rectangle of 148 x 62 with corners of 10, soft, in the
+internal memory of a 16-bit virtual screen, takes 0.68 ms in one color, 0.76 ms
+with a gradient straight down, 0.84 ms with one straight across, 2.2 ms with a
+slanting one and 3.9 ms with a radial one.
 [examples/soft_shapes_demo](../examples/soft_shapes_demo) draws the shapes on
 that board, each with hard edges beside soft ones, and logs the time of a
 frame.

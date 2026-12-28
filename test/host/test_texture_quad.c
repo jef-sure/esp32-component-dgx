@@ -202,13 +202,20 @@ int main(void)
         uint32_t      seed = 12345;
         for (int y = 0; y < 17; ++y)
             for (int x = 0; x < 23; ++x) seed = seed * 1103515245u + 12345u, dgx_set_pixel(noise, x, y, ((seed >> 8) & 0xffff) | 1u);
-        static const int quads[][8] = {
+        enum { QUADS = 9 };
+        static const int quads[QUADS][8] = {
             {130, 70, 1290, 310, 1090, 1350, -70, 1110}, /* turned, a parallelogram */
             {200, 260, 1400, 120, 1300, 1420, 300, 1180}, /* in perspective */
             {-300, -200, 900, 40, 700, 1100, -500, 860},  /* turned, over the edges of the screen */
+            {150, 90, 1350, 90, 1080, 900, 420, 900},     /* level above and below, a flap */
+            {1080, 900, 420, 900, 150, 90, 1350, 90},     /* the same upside down and mirrored */
+            {240, 150, 420, 330, 420, 1200, 240, 1380},   /* upright sides, narrow, much smaller on one side */
+            {60, 600, 1400, 90, 1440, 1230, 90, 700},     /* so far in perspective that a piece of a row is short */
+            {96, 48, 552, 48, 552, 408, 96, 408},         /* in the smaller one below as large as the region: copied */
+            {-48, 528, 408, 528, 408, 888, -48, 888},     /* so too, over the edge */
         };
         int differ = 0, drawn = 0;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < QUADS; ++k)
             for (uint32_t flags = 0; flags < 4; ++flags) {
                 dgx_fill_rectangle(a, 0, 0, 96, 96, 0x1234), dgx_fill_rectangle(b, 0, 0, 96, 96, 0x1234);
                 dgx_texture_quad_t q = {.texture = noise, .tx = 2, .ty = 1, .tw = 19, .th = 15, .flags = flags};
@@ -228,7 +235,7 @@ int main(void)
          */
         dgx_screen_t *m = dgx_vscreen_init(64, 64, 16, DgxScreenRGB);
         differ = 0, drawn = 0;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < QUADS; ++k)
             for (uint32_t flags = 0; flags < 8; ++flags) {
                 dgx_texture_quad_t q = {.texture = noise, .tx = 2, .ty = 1, .tw = 19, .th = 15, .paper = 0x1234,
                                         .flags = (flags & 3) | (flags & DGX_TEXTURE_SOFT ? DGX_TEXTURE_PAPER : 0) | (flags & 4 ? DGX_TEXTURE_KEY : 0)};
@@ -249,7 +256,7 @@ int main(void)
         for (int y = 0; y < 17; ++y)
             for (int x = 0; x < 23; ++x) seed = seed * 1103515245u + 12345u, dgx_set_pixel(ink, x, y, (seed >> 16) & 255);
         differ = 0;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < QUADS; ++k)
             for (uint32_t flags = 0; flags < 4; ++flags) {
                 dgx_texture_quad_t q = {.texture = ink, .tx = 2, .ty = 1, .tw = 19, .th = 15, .lut = inks, .alpha = opacity, .paper = 0x1234,
                                         .flags = flags | DGX_TEXTURE_PAPER};
@@ -263,6 +270,41 @@ int main(void)
             }
         CHECK(differ == 0);
         /*
+         * As large as its region, upright and at whole pixels, a quad copies
+         * the texels: what a transfer of the same rectangle draws, whatever the
+         * sampling and the edges, under a clip too; on a screen of 8 bits the
+         * indices, with one left out or not.
+         */
+        {
+            static uint8_t all_but_0[256];
+            for (int i = 1; i < 256; ++i) all_but_0[i] = 255;
+            for (int i = 0; i < 23 * 17; i += 5) dgx_set_pixel(ink, i % 23, i / 23, 0);
+            dgx_screen_t *n = dgx_vscreen_init(64, 64, 16, DgxScreenRGB), *m8 = dgx_vscreen_init(64, 64, 8, DgxScreenRGB);
+            differ = 0;
+            for (uint32_t flags = 0; flags < 4; ++flags)
+                for (int clip = 0; clip < 2; ++clip)
+                    for (int way = 0; way < 4; ++way) {
+                        const int          x = 31, y = -3, w = 19, h = 15;
+                        dgx_texture_quad_t q = {.texture = way ? ink : noise, .tx = 2, .ty = 1, .tw = w, .th = h, .lut = inks, .alpha = way > 1 ? all_but_0 : NULL,
+                                                .x = {x * 16, (x + w) * 16, (x + w) * 16, x * 16}, .y = {y * 16, y * 16, (y + h) * 16, (y + h) * 16}, .flags = flags};
+                        dgx_screen_t      *to = way == 3 ? m8 : m;
+                        dgx_fill_rectangle(m, 0, 0, 64, 64, 0x1234), dgx_fill_rectangle(n, 0, 0, 64, 64, 0x1234), dgx_fill_rectangle(m8, 0, 0, 64, 64, 77);
+                        if (clip) dgx_screen_clip(to, 35, 2, 9, 7), dgx_screen_clip(n, 35, 2, 9, 7);
+                        CHECK(dgx_draw_texture_quad_with(to, &q) == ESP_OK);
+                        if (way) CHECK(dgx_vscreen8_region_to_screen16(n, x, y, ink, 2, 1, w, h, inks, way > 1 ? DGX_VSCREEN_TRANSPARENT : 0) == ESP_OK);
+                        else CHECK(dgx_vscreen_region_to_screen(n, x, y, noise, 2, 1, w, h, 0) == ESP_OK);
+                        dgx_screen_unclip(to), dgx_screen_unclip(n);
+                        for (int r = 0; r < 64; ++r)
+                            for (int c = 0; c < 64; ++c) {
+                                const bool     in = c >= (clip ? 35 : x) && c < (clip ? 44 : x + w) && r >= (clip ? 2 : 0) && r < (clip ? 9 : y + h);
+                                const uint32_t i  = in ? px(ink, 2 + c - x, 1 + r - y) : 0;
+                                differ += way == 3 ? px(m8, c, r) != (i ? i : 77) : px(m, c, r) != px(n, c, r);
+                            }
+                    }
+            CHECK(differ == 0);
+            dgx_screen_destroy(&n), dgx_screen_destroy(&m8);
+        }
+        /*
          * An opacity for every texel, alpha_map: on a 16-bit texture and on an
          * 8-bit one with opacities of its own, the two multiplied; a virtual
          * screen and the display behind a bus give the same pixels with paper.
@@ -271,7 +313,7 @@ int main(void)
         for (int y = 0; y < 17; ++y)
             for (int x = 0; x < 23; ++x) seed = seed * 1103515245u + 12345u, dgx_set_pixel(map, x, y, x < 4 ? 0 : x > 18 ? 255 : (seed >> 16) & 255);
         differ = 0, drawn = 0;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < QUADS; ++k)
             for (uint32_t flags = 0; flags < 8; ++flags) {
                 dgx_texture_quad_t q = {.texture = flags & 4 ? ink : noise, .tx = 2, .ty = 1, .tw = 19, .th = 15, .lut = inks, .alpha = opacity,
                                         .alpha_map = map, .paper = 0x1234, .flags = (flags & 3) | DGX_TEXTURE_PAPER};
@@ -354,7 +396,7 @@ int main(void)
         dgx_screen_t *whole = dgx_vscreen_init(96, 96, 16, DgxScreenRGB), *moved = dgx_vscreen_init(96, 96, 16, DgxScreenRGB);
         dgx_screen_t *strip = dgx_vscreen_init(96, 16, 16, DgxScreenRGB);
         differ = 0, drawn = 0;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < QUADS; ++k)
             for (uint32_t flags = 0; flags < 8; ++flags) {
                 dgx_texture_quad_t q = {.tx = 2, .ty = 1, .tw = 19, .th = 15, .lut = inks, .alpha = opacity, .flags = flags & 3};
                 q.texture            = flags & 4 ? ink : noise;

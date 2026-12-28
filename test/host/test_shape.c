@@ -417,7 +417,7 @@ int main(void)
         for (int k = 0; k < KINDS; ++k)
             for (int variant = 0; variant < 2; ++variant) {
                 shape_t s     = make((kind_t)k, variant);
-                *paint_of(&s) = (dgx_paint_t){.color = 0xFFE0, .color2 = 0x001F, .gx = {0, 64 * S}, .gy = {0, 0}, .paper = 0x2945, .opacity = 200,
+                *paint_of(&s) = (dgx_paint_t){.color = 0xFFE0, .color2 = 0x001F, .gx = {0, variant ? 0 : 64 * S}, .gy = {0, variant ? 64 * S : 0}, .paper = 0x2945, .opacity = 200,
                                               .flags = DGX_PAINT_SOFT | DGX_PAINT_PAPER | DGX_PAINT_LINEAR | (variant ? DGX_PAINT_OPACITY : 0)};
                 dgx_fill_rectangle(mem, 0, 0, 64, 64, 0x2945);
                 for (int y = 0; y < 64; ++y)
@@ -447,6 +447,46 @@ int main(void)
         bool order = true;
         for (int x = 1; x < 64; ++x) order = order && (px(scr, x, 30) >> 11) >= (px(scr, x - 1, 30) >> 11) && px(scr, x, 30) == px(scr, x, 3);
         CHECK(order && px(scr, 0, 0) == 0x0000 && px(scr, 63, 63) == 0xF800 && px(scr, 32, 10) != 0 && px(scr, 32, 10) != 0xF800);
+        /*
+         * Straight down every row, and straight across every column, is what
+         * the shape in the one color of it paints there, on 16 and on 8 bits.
+         */
+        {
+            int differ = 0;
+            for (int k = 0; k < KINDS * 8; ++k) {
+                const bool    eight = k & 1, down = k & 2, more = k & 4;
+                dgx_screen_t *a = dgx_vscreen_init(64, 64, eight ? 8 : 16, DgxScreenRGB), *b = dgx_vscreen_init(64, 64, eight ? 8 : 16, DgxScreenRGB);
+                for (int i = 0; i < 64 * 64; ++i) dgx_set_pixel(a, i % 64, i / 64, eight ? i * 7 & 255 : i * 977 & 0xffff);
+                CHECK(dgx_vscreen_to_screen(b, 0, 0, a, 0) == ESP_OK);
+                const int      from = 9 * S + 3, to = 51 * S - 5;
+                const uint32_t one = eight ? 20 : 0xF81F, two = eight ? 230 : 0x07E3;
+                shape_t        s = make((kind_t)(k / 8), more);
+                *paint_of(&s)    = (dgx_paint_t){.color = one, .color2 = two, .paper = eight ? 99 : 0x2945, .opacity = 150,
+                                                 .flags = DGX_PAINT_SOFT | DGX_PAINT_LINEAR | (more ? DGX_PAINT_OPACITY : 0) | (k & 8 ? DGX_PAINT_PAPER : 0)};
+                if (down) paint_of(&s)->gy[0] = from, paint_of(&s)->gy[1] = to;
+                else paint_of(&s)->gx[0] = from, paint_of(&s)->gx[1] = to;
+                CHECK(draw(a, &s) == ESP_OK);
+                paint_of(&s)->flags &= ~DGX_PAINT_LINEAR;
+                for (int i = 0; i < 64; ++i) {
+                    const float    t = (float)(i * S + S / 2 - from) * 256.0f / (float)(to - from);
+                    const uint32_t w = t <= 0 ? 0 : t >= 256 ? 256 : (uint32_t)(t + 0.5f);
+                    static const int fields[4][2] = {{11, 31}, {5, 63}, {0, 31}, {0, 255}};
+                    uint32_t       c = 0;
+                    for (int f = eight ? 3 : 0; f < (eight ? 4 : 3); ++f) {
+                        const uint32_t mask = (uint32_t)fields[f][1], p = one >> fields[f][0] & mask, q = two >> fields[f][0] & mask;
+                        c |= (p * (256u - w) + q * w + 128u) >> 8 << fields[f][0];
+                    }
+                    paint_of(&s)->color = c;
+                    if (down) dgx_screen_clip(b, 0, i, 64, 1);
+                    else dgx_screen_clip(b, i, 0, 1, 64);
+                    CHECK(draw(b, &s) == ESP_OK);
+                }
+                dgx_screen_unclip(b);
+                for (int i = 0; i < 64 * 64; ++i) differ += px(a, i % 64, i / 64) != px(b, i % 64, i / 64);
+                dgx_screen_destroy(&a), dgx_screen_destroy(&b);
+            }
+            CHECK(differ == 0);
+        }
         r.paint.flags = DGX_PAINT_RADIAL;
         r.paint.gx[0] = r.paint.gy[0] = 32 * S, r.paint.gx[1] = 32 * S, r.paint.gy[1] = 52 * S;
         CHECK(dgx_fill_round_rectangle_with(scr, &r) == ESP_OK);

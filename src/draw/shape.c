@@ -22,6 +22,7 @@
  *  part of the shape a clip or a strip of rows leaves, and the shape moved by
  *  whole pixels is the same numbers.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -263,8 +264,11 @@ typedef struct {
     int             y;
     bool            soft, read, paper_on, opacity_on;
     uint32_t        paper, opacity, color;
-    const uint32_t *lut;      /* the 257 colors of a gradient, or NULL */
+    const uint32_t *lut; /* the 257 colors of a gradient whose color changes along a row, or NULL */
     bool            radial;
+    bool            across;                 /* a linear gradient with every row the same */
+    int             full_y, full_x, full_n; /* of such a one in memory: the row painted last and the longest piece of it painted whole */
+    int             above_x, above_n;       /* and the same of the row above it, none when `above_n` is 0 */
     float           kx, ky, kr, t_row; /* the gradient: t of a pixel from its distance, and of the row */
     int             gx, gy;
     float           y2;
@@ -374,15 +378,19 @@ static inline void dgx_sh_write(dgx_sh_out_t *o, int x, uint32_t color)
     }
 }
 
+/* the color of a gradient at t of 256 */
+static inline uint32_t dgx_sh_shade(const uint32_t *lut, float t)
+{
+    return lut[t > 0 ? t < 256.0f ? (int)(t + 0.5f) : 256 : 0];
+}
+
 /* the color of the paint at the pixel x of the row */
 static inline uint32_t dgx_sh_color(const dgx_sh_out_t *o, int x)
 {
     if (!o->lut) return o->color;
     const float X = (float)(x * 16 + 8 - o->gx);
-    float       t = o->radial ? dgx_sh_sqrt(X * X + o->y2) * o->kr : X * o->kx + o->t_row;
-    if (!(t > 0)) return o->lut[0];
-    if (t >= 256.0f) return o->lut[256];
-    return o->lut[(int)(t + 0.5f)];
+    const float t = o->radial ? dgx_sh_sqrt(X * X + o->y2) * o->kr : X * o->kx + o->t_row;
+    return dgx_sh_shade(o->lut, t);
 }
 
 /* `color` at x by the weight w of 32: mixed with what lies under it, the paper or nothing */
@@ -411,13 +419,14 @@ static void dgx_sh_put(dgx_sh_out_t *o, int x, uint32_t color, uint32_t w)
     dgx_sh_write(o, x, color);
 }
 
-/* the row y is drawn next */
+/* the row y is drawn next; a gradient straight down the screen is one color there, and the row is painted as one */
 static inline void dgx_sh_row_begin(dgx_sh_out_t *o, int y)
 {
     o->y = y;
-    if (o->lut) {
+    if (o->own_lut) {
         const float Y = (float)(y * 16 + 8 - o->gy);
         o->t_row = Y * o->ky, o->y2 = Y * Y;
+        if (!o->lut) o->color = dgx_sh_shade(o->own_lut, o->t_row);
     }
 }
 
@@ -430,10 +439,46 @@ static inline uint32_t dgx_sh_weight(const dgx_sh_out_t *o, int32_t c)
 }
 
 /*
+ * n pixels of a gradient from `at` on, of the weight w, 16 bits each as the
+ * wire takes them, or bytes: a loop of its own for each. The colors are
+ * found as dgx_sh_color() finds them, pixel for pixel the same.
+ */
+static inline __attribute__((always_inline)) void dgx_sh_ramp_of(const dgx_sh_out_t *o, void *at, int x, int n, uint32_t w, bool bytes, bool whole)
+{
+    const uint32_t *lut = o->lut;
+    const float     kx = o->kx, kr = o->kr, t_row = o->t_row, y2 = o->y2;
+    const bool      radial = o->radial, paper_on = o->paper_on;
+    const uint32_t  paper = o->paper;
+    uint16_t       *at16  = at;
+    uint8_t        *at8   = at;
+    int             X     = x * 16 + 8 - o->gx;
+    for (int i = 0; i < n; ++i, X += 16) {
+        const float fx = (float)X;
+        uint32_t    c  = dgx_sh_shade(lut, radial ? dgx_sh_sqrt(fx * fx + y2) * kr : fx * kx + t_row);
+        if (bytes) {
+            if (!whole) c = dgx_alpha_channel(paper_on ? paper : at8[i], c, w, 0, 255);
+            at8[i] = (uint8_t)c;
+        } else {
+            if (!whole) c = dgx_alpha_mix16((uint16_t)(paper_on ? paper : dgx_sh_swap(at16[i])), (uint16_t)c, w);
+            at16[i] = dgx_sh_swap(c);
+        }
+    }
+}
+
+static __attribute__((noinline)) void dgx_sh_ramp(const dgx_sh_out_t *o, void *at, int x, int n, uint32_t w, bool bytes)
+{
+    if (bytes) {
+        if (w == 32u) dgx_sh_ramp_of(o, at, x, n, w, true, true);
+        else dgx_sh_ramp_of(o, at, x, n, w, true, false);
+    } else {
+        if (w == 32u) dgx_sh_ramp_of(o, at, x, n, w, false, true);
+        else dgx_sh_ramp_of(o, at, x, n, w, false, false);
+    }
+}
+
+/*
  * n pixels of 16 bits from `at` on, as the wire takes them, of the weight w:
- * in memory, or in a run of a display with nothing under it to read. The
- * colors of a gradient are found as dgx_sh_color() finds them, pixel for
- * pixel the same.
+ * in memory, or in a run of a display with nothing under it to read.
  */
 static void dgx_sh_run16(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint32_t w)
 {
@@ -451,17 +496,31 @@ static void dgx_sh_run16(const dgx_sh_out_t *o, uint16_t *at, int x, int n, uint
         for (int i = 0; i < n; ++i) at[i] = dgx_sh_swap(dgx_bus_overlay_mix(dgx_sh_swap(at[i]), pre, 32u - w));
         return;
     }
-    const uint32_t *lut = o->lut;
-    const float     kx = o->kx, kr = o->kr, t_row = o->t_row, y2 = o->y2;
-    const bool      radial = o->radial, paper_on = o->paper_on;
-    const uint16_t  paper  = (uint16_t)o->paper;
-    int             X      = x * 16 + 8 - o->gx;
-    for (int i = 0; i < n; ++i, X += 16) {
-        const float    fx = (float)X;
-        const float    t  = radial ? dgx_sh_sqrt(fx * fx + y2) * kr : fx * kx + t_row;
-        const uint16_t c  = (uint16_t)lut[t > 0 ? t < 256.0f ? (int)(t + 0.5f) : 256 : 0];
-        at[i]             = dgx_sh_swap(w == 32u ? c : dgx_alpha_mix16(paper_on ? paper : dgx_sh_swap(at[i]), c, w));
+    dgx_sh_ramp(o, at, x, n, w, false);
+}
+
+/*
+ * n pixels from x on of a gradient with every row the same, whole, in the
+ * memory of the screen: those painted whole in the row above are copied from
+ * it.
+ */
+static void dgx_sh_across(dgx_sh_out_t *o, int x, int n)
+{
+    const int bytes = o->mode == DGX_SH_MEM8 ? 1 : 2, end = x + n;
+    uint8_t  *row  = o->memory + o->y * o->pitch;
+    int       from = end, to = end; /* the pixels that are copied */
+    if (o->full_y != o->y) {
+        o->above_x = o->full_x, o->above_n = o->full_y == o->y - 1 ? o->full_n : 0;
+        o->full_y = o->y, o->full_n = 0;
     }
+    if (o->above_x < end && o->above_x + o->above_n > x) {
+        from = o->above_x > x ? o->above_x : x;
+        to   = o->above_x + o->above_n < end ? o->above_x + o->above_n : end;
+        memcpy(row + from * bytes, row - o->pitch + from * bytes, (size_t)((to - from) * bytes));
+    }
+    if (from > x) dgx_sh_ramp(o, row + x * bytes, x, from - x, 32u, bytes == 1);
+    if (end > to) dgx_sh_ramp(o, row + to * bytes, to, end - to, 32u, bytes == 1);
+    if (n > o->full_n) o->full_x = x, o->full_n = n;
 }
 
 /* n pixels from x on, each of the weight w of 32 */
@@ -469,6 +528,14 @@ static void dgx_sh_span_of(dgx_sh_out_t *o, int x, int n, uint32_t w)
 {
     if (!w) {
         dgx_sh_flush(o);
+        return;
+    }
+    if (o->across && w == 32u) {
+        dgx_sh_across(o, x, n);
+        return;
+    }
+    if (o->mode == DGX_SH_MEM8 && o->lut) {
+        dgx_sh_ramp(o, o->memory + o->y * o->pitch + x, x, n, w, true);
         return;
     }
     if (o->mode == DGX_SH_MEM16) {
@@ -961,11 +1028,15 @@ static esp_err_t dgx_sh_begin(dgx_sh_out_t *o, dgx_screen_t *scr, const dgx_pain
         for (uint32_t t = 0; t <= 256; ++t) lut[t] = dgx_sh_mix256(o->bits, paint->color, paint->color2, t);
         const float vx = (float)(paint->gx[1] - paint->gx[0]), vy = (float)(paint->gy[1] - paint->gy[0]);
         const float len2 = vx * vx + vy * vy;
-        o->lut = lut, o->gx = paint->gx[0], o->gy = paint->gy[0];
+        o->gx = paint->gx[0], o->gy = paint->gy[0];
         o->radial = (paint->flags & DGX_PAINT_RADIAL) != 0;
         /* a gradient of no length is its end color everywhere */
         if (len2 > 0) o->kx = vx * 256.0f / len2, o->ky = vy * 256.0f / len2, o->kr = 256.0f / sqrtf(len2);
         else o->kx = o->ky = 0, o->kr = 1e30f;
+        /* straight down each row is one color, dgx_sh_row_begin(); straight across, in memory, each row is the one above */
+        if (o->radial || o->kx != 0) o->lut = lut;
+        o->across = o->lut && !o->radial && o->ky == 0 && (o->mode == DGX_SH_MEM16 || o->mode == DGX_SH_MEM8);
+        o->full_y = INT_MIN;
     }
     dgx_screen_batch_begin(scr);
     return ESP_OK;

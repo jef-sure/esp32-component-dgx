@@ -378,15 +378,17 @@ esp_err_t dgx_draw_texture_rect(dgx_screen_t *scr, int x, int y, int w, int h, d
  * each side, positive inside, is kept in 1/256 of a pixel and stepped along
  * the row. A soft edge covers a pixel by the share of its area inside the
  * quad, see dgx_tq_cover(); a hard one where the centre is inside. Where it
- * is covered, the point
- * its centre maps to in the texture is found: by an affine map, stepped in
- * 16.16 along the row, for a parallelogram, or by the projective map of the
- * square onto the quad (Heckbert's), one division a pixel, for any other. The
- * pixels to write go into a row as runs, each sent through its own window.
- * A linear virtual screen has the pixels written straight into its memory,
- * as text and segments are. The part of a row the quad covers whole goes by a
- * loop of its own, no coverage there: a texture with no transparent texel to
- * any screen, any texture to such memory.
+ * is covered, the point its centre maps to in the texture is found by the
+ * projective map of the square onto the quad (Heckbert's). Where the map does
+ * not change its scale along a row, in a parallelogram and in a quad with
+ * level edges above and below, as a flap that turns over is, the point is
+ * stepped along the row in 16.16; elsewhere see dgx_tq_piece(). The pixels to
+ * write go into a row as runs, each sent through its own window. A linear
+ * virtual screen has the pixels written straight into its memory, as text and
+ * segments are. The part of a row the quad covers whole goes by a loop of its
+ * own, no coverage there: a texture with no transparent texel to any screen,
+ * any texture to such memory. A region put upright at whole pixels, as large
+ * as it is, is copied there: dgx_tq_flat().
  */
 
 typedef struct {
@@ -436,13 +438,37 @@ static inline int dgx_tq_clamp(int v, int hi)
     return v < 0 ? 0 : v > hi ? hi : v;
 }
 
+/*
+ * Four texels of any opacities mixed by the weights fu and fv, and by their
+ * opacities too, so that a transparent one lends its neighbours no color; the
+ * opacity of the mix, 0 to 255, in *alpha.
+ */
+static __attribute__((noinline)) uint16_t dgx_tq_weighted(const uint16_t c[4], const uint32_t a[4], uint32_t fu, uint32_t fv, uint32_t *alpha)
+{
+    const uint32_t w00 = (32u - fu) * (32u - fv) * a[0], w10 = fu * (32u - fv) * a[1], w01 = (32u - fu) * fv * a[2], w11 = fu * fv * a[3];
+    const uint32_t sum = w00 + w10 + w01 + w11;
+    *alpha             = sum / 1024u;
+    if (!sum) return 0;
+    const uint32_t r = ((c[0] >> 11) * w00 + (c[1] >> 11) * w10 + (c[2] >> 11) * w01 + (c[3] >> 11) * w11) / sum;
+    const uint32_t g = (((c[0] >> 5) & 63u) * w00 + ((c[1] >> 5) & 63u) * w10 + ((c[2] >> 5) & 63u) * w01 + ((c[3] >> 5) & 63u) * w11) / sum;
+    const uint32_t b = ((c[0] & 31u) * w00 + (c[1] & 31u) * w10 + (c[2] & 31u) * w01 + (c[3] & 31u) * w11) / sum;
+    return (uint16_t)(r << 11 | g << 5 | b);
+}
+
+/*
+ * From a point to the texel whose centre is up and to the left of it and the
+ * weights of the next ones, in 32 steps and to the nearest of them: half a
+ * texel back, and half a step on.
+ */
+#define DGX_TQ_CENTRE (32768 - 1024)
+
 /* the texture at (s, v) of its region, texels counted in 16.16 from its corner; its opacity, 0 to 255, in *alpha */
 static uint16_t dgx_tq_sample(const dgx_tq_t *t, int32_t s, int32_t v, uint32_t *alpha)
 {
     const dgx_texture_quad_t *q = t->q;
     if (!(q->flags & DGX_TEXTURE_BILINEAR)) return dgx_tq_texel(t, dgx_tq_clamp(s >> 16, q->tw - 1), dgx_tq_clamp(v >> 16, q->th - 1), alpha);
     /* the four texels whose centres are around the point, and the weights of the right and lower ones in 32 steps */
-    const int32_t  s0 = s - 32768, v0 = v - 32768;
+    const int32_t  s0 = s - DGX_TQ_CENTRE, v0 = v - DGX_TQ_CENTRE;
     const int      u0 = s0 >> 16, w0 = v0 >> 16;
     const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
     const int      ua = dgx_tq_clamp(u0, q->tw - 1), ub = dgx_tq_clamp(u0 + 1, q->tw - 1);
@@ -452,17 +478,9 @@ static uint16_t dgx_tq_sample(const dgx_tq_t *t, int32_t s, int32_t v, uint32_t 
     const uint16_t c01 = dgx_tq_texel(t, ua, vb, &a01), c11 = dgx_tq_texel(t, ub, vb, &a11);
     if ((a00 & a10 & a01 & a11) == 255u) {
         *alpha = 255u;
-        return dgx_alpha_mix16(dgx_alpha_mix16(c00, c10, fu), dgx_alpha_mix16(c01, c11, fu), fv);
+        return dgx_alpha_mix16(dgx_alpha_mix16(c00, c01, fv), dgx_alpha_mix16(c10, c11, fv), fu);
     }
-    /* weighted by opacity too, so that a transparent texel lends its neighbours no color */
-    const uint32_t w00 = (32u - fu) * (32u - fv) * a00, w10 = fu * (32u - fv) * a10, w01 = (32u - fu) * fv * a01, w11 = fu * fv * a11;
-    const uint32_t sum = w00 + w10 + w01 + w11;
-    *alpha             = sum / 1024u;
-    if (!sum) return 0;
-    const uint32_t r = ((c00 >> 11) * w00 + (c10 >> 11) * w10 + (c01 >> 11) * w01 + (c11 >> 11) * w11) / sum;
-    const uint32_t g = (((c00 >> 5) & 63u) * w00 + ((c10 >> 5) & 63u) * w10 + ((c01 >> 5) & 63u) * w01 + ((c11 >> 5) & 63u) * w11) / sum;
-    const uint32_t b = ((c00 & 31u) * w00 + (c10 & 31u) * w10 + (c01 & 31u) * w01 + (c11 & 31u) * w11) / sum;
-    return (uint16_t)(r << 11 | g << 5 | b);
+    return dgx_tq_weighted((const uint16_t[4]){c00, c10, c01, c11}, (const uint32_t[4]){a00, a10, a01, a11}, fu, fv, alpha);
 }
 
 static inline void dgx_tq_flush(dgx_tq_t *t)
@@ -517,77 +535,164 @@ static void dgx_tq_put(dgx_tq_t *t, int x, uint16_t color, uint32_t w)
 }
 
 /*
- * The map along a row: affine, the point at a pixel in 16.16 and its step;
- * or projective, the numerators and the denominator at the first pixel the
- * quad has in the row and their steps, and `k`, the pixel counted from that
- * one. A pixel has the same point whatever pixel of the row is drawn first.
+ * The map along a row: the numerators and the denominator at the first pixel
+ * the quad has in the row and their steps, and `k`, the pixel counted from
+ * that one. The row goes by pieces of 2 * half pixels, counted from that
+ * pixel too, so a pixel has the same point whatever pixel of the row is drawn
+ * first. With `half` 0 the whole row is one piece; with -1 every pixel is
+ * divided for.
  */
 typedef struct {
-    int32_t s, v, ds, dv;
     float   ns, nt, nw, dns, dnt, dnw, ks, kt;
-    int     k;
+    int     k, half;
+    int     first;        /* the piece the numbers below are of, by its first pixel; -1 for none yet */
+    int32_t s, v, ds, dv; /* the point at that pixel, 16.16 texels from the corner of the region, and its step */
+    int32_t dds, ddv;     /* the step of the step */
+    int32_t end_s, end_v; /* the point at the first pixel of the next piece */
 } dgx_tq_map_t;
 
-/* the point of the pixel k of the projective map */
+/* some pixels of a row: the point at the first of them, its step, and the step of the step */
+typedef struct {
+    int32_t s, v, ds, dv, dds, ddv;
+} dgx_tq_piece_t;
+
+/* the point of the pixel k by the projective map */
 static inline void dgx_tq_project(const dgx_tq_map_t *m, int k, int32_t *s, int32_t *v)
 {
     const float fk = (float)k, inv = 1.0f / (m->nw + fk * m->dnw);
     *s = (int32_t)((m->ns + fk * m->dns) * inv * m->ks), *v = (int32_t)((m->nt + fk * m->dnt) * inv * m->kt);
 }
 
-/* an opaque texel by the point (s, v), 16.16 texels from the corner of the region: the nearest one, as the wire takes it */
-static inline uint16_t dgx_tq_nearest(const uint8_t *base, int pitch, int umax, int vmax, int32_t s, int32_t v)
+/*
+ * How the row goes, by its first and last pixels, whatever the clip leaves of
+ * it. A division for every pixel is slow, and between points not far apart the
+ * map is close to a parabola: a piece of 2 * half pixels goes by the parabola
+ * through the points at its ends and in the middle. It is off by less than
+ * 6 r^2 * half^3 / 15 texels, r the share the denominator changes by in a
+ * pixel: 1/30 of a texel at most, about a step of the bilinear weights.
+ */
+static void dgx_tq_map_row(dgx_tq_map_t *m, int last)
 {
-    int u = s >> 16, w = v >> 16;
-    u = u < 0 ? 0 : u > umax ? umax : u;
-    w = w < 0 ? 0 : w > vmax ? vmax : w;
-    return *(const uint16_t *)(base + w * pitch + u * 2);
+    m->first = -1, m->dds = m->ddv = 0;
+    if (m->dnw == 0.0f) {
+        const float ds = m->dns / m->nw * m->ks, dv = m->dnt / m->nw * m->kt, s = m->ns / m->nw * m->ks, v = m->nt / m->nw * m->kt;
+        const float most = 1073741824.0f, n = (float)(last + 1);
+        /* next to the horizon of a very narrow quad the numbers run out of 16.16 */
+        m->half = fabsf(s) + fabsf(ds) * n < most && fabsf(v) + fabsf(dv) * n < most ? 0 : -1;
+        if (!m->half)
+            m->first = 0, m->s = (int32_t)lroundf(s), m->v = (int32_t)lroundf(v), m->ds = (int32_t)lroundf(ds), m->dv = (int32_t)lroundf(dv);
+        return;
+    }
+    const float a = m->nw, b = m->nw + (float)last * m->dnw, least = fabsf(a) < fabsf(b) ? fabsf(a) : fabsf(b), d = fabsf(m->dnw);
+    /* a piece may end past the row: the points there have to fit in 16.16 too */
+    const float n = (float)(last + 16), most = least * 536870912.0f;
+    const bool  fit = (fabsf(m->ns) + fabsf(m->dns) * n) * m->ks < most && (fabsf(m->nt) + fabsf(m->dnt) * n) * m->kt < most;
+    m->half         = !fit || (a > 0) != (b > 0) || least < d * 10.0f ? -1 : least < d * 80.0f ? 2 : 8;
 }
 
-/* the same mixed of the four around the point, each channel in one multiplication of a weight in 32 steps */
-static inline uint16_t dgx_tq_bilinear(const uint8_t *base, int pitch, int umax, int vmax, int32_t s, int32_t v)
+/* the parabola of the piece that starts at the pixel `first`: the point at its pixel i is s + i ds + i (i - 1) / 2 dds */
+static __attribute__((noinline)) void dgx_tq_piece_of(dgx_tq_map_t *m, int first)
 {
-    const int32_t  s0 = s - 32768, v0 = v - 32768;
-    const int      u0 = s0 >> 16, w0 = v0 >> 16;
-    const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
-    const int      ua = u0 < 0 ? 0 : u0 > umax ? umax : u0, ub = u0 + 1 < 0 ? 0 : u0 + 1 > umax ? umax : u0 + 1;
-    const int      va = w0 < 0 ? 0 : w0 > vmax ? vmax : w0, vb = w0 + 1 < 0 ? 0 : w0 + 1 > vmax ? vmax : w0 + 1;
-    const uint8_t *ra = base + va * pitch, *rb = base + vb * pitch;
-    const uint32_t m = 0x07E0F81Fu;
-    uint32_t       c00 = dgx_tq_swap(*(const uint16_t *)(ra + ua * 2)), c10 = dgx_tq_swap(*(const uint16_t *)(ra + ub * 2));
-    uint32_t       c01 = dgx_tq_swap(*(const uint16_t *)(rb + ua * 2)), c11 = dgx_tq_swap(*(const uint16_t *)(rb + ub * 2));
-    c00 = (c00 | c00 << 16) & m, c10 = (c10 | c10 << 16) & m, c01 = (c01 | c01 << 16) & m, c11 = (c11 | c11 << 16) & m;
-    const uint32_t top = ((c00 * (32u - fu) + c10 * fu) >> 5) & m, bottom = ((c01 * (32u - fu) + c11 * fu) >> 5) & m;
-    const uint32_t c   = ((top * (32u - fv) + bottom * fv) >> 5) & m;
-    return dgx_tq_swap((uint16_t)(c | c >> 16));
+    const int half = m->half, size = 2 * half, shift = half == 8 ? 3 : 1;
+    int32_t   s0, v0, s1, v1, s2, v2;
+    if (m->first >= 0 && m->first + size == first) s0 = m->end_s, v0 = m->end_v;
+    else dgx_tq_project(m, first, &s0, &v0);
+    dgx_tq_project(m, first + half, &s1, &v1);
+    dgx_tq_project(m, first + size, &s2, &v2);
+    m->dds = ((s2 - s1) - (s1 - s0)) >> (2 * shift), m->ddv = ((v2 - v1) - (v1 - v0)) >> (2 * shift);
+    m->ds = (s2 - s0 - size * (size - 1) / 2 * m->dds) >> (shift + 1), m->dv = (v2 - v0 - size * (size - 1) / 2 * m->ddv) >> (shift + 1);
+    m->first = first, m->s = s0, m->v = v0, m->end_s = s2, m->end_v = v2;
+}
+
+/* the point of the pixel m->k */
+static void dgx_tq_point(dgx_tq_map_t *m, int32_t *s, int32_t *v)
+{
+    if (m->half < 0) {
+        dgx_tq_project(m, m->k, s, v);
+        return;
+    }
+    if (m->half) {
+        const int first = m->k & ~(2 * m->half - 1);
+        if (first != m->first) dgx_tq_piece_of(m, first);
+    }
+    const int i = m->k - m->first, sum = m->half ? i * (i - 1) / 2 : 0;
+    *s = m->s + i * m->ds + sum * m->dds, *v = m->v + i * m->dv + sum * m->ddv;
+}
+
+/* the pixels from m->k on that go by one piece, n at most; returns how many, and the map goes on past them */
+static int dgx_tq_piece(dgx_tq_map_t *m, int n, dgx_tq_piece_t *p)
+{
+    dgx_tq_point(m, &p->s, &p->v);
+    if (m->half < 0) {
+        n = 1, p->ds = p->dv = p->dds = p->ddv = 0;
+    } else {
+        const int i = m->k - m->first, left = 2 * m->half - i;
+        if (m->half && n > left) n = left;
+        p->dds = m->dds, p->ddv = m->ddv, p->ds = m->ds + i * p->dds, p->dv = m->dv + i * p->ddv;
+    }
+    m->k += n;
+    return n;
 }
 
 /*
- * n pixels the quad covers whole, of a texture with no transparent texel, into
- * `out`: each its texel, nearest or bilinear, by the map stepped along; the
- * map is left at the pixel after them.
+ * The channels of an RGB565 color apart, five free bits above each, so that
+ * one multiplication takes all three. From the bytes as the wire has them the
+ * halves of green come together the other way round, and the channels lie in
+ * another order; two colors to mix are taken apart the same way.
  */
-static __attribute__((aligned(16))) void dgx_tq_inside(const dgx_tq_t *t, uint16_t *out, int n, dgx_tq_map_t *map, bool bilinear, bool projective)
+#define DGX_TQ_SPREAD      0x07E0F81Fu
+#define DGX_TQ_WIRE_SPREAD 0x03E0FC1Fu
+
+static inline __attribute__((always_inline)) uint32_t dgx_tq_spread(uint32_t c, bool wire)
 {
-    const dgx_texture_quad_t *q    = t->q;
-    const int                 pitch = t->pitch, umax = q->tw - 1, vmax = q->th - 1;
-    const uint8_t            *base = t->texels + q->ty * pitch + q->tx * 2;
-    int32_t                   s = map->s, v = map->v;
-    const int32_t             ds = map->ds, dv = map->dv;
-    if (!projective) {
-        if (bilinear)
-            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = dgx_tq_bilinear(base, pitch, umax, vmax, s, v);
-        else
-            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = dgx_tq_nearest(base, pitch, umax, vmax, s, v);
-        map->s = s, map->v = v;
-        return;
-    }
-    const dgx_tq_map_t m = *map;
-    for (int k = 0; k < n; ++k) {
-        dgx_tq_project(&m, m.k + k, &s, &v);
-        out[k] = bilinear ? dgx_tq_bilinear(base, pitch, umax, vmax, s, v) : dgx_tq_nearest(base, pitch, umax, vmax, s, v);
-    }
-    map->k += n;
+    return wire ? (c | c << 16) >> 3 & DGX_TQ_WIRE_SPREAD : (c | c << 16) & DGX_TQ_SPREAD;
+}
+
+/* and back, as the wire takes it */
+static inline __attribute__((always_inline)) uint16_t dgx_tq_join(uint32_t c, bool wire)
+{
+    if (wire) return (uint16_t)(c << 3 | c >> 13);
+    c |= c >> 16;
+    return dgx_tq_swap((uint16_t)c);
+}
+
+/* a and b mixed, w of 32 of b */
+static inline __attribute__((always_inline)) uint32_t dgx_tq_mix(uint32_t a, uint32_t b, uint32_t w, bool wire)
+{
+    return ((a << 5) + (b - a) * w) >> 5 & (wire ? DGX_TQ_WIRE_SPREAD : DGX_TQ_SPREAD);
+}
+
+/*
+ * The four texels whose centres are around a point: where each lies, by the
+ * offsets of its column and of its row, and the weights of the right and the
+ * lower ones in 32 steps. Inside the region, where most points are, one pair
+ * of comparisons says so.
+ */
+typedef struct {
+    int      ua, ub, ra, rb;
+    uint32_t fu, fv;
+} dgx_tq_around_t;
+
+static inline __attribute__((always_inline)) dgx_tq_around_t dgx_tq_around(int pitch, int umax, int vmax, int32_t s, int32_t v)
+{
+    const int32_t   s0 = s - DGX_TQ_CENTRE, v0 = v - DGX_TQ_CENTRE;
+    dgx_tq_around_t a  = {.ua = s0 >> 16, .fu = (uint32_t)(s0 & 0xffff) >> 11, .fv = (uint32_t)(v0 & 0xffff) >> 11};
+    const int       w0 = v0 >> 16;
+    a.ub               = a.ua + 1;
+    if ((unsigned)a.ua >= (unsigned)umax) a.ua = a.ub = a.ua < 0 ? 0 : umax;
+    a.ra = w0 * pitch, a.rb = a.ra + pitch;
+    if ((unsigned)w0 >= (unsigned)vmax) a.ra = a.rb = w0 < 0 ? 0 : vmax * pitch;
+    return a;
+}
+
+/* the texel of a 16-bit texture with nothing left out mixed of the four around the point, as the wire takes it */
+static inline uint16_t dgx_tq_bilinear(const uint8_t *base, int pitch, int umax, int vmax, int32_t s, int32_t v)
+{
+    const dgx_tq_around_t a  = dgx_tq_around(pitch, umax, vmax, s, v);
+    const uint8_t        *ra = base + a.ra, *rb = base + a.rb;
+    const uint32_t c00 = dgx_tq_spread(*(const uint16_t *)(ra + a.ua * 2), true), c10 = dgx_tq_spread(*(const uint16_t *)(ra + a.ub * 2), true);
+    const uint32_t c01 = dgx_tq_spread(*(const uint16_t *)(rb + a.ua * 2), true), c11 = dgx_tq_spread(*(const uint16_t *)(rb + a.ub * 2), true);
+    return dgx_tq_join(dgx_tq_mix(dgx_tq_mix(c00, c01, a.fv, true), dgx_tq_mix(c10, c11, a.fv, true), a.fu, true), true);
 }
 
 /* a color of an opacity of 0 to 255 over the pixel `at` in memory, or over the paper */
@@ -599,114 +704,255 @@ static inline void dgx_tq_over(uint16_t *at, uint16_t color, uint32_t alpha, boo
     *at = dgx_tq_swap(color);
 }
 
-/*
- * The texel of an 8-bit texture at (s, v), as dgx_tq_sample() gives it, from
- * the values of the call kept at hand: `bilinear` is the same for a whole
- * loop, which has its own copy of this without the other way.
- */
-static inline __attribute__((always_inline)) uint16_t dgx_tq_indexed(const uint8_t *base, int pitch, int umax, int vmax, const uint16_t *lut,
-                                                                     const uint8_t *alphas, bool bilinear, int32_t s, int32_t v, uint32_t *alpha)
-{
-    if (!bilinear) {
-        int u = s >> 16, w = v >> 16;
-        u = u < 0 ? 0 : u > umax ? umax : u;
-        w = w < 0 ? 0 : w > vmax ? vmax : w;
-        const uint8_t i = base[w * pitch + u];
-        *alpha          = alphas ? alphas[i] : 255u;
-        return lut[i];
-    }
-    const int32_t  s0 = s - 32768, v0 = v - 32768;
-    const int      u0 = s0 >> 16, w0 = v0 >> 16;
-    const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
-    const int      ua = u0 < 0 ? 0 : u0 > umax ? umax : u0, ub = u0 + 1 < 0 ? 0 : u0 + 1 > umax ? umax : u0 + 1;
-    const int      va = w0 < 0 ? 0 : w0 > vmax ? vmax : w0, vb = w0 + 1 < 0 ? 0 : w0 + 1 > vmax ? vmax : w0 + 1;
-    const uint8_t  i00 = base[va * pitch + ua], i10 = base[va * pitch + ub], i01 = base[vb * pitch + ua], i11 = base[vb * pitch + ub];
-    const uint16_t c00 = lut[i00], c10 = lut[i10], c01 = lut[i01], c11 = lut[i11];
-    const uint32_t a00 = alphas ? alphas[i00] : 255u, a10 = alphas ? alphas[i10] : 255u, a01 = alphas ? alphas[i01] : 255u,
-                   a11 = alphas ? alphas[i11] : 255u;
-    if ((a00 & a10 & a01 & a11) == 255u) {
-        *alpha = 255u;
-        return dgx_alpha_mix16(dgx_alpha_mix16(c00, c10, fu), dgx_alpha_mix16(c01, c11, fu), fv);
-    }
-    const uint32_t w00 = (32u - fu) * (32u - fv) * a00, w10 = fu * (32u - fv) * a10, w01 = (32u - fu) * fv * a01, w11 = fu * fv * a11;
-    const uint32_t sum = w00 + w10 + w01 + w11;
-    *alpha             = sum / 1024u;
-    if (!sum) return 0;
-    const uint32_t r = ((c00 >> 11) * w00 + (c10 >> 11) * w10 + (c01 >> 11) * w01 + (c11 >> 11) * w11) / sum;
-    const uint32_t g = (((c00 >> 5) & 63u) * w00 + ((c10 >> 5) & 63u) * w10 + ((c01 >> 5) & 63u) * w01 + ((c11 >> 5) & 63u) * w11) / sum;
-    const uint32_t b = ((c00 & 31u) * w00 + (c10 & 31u) * w10 + (c01 & 31u) * w01 + (c11 & 31u) * w11) / sum;
-    return (uint16_t)(r << 11 | g << 5 | b);
-}
+/* what the loops below take from the call, read once a run */
+typedef struct {
+    const uint8_t  *base; /* the first texel of the region */
+    int             pitch, umax, vmax;
+    const uint16_t *lut;
+    const uint8_t  *alphas;
+    bool            paper, keyed;
+    uint16_t        paper_color, key;
+} dgx_tq_run_t;
 
-/* n pixels of an 8-bit texture into memory from `at` on, the way of sampling fixed for the loop */
-static inline __attribute__((always_inline)) void dgx_tq_indexed_run(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_map_t *map, bool projective,
-                                                                     bool bilinear)
+static inline dgx_tq_run_t dgx_tq_run_of(const dgx_tq_t *t)
 {
     const dgx_texture_quad_t *q = t->q;
-    const int                 pitch = t->pitch, umax = q->tw - 1, vmax = q->th - 1;
-    const uint8_t            *base   = t->texels + q->ty * pitch + q->tx;
-    const uint16_t           *lut    = q->lut;
-    const uint8_t            *alphas = q->alpha;
-    const bool                paper  = (q->flags & DGX_TEXTURE_PAPER) != 0;
-    const uint16_t            paper_color = (uint16_t)q->paper;
-    int32_t                   s = map->s, v = map->v;
-    const int32_t             ds = map->ds, dv = map->dv;
-    for (int k = 0; k < n; ++k) {
-        if (projective) dgx_tq_project(map, map->k + k, &s, &v);
-        uint32_t       alpha;
-        const uint16_t color = dgx_tq_indexed(base, pitch, umax, vmax, lut, alphas, bilinear, s, v, &alpha);
-        if (!projective) s += ds, v += dv;
-        dgx_tq_over(at + k, color, alpha, paper, paper_color);
+    return (dgx_tq_run_t){
+        .base        = t->texels + q->ty * t->pitch + (t->indexed ? q->tx : q->tx * 2),
+        .pitch       = t->pitch,
+        .umax        = q->tw - 1,
+        .vmax        = q->th - 1,
+        .lut         = q->lut,
+        .alphas      = q->alpha,
+        .paper       = (q->flags & DGX_TEXTURE_PAPER) != 0,
+        .keyed       = (q->flags & DGX_TEXTURE_KEY) != 0,
+        .paper_color = (uint16_t)q->paper,
+        .key         = (uint16_t)q->key,
+    };
+}
+
+/* a texel at an offset from the first one, its opacity in *alpha: `indexed` is the same for a whole loop */
+static inline __attribute__((always_inline)) uint16_t dgx_tq_at_offset(const dgx_tq_run_t *r, bool indexed, int row, int u, uint32_t *alpha)
+{
+    if (indexed) {
+        const uint8_t i = r->base[row + u];
+        *alpha          = r->alphas ? r->alphas[i] : 255u;
+        return r->lut[i];
     }
-    if (projective) map->k += n;
-    else map->s = s, map->v = v;
+    const uint16_t c = dgx_tq_swap(*(const uint16_t *)(r->base + row + u * 2));
+    *alpha           = r->keyed && c == r->key ? 0u : 255u;
+    return c;
 }
 
 /*
- * n pixels the quad covers whole, of a texture with transparent texels, in
- * the memory of a linear virtual screen from `at` on: each its texel by its
+ * n pixels from `at` on by a piece of the map: `indexed` says that the texture
+ * is one of 8 bits, `opaque` that no texel is transparent, `plain` that the
+ * step does not change and every point is in the region. Each is the same for a
+ * whole loop, which has a copy of its own.
+ */
+static inline __attribute__((always_inline)) void dgx_tq_nearest_loop(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p,
+                                                                      bool indexed, bool opaque, bool plain)
+{
+    const uint8_t *const base = r->base;
+    const int            umax = r->umax, vmax = r->vmax, pitch = r->pitch;
+    const int32_t        dds = plain ? 0 : p->dds, ddv = plain ? 0 : p->ddv;
+    int32_t              s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (uint16_t *const end = at + n; at < end; ++at) {
+        int u = s >> 16, w = v >> 16;
+        s += ds, v += dv;
+        if (!plain) ds += dds, dv += ddv;
+        if (!plain && (unsigned)u > (unsigned)umax) u = u < 0 ? 0 : umax;
+        if (!plain && (unsigned)w > (unsigned)vmax) w = w < 0 ? 0 : vmax;
+        if (opaque) {
+            *at = *(const uint16_t *)(base + w * pitch + u * 2);
+            continue;
+        }
+        uint32_t       alpha;
+        const uint16_t color = dgx_tq_at_offset(r, indexed, w * pitch, u, &alpha);
+        if (alpha == 255u) *at = dgx_tq_swap(color);
+        else if (alpha) dgx_tq_over(at, color, alpha, r->paper, r->paper_color);
+    }
+}
+
+static inline __attribute__((always_inline)) void dgx_tq_bilinear_loop(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p,
+                                                                       bool indexed)
+{
+    int32_t s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (uint16_t *end = at + n; at < end; ++at) {
+        const dgx_tq_around_t o = dgx_tq_around(r->pitch, r->umax, r->vmax, s, v);
+        s += ds, v += dv, ds += p->dds, dv += p->ddv;
+        uint32_t       a00, a10, a01, a11;
+        const uint16_t c00 = dgx_tq_at_offset(r, indexed, o.ra, o.ua, &a00), c10 = dgx_tq_at_offset(r, indexed, o.ra, o.ub, &a10);
+        const uint16_t c01 = dgx_tq_at_offset(r, indexed, o.rb, o.ua, &a01), c11 = dgx_tq_at_offset(r, indexed, o.rb, o.ub, &a11);
+        if ((a00 & a10 & a01 & a11) == 255u) {
+            const uint32_t c = dgx_tq_mix(dgx_tq_mix(dgx_tq_spread(c00, false), dgx_tq_spread(c01, false), o.fv, false),
+                                          dgx_tq_mix(dgx_tq_spread(c10, false), dgx_tq_spread(c11, false), o.fv, false), o.fu, false);
+            *at              = dgx_tq_join(c, false);
+        } else if (a00 | a10 | a01 | a11) {
+            uint32_t       alpha;
+            const uint16_t color =
+                dgx_tq_weighted((const uint16_t[4]){c00, c10, c01, c11}, (const uint32_t[4]){a00, a10, a01, a11}, o.fu, o.fv, &alpha);
+            dgx_tq_over(at, color, alpha, r->paper, r->paper_color);
+        }
+    }
+}
+
+/* the points of a piece go by one step, and from the first to the last are in the region */
+static bool dgx_tq_plain(const dgx_tq_run_t *r, int n, const dgx_tq_piece_t *p)
+{
+    const uint32_t wide = (uint32_t)(r->umax + 1) << 16, high = (uint32_t)(r->vmax + 1) << 16;
+    return !(p->dds | p->ddv) && (uint32_t)p->s < wide && (uint32_t)(p->s + (n - 1) * p->ds) < wide && (uint32_t)p->v < high &&
+           (uint32_t)(p->v + (n - 1) * p->dv) < high;
+}
+
+/* one pixel of an 8-bit texture with texels around it that are not opaque, from the rows of texels ra and rb on */
+static __attribute__((noinline)) void dgx_tq_level_through(const dgx_tq_run_t *r, uint16_t *at, int32_t s, int ra, int rb, uint32_t fv)
+{
+    const int u = s >> 16, umax = r->umax, ua = dgx_tq_clamp(u, umax), ub = dgx_tq_clamp(u + 1, umax);
+    uint16_t  c[4];
+    uint32_t  a[4], alpha;
+    c[0] = dgx_tq_at_offset(r, true, ra, ua, &a[0]), c[1] = dgx_tq_at_offset(r, true, ra, ub, &a[1]);
+    c[2] = dgx_tq_at_offset(r, true, rb, ua, &a[2]), c[3] = dgx_tq_at_offset(r, true, rb, ub, &a[3]);
+    if (!(a[0] | a[1] | a[2] | a[3])) return;
+    const uint16_t color = dgx_tq_weighted(c, a, (uint32_t)(s & 0xffff) >> 11, fv, &alpha);
+    dgx_tq_over(at, color, alpha, r->paper, r->paper_color);
+}
+
+/*
+ * The same along a row of the texture: every pixel is made of the same two
+ * rows of texels by the same weights. The two texels of a column are mixed
+ * once, some columns at a time, and then the pixels are made of the columns:
+ * two short loops, each with all it needs in registers. A column with a texel
+ * that is not opaque has the highest bit set, which no channel takes, and its
+ * pixels are made one by one. A 16-bit texture here has nothing left out. The
+ * step is within DGX_TQ_LEVEL_STEP, or columns would be made for no pixel.
+ */
+#define DGX_TQ_COLUMNS    32
+#define DGX_TQ_LEVEL_STEP (2 * 65536)
+
+static inline __attribute__((always_inline)) void dgx_tq_level_loop(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p, bool indexed)
+{
+    const dgx_tq_around_t o    = dgx_tq_around(r->pitch, r->umax, r->vmax, 0, p->v);
+    const uint8_t *const  row  = r->base + o.ra;
+    const int             down = o.rb - o.ra, umax = r->umax;
+    const uint32_t        fv = o.fv;
+    const int32_t         ds = p->ds;
+    /* the pixels whose columns, one more to the right and one for the start inside a texel, are not too many */
+    const int step = ds < 0 ? -ds : ds, most = step ? ((DGX_TQ_COLUMNS - 2) << 16) / step : n;
+    int32_t   s = p->s - DGX_TQ_CENTRE;
+    uint32_t  columns[DGX_TQ_COLUMNS];
+    while (n > 0) {
+        const int count = n < most ? n : most;
+        const int here = s >> 16, there = (s + (count - 1) * ds) >> 16, left = here < there ? here : there, right = (here < there ? there : here) + 1;
+        uint32_t  through = 0;
+        {
+            const uint16_t *const lut    = r->lut;
+            const uint8_t *const  alphas = r->alphas;
+            uint32_t             *to     = columns;
+            for (int i = left; i <= right; ++i) {
+                const int c = (unsigned)i <= (unsigned)umax ? i : i < 0 ? 0 : umax;
+                if (indexed) {
+                    const uint8_t *const texel = row + c;
+                    const uint32_t       a = texel[0], b = texel[down];
+                    uint32_t             mixed = dgx_tq_mix(dgx_tq_spread(lut[a], false), dgx_tq_spread(lut[b], false), fv, false);
+                    if (alphas && (alphas[a] & alphas[b]) != 255u) mixed |= 0x80000000u, through = 1;
+                    *to++ = mixed;
+                } else {
+                    const uint8_t *const texel = row + c * 2;
+                    *to++ =
+                        dgx_tq_mix(dgx_tq_spread(*(const uint16_t *)texel, true), dgx_tq_spread(*(const uint16_t *)(texel + down), true), fv, true);
+                }
+            }
+        }
+        int32_t t = s - left * 65536; /* from the first of the columns */
+        n -= count, s += count * ds;
+        if (indexed && through) {
+            for (uint16_t *const end = at + count; at < end; ++at, t += ds) {
+                const uint32_t *const c = columns + (t >> 16);
+                if ((int32_t)(c[0] | c[1]) < 0) dgx_tq_level_through(r, at, t + left * 65536, o.ra, o.rb, fv);
+                else *at = dgx_tq_join(dgx_tq_mix(c[0], c[1], (uint32_t)(t & 0xffff) >> 11, false), false);
+            }
+        } else {
+            for (uint16_t *const end = at + count; at < end; ++at, t += ds) {
+                const uint32_t *const c = columns + (t >> 16);
+                *at                     = dgx_tq_join(dgx_tq_mix(c[0], c[1], (uint32_t)(t & 0xffff) >> 11, !indexed), !indexed);
+            }
+        }
+    }
+}
+
+/* the loops of the 8-bit textures, out of line, each at a place of its own in the flash cache */
+static __attribute__((noinline, aligned(16))) void dgx_tq_indexed_nearest(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    if (dgx_tq_plain(r, n, p)) dgx_tq_nearest_loop(r, at, n, p, true, false, true);
+    else dgx_tq_nearest_loop(r, at, n, p, true, false, false);
+}
+
+static __attribute__((noinline, aligned(16))) void dgx_tq_indexed_bilinear(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    dgx_tq_bilinear_loop(r, at, n, p, true);
+}
+
+static __attribute__((noinline, aligned(16))) void dgx_tq_indexed_level(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    dgx_tq_level_loop(r, at, n, p, true);
+}
+
+/* and those of the 16-bit ones, with nothing left out */
+static __attribute__((noinline, aligned(16))) void dgx_tq_opaque_nearest(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    if (dgx_tq_plain(r, n, p)) dgx_tq_nearest_loop(r, at, n, p, false, true, true);
+    else dgx_tq_nearest_loop(r, at, n, p, false, true, false);
+}
+
+static __attribute__((noinline, aligned(16))) void dgx_tq_opaque_bilinear(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    const uint8_t *const base = r->base;
+    const int            umax = r->umax, vmax = r->vmax, pitch = r->pitch;
+    const int32_t        dds = p->dds, ddv = p->ddv;
+    int32_t              s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (uint16_t *const end = at + n; at < end; ++at, s += ds, v += dv, ds += dds, dv += ddv)
+        *at = dgx_tq_bilinear(base, pitch, umax, vmax, s, v);
+}
+
+static __attribute__((noinline, aligned(16))) void dgx_tq_opaque_level(const dgx_tq_run_t *r, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    dgx_tq_level_loop(r, at, n, p, false);
+}
+
+/* the texels taken one by one: a 16-bit texture with a key, and an opacity for every texel, alpha_map */
+static void dgx_tq_sampled(const dgx_tq_t *t, uint16_t *at, int n, const dgx_tq_piece_t *p)
+{
+    const dgx_texture_quad_t *q     = t->q;
+    const bool                paper = (q->flags & DGX_TEXTURE_PAPER) != 0;
+    int32_t                   s = p->s, v = p->v, ds = p->ds, dv = p->dv;
+    for (int k = 0; k < n; ++k, s += ds, v += dv, ds += p->dds, dv += p->ddv) {
+        uint32_t       alpha;
+        const uint16_t color = dgx_tq_sample(t, s, v, &alpha);
+        dgx_tq_over(at + k, color, alpha, paper, (uint16_t)q->paper);
+    }
+}
+
+/*
+ * n pixels the quad covers whole from `at` on, the memory of a linear virtual
+ * screen, or with no transparent texel a row to send: each its texel by its
  * opacity over what is there, or over the paper.
  */
-static __attribute__((noinline, aligned(16))) void dgx_tq_inside_mixed(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_map_t *map, bool projective)
+static void dgx_tq_inside(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_map_t *map)
 {
-    const dgx_texture_quad_t *q     = t->q;
-    if (t->indexed) {
-        if (q->flags & DGX_TEXTURE_BILINEAR) dgx_tq_indexed_run(t, at, n, map, projective, true);
-        else dgx_tq_indexed_run(t, at, n, map, projective, false);
-        return;
+    const dgx_texture_quad_t *q        = t->q;
+    const dgx_tq_run_t        r        = dgx_tq_run_of(t);
+    const bool                bilinear = (q->flags & DGX_TEXTURE_BILINEAR) != 0;
+    const bool                sampled  = t->alpha_map || (!t->indexed && r.keyed);
+    while (n > 0) {
+        dgx_tq_piece_t p;
+        const int      k     = dgx_tq_piece(map, n, &p);
+        const bool     level = bilinear && !map->half && !p.dv && p.ds <= DGX_TQ_LEVEL_STEP && p.ds >= -DGX_TQ_LEVEL_STEP;
+        if (sampled) dgx_tq_sampled(t, at, k, &p);
+        else if (t->indexed) (level ? dgx_tq_indexed_level : bilinear ? dgx_tq_indexed_bilinear : dgx_tq_indexed_nearest)(&r, at, k, &p);
+        else (level ? dgx_tq_opaque_level : bilinear ? dgx_tq_opaque_bilinear : dgx_tq_opaque_nearest)(&r, at, k, &p);
+        at += k, n -= k;
     }
-    const bool                paper = (q->flags & DGX_TEXTURE_PAPER) != 0;
-    int32_t                   s = map->s, v = map->v;
-    for (int k = 0; k < n; ++k) {
-        if (projective) dgx_tq_project(map, map->k + k, &s, &v);
-        uint32_t alpha;
-        uint16_t color = dgx_tq_sample(t, s, v, &alpha);
-        if (!projective) s += map->ds, v += map->dv;
-        dgx_tq_over(at + k, color, alpha, paper, (uint16_t)q->paper);
-    }
-    if (projective) map->k += n;
-    else map->s = s, map->v = v;
-}
-
-/*
- * The same with an opacity for every texel, alpha_map: each texel sampled
- * with it, 16-bit or 8-bit. A function of its own, so that the loops of
- * dgx_tq_inside_mixed() are compiled as they were without it.
- */
-static void dgx_tq_inside_mapped(const dgx_tq_t *t, uint16_t *at, int n, dgx_tq_map_t *map, bool projective)
-{
-    const dgx_texture_quad_t *q     = t->q;
-    const bool                paper = (q->flags & DGX_TEXTURE_PAPER) != 0;
-    int32_t                   s = map->s, v = map->v;
-    for (int k = 0; k < n; ++k) {
-        if (projective) dgx_tq_project(map, map->k + k, &s, &v);
-        uint32_t alpha;
-        uint16_t color = dgx_tq_sample(t, s, v, &alpha);
-        if (!projective) s += map->ds, v += map->dv;
-        dgx_tq_over(at + k, color, alpha, paper, (uint16_t)q->paper);
-    }
-    if (projective) map->k += n;
-    else map->s = s, map->v = v;
 }
 
 /*
@@ -741,7 +987,7 @@ static uint32_t dgx_tq8_ink(const dgx_tq_t *t, int32_t s, int32_t v, uint32_t *a
 {
     const dgx_texture_quad_t *q = t->q;
     if (!(q->flags & DGX_TEXTURE_BILINEAR)) return dgx_tq8_texel(t, dgx_tq_clamp(s >> 16, q->tw - 1), dgx_tq_clamp(v >> 16, q->th - 1), alpha);
-    const int32_t  s0 = s - 32768, v0 = v - 32768;
+    const int32_t  s0 = s - DGX_TQ_CENTRE, v0 = v - DGX_TQ_CENTRE;
     const int      u0 = s0 >> 16, w0 = v0 >> 16;
     const uint32_t fu = (uint32_t)(s0 & 0xffff) >> 11, fv = (uint32_t)(v0 & 0xffff) >> 11;
     const int      ua = dgx_tq_clamp(u0, q->tw - 1), ub = dgx_tq_clamp(u0 + 1, q->tw - 1);
@@ -823,35 +1069,80 @@ static inline __attribute__((always_inline)) uint8_t dgx_tq8_nearest(const uint8
 }
 
 /* n pixels the quad covers whole, from x on; a texture that is copied with nothing left out, in memory, by loops of its own */
-static __attribute__((noinline, aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, int x, int n, dgx_tq_map_t *map, bool projective)
+static __attribute__((noinline, aligned(16))) void dgx_tq8_inside(dgx_tq_t *t, int x, int n, dgx_tq_map_t *map)
 {
-    const dgx_texture_quad_t *q = t->q;
-    int32_t                   s = map->s, v = map->v;
-    if (t->memory && !(q->flags & DGX_TEXTURE_INK) && !q->inverse && !q->alpha && !t->alpha_map) {
-        uint8_t       *out   = t->memory + t->y * t->memory_pitch + x;
+    const dgx_texture_quad_t *q      = t->q;
+    const bool                copied = t->memory && !(q->flags & DGX_TEXTURE_INK) && !q->inverse && !q->alpha && !t->alpha_map;
+    while (n > 0) {
+        dgx_tq_piece_t p;
+        const int      count = dgx_tq_piece(map, n, &p), end = x + count;
+        int32_t        s = p.s, v = p.v, ds = p.ds, dv = p.dv;
+        n -= count;
+        if (!copied) {
+            for (; x < end; ++x, s += ds, v += dv, ds += p.dds, dv += p.ddv)
+                dgx_tq8_put(t, x, s, v, 32u);
+            continue;
+        }
+        uint8_t       *out   = t->memory + t->y * t->memory_pitch;
         const uint8_t *remap = q->remap, *base = t->texels + q->ty * t->pitch + q->tx;
         const int      pitch = t->pitch, umax = q->tw - 1, vmax = q->th - 1;
-        const int32_t  ds = map->ds, dv = map->dv;
-        if (projective) {
-            for (int k = 0; k < n; ++k) {
-                dgx_tq_project(map, map->k + k, &s, &v);
-                const uint8_t i = dgx_tq8_nearest(base, pitch, umax, vmax, s, v);
-                out[k]          = remap ? remap[i] : i;
+        if (remap)
+            for (; x < end; ++x, s += ds, v += dv, ds += p.dds, dv += p.ddv)
+                out[x] = remap[dgx_tq8_nearest(base, pitch, umax, vmax, s, v)];
+        else
+            for (; x < end; ++x, s += ds, v += dv, ds += p.dds, dv += p.ddv)
+                out[x] = dgx_tq8_nearest(base, pitch, umax, vmax, s, v);
+    }
+}
+
+/*
+ * The region upright at whole pixels, as large as it is: the pixel (x, y) has
+ * the texel (u, v) alone, whatever the sampling and the edges, and so on to
+ * the right and down, w by h of them, all on the screen, a virtual one with
+ * its rows in memory. Rows with nothing to look at are copied.
+ */
+static __attribute__((noinline, aligned(16))) void dgx_tq_flat(dgx_tq_t *t, int x, int y, int u, int v, int w, int h)
+{
+    const dgx_texture_quad_t *q      = t->q;
+    const dgx_tq_run_t        r      = dgx_tq_run_of(t);
+    const int                 bytes  = t->bits / 8;
+    const bool                same   = t->indexed == (t->bits == 8) && !t->alpha_map;
+    const bool                copied = same && (t->indexed ? !q->alpha && !q->remap && !q->inverse : !r.keyed);
+    for (; h > 0; --h, ++y, ++v) {
+        uint8_t *to = t->memory + y * t->memory_pitch + x * bytes;
+        if (copied) {
+            const uint8_t *from = r.base + v * r.pitch + u * bytes;
+            /* a screen may be its own texture; memmove() is the slower of the two on the ESP32 */
+            if (t->texels == t->memory) memmove(to, from, (size_t)(w * bytes));
+            else memcpy(to, from, (size_t)(w * bytes));
+        } else if (t->bits == 8) {
+            dgx_tq_map_t map = {.s = (u - x) * 65536 + 32768, .v = v * 65536 + 32768, .ds = 65536, .k = x};
+            t->y             = y;
+            dgx_tq8_inside(t, x, w, &map);
+        } else if (t->indexed && !t->alpha_map) {
+            const uint8_t *from = r.base + v * r.pitch + u, *const end = from + w, *const alphas = r.alphas;
+            const uint16_t *lut = r.lut;
+            uint16_t       *at  = (uint16_t *)to;
+            if (!alphas) {
+                for (; from < end; ++from, ++at)
+                    *at = dgx_tq_swap(lut[*from]);
+                continue;
             }
-        } else if (remap) {
-            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = remap[dgx_tq8_nearest(base, pitch, umax, vmax, s, v)];
+            for (; from < end; ++from, ++at) {
+                const uint8_t  i = *from;
+                const uint32_t a = alphas[i];
+                if (a == 255u) *at = dgx_tq_swap(lut[i]);
+                else if (a) dgx_tq_over(at, lut[i], a, r.paper, r.paper_color);
+            }
         } else {
-            for (int k = 0; k < n; ++k, s += ds, v += dv) out[k] = dgx_tq8_nearest(base, pitch, umax, vmax, s, v);
-        }
-    } else {
-        for (int k = 0; k < n; ++k) {
-            if (projective) dgx_tq_project(map, map->k + k, &s, &v);
-            dgx_tq8_put(t, x + k, s, v, 32u);
-            if (!projective) s += map->ds, v += map->dv;
+            uint16_t *at = (uint16_t *)to;
+            for (int i = 0; i < w; ++i) {
+                uint32_t       a;
+                const uint16_t color = dgx_tq_texel(t, u + i, v, &a);
+                dgx_tq_over(at + i, color, a, r.paper, r.paper_color);
+            }
         }
     }
-    if (projective) map->k += n;
-    else map->s = s, map->v = v;
 }
 
 /*
@@ -1009,7 +1300,11 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
     /* a triangle or less has no map of the square onto it: it draws nothing, as a quad of no area */
     if (turns == DGX_TEXTURE_FLAT || (area2 > -1e-3f && area2 < 1e-3f)) return ESP_OK;
     const bool  soft   = (q->flags & DGX_TEXTURE_SOFT) != 0;
-    const float margin = soft ? 0.71f : 0.0f;
+    /* upright at whole pixels and as large as the region, in memory */
+    const bool flat = dgx_vscreen_is_linear(scr) && q->x[0] == q->x[3] && q->x[1] == q->x[2] && q->y[0] == q->y[1] && q->y[2] == q->y[3] &&
+                      !((q->x[0] | q->y[0]) & (DGX_SUBPIXEL - 1)) && q->x[1] - q->x[0] == q->tw * DGX_SUBPIXEL &&
+                      q->y[3] - q->y[0] == q->th * DGX_SUBPIXEL;
+    const float margin = soft && !flat ? 0.71f : 0.0f;
     /* the box of the pixels the quad may touch: a soft edge reaches a pixel whose centre is up to half a diagonal outside */
     int bx0 = ox + (int)floorf(x_lo - margin - 0.5f), bx1 = ox + (int)ceilf(x_hi + margin - 0.5f);
     int by0 = oy + (int)floorf(y_lo - margin - 0.5f), by1 = oy + (int)ceilf(y_hi + margin - 0.5f);
@@ -1097,13 +1392,26 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
     const int cl = dgx_clip_left(scr), cr = dgx_clip_right(scr), ct = dgx_clip_top(scr), cb = dgx_clip_bottom(scr);
     if (by0 < ct) by0 = ct;
     if (by1 > cb - 1) by1 = cb - 1;
+    if (flat) {
+        /* no row is without a pixel, and nothing of it past the sides of the quad */
+        const int x0 = ox > cl ? ox : cl, x1 = ox + q->tw < cr ? ox + q->tw : cr;
+        const int y0 = oy > ct ? oy : ct, y1 = oy + q->th < cb ? oy + q->th : cb;
+        dgx_tq_flat(&t, x0, y0, x0 - ox, y0 - oy, x1 - x0, y1 - y0);
+        dgx_screen_touch(scr, x0, x1 - 1, y0, y1 - 1);
+        return ESP_OK;
+    }
     const int32_t tw16 = q->tw * 65536, th16 = q->th * 65536;
-    /* a texture with no transparent texel goes inside the quad by dgx_tq_inside(); there a side is at least this far, in 1/256 px */
+    /* a texture with no transparent texel goes inside the quad by dgx_tq_inside() to any screen */
     const bool    opaque   = !indexed && !(q->flags & DGX_TEXTURE_KEY) && !alpha_map;
-    const bool    bilinear = (q->flags & DGX_TEXTURE_BILINEAR) != 0;
     /* a side at least this far from the centre of a pixel, in 1/256 px, leaves the pixel whole */
-    int32_t inside[4];
-    for (int i = 0; i < 4; ++i) inside[i] = soft ? sides.whole[i] : 0;
+    int32_t inside[4], step[4]; /* and how much farther the side is a pixel on */
+    float   slope[4];           /* how far right the side goes in a row */
+    for (int i = 0; i < 4; ++i) {
+        const int j = (i + 1) & 3;
+        inside[i]   = soft ? sides.whole[i] : 0;
+        step[i]     = nc[i] > 1e8f ? 0 : (int32_t)lroundf(nx[i] * 256.0f);
+        slope[i]    = Y[j] == Y[i] ? 0.0f : (X[j] - X[i]) / (Y[j] - Y[i]);
+    }
     dgx_screen_batch_begin(scr);
     for (int y = by0; y <= by1; ++y) {
         const float yc = (float)(y - oy) + 0.5f;
@@ -1117,7 +1425,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             const float y0 = lo < ya ? ya : lo, y1 = hi > yb ? yb : hi;
             for (int k = 0; k < 2; ++k) {
                 const float yy = k ? y1 : y0;
-                const float xx = Y[j] == Y[i] ? (k ? X[j] : X[i]) : X[i] + (X[j] - X[i]) * (yy - Y[i]) / (Y[j] - Y[i]);
+                const float xx = Y[j] == Y[i] ? (k ? X[j] : X[i]) : X[i] + slope[i] * (yy - Y[i]);
                 if (xx < xa) xa = xx;
                 if (xx > xb) xb = xx;
             }
@@ -1126,25 +1434,21 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
         /* the first pixel the quad has in the row, xs, counts the steps along it, whatever the clip leaves of the row */
         const int xr = (int)floorf(xa - margin - 0.5f), xs = ox + xr;
         int       x0 = xs, x1 = ox + (int)ceilf(xb + margin - 0.5f);
+        const int last = x1 - xs;
         if (x0 < cl) x0 = cl;
         if (x1 > cr - 1) x1 = cr - 1;
         if (x0 > x1) continue;
         t.y = y, t.run_n = 0;
         const float xc   = (float)xr + 0.5f;
         const int   skip = x0 - xs;
-        int32_t     dist[4], step[4];
+        int32_t     dist[4];
         for (int i = 0; i < 4; ++i) {
-            step[i] = (int32_t)lroundf(nx[i] * 256.0f);
             dist[i] = (int32_t)lroundf((nx[i] * xc + ny[i] * yc + nc[i]) * 256.0f) + skip * step[i];
-            if (nc[i] > 1e8f) dist[i] = INT32_MAX / 2, step[i] = 0;
+            if (nc[i] > 1e8f) dist[i] = INT32_MAX / 2;
         }
-        /* the map at xs; for a parallelogram, stepped on to x0 */
         dgx_tq_map_t map = {.ns = A * xc + B * yc + C, .nt = D * xc + E * yc + F, .nw = G * xc + H * yc + I, .dns = A, .dnt = D, .dnw = G,
                             .ks = (float)tw16, .kt = (float)th16, .k = skip};
-        if (parallelogram) {
-            map.ds = (int32_t)lroundf(A / I * (float)tw16), map.dv = (int32_t)lroundf(D / I * (float)th16);
-            map.s  = (int32_t)lroundf(map.ns / I * (float)tw16) + skip * map.ds, map.v = (int32_t)lroundf(map.nt / I * (float)th16) + skip * map.dv;
-        }
+        dgx_tq_map_row(&map, last);
         /* the pixels x0 + in_lo .. x0 + in_hi have every side at least `inside` away: the quad covers them whole */
         int in_lo = 0, in_hi = opaque || eight || t.memory ? x1 - x0 : -1;
         for (int i = 0; i < 4 && in_lo <= in_hi; ++i) {
@@ -1164,22 +1468,14 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             if (x == x0 + in_lo && in_lo <= in_hi) {
                 const int n   = in_hi - in_lo + 1;
                 if (eight) {
-                    dgx_tq8_inside(&t, x, n, &map, !parallelogram);
+                    dgx_tq8_inside(&t, x, n, &map);
                     for (int i = 0; i < 4; ++i) dist[i] += n * step[i];
                     x += n - 1;
                     continue;
                 }
                 uint16_t *mem = t.memory ? (uint16_t *)(t.memory + y * t.memory_pitch) + x : NULL;
-                if (t.alpha_map) {
-                    dgx_tq_inside_mapped(&t, mem, n, &map, !parallelogram);
-                } else if (!opaque) {
-                    dgx_tq_inside_mixed(&t, mem, n, &map, !parallelogram);
-                } else if (mem) {
-                    dgx_tq_inside(&t, mem, n, &map, bilinear, !parallelogram);
-                } else {
-                    dgx_tq_inside(&t, dgx_tq_at(&t, x), n, &map, bilinear, !parallelogram);
-                    t.run_n += n;
-                }
+                dgx_tq_inside(&t, mem ? mem : dgx_tq_at(&t, x), n, &map);
+                if (!mem) t.run_n += n;
                 for (int i = 0; i < 4; ++i) dist[i] += n * step[i];
                 x += n - 1;
                 continue;
@@ -1194,13 +1490,14 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
                 cover = m >= 0 ? 32u : 0u;
             }
             if (cover) {
-                if (!parallelogram) dgx_tq_project(&map, map.k, &map.s, &map.v);
+                int32_t s, v;
+                dgx_tq_point(&map, &s, &v);
                 if (eight) {
-                    dgx_tq8_put(&t, x, map.s, map.v, cover);
+                    dgx_tq8_put(&t, x, s, v, cover);
                     goto next;
                 }
                 uint32_t       alpha;
-                const uint16_t color = dgx_tq_sample(&t, map.s, map.v, &alpha);
+                const uint16_t color = dgx_tq_sample(&t, s, v, &alpha);
                 const uint32_t w     = alpha == 255u ? cover : (cover * alpha + 127u) / 255u;
                 if (w) dgx_tq_put(&t, x, color, w);
                 else dgx_tq_flush(&t);
@@ -1209,8 +1506,7 @@ esp_err_t dgx_draw_texture_quad_with(dgx_screen_t *scr, const dgx_texture_quad_t
             }
 next:
             for (int i = 0; i < 4; ++i) dist[i] += step[i];
-            if (parallelogram) map.s += map.ds, map.v += map.dv;
-            else ++map.k;
+            ++map.k;
         }
         dgx_tq_flush(&t);
     }

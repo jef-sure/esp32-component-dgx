@@ -22,6 +22,28 @@ Changed:
 - **Large letters cost less where only a part of them is drawn:** in a band, or
   under any other clip of the screen, bitmap fonts go through only the columns
   and rows of a letter that lie inside, not through all of it.
+- **`dgx_draw_texture_quad_with()` is faster, most of all for a flap in
+  perspective:** a quad with level edges above and below goes with one division
+  a row in place of one a pixel, and a bilinear sample there mixes a column of
+  texels once for all the pixels it serves. On an ESP32 at 240 MHz the flap of
+  a flip clock, 148x62 of an 8-bit card with soft edges, takes 4.3 ms bilinear
+  instead of 11.1, and 2.3 ms instead of 6.2 with the nearest texel; on an
+  ESP32-S3 3.8 instead of 10.4. Any other quad in perspective takes about a
+  quarter less.
+- `dgx_draw_texture_quad_with()` with a quad that is its region itself, upright,
+  at whole pixels and not scaled, copies the texels in a virtual screen,
+  whatever the flags: 148x62 of an 8-bit texture takes 0.87 ms on an ESP32
+  instead of 8.0 bilinear and 3.4 with the nearest texel, and of a 16-bit one
+  0.08 ms instead of 5.6 and 1.5.
+- Bilinear samples take the nearest of their 32 steps instead of the one
+  below, so a texel right under a pixel is drawn as it is. A channel of a color
+  may come out one or two steps different from before.
+- **Linear gradients straight down or straight across are faster:** a row of the
+  first is painted in one color, and in a virtual screen a row of the second is
+  copied from the one above. A rectangle of 148x62 with round corners on an
+  ESP32 takes 0.76 ms instead of 2.6 at 16 bits and 0.65 instead of 5.0 at 8
+  bits. Slanting and radial gradients at 8 bits take about half the time. The
+  pixels are the same.
 
 Fixed:
 
