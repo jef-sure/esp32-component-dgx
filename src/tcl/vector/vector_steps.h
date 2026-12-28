@@ -44,10 +44,11 @@ typedef union
     float   f[LANES];
 } __attribute__((aligned(16))) reg_t;
 
+/* the bytes of an element; 0 where several share one */
 static inline uint32_t dgxt_element_size(uint32_t kind)
 {
-    static const uint8_t sizes[] = {[DGX_TCL_VECTOR_INT8] = 1,  [DGX_TCL_VECTOR_UINT8] = 1,  [DGX_TCL_VECTOR_INT16] = 2, [DGX_TCL_VECTOR_INT32] = 4,
-                                    [DGX_TCL_VECTOR_FLOAT] = 4, [DGX_TCL_VECTOR_RGB565] = 2, [DGX_TCL_VECTOR_RGB888] = 3};
+    static const uint8_t sizes[] = {[DGX_TCL_VECTOR_INT8] = 1,  [DGX_TCL_VECTOR_UINT8] = 1, [DGX_TCL_VECTOR_INT16] = 2,  [DGX_TCL_VECTOR_UINT16] = 2,
+                                    [DGX_TCL_VECTOR_INT32] = 4, [DGX_TCL_VECTOR_FLOAT] = 4, [DGX_TCL_VECTOR_RGB565] = 2, [DGX_TCL_VECTOR_RGB888] = 3};
     return sizes[kind];
 }
 
@@ -130,7 +131,7 @@ typedef enum
 typedef struct
 {
     uint8_t op, d, a, b, m; /* registers; m: S_SELECT, and of S_DIV and S_MOD where a divisor of 0 is an error, or NONE */
-    uint8_t kind;           /* of the elements: dgx_tcl_vector_kind_t, or RAW */
+    uint8_t kind;           /* of the elements: dgx_tcl_vector_kind_t */
     bool    by_y;           /* S_LOAD: the row is the second variable + dy, else dy */
     int32_t dx, dy;
     union
@@ -154,9 +155,6 @@ typedef struct
 #endif
 } step_t;
 
-/* the bits of an RGB565 as they are: from a vector of them to another nothing is worked out */
-#define RAW 7u
-
 typedef struct
 {
     int32_t x, y; /* the variables at the first element of the portion */
@@ -164,10 +162,10 @@ typedef struct
 } at_t;
 
 /*
- * The elements of row s->v that a load takes for a portion: those of lanes *from to *to, the first of them at the address
- * given back; none, with *from = *to, when all lie past the edge.
+ * The elements of row s->v that a load takes for a portion: those of lanes *from to *to, the first of them at the place
+ * given back, in elements from its data on; none, with *from = *to, when all lie past the edge.
  */
-static inline const void *dgxt_load_from(const step_t *s, const at_t *at, int *from, int *to)
+static inline size_t dgxt_load_from(const step_t *s, const at_t *at, int *from, int *to)
 {
     const dgx_tcl_vector_t *v     = s->v;
     const uint32_t          width = v->height && s->m != NONE ? v->width : v->count, height = v->height && s->m != NONE ? v->height : 1;
@@ -176,11 +174,11 @@ static inline const void *dgxt_load_from(const step_t *s, const at_t *at, int *f
     if (__builtin_add_overflow(at->x, s->dx, &x) || __builtin_add_overflow(s->by_y ? at->y : 0, s->dy, &y) || (uint32_t)y >= height ||
         x >= (int32_t)width || x <= -*to) {
         *to = 0;
-        return v->data;
+        return 0;
     }
     if (x < 0) *from = -x;
     if (*to > (int32_t)width - x) *to = (int32_t)width - x;
-    return (const uint8_t *)v->data + ((uint32_t)y * v->stride + (uint32_t)(x + *from)) * dgxt_element_size(v->kind);
+    return (uint32_t)y * v->stride + (uint32_t)(x + *from);
 }
 
 /* the sum of register 0 where the steps leave it out: that of the products of registers a and b, or of register a times k when b is NONE */

@@ -5,9 +5,10 @@
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  *
- *     vector new ?name? type size ?-memory memory?     a vector of zeros; type is int8, uint8, int16, int32, float,
- *                                                      rgb565 or rgb888, memory is heap, internal, dma or psram; the
- *                                                      size is a count, or {width height} for a vector of rows
+ *     vector new ?name? type size ?-memory memory?     a vector of zeros; type is int8, uint8, int16, uint16, int32,
+ *                                                      float, uint1, uint4, rgb565 or rgb888, memory is heap, internal,
+ *                                                      dma or psram; the size is a count, or {width height} for a
+ *                                                      vector of rows
  *     vector part ?name? vector from size              a part of a vector: the same numbers, not a copy; from is an
  *                                                      index or {x y}
  *     vector size vector                               the count of its elements, or {width height}
@@ -58,8 +59,11 @@ typedef enum
     DGX_TCL_VECTOR_INT8,
     DGX_TCL_VECTOR_UINT8,
     DGX_TCL_VECTOR_INT16,
+    DGX_TCL_VECTOR_UINT16,
     DGX_TCL_VECTOR_INT32,
     DGX_TCL_VECTOR_FLOAT,
+    DGX_TCL_VECTOR_UINT1,  /**< 0 or 1, eight in a byte from its high bit on, as a virtual screen of 1 bit keeps its pixels */
+    DGX_TCL_VECTOR_UINT4,  /**< 0 to 15, two in a byte, the first one in its high half, as a virtual screen of 4 bits does */
     DGX_TCL_VECTOR_RGB565, /**< uint16_t, as dgx_rgb_to_16() and the tables of dgx_lut.h have it */
     DGX_TCL_VECTOR_RGB888, /**< three bytes: red, green, blue */
 } dgx_tcl_vector_kind_t;
@@ -74,6 +78,7 @@ typedef struct dgx_tcl_vector_t
     uint32_t stride;   /**< of a vector of rows: elements from a row to the next one, more than width in a part of wider rows */
     uint8_t  kind;     /**< dgx_tcl_vector_kind_t */
     bool     constant; /**< the commands only read it: an array in flash */
+    uint8_t  first;    /**< of UINT1 and UINT4: how many elements lie in the first byte before the first one; else 0 */
     /* of the vectors made here: how many hold it besides the first, what lets it go, and what that needs */
     uint32_t holds;
     void (*let_go)(struct dgx_tcl_vector_t *vector);
@@ -93,8 +98,11 @@ typedef struct dgx_tcl_vector_t
 /** @brief The type of the references to vectors, for dgx_tcl_return_ref() and dgx_tcl_ref_add(). */
 extern const dgx_tcl_type_t dgx_tcl_vector_vector_type;
 
-/** @brief The bytes an element of a type takes. */
+/** @brief The bytes an element of a type takes; 0 for UINT1 and UINT4, which share a byte. */
 size_t dgx_tcl_vector_element(dgx_tcl_vector_kind_t kind);
+
+/** @brief The bytes that count elements of a type take, one after another. */
+size_t dgx_tcl_vector_bytes(dgx_tcl_vector_kind_t kind, size_t count);
 
 /**
  * @brief A new vector of zeros, for a command that gives its result in one: dgx_tcl_return_ref() with
@@ -112,7 +120,7 @@ dgx_tcl_vector_t *dgx_tcl_vector_new_in(dgx_tcl_vector_kind_t kind, uint32_t wid
 
 /**
  * @brief The vector a word refers to, of the type a command needs: count elements one after another at data. A part
- * with gaps between its rows is an error.
+ * with gaps between its rows is an error, and so is one of UINT1 or UINT4 that does not begin at a byte.
  *
  * @param write Whether the command changes the elements: a constant vector is an error then.
  * @return false with the error of Tcl set: `expected a vector of int16 but got one of uint8`.

@@ -16,6 +16,10 @@ subcommand dgx vscreen copy {source value} {to value} {x int 0} {y int 0} {-tran
                              {-smooth {enum none plain sfx} none} \
                              {-turn {enum none 90 180 270 mirrorx mirrory transpose transverse} none} \
                              {-opacity int 255} {-mask int -1} {-paper int -1} {-from list} {-dither}
+# the pixels of a screen as a vector of rows, dgx_tcl_vector.h: the same memory, not a copy
+subcommand dgx vscreen pixels {screen value}
+# a part of a screen, or all of it, marked as changed: what a script wrote by the vector
+subcommand dgx vscreen update {screen value} {area list {}}
 subcommand dgx vscreen destroy {screen value}
 
 # dgx lut new ?name? colors ?-rgb888?: a name before the colors, as that of dgx vscreen new before the size

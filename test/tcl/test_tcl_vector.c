@@ -147,11 +147,12 @@ static void test_types(void)
           "puts [keep int8 {-128 127 128 255 256}]\n"
           "puts [keep uint8 {0 255 256 -1 300}]\n"
           "puts [keep int16 {-32768 32767 32768 65535 65536}]\n"
+          "puts [keep uint16 {0 65535 65536 -1 32768}]\nputs [keep uint1 {1 0 2 3 -1 0 1 1 1}]\nputs [keep uint4 {15 16 -1 7 100}]\n"
           "puts [keep int32 {-2147483648 2147483647 0}]\n"
           "puts [keep float {0.5 -1.25 3 1e10}]\n"
           "puts [keep rgb888 {0xff8001 0 0xffffff}]\n"
           "puts [keep rgb565 {0xff0000 0x00ff00 0x0000ff 0xffffff 0x808080}]\n",
-          "-128 127 -128 -1 0\n0 255 0 255 44\n-32768 32767 -32768 -1 0\n-2147483648 2147483647 0\n0.5 -1.25 3.0 10000000000.0\n"
+          "-128 127 -128 -1 0\n0 255 0 255 44\n-32768 32767 -32768 -1 0\n0 65535 0 65535 32768\n1 0 0 1 1 0 1 1 1\n15 0 15 7 4\n-2147483648 2147483647 0\n0.5 -1.25 3.0 10000000000.0\n"
           "16744449 0 16777215\n16711680 65280 255 16777215 8684164\n");
 }
 
@@ -263,6 +264,76 @@ static void test_copy(void)
           "1 1 2 3 4 5\n1 2 3 4 5 5\n");
 }
 
+/*
+ * Elements that share a byte, and uint16: every way to read and to write a part, beginning at any of the elements of a byte
+ * and ending at any, beside the same done with a list; the elements around it stay.
+ */
+static void test_shared(void)
+{
+    static const char script[] =
+        "proc check {what} {\n    global w want type from n\n"
+        "    if {[vector get $w] ne $want} {puts \"$type $from $n $what: [vector get $w], not $want\"; set want [vector get $w]}\n}\n"
+        /* the elements of the part are to be the numbers of values, cut to the bits of the type */
+        "proc wanted {values} {\n    global want from mask\n    set i $from\n"
+        "    foreach x $values {lset want $i [expr {$x & $mask}]; incr i}\n}\n"
+        "proc go {} {\n    global w want type from n mask\n"
+        "    foreach {type mask} {uint1 1 uint4 15 uint16 65535} {foreach from {0 1 2 5 7 8 11} {foreach n {1 2 3 7 8 9 64 65 131} {\n"
+        "        set w [vector new $type 150]\n        vector fill $w 0 -random 65535\n        set want [vector get $w]\n"
+        "        set p [vector part $w $from $n]\n        set last [expr {$n - 1}]\n"
+        "        set k [vector new int32 $n]\n        set f [vector new float $n]\n"
+        "        set r {}\n        for {set i 0} {$i < $n} {incr i} {lappend r [expr {$i * 7 + 3}]}\n"
+        "        vector for $p i {$i * 7 + 3}\n        wanted $r\n        check for\n"
+        "        vector fill $p 21845\n        wanted [lrepeat $n 21845]\n        check fill\n"
+        "        vector fill $p 3\n        wanted [lrepeat $n 3]\n        check fill\n"
+        "        vector set $p 0 $r\n        wanted $r\n        check set\n"
+        "        vector fill $p 0 -to 15\n        vector fill $k 0 -to 15\n        wanted [vector get $k]\n        check to\n"
+        "        vector fill $k 0 -random 65535\n        set r [vector get $k]\n        vector copy $k $p\n        wanted $r\n        check copied\n"
+        "        vector copy $p $k\n        if {[vector get $k] ne [vector get $p]} {puts \"$type $from $n copy: [vector get $k]\"}\n"
+        "        vector copy $p $f\n        vector fill $p 0\n        vector copy $f $p\n        check floats\n"
+        /* read by an expression: in order, from the end, past the ends, added, all of them */
+        "        vector for $k i {$p($i)}\n        if {[vector get $k] ne [vector get $p]} {puts \"$type $from $n read: [vector get $k]\"}\n"
+        "        vector for $k i {$p($($last - $i))}\n"
+        "        if {[vector get $k] ne [lreverse [vector get $p]]} {puts \"$type $from $n back: [vector get $k]\"}\n"
+        "        vector for $k i {$i * 2 + ($p($i-3) ?? 0) + ($p($i+2) ?? 0)}\n"
+        "        for {set i 0} {$i < $n} {incr i} {\n"
+        "            if {$k($i) != $i * 2 + ($p($i-3) ?? 0) + ($p($i+2) ?? 0)} {puts \"$type $from $n past $i: $k($i)\"}\n        }\n"
+        "        vector for $k i {$p($(-$i)) ?? -9}\n        if {$k(0) != $p(0) || $k($last) != ($last ? -9 : $p(0))} {puts \"$type $from $n none\"}\n"
+        "        set sum 0\n        foreach x [vector get $p] {incr sum $x}\n"
+        "        if {[vector reduce $p {s i} 0 {$s + $p($i)}] != $sum} {puts \"$type $from $n sum\"}\n"
+        /* one at a time */
+        "        set r {}\n        for {set i 0} {$i < $n} {incr i} {set p($i) [expr {$i * 5}]; incr p($i) 3; lappend r [expr {(($i * 5) & $mask) + 3}]}\n"
+        "        wanted $r\n        check one\n        vector for $p i {$p($i) + 1}\n        set q {}\n"
+        "        foreach x $r {lappend q [expr {$x + 1}]}\n        wanted $q\n        check itself\n"
+        /* from another place of a byte, and over itself both ways */
+        "        set o [vector new $type 160]\n        vector fill $o 0 -random 65535\n        set o [vector part $o 3 $n]\n"
+        "        vector copy $o $p\n        wanted [vector get $o]\n        check other\n"
+        "        set r [vector get $w 4 $n]\n        vector copy [vector part $w 4 $n] $p\n        wanted $r\n        check over\n"
+        "    }}}\n}\ngo\nputs done\n";
+    ALONE(script, "done\n");
+    /* rectangles of rows that begin anywhere in a byte, beside each other too */
+    ALONE("foreach type {uint1 uint4} {\n    set v [vector new $type {13 5}]\n    set l [vector part $v {1 1} {4 3}]\n    set r [vector part $v {5 0} {6 4}]\n"
+          "    vector for $l {x y} {($x + $y) % 2}\n    vector fill $r 1\n    vector for $r {x y} {$l($x-1,$y) ?? $x}\n"
+          "    puts [vector get $v]\n    set c [vector new uint8 {4 3}]\n    vector copy $l $c\n    puts [vector get $c]\n"
+          "    catch {vector for $l {x y} {$v($x,$y)}} m\n    puts $m\n}\n",
+          "0 0 0 0 0 0 0 1 0 1 1 0 0 0 0 1 0 1 0 1 0 1 0 1 0 0 0 1 0 1 0 0 0 1 0 1 1 0 0 0 0 1 0 1 0 1 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+          "0 1 0 1 1 0 1 0 0 1 0 1\nthe vector written is read at another element: write to another vector\n"
+          "0 0 0 0 0 0 0 1 0 1 5 0 0 0 0 1 0 1 0 1 0 1 0 5 0 0 0 1 0 1 0 0 0 1 0 1 5 0 0 0 0 1 0 1 0 1 2 3 4 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+          "0 1 0 1 1 0 1 0 0 1 0 1\nthe vector written is read at another element: write to another vector\n");
+    /* the steps kept from call to call know which element of the byte is the first */
+    ALONE("set v [vector new uint1 24]\nproc on {p} {vector for $p i {1}}\nforeach at {0 3 9 9 17 17} {set p [vector part $v $at 2]; on $p}\nputs [vector get $v]\n",
+          "1 1 0 1 1 0 0 0 0 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0\n");
+    /* the first element is in the high bits, as the pixels of a screen in memory lie */
+    static uint8_t          bytes[4];
+    static dgx_tcl_vector_t ones = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT1, bytes, 16), fours = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT4, bytes + 2, 4);
+    setup();
+    CHECK(dgx_tcl_ref_add(&tcl, "&ones", &dgx_tcl_vector_vector_type, &ones) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(&tcl, "&fours", &dgx_tcl_vector_vector_type, &fours) == DGX_TCL_OK);
+    PUTS("vector set &ones 0 {1 0 0 0 0 0 1 0 0 1}\nvector set &fours 0 {1 2 3 4}\n", "");
+    CHECK(bytes[0] == 0x82 && bytes[1] == 0x40 && bytes[2] == 0x12 && bytes[3] == 0x34);
+    done();
+    FAILS("vector new uint1 2147483647 -memory dma; error no", "no");
+}
+
 /* ---- Parts and lives ---------------------------------------------------- */
 
 static void test_parts(void)
@@ -294,7 +365,7 @@ static void test_new(void)
 {
     FAILS("vector new", "wrong # args: should be \"vector new ?name? type size ?-memory memory?\"");
     FAILS("vector new uint8", "wrong # args: should be \"vector new ?name? type size ?-memory memory?\"");
-    FAILS("vector new uint9 4", "bad type \"uint9\": must be int8, uint8, int16, int32, float, rgb565, or rgb888");
+    FAILS("vector new uint9 4", "bad type \"uint9\": must be int8, uint8, int16, uint16, int32, float, uint1, uint4, rgb565, or rgb888");
     FAILS("vector new uint8 0", "bad count 0: must be at least 1");
     FAILS("vector new uint8 -4", "bad count -4: must be at least 1");
     FAILS("vector new plain uint8 4", "bad name \"plain\": a reference is named & and parts of letters, digits and _ joined by dots");
@@ -320,7 +391,11 @@ static void test_room(void)
     CHECK(sizeof(size_t) > 4 || !dgx_tcl_vector_new_in(DGX_TCL_VECTOR_INT32, 0x40000000u, 0, 0));
     CHECK(dgx_tcl_vector_element(DGX_TCL_VECTOR_INT8) == 1 && dgx_tcl_vector_element(DGX_TCL_VECTOR_INT16) == 2 &&
           dgx_tcl_vector_element(DGX_TCL_VECTOR_FLOAT) == 4 && dgx_tcl_vector_element(DGX_TCL_VECTOR_RGB565) == 2 &&
-          dgx_tcl_vector_element(DGX_TCL_VECTOR_RGB888) == 3);
+          dgx_tcl_vector_element(DGX_TCL_VECTOR_RGB888) == 3 && dgx_tcl_vector_element(DGX_TCL_VECTOR_UINT16) == 2 &&
+          dgx_tcl_vector_element(DGX_TCL_VECTOR_UINT1) == 0 && dgx_tcl_vector_element(DGX_TCL_VECTOR_UINT4) == 0);
+    CHECK(dgx_tcl_vector_bytes(DGX_TCL_VECTOR_UINT1, 8) == 1 && dgx_tcl_vector_bytes(DGX_TCL_VECTOR_UINT1, 9) == 2 &&
+          dgx_tcl_vector_bytes(DGX_TCL_VECTOR_UINT4, 3) == 2 && dgx_tcl_vector_bytes(DGX_TCL_VECTOR_RGB888, 3) == 9 &&
+          dgx_tcl_vector_bytes(DGX_TCL_VECTOR_UINT1, 0) == 0);
 }
 
 /* memory that is not there: the vector is an error, and what was taken goes back */
@@ -735,7 +810,7 @@ static void test_for(void)
           EACH_SAME(RUN_SAME) "puts done\n",
           "done\n");
     /* small numbers, whose steps may go by lanes of 16 bits: at the ends of what fits there and past them, into every type */
-    ALONE("proc same {type size expr} {\n    global a c s m\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
+    ALONE("proc same {type size expr} {\n    global a c s m u16 u4 u1\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
           "    set n 3\n    set w [lindex $size 0]\n    set h [lindex $size 1]\n"
           "    switch -- $expr {\n"
 #define SAME_SMALL(e)                                              \
@@ -791,17 +866,24 @@ static void test_for(void)
     M("$a($x,$y) + $x * 300") \
     M("($a($x,$y) >> 3 << 11) | ($a($x+1,$y) >> 2 << 5) | ($a($x+2,$y) >> 3)") \
     M("$n * $c($x,$y) + $n") \
-    M("$c($m($x,$y),$y) ?? $a($x,$y)")
+    M("$c($m($x,$y),$y) ?? $a($x,$y)") \
+    M("$u16($x,$y) - $s($x,$y)") \
+    M("$u16($x,$y) >> 8 | ($u16($x,$y) & 255) << 8") \
+    M("$u4($x,$y) * 16 + ($u4($x+1,$y) ?? 7)") \
+    M("$u1($x,$y) ? $a($x,$y) : $u4($x,$y)") \
+    M("($u1($x-1,$y) ?? 0) + ($u1($x+1,$y) ?? 0) + ($u1($x,$y-1) ?? 0) + ($u1($x,$y+1) ?? 0) == 3 || $u1($x,$y)")
           /* clang-format on */
           EACH_SMALL(SAME_SMALL) "        default {return \"no $expr\"}\n    }\n    foreach p [vector get $t] q [vector get $u] {if {$p != $q} "
                                  "{return \"$type $size $expr: $p not $q\"}}\n    return {}\n}\n"
                                  "set a [vector new uint8 {203 6}]\nset c [vector part [vector new int8 {205 7}] {1 1} {203 6}]\n"
-                                 "set s [vector new int16 {203 6}]\nset m [vector new int16 {203 6}]\n"
+                                 "set s [vector new int16 {203 6}]\nset m [vector new int16 {203 6}]\nset u16 [vector new uint16 {203 6}]\n"
+                                 "set u4 [vector part [vector new uint4 {205 7}] {1 1} {203 6}]\nset u1 [vector part [vector new uint1 {205 7}] {1 1} {203 6}]\n"
+                                 "vector fill $u16 0 -random 65535\nvector fill $u4 0 -random 15\nvector fill $u1 0 -random 1\n"
                                  "vector fill $a 0 -random 255\nvector fill $c -128 -random 127\nvector fill $s -32768 -random 32767\n"
                                  "vector fill $m -3 -random 3\nset a(1,0) 255\nset a(2,0) 255\nset a(3,0) 0\nset c(1,0) -128\nset c(2,0) 127\n"
                                  "set s(1,0) -32768\nset s(2,0) 32767\nset s(3,0) -32768\n"
 #define RUN_SMALL(e) \
-    "foreach t {uint8 int8 int16 int32} {foreach z {{200 4} {64 1} {65 3} {7 2}} {set r [same $t $z {" e "}]; if {$r ne {}} {puts $r; break}}}\n"
+    "foreach t {uint8 int8 int16 uint16 int32 uint4 uint1} {foreach z {{200 4} {64 1} {65 3} {7 2}} {set r [same $t $z {" e "}]; if {$r ne {}} {puts $r; break}}}\n"
           EACH_SMALL(RUN_SMALL) "puts done\n",
           "done\n");
     /* rows of a part, whose elements do not lie together, read and written */
@@ -1330,6 +1412,7 @@ int main(void)
     test_gradient();
     test_random();
     test_copy();
+    test_shared();
     test_parts();
     test_new();
     test_rows();

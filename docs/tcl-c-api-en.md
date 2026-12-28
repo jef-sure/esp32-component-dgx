@@ -5208,6 +5208,8 @@ firmware keeps every function of DGX a command it calls may take:
 | `dgx display refresh`, `dgx display busy` | `dgx_screen_refresh()`, `dgx_screen_busy()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
 | `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; with `-lut` and `-mask`, `dgx_vscreen8_region_to_screen16()`; with a table of `-rgb888`, `dgx_vscreen8_rgb_region_to_screen16()` |
+| `dgx vscreen pixels` | the field `v_array` of `dgx_vscreen_t` |
+| `dgx vscreen update` | `dgx_screen_touch()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
 | `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()`; for a table of `-rgb888`, `dgx_rgb_gradient()` |
 | `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()`; for a table of `-rgb888`, `dgx_rgb_mix()`, `dgx_rgb_mix_color()` |
@@ -5368,7 +5370,8 @@ dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
 | `dgx_tcl_vector_of(call, word, kind, write, &v)` | reads a word as a vector of the type. `false` with the error set for anything else, `expected a vector of int16 but got one of uint8`, with `write` for a constant one, and for a rectangle whose rows do not touch: at `data` lie `count` elements one after another |
 | `dgx_tcl_vector_new_in(kind, width, height, caps)` | makes a vector of `height` rows, or of `width` elements when `height` is 0, all zero, in the memory `caps` names, as `heap_caps_malloc()` takes them, 0 for the common heap; `NULL` when there is none. `dgx_tcl_return_ref(call, &dgx_tcl_vector_vector_type, v)` gives it to the script |
 | `dgx_tcl_vector_hold(v)`, `dgx_tcl_vector_release(v)` | hold the elements in place past the end of the command and let them go, the second from any task, but not from an interrupt |
-| `dgx_tcl_vector_element(kind)` | the bytes of an element |
+| `dgx_tcl_vector_element(kind)` | the bytes of an element, 0 for `uint1` and `uint4`, several of which share a byte |
+| `dgx_tcl_vector_bytes(kind, count)` | the bytes of so many elements that begin at a byte |
 
 - A script may destroy a vector at any time. A command that goes on using the
   elements after it returned, for a transfer by DMA for example, holds the
@@ -5384,6 +5387,12 @@ dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
 - An element of `DGX_TCL_VECTOR_RGB565` is a `uint16_t` as `dgx_rgb_to_16()`
   makes it, the format of the tables of `dgx_lut.h`; one of
   `DGX_TCL_VECTOR_RGB888` is three bytes: red, green, blue.
+- A byte holds eight elements of `DGX_TCL_VECTOR_UINT1` or two of
+  `DGX_TCL_VECTOR_UINT4`, the first of them in its high bits, and a row begins
+  right behind the last element of the row before, in the same byte too: so lie
+  the pixels of a screen of 1 or 4 bits made by `dgx_vscreen_init()`. A part of
+  such a vector may begin inside a byte; `dgx_tcl_vector_of()` refuses it,
+  `the vector does not begin at a byte`.
 
 ### The esp_log set
 

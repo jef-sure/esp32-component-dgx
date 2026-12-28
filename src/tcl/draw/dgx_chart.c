@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "../dgx_tcl_priv.h"
+#include "../vector/vector_priv.h"
 #include "dgx_chart.h"
 #include "dgx_tcl_draw.h"
 #include "draw_memory.h"
@@ -307,6 +308,11 @@ static int32_t number_at(const dgx_tcl_vector_t *v, uint32_t i)
         return ((const uint8_t *)v->data)[i];
     case DGX_TCL_VECTOR_INT16:
         return ((const int16_t *)v->data)[i];
+    case DGX_TCL_VECTOR_UINT16:
+        return ((const uint16_t *)v->data)[i];
+    case DGX_TCL_VECTOR_UINT1:
+    case DGX_TCL_VECTOR_UINT4:
+        return dgxt_vector_small_at(v, i);
     case DGX_TCL_VECTOR_FLOAT:
         return (int32_t)((const float *)v->data)[i];
     default:

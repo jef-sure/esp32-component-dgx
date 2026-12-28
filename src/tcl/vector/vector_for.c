@@ -80,7 +80,7 @@ static inline int32_t whole(float f)
     case DGX_TCL_VECTOR_INT16:                     \
         do_(int16_t, 1, *s);                       \
         break;                                     \
-    case RAW:                                      \
+    case DGX_TCL_VECTOR_UINT16:                    \
         do_(uint16_t, 1, *s);                      \
         break;                                     \
     case DGX_TCL_VECTOR_RGB565:                    \
@@ -111,8 +111,10 @@ static void load(const step_t *s, const at_t *at, int32_t *d, const int32_t *pas
 {
     const bool        add = s->op == S_ADD_LOAD;
     int               from, to;
-    const void *const data = dgxt_load_from(s, at, &from, &to);
-    if (from < to) load_run(d + from, data, s->kind, to - from, add);
+    const size_t      place = dgxt_load_from(s, at, &from, &to);
+    if (from == to) {
+    } else if (dgxt_vector_small(s->kind)) dgxt_vector_small_load(d + from, s->v, place, to - from, add);
+    else load_run(d + from, (const uint8_t *)s->v->data + place * dgxt_element_size(s->kind), s->kind, to - from, add);
     if (add || (!from && to == at->n)) return;
     if (from == to) from = 0, to = 0;
     for (int i = 0; i < at->n; i++) {
@@ -139,9 +141,19 @@ INLINE void places(const step_t *s, int32_t *d, const int32_t *a, const int32_t 
     }
 }
 
+/* the same of UINT1 and UINT4 */
+static NOINLINE void gather_small(const step_t *g, int32_t *d, const int32_t *past, int n)
+{
+    EACH d[i] = d[i] >= 0 ? dgxt_vector_small_at(g->v, (size_t)d[i]) : past ? past[i] : g->past;
+}
+
 /* S_GATHER */
 INLINE void gather(const step_t *g, int32_t *d, const int32_t *past, int n)
 {
+    if (dgxt_vector_small(g->kind)) {
+        gather_small(g, d, past, n);
+        return;
+    }
     const void   *data = g->v->data;
     const int32_t k    = g->past;
 #define GATHER(type, step, value)                                             \
@@ -169,7 +181,7 @@ static NOINLINE void store(const reg_t *r, void *data, uint32_t kind, int n)
         break;
     }
     case DGX_TCL_VECTOR_INT16:
-    case RAW: {
+    case DGX_TCL_VECTOR_UINT16: {
         uint16_t *d    = data;
         EACH      d[i] = (uint16_t)r->i[i];
         break;
@@ -979,13 +991,22 @@ static bool make_call(make_t *p, uint32_t fn, uint32_t n)
 /* whether the elements of two vectors lie in the same memory somewhere */
 static bool overlap(const dgx_tcl_vector_t *a, const dgx_tcl_vector_t *b)
 {
-    const size_t    size = dgx_tcl_vector_element(a->kind), other = dgx_tcl_vector_element(b->kind);
     const uintptr_t x = (uintptr_t)a->data, y = (uintptr_t)b->data;
-    const size_t    na = (dgxt_vector_place(a, a->count - 1) + 1) * size, nb = (dgxt_vector_place(b, b->count - 1) + 1) * other;
-    if (x + na <= y || y + nb <= x) return false;
+    if (x + dgxt_vector_span(a) <= y || y + dgxt_vector_span(b) <= x) return false;
+    int64_t delta = (int64_t)y - (int64_t)x; /* from the first element of a to that of b, in elements */
+    if (dgxt_vector_small(a->kind)) {
+        if (a->kind != b->kind) return true;
+        delta = delta * (1 << dgxt_vector_small_shift(a->kind)) + b->first - a->first;
+        /* side by side, with a byte they share */
+        if (delta > (int64_t)dgxt_vector_place(a, a->count - 1) || -delta > (int64_t)dgxt_vector_place(b, b->count - 1)) return false;
+    } else {
+        const int64_t size = (int64_t)dgx_tcl_vector_element(a->kind);
+        if (size != (int64_t)dgx_tcl_vector_element(b->kind) || delta % size) return true;
+        delta /= size;
+    }
     /* two rectangles of rows of one length, which may lie side by side */
-    if (size != other || !a->height || !b->height || a->stride != b->stride || (x > y ? x - y : y - x) % size) return true;
-    const int64_t stride = a->stride, delta = ((int64_t)y - (int64_t)x) / (int64_t)size;
+    if (!a->height || !b->height || a->stride != b->stride) return true;
+    const int64_t stride = a->stride;
     int64_t       row = delta / stride, column = delta % stride;
     if (column < 0) column += stride, row--;
     for (int i = 0; i < 2; i++, row++, column -= stride)
@@ -1023,10 +1044,10 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
     const bool    by_y = y && y->what == E_Y;
     if (!p->reduce && overlap(v, p->to)) {
         /* the element that is written may be read: a portion is read before it is written */
-        const bool same = row && !dx && !dy && v->data == p->to->data && v->kind == p->to->kind && v->count == p->to->count &&
+        const bool begins = v->data == p->to->data && v->first == p->to->first && v->kind == p->to->kind && v->count == p->to->count;
+        const bool same   = row && !dx && !dy && begins &&
                           (p->axes > 1 ? by_y && v->width == p->to->width && v->stride == p->to->stride : !y && dgxt_vector_together(p->to));
-        const bool rows = p->axes == 1 && !y && x->what == E_X && !dx && v->data == p->to->data && v->kind == p->to->kind &&
-                          v->count == p->to->count && v->width == p->to->width && v->stride == p->to->stride;
+        const bool rows = p->axes == 1 && !y && x->what == E_X && !dx && begins && v->width == p->to->width && v->stride == p->to->stride;
         if (!same && !rows) {
             dgx_tcl_error(p->call, DGX_TCL_LIT("the vector written is read at another element: write to another vector"));
             return false;
@@ -1217,9 +1238,10 @@ static bool finish(make_t *p, uint32_t *kind)
         step_t *s = &p->steps[e->load];
         if (s->kind == DGX_TCL_VECTOR_RGB565 && s->b == NONE) {
             const uint32_t c = (uint32_t)s->past;
-            s->kind          = RAW;
+            /* the bits as they are: nothing is worked out */
+            s->kind          = DGX_TCL_VECTOR_UINT16;
             s->past          = dgx_rgb_to_16((uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
-            *kind            = RAW;
+            *kind            = DGX_TCL_VECTOR_UINT16;
         }
     }
     return last_value(p, flt || e->flt) && (flt || !e->flt || step(p, S_INT, 0, 0));
@@ -1273,7 +1295,7 @@ static inline bool simd_pays(const make_t *p)
     for (const step_t *s = p->steps, *const end = s + n; s < end; s++) {
         if (s->op >= S_FADD && s->op != S_SELECT) return false;
         if (s->op >= S_ADD) have += s->op == S_SELECT || s->op > S_BITS || !(DGXT_NO_SIMD >> (s->op - S_ADD) & 1);
-        else have += (s->op == S_LOAD || s->op == S_ADD_LOAD) && s->kind <= DGX_TCL_VECTOR_FLOAT;
+        else have += (s->op == S_LOAD || s->op == S_ADD_LOAD) && s->kind <= DGX_TCL_VECTOR_FLOAT && s->kind != DGX_TCL_VECTOR_UINT16;
     }
     return !DGXT_SIMD_FROM || (2 * have >= n && (int64_t)((uint64_t)have * count) >= DGXT_SIMD_FROM);
 }
@@ -1487,6 +1509,7 @@ static bool run_for(run_t *run)
     const dgx_tcl_vector_t *to    = run->to;
     const uint32_t          width = row_width(to), rows = to->height ? to->height : 1, kind = run->ready->how;
     const size_t            size = dgx_tcl_vector_element(to->kind);
+    const bool              small = dgxt_vector_small(kind);
     const step_t *const     end  = run->steps + run->ready->nsteps;
     const int               bits = run->ready->bits;
     for (uint32_t y = 0; y < rows; y++) {
@@ -1500,7 +1523,8 @@ static bool run_for(run_t *run)
 #if DGXT_SIMD
             if (bits && dgxt_simd_store(run->regs, d + x * size, kind, at.n, bits)) continue;
 #endif
-            store(run->regs, d + x * size, kind, at.n);
+            if (small) dgxt_vector_small_store(run->regs->i, to, (size_t)y * to->stride + x, at.n);
+            else store(run->regs, d + x * size, kind, at.n);
         }
     }
     return true;

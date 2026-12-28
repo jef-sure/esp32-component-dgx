@@ -43,6 +43,7 @@
 #include "dgx_jpeg.h"
 #include "dgx_jpeg_tcl.h"
 #include "../host/test_jpeg_files.h"
+#include "dgx_bw_screen.h"
 #include "dgx_vscreen.h"
 #include "dgx_vscreen_tcl.h"
 #include "dgx_vector_tcl.h"
@@ -103,7 +104,7 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], stroke[4096], jpeg[4096], vector[4096], qr[4096];
+    static char          draw[16384], vscreen[8192], image[4096], chart[8192], morph[4096], writing[4096], stroke[4096], jpeg[4096], vector[4096], qr[4096];
     size_t               nd, nv, ni, nc, nm, nw, ns, nj, ne, nq;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
@@ -713,6 +714,172 @@ static void test_vscreen(void)
     CHECK(!error[0]);
     done(&tcl);
     CHECK(pixels.used == 0 && pixels.peak == 1450);
+    dgx_tcl_draw_memory(NULL);
+}
+
+/* the pixels of a screen as a vector: those the commands dgx draw and read, at every depth a vector has */
+static void test_pixels(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    char             text[600], name[40];
+    clear();
+    CHECK(setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    static const struct
+    {
+        int         bits;
+        const char *type;
+    } depths[] = {{1, "uint1"}, {4, "uint4"}, {8, "uint8"}, {16, "uint16"}, {24, "rgb888"}};
+    for (size_t d = 0; d < sizeof depths / sizeof *depths; d++) {
+        const int bits = depths[d].bits;
+        /* rows of 13 pixels, which end within a byte */
+        dgx_screen_t *lent = dgx_vscreen_init(13, 5, (uint8_t)bits, DgxScreenRGB);
+        CHECK(lent);
+        snprintf(name, sizeof name, "&lent%d", bits);
+        CHECK(dgx_tcl_ref_add(&tcl, name, &dgx_tcl_draw_screen_type, lent) == DGX_TCL_OK);
+        snprintf(text, sizeof text,
+                 "set p [dgx vscreen pixels %s]\nset same [vector new %s 1]\nputs [vector size $p]\ndgx line %s 0 0 12 4 0xffffff\n"
+                 "vector set $same 0 $p(0)\nputs \"$p(0) $p(5,4) $same(0)\"\nvector for $p {x y} {$x * 3 + $y * 40}\n",
+                 name, depths[d].type, name);
+        CHECK(run(&tcl, text));
+        snprintf(text, sizeof text, "13 5\n%d 0 %d\n", bits == 24 ? 0xffffff : (1 << bits) - 1, bits == 24 ? 0xffffff : (1 << bits) - 1);
+        CHECK(said(text));
+        for (int y = 0; y < 5; y++)
+            for (int x = 0; x < 13; x++) {
+                uint32_t n = (uint32_t)(x * 3 + y * 40);
+                if (bits < 8) n &= (1u << bits) - 1;
+                if (bits == 4) n <<= 4; /* a color of 4 bits is the high half of a byte */
+                if (bits == 16) n = n << 8 & 0xff00; /* the number has the high byte of the pixel low */
+                CHECK(lent->get_pixel(lent, x, y) == n);
+            }
+        CHECK(dgx_tcl_ref_remove(&tcl, name) == DGX_TCL_OK);
+        CHECK(run(&tcl, "unset p same\n"));
+        dgx_screen_destroy(&lent);
+    }
+    /* 16 bits: a table of the pixels as they lie, filled once, colors a picture of 8 bits */
+    CHECK(run(&tcl, "set s [dgx vscreen new 16 8]\nset p [dgx vscreen pixels $s]\nset table [vector new uint16 256]\n"
+                    "vector for $table i {($i & 0xe0) | ($i & 7) << 13}\nset heat [vector new uint8 {16 8}]\nvector for $heat {x y} {$x * 16 + $y}\n"
+                    "vector for $p {x y} {$table($heat($x,$y))}\ndgx vscreen copy $s &screen\n"));
+    for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 16; x++) {
+            const uint32_t i = (uint32_t)(x * 16 + y), n = (i & 0xe0) | (i & 7) << 13;
+            CHECK(screen->get_pixel(screen, x, y) == (n >> 8 | (n & 0xff) << 8));
+        }
+    CHECK(run(&tcl, "unset s p table heat\n") && pixels.used == 0);
+
+    /* the pixels outlive their screen, destroyed or let go, until the last vector of them goes, a part too */
+    CHECK(run(&tcl, "dgx vscreen new &s 20 10 -bits 8\nset p [dgx vscreen pixels &s]\nset q [dgx vscreen pixels &s]\ndgx fill &s 0x070707\n"
+                    "set part [vector part $q {2 2} {4 4}]\nunset q\ndgx vscreen destroy &s\nputs \"$p(199) $part(3,3)\"\nvector fill $p 9\n") &&
+          said("7 7\n") && pixels.used == 200);
+    CHECK(run(&tcl, "dgx vscreen new &s 20 10 -bits 8\nset r [dgx vscreen pixels &s]\nputs \"$p(0) $r(0)\"\nunset r\ndgx vscreen destroy &s\n") && said("9 0\n") &&
+          pixels.used == 200);
+    CHECK(run(&tcl, "unset p\nputs $part(0,0)\n") && said("9\n") && pixels.used == 200);
+    CHECK(run(&tcl, "unset part\n") && pixels.used == 0);
+    CHECK(run(&tcl, "set s [dgx vscreen new 4 4]\nset p [dgx vscreen pixels $s]\nunset p\nputs [dgx pixel get $s 0 0]\n") && said("0\n") && pixels.used == 32);
+
+    /* what has no such pixels */
+    CHECK(run(&tcl, "foreach b {12 18 32} {puts [catch {dgx vscreen pixels [dgx vscreen new 2 2 -bits $b]} e]:$e}\n") &&
+          said("1:no vector has pixels of 12 bits: the screen must have 1, 4, 8, 16, or 24\n"
+               "1:no vector has pixels of 18 bits: the screen must have 1, 4, 8, 16, or 24\n"
+               "1:no vector has pixels of 32 bits: the screen must have 1, 4, 8, 16, or 24\n"));
+    dgx_screen_t *paged = dgx_bw_init(16, 16);
+    CHECK(paged && dgx_tcl_ref_add(&tcl, "&paged", &dgx_tcl_draw_screen_type, paged) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [catch {dgx vscreen pixels &paged} e]:$e\nputs [catch {dgx vscreen pixels 5} e]:$e\n") &&
+          said("1:the screen does not keep its pixels in memory row by row\n1:expected reference to screen but got \"5\"\n"));
+    dgx_tcl_ref_remove(&tcl, "&paged");
+    dgx_screen_destroy(&paged);
+    /* the examples of docs/tcl-reference */
+    CHECK(run(&tcl, "set s [dgx vscreen new 64 48 -bits 8]\nset p [dgx vscreen pixels $s]\nvector for $p {x y} {($x ^ $y) * 4}\n"
+                    "puts [vector reduce $p {n x y} 0 {$n + ($p($x,$y) > 128)}]\n"
+                    "dgx vscreen copy $s &screen 0 0 -lut [dgx lut new {0 0x000040 255 0xffff80}]\n"
+                    "set layer [dgx vscreen new 64 16 -bits 8]\nset o [dgx overlay new &screen $layer 10 10 [dgx lut new {0 0 255 0xffffff}]]\n"
+                    "dgx overlay dirty $o\nvector fill [vector part [dgx vscreen pixels $layer] {0 8} {32 4}] 200\ndgx vscreen update $layer {0 8 32 4}\n"
+                    "puts [dgx overlay dirty $o]\ndgx overlay destroy $o\nunset s p layer o\n"));
+    int bright = 0;
+    for (int i = 0; i < 64 * 48; i++)
+        bright += ((i % 64) ^ (i / 64)) * 4 > 128;
+    snprintf(text, sizeof text, "%d\n10 18 32 4\n", bright);
+    CHECK(said(text));
+    /* the screens and vectors still there go with the interpreter, in whatever order */
+    CHECK(run(&tcl, "dgx vscreen new &a 8 8 -bits 1\nset v [dgx vscreen pixels &a]\nset w [vector part &w $v 0 9]\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+    CHECK(pixels.used == 0);
+    dgx_tcl_draw_memory(NULL);
+}
+
+/* the memory of the interpreter ends at any place of a script that holds pixels: they go back all the same */
+static void test_pixels_no_memory(void)
+{
+    int failed = 0, passed = 0;
+    for (size_t more = 0; more < 6000 && passed < 3; more += 8) {
+        dgx_tcl_t        tcl;
+        dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+        CHECK(setup(&tcl, 0));
+        dgx_tcl_draw_memory(&pixels);
+        memory.limit = memory.used + more;
+        const bool ran = run(&tcl, "dgx vscreen new &s 9 9 -bits 4\nset p [dgx vscreen pixels &s]\nset q [vector part $p {1 1} {3 3}]\n"
+                                   "dgx vscreen update &s {1 1 3 3}\ndgx vscreen destroy &s\nputs $q(2,2)\n") && !error[0];
+        *(ran ? &passed : &failed) += 1;
+        memory.limit = 0;
+        done(&tcl);
+        CHECK(pixels.used == 0);
+        dgx_tcl_draw_memory(NULL);
+    }
+    CHECK(failed > 10 && passed == 3);
+}
+
+static int  updates;
+static int  updated[4];
+static void note_update(dgx_screen_t *scr, int left, int right, int top, int bottom)
+{
+    (void)scr;
+    updates++;
+    updated[0] = left, updated[1] = top, updated[2] = right - left + 1, updated[3] = bottom - top + 1;
+}
+
+/* a part of a screen marked as changed, as what is drawn marks it */
+static void test_update(void)
+{
+    dgx_tcl_t        tcl;
+    dgx_tcl_memory_t pixels = DGX_TCL_MEMORY_HEAP(0);
+    dgx_screen_t    *own    = dgx_vscreen_init(30, 20, 8, DgxScreenRGB);
+    CHECK(own && setup(&tcl, 0));
+    dgx_tcl_draw_memory(&pixels);
+    own->update_screen = note_update;
+    CHECK(dgx_tcl_ref_add(&tcl, "&own", &dgx_tcl_draw_screen_type, own) == DGX_TCL_OK);
+    static const struct
+    {
+        const char *area;
+        int         sent[4];
+    } parts[] = {{"", {0, 0, 30, 20}},           {"{}", {0, 0, 30, 20}},           {"{3 4 5 6}", {3, 4, 5, 6}},
+                 {"{-2 -3 5 6}", {0, 0, 3, 3}},  {"{25 15 100 100}", {25, 15, 5, 5}}, {"{0 0 2147483647 1}", {0, 0, 30, 1}},
+                 {"{30 0 1 1}", {0}},            {"{0 0 0 5}", {0}},               {"{5 5 -2 3}", {0}},
+                 {"{2147483647 0 2147483647 1}", {0}}, {"{-2147483648 0 5 5}", {0}}};
+    char script[120];
+    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) {
+        updates = 0, memset(updated, 0, sizeof updated);
+        snprintf(script, sizeof script, "dgx vscreen update &own %s\n", parts[i].area);
+        CHECK(run(&tcl, script) && updates == (parts[i].sent[2] != 0) && !memcmp(updated, parts[i].sent, sizeof updated));
+    }
+    /* a clip does not cut what a vector wrote; a batch gathers the parts */
+    updates = 0;
+    CHECK(run(&tcl, "dgx clip &own 0 0 2 2\ndgx vscreen update &own {10 10 2 2}\ndgx unclip &own\n") && updates == 1 && updated[0] == 10 && updated[2] == 2);
+    updates = 0;
+    CHECK(run(&tcl, "dgx batch &own {dgx vscreen update &own {1 2 3 4}; dgx vscreen update &own {20 10 5 5}}\n") && updates == 1 && updated[0] == 1 &&
+          updated[1] == 2 && updated[2] == 24 && updated[3] == 13);
+    CHECK(run(&tcl, "puts [catch {dgx vscreen update &own {1 2 3}} e]:$e\nputs [catch {dgx vscreen update &own {1 2 3 x}} e]:$e\n") &&
+          said("1:bad area: must be {x y width height}\n1:expected integer but got \"x\"\n"));
+    /* a layer: what the vector wrote is told of by the overlay once it is marked */
+    CHECK(run(&tcl, "set layer [dgx vscreen new 20 10 -bits 8]\nset o [dgx overlay new &screen $layer 10 20 [dgx lut new {0 0 255 0xffffff}]]\n"
+                    "dgx overlay dirty $o\nset p [dgx vscreen pixels $layer]\nset p(3,2) 200\nputs <[dgx overlay dirty $o]>\n"
+                    "dgx vscreen update $layer {3 2 4 1}\nputs [dgx overlay dirty $o]\ndgx overlay destroy $o\n") &&
+          said("<>\n13 22 4 1\n"));
+    CHECK(!error[0]);
+    done(&tcl);
+    dgx_screen_destroy(&own);
+    CHECK(pixels.used == 0);
     dgx_tcl_draw_memory(NULL);
 }
 
@@ -1519,7 +1686,7 @@ static void test_chart_vector(void)
     dgx_chart_series_t one = {.values = a, .kind = DGX_CHART_CURVE, .paint = {.color = rgb(expect, 0xff8000)}};
     dgx_chart_t        c   = {.x = 10, .y = 10, .w = 40, .h = 20, .series = &one, .series_count = 1, .count = 8, .min = {-10}, .max = {100}};
     CHECK(run(&tcl, "set c [dgx chart new 10 10 40 20 8 -min -10 -max 100]\ndgx chart series $c curve 0xff8000\n"));
-    static const char *const kinds[] = {"int8", "uint8", "int16", "int32", "float"};
+    static const char *const kinds[] = {"int8", "uint8", "int16", "int32", "float", "uint16", "uint4", "uint1"};
     char                     text[256];
     for (size_t k = 0; k < sizeof kinds / sizeof *kinds; k++) {
         /* a float loses its fraction, as in vector copy */
@@ -1527,7 +1694,7 @@ static void test_chart_vector(void)
                  k == 4 ? "9.75" : "9", (int)k);
         CHECK(run(&tcl, text));
         for (int i = 0; i < 8; i++)
-            a[i] = k == 4 ? (int32_t)((float)i * 9.75f + 4.0f) : i * 9 + (int32_t)k;
+            a[i] = k == 4 ? (int32_t)((float)i * 9.75f + 4.0f) : (i * 9 + (int32_t)k) & (k == 6 ? 15 : k == 7 ? 1 : -1);
         clear_expect_chart(&c);
         CHECK(same(screen, expect));
     }
@@ -3300,6 +3467,9 @@ int main(void)
     test_points();
     test_text_more();
     test_vscreen();
+    test_pixels();
+    test_pixels_no_memory();
+    test_update();
     test_copy();
     test_lut();
     test_exact();

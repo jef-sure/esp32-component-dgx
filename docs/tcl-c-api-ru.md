@@ -5200,6 +5200,8 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx display refresh`, `dgx display busy` | `dgx_screen_refresh()`, `dgx_screen_busy()` |
 | `dgx vscreen new` | `dgx_vscreen_from_array()` |
 | `dgx vscreen copy` | `dgx_vscreen_region_to_screen()`; с `-lut` и `-mask` — `dgx_vscreen8_region_to_screen16()`; с таблицей `-rgb888` — `dgx_vscreen8_rgb_region_to_screen16()` |
+| `dgx vscreen pixels` | поле `v_array` структуры `dgx_vscreen_t` |
+| `dgx vscreen update` | `dgx_screen_touch()` |
 | `dgx vscreen destroy` | `dgx_screen_destroy()` |
 | `dgx lut new`, `dgx lut fill`, `dgx lut set` | `dgx_lut_gradient()`; для таблицы `-rgb888` — `dgx_rgb_gradient()` |
 | `dgx lut mix` | `dgx_lut_mix()`, `dgx_lut_mix_color()`; для таблицы `-rgb888` — `dgx_rgb_mix()`, `dgx_rgb_mix_color()` |
@@ -5362,7 +5364,8 @@ dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
 | `dgx_tcl_vector_of(call, word, kind, write, &v)` | читает слово как вектор этого типа. Для всего другого — `false` и ошибка `expected a vector of int16 but got one of uint8`, с `write` — и для постоянного, и ещё для прямоугольника с промежутками между рядами: по адресу `data` лежат подряд `count` элементов |
 | `dgx_tcl_vector_new_in(kind, width, height, caps)` | делает вектор из `height` рядов, а при `height`, равном 0, — просто из `width` элементов; все — нули, в памяти, которую называет `caps`, как у `heap_caps_malloc()`; 0 — общая куча. `NULL`, если памяти нет. Скрипту его отдаёт `dgx_tcl_return_ref(call, &dgx_tcl_vector_vector_type, v)` |
 | `dgx_tcl_vector_hold(v)`, `dgx_tcl_vector_release(v)` | удерживают элементы на месте после конца команды и отпускают их; второй вызов можно делать из любой задачи, но не из прерывания |
-| `dgx_tcl_vector_element(kind)` | сколько байт занимает элемент |
+| `dgx_tcl_vector_element(kind)` | сколько байт занимает элемент; 0 для `uint1` и `uint4`, у которых в байте несколько элементов |
+| `dgx_tcl_vector_bytes(kind, count)` | сколько байт занимают столько элементов, если первый стоит в начале байта |
 
 - Скрипт может уничтожить вектор в любой момент. Команда, которой элементы нужны
   и после возврата, например для передачи по DMA, удерживает вектор до конца
@@ -5377,6 +5380,12 @@ dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
 - Элемент `DGX_TCL_VECTOR_RGB565` — это `uint16_t`, как его делает
   `dgx_rgb_to_16()`, в том же виде, что в таблицах `dgx_lut.h`. Элемент
   `DGX_TCL_VECTOR_RGB888` — три байта: красный, зелёный, синий.
+- В байте помещаются восемь элементов `DGX_TCL_VECTOR_UINT1` или два
+  `DGX_TCL_VECTOR_UINT4`, первый — в старших битах. Ряд начинается сразу за
+  последним элементом предыдущего, хоть бы и в том же байте: так лежат точки
+  экрана в 1 или 4 бита, который создаёт `dgx_vscreen_init()`. Кусок такого
+  вектора может начинаться внутри байта; `dgx_tcl_vector_of()` его не
+  принимает: `the vector does not begin at a byte`.
 
 ### Набор esp_log
 

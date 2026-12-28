@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "dgx_screen.h"
 #include "dgx_tcl.h"
 #include "dgx_tcl_vector.h"
 
@@ -79,6 +80,19 @@ void *dgx_tcl_draw_alloc_in(dgx_tcl_call_t *call, dgx_tcl_memory_t *memory, size
 
 /** Give back bytes of dgx_tcl_draw_take(), dgx_tcl_draw_alloc() or dgx_tcl_draw_alloc_in(). */
 void dgx_tcl_draw_free(dgx_tcl_memory_t *memory, void *p, size_t size);
+
+/**
+ * Leaves the pixels of a screen that is about to go, of dgx vscreen new, to the vectors of dgx vscreen pixels that hold
+ * them: the last gives them back to their memory. False when there are none, and the caller gives the pixels back.
+ */
+bool dgx_tcl_draw_pixels_leave(const dgx_screen_t *screen, dgx_tcl_memory_t *memory, void *pixels, size_t size);
+
+/**
+ * Tells that a vector with the pixels of a screen is made, or goes. The first gives what the second takes, NULL without
+ * memory. The second may be called from any task.
+ */
+void *dgx_tcl_draw_pixels_hold(const dgx_screen_t *screen);
+void  dgx_tcl_draw_pixels_release(void *hold);
 
 /*
  * Records of what a command makes in the drawing memory and gives the scripts as a reference of a type the program

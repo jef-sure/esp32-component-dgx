@@ -758,6 +758,7 @@ void dgx_tcl_draw_screen_release(dgx_screen_t *screen)
     /* a screen of dgx vscreen new: its pixels lie in the memory of the record, which the screen does not free */
     uint8_t     *pixels = ((dgx_vscreen_t *)screen)->v_array;
     const size_t size   = dgx_color_points_to_bytes(screen->color_bits, (uint32_t)screen->width * (uint32_t)screen->height);
+    const bool   held   = dgx_tcl_draw_pixels_leave(screen, memory, pixels, size);
     dgx_screen_destroy(&screen);
-    dgx_tcl_draw_free(memory, pixels, size);
+    if (!held) dgx_tcl_draw_free(memory, pixels, size);
 }

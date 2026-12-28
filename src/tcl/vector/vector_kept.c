@@ -32,6 +32,7 @@ typedef struct
     uint32_t                count, width, height, stride;
     uint8_t                 kind;
     bool                    constant;
+    uint8_t                 first;
 } seen_t;
 
 /* a number the expression takes from the script */
@@ -108,9 +109,9 @@ static void drop(dgx_tcl_t *tcl, const void *vector)
 static bool see(seen_t *s, const dgx_tcl_vector_t *v)
 {
     if (s->v == v && s->data == v->data && s->count == v->count && s->width == v->width && s->height == v->height && s->stride == v->stride &&
-        s->kind == v->kind && s->constant == v->constant)
+        s->kind == v->kind && s->constant == v->constant && s->first == v->first)
         return true;
-    *s = (seen_t){v, v->data, v->count, v->width, v->height, v->stride, v->kind, v->constant};
+    *s = (seen_t){v, v->data, v->count, v->width, v->height, v->stride, v->kind, v->constant, v->first};
     return false;
 }
 

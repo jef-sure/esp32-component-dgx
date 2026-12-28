@@ -52,7 +52,7 @@ word means it may be repeated, and the other words name the arguments.
 - **a** [`after`](#after), [`append`](#append)
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
-- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx qr`](#dgx-qr), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
+- **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx qr`](#dgx-qr), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx vscreen pixels`](#dgx-vscreen-pixels), [`dgx vscreen update`](#dgx-vscreen-update), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
 - **e** [`enum`](#enum), [`error`](#error), [`esp_log debug`](#esp_log-info), [`esp_log error`](#esp_log-info), [`esp_log info`](#esp_log-info), [`esp_log level`](#esp_log-level), [`esp_log verbose`](#esp_log-info), [`esp_log warn`](#esp_log-info), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
@@ -5532,7 +5532,7 @@ followed by what to do with it:
 | `dgx text` | [`draw`](#dgx-text-draw), [`size`](#dgx-text-size) |
 | `dgx image` | [`draw`](#dgx-image-draw), [`size`](#dgx-image-size), [`lut`](#dgx-image-lut), [`count`](#dgx-image-count), [`delay`](#dgx-image-delay), [`frame`](#dgx-image-frame) |
 | `dgx chart` | [`new`](#dgx-chart-new), [`series`](#dgx-chart-series), [`hide`](#dgx-chart-hide), [`values`](#dgx-chart-values), [`draw`](#dgx-chart-draw), [`push`](#dgx-chart-push), [`redraw`](#dgx-chart-redraw), [`axis`](#dgx-chart-axis), [`axissize`](#dgx-chart-axissize), [`scale`](#dgx-chart-scale), [`place`](#dgx-chart-place), [`at`](#dgx-chart-at), [`pie`](#dgx-chart-pie) |
-| `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`destroy`](#dgx-vscreen-destroy) |
+| `dgx vscreen` | [`new`](#dgx-vscreen-new), [`copy`](#dgx-vscreen-copy), [`pixels`](#dgx-vscreen-pixels), [`update`](#dgx-vscreen-update), [`destroy`](#dgx-vscreen-destroy) |
 | `dgx lut` | [`new`](#dgx-lut-new), [`fill`](#dgx-lut-fill), [`get`](#dgx-lut-get), [`set`](#dgx-lut-set), [`mix`](#dgx-lut-mix), [`destroy`](#dgx-lut-destroy) |
 | `dgx jpeg` | [`size`, `draw`](#dgx-jpeg) |
 | `dgx qr` | [`draw`, `new`, `size`, `module`](#dgx-qr) |
@@ -6771,13 +6771,106 @@ the display does not give its pixels back: give the color under the mask by -pap
 bad part: must be {x y width height}
 ```
 
+### dgx vscreen pixels
+
+```
+dgx vscreen pixels screen
+```
+
+Returns the pixels of a screen in memory as a [vector](#the-vector-commands) of
+rows: the same memory, not a copy. The commands `vector` work on the picture
+at once, and the commands `dgx` go on drawing on it:
+
+```tcl
+set s [dgx vscreen new 64 48 -bits 8]
+set p [dgx vscreen pixels $s]
+vector for $p {x y} {($x ^ $y) * 4}
+puts [vector reduce $p {n x y} 0 {$n + ($p($x,$y) > 128)}]    ;# how many are brighter than the half
+dgx vscreen copy $s &screen 0 0 -lut [dgx lut new {0 0x000040 255 0xffff80}]
+```
+
+| Bits of the screen | Type of the vector | An element |
+| --- | --- | --- |
+| 1 | `uint1` | 0 or 1 |
+| 4 | `uint4` | from 0 to 15 |
+| 8 | `uint8` | from 0 to 255: the gray `dgx` made of a color, or an index for `-lut` |
+| 16 | `uint16` | RGB565 with its two bytes changed over, see below |
+| 24 | `rgb888` | a color `0xRRGGBB` |
+
+- A pixel of 16 bits lies in memory as it goes to the display, the high byte
+  first, and the vector gives it as a plain number: red, `0xf800`, is
+  `0x00f8`. A script that writes such pixels makes a table of them once and
+  takes them from there:
+
+  ```tcl
+  set s [dgx vscreen new 64 48]
+  set p [dgx vscreen pixels $s]
+  set flame [vector new uint16 256]
+  # red grows with i: rrrrr000 is the low byte of the number
+  vector for $flame i {$i & 0xf8}
+  set heat [vector new uint8 {64 48}]
+  vector fill $heat 0 -random 255
+  vector for $p {x y} {$flame($heat($x,$y))}
+  ```
+
+- The vector keeps the pixels: they stay after the screen is destroyed, and
+  their bytes go back to the drawing memory with the last vector of them, a
+  `vector part` too. The pixels of a screen the program lends stay the
+  program's, and it must keep the screen while a script may have a vector of
+  it.
+- The clip of the screen is for the commands `dgx`; the vector takes any pixel.
+- Nothing tells the screen that a vector was written. A screen that is copied
+  whole does not need to know; for the others there is
+  [dgx vscreen update](#dgx-vscreen-update).
+
+Errors:
+
+```
+no vector has pixels of 12 bits: the screen must have 1, 4, 8, 16, or 24
+the screen does not keep its pixels in memory row by row
+no memory for a vector of pixels
+```
+
+The second one is said of a display behind a bus, and of a screen of 1 bit
+whose bytes hold columns, as an SSD1306 takes them.
+
+### dgx vscreen update
+
+```
+dgx vscreen update screen ?{x y width height}?
+```
+
+Marks a part of a screen as changed, or all of it, as a drawing command marks
+what it draws. It is for pixels written by a vector of
+[dgx vscreen pixels](#dgx-vscreen-pixels), where somebody watches the changes:
+
+- the layer of [dgx overlay](#dgx-overlay), whose changes `dgx overlay dirty`
+  tells;
+- a screen of the program that sends what has changed to a display;
+- a screen drawn on in a [dgx batch](#dgx-batch): the parts marked and what is
+  drawn gather into one.
+
+```tcl
+set layer [dgx vscreen new 64 16 -bits 8]
+set o [dgx overlay new &screen $layer 10 10 [dgx lut new {0 0 255 0xffffff}]]
+dgx overlay dirty $o
+vector fill [vector part [dgx vscreen pixels $layer] {0 8} {32 4}] 200
+dgx vscreen update $layer {0 8 32 4}
+puts [dgx overlay dirty $o]    ;# 10 18 32 4
+```
+
+What lies off the screen is left out, and a part of no pixels does nothing.
+Another list than of four integers is an error,
+`bad area: must be {x y width height}`.
+
 ### dgx vscreen destroy
 
 ```
 dgx vscreen destroy screen
 ```
 
-Destroys a screen a script made, and its memory goes back.
+Destroys a screen a script made, and its memory goes back; its pixels do so
+later when a vector of [dgx vscreen pixels](#dgx-vscreen-pixels) has them.
 
 Without `DGX_ENABLE_VSCREEN` the commands `dgx vscreen` and `dgx lut` are
 not in the set, and a script that calls one does not build:
@@ -7556,13 +7649,17 @@ stays until `vector destroy`.
 | `int8` | 1 | an integer from -128 to 127 |
 | `uint8` | 1 | an integer from 0 to 255 |
 | `int16` | 2 | an integer from -32768 to 32767 |
+| `uint16` | 2 | an integer from 0 to 65535 |
 | `int32` | 4 | an integer from -2147483648 to 2147483647 |
 | `float` | 4 | a number with a fraction |
+| `uint1` | 1/8 | 0 or 1, eight in a byte, the first one in its high bit |
+| `uint4` | 1/2 | an integer from 0 to 15, two in a byte, the first one in its high half |
 | `rgb565` | 2 | a color `0xRRGGBB`, kept as RGB565: 5 bits of red, 6 of green, 5 of blue |
 | `rgb888` | 3 | a color `0xRRGGBB` |
 
 - A number that does not fit the type is not an error: the low bits of it are
-  kept, as C does it. 256 in a vector of `uint8` is 0, and -1 is 255.
+  kept, as C does it. 256 in a vector of `uint8` is 0, and -1 is 255; in one
+  of `uint1` every even number is 0, so write `$n != 0` where that is meant.
 - A color must be from 0 to `0xffffff`. One of `rgb565` is read back with the
   bits it has kept, the high ones repeated below: `0x808080` as `0x848284`.
 - The places are checked, once a command. An index is counted from 0:

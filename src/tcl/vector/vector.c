@@ -27,13 +27,20 @@
 /* what the elements begin at and have room up to, for the vector instructions of the chips */
 #define ROOM 16u
 
-static const char *const names[] = {"int8", "uint8", "int16", "int32", "float", "rgb565", "rgb888"};
+static const char *const names[] = {"int8", "uint8", "int16", "uint16", "int32", "float", "uint1", "uint4", "rgb565", "rgb888"};
 #define NKINDS (sizeof names / sizeof *names)
 
 size_t dgx_tcl_vector_element(dgx_tcl_vector_kind_t kind)
 {
-    static const uint8_t sizes[NKINDS] = {1, 1, 2, 4, 4, 2, 3};
+    static const uint8_t sizes[NKINDS] = {1, 1, 2, 2, 4, 4, 0, 0, 2, 3};
     return sizes[kind];
+}
+
+size_t dgx_tcl_vector_bytes(dgx_tcl_vector_kind_t kind, size_t count)
+{
+    if (!dgxt_vector_small(kind)) return count * dgx_tcl_vector_element(kind);
+    const uint32_t shift = dgxt_vector_small_shift(kind);
+    return (count >> shift) + ((count & ((1u << shift) - 1)) != 0);
 }
 
 /* ---- Lives -------------------------------------------------------------- */
@@ -93,9 +100,10 @@ dgx_tcl_vector_t *dgx_tcl_vector_new_in(dgx_tcl_vector_kind_t kind, uint32_t wid
 {
     const size_t   element = dgx_tcl_vector_element(kind);
     const uint32_t count   = height ? width * height : width;
+    const size_t   most    = SIZE_MAX - sizeof(dgx_tcl_vector_t) - 2 * ROOM;
     if (height && width > UINT32_MAX / height) return NULL;
-    if (!count || count > (SIZE_MAX - sizeof(dgx_tcl_vector_t) - 2 * ROOM) / element) return NULL;
-    const size_t      size = (count * element + ROOM - 1) / ROOM * ROOM;
+    if (!count || (element && count > most / element)) return NULL;
+    const size_t      size = (dgx_tcl_vector_bytes(kind, count) + ROOM - 1) / ROOM * ROOM;
     dgx_tcl_vector_t *v    = malloc(sizeof *v + (caps ? 0 : size + ROOM - 1));
     if (!v) return NULL;
     *v = (dgx_tcl_vector_t){.count = count, .kind = (uint8_t)kind, .let_go = own_let_go};
@@ -119,7 +127,15 @@ dgx_tcl_vector_t *dgx_tcl_vector_new_in(dgx_tcl_vector_kind_t kind, uint32_t wid
 /* n elements from element i on, which lie together, as a vector without rows */
 static dgx_tcl_vector_t run_of(const dgx_tcl_vector_t *v, size_t i, uint32_t n)
 {
-    return (dgx_tcl_vector_t){.data = (uint8_t *)v->data + dgxt_vector_place(v, i) * dgx_tcl_vector_element(v->kind), .count = n, .kind = v->kind};
+    size_t   at    = dgxt_vector_place(v, i);
+    uint32_t first = 0;
+    if (dgxt_vector_small(v->kind)) {
+        const uint32_t shift = dgxt_vector_small_shift(v->kind);
+        at += v->first;
+        first = (uint32_t)at & ((1u << shift) - 1);
+        at >>= shift;
+    } else at *= dgx_tcl_vector_element(v->kind);
+    return (dgx_tcl_vector_t){.data = (uint8_t *)v->data + at, .count = n, .kind = v->kind, .first = (uint8_t)first};
 }
 
 /* the elements that lie together from each row's first one on: all of them when the rows touch */
@@ -254,6 +270,10 @@ bool dgx_tcl_vector_of(dgx_tcl_call_t *call, dgx_tcl_value_t word, dgx_tcl_vecto
         dgx_tcl_error(call, DGX_TCL_LIT("the rows of the vector do not lie together"));
         return false;
     }
+    if (v->first) {
+        dgx_tcl_error(call, DGX_TCL_LIT("the vector does not begin at a byte"));
+        return false;
+    }
     *vector = v;
     return true;
 }
@@ -270,6 +290,9 @@ static uint32_t bits_of(uint32_t kind, number_t n)
 static void put(const dgx_tcl_vector_t *v, size_t i, uint32_t bits)
 {
     switch (dgx_tcl_vector_element(v->kind)) {
+    case 0:
+        dgxt_vector_small_put(v, i, bits);
+        break;
     case 1:
         ((uint8_t *)v->data)[i] = (uint8_t)bits;
         break;
@@ -298,6 +321,11 @@ static int32_t int_at(const dgx_tcl_vector_t *v, size_t i)
         return ((const uint8_t *)v->data)[i];
     case DGX_TCL_VECTOR_INT16:
         return ((const int16_t *)v->data)[i];
+    case DGX_TCL_VECTOR_UINT16:
+        return ((const uint16_t *)v->data)[i];
+    case DGX_TCL_VECTOR_UINT1:
+    case DGX_TCL_VECTOR_UINT4:
+        return dgxt_vector_small_at(v, i);
     case DGX_TCL_VECTOR_RGB565:
         return (int32_t)dgxt_vector_rgb16(((const uint16_t *)v->data)[i]);
     case DGX_TCL_VECTOR_RGB888:
@@ -391,12 +419,19 @@ dgx_tcl_status_t dgx_tcl_vector_new(dgx_tcl_call_t *call, dgx_tcl_list_t args, d
     if (dgx_tcl_value_str(call, dgx_tcl_list_item(args, n - 2), &type) != DGX_TCL_OK) return DGX_TCL_ERROR;
     while (kind < NKINDS && strcmp(names[kind], type.text))
         kind++;
-    if (kind == NKINDS) return dgx_tcl_errorf(call, "bad type \"%.255s\": must be int8, uint8, int16, int32, float, rgb565, or rgb888", type.text);
+    if (kind == NKINDS)
+        return dgx_tcl_errorf(call, "bad type \"%.255s\": must be int8, uint8, int16, uint16, int32, float, uint1, uint4, rgb565, or rgb888",
+                              type.text);
     if (!size_of(call, dgx_tcl_list_item(args, n - 1), size, &rows)) return DGX_TCL_ERROR;
     dgx_tcl_vector_t *v = dgx_tcl_vector_new_in((dgx_tcl_vector_kind_t)kind, (uint32_t)size[0], rows ? (uint32_t)size[1] : 0, caps[memory]);
-    if (!v)
+    if (!v) {
+        /* in 64 bits, as the product may not fit in fewer */
+        const unsigned long long n8 = (unsigned long long)size[0] * (rows ? (unsigned)size[1] : 1u);
         return dgx_tcl_errorf(call, "no memory%s for a vector of %llu bytes", places[memory],
-                              (unsigned long long)size[0] * (rows ? (unsigned)size[1] : 1u) * dgx_tcl_vector_element((dgx_tcl_vector_kind_t)kind));
+                              dgxt_vector_small((uint32_t)kind)
+                                  ? (n8 + (1u << dgxt_vector_small_shift((uint32_t)kind)) - 1) >> dgxt_vector_small_shift((uint32_t)kind)
+                                  : n8 * dgx_tcl_vector_element((dgx_tcl_vector_kind_t)kind));
+    }
     return give(call, args, n == 3, v);
 }
 
@@ -570,6 +605,18 @@ static void fill_random(const dgx_tcl_vector_t *v, number_t a, number_t b)
 static void fill_bits(const dgx_tcl_vector_t *v, uint32_t bits)
 {
     switch (dgx_tcl_vector_element(v->kind)) {
+    case 0: {
+        /* those that share the bytes at the ends one by one, and between them whole bytes */
+        const uint32_t per = 1u << dgxt_vector_small_shift(v->kind);
+        uint32_t       i   = 0;
+        for (; i < v->count && (v->first + i) % per; i++)
+            dgxt_vector_small_put(v, i, bits);
+        const uint32_t whole = (v->count - i) / per;
+        memset((uint8_t *)v->data + (v->first + i) / per, (int)(per == 8 ? 0u - (bits & 1) : (bits & 15) * 17), whole);
+        for (i += whole * per; i < v->count; i++)
+            dgxt_vector_small_put(v, i, bits);
+        break;
+    }
     case 1:
         memset(v->data, (int)(bits & 0xffu), v->count);
         break;
@@ -644,6 +691,9 @@ dgx_tcl_status_t dgx_tcl_vector_fill(dgx_tcl_call_t *call, dgx_tcl_vector_t *v, 
         case DGX_TCL_VECTOR_INT16:       \
             COPY(type, int16_t, by);     \
             break;                       \
+        case DGX_TCL_VECTOR_UINT16:      \
+            COPY(type, uint16_t, by);    \
+            break;                       \
         case DGX_TCL_VECTOR_INT32:       \
             COPY(type, int32_t, by);     \
             break;                       \
@@ -653,10 +703,75 @@ dgx_tcl_status_t dgx_tcl_vector_fill(dgx_tcl_call_t *call, dgx_tcl_vector_t *v, 
     } while (0)
 
 /* a run to another of as many elements, colors to colors and numbers to numbers */
+void dgxt_vector_small_load(int32_t *d, const dgx_tcl_vector_t *v, size_t at, int n, bool add)
+{
+    const uint32_t per = dgxt_vector_small_shift(v->kind), bits = 8u >> per, mask = (1u << bits) - 1;
+    at += v->first;
+    const uint8_t *s    = (const uint8_t *)v->data + (at >> per);
+    uint32_t       left = 8 - (uint32_t)(at & ((1u << per) - 1)) * bits, byte = *s; /* the bits of the byte not taken yet */
+    for (int i = 0; i < n; i++) {
+        if (!left) byte = *++s, left = 8;
+        left -= bits;
+        const uint32_t k = byte >> left & mask;
+        d[i]             = (int32_t)(add ? (uint32_t)d[i] + k : k);
+    }
+}
+
+void dgxt_vector_small_store(const int32_t *s, const dgx_tcl_vector_t *v, size_t at, int n)
+{
+    const uint32_t per = dgxt_vector_small_shift(v->kind), bits = 8u >> per, mask = (1u << bits) - 1;
+    at += v->first;
+    uint8_t *d    = (uint8_t *)v->data + (at >> per);
+    uint32_t left = 8 - (uint32_t)(at & ((1u << per) - 1)) * bits, byte = *d;
+    for (int i = 0; i < n; i++) {
+        if (!left) *d++ = (uint8_t)byte, byte = *d, left = 8;
+        left -= bits;
+        byte = (byte & ~(mask << left)) | ((uint32_t)s[i] & mask) << left;
+    }
+    *d = (uint8_t)byte;
+}
+
+/* the elements from i on of a run to another one, when either is of UINT1 or UINT4: by portions, as numbers */
+static void copy_small(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to, uint32_t i)
+{
+    int32_t some[32];
+    for (uint32_t n; i < to->count; i += n) {
+        n = to->count - i < 32 ? to->count - i : 32;
+        if (dgxt_vector_small(s->kind)) dgxt_vector_small_load(some, s, i, (int)n, false);
+        else if (s->kind == DGX_TCL_VECTOR_UINT8)
+            for (uint32_t k = 0; k < n; k++)
+                some[k] = ((const uint8_t *)s->data)[i + k];
+        else
+            for (uint32_t k = 0; k < n; k++)
+                some[k] = s->kind == DGX_TCL_VECTOR_FLOAT ? (int32_t)((const float *)s->data)[i + k] : int_at(s, i + k);
+        if (dgxt_vector_small(to->kind)) dgxt_vector_small_store(some, to, i, (int)n);
+        else if (to->kind == DGX_TCL_VECTOR_UINT8)
+            for (uint32_t k = 0; k < n; k++)
+                ((uint8_t *)to->data)[i + k] = (uint8_t)some[k];
+        else if (to->kind == DGX_TCL_VECTOR_FLOAT)
+            for (uint32_t k = 0; k < n; k++)
+                ((float *)to->data)[i + k] = (float)some[k];
+        else
+            for (uint32_t k = 0; k < n; k++)
+                put(to, i + k, (uint32_t)some[k]);
+    }
+}
+
 static void copy_run(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to)
 {
     void          *d = to->data;
     const uint32_t n = to->count;
+    if (dgxt_vector_small(s->kind) || dgxt_vector_small(to->kind)) {
+        /* they lie apart, dgx_tcl_vector_copy() sees to it */
+        uint32_t i = 0;
+        if (s->kind == to->kind && !s->first && !to->first) {
+            const uint32_t whole = n >> dgxt_vector_small_shift(s->kind);
+            memcpy(d, s->data, whole);
+            i = whole << dgxt_vector_small_shift(s->kind);
+        }
+        copy_small(s, to, i);
+        return;
+    }
     if (s->kind == to->kind) {
         const size_t    size = n * dgx_tcl_vector_element(s->kind);
         const uintptr_t x = (uintptr_t)s->data, y = (uintptr_t)d;
@@ -671,6 +786,7 @@ static void copy_run(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to)
         COPY_FROM(uint8_t, uint8_t, int32_t);
         break;
     case DGX_TCL_VECTOR_INT16:
+    case DGX_TCL_VECTOR_UINT16:
         COPY_FROM(int16_t, int16_t, int32_t);
         break;
     case DGX_TCL_VECTOR_INT32:
@@ -685,12 +801,6 @@ static void copy_run(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to)
     }
 }
 
-/* the bytes from the first element to the end of the last one */
-static size_t span_bytes(const dgx_tcl_vector_t *v)
-{
-    return (dgxt_vector_place(v, v->count - 1) + 1) * dgx_tcl_vector_element(v->kind);
-}
-
 dgx_tcl_status_t dgx_tcl_vector_copy(dgx_tcl_call_t *call, dgx_tcl_vector_t *s, dgx_tcl_vector_t *to)
 {
     if (!dgxt_vector_writable(call, to)) return DGX_TCL_ERROR;
@@ -701,9 +811,10 @@ dgx_tcl_status_t dgx_tcl_vector_copy(dgx_tcl_call_t *call, dgx_tcl_vector_t *s, 
                               dgxt_vector_color(to->kind) ? "colors" : "numbers", names[to->kind]);
     const uint32_t  length = run_length(s) < run_length(to) ? run_length(s) : run_length(to);
     const uintptr_t x = (uintptr_t)s->data, y = (uintptr_t)to->data;
-    const bool      over = length < s->count && x < y + span_bytes(to) && y < x + span_bytes(s);
-    if (over && s->stride != to->stride) {
-        /* a rectangle over a run of the same numbers: through a copy apart */
+    const bool      small = dgxt_vector_small(s->kind) || dgxt_vector_small(to->kind);
+    const bool      over  = (small || length < s->count) && x < y + dgxt_vector_span(to) && y < x + dgxt_vector_span(s);
+    if (over && (small || s->stride != to->stride)) {
+        /* a rectangle over a run of the same numbers, or elements that share bytes: through a copy apart */
         dgx_tcl_vector_t *apart = dgx_tcl_vector_new_in((dgx_tcl_vector_kind_t)s->kind, s->count, 0, 0);
         if (!apart) return dgx_tcl_error(call, DGX_TCL_LIT("no memory to copy a vector over itself"));
         dgx_tcl_status_t st = dgx_tcl_vector_copy(call, s, apart);

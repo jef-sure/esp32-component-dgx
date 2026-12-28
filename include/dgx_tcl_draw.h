@@ -109,6 +109,9 @@
  *     dgx lut mix lut a b t                        the mix of two tables, or of a table and a color, from a at 0 to b at 1
  *     dgx image lut picture                        the palette of a picture as a new table
  *     dgx lut destroy lut                          a table a script made, before its last reference goes
+ *     dgx vscreen pixels screen                    gives the pixels of a screen in memory as a vector of rows, not a copy
+ *     dgx vscreen update screen ?{x y width height}?
+ *                                                  marks what was written by the vector as changed, all of it unless told
  *     dgx vscreen destroy screen                   a screen a script made, before its last reference goes
  *     dgx overlay new screen layer x y lut ?-opacity n? ?-opacities list?
  *                                                  gives a layer: a screen of 8 bits mixed with what is copied to the screen

@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../dgx_clip_priv.h"
 #include "../../vscreen/dgx_overlay_priv.h"
 #include "dgx_draw.h"
 #include "dgx_lut.h"
@@ -189,6 +190,70 @@ dgx_tcl_status_t dgx_tcl_vscreen_pixel_get(dgx_tcl_call_t *call, dgx_tcl_value_t
     if (dgx_vscreen_to_argb8888(s, (int)x, (int)y, 1, 1, NULL, &argb, 1) != ESP_OK)
         return dgx_tcl_error(call, DGX_TCL_LIT("the screen does not give its pixels back: a display behind a bus keeps them in the panel"));
     return dgx_tcl_return_int(call, (int32_t)(argb & 0xffffffu));
+}
+
+/* ---- Pixels as a vector --------------------------------------------------- */
+
+static void pixels_let_go(dgx_tcl_vector_t *v)
+{
+    dgx_tcl_draw_pixels_release(v->from);
+    free(v);
+}
+
+dgx_tcl_status_t dgx_tcl_vscreen_vscreen_pixels(dgx_tcl_call_t *call, dgx_tcl_value_t screen)
+{
+    dgx_screen_t         *s = screen_of(call, screen);
+    dgx_tcl_vector_kind_t kind;
+    if (!s) return DGX_TCL_ERROR;
+    if (!dgx_vscreen_is_linear(s)) return dgx_tcl_error(call, DGX_TCL_LIT("the screen does not keep its pixels in memory row by row"));
+    switch (s->color_bits) {
+    case 1:
+        kind = DGX_TCL_VECTOR_UINT1;
+        break;
+    case 4:
+        kind = DGX_TCL_VECTOR_UINT4;
+        break;
+    case 8:
+        kind = DGX_TCL_VECTOR_UINT8;
+        break;
+    case 16:
+        /* not RGB565: the high byte of a pixel lies first, and the script puts the number together */
+        kind = DGX_TCL_VECTOR_UINT16;
+        break;
+    case 24:
+        kind = DGX_TCL_VECTOR_RGB888;
+        break;
+    default:
+        return dgx_tcl_errorf(call, "no vector has pixels of %d bits: the screen must have 1, 4, 8, 16, or 24", (int)s->color_bits);
+    }
+    dgx_tcl_vector_t *v    = malloc(sizeof *v);
+    void *const       hold = v ? dgx_tcl_draw_pixels_hold(s) : NULL;
+    if (!hold) {
+        free(v);
+        return dgx_tcl_error(call, DGX_TCL_LIT("no memory for a vector of pixels"));
+    }
+    *v        = (dgx_tcl_vector_t)DGX_TCL_VECTOR_ROWS(kind, ((dgx_vscreen_t *)s)->v_array, (uint32_t)s->width, (uint32_t)s->height);
+    v->let_go = pixels_let_go;
+    v->from   = hold;
+    return dgx_tcl_return_ref(call, &dgx_tcl_vector_vector_type, v);
+}
+
+dgx_tcl_status_t dgx_tcl_vscreen_vscreen_update(dgx_tcl_call_t *call, dgx_tcl_value_t screen, dgx_tcl_list_t area)
+{
+    dgx_screen_t *s    = screen_of(call, screen);
+    const size_t  n    = dgx_tcl_list_count(area);
+    int32_t       a[4] = {0, 0, 0, 0};
+    if (!s) return DGX_TCL_ERROR;
+    if (n && n != 4) return dgx_tcl_error(call, DGX_TCL_LIT("bad area: must be {x y width height}"));
+    for (size_t i = 0; i < n; i++)
+        if (dgx_tcl_list_int(call, area, i, &a[i]) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (!n) a[2] = s->width, a[3] = s->height;
+    /* what lies on the screen; not cut by the clip, which a vector does not heed */
+    const int64_t right = (int64_t)a[0] + a[2], bottom = (int64_t)a[1] + a[3];
+    const int     x0 = a[0] < 0 ? 0 : (int)a[0], y0 = a[1] < 0 ? 0 : (int)a[1];
+    const int     x1 = right > s->width ? s->width : (int)right, y1 = bottom > s->height ? s->height : (int)bottom;
+    if (x0 < x1 && y0 < y1) dgx_screen_touch_inside(s, x0, x1 - 1, y0, y1 - 1);
+    return DGX_TCL_OK;
 }
 
 dgx_tcl_status_t dgx_tcl_vscreen_vscreen_destroy(dgx_tcl_call_t *call, dgx_tcl_value_t screen)

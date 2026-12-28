@@ -78,7 +78,11 @@ static dgxt_ends_t of_kind(uint32_t kind)
         return (dgxt_ends_t){0, UINT8_MAX};
     case DGX_TCL_VECTOR_INT16:
         return (dgxt_ends_t){INT16_MIN, INT16_MAX};
-    case RAW:
+    case DGX_TCL_VECTOR_UINT1:
+        return (dgxt_ends_t){0, 1};
+    case DGX_TCL_VECTOR_UINT4:
+        return (dgxt_ends_t){0, 15};
+    case DGX_TCL_VECTOR_UINT16:
         return (dgxt_ends_t){0, UINT16_MAX};
     case DGX_TCL_VECTOR_RGB565:
     case DGX_TCL_VECTOR_RGB888:
@@ -405,12 +409,12 @@ static __attribute__((noinline)) void load_some(const step_t *s, const at_t *at,
     const bool  add  = s->op == S_ADD_LOAD;
     const int   size = (int)dgxt_element_size(s->v->kind), blocks = (at->n * size + 15) / 16;
     int         from, to;
-    const void *data = dgxt_load_from(s, at, &from, &to);
+    const size_t place = dgxt_load_from(s, at, &from, &to);
     if (from < to) {
         /* the instructions read by 16 bytes, which past the elements may be no memory */
         uint8_t ALIGNED some[LANES * 4];
         if (add) memset(some, 0, (size_t)blocks * 16);
-        memcpy(some + from * size, data, (size_t)((to - from) * size));
+        memcpy(some + from * size, (const uint8_t *)s->v->data + place * (size_t)size, (size_t)((to - from) * size));
         s->vec(s->to, some, NULL, blocks, 0);
     }
     if (add) return;
@@ -488,6 +492,7 @@ bool dgxt_simd_store(const reg_t *r, void *data, uint32_t kind, int n, int bits)
         store = bits == 16 ? dgxt_v_store16_8 : dgxt_v_store32_8;
         break;
     case DGX_TCL_VECTOR_INT16:
+    case DGX_TCL_VECTOR_UINT16:
         store = bits == 16 ? dgxt_v_copy : dgxt_v_store32_16;
         size  = 2;
         break;

@@ -2781,18 +2781,25 @@ static inline const dgx_tcl_vector_t *vector_in(const dgxt_ctx_t *x, const dgxt_
     return elements_of(cell) && cell->ref->tcl == x->tcl ? cell->ref->ptr : NULL;
 }
 
-/* element i of a vector of colors as 0xRRGGBB */
-static NOINLINE int32_t vector_color(const dgx_tcl_vector_t *v, size_t i)
+/* element i of a vector of the types used less: uint16, those that share a byte, and colors as 0xRRGGBB */
+static NOINLINE int32_t vector_other(const dgx_tcl_vector_t *v, size_t i)
 {
+    if (v->kind == DGX_TCL_VECTOR_UINT16) return ((const uint16_t *)v->data)[i];
+    if (dgxt_vector_small(v->kind)) return dgxt_vector_small_at(v, i);
     return (int32_t)(v->kind == DGX_TCL_VECTOR_RGB565 ? dgxt_vector_rgb16(((const uint16_t *)v->data)[i])
                                                       : dgxt_vector_rgb24((const uint8_t *)v->data + 3 * i));
 }
 
-static NOINLINE void vector_put_color(const dgx_tcl_vector_t *v, size_t i, uint32_t c)
+/* writes one; false for a number that is no color */
+static NOINLINE bool vector_put_other(const dgx_tcl_vector_t *v, size_t i, uint32_t c)
 {
     const uint8_t rgb[] = {(uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c};
-    if (v->kind == DGX_TCL_VECTOR_RGB565) ((uint16_t *)v->data)[i] = dgx_rgb_to_16(rgb[0], rgb[1], rgb[2]);
+    if (v->kind == DGX_TCL_VECTOR_UINT16) ((uint16_t *)v->data)[i] = (uint16_t)c;
+    else if (dgxt_vector_small(v->kind)) dgxt_vector_small_put(v, i, c);
+    else if (c > 0xffffffu) return false;
+    else if (v->kind == DGX_TCL_VECTOR_RGB565) ((uint16_t *)v->data)[i] = dgx_rgb_to_16(rgb[0], rgb[1], rgb[2]);
     else memcpy((uint8_t *)v->data + 3 * i, rgb, sizeof rgb);
+    return true;
 }
 
 /* element i of a vector as a value */
@@ -2808,7 +2815,7 @@ static inline void vector_load(const dgx_tcl_vector_t *v, size_t i, dgxt_value_t
         put_kind(to, DGXT_FLOAT);
         to->f = f;
         return;
-    } else n = vector_color(v, i);
+    } else n = vector_other(v, i);
     put_kind(to, DGXT_INT);
     to->i = n;
 }
@@ -2821,10 +2828,7 @@ static inline bool vector_put_int(const dgx_tcl_vector_t *v, size_t i, int32_t n
     else if (v->kind == DGX_TCL_VECTOR_INT16) ((uint16_t *)v->data)[i] = (uint16_t)n;
     else if (v->kind == DGX_TCL_VECTOR_INT32) ((int32_t *)v->data)[i] = n;
     else if (v->kind == DGX_TCL_VECTOR_FLOAT) ((float *)v->data)[i] = (float)n;
-    else {
-        if ((uint32_t)n > 0xffffffu) return false;
-        vector_put_color(v, i, (uint32_t)n);
-    }
+    else return vector_put_other(v, i, (uint32_t)n);
     return true;
 }
 
@@ -2841,8 +2845,9 @@ static inline bool vector_incr(const dgx_tcl_vector_t *v, size_t i, int32_t n)
 {
     if (v->constant) return false;
     if (v->kind <= DGX_TCL_VECTOR_UINT8) ((uint8_t *)v->data)[i] += (uint8_t)n;
-    else if (v->kind == DGX_TCL_VECTOR_INT16) ((uint16_t *)v->data)[i] += (uint16_t)n;
+    else if (v->kind <= DGX_TCL_VECTOR_UINT16) ((uint16_t *)v->data)[i] += (uint16_t)n;
     else if (v->kind == DGX_TCL_VECTOR_INT32) ((uint32_t *)v->data)[i] += (uint32_t)n;
+    else if (dgxt_vector_small(v->kind)) return vector_put_other(v, i, (uint32_t)vector_other(v, i) + (uint32_t)n);
     else return false;
     return true;
 }
@@ -10691,7 +10696,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         else if (vec->kind == DGX_TCL_VECTOR_FLOAT) {                                     \
             fr = ((const float *)vec->data)[n];                                           \
             goto to_float;                                                                \
-        } else ir = vector_color(vec, n);                                                 \
+        } else ir = vector_other(vec, n);                                                 \
         goto to_int;                                                                      \
     } while (0)
 /* a comparison: of integers here, of floats at compare_floats */

@@ -9,6 +9,7 @@
  */
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../dgx_tcl_priv.h"
@@ -157,6 +158,75 @@ void dgx_tcl_draw_record_release(const void *object)
     if (!r) return;
     dgx_tcl_draw_free(r->memory, r->bytes, r->length);
     dgx_tcl_draw_free(r->memory, r, RECORD_HEAD + r->size);
+}
+
+/* ---- Pixels held by vectors ----------------------------------------------- */
+
+/*
+ * One for each screen whose pixels vectors hold. The screens know nothing of it: one that goes finds its own here by its
+ * address, and leaves its pixels to it. The pixels of a screen of the program stay the program's.
+ */
+typedef struct pixels_t
+{
+    struct pixels_t    *next;
+    const dgx_screen_t *screen; /* NULL when it is gone */
+    uint32_t            holds;  /* the vectors */
+    dgx_tcl_memory_t   *memory; /* what the last vector gives back, once the screen is gone */
+    void               *bytes;
+    size_t              size;
+} pixels_t;
+
+static pixels_t *held;
+
+/* that of a screen, under the lock */
+static pixels_t *pixels_of(const dgx_screen_t *screen)
+{
+    pixels_t *p = held;
+    while (p && p->screen != screen)
+        p = p->next;
+    return p;
+}
+
+void *dgx_tcl_draw_pixels_hold(const dgx_screen_t *screen)
+{
+    /* one screen belongs to one interpreter at a time, so no other call adds a record of it meanwhile */
+    LOCK();
+    pixels_t *p = pixels_of(screen);
+    if (p) p->holds++;
+    UNLOCK();
+    if (p || !(p = malloc(sizeof *p))) return p;
+    *p = (pixels_t){.screen = screen, .holds = 1};
+    LOCK();
+    p->next = held;
+    held    = p;
+    UNLOCK();
+    return p;
+}
+
+void dgx_tcl_draw_pixels_release(void *hold)
+{
+    pixels_t *const p = hold;
+    LOCK();
+    const bool last = !--p->holds;
+    if (last) {
+        pixels_t **at = &held;
+        while (*at != p)
+            at = &(*at)->next;
+        *at = p->next;
+    }
+    UNLOCK();
+    if (!last) return;
+    if (p->bytes) dgx_tcl_draw_free(p->memory, p->bytes, p->size);
+    free(p);
+}
+
+bool dgx_tcl_draw_pixels_leave(const dgx_screen_t *screen, dgx_tcl_memory_t *memory, void *pixels, size_t size)
+{
+    LOCK();
+    pixels_t *const p = pixels_of(screen);
+    if (p) p->screen = NULL, p->memory = memory, p->bytes = pixels, p->size = size;
+    UNLOCK();
+    return p != NULL;
 }
 
 /* ---- Tables of colors ----------------------------------------------------- */
