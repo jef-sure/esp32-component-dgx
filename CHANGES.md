@@ -19,6 +19,9 @@ Changed:
   the rest of the program. On an Elecrow CrowPanel 2.1", turned, with 0.3 ms a
   band, builds that differed only in that gave 30 to 60 frames a second and now
   give 60.
+- **Large letters cost less where only a part of them is drawn:** in a band, or
+  under any other clip of the screen, bitmap fonts go through only the columns
+  and rows of a letter that lie inside, not through all of it.
 
 Fixed:
 

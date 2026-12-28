@@ -266,6 +266,21 @@ static void op_soft_text(dgx_screen_t *s)
     }
 }
 
+/* letters of several sizes laid all eight ways, so that the clip cuts each across its columns and across its rows */
+static void op_letters_turned(dgx_screen_t *s)
+{
+    for (int k = 0; k < 24; ++k) {
+        const dgx_font_context_t ctx = {.scr         = s,
+                                        .font        = k % 2 ? &soft_font : &TerminusTTFMedium12,
+                                        .color       = ink(s, k),
+                                        .bg          = ink(s, k + 4),
+                                        .orientation = (dgx_output_orientation_t)(k % 8),
+                                        .scale       = 1 + k / 8 + k % 3,
+                                        .flags       = k & 8 ? DGX_FONT_MONO : 0};
+        dgx_font_draw(&ctx, 32 + k % 5, 24 - k % 7, "AB");
+    }
+}
+
 static void op_handwriting(dgx_screen_t *s)
 {
     static const int widths[] = {1, 3, 2 | DGX_PEN_SOFT};
@@ -397,11 +412,27 @@ typedef struct {
 } op_t;
 
 static const op_t ops[] = {
-    {"pixels", op_pixels},     {"fills", op_fills},     {"whole fill", op_whole_fill}, {"lines", op_lines},
-    {"thick lines", op_thick_lines}, {"rectangles", op_rectangles}, {"circles", op_circles}, {"ellipses", op_ellipses},
-    {"polygons", op_polygons}, {"pen", op_pen},         {"text", op_text},             {"soft text", op_soft_text},
-    {"handwriting", op_handwriting}, {"images", op_images}, {"transfers", op_transfers}, {"texture", op_texture},
-    {"scroll", op_scroll},     {"gauge", op_gauge},     {"copy", op_copy},             {"glow", op_glow},
+    {"pixels",         op_pixels        },
+    {"fills",          op_fills         },
+    {"whole fill",     op_whole_fill    },
+    {"lines",          op_lines         },
+    {"thick lines",    op_thick_lines   },
+    {"rectangles",     op_rectangles    },
+    {"circles",        op_circles       },
+    {"ellipses",       op_ellipses      },
+    {"polygons",       op_polygons      },
+    {"pen",            op_pen           },
+    {"text",           op_text          },
+    {"soft text",      op_soft_text     },
+    {"letters turned", op_letters_turned},
+    {"handwriting",    op_handwriting   },
+    {"images",         op_images        },
+    {"transfers",      op_transfers     },
+    {"texture",        op_texture       },
+    {"scroll",         op_scroll        },
+    {"gauge",          op_gauge         },
+    {"copy",           op_copy          },
+    {"glow",           op_glow          },
 };
 
 /* ---- the comparison ---- */
@@ -412,10 +443,12 @@ typedef struct {
 } clip_t;
 
 static const clip_t clips[] = {
-    {13, 9, 30, 22, 13, 9, 43, 31},
-    {0, 0, 21, 48, 0, 0, 21, 48},
-    {40, -7, 50, 30, 40, 0, 64, 23},
-    {20, 20, 0, 10, 0, 0, 0, 0},
+    {13, 9,  30, 22, 13, 9,  43, 31},
+    {0,  0,  21, 48, 0,  0,  21, 48},
+    {40, -7, 50, 30, 40, 0,  64, 23},
+    {20, 20, 0,  10, 0,  0,  0,  0 },
+    {30, 5,  3,  40, 30, 5,  33, 45},
+    {4,  26, 56, 2,  4,  26, 60, 28},
 };
 
 static int drawn_by[sizeof(ops) / sizeof(ops[0])];

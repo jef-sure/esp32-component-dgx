@@ -268,6 +268,35 @@ static void place_run(const glyph_place_t *p, int row, int from, int to, int *x,
     *h = rh * p->scale;
 }
 
+/* the columns and rows of a glyph that lie in the clip of the screen, whole or in part */
+typedef struct
+{
+    int from_x, to_x, from_y, to_y; /* the last ones too; from past to: there are none */
+} glyph_part_t;
+
+/* the cells 0..last of an axis, `scale` pixels each from `at` on, that meet the pixels from..to-1; flip: they are counted from the far end */
+static void part_of_axis(int at, int last, int scale, bool flip, int from, int to, int *first, int *end)
+{
+    int a = from > at ? (from - at) / scale : 0, b = to > at ? (to - 1 - at) / scale : -1;
+    if (b > last) b = last;
+    *first = flip ? last - b : a;
+    *end   = flip ? last - a : b;
+}
+
+static glyph_part_t glyph_part(const dgx_screen_t *scr, const glyph_place_t *p)
+{
+    glyph_part_t part;
+    const int    cl = dgx_clip_left(scr), cr = dgx_clip_right(scr), ct = dgx_clip_top(scr), cb = dgx_clip_bottom(scr);
+    if (!p->swap_xy) {
+        part_of_axis(p->x, p->right, p->scale, p->flip_x, cl, cr, &part.from_x, &part.to_x);
+        part_of_axis(p->y, p->bottom, p->scale, p->flip_y, ct, cb, &part.from_y, &part.to_y);
+    } else {
+        part_of_axis(p->x, p->right, p->scale, p->flip_x, cl, cr, &part.from_y, &part.to_y);
+        part_of_axis(p->y, p->bottom, p->scale, p->flip_y, ct, cb, &part.from_x, &part.to_x);
+    }
+    return part;
+}
+
 static inline int glyph_level(const uint8_t *row, int bx, int depth, int top)
 {
     const unsigned bit = (unsigned)bx * depth;
@@ -363,9 +392,10 @@ static void soft_glyph_memory(const dgx_font_context_t *ctx, const dgx_glyph_t *
     uint8_t       *memory = ((dgx_vscreen_t *)scr)->v_array;
     const uint32_t color  = ctx->color;
     const uint8_t *data = dgx_glyph_bits(ctx->font, g);
-    for (int by = 0; by < g->height; ++by) {
+    const glyph_part_t part   = glyph_part(scr, p);
+    for (int by = part.from_y; by <= part.to_y; ++by) {
         const uint8_t *row = data + by * pitch;
-        for (int bx = 0; bx < g->width; ++bx) {
+        for (int bx = part.from_x; bx <= part.to_x; ++bx) {
             const int level = glyph_level(row, bx, depth, top);
             if (!level || (cut && level < cut)) continue;
             /* the color the pixel takes, or none when it is mixed with what is under it */
@@ -411,16 +441,18 @@ static void soft_glyph(const dgx_font_context_t *ctx, const dgx_glyph_t *g, cons
     const bool spans = table && !cut && scr->screen_subtype == DgxPhysicalScreenWithBus && scr->set_area && scr->write_area && scr->draw_buffer &&
                        (bits == 8 || bits == 16 || bits == 18 || bits == 24);
     const uint8_t *data = dgx_glyph_bits(ctx->font, g);
-    for (int by = 0; by < g->height; ++by) {
+    const glyph_part_t part = glyph_part(scr, p);
+    for (int by = part.from_y; by <= part.to_y; ++by) {
         const uint8_t *row       = data + by * pitch;
         int            run_start = -1;
         uint32_t       run_color = 0;
         int            sent_to   = -1; /* the last column a span has sent */
-        for (int bx = 0; bx <= g->width; ++bx) {
-            int level = bx < g->width ? glyph_level(row, bx, depth, top) : 0;
+        for (int bx = part.from_x; bx <= part.to_x + 1; ++bx) {
+            int level = bx <= part.to_x ? glyph_level(row, bx, depth, top) : 0;
             if (spans && level && bx > sent_to) {
                 int last = bx;
-                while (last + 1 < g->width && glyph_level(row, last + 1, depth, top)) ++last;
+                while (last + 1 <= part.to_x && glyph_level(row, last + 1, depth, top))
+                    ++last;
                 if (span_to_bus(scr, p, row, by, bx, last, depth, table)) {
                     sent_to = last;
                     bx      = last;
@@ -552,10 +584,11 @@ static int font_char(const dgx_font_context_t *ctx, int x, int y, uint32_t codeP
          */
         const bool is_lines = font->f_type == DGX_FONT_BITMAP_LINES;
         const int  pitch    = (g->width + 7) / 8;
+        const glyph_part_t part     = glyph_part(scr, &place);
         dgx_screen_batch_begin(scr);
-        for (int by = 0; by < g->height; ++by) {
+        for (int by = part.from_y; by <= part.to_y; ++by) {
             const uint8_t *row = data + by * pitch;
-            for (int bx = 0; bx < g->width; ++bx) {
+            for (int bx = part.from_x; bx <= part.to_x; ++bx) {
                 if (is_lines) {
                     if ((bx & 7) == 0 && row[bx >> 3] == 0) { // whole byte empty: skip 8 pixels
                         bx += 7;
@@ -566,8 +599,8 @@ static int font_char(const dgx_font_context_t *ctx, int x, int y, uint32_t codeP
                     continue;
                 }
                 int run_start = bx;
-                while (bx + 1 < g->width && (is_lines ? (row[(bx + 1) >> 3] & (0x80u >> ((bx + 1) & 7))) != 0
-                                                      : dgx_bw_bitmap_get_pixel(&bmap, bx + 1, by))) {
+                while (bx < part.to_x &&
+                       (is_lines ? (row[(bx + 1) >> 3] & (0x80u >> ((bx + 1) & 7))) != 0 : dgx_bw_bitmap_get_pixel(&bmap, bx + 1, by))) {
                     ++bx;
                 }
                 /* glyph columns run_start..bx of row by, placed the way the orientation asks */
