@@ -222,6 +222,11 @@ if(CONFIG_DGX_ENABLE_TCL)
 			list(APPEND srcs "src/tcl/vector/vector_simd.c" "src/tcl/vector/vector_pie.S")
 		endif()
 	endif()
+	# the commands esp_log, the log of ESP-IDF: their table is made at the end of the configure step from
+	# src/tcl/log/esp_log.tcmd
+	if(NOT DGX_FONTS_TOO_OLD)
+		list(APPEND srcs "src/tcl/log/esp_log.c")
+	endif()
 	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
 	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_writing.tcmd, dgx_stroke.tcmd, dgx_qr.tcmd, dgx_romfs.tcmd, with DGX_ENABLE_VSCREEN
 	# dgx_vscreen.tcmd and dgx_jpeg.tcmd, and with DGX_ENABLE_MORPH dgx_morph.tcmd, which dgx_tcl_commands() below declares; dgx_romfs.c
@@ -384,9 +389,10 @@ idf_component_register(
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD AND NOT dgx_linux)
 	dgx_tcl_commands(src/tcl/gpio.tcmd INIT dgx_tcl_gpio_init)
 endif()
-# The commands vector, arrays of numbers: dgx_tcl_init() adds them as those above.
+# The commands vector, arrays of numbers, and esp_log, the log of ESP-IDF: dgx_tcl_init() adds them as those above.
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/vector/dgx_vector.tcmd)
+	dgx_tcl_commands(src/tcl/log/esp_log.tcmd)
 endif()
 # The commands dgx, which draw, those of the pictures of .dgxi files, of charts, of handwritten text, of lines drawn part by part and of QR codes, and the commands romfs of a
 # pack of files: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose scripts call

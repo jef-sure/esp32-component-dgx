@@ -42,6 +42,7 @@ word means it may be repeated, and the other words name the arguments.
 - [The dgx commands](#the-dgx-commands)
 - [The romfs commands](#the-romfs-commands)
 - [The vector commands](#the-vector-commands)
+- [The esp_log commands](#the-esp_log-commands)
 - [What is left out](#what-is-left-out)
 - [Differences from Tcl 8.6](#differences-from-tcl-86)
 - [Errors found at build time](#errors-found-at-build-time)
@@ -52,7 +53,7 @@ word means it may be repeated, and the other words name the arguments.
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
 - **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx qr`](#dgx-qr), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
-- **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
+- **e** [`enum`](#enum), [`error`](#error), [`esp_log debug`](#esp_log-info), [`esp_log error`](#esp_log-info), [`esp_log info`](#esp_log-info), [`esp_log level`](#esp_log-level), [`esp_log verbose`](#esp_log-info), [`esp_log warn`](#esp_log-info), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
 - **i** [`if`](#if), [`incr`](#incr), [`info`](#info), [`info exists`](#info-exists)
@@ -7861,6 +7862,78 @@ Destroys the vector: its name is free, and the other values with the reference
 lead nowhere. The memory is given back at once, or with the last part of the
 vector, or when a transfer that uses it ends. A vector the program lends cannot
 be destroyed.
+
+## The esp_log commands
+
+The `esp_log` set writes to the log of ESP-IDF, the one `ESP_LOGI()` of a
+program in C writes to: with the time, the letter of the level and the
+tag, in color where the build has it, and under the same levels. A
+firmware gets the set when its scripts call one of its commands, and holds
+nothing of it otherwise; see
+[C API: The esp_log set](tcl-c-api-en.md#the-esp_log-set). `dgx_tclsh` has
+it too, and prints the same lines without color.
+
+### esp_log info
+
+```
+esp_log error tag format ?arg ...?
+esp_log warn tag format ?arg ...?
+esp_log info tag format ?arg ...?
+esp_log debug tag format ?arg ...?
+esp_log verbose tag format ?arg ...?
+```
+
+Writes a line to the log at the level the command is named by. The text is
+made of `format` and the words after it as [`format`](#format) makes it, so
+a percent sign is written `%%`. The result is the empty string.
+
+```tcl
+set frames 7
+set draw_time 123456
+esp_log info clock "flip: %d frames, %.1f ms each" $frames [expr {$draw_time / 1000.0 / $frames}]
+esp_log debug clock "time %d" $draw_time
+```
+
+```
+I (1234) clock: flip: 7 frames, 17.6 ms each
+```
+
+- The second line is not written: the level of a tag is `info` until it is
+  set, or what the build says, `CONFIG_LOG_DEFAULT_LEVEL`.
+- When the level of the tag keeps the line out, its text is not made, and
+  an error in `format` is not found. The words of the command are worked
+  out all the same, unlike the arguments of `ESP_LOGD()`. Where that takes
+  long, put the call under a constant,
+  `if {$DEBUG} {esp_log debug clock [report]}`: after
+  [`const DEBUG 0`](#const) the compiler leaves it out.
+- Levels above `CONFIG_LOG_MAXIMUM_LEVEL` are never written, as in C.
+- Each new tag takes the bytes of its name, and some more, for good. A tag
+  names a part of the program; put numbers into the text.
+
+### esp_log level
+
+```
+esp_log level tag level
+```
+
+Sets the level of a tag: `none`, `error`, `warn`, `info`, `debug` or
+`verbose`. Lines above it are not written. The tag `*` stands for all of
+them and takes away the levels set before. It is `esp_log_level_set()`, so
+it works on the lines a program in C writes under that tag too.
+
+```tcl
+esp_log level * warn
+esp_log level clock debug
+esp_log info wifi "not written"
+esp_log debug clock "written"
+```
+
+```
+D (1234) clock: written
+```
+
+Lines of `debug` and `verbose` need `CONFIG_LOG_MAXIMUM_LEVEL` of the
+firmware to be that high; it is `info` unless the program raises it.
 
 ## What is left out
 

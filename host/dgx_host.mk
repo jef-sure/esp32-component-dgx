@@ -47,6 +47,10 @@ DGX_HOST_CFLAGS_JPEG := -fwrapv
 # built so.
 DGX_HOST_SRCS_TCL     := $(filter-out %/freertos.c %/gpio.c,$(wildcard $(DGX_ROOT)/src/tcl/*.c))
 DGX_HOST_CPPFLAGS_TCL := -I$(DGX_ROOT)/src/tcl
+# The commands esp_log, which write to the output of the interpreter here: added with the table of the commands, which
+# dgx_tclc -H makes of src/tcl/log/esp_log.tcmd as esp_log_tcl.c and esp_log_tcl.h, as examples/tcl_host/Makefile does
+# for dgx_tclsh.
+DGX_HOST_SRCS_TCL_LOG := $(DGX_ROOT)/src/tcl/log/esp_log.c
 # The ring of the messages of dgx_tcl_method_post() from other threads, host/tcl/dgx_tcl_host_ring.h, with a lock of
 # pthreads, in place of that of include/dgx_tcl_freertos.h: added where a program's threads post to the scripts.
 DGX_HOST_SRCS_TCL_RING     := $(DGX_HOST_DIR)/tcl/dgx_tcl_host_ring.c

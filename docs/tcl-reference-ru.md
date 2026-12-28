@@ -42,6 +42,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - [Команды dgx](#команды-dgx)
 - [Команды romfs](#команды-romfs)
 - [Команды vector](#команды-vector)
+- [Команды esp_log](#команды-esp_log)
 - [Чего нет](#чего-нет)
 - [Отличия от Tcl 8.6](#отличия-от-tcl-86)
 - [Ошибки при сборке](#ошибки-при-сборке)
@@ -52,7 +53,7 @@ Tcl 8.6. В строке вызова слово в `?…?` можно не пи
 - **b** [`binary`](#binary), [`break`](#break)
 - **c** [`catch`](#catch), [`oo::class`](#ooclass), [`concat`](#concat), [`const`](#const), [`constructor`](#constructor), [`continue`](#continue), [`create`](#create)
 - **d** [`oo::define`](#oodefine), [`destroy`](#destroy), [`destructor`](#destructor), [`dgx arc`](#dgx-arc), [`dgx batch`](#dgx-batch), [`dgx bezier`](#dgx-bezier), [`dgx chart at`](#dgx-chart-at), [`dgx chart axis`](#dgx-chart-axis), [`dgx chart axissize`](#dgx-chart-axissize), [`dgx chart draw`](#dgx-chart-draw), [`dgx chart hide`](#dgx-chart-hide), [`dgx chart new`](#dgx-chart-new), [`dgx chart pie`](#dgx-chart-pie), [`dgx chart place`](#dgx-chart-place), [`dgx chart push`](#dgx-chart-push), [`dgx chart redraw`](#dgx-chart-redraw), [`dgx chart scale`](#dgx-chart-scale), [`dgx chart series`](#dgx-chart-series), [`dgx chart values`](#dgx-chart-values), [`dgx circle`](#dgx-circle), [`dgx clip`](#dgx-clip), [`dgx display`](#dgx-display), [`dgx ellipse`](#dgx-ellipse), [`dgx fill`](#dgx-fill), [`dgx flush`](#dgx-flush), [`dgx glow`](#dgx-glow), [`dgx image count`](#dgx-image-count), [`dgx image delay`](#dgx-image-delay), [`dgx image draw`](#dgx-image-draw), [`dgx image frame`](#dgx-image-frame), [`dgx image lut`](#dgx-image-lut), [`dgx image size`](#dgx-image-size), [`dgx jpeg`](#dgx-jpeg), [`dgx line`](#dgx-line), [`dgx lut destroy`](#dgx-lut-destroy), [`dgx lut fill`](#dgx-lut-fill), [`dgx lut get`](#dgx-lut-get), [`dgx lut mix`](#dgx-lut-mix), [`dgx lut new`](#dgx-lut-new), [`dgx lut set`](#dgx-lut-set), [`dgx morph`](#dgx-morph), [`dgx overlay`](#dgx-overlay), [`dgx pixel get`](#dgx-pixel-get), [`dgx pixel set`](#dgx-pixel-set), [`dgx polygon`](#dgx-polygon), [`dgx polyline`](#dgx-polyline), [`dgx qr`](#dgx-qr), [`dgx quad`](#dgx-quad), [`dgx rect`](#dgx-rect), [`dgx ring`](#dgx-ring), [`dgx scroll`](#dgx-scroll), [`dgx sector`](#dgx-sector), [`dgx size`](#dgx-size), [`dgx snapshot`](#dgx-snapshot), [`dgx stroke`](#dgx-stroke), [`dgx text draw`](#dgx-text-draw), [`dgx text size`](#dgx-text-size), [`dgx texture`](#dgx-texture), [`dgx triangle`](#dgx-triangle), [`dgx unclip`](#dgx-unclip), [`dgx vscreen copy`](#dgx-vscreen-copy), [`dgx vscreen destroy`](#dgx-vscreen-destroy), [`dgx vscreen new`](#dgx-vscreen-new), [`dgx wedge`](#dgx-wedge), [`dgx writing`](#dgx-writing), [`dict`](#dict)
-- **e** [`enum`](#enum), [`error`](#error), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
+- **e** [`enum`](#enum), [`error`](#error), [`esp_log debug`](#esp_log-info), [`esp_log error`](#esp_log-info), [`esp_log info`](#esp_log-info), [`esp_log level`](#esp_log-level), [`esp_log verbose`](#esp_log-info), [`esp_log warn`](#esp_log-info), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
 - **i** [`if`](#if), [`incr`](#incr), [`info`](#info), [`info exists`](#info-exists)
@@ -7870,6 +7871,77 @@ vector destroy vector
 ведут. Память возвращается сразу, либо с последним куском вектора, либо когда
 закончится передача, которая с ней работает. Вектор, который дала программа,
 уничтожить нельзя.
+
+## Команды esp_log
+
+Набор `esp_log` пишет в лог ESP-IDF, тот же, куда пишет `ESP_LOGI()` в
+программе на C: со временем, буквой уровня и меткой, в цвете, если он
+включён в сборке, и с теми же уровнями. Прошивка получает набор, если её
+скрипты вызывают хоть одну его команду, а иначе от него в ней ничего нет;
+см. [C API: Набор esp_log](tcl-c-api-ru.md#набор-esp_log). В `dgx_tclsh` он
+тоже есть и печатает такие же строки без цвета.
+
+### esp_log info
+
+```
+esp_log error tag format ?arg ...?
+esp_log warn tag format ?arg ...?
+esp_log info tag format ?arg ...?
+esp_log debug tag format ?arg ...?
+esp_log verbose tag format ?arg ...?
+```
+
+Пишет в лог строку того уровня, которым названа команда. Текст собирается
+из `format` и слов после него так же, как в команде [`format`](#format),
+поэтому знак процента пишется `%%`. Результат — пустая строка.
+
+```tcl
+set frames 7
+set draw_time 123456
+esp_log info clock "flip: %d frames, %.1f ms each" $frames [expr {$draw_time / 1000.0 / $frames}]
+esp_log debug clock "time %d" $draw_time
+```
+
+```
+I (1234) clock: flip: 7 frames, 17.6 ms each
+```
+
+- Вторая строка не выводится: пока уровень метки не задан, он `info` или
+  тот, что указан в сборке, `CONFIG_LOG_DEFAULT_LEVEL`.
+- Если уровень метки строку не пропускает, её текст не собирается, и ошибка
+  в `format` не обнаружится. Сами слова команды всё равно вычисляются, в
+  отличие от аргументов `ESP_LOGD()`. Если это долго, поставьте вызов под
+  константу: `if {$DEBUG} {esp_log debug clock [report]}`. После
+  [`const DEBUG 0`](#const) компилятор его выбросит.
+- Уровни выше `CONFIG_LOG_MAXIMUM_LEVEL` не выводятся никогда, как и в C.
+- Каждая новая метка навсегда занимает память: своё имя и ещё несколько
+  байтов. Метка называет часть программы, а числа пишите в текст.
+
+### esp_log level
+
+```
+esp_log level tag level
+```
+
+Задаёт уровень метки: `none`, `error`, `warn`, `info`, `debug` или
+`verbose`. Строки выше него не выводятся. Метка `*` означает все метки и
+отменяет уровни, заданные раньше. Это вызов `esp_log_level_set()`, поэтому
+он действует и на строки, которые пишет с этой меткой программа на C.
+
+```tcl
+esp_log level * warn
+esp_log level clock debug
+esp_log info wifi "not written"
+esp_log debug clock "written"
+```
+
+```
+D (1234) clock: written
+```
+
+Чтобы выводились строки `debug` и `verbose`, таким же высоким должен быть
+`CONFIG_LOG_MAXIMUM_LEVEL` прошивки; если программа его не поднимала, он
+`info`.
 
 ## Чего нет
 

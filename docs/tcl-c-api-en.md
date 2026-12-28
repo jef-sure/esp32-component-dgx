@@ -4871,10 +4871,12 @@ dgx_tclsh [-stack cells] [file.tcl]
   the call runs, and a script or an expression from a substitution is
   compiled then, as in Tcl. At a terminal it prints the result of each
   line, as `tclsh` does.
-- It knows the built-in commands, so the language can be tried without a
-  board. Commands written in C need a program: a script that calls them is
-  compiled against their descriptions by `dgx_tclc -c` and run by the
-  program, as in [tcl_host](../examples/tcl_host).
+- It knows the built-in commands and
+  [`esp_log`](tcl-reference-en.md#the-esp_log-commands), so the language can
+  be tried without a board. Other commands written in C need a program: a
+  script that calls them is compiled against their descriptions by
+  `dgx_tclc -c` and run by the program, as in
+  [tcl_host](../examples/tcl_host).
 - Pauses take the time they say, by the clock of the computer, which
   `uptime` reads too. A file ends when no script is ready and none waits
   for a time.
@@ -5007,12 +5009,13 @@ What a `bind` line cannot do:
 
 ## The gpio, dgx, romfs and vector sets
 
-DGX ships four command sets. The scripts' side of them, every command
+DGX ships five command sets. The scripts' side of them, every command
 with its words, results and errors, is in the reference, in
 [The gpio commands](tcl-reference-en.md#the-gpio-commands),
 [The dgx commands](tcl-reference-en.md#the-dgx-commands),
-[The romfs commands](tcl-reference-en.md#the-romfs-commands) and
-[The vector commands](tcl-reference-en.md#the-vector-commands). This
+[The romfs commands](tcl-reference-en.md#the-romfs-commands),
+[The vector commands](tcl-reference-en.md#the-vector-commands) and
+[The esp_log commands](tcl-reference-en.md#the-esp_log-commands). This
 section tells what the program does to give them to the scripts.
 
 ### The gpio set
@@ -5381,6 +5384,26 @@ dgx_tcl_status_t tcl_mic_read(dgx_tcl_call_t *call, dgx_tcl_value_t samples)
 - An element of `DGX_TCL_VECTOR_RGB565` is a `uint16_t` as `dgx_rgb_to_16()`
   makes it, the format of the tables of `dgx_lut.h`; one of
   `DGX_TCL_VECTOR_RGB888` is three bytes: red, green, blue.
+
+### The esp_log set
+
+The `esp_log` set gives scripts the log of ESP-IDF. `dgx_tcl_init()` adds it
+when the scripts call one of its commands, and the program does nothing. A
+program without needs adds it itself with `dgx_tcl_add_commands()` of
+`dgx_tcl_esp_log_commands`, declared in the header the build makes,
+`esp_log_tcl.h`.
+
+- A line goes through `esp_log.h`, so what the program does to the log acts on
+  it: `esp_log_level_set()`, `esp_log_set_vprintf()` and the options of
+  menuconfig. It does not go through the output function of the
+  configuration, which `puts` writes to.
+- ESP-IDF remembers the level of a tag by the address of its text. The set
+  therefore keeps one copy of each tag in the common heap, outside the memory
+  of the interpreter, and never frees it.
+- On the computer there is no log of ESP-IDF, and the lines go to the output
+  function, with the time of `uptime_us`. `host/dgx_host.mk` names the source
+  of the set in `DGX_HOST_SRCS_TCL_LOG`; the `Makefile` of
+  [tcl_host](../examples/tcl_host) shows how `dgx_tclsh` is built with it.
 
 ## An extension
 

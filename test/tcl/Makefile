@@ -254,6 +254,20 @@ GEN_test_tcl_gpio = $(BUILD)/gpio_tcl.c
 $(BUILD)/gpio_tcl.c $(BUILD)/gpio_tcl.h: $(TCL)/gpio.tcmd $(BUILD)/dgx_tclc
 	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/gpio_tcl
 
+# the commands esp_log of src/tcl/log as a computer has them, and as a chip does, with the log of ESP-IDF made up by
+# stubs/log/esp_log.h
+TESTS += test_tcl_log
+SRCS_test_tcl_log = $(SRCS_test_tcl_vm)
+GEN_test_tcl_log = $(BUILD)/esp_log_tcl.c $(TCL)/log/esp_log.c
+TESTS += test_tcl_log_chip
+SRCS_test_tcl_log_chip = $(SRCS_test_tcl_vm)
+GEN_test_tcl_log_chip = $(BUILD)/esp_log_tcl.c
+$(BUILD)/test_tcl_log_chip: test_tcl_log.c stubs/log/esp_log.h $(TCL)/log/esp_log.c
+$(BUILD)/test_tcl_log_chip: private CPPFLAGS += -Istubs/log
+
+$(BUILD)/esp_log_tcl.c $(BUILD)/esp_log_tcl.h: $(TCL)/log/esp_log.tcmd $(BUILD)/dgx_tclc
+	./$(BUILD)/dgx_tclc -H $< -o $(BUILD)/esp_log_tcl
+
 # the commands vector of src/tcl/vector, with the heap of the stubs of DGX for the computer: the calls of malloc and
 # aligned_alloc go through the test, which counts what is held and refuses some
 TESTS += test_tcl_vector
@@ -351,6 +365,8 @@ run-build: $(BUILD)/dgx_tclc
 # Tcl on a computer: a file, or lines typed
 TOOLS += dgx_tclsh
 SRCS_dgx_tclsh = $(SRCS_test_tcl_vm)
+# with the commands esp_log
+GEN_dgx_tclsh = $(BUILD)/esp_log_tcl.c $(TCL)/log/esp_log.c
 
 # the cases, cases/*.cases: run here (run_cases.c), and the same scripts in tclsh 8.6 (oracle.py)
 TOOLS += run_cases
@@ -468,8 +484,8 @@ DEPS := $(wildcard $(ROOT)/include/dgx_tcl*.h $(TCL)/*.h $(ROOT)/host/tcl/*.h) $
 $(BUILD)/dgx_tclc: $(ROOT)/tools/dgx_tclc.c $(addprefix $(TCL)/, $(SRCS_dgx_tclc)) $(DEPS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINK_HEAD) $< $(addprefix $(TCL)/, $(SRCS_dgx_tclc)) $(LDLIBS) $(LINK_TAIL) -o $@
 
-$(BUILD)/dgx_tclsh: $(ROOT)/tools/dgx_tclsh.c $(addprefix $(TCL)/, $(SRCS_dgx_tclsh)) $(DEPS) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINK_HEAD) $< $(addprefix $(TCL)/, $(SRCS_dgx_tclsh)) $(LDLIBS) $(LINK_TAIL) -o $@
+$(BUILD)/dgx_tclsh: $(ROOT)/tools/dgx_tclsh.c $(addprefix $(TCL)/, $(SRCS_dgx_tclsh)) $(GEN_dgx_tclsh) $(DEPS) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINK_HEAD) $< $(addprefix $(TCL)/, $(SRCS_dgx_tclsh)) $(GEN_dgx_tclsh) $(LDLIBS) $(LINK_TAIL) -o $@
 
 # the C files of a set of commands in C, from its file of descriptions
 $(BUILD)/%_tcl.c $(BUILD)/%_tcl.h: %.tcmd $(BUILD)/dgx_tclc

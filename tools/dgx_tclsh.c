@@ -22,6 +22,9 @@
  *  of the lines before it too, as in Tcl. The memory of a line that defines
  *  nothing goes back when it has run.
  *
+ *  Of the commands in C of DGX it has esp_log, which prints the lines a
+ *  chip would write to its log, with the time since the program began.
+ *
  *  Pauses take the time they say, by the clock of the computer, which
  *  uptime reads too. A file ends when no script is ready and none waits
  *  for a time. The scripts of after that a line starts run while the
@@ -49,6 +52,7 @@
 #endif
 
 #include "dgx_tcl_priv.h"
+#include "esp_log_tcl.h"
 
 /* bounded, so that a script that grows without end ends with "out of memory" */
 static dgx_tcl_memory_t memory = DGX_TCL_MEMORY_HEAP(256u << 20);
@@ -107,12 +111,15 @@ static void put_error(void *arg, const char *message, const char *file, int line
     failed = true;
 }
 
-/* the clock of the computer, for uptime and for the pauses of scripts */
+/* the time since the program began by the clock of the computer, for uptime, for the pauses of scripts and for the log */
 static int64_t host_uptime(void)
 {
+    static int64_t  start;
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+    const int64_t now = (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+    if (!start) start = now;
+    return now - start;
 }
 
 /*
@@ -136,7 +143,7 @@ static void drive(const dgxt_ctx_t *until)
 static bool load(const char *name, const char *text, size_t len, dgx_tcl_unit_t *unit, dgxt_compile_error_t *err)
 {
     dgxt_source_t             src  = {name, text, (uint32_t)len};
-    const dgxt_compile_opts_t opts = {.source = true};
+    const dgxt_compile_opts_t opts = {.source = true, .csets = &dgx_tcl_esp_log_commands, .ncsets = 1};
     module_t                 *m    = calloc(1, sizeof *m);
     if (!m) return false;
     if (!dgxt_compile(&memory, &src, 1, &opts, &m->bytes, &m->size, err)) {
@@ -351,7 +358,9 @@ int main(int argc, char **argv)
     }
     const dgx_tcl_config_t config = {
         .memory = &memory, .stack_cells = stack_cells, .uptime_us = host_uptime, .output = put_stdout, .error = put_error};
+    host_uptime();
     dgx_tcl_init(&tcl, &config);
+    dgx_tcl_add_commands(&tcl, &dgx_tcl_esp_log_commands, NULL);
     int status = 0;
     if (i < argc) status = run_file(argv[i]);
     else if (!run_lines()) status = 1;

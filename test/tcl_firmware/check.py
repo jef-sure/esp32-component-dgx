@@ -32,7 +32,7 @@ DGX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 # what is kept that has grown to every command is noticed even when blink.used says so too
 CALLED = {"dgxt_core_puts", "lamp_set", "lamp_count", "lamp_bulb", "lamp_bulb_configure", "shade_set"}
 NOT_CALLED = {"dgxt_cmd_format", "dgxt_cmd_scan", "dgxt_cmd_lsort", "dgxt_cmd_dict", "dgxt_cmd_string", "dgxt_core_lindex", "dgxt_cmd_binary",
-              "lamp_get", "lamp_fade", "lamp_name", "lamp_bulb_level"}
+              "lamp_get", "lamp_fade", "lamp_name", "lamp_bulb_level", "dgx_tcl_esp_log_info", "dgx_tcl_esp_log_level"}
 
 # what runs the variables of classes and the fields of an owner, which neither script uses (src/tcl/dgx_tcl_build.h)
 OWNER = ("dgxt_owner_ops", "owner_insn", "check_owner")

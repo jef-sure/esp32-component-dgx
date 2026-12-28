@@ -1,0 +1,12 @@
+# The commands esp_log of DGX: the log of ESP-IDF, with its levels and tags. Their functions are in esp_log.c. On a computer
+# they write the same lines to the output of the interpreter. dgx_tcl_init() adds the set when the scripts of the build call
+# one of its commands.
+prefix dgx_tcl_esp_log_
+# the words after the format are those of the command format
+command esp_log error   {tag any} {format value} {args}
+command esp_log warn    {tag any} {format value} {args}
+command esp_log info    {tag any} {format value} {args}
+command esp_log debug   {tag any} {format value} {args}
+command esp_log verbose {tag any} {format value} {args}
+# the words of the level lie in the order of esp_log_level_t
+command esp_log level   {tag any} {level enum none error warn info debug verbose}

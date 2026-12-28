@@ -25,7 +25,7 @@ PROG_OBJS  := $(call obj,thermostat.c $(OUT)/thermostat_tcl.c $(DGX_HOST_SRCS_TC
 TCLC       := $(OUT)/dgx_tclc
 TCLC_OBJS  := $(call obj,$(DGX_ROOT)/tools/dgx_tclc.c $(DGX_HOST_SRCS_TCL))
 TCLSH      := $(OUT)/dgx_tclsh
-TCLSH_OBJS := $(call obj,$(DGX_ROOT)/tools/dgx_tclsh.c $(DGX_HOST_SRCS_TCL))
+TCLSH_OBJS := $(call obj,$(DGX_ROOT)/tools/dgx_tclsh.c $(OUT)/esp_log_tcl.c $(DGX_HOST_SRCS_TCL_LOG) $(DGX_HOST_SRCS_TCL))
 
 CFLAGS   ?= -O2 -g
 CFLAGS   += $(DGX_HOST_CFLAGS) -MMD -MP
@@ -49,11 +49,16 @@ $(TCLSH): $(TCLSH_OBJS)
 $(OUT)/%_tcl.c $(OUT)/%_tcl.h: %.tcmd $(TCLC)
 	$(TCLC) -H $< -o $(OUT)/$*_tcl
 
+# the same for the commands esp_log of DGX, which the shell has
+$(OUT)/%_tcl.c $(OUT)/%_tcl.h: $(DGX_ROOT)/src/tcl/log/%.tcmd $(TCLC)
+	$(TCLC) -H $< -o $(OUT)/$*_tcl
+
 # the module of the script, compiled against the same descriptions; -g keeps its text, which messages of errors quote
 $(OUT)/thermostat.dgxt: thermostat.tcl thermostat.tcmd $(TCLC)
 	$(TCLC) -c thermostat.tcmd -g -o $@ thermostat.tcl
 
 $(call obj,thermostat.c): $(OUT)/thermostat_tcl.h
+$(call obj,$(DGX_ROOT)/tools/dgx_tclsh.c $(DGX_HOST_SRCS_TCL_LOG)): $(OUT)/esp_log_tcl.h
 
 $(OUT)/obj/%.o: /%.c
 	@mkdir -p $(@D)
