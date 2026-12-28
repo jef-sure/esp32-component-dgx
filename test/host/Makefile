@@ -16,7 +16,7 @@ LDLIBS  += $(DGX_HOST_LDLIBS)
 
 LIB_SRCS := $(DGX_HOST_SRCS)
 
-TESTS := test_fb_area test_fb_tiles test_fb_flip test_pixels test_fill test_circle test_ellipse test_scroll test_panel_scroll test_matrix test_morph test_render test_fonts test_screen test_region test_bw test_texture test_bezier test_segment test_soft_circle test_soft_text test_bar_rows test_curve_rows test_hw_font test_hw_line test_hw_write test_hw_morph test_soft_pen test_gauge test_oriented test_p8 test_p8_lcdcam test_p8_idf6 test_st7920 test_ssd1306 test_ssd1309 test_sh1106 test_st7565r test_ssd1322 test_ssd1680 test_image test_lut test_overlay test_overlay_whole_rows test_alpha test_frame_to_panel test_life_panel test_scale test_transfer test_polygon test_ssd1351 test_bus_owner test_argb test_bus_fill test_spi test_spi_idf54 test_spi_ndebug test_spi_p4 test_sdspi test_st7789 test_st7796s test_st7735 test_co5300 test_nv3007 test_gc9b72 test_axs15231b test_texture_quad test_texture_quad8 test_shape test_vscreen_2h test_line_thick test_panel_streams test_rectangles test_vscreen_area test_vscreen_array test_vscreen_rows test_dsi_scan test_dsi_ppa test_fill_names test_polyline test_chart test_image_screens test_const_picture test_hw_context test_clip test_once test_moved test_rgb_advice test_rgb_panel test_results test_font_file test_image_file test_image_soft test_snapshot test_colors test_bands test_qspi_queue
+TESTS := test_fb_area test_fb_tiles test_fb_flip test_pixels test_fill test_circle test_ellipse test_scroll test_panel_scroll test_matrix test_morph test_render test_fonts test_screen test_region test_bw test_texture test_bezier test_segment test_soft_circle test_soft_text test_bar_rows test_curve_rows test_hw_font test_hw_line test_hw_write test_hw_morph test_soft_pen test_gauge test_oriented test_p8 test_p8_lcdcam test_p8_idf6 test_st7920 test_ssd1306 test_ssd1309 test_sh1106 test_st7565r test_ssd1322 test_ssd1680 test_image test_lut test_overlay test_overlay_whole_rows test_alpha test_frame_to_panel test_life_panel test_scale test_transfer test_polygon test_ssd1351 test_bus_owner test_argb test_bus_fill test_spi test_spi_idf54 test_spi_ndebug test_spi_p4 test_sdspi test_st7789 test_st7796s test_st7735 test_co5300 test_nv3007 test_gc9b72 test_axs15231b test_texture_quad test_texture_quad8 test_shape test_vscreen_2h test_line_thick test_panel_streams test_rectangles test_vscreen_area test_vscreen_array test_vscreen_rows test_dsi_scan test_dsi_ppa test_fill_names test_polyline test_chart test_image_screens test_const_picture test_hw_context test_clip test_once test_moved test_rgb_advice test_rgb_panel test_results test_font_file test_image_file test_image_soft test_snapshot test_colors test_bands test_qspi_queue test_qr
 # TJpgDec R0.03 as ChaN published it is in the repository, not in the package
 ifneq ($(wildcard tjpgd/tjpgd.c),)
 TESTS += test_jpeg
@@ -57,6 +57,10 @@ $(BUILD)/test_jpeg: $(wildcard tjpgd/*.[ch]) $(wildcard $(ROOT)/src/jpeg/*.[ch])
 $(BUILD)/test_bar_rows: LIB_SRCS := $(filter-out %/segment.c, $(DGX_HOST_SRCS))
 # the numbers of the labels of a chart: chart.c is built into the test
 $(BUILD)/test_chart: LIB_SRCS := $(filter-out %/chart.c, $(DGX_HOST_SRCS))
+# QR codes against the encoder as Project Nayuki published it, version 1.8.0, linked beside DGX's own copy
+$(BUILD)/test_qr: LIB_SRCS := $(DGX_HOST_SRCS) qrcodegen/qrcodegen.c
+$(BUILD)/test_qr: LDLIBS += -Wl,--wrap=malloc
+$(BUILD)/test_qr: $(wildcard qrcodegen/*.[ch])
 # the same for the bar of a curve: bezier.c is built into the test
 $(BUILD)/test_curve_rows: LIB_SRCS := $(filter-out %/bezier.c, $(DGX_HOST_SRCS))
 

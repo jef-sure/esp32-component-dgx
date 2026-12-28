@@ -18,6 +18,7 @@ All recipes by topic: the [cookbook](cookbook-en.md).
 - [A pie chart, arcs, a Wi-Fi icon](#a-pie-chart-arcs-a-wi-fi-icon)
 - [A graph](#a-graph)
 - [A chart with axes](#a-chart-with-axes)
+- [A QR code](#a-qr-code)
 - [A circle with a soft edge](#a-circle-with-a-soft-edge)
 - [Shapes with gradients, translucent, between pixels](#shapes-with-gradients-translucent-between-pixels)
 
@@ -158,6 +159,33 @@ on a display behind a bus, draw the chart on a virtual screen as large as it,
 as the example does.
 
 Example: [examples/chart_demo](../examples/chart_demo). Details: [API reference, Charts](api-en.md#charts).
+
+## A QR code
+
+An address, or the name and the password of a network, for the camera of a
+phone. The code stands in the middle of the rectangle, as large as it fits,
+with the white margin a reader needs:
+
+```c
+#include "dgx_qr.h"
+
+dgx_qr_draw_text(scr, 0, 0, scr->width, scr->height, "http://192.168.4.1/");
+dgx_qr_draw_text(scr, 0, 0, scr->width, scr->height, "WIFI:T:WPA;S:my network;P:its password;;");
+```
+
+A code that is drawn in every frame is made once:
+
+```c
+dgx_qr_t *qr = dgx_qr_create("http://192.168.4.1/", DGX_QR_ECC_LOW);
+// in every frame
+dgx_qr_draw(frame, 10, 10, 120, 120, qr);
+// when it is not needed any more
+dgx_qr_destroy(&qr);
+```
+
+`dgx_qr_module()` tells whether a module is dark, for a program that prints
+the code to a console or draws it in its own way. Details: the
+[API reference, QR codes](api-en.md#qr-codes).
 
 ## A circle with a soft edge
 

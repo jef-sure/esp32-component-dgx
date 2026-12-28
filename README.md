@@ -62,6 +62,7 @@ Besides the usual drawing primitives:
 - charts of values with axes: lines, smooth curves and bars on scales of
   round steps found from the values, charts that take new values and draw
   only what they change, pies and rings;
+- QR codes of a text, as large as a rectangle takes;
 - MIPI-DSI panels of an ESP32-P4 without tearing, and a picture drawn small
   shown scaled and smoothed on a large display;
 - a window on a PC that stands for the display and counts the time its bus
@@ -430,6 +431,7 @@ go from the RGB LED to a web page, an NTP clock and BLE:
 - <a id="a-pie-chart-arcs-a-wi-fi-icon"></a>[A pie chart, arcs, a Wi-Fi icon](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#a-pie-chart-arcs-a-wi-fi-icon): sectors and arcs by their angles.
 - <a id="a-graph"></a>[A graph](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#a-graph): a line of any width through a list of readings, straight or smooth.
 - <a id="a-chart-with-axes"></a>[A chart with axes](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#a-chart-with-axes): lines, curves, bars and pies of your own arrays, with a grid, axes and labels, also as the values come.
+- <a id="a-qr-code"></a>[A QR code](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#a-qr-code): an address or a Wi-Fi network for the camera of a phone.
 - <a id="a-circle-with-a-soft-edge"></a>[A circle with a soft edge](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#a-circle-with-a-soft-edge): a filled circle with the soft edge of the pen.
 - <a id="shapes-with-gradients-translucent-between-pixels"></a>[Shapes with gradients, translucent, between pixels](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-figures-en.md#shapes-with-gradients-translucent-between-pixels): rings, wedges, ellipses, rounded rectangles, polygons and lines in sixteenths of a pixel.
 
@@ -886,3 +888,7 @@ from: [src/fonts/README.md](https://github.com/jef-sure/esp32-component-dgx/blob
 
 `src/jpeg/tjpgd.c` and `src/jpeg/tjpgd.h` are TJpgDec R0.03, Copyright (C)
 2021 ChaN, changed for DGX, under the terms written at the top of each.
+
+`src/draw/qrcodegen_priv.h` is the QR Code generator library 1.8.0, Copyright
+(c) Project Nayuki, MIT License, changed for DGX, under the terms written at
+its top.

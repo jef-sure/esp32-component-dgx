@@ -66,6 +66,10 @@
  *     dgx chart at chart place ?left|right value?  gives x, or {x y}
  *     dgx chart pie screen x y inner outer values colors ?-turn degrees? ?-gap px? ?-soft? ?-opacity n? ?-paper c?
  *
+ *   QR codes, dgx_qr.h:
+ *
+ *     dgx qr screen x y width height text          black on white in the middle of the rectangle, as large as it takes
+ *
  *   where paint is ?-soft? ?-opacity n? ?-paper color? ?-linear {x0 y0 x1 y1 color}? ?-radial {x0 y0 x1 y1 color}?,
  *   and points a list {x0 y0 x1 y1 ...}; the shapes whose edges may lie between pixels take numbers with a fraction,
  *   a whole x being the middle of pixel x.
@@ -172,9 +176,10 @@
  * In a build that compiles scripts, dgx_tcl_need() of ESP-IDF, dgx_tcl_init() adds the commands when the scripts call
  * one of them, and a firmware whose scripts call none holds nothing of them. A program without needs adds them itself,
  * dgx_tcl_add_commands() of dgx_tcl_draw_commands, dgx_tcl_image_commands, dgx_tcl_charts_commands,
- * dgx_tcl_writings_commands, dgx_tcl_strokes_commands, dgx_tcl_vscreen_commands, dgx_tcl_jpegs_commands and
- * dgx_tcl_morphs_commands, declared in the headers the build makes, dgx_draw_tcl.h, dgx_image_tcl.h, dgx_chart_tcl.h,
- * dgx_writing_tcl.h, dgx_stroke_tcl.h, dgx_vscreen_tcl.h, dgx_jpeg_tcl.h and dgx_morph_tcl.h.
+ * dgx_tcl_writings_commands, dgx_tcl_strokes_commands, dgx_tcl_qrs_commands, dgx_tcl_vscreen_commands,
+ * dgx_tcl_jpegs_commands and dgx_tcl_morphs_commands, declared in the headers the build makes, dgx_draw_tcl.h,
+ * dgx_image_tcl.h, dgx_chart_tcl.h, dgx_writing_tcl.h, dgx_stroke_tcl.h, dgx_qr_tcl.h, dgx_vscreen_tcl.h,
+ * dgx_jpeg_tcl.h and dgx_morph_tcl.h.
  */
 #include "dgx_font.h"
 #include "dgx_image_file.h"

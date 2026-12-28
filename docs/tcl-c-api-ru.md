@@ -223,7 +223,8 @@ ESP-IDF 6.1 с оптимизацией по размеру (`CONFIG_COMPILER_OP
   `dgx writing` занимают 2,8 КБ, не считая рукописного текста самой DGX,
   `dgx stroke` — 2,1 КБ, `dgx morph` — 4,5 КБ, не считая превращений DGX, а `dgx glow` — 4 КБ
   вместе со свечением DGX. `dgx overlay` занимает 3,5 КБ вместе со слоем
-  DGX, а `dgx jpeg` — 1,4 КБ, не считая 26 КБ декодера. Кадр стека команды —
+  DGX, а `dgx jpeg` — 1,4 КБ, не считая 26 КБ декодера. `dgx qr` занимает 9 КБ
+  вместе с кодировщиком QR-кодов. Кадр стека команды —
   не больше 352 байт, у `dgx quad` 496, у `dgx vscreen copy` с `-mask` 560, у
   `dgx chart pie` 768. Функции DGX, которые они
   вызывают, стоят столько же, сколько при вызове из C. Команда держит все
@@ -5068,12 +5069,12 @@ puts [format "%.1f C" [tsens celsius &chip]]
 с `dgx_tcl_draw_commands`, с `dgx_tcl_image_commands` для картинок, с
 `dgx_tcl_charts_commands` для графиков, с `dgx_tcl_writings_commands` для
 рукописного текста, с `dgx_tcl_strokes_commands` для линий, которые
-рисуются по частям, при `DGX_ENABLE_VSCREEN` с
+рисуются по частям, с `dgx_tcl_qrs_commands` для QR-кодов, при `DGX_ENABLE_VSCREEN` с
 `dgx_tcl_vscreen_commands` и, для картинок JPEG,
 `dgx_tcl_jpegs_commands`, а при `DGX_ENABLE_MORPH` с
 `dgx_tcl_morphs_commands` — они объявлены в заголовках, которые делает
 сборка, `dgx_draw_tcl.h`, `dgx_image_tcl.h`, `dgx_chart_tcl.h`,
-`dgx_writing_tcl.h`, `dgx_stroke_tcl.h`, `dgx_vscreen_tcl.h`,
+`dgx_writing_tcl.h`, `dgx_stroke_tcl.h`, `dgx_qr_tcl.h`, `dgx_vscreen_tcl.h`,
 `dgx_jpeg_tcl.h` и `dgx_morph_tcl.h`. Вызовы для программы — в `dgx_tcl_draw.h`.
 
 Программа даёт скриптам, на чём и чем рисовать:
@@ -5183,6 +5184,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 | `dgx chart place` | `dgx_chart_place_at()` |
 | `dgx chart at` | `dgx_chart_x_of()`, `dgx_chart_y_of()` |
 | `dgx chart pie` | `dgx_chart_pie_draw()` |
+| `dgx qr` | `dgx_qr_draw_text()` |
 | `dgx clip`, `dgx unclip` | `dgx_screen_clip()`, `dgx_screen_clip_get()`, `dgx_screen_unclip()` |
 | `dgx batch` | `dgx_screen_batch_begin()`, `dgx_screen_batch_end()` |
 | `dgx flush` | `dgx_screen_flush()` |
@@ -5221,7 +5223,7 @@ if (dgx_image_file_open(dgx_asset_sun, dgx_asset_sun_size, &sun) == ESP_OK)
 памяти, их таблиц цветов, слоёв и картинок JPEG, есть только при `DGX_ENABLE_VSCREEN`, а `dgx morph` и `dgx glow` —
 при `DGX_ENABLE_MORPH`. Без этой опции их нет в описаниях, и скрипт, который
 вызывает одну из них, не собирается:
-`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, display, ellipse, fill, flush, image, line, pixel, polygon, polyline, quad, rect, ring, scroll, sector, size, snapshot, text, texture, triangle, unclip, wedge, or writing`.
+`unknown or ambiguous subcommand "vscreen": must be arc, batch, bezier, chart, circle, clip, display, ellipse, fill, flush, image, line, pixel, polygon, polyline, qr, quad, rect, ring, scroll, sector, size, snapshot, stroke, text, texture, triangle, unclip, wedge, or writing`.
 
 Точки экранов, которые создают скрипты, их таблицы цветов, записи и
 значения графиков, а также картинки и шрифты из [пакета](#набор-romfs)

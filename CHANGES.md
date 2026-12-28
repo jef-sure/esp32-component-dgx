@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Added:
+
+- **QR codes**, `dgx_qr.h`: `dgx_qr_draw_text()` makes a code of a text and
+  draws it in the middle of a rectangle, as large as it fits, with the white
+  margin a reader needs. `dgx_qr_create()` makes a code to be drawn many times
+  by `dgx_qr_draw()`, or read module by module. The encoder is the library of
+  Project Nayuki, with no names seen outside DGX, so it does not clash with
+  `espressif/qrcode`. It takes about 9 KB of flash on an ESP32, and only in a
+  program that uses it.
+- Tcl: `dgx qr` draws the QR code of a text.
+
 Changed:
 
 - **Pictures sent by bands to a DSI display with one frame buffer go faster:**

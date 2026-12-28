@@ -20,7 +20,7 @@ set(srcs
 	"src/screen/screen.c" "src/screen/screen_bus.c" "src/screen/pixels.c" "src/screen/bitmap.c" "src/screen/snapshot.c"
 	"src/draw/draw.c" "src/draw/lines.c" "src/draw/circles.c" "src/draw/polygons.c"
 	"src/text/font.c" "src/text/hw_font.c" "src/draw/bezier.c" "src/text/hw_morph.c" "src/text/font_morph.c" "src/text/font_file.c"
-	"src/draw/gauge.c" "src/draw/texture.c" "src/draw/ellipse.c" "src/draw/scroll.c" "src/draw/rectangles.c" "src/draw/segment.c" "src/draw/shape.c" "src/draw/chart.c"
+	"src/draw/gauge.c" "src/draw/texture.c" "src/draw/ellipse.c" "src/draw/scroll.c" "src/draw/rectangles.c" "src/draw/segment.c" "src/draw/shape.c" "src/draw/chart.c" "src/draw/qr.c"
 	"src/vscreen/lut.c" "src/vscreen/scale.c" "src/vscreen/overlay.c" "src/vscreen/image.c" "src/vscreen/image_file.c"
 	"src/romfs/romfs.c" "src/romfs/romfs_file.c" "src/romfs/romfs_partition.c")
 
@@ -223,12 +223,12 @@ if(CONFIG_DGX_ENABLE_TCL)
 		endif()
 	endif()
 	# the commands dgx, include/dgx_tcl_draw.h: their tables are made at the end of the configure step from
-	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_writing.tcmd, dgx_stroke.tcmd, dgx_romfs.tcmd, with DGX_ENABLE_VSCREEN
+	# src/tcl/draw/dgx_draw.tcmd, dgx_image.tcmd, dgx_chart.tcmd, dgx_writing.tcmd, dgx_stroke.tcmd, dgx_qr.tcmd, dgx_romfs.tcmd, with DGX_ENABLE_VSCREEN
 	# dgx_vscreen.tcmd and dgx_jpeg.tcmd, and with DGX_ENABLE_MORPH dgx_morph.tcmd, which dgx_tcl_commands() below declares; dgx_romfs.c
 	# holds the commands romfs, of a pack
 	if(NOT DGX_FONTS_TOO_OLD)
 		list(APPEND srcs "src/tcl/draw/dgx_draw.c" "src/tcl/draw/dgx_display.c" "src/tcl/draw/dgx_image.c" "src/tcl/draw/dgx_chart.c" "src/tcl/draw/dgx_romfs.c"
-			"src/tcl/draw/dgx_writing.c" "src/tcl/draw/dgx_stroke.c" "src/tcl/draw/draw_memory.c")
+			"src/tcl/draw/dgx_writing.c" "src/tcl/draw/dgx_stroke.c" "src/tcl/draw/dgx_qr.c" "src/tcl/draw/draw_memory.c")
 		if(CONFIG_DGX_ENABLE_VSCREEN)
 			list(APPEND srcs "src/tcl/draw/dgx_vscreen.c" "src/tcl/draw/dgx_lut.c" "src/tcl/draw/dgx_jpeg.c")
 		endif()
@@ -285,6 +285,11 @@ endif()
 if(CONFIG_COMPILER_OPTIMIZATION_PERF AND CONFIG_IDF_TARGET_ARCH_XTENSA AND CMAKE_C_COMPILER_ID STREQUAL "GNU"
    AND CMAKE_C_COMPILER_VERSION VERSION_LESS 14)
 	set_property(SOURCE "src/text/hw_morph.c" APPEND PROPERTY COMPILE_OPTIONS -Os)
+endif()
+
+# A QR code is made once for many drawings, so its encoder goes for size: 9 KB on an ESP32 in place of 12.7.
+if(CONFIG_COMPILER_OPTIMIZATION_PERF)
+	set_property(SOURCE "src/draw/qr.c" APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
 set(dgx_include_dirs "include")
@@ -381,7 +386,7 @@ endif()
 if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/vector/dgx_vector.tcmd)
 endif()
-# The commands dgx, which draw, those of the pictures of .dgxi files, of charts, of handwritten text and of lines drawn part by part, and the commands romfs of a
+# The commands dgx, which draw, those of the pictures of .dgxi files, of charts, of handwritten text, of lines drawn part by part and of QR codes, and the commands romfs of a
 # pack of files: dgx_tcl_init() adds them when the scripts of the build call one, and a firmware whose scripts call
 # none holds nothing of them. The commands of the screens in memory come with DGX_ENABLE_VSCREEN alone, and
 # dgx morph with DGX_ENABLE_MORPH: without it a script that calls one does not build.
@@ -391,6 +396,7 @@ if(CONFIG_DGX_ENABLE_TCL AND NOT DGX_FONTS_TOO_OLD)
 	dgx_tcl_commands(src/tcl/draw/dgx_chart.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_writing.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_stroke.tcmd)
+	dgx_tcl_commands(src/tcl/draw/dgx_qr.tcmd)
 	dgx_tcl_commands(src/tcl/draw/dgx_romfs.tcmd)
 	if(CONFIG_DGX_ENABLE_VSCREEN)
 		dgx_tcl_commands(src/tcl/draw/dgx_vscreen.tcmd)

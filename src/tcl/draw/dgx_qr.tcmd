@@ -1,0 +1,7 @@
+# The command dgx qr of DGX, dgx_qr.h: its function is in dgx_qr.c. dgx_tcl_init() adds the set when the scripts of the
+# build call it, and only then does the firmware hold the encoder of QR codes.
+prefix dgx_tcl_qrs_
+include dgx_tcl_draw.h
+
+# the QR code of a text in the middle of a rectangle, as large as it takes, black on white
+command dgx qr {screen value} {x int} {y int} {width int} {height int} {text any}

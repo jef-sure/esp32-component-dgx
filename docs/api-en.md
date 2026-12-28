@@ -1004,6 +1004,45 @@ three axes, a chart that moves, one that sweeps and a pie on a CYD.
 
 A legend is not drawn yet. A series carries its `name` for it.
 
+### QR codes
+
+Declared in [include/dgx_qr.h](../include/dgx_qr.h):
+
+| Call | Purpose |
+| --- | --- |
+| `dgx_qr_draw_text(scr, x, y, w, h, text)` | Make a QR code of a text and draw it in a rectangle. |
+| `dgx_qr_create(text, ecc)` | Make a code to be drawn many times or read by its modules. |
+| `dgx_qr_draw(scr, x, y, w, h, qr)` | Draw a code in a rectangle. |
+| `dgx_qr_size(qr)`, `dgx_qr_module(qr, x, y)` | The modules along a side of a code, and whether one of them is dark. |
+| `dgx_qr_destroy(&qr)` | Let a code go. |
+
+A code is black on white, on a screen of any depth. It stands in the middle
+of the rectangle; its modules, the small squares, are of a whole number of
+pixels, the largest that fits together with the light margin of four modules
+that readers need. When even one pixel a module does not fit, the call
+returns `ESP_ERR_INVALID_SIZE` and paints nothing.
+
+Only the code and its margin are painted, and the rest of the rectangle stays
+as it is. A program that puts another text in the same place clears the
+rectangle itself, since the new code may be smaller.
+
+`dgx_qr_draw_text()` takes the lowest level of error correction,
+`DGX_QR_ECC_LOW`, which gives the largest modules. In both calls the level
+is raised as far as the code stays of the same size. A code holds up to 2953
+bytes of text at the lowest level, or 4296 characters of `0-9`, `A-Z`, space
+and `$%*+-./:`, or 7089 digits.
+
+Making a code takes much longer than drawing it, so for a code drawn in every
+frame call `dgx_qr_create()` once. A code takes a bit a module from the heap:
+80 bytes for `http://192.168.4.1/`, 3.9 KB for the largest; making it takes
+as much again for a while. `dgx_qr_create()` returns `NULL` when there is no
+memory or the text is too long, and the log says which.
+
+The encoder is the QR Code generator library of Project Nayuki. A firmware
+that draws QR codes is about 9 KB larger on an ESP32, and one that does not
+holds nothing of it. The names of the encoder are not seen outside DGX, so a
+program may also use `espressif/qrcode`.
+
 ### Bus backends
 
 Declared under [include/bus/](../include/bus):

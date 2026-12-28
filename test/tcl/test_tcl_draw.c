@@ -36,6 +36,8 @@
 #include "dgx_morph_sources.h"
 #include "dgx_morph_tcl.h"
 #include "dgx_overlay.h"
+#include "dgx_qr.h"
+#include "dgx_qr_tcl.h"
 #include "dgx_stroke_tcl.h"
 #include "dgx_writing_tcl.h"
 #include "dgx_jpeg.h"
@@ -101,8 +103,8 @@ static void read_file(const char *path, char *text, size_t cap, size_t *n)
 
 static void read_cmds(void)
 {
-    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], stroke[4096], jpeg[4096], vector[4096];
-    size_t               nd, nv, ni, nc, nm, nw, ns, nj, ne;
+    static char          draw[16384], vscreen[4096], image[4096], chart[8192], morph[4096], writing[4096], stroke[4096], jpeg[4096], vector[4096], qr[4096];
+    size_t               nd, nv, ni, nc, nm, nw, ns, nj, ne, nq;
     dgxt_compile_error_t err;
     read_file("../../src/tcl/draw/dgx_draw.tcmd", draw, sizeof draw, &nd);
     read_file("../../src/tcl/draw/dgx_vscreen.tcmd", vscreen, sizeof vscreen, &nv);
@@ -113,12 +115,14 @@ static void read_cmds(void)
     read_file("../../src/tcl/draw/dgx_stroke.tcmd", stroke, sizeof stroke, &ns);
     read_file("../../src/tcl/draw/dgx_jpeg.tcmd", jpeg, sizeof jpeg, &nj);
     read_file("../../src/tcl/vector/dgx_vector.tcmd", vector, sizeof vector, &ne);
+    read_file("../../src/tcl/draw/dgx_qr.tcmd", qr, sizeof qr, &nq);
     dgxt_tcmd_init(&cmds, &cmem);
     CHECK(dgxt_tcmd_read(&cmds, "dgx_draw.tcmd", draw, nd, &err) && dgxt_tcmd_read(&cmds, "dgx_vscreen.tcmd", vscreen, nv, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_image.tcmd", image, ni, &err) && dgxt_tcmd_read(&cmds, "dgx_chart.tcmd", chart, nc, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_morph.tcmd", morph, nm, &err) && dgxt_tcmd_read(&cmds, "dgx_writing.tcmd", writing, nw, &err) &&
           dgxt_tcmd_read(&cmds, "dgx_stroke.tcmd", stroke, ns, &err) &&
-          dgxt_tcmd_read(&cmds, "dgx_jpeg.tcmd", jpeg, nj, &err) && dgxt_tcmd_read(&cmds, "dgx_vector.tcmd", vector, ne, &err));
+          dgxt_tcmd_read(&cmds, "dgx_jpeg.tcmd", jpeg, nj, &err) && dgxt_tcmd_read(&cmds, "dgx_vector.tcmd", vector, ne, &err) &&
+          dgxt_tcmd_read(&cmds, "dgx_qr.tcmd", qr, nq, &err));
     dgxt_tcmd_init(&draw_only, &cmem);
     CHECK(dgxt_tcmd_read(&draw_only, "dgx_draw.tcmd", draw, nd, &err));
 }
@@ -160,6 +164,7 @@ static bool setup(dgx_tcl_t *tcl, uint32_t stack)
            dgx_tcl_add_commands(tcl, &dgx_tcl_strokes_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_jpegs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_add_commands(tcl, &dgx_tcl_vector_commands, NULL) == DGX_TCL_OK &&
+           dgx_tcl_add_commands(tcl, &dgx_tcl_qrs_commands, NULL) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&screen", &dgx_tcl_draw_screen_type, screen) == DGX_TCL_OK &&
            dgx_tcl_ref_add(tcl, "&font", &dgx_tcl_draw_font_type, (void *)&GLCD5x7) == DGX_TCL_OK;
 }
@@ -3095,6 +3100,36 @@ static void test_morph_pictures(void)
     dgx_screen_destroy(&one), dgx_screen_destroy(&two);
 }
 
+/* a QR code of a text of a script as the same call of DGX draws it, and what is refused */
+static void test_qr(void)
+{
+    dgx_tcl_t tcl;
+    CHECK(setup(&tcl, 0));
+    dgx_fill_rectangle(screen, 0, 0, 64, 48, 0x1234);
+    dgx_fill_rectangle(expect, 0, 0, 64, 48, 0x1234);
+    CHECK(run(&tcl, "set ip 192.168.4.1\nputs <[dgx qr &screen 5 2 50 44 http://$ip/]>\n") && said("<>\n"));
+    CHECK(dgx_qr_draw_text(expect, 5, 2, 50, 44, "http://192.168.4.1/") == ESP_OK);
+    CHECK(same(screen, expect));
+    /* a number, a text of letters outside ASCII and one that begins as an option does */
+    CHECK(run(&tcl, "dgx qr &screen 0 0 64 48 1234567890\n"));
+    CHECK(dgx_qr_draw_text(expect, 0, 0, 64, 48, "1234567890") == ESP_OK);
+    CHECK(same(screen, expect));
+    CHECK(run(&tcl, "dgx qr &screen 0 0 64 48 -h\u00e9\n"));
+    CHECK(dgx_qr_draw_text(expect, 0, 0, 64, 48, "-h\xc3\xa9") == ESP_OK);
+    CHECK(same(screen, expect));
+
+    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 28 48 hi} e]:$e\n") && said("1:the QR code does not fit in 28x48 pixels\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 64 48 [string repeat a 2954]} e]:$e\n") &&
+          said("1:a text of 2954 bytes is too long for a QR code\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr &screen 0 0 64 48 a\\0b} e]:$e\n") && said("1:a character of code 0 in the text of a QR code\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr &screen 40000 0 64 48 hi} e]:$e\n") && said("1:bad rectangle: 40000 must be from -32767 to 32767\n"));
+    CHECK(run(&tcl, "puts [catch {dgx qr &font 0 0 64 48 hi} e]:$e\n") && said("1:expected reference to screen but \"&font\" refers to font\n"));
+    CHECK(same(screen, expect));
+    CHECK(refused(&cmds, "dgx qr &screen 0 0 hi\n", "wrong # args: should be \"dgx qr screen x y width height text\""));
+    CHECK(!error[0]);
+    done(&tcl);
+}
+
 int main(void)
 {
     screen = dgx_vscreen_init(64, 48, 16, DgxScreenRGB);
@@ -3144,6 +3179,7 @@ int main(void)
     test_lut_mix();
     test_quad_opacity();
     test_morph_pictures();
+    test_qr();
     dgxt_tcmd_free(&cmds);
     dgxt_tcmd_free(&draw_only);
     dgx_screen_destroy(&screen);
