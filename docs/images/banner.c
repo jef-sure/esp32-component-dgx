@@ -63,11 +63,15 @@
 static int W = 1600, H = 400;
 
 static dgx_screen_t *canvas, *ink, *lights;
+/* figures with soft edges and colors of their own, drawn twice: over black and over white; only in the pictures that have them */
+static dgx_screen_t *on_black, *on_white;
 
 /*
  * A picture has no background of its own: the page shows through. Its figures are drawn over a color nothing
  * else has, its ink is kept as amounts on a layer of its own and its glow as brightness on another, and the
  * three are put together with their transparency when the file is written.
+ * A soft edge drawn over that color would keep a part of it, so soft figures of several colors are drawn over
+ * black and over white: the difference of the two tells how much of the page each pixel lets through.
  */
 #define NOTHING 0xF81Fu
 static uint8_t ink_color[3];
@@ -485,7 +489,12 @@ static void recipe(char variant, bool dark)
                                          {.color = rest, .flags = DGX_PAINT_SOFT}};
         const dgx_chart_pie_t ring = {.x = 1230 * 16, .y = 241 * 16, .r_inner = 80 * 16, .r_outer = 150 * 16, .values = share, .count = 5,
                                       .paints = slices, .gap = 8 * 16};
-        dgx_chart_pie_draw(canvas, &ring);
+        on_black = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
+        on_white = dgx_vscreen_init(W, H, 16, DgxScreenRGB);
+        dgx_fill_rectangle(on_black, 0, 0, W, H, rgb(0, 0, 0));
+        dgx_fill_rectangle(on_white, 0, 0, W, H, rgb(255, 255, 255));
+        dgx_chart_pie_draw(on_black, &ring);
+        dgx_chart_pie_draw(on_white, &ring);
         break;
     }
     default: { /* figures: a pie, sectors, arcs by pens, the sign of Wi-Fi */
@@ -593,8 +602,18 @@ int main(int argc, char **argv)
                                        glow_color[2] + (glow_core[2] - glow_color[2]) * hot};
                 /* then the ink, by its amount */
                 const float amount = dgx_get_pixel(ink, x, y) / 255.0f;
-                const float layers[2][4] = {{glow[0], glow[1], glow[2], lit}, {ink_color[0], ink_color[1], ink_color[2], amount}};
-                for (int i = 0; i < 2; ++i) {
+                /* and the soft figures: what they cover is what white does not add to black */
+                float soft[4] = {0, 0, 0, 0};
+                if (on_black) {
+                    const uint32_t k = dgx_get_pixel(on_black, x, y), w = dgx_get_pixel(on_white, x, y);
+                    const float    part[3] = {((k >> 11) & 31) / 31.0f, ((k >> 5) & 63) / 63.0f, (k & 31) / 31.0f};
+                    const float    through = (((w >> 11) & 31) / 31.0f - part[0] + ((w >> 5) & 63) / 63.0f - part[1] + (w & 31) / 31.0f - part[2]) / 3;
+                    soft[3] = through < 0 ? 1 : 1 - through;
+                    for (int i = 0; i < 3 && soft[3] > 0; ++i) soft[i] = fminf(255, 255 * part[i] / soft[3]);
+                }
+                const float layers[3][4] = {
+                    {glow[0], glow[1], glow[2], lit}, {ink_color[0], ink_color[1], ink_color[2], amount}, {soft[0], soft[1], soft[2], soft[3]}};
+                for (int i = 0; i < 3; ++i) {
                     const float over = layers[i][3], all = over + a * (1 - over);
                     if (all > 0) {
                         r = (layers[i][0] * over + r * a * (1 - over)) / all;
