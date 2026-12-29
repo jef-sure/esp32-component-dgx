@@ -1,0 +1,11 @@
+CONFIG_DGX_ENABLE_SPI=y
+CONFIG_DGX_ENABLE_IT8951=y
+
+# the M5Paper: an ESP32 with 16 MB of flash and 8 MB of PSRAM, where the picture of 260 KB lies
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPIRAM=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# app_main draws: 8 KB of stack leaves room for the deepest calls of DGX, such as
+# soft pens and shapes, and for the program's own code around them
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

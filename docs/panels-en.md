@@ -8,7 +8,7 @@ going: the [README](../README.md#getting-started).
 
 Each driver returns a `dgx_screen_t *` you can draw on. Color panels take a
 pixel depth and a channel order; monochrome panels keep a RAM buffer that DGX
-flushes for you; the e-paper panel keeps one that it shows when the program
+flushes for you; the e-paper panels keep one that they show when the program
 asks. Use `GPIO_NUM_NC` for any reset, backlight or CS line your
 board does not wire.
 
@@ -33,6 +33,7 @@ board does not wire.
 | ST7565R | mono LCD | SPI | `dgx_st7565r_init(bus, rst, backlight)` | `CONFIG_DGX_ENABLE_ST7565R` |
 | ST7920 | mono LCD | SPI | `dgx_st7920_init(bus, rst, backlight)`, its bus with `cs_high` | `CONFIG_DGX_ENABLE_ST7920` |
 | SSD1680 | e-paper of black, white and red, 128x296 and 122x250 | SPI | `dgx_ssd1680_init(bus, rst, busy, resolution)` | `CONFIG_DGX_ENABLE_SSD1680` |
+| IT8951 | e-paper of 16 grays, 960x540 of the M5Paper; the size is read from the controller | SPI with MISO, no D/C line | `dgx_it8951_init(bus, rst, hrdy)` | `CONFIG_DGX_ENABLE_IT8951` |
 | JD9165 | color TFT, 1024x600 | DSI; on RGB it is an RGB panel, the last row | `dgx_jd9165_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9165` |
 | JD9365 | color TFT, 800x1280 | DSI | `dgx_jd9365_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_JD9365` |
 | ST7701S | color TFT, 480x800 | DSI; on RGB it is an RGB panel, the last row | `dgx_st7701_init(bus, rst, backlight, color_bits, cbo, frames)` | `CONFIG_DGX_ENABLE_ST7701` |
@@ -106,8 +107,8 @@ display does for them.
 ST7920 has no command for that, and the OLED controllers mirror by their segments and rows
 only as a module wires its panel: these drivers turn the picture where they
 send it to the panel, and with `swap_xy` the screen of a 128x64 panel is
-64x128. SSD1680 puts each pixel into the picture turned as it is drawn. A few
-drivers add extras beside `dgx_screen_backlight()` and `dgx_screen_display()`:
+64x128. SSD1680 puts each pixel into the picture turned as it is drawn, and an
+IT8951 turns the picture while it takes it. A few drivers add extras beside `dgx_screen_backlight()` and `dgx_screen_display()`:
 SSD1351 has `dgx_ssd1351_brightness()`, SSD1306
 has `dgx_ssd1306_contrast()`, SSD1309 has `dgx_ssd1309_contrast()` and
 `dgx_ssd1309_column_offset()`, and SH1106 the same two under its own name,
@@ -502,6 +503,7 @@ controller takes over that bus but DGX does not set up, where they are known:
 | SSD1306, SSD1309, SH1106 | SPI, I2C | 1 | |
 | ST7565R, ST7920 | SPI | 1 | |
 | SSD1680 | SPI | 8: an ink a pixel, black, white or red | |
+| IT8951 | SPI | 4: 16 grays | |
 | JD9165, JD9365, ST7701S | DSI | 16, 24 | |
 | an RGB panel | RGB | 16 | |
 | the window on the computer | none | 16, 18; 24 with `no_bus` | |
@@ -633,3 +635,59 @@ refreshes; without it, it never sleeps, for only a reset wakes it. The
 panel keeps the picture with no power; its maker tests it with a refresh
 every 150 s, and more often than every few minutes wears it.
 [examples/ssd1680_demo](../examples/ssd1680_demo) is a working program.
+
+IT8951 is the controller of larger e-paper panels of 16 grays, with memory
+of its own; the M5Paper has one with a panel of 960x540. It has no D/C line:
+the bus is one of `dgx_spi_init()` with `GPIO_NUM_NC` for D/C, and with
+MISO, for the driver reads from the controller the size of the panel and the
+end of a refresh. `dgx_it8951_init(bus, rst, hrdy)` takes the HRDY line of
+the controller, which has to be wired, and the reset line, which the M5Paper
+does not have. Turn the power of the panel on first. The controller takes 20
+MHz, writing and reading.
+
+The driver keeps the picture in a 4-bit virtual screen, 260 KB for 960x540,
+so the board has to have PSRAM. A color is a gray, 0 (black) to 15 (white),
+in the high nibble: `15 << 4`; `dgx_screen_rgb()` gives the gray of a color,
+and soft fonts, pens and figures mix their edges. A new screen is white.
+
+Drawing changes only the picture. `dgx_it8951_refresh(scr, mode)` sends the
+rectangle around what was drawn since the last refresh, and the panel starts
+to change; `dgx_it8951_refresh_area()` does it for a rectangle of the
+program's choice.
+
+| Mode | Grays | On the M5Paper | For |
+| --- | --- | --- | --- |
+| `DGX_IT8951_GC16` | 16 | 0.47 s, the area flashes | pictures; leaves the least of the picture before |
+| `DGX_IT8951_GL16` | 16 | 0.47 s | text on white |
+| `DGX_IT8951_DU4` | 4 | 0.31 s | menus, text with soft edges |
+| `DGX_IT8951_DU` | black and white | 0.25 s | input, a clock |
+| `DGX_IT8951_A2` | black and white | 0.15 s | fast changes; leaves the most of the picture before |
+
+Table 2. The modes of a refresh of an IT8951, with the time an M5Paper takes
+for the whole panel at room temperature; a small area takes nearly as long.
+
+A mode of fewer grays shows those of the picture rounded to its own. The
+picture keeps them, and the next `dgx_it8951_refresh()` in a mode of 16
+grays shows them. A2 takes the panel only from black and white: show the
+area by DU or GC16 in black and white before the first A2. After a number of
+fast refreshes, one of the whole screen in GC16 clears the traces.
+
+Sending comes before the change: 105 ms for all of 960x540 at 20 MHz, less
+for a part. DU and A2 are sent at a bit a pixel, in a quarter of that time,
+when the area begins and ends at multiples of 32 pixels across the panel,
+the side of 960. The controller goes from grays to a bit a pixel and back
+only while nothing changes, so a refresh that needs the other one waits.
+
+`dgx_it8951_refresh()` returns once the picture is sent, and
+`dgx_it8951_busy()` is true until the panel has changed. Up to 16 areas that
+do not overlap change at once; one over an area still changing waits until
+the panel has finished. Drawing never waits. `dgx_screen_refresh()`, the
+call common to all displays, is a refresh in GC16, and `dgx_screen_busy()`
+the same as `dgx_it8951_busy()`.
+
+`dgx_it8951_clear()` makes the panel white whatever it shows, in 1.4 s: call
+it when the power of the panel has been off, for the controller does not
+know then what is on it. `dgx_it8951_sleep()` puts the controller to sleep;
+the next refresh wakes it in 5 ms. The voltage VCOM of the panel is left as
+the controller has it.
+[examples/it8951_demo](../examples/it8951_demo) is a working program.

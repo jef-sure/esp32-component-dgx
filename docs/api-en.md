@@ -625,8 +625,8 @@ for several boards, asks the screen: `dgx_screen_rgb(scr, r, g, b)` from
 packers above give, on 32 bits the color opaque, `0xFFRRGGBB`. A screen of
 fewer bits has no colors and gets the brightness of the color: 0 or 1 on a
 1-bit screen; one of 16 levels in the high nibble on a 4-bit one,
-`0x00` .. `0xF0`, as the SSD1322 takes it; 0 .. 255 on an 8-bit one. Every
-value is one the screen draws as it is. The inks of e-paper are not a
+`0x00` .. `0xF0`, as the SSD1322 and the IT8951 take it; 0 .. 255 on an 8-bit one. Every
+value is one the screen draws as it is. The inks of black, white and red e-paper are not a
 brightness: `dgx_rgb_to_bwr()` gives them.
 
 #### Tables for 8-bit screens
@@ -1228,7 +1228,7 @@ dgx_bus_protocols_t *bus = dgx_qspi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_N
 - `init_hz`: the commands that set the panel up go at this clock, whatever
   comes after them at `clock_speed_hz`. It holds for the drivers that set
   their panel up with a table for `dgx_lcd_init()`: all color panels on SPI
-  and QSPI. Those of monochrome panels, of the SSD1322 and of the SSD1680
+  and QSPI. Those of monochrome panels, of the SSD1322, SSD1680 and IT8951
   do not, and go at `clock_speed_hz`.
 - `commands_at_init_hz`, with `init_hz`: the commands after the set-up go at
   it too, the windows, the turns and the brightness; only pixels go at
@@ -1317,7 +1317,7 @@ and a call the display has no use for returns `ESP_ERR_NOT_SUPPORTED`.
 | `dgx_screen_wait(scr)` | Wait until the display has taken everything sent to it: before the memory the pixels came from is freed or changed, before timing, before another device of the same bus is used. Nothing to wait for on a virtual screen. |
 
 Table 5. What each display does for the four calls; a dash is `ESP_ERR_NOT_SUPPORTED`.
-The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the SSD1680.
+The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the SSD1680 and the IT8951.
 
 | Display | Orientation | Backlight | Display on/off | Brightness |
 | --- | --- | --- | --- | --- |
@@ -1329,6 +1329,7 @@ The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the
 | SSD1306, SSD1309, SH1106 | in the memory of the screen | - | yes | the contrast, doubled every 32 levels: 1 at level 0, 16 at 128, 255 at 255 |
 | SSD1322 | in the memory of the screen | - | yes | the contrast, 256 steps; `dgx_ssd1322_brightness()` sets the master current |
 | SSD1680 (e-paper) | yes | - | - | - |
+| IT8951 (e-paper) | by the controller; with the axes swapped the picture is cleared | - | - | - |
 | ST7565R | in the memory of the screen | the line | yes | - |
 | ST7920 | in the memory of the screen | the line | yes | - |
 | JD9165, JD9365, ST7701S (MIPI-DSI) | by the bus, in the frame buffer | the line | DISPON / DISPOFF beside the video | - |
@@ -1411,7 +1412,8 @@ frame must be composed before it is sent.
 An e-paper panel (SSD1680) is the exception: its `update_screen()` does
 nothing, for a change of the panel takes about 20 s. Drawing changes the
 picture in RAM, and `dgx_ssd1680_refresh()` sends the whole of it and starts
-the change; `dgx_ssd1680_busy()` is true until the panel is done.
+the change; `dgx_ssd1680_busy()` is true until the panel is done. An IT8951 is
+shown so too, by `dgx_it8951_refresh()`, which sends the rectangle that has changed.
 
 Declared in [include/dgx_screen.h](../include/dgx_screen.h):
 
@@ -1762,6 +1764,7 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_ST7565R` | `drivers/st7565r.c` | needs SPI; selects `V_BW_SCREEN` |
 | `CONFIG_DGX_ENABLE_ST7920` | `drivers/st7920.c` | needs SPI; selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_SSD1680` | `drivers/ssd1680.c` | needs SPI |
+| `CONFIG_DGX_ENABLE_IT8951` | `drivers/it8951.c` | needs SPI; selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_JD9165` | `drivers/jd9165.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_JD9365` | `drivers/jd9365.c` | needs DSI |
 | `CONFIG_DGX_ENABLE_ST7701` | `drivers/st7701.c` | needs DSI |
@@ -1798,7 +1801,7 @@ A couple of practical limitations are worth knowing up front:
 
 - **Pixel readback works only from RAM.** `get_pixel()` reads virtual screens,
   panels that draw into a virtual back screen first (ST7920, SSD1306,
-  SSD1309, SH1106, ST7565R, SSD1322, SSD1680) and a DSI display, whose frame buffer is memory of the chip
+  SSD1309, SH1106, ST7565R, SSD1322, SSD1680, IT8951) and a DSI display, whose frame buffer is memory of the chip
   (JD9165, JD9365, ST7701S) and an RGB display. Direct panels (ILI9341, ST7789, ...) return 0: many SPI modules
   have no MISO line at all, and where RAMRD works it is far too slow.
   A CO5300 or an AXS15231B made with `no_copy` keeps no picture and returns 0 too. If you

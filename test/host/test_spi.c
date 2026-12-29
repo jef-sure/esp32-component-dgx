@@ -266,6 +266,7 @@ static long direct_transfers, acquires; /* transfers by the registers of the hos
 static long queued_while_held;          /* pixels queued for DMA by a device that holds the bus */
 static spi_device_handle_t model_other; /* a device of the program on the host, not the display: what it sends goes elsewhere */
 static long                other_transfers;
+static long                reads; /* transfers that took what the display sent */
 static long queue_calls, refused_call; /* the queued transfer of that number is refused, as when the driver has no memory to copy it */
 static long queued_short;              /* transfers of 4 bytes at most that were queued, not polled */
 #ifdef SPI_TRANS_DMA_USE_PSRAM
@@ -448,6 +449,12 @@ static void model_wire(spi_device_handle_t dev, spi_transaction_t *t, bool late)
     }
     ++transfers;
     if ((long)n > longest_transfer) longest_transfer = (long)n;
+    if (t->rx_buffer) {
+        /* what the display answers: every byte turned over */
+        CHECK(t->rx_buffer != t->tx_buffer && dev->queued == 0);
+        for (size_t i = 0; i < n; ++i) ((uint8_t *)t->rx_buffer)[i] = (uint8_t)~bytes[i];
+        ++reads;
+    }
     if (dev->cfg.command_bits) {
         /* QSPI: the command of the panel in the middle byte of the address */
         const uint8_t command = (uint8_t)(t->addr >> 8);
@@ -1393,6 +1400,60 @@ static void test_two_clocks(bool qspi, bool programs_host, bool always, int apb)
     model_apb = 80 * 1000 * 1000;
 }
 
+/*
+ * Bytes read while others are sent: one transfer, at the clock of pixels, after everything sent before it, on a bus that
+ * is let go of or kept, with one clock or two. QSPI does not read.
+ */
+static void test_exchange(bool programs_host, bool two_clocks)
+{
+    static uint8_t frame[PW * PH * 2], in[40];
+    uint8_t        out[40];
+    panel_reset(2);
+    dc_pin                           = 2;
+    const dgx_spi_options_t  options = {.init_hz = two_clocks ? 10 * 1000 * 1000 : 0};
+    const spi_bus_config_t   hcfg    = {.mosi_io_num = 13, .miso_io_num = 12, .sclk_io_num = 14, .quadwp_io_num = -1, .quadhd_io_num = -1};
+    if (programs_host) CHECK(spi_bus_initialize(SPI2_HOST, &hcfg, SPI_DMA_CH_AUTO) == ESP_OK);
+    dgx_bus_protocols_t *bus = programs_host ? dgx_spi_init_on_bus_with(SPI2_HOST, 15, 2, 40 * 1000 * 1000, &options)
+                                             : dgx_spi_init_with(SPI2_HOST, SPI_DMA_CH_AUTO, 13, 12, 14, 15, 2, 40 * 1000 * 1000, &options);
+    CHECK(bus && bus->exchange);
+    if (!bus) return;
+    static dgx_screen_with_bus_t s;
+    screen_on(&s, bus, 16);
+    dgx_screen_t *model = dgx_vscreen_init(PW, PH, 16, DgxScreenRGB);
+    for (int round = 0; round < 20; ++round) {
+        /* pixels by DMA on their way, and a pixel by the registers of the host */
+        const uint32_t color = (uint32_t)rnd(0, 0xffff);
+        for (size_t i = 0; i < sizeof(frame); i += 2) frame[i] = (uint8_t)(color >> 8), frame[i + 1] = (uint8_t)color;
+        if (round & 1) {
+            s.scr.set_area(&s.scr, 0, PW - 1, 0, PH - 1);
+            s.scr.write_area(&s.scr, frame, sizeof(frame) * 8u);
+            dgx_fill_rectangle(model, 0, 0, PW, PH, color);
+        } else {
+            dgx_set_pixel(&s.scr, round, 3, color), dgx_set_pixel(model, round, 3, color);
+        }
+        bus->sync_write(bus);
+        if (two_clocks) bus->init_clock(bus, round & 2);
+        const uint8_t madctl = 0x48;
+        if (!(round & 2)) bus->write_command(bus, 0x36), bus->write_data(bus, &madctl, 8);
+        panel_command        = 0x36; /* takes any parameters */
+        const int  bytes     = rnd(1, (int)sizeof(out));
+        const long r0        = reads, t0 = transfers;
+        for (int i = 0; i < bytes; ++i) out[i] = (uint8_t)rnd(0, 255);
+        CHECK(bus->exchange(bus, out, in, (uint32_t)bytes * 8u));
+        int wrong = 0;
+        for (int i = 0; i < bytes; ++i) wrong += in[i] != (uint8_t)~out[i];
+        CHECK(wrong == 0 && reads == r0 + 1 && transfers == t0 + 1);
+        if (two_clocks) bus->init_clock(bus, false);
+    }
+    CHECK(panel_wrong(model) == 0 && stray_bytes == 0 && unknown_commands == 0);
+    dgx_screen_destroy(&model);
+    bus->dispose_bus(bus);
+    if (programs_host) CHECK(spi_bus_free(SPI2_HOST) == ESP_OK);
+    bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, 21, 48, 40, 39, 47, 45, 40 * 1000 * 1000);
+    CHECK(bus && !bus->exchange);
+    if (bus) bus->dispose_bus(bus);
+}
+
 /* no init_hz, or one no slower than the pixels: one clock, and no call to change it */
 static void test_one_clock(void)
 {
@@ -1412,6 +1473,7 @@ int main(void)
     for (int i = 0; i < 8; ++i) test_two_clocks(i & 1, i & 2, i & 4, 80 * 1000 * 1000);
     test_two_clocks(true, false, true, 60 * 1000 * 1000); /* the source divided by the chip before the host divides it */
     test_one_clock();
+    for (int i = 0; i < 4; ++i) test_exchange(i & 1, i & 2);
     test_spi(16, 0, 2);
     test_spi(24, 0, 2);
     test_spi(16, 1000, 2);

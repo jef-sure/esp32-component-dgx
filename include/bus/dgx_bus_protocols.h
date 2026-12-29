@@ -45,6 +45,18 @@ typedef bool (*dgx_bus_sends_from_func)(struct dgx_bus_protocols_t *bus, const v
 typedef void (*dgx_bus_hold_func)(struct dgx_bus_protocols_t *bus);
 typedef void (*dgx_bus_init_clock_func)(struct dgx_bus_protocols_t *bus, bool on);
 
+/**
+ * @brief Send bytes to the display and take the ones it sends at the same time, in one transfer with one chip select around it.
+ *
+ * What was sent before has gone first, and this has come when the call returns.
+ *
+ * @param out     The bytes to send, as data.
+ * @param in      Where those of the display go, as many; not the memory of `out`.
+ * @param lenbits The length of either in bits, whole bytes, no more than the buffer of the bus holds.
+ * @return false when the transfer failed; `in` holds nothing of use then.
+ */
+typedef bool (*dgx_bus_exchange_func)(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t lenbits);
+
 /*
  * Special protocol functions
  */
@@ -257,6 +269,7 @@ typedef struct dgx_bus_protocols_t {
      * its table and with false after it. NULL for a bus with one clock.
      */
     dgx_bus_init_clock_func init_clock;
+    dgx_bus_exchange_func exchange; /*!< NULL for a bus that does not read what its display sends */
 } dgx_bus_protocols_t;
 
 /**

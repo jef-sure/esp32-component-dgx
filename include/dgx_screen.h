@@ -340,7 +340,8 @@ static inline esp_err_t dgx_screen_contrast(dgx_screen_t *_scr, uint8_t level)
  * Returns once the picture is sent; the panel then changes it for seconds,
  * while dgx_screen_busy() is true. A call before the change before it has
  * ended waits for that end. How often a panel may be refreshed is told by its
- * driver, see dgx_ssd1680_refresh().
+ * driver, see dgx_ssd1680_refresh(). An IT8951 is refreshed in 16 grays,
+ * where something was drawn; dgx_it8951_refresh() has its faster modes.
  *
  * @return ESP_OK, or ESP_ERR_NOT_SUPPORTED for a display that shows what is
  *         drawn by itself.

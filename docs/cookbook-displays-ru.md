@@ -13,6 +13,7 @@
 
 - [Монохромный OLED](#монохромный-oled)
 - [Электронная бумага: чёрный, белый и красный](#электронная-бумага-чёрный-белый-и-красный)
+- [Электронная бумага: 16 оттенков серого](#электронная-бумага-16-оттенков-серого)
 - [Дисплей MIPI-DSI без разрывов](#дисплей-mipi-dsi-без-разрывов)
 - [Поворот экрана](#поворот-экрана)
 - [Рисование из нескольких задач](#рисование-из-нескольких-задач)
@@ -83,6 +84,40 @@ while (dgx_ssd1680_busy(paper)) vTaskDelay(pdMS_TO_TICKS(100));
 Пока панель меняется, программа может рисовать следующую картинку;
 следующий вызов драйвера дождётся конца. Цвета здесь — не уровни, которые
 смешиваются, поэтому шрифт с мягкими краями рисуется с `DGX_FONT_MONO`.
+
+## Электронная бумага: 16 оттенков серого
+
+Панель M5Paper с контроллером IT8951. Рисование меняет картинку в ОЗУ, 260
+КБ в PSRAM; панель показывает её по вызову `dgx_it8951_refresh()` за
+0,15-0,47 с, смотря по режиму, и держит без питания. Цвет — оттенок серого в
+старшей тетраде, от `0 << 4`, чёрного, до `15 << 4`, белого.
+
+```c
+#include "bus/dgx_spi_esp32.h"
+#include "drivers/it8951.h"
+#include "fonts/DejaVuSansBook32.h"
+
+// the M5Paper; GPIO 2 and 23, the power of the board and of the panel, are high already
+dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
+                                        GPIO_NUM_15, GPIO_NUM_NC, 20 * 1000 * 1000); // MOSI, MISO, SCK, CS, no D/C
+dgx_screen_t *paper = dgx_it8951_init(bus, GPIO_NUM_NC, GPIO_NUM_27); // no reset line, HRDY
+dgx_it8951_clear(paper); // once after the power comes on
+
+dgx_font_context_t text = {.scr = paper, .font = &DejaVuSansBook32, .color = 0 << 4};
+dgx_font_draw(&text, 40, 80, "Hello");
+dgx_fill_circle(paper, 480, 270, 100 | DGX_PEN_SOFT, 9 << 4);
+dgx_it8951_refresh(paper, DGX_IT8951_GC16);
+
+dgx_fill_rectangle(paper, 64, 400, 128, 64, 0 << 4); // a button pressed
+dgx_it8951_refresh(paper, DGX_IT8951_DU);            // sends this rectangle only
+```
+
+`DGX_IT8951_GC16` нужен для картинок, `DGX_IT8951_DU` и ещё более быстрый
+`DGX_IT8951_A2` показывают только чёрный и белый. Они оставляют следы
+прошлой картинки; их убирает обновление всего экрана в GC16, которое стоит
+делать время от времени. Вызов возвращается, когда картинка отправлена, а
+`dgx_it8951_busy()` говорит, меняется ли ещё панель. Все режимы и их время —
+в [списке панелей](panels-ru.md).
 
 ## Дисплей MIPI-DSI без разрывов
 

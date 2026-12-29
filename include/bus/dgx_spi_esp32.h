@@ -101,8 +101,9 @@ typedef struct {
      * at it, pixels and the commands after them at clock_speed_hz. For a panel
      * that takes pixels at a clock its set-up is not sure at. 0, or no less
      * than clock_speed_hz, for one clock. Rounded as every SPI clock, to what
-     * the host can make. The drivers of monochrome panels and of the SSD1322
-     * and SSD1680 send their set-up without dgx_lcd_init(), at clock_speed_hz.
+     * the host can make. The drivers of monochrome panels and of the SSD1322,
+     * SSD1680 and IT8951 send their set-up without dgx_lcd_init(), at
+     * clock_speed_hz.
      */
     int init_hz;
     /*!

@@ -479,6 +479,7 @@ the RGB LED to a web page, an NTP clock and BLE:
 
 - <a id="a-monochrome-oled"></a>[A monochrome OLED](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#a-monochrome-oled): SSD1306, SSD1309, SH1106, ST7565R and ST7920, drawn with the same functions.
 - <a id="an-e-paper-panel-of-black-white-and-red"></a>[An e-paper panel of black, white and red](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#an-e-paper-panel-of-black-white-and-red): an SSD1680 panel: draw, refresh, and keep the image with the power off.
+- <a id="an-e-paper-panel-of-16-grays"></a>[An e-paper panel of 16 grays](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#an-e-paper-panel-of-16-grays): the panel of an M5Paper behind an IT8951: pictures in 16 grays, fast changes in black and white.
 - <a id="a-mipi-dsi-display-without-tearing"></a>[A MIPI-DSI display without tearing](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#a-mipi-dsi-display-without-tearing): two frame buffers on an ESP32-P4, a whole frame in one batch.
 - <a id="rotate-the-screen"></a>[Rotate the screen](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#rotate-the-screen): landscape, upside down or mirrored, with one call.
 - <a id="draw-from-several-tasks"></a>[Draw from several tasks](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/cookbook-displays-en.md#draw-from-several-tasks): one task owns the display, or a mutex protects each batch.
@@ -545,6 +546,7 @@ idf.py flash monitor
 | [nv3007_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/nv3007_demo) | ESP32-C3 with a 2.79" 142x428 NV3007 bar module on SPI | a check of a display module: named colors and gradients, all eight orientations, fill time, lines one pixel wide |
 | [ssd1322_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1322_demo) | ESP32 with a 3.12" SSD1322 OLED on the 8-bit parallel bus | 16 shades of gray, text in two fonts, lines and circles, a gray gradient |
 | [ssd1680_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/ssd1680_demo) | ESP32 with the WeAct Studio 2.9" black, white and red e-paper module | text, three colors and shapes in landscape, all eight orientations; the refresh time in the log |
+| [it8951_demo](https://github.com/jef-sure/esp32-component-dgx/tree/main/examples/it8951_demo) | M5Paper: an ESP32 with a 960x540 e-paper panel of 16 grays | the grays, soft edges, the five refresh modes, a fast counter, all eight orientations; the refresh times in the log |
 
 The CYD (Cheap Yellow Display) is the ESP32-2432S028R board: an ESP32 with a
 320x240 ILI9341 on SPI.
@@ -756,7 +758,8 @@ How it was measured, and the smallest heap each program runs with:
 - Panel drivers for ST7735, ST7789, ST7796S, ILI9341, NV3041A, NV3007, ST77916,
   GC9A01, GC9B72, SSD1351, SSD1306, SSD1309, SH1106, ST7565R, ST7920, SSD1322,
   JD9165, JD9365, ST7701S and AXS15231B, CO5300 for AMOLED displays, and
-  SSD1680 for black, white and red e-paper. Parallel RGB panels are configured
+  SSD1680 for black, white and red e-paper and IT8951 for e-paper of 16 grays.
+  Parallel RGB panels are configured
   by their timing.
 - SPI, QSPI, I2C, 8-bit parallel (I80), parallel RGB and MIPI-DSI buses, each
   on the chips that support it: see [Chips](#chips).

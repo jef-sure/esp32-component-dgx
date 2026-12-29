@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+Added:
+
+- **IT8951, the controller of e-paper panels of 16 grays**, with the M5Paper
+  and its panel of 960x540 as the first board: `dgx_it8951_init()`. Drawing
+  changes a picture in PSRAM, and `dgx_it8951_refresh()` sends what has changed
+  and shows it in one of five modes, from 16 grays in 0.47 s to black and white
+  in 0.15 s. Areas that do not overlap change at the same time. The size of the
+  panel is read from the controller. See docs/panels-en.md and
+  `examples/it8951_demo`.
+- The SPI bus reads: `exchange` of `dgx_bus_protocols_t`, for drivers of
+  controllers that answer. Other displays go as before.
+
 ## 0.13.5 - 2026-12-29
 
 QR codes, dithering for 16-bit screens, and faster pictures: a card in

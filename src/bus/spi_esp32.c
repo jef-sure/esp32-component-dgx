@@ -354,6 +354,23 @@ DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const ui
     }
 }
 
+/* data both ways: a controller with no D/C line may answer, as an IT8951 does. At the clock of pixels */
+static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len)
+{
+    dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
+    if (len == 0) return true;
+    dgx_spi_dev_ready(&bus->dev);
+    spi_transaction_t *trans = &bus->dev.trans_sync;
+    memset(trans, 0, sizeof(*trans));
+    trans->length    = len;
+    trans->tx_buffer = out;
+    trans->rx_buffer = in;
+    trans->user      = set_dc_pin(bus->dcio, 1);
+    const esp_err_t rc = spi_device_polling_transmit(bus->dev.spi, trans);
+    if (rc != ESP_OK) ESP_LOGE(TAG, "reading %u bits failed: %s", (unsigned)len, esp_err_to_name(rc));
+    return rc == ESP_OK;
+}
+
 /* the next of trans_data made a transfer of pixels with the head of its bus; the transfers before it no longer use it */
 DGX_HOT static spi_transaction_t *dgx_spi_dev_trans(dgx_spi_dev_t *dev, const uint8_t *data, uint32_t len, const dgx_spi_head_t *head)
 {
@@ -891,6 +908,7 @@ static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_
     protocols->memory_allocator    = dgx_spi_dev_memory;
     protocols->hold                = dgx_spi_dev_hold;
     protocols->release             = dgx_spi_dev_release;
+    protocols->exchange            = dgx_spi_exchange;
     bus->dcio                      = dc;
     bus->set_dc                    = dgx_spi_no_dc;
     spi_device_interface_config_t devcfg;
@@ -900,9 +918,10 @@ static dgx_bus_protocols_t *dgx_spi_attach(spi_host_device_t host_id, bool owns_
     devcfg.queue_size     = DGX_SPI_QUEUE_SIZE;
     /*
      * No dummy cycles to make up for the delay of MISO through the GPIO
-     * matrix: DGX does not read the display back, and an ESP32 refuses a
+     * matrix: DGX reads hardly any display back, and an ESP32 refuses a
      * full-duplex device that would need them, one faster than 26.7 MHz on
-     * pins of the GPIO matrix (spi_hal_cal_clock_conf() of IDF).
+     * pins of the GPIO matrix (spi_hal_cal_clock_conf() of IDF). What is
+     * read, by dgx_spi_exchange(), has to come in time without them.
      */
     devcfg.flags = SPI_DEVICE_NO_DUMMY | (options && options->cs_high ? SPI_DEVICE_POSITIVE_CS : 0);
     if (dc >= 0) {
