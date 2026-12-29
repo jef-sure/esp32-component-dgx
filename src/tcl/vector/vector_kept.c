@@ -283,8 +283,7 @@ dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, co
             known = known && was->varies;
             if (g.kind == DGXT_NUM_INT) {
                 /* the vector instructions were chosen for the ends */
-                const bool wider = widen(&was->ends, was->bits), more = widen(&was->ends, g.bits);
-                if ((wider || more) && known && k->ready.bits) known = false;
+                if (widen(&was->ends, g.bits) && k->ready.bits) known = false;
             }
             was->varies = news = true;
             was->bits          = g.bits;

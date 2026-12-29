@@ -187,7 +187,7 @@ static int32_t i32_at(const uint8_t *p)
 
 /* by the opcodes from DGXT_I_JOINED on (code.h) */
 // clang-format off
-const uint8_t dgxt_joined[DGXT_I_JOINED_END - DGXT_I_JOINED][DGXT_JOINED_MAX] = {
+const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX] = {
 #define J(op) [DGXT_I_##op - DGXT_I_JOINED]
     J(ADD_LLS)         = {DGXT_I_LOAD_L, DGXT_I_ADD_L},
     J(SUB_LLS)         = {DGXT_I_LOAD_L, DGXT_I_SUB_L},
@@ -224,6 +224,8 @@ const uint8_t dgxt_joined[DGXT_I_JOINED_END - DGXT_I_JOINED][DGXT_JOINED_MAX] = 
     J(JUMP_CMP_SF)     = {DGXT_I_PUSH_FLOAT, DGXT_I_JUMP_CMP},
     J(JUMP_CMP_SL)     = {DGXT_I_LOAD_L, DGXT_I_JUMP_CMP},
     J(FOREACH_NEXT_LL) = {DGXT_I_FOREACH_NEXT_L, DGXT_I_STORE_L_VOID},
+    J(INCR_JUMP_LK)    = {DGXT_I_INCR_L_K, DGXT_I_JUMP_CMP_LK},
+    J(INCR_JUMP_LL)    = {DGXT_I_INCR_L_K, DGXT_I_JUMP_CMP_LL},
 #undef J
 };
 // clang-format on
@@ -273,6 +275,10 @@ uint32_t dgxt_joined_len(const uint8_t *code, uint32_t size, uint32_t pc, uint8_
         case DGXT_I_FOREACH_NEXT_L:
             ok = in.a == 1 && in.counts[0] == 1;
             break;
+        case DGXT_I_JUMP_CMP_LK:
+        case DGXT_I_JUMP_CMP_LL:
+            ok = in.a == code[pc + 1]; /* the local counted */
+            break;
         default:
             break;
         }
@@ -292,7 +298,7 @@ static uint8_t joins_at(const uint8_t *code, uint32_t size, uint32_t pc, uint32_
     uint8_t  best   = 0;
     uint32_t second = pc + first < size ? code[pc + first] : DGXT_I_INVALID;
     *len            = 0;
-    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_JOINED_END; op++) {
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
         const uint8_t *of = dgxt_joined[op - DGXT_I_JOINED];
         if (of[0] != code[pc] || of[1] != second) continue;
         uint32_t n = dgxt_joined_len(code, size, pc, (uint8_t)op);
@@ -444,7 +450,7 @@ bool dgxt_insn_decode(const uint8_t *code, uint32_t size, uint32_t pc, dgxt_insn
     memset(in, 0, sizeof *in);
     in->target = DGXT_NONE16;
     if (op == DGXT_I_INVALID || op >= DGXT_I_COUNT) return false;
-    if (op >= DGXT_I_JOINED && op < DGXT_I_JOINED_END) {
+    if (dgxt_insn_joined((uint8_t)op)) {
         in->joined = (uint8_t)op;
         op         = dgxt_insn_first((uint8_t)op);
     }

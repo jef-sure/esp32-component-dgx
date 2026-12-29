@@ -455,7 +455,8 @@ typedef struct dgxt_ulist
  * The cell of a value, defined in dgx_tcl.h, as a program passes values to
  * the interpreter and back: kind; aux8 DGXT_CTEXT bits 0-7 of the length,
  * DGXT_ALIAS and DGXT_FIELD DGXT_LINK_*; aux16 DGXT_CTEXT bits 8-23 of the
- * length, DGXT_CODE the block; then the word: i, f, str, bytes, list, dict,
+ * length, DGXT_CODE the block; both of DGXT_REF the mark of a vector, or 0
+ * (vector_word() of vm.c); then the word: i, f, str, bytes, list, dict,
  * strct, ustr, ulist, ctext, mod, link, late, obj (an object of a
  * reference-counted kind), word (DGXT_FRAME: the word of state of a command
  * in C).
@@ -1613,14 +1614,20 @@ typedef struct
 /* The mnemonics the listing gives, by opcode. */
 extern const char *const dgxt_insn_names[DGXT_I_COUNT];
 
-/* the opcodes of the instructions a joined one stands for, in their order, 0 after the last */
+/* by the opcodes from DGXT_I_JOINED on: those of the instructions a joined one stands for, in their order, 0 after the last; 0 for one not joined */
 #define DGXT_JOINED_MAX 5
-extern const uint8_t dgxt_joined[DGXT_I_JOINED_END - DGXT_I_JOINED][DGXT_JOINED_MAX];
+extern const uint8_t dgxt_joined[DGXT_I_COUNT - DGXT_I_JOINED][DGXT_JOINED_MAX];
+
+/* whether op is a joined instruction */
+static inline bool dgxt_insn_joined(uint8_t op)
+{
+    return op >= DGXT_I_JOINED && op < DGXT_I_COUNT && dgxt_joined[op - DGXT_I_JOINED][0];
+}
 
 /* the opcode of the first instruction op stands for: op itself unless it is joined */
 static inline uint8_t dgxt_insn_first(uint8_t op)
 {
-    return op >= DGXT_I_JOINED && op < DGXT_I_JOINED_END ? dgxt_joined[op - DGXT_I_JOINED][0] : op;
+    return dgxt_insn_joined(op) ? dgxt_joined[op - DGXT_I_JOINED][0] : op;
 }
 
 /* the bytes of the instructions at pc of code when they are those op, a joined instruction, stands for; else 0 */

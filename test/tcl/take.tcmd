@@ -2,3 +2,5 @@
 prefix tcl_take_
 command take {v value} {write bool}
 command spoil {v value} {given value} {count int}
+command pass {v value}
+command passed

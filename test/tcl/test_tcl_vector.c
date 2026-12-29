@@ -80,13 +80,14 @@ static void read_cmds(const char *path, const char *name)
     CHECK(n > 0 && dgxt_tcmd_read(&cmds, name, text, n, &err));
 }
 
-static dgx_tcl_t tcl;
+/* two interpreters, and the one the scripts run in */
+static dgx_tcl_t tcls[2], *tcl = tcls;
 
 static void setup(void)
 {
     const dgx_tcl_config_t config = {.memory = &memory, .stack_cells = 200, .output = put_out, .error = put_error};
     out[0] = error[0] = 0;
-    CHECK(dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(&tcl, &dgx_tcl_vector_commands, NULL) == DGX_TCL_OK);
+    CHECK(dgx_tcl_init(tcl, &config) == DGX_TCL_OK && dgx_tcl_add_commands(tcl, &dgx_tcl_vector_commands, NULL) == DGX_TCL_OK);
 }
 
 static bool run(const char *text)
@@ -103,13 +104,12 @@ static bool run(const char *text)
     }
     modules[nmodules] = module;
     sizes[nmodules++] = size;
-    return dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK &&
-           dgx_tcl_step(&tcl, 0, 20000000) == -1;
+    return dgx_tcl_load(tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(tcl, &unit, 0) == DGX_TCL_OK && dgx_tcl_step(tcl, 0, 20000000) == -1;
 }
 
 static void done(void)
 {
-    dgx_tcl_deinit(&tcl);
+    dgx_tcl_deinit(tcl);
     while (nmodules)
         nmodules--, dgxt_free(&cmem, modules[nmodules], sizes[nmodules]);
     CHECK(memory.used == 0);
@@ -207,7 +207,7 @@ static void test_gradient(void)
     static uint16_t         lut[256], pixels[256];
     static dgx_tcl_vector_t v = DGX_TCL_VECTOR(DGX_TCL_VECTOR_RGB565, pixels, 256);
     setup();
-    CHECK(dgx_tcl_ref_add(&tcl, "&lut", &dgx_tcl_vector_vector_type, &v) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&lut", &dgx_tcl_vector_vector_type, &v) == DGX_TCL_OK);
     PUTS("vector fill &lut 0x102030 -to 0xf0a005\n", "");
     dgx_lut_gradient(lut, 0, 256, 0x102030, 0xf0a005);
     CHECK(!memcmp(lut, pixels, sizeof lut));
@@ -331,8 +331,8 @@ static void test_shared(void)
     static uint8_t          bytes[4];
     static dgx_tcl_vector_t ones = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT1, bytes, 16), fours = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT4, bytes + 2, 4);
     setup();
-    CHECK(dgx_tcl_ref_add(&tcl, "&ones", &dgx_tcl_vector_vector_type, &ones) == DGX_TCL_OK &&
-          dgx_tcl_ref_add(&tcl, "&fours", &dgx_tcl_vector_vector_type, &fours) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&ones", &dgx_tcl_vector_vector_type, &ones) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(tcl, "&fours", &dgx_tcl_vector_vector_type, &fours) == DGX_TCL_OK);
     PUTS("vector set &ones 0 {1 0 0 0 0 0 1 0 0 1}\nvector set &fours 0 {1 2 3 4}\n", "");
     CHECK(bytes[0] == 0x82 && bytes[1] == 0x40 && bytes[2] == 0x12 && bytes[3] == 0x34);
     done();
@@ -490,8 +490,8 @@ static void test_lent(void)
     static int16_t          mine[4]  = {1, 2, 3, 4};
     static dgx_tcl_vector_t field = DGX_TCL_VECTOR(DGX_TCL_VECTOR_INT16, mine, 4), table = DGX_TCL_VECTOR_CONST(DGX_TCL_VECTOR_UINT8, fixed, 3);
     setup();
-    CHECK(dgx_tcl_ref_add(&tcl, "&field", &dgx_tcl_vector_vector_type, &field) == DGX_TCL_OK);
-    CHECK(dgx_tcl_ref_add(&tcl, "&table", &dgx_tcl_vector_vector_type, &table) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&field", &dgx_tcl_vector_vector_type, &field) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&table", &dgx_tcl_vector_vector_type, &table) == DGX_TCL_OK);
     PUTS("vector set &field 1 -7\nputs [vector get &field]\nset p [vector part &field 2 2]\nvector fill $p 8\nputs [vector get &table 1 2]\n",
          "1 -7 3 4\n20 30\n");
     CHECK(mine[0] == 1 && mine[1] == -7 && mine[2] == 8 && mine[3] == 8);
@@ -499,7 +499,7 @@ static void test_lent(void)
     /* what C put there and no word of Tcl gives */
     static float            odd[2]  = {NAN, INFINITY};
     static dgx_tcl_vector_t strange = DGX_TCL_VECTOR(DGX_TCL_VECTOR_FLOAT, odd, 2);
-    CHECK(dgx_tcl_ref_add(&tcl, "&odd", &dgx_tcl_vector_vector_type, &strange) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&odd", &dgx_tcl_vector_vector_type, &strange) == DGX_TCL_OK);
     PUTS("puts [vector get &odd]\nputs [vector get &odd 0]\n", "NaN Inf\nNaN\n");
     /* constants are read and not written, their parts too */
     PUTS("set w [vector new uint8 3]\n"
@@ -509,7 +509,7 @@ static void test_lent(void)
     /* an array of rows */
     static uint8_t          cells[3][4];
     static dgx_tcl_vector_t grid = DGX_TCL_VECTOR_ROWS(DGX_TCL_VECTOR_UINT8, cells, 4, 3);
-    CHECK(dgx_tcl_ref_add(&tcl, "&grid", &dgx_tcl_vector_vector_type, &grid) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&grid", &dgx_tcl_vector_vector_type, &grid) == DGX_TCL_OK);
     PUTS("puts [vector size &grid]\nvector fill [vector part &grid {1 2} {2 1}] 6\n", "4 3\n");
     CHECK(cells[2][1] == 6 && cells[2][2] == 6 && !cells[2][0] && !cells[2][3] && !cells[1][1]);
     PUTS("catch {vector destroy &table} m; puts $m\n", "\"&table\" is the program's and cannot be destroyed\n");
@@ -572,8 +572,8 @@ static void test_c(void)
     static const int16_t    fixed[2] = {5, 6};
     static dgx_tcl_vector_t table    = DGX_TCL_VECTOR_CONST(DGX_TCL_VECTOR_INT16, fixed, 2);
     setup();
-    CHECK(dgx_tcl_add_commands(&tcl, &tcl_take_commands, NULL) == DGX_TCL_OK &&
-          dgx_tcl_ref_add(&tcl, "&table", &dgx_tcl_vector_vector_type, &table) == DGX_TCL_OK);
+    CHECK(dgx_tcl_add_commands(tcl, &tcl_take_commands, NULL) == DGX_TCL_OK &&
+          dgx_tcl_ref_add(tcl, "&table", &dgx_tcl_vector_vector_type, &table) == DGX_TCL_OK);
     PUTS("set v [vector new int16 5000]\nvector set $v 0 {42 43}\nputs [take $v 1]\nvector destroy $v\n", "42\n");
     /* destroyed by the script, and still held in C */
     CHECK(held && held->count == 5000 && ((int16_t *)held->data)[1] == 43);
@@ -711,6 +711,82 @@ static void test_joined(void)
 }
 
 /* every way of the executor to an element beside the same by a list, in a procedure and with global variables */
+/* a value kept in C, which another interpreter is given */
+static dgx_tcl_value_t passed;
+
+dgx_tcl_status_t tcl_take_pass(dgx_tcl_call_t *call, dgx_tcl_value_t word)
+{
+    dgx_tcl_value_release(call->tcl, &passed);
+    passed = dgx_tcl_value_keep(call->tcl, word);
+    return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t tcl_take_passed(dgx_tcl_call_t *call)
+{
+    return dgx_tcl_return_value(call, passed);
+}
+
+/*
+ * A variable is marked at the first element read in it: what the marks may not change. The variable takes another vector
+ * and other values, the vector is destroyed, and the name of a vector leads in each interpreter to its own.
+ */
+static void test_marked(void)
+{
+    ALONE("proc f {} {\n"
+          "    set a [vector new uint8 3]; set b [vector new float 3]; vector set $a 0 {1 2 3}; vector set $b 0 {0.5 1.5 2.5}\n"
+          "    set v $a; set r {}\n"
+          "    for {set i 0} {$i < 3} {incr i} { lappend r $v($i); set v $b; lappend r $v($i); set v $a }\n"
+          "    set c $v; lappend r $c(1) $v(1); set v {7 8 9}; lappend r $v(1); set v x; lappend r [catch {set v(1)} m]\n"
+          "    set l [list $c $b]; foreach w $l { set i 2; lappend r $w($i) }\n"
+          "    return $r\n"
+          "}\nputs [f]\n",
+          "1 0.5 2 1.5 3 2.5 2 2 8 1 3 2.5\n");
+    /* destroyed within a loop, by the procedure and by one it calls: the errors are those of a variable never read before */
+    ALONE("proc gone {v} { vector destroy $v }\n"
+          "proc f {how} {\n"
+          "    set v [vector new uint8 9]; set s 0\n"
+          "    for {set i 0} {$i < 9} {incr i} { if {$i == 4} { if {$how} { gone $v } else { vector destroy $v } }; incr s $v($i); incr v($i) }\n"
+          "}\n"
+          "proc g {} { set v [vector new uint8 9]; set w $v; vector destroy $w; set i 4; incr s $v($i) }\n"
+          "foreach p {0 1 2} { puts [catch { if {$p < 2} { f $p } else { g } } m]; puts [string match {can not find vector named \"&vector.0x*\"} "
+          "$m] }\n",
+          "1\n1\n1\n1\n1\n1\n");
+    /* one variable by two names, and a global one */
+    ALONE(
+        "set g [vector new int32 4]\n"
+        "proc add {name} { upvar 1 $name v; for {set i 0} {$i < 4} {incr i} { incr v($i) $i; set v($i) [expr {$v($i) * 2}] } }\n"
+        "proc f {} { global g; set l $g; add g; add l; set i 3; set r \"$g($i) $l($i)\"; set g [vector new int32 4]; append r \" $g($i) $l($i)\" }\n"
+        "puts [f]\nputs [vector get $g]\n",
+        "18 18 0 18\n0 0 0 0\n");
+
+    /* a vector read as a list, of one element, stays a vector in its variable */
+    ALONE("set g [vector new int32 4]\n"
+          "proc f {} {\n"
+          "    global g; set v [vector new int32 4]; set i 2; set v($i) 7; set g($i) 8; set r {}\n"
+          "    lappend r [llength $v] [llength $g] $v($i) $g($i)\n"
+          "    foreach e $v { set same [string equal $e $v] }; lappend r $same $v($i)\n"
+          "    lindex $v 0; lrange $g 0 end; list {*}$v; lassign $v w; lappend r $v($i) $g($i) $w($i) [expr {$v in $v}]\n"
+          "    incr v($i); lappend r $v($i) [vector size $v]\n"
+          "}\nputs [f]\nputs [llength $g]\nputs [vector get $g]\n",
+          "1 1 7 8 1 7 7 8 7 1 8 4\n1\n0 0 8 0\n");
+
+    /* a value of one interpreter in another one is its text there, which names the vector that one has */
+    setup();
+    CHECK(dgx_tcl_add_commands(tcl, &tcl_take_commands, NULL) == DGX_TCL_OK);
+    PUTS("proc f {} { set v [vector new &same uint8 3]; vector set $v 0 {1 2 3}; set i 0; pass $v; puts $v($i); pass $v }\nf\n", "1\n");
+    tcl = tcls + 1;
+    setup();
+    CHECK(dgx_tcl_add_commands(tcl, &tcl_take_commands, NULL) == DGX_TCL_OK);
+    PUTS("vector set [vector new &same uint8 3] 0 {4 5 6}\n"
+         "proc f {} { set v [passed]; set i 1; set r $v($i); incr v($i); lappend r $v($i) }\nputs [f]\n",
+         "5 6\n");
+    dgx_tcl_deinit(tcl);
+    tcl = tcls;
+    PUTS("puts [vector get &same]\n", "1 2 3\n");
+    dgx_tcl_value_release(tcl, &passed);
+    done();
+}
+
 static void test_ways(void)
 {
     static const char tools[] = "proc at {v n} { lindex [vector get $v] $n }\n"
@@ -950,6 +1026,48 @@ static void test_for(void)
     NOT_COMPILED("vector for $t i {$i(2)}", "\"i\" of \"vector for\" is a number, not a vector");
     NOT_COMPILED("vector for $t i {muldiv($i, 3, 2)}", "muldiv() does not work on the elements of a vector");
     NOT_COMPILED("vector for $t i {rand() * $i}", "rand() has no value of its own for each element: use vector fill -random");
+}
+
+/* rows of every length: the loops go four elements a turn, and what is past the end of a row stays as it was */
+static void test_lengths(void)
+{
+    static const char *const calls[][2] = {
+        {"int32", "($a($i) + $b($i)) * ($a($i) - $b($i))"                     },
+        {"int32", "(($a($i) & $b($i)) | ($b($i) ^ $i)) + 5"                   },
+        {"int32", "min($a($i), $b($i)) * 3 + max($a($i), $b($i))"             },
+        {"int32", "($a($i) << 2 | 1) + ($b($i) >> 1 & 14)"                    },
+        {"int32", "min($a($i), 20) + max($b($i), -3)"                         },
+        {"int32", "$a($i) > $b($i) ? $a($i) : $i"                             },
+        {"int32", "$a($i) / $c($i) + $b($i) % $c($i)"                         },
+        {"int32", "$c($i) > 3 && 100 / ($c($i) - 3) > 9 ? $a($i) * $b($i) : 7"},
+        {"uint8", "$a($i) * $b($i) & 127"                                     },
+        {"float", "($f($i) + $g($i)) * ($f($i) - $g($i))"                     },
+        {"float", "$f($i) * 0.5 + 2.25 + $a($i)"                              },
+        {"float", "$f($i) > $g($i) ? $f($i) : $g($i) * $a($i)"                },
+    };
+    for (size_t k = 0; k < sizeof calls / sizeof *calls; k++) {
+        static char script[2000];
+        snprintf(script, sizeof script,
+                 "proc go {} {\nset a [vector new int32 80]\nset b [vector new int32 80]\nset c [vector new int32 80]\n"
+                 "set f [vector new float 80]\nset g [vector new float 80]\n"
+                 "vector for $a i {$i * 37 %% 101 - 50}\nvector for $b i {$i * 53 %% 89 - 40}\nvector for $c i {$i %% 7 + 1}\n"
+                 "vector for $f i {$a($i) * 0.5}\nvector for $g i {$b($i) * 0.25}\n"
+                 "set want {}\nfor {set i 0} {$i < 80} {incr i} {lappend want [expr {%s}]}\n"
+                 "set w [vector new %s 80]\nfor {set n 1} {$n < 71} {incr n} {\n"
+                 "vector fill $w 99\nvector for [vector part $w 0 $n] i {%s}\n"
+                 "for {set i 0} {$i < 80} {incr i} {\nif {$w($i) != ($i < $n ? [lindex $want $i] : 99)} {puts \"$n $i: $w($i)\"}\n}\n"
+                 "set sum 0\nfor {set i 0} {$i < $n} {incr i} {set sum [expr {$sum + $w($i)}]}\n"
+                 "if {[vector reduce [vector part $w 0 $n] {s i} 0 {$s + (%s)}] != $sum} {puts \"$n sum\"}\n"
+                 "}\n}\ngo\nputs done\n",
+                 calls[k][1], calls[k][0], calls[k][1], calls[k][1]);
+        setup();
+        CHECK(run(script));
+        if (strcmp(out, "done\n")) {
+            fprintf(stderr, "%s:%d: %s: %.300s\n", __FILE__, __LINE__, calls[k][1], out);
+            ++check_failures;
+        }
+        done();
+    }
 }
 
 static void test_reduce(void)
@@ -1414,7 +1532,7 @@ static void follows_in_range(int line, const char *number, const char *call, int
     setup();
     asked = ready = 0;
     CHECK(run(script));
-    const dgxt_kept_t *const k = tcl.kept ? tcl.kept->first : NULL;
+    const dgxt_kept_t *const k = tcl->kept ? tcl->kept->first : NULL;
     if (strcmp(plain, out) || !k || !k->steps || k->ready.bits != bits || asked - ready > made) {
         fprintf(stderr, "%s:%d: %s with %s: steps made %d times, not %d at most, for lanes of %d bits; %s, not %s", __FILE__, line, call, number,
                 asked - ready, made, k && k->steps ? k->ready.bits : -1, out, plain);
@@ -1450,11 +1568,11 @@ static void test_kept_gone(void)
     setup();
     PUTS(script, "101 101 101 101 101 101 101 1 101 101 100 1 101 1 101 101 ");
     /* the vectors have gone, and what was kept for them */
-    CHECK(tcl.kept && !tcl.kept->first && !tcl.kept->size);
+    CHECK(tcl->kept && !tcl->kept->first && !tcl->kept->size);
     PUTS("set b [vector new int32 40]\nproc one {} {\nglobal b\nvector for $b i {$i}\n}\none\none\none\n", "");
-    CHECK(tcl.kept && tcl.kept->first && tcl.kept->first->steps && tcl.kept->size);
+    CHECK(tcl->kept && tcl->kept->first && tcl->kept->first->steps && tcl->kept->size);
     PUTS("vector destroy $b\n", "");
-    CHECK(tcl.kept && !tcl.kept->first && !tcl.kept->size);
+    CHECK(tcl->kept && !tcl->kept->first && !tcl->kept->size);
     done();
 }
 
@@ -1463,8 +1581,8 @@ static void again(int line, const char *expected)
 {
     dgx_tcl_unit_t unit;
     out[0] = error[0] = 0;
-    CHECK(dgx_tcl_load(&tcl, modules[nmodules - 1], sizes[nmodules - 1], &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK &&
-          dgx_tcl_step(&tcl, 0, 20000000) == -1);
+    CHECK(dgx_tcl_load(tcl, modules[nmodules - 1], sizes[nmodules - 1], &unit) == DGX_TCL_OK && dgx_tcl_start(tcl, &unit, 0) == DGX_TCL_OK &&
+          dgx_tcl_step(tcl, 0, 20000000) == -1);
     if (!error[0] && !strcmp(out, expected)) return;
     fprintf(stderr, "%s:%d: put \"%s\", not \"%s\"; %s\n", __FILE__, line, out, expected, error);
     ++check_failures;
@@ -1480,7 +1598,7 @@ static void test_kept_moved(void)
     for (int i = 0; i < 50; i++)
         one[i] = 1, two[i] = 2;
     setup();
-    CHECK(dgx_tcl_ref_add(&tcl, "&v", &dgx_tcl_vector_vector_type, &v) == DGX_TCL_OK);
+    CHECK(dgx_tcl_ref_add(tcl, "&v", &dgx_tcl_vector_vector_type, &v) == DGX_TCL_OK);
     PUTS("if {![info exists b]} {set b [vector new int32 50]}\nset v &v\nproc go {} {\nglobal b v\nvector for $b i {$v($i)}\nreturn $b(40)\n}\n"
          "puts \"[go] [go] [go]\"\n",
          "1 1 1\n");
@@ -1499,8 +1617,8 @@ static void test_kept_moved(void)
          "puts \"[more] [more] [more]\"\n",
          "47 47 47\n");
     char *seven = NULL;
-    for (uint32_t i = 0; i < tcl.kept->first->length; i++)
-        if (tcl.kept->first->text[i] == 7) seven = (char *)(uintptr_t)&tcl.kept->first->text[i];
+    for (uint32_t i = 0; i < tcl->kept->first->length; i++)
+        if (tcl->kept->first->text[i] == 7) seven = (char *)(uintptr_t)&tcl->kept->first->text[i];
     CHECK(seven);
     if (seven) *seven = 9;
     asked = ready = 0;
@@ -1581,8 +1699,10 @@ int main(void)
     test_rows();
     test_elements();
     test_joined();
+    test_marked();
     test_ways();
     test_for();
+    test_lengths();
     test_reduce();
 #if DGXT_SIMD
     test_instructions();

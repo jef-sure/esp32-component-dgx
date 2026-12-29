@@ -84,7 +84,7 @@
  * function of expr, a core command, raises DGXT_VERSION. A change that gives
  * another meaning to what older modules hold raises DGXT_VERSION_MIN to it too.
  */
-#define DGXT_VERSION     21
+#define DGXT_VERSION     22
 #define DGXT_VERSION_MIN 20
 _Static_assert(DGXT_VERSION_MIN <= DGXT_VERSION, "a program takes the modules of its own format");
 
@@ -1060,6 +1060,10 @@ typedef enum
     /* new instructions go here, at the end: modules hold the numbers of those above */
     DGXT_I_PATH = DGXT_I_JOINED_END, /* what, shape, variable, i8: pops the steps of a path, then a value; reads or writes where it leads */
 
+    /* joined instructions too: the end of a loop with a counter */
+    DGXT_I_INCR_JUMP_LK, /* incr.l.k a, jump.cmp.lk of the same local */
+    DGXT_I_INCR_JUMP_LL, /* incr.l.k a, jump.cmp.ll of the same local and another */
+
     DGXT_I_COUNT
 } dgxt_insn_op_t;
 
@@ -1421,7 +1425,8 @@ typedef enum
  *                        made one in the variable itself, its text kept, so
  *                        the next read does not parse it again; one that
  *                        does not is pushed as it is, for the command to
- *                        report
+ *                        report, and so are a dictionary, a structure, a
+ *                        reference and an int64_t, which stay what they are
  *
  * A local that GLOBAL made an alias acts on the global variable. A global
  * variable without a value is unset; its link stays. upvar, a call of the
@@ -1540,9 +1545,9 @@ typedef enum
  *                         command already exists with that name, or the
  *                         error that tells what a name is
  *
- * Joined instructions: from DGXT_I_JOINED on, an opcode stands for that of
- * the first of two to five instructions which are run as one, as a machine
- * with registers would run them. The bytes after it are those of the
+ * Joined instructions: from DGXT_I_JOINED on an opcode, but PATH, stands
+ * for that of the first of two to five instructions which are run as one, as
+ * a machine with registers would run them. The bytes after it are those of the
  * instructions as they are without it: their operands lie where they lie
  * in those, the opcodes of the others too, and a jump may lead to any of
  * them. The one way of a joined instruction is short: numbers, lists and
@@ -1688,7 +1693,7 @@ _Static_assert(DGXT_I_EXISTS_GE == DGXT_I_VAR_OP(DGXT_VAR_EXISTS, DGXT_FORM_GE) 
                    DGXT_I_LOAD_LIST_GE == DGXT_I_VAR_OP(DGXT_VAR_LOAD_LIST, DGXT_FORM_GE),
                "variable instructions by operation and form");
 _Static_assert(DGXT_I_COUNT <= 256, "an opcode is a byte");
-_Static_assert(DGXT_I_JOINED_END == 223, "modules hold the numbers of the instructions: a new one goes at the end");
+_Static_assert(DGXT_I_JOINED_END == 223 && DGXT_I_INCR_JUMP_LK == 224, "modules hold the numbers of the instructions: a new one goes at the end");
 _Static_assert(DGXT_I_PARAM_SET == DGXT_I_PARAM + 1 && DGXT_I_PARAM_SET_VOID == DGXT_I_PARAM + 2 && DGXT_I_PARAM_INCR == DGXT_I_PARAM + 3 &&
                    DGXT_I_PARAM_INCR_K == DGXT_I_PARAM + 4 && DGXT_I_FIELD == DGXT_I_PARAM + 5,
                "the instructions of the fields of an owner follow one another, as unit.c takes them");

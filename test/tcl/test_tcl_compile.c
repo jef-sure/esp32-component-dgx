@@ -878,7 +878,7 @@ static void test_listings(void)
             "block 1 proc \"p\", a.tcl:1, locals \"a\" \"b\", stack 1\n"
             "    0     2  jump.cmp.lk    0 \"a\" 0 !> 21\n"
             "    9        jump.cmp.lk    1 \"b\" 100 !> 21\n"
-            "   18        incr.l.k       0 \"a\" 1\n"
+            "   18        incr.l.k       0 \"a\" 1  = incr.jump.lk\n"
             "   21     3  jump.cmp.lk    0 \"a\" 5 !< 36\n"
             "   30        jump.cmp.ll    1 \"b\" 0 \"a\" != 43\n"
             "   36        push.int       1\n"
@@ -1073,7 +1073,7 @@ static void test_listings(void)
             "   11        load.list.l    1 \"l\"\n"
             "   13        lindex.k       -2\n"
             "   18        incr.l.void    2 \"s\"\n"
-            "   20        incr.l.k       3 \"i\" 1\n"
+            "   20        incr.l.k       3 \"i\" 1  = incr.jump.ll\n"
             "   23        jump.cmp.ll    3 \"i\" 0 \"n\" < 11\n"
             "   29     4  push.i32       1000\n"
             "   34        incr.l.void    2 \"s\"\n"
@@ -1640,7 +1640,8 @@ static const char joined_script[] = "proc f {a b l} {\n"
                                     "  foreach e $l { set s [list $a $b [lindex $l $a] [expr {$a + [lindex $l $b]}]] }\n"
                                     "  if {$a * 2 < 1.5} { return 1 }; if {$a * 2 < $b} { return 2 }\n"
                                     "  set s $l($a); set s $l($a,$b); list $l($a) $l($a,$b); set s [expr {$a + $l($b) + $l($a,$b)}]\n"
-                                    "  set l($a) 5; set l($a) $b; set l($a,$b) 5; incr l($a) 5; set l($a,$b) $r; list\n"
+                                    "  set l($a) 5; set l($a) $b; set l($a,$b) 5; incr l($a) 5; set l($a,$b) $r\n"
+                                    "  while {$a < 5} { incr a }; while {$a < $b} { incr a 2 }; list\n"
                                     "}\n"
                                     "puts [f 1 2 [list 1 2 3]]\n";
 
@@ -1702,6 +1703,16 @@ static void joined_rows(uint8_t *m, dgxt_unit_t *u)
 static void joined_added(uint8_t *m, dgxt_unit_t *u)
 {
     find_joined(m, u, 1, DGXT_I_ELEM_LL)[7] = 1; /* a constant the shape tells nothing of */
+}
+
+static void joined_counter(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_INCR_JUMP_LK)[4]++; /* the jump compares another local than the one counted */
+}
+
+static void joined_counters(uint8_t *m, dgxt_unit_t *u)
+{
+    find_joined(m, u, 1, DGXT_I_INCR_JUMP_LL)[4]++;
 }
 
 static void path_steps(uint8_t *m, dgxt_unit_t *u)
@@ -1767,7 +1778,8 @@ static void test_joined(void)
     dgxt_unit_error_t why;
     uint8_t          *module = make(joined_script, &size);
     CHECK(dgxt_unit_open(&memory, &u, module, size, &why));
-    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_JOINED_END; op++) {
+    for (uint32_t op = DGXT_I_JOINED; op < DGXT_I_COUNT; op++) {
+        if (!dgxt_insn_joined((uint8_t)op)) continue;
         uint8_t *at = find_joined(module, &u, 1, (uint8_t)op);
         /* the calls of the commands vector get and vector set, which this program has not: test_tcl_vector.c */
         if (op == DGXT_I_ELEM_GET || op == DGXT_I_ELEM_PUT_K || op == DGXT_I_ELEM_PUT_L) continue;
@@ -1792,6 +1804,8 @@ static void test_joined(void)
     SPOILED(module, size, joined_stored, "bad joined instruction");
     SPOILED(module, size, joined_rows, "bad shape");
     SPOILED(module, size, joined_added, "bad shape");
+    SPOILED(module, size, joined_counter, "bad joined instruction");
+    SPOILED(module, size, joined_counters, "bad joined instruction");
     dgxt_free(&memory, module, size);
 }
 

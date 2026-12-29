@@ -28,14 +28,20 @@
 
 #define NOINLINE __attribute__((noinline))
 
+/* a chip that calls a function for each operation on floats: there a loop of four elements a turn gains nothing */
+#if defined(__XTENSA_SOFT_FLOAT__) || (defined(__riscv) && !defined(__riscv_flen))
+#define SOFT_FLOAT 1
+#else
+#define SOFT_FLOAT 0
+#endif
+
 /* ---- Running ------------------------------------------------------------ */
 
-/* the loop of a step; those most expressions are made of take four elements a turn */
+/* the loops of what is read, written and added up; the most common ones take four elements a turn */
 #define EACH      for (int i = 0; i < n; i++)
 #define EACH_FOUR _Pragma("GCC unroll 4") for (int i = 0; i < n; i++)
-/* the same in the steps, whose lanes begin at from */
-#define EACH_LANE       for (int i = from; i < n; i++)
-#define EACH_FOUR_LANES _Pragma("GCC unroll 4") for (int i = from; i < n; i++)
+/* the loop of a step, whose lanes begin at from */
+#define EACH_LANE for (int i = from; i < n; i++)
 
 /* as expr divides: rounded down, the remainder with the sign of the divisor; by the rules of C for what does not fit */
 static inline int32_t div_down(int32_t a, int32_t b)
@@ -216,18 +222,47 @@ static NOINLINE void store(const reg_t *r, void *data, uint32_t kind, int n)
 INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t *at, const int from, const bool one)
 {
     const int n = one ? from + 1 : at->n;
+    /*
+     * The common steps take four lanes a turn, and a last turn of fewer works out all four, too: a register has room for
+     * them, and no lane from n on is read by what stores or adds up. Not for a division, which must not see a 0 there.
+     */
+    const int fours = (at->n + 3) & ~3;
 #define I(op, value)                          \
     case op:                                  \
         EACH_LANE d->i[i] = (int32_t)(value); \
         break
-#define H(op, value)                                \
-    case op:                                        \
-        EACH_FOUR_LANES d->i[i] = (int32_t)(value); \
+#define FOUR(to, value)               \
+    if (one) {                        \
+        const int i = from;           \
+        to          = (value);        \
+    } else                            \
+        for (int j = 0; j < fours;) { \
+            int i = j;                \
+            to    = (value);          \
+            i     = j + 1;            \
+            to    = (value);          \
+            i     = j + 2;            \
+            to    = (value);          \
+            i     = j + 3;            \
+            to    = (value);          \
+            j += 4;                   \
+        }
+#define H(op, value)                    \
+    case op:                            \
+        FOUR(d->i[i], (int32_t)(value)) \
         break
 #define F(op, value)                 \
     case op:                         \
         EACH_LANE d->f[i] = (value); \
         break
+#if SOFT_FLOAT
+#define G F
+#else
+#define G(op, value)         \
+    case op:                 \
+        FOUR(d->f[i], value) \
+        break
+#endif
     for (; s < end; s++) {
         reg_t        *d = &regs[s->d];
         const reg_t  *a = s->a == NONE ? NULL : &regs[s->a], *b = s->b == NONE ? NULL : &regs[s->b];
@@ -254,7 +289,7 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             break;
             H(S_ADD, (uint32_t)a->i[i] + (uint32_t)b->i[i]);
             H(S_SUB, (uint32_t)a->i[i] - (uint32_t)b->i[i]);
-            I(S_MUL, (uint32_t)a->i[i] * (uint32_t)b->i[i]);
+            H(S_MUL, (uint32_t)a->i[i] * (uint32_t)b->i[i]);
         case S_DIV:
         case S_MOD: {
             const int32_t *m = s->m == NONE ? NULL : regs[s->m].i;
@@ -276,11 +311,11 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             I(S_SHL, (uint32_t)b->i[i] < 32 ? (uint32_t)a->i[i] << b->i[i] : 0u);
             I(S_SHR, a->i[i] >> ((uint32_t)b->i[i] < 32 ? b->i[i] : 31));
             I(S_SHRU, (uint32_t)b->i[i] < 32 ? (uint32_t)a->i[i] >> b->i[i] : 0u);
-            I(S_AND, a->i[i] & b->i[i]);
-            I(S_OR, a->i[i] | b->i[i]);
-            I(S_XOR, a->i[i] ^ b->i[i]);
-            I(S_MIN, b->i[i] < a->i[i] ? b->i[i] : a->i[i]);
-            I(S_MAX, b->i[i] > a->i[i] ? b->i[i] : a->i[i]);
+            H(S_AND, a->i[i] & b->i[i]);
+            H(S_OR, a->i[i] | b->i[i]);
+            H(S_XOR, a->i[i] ^ b->i[i]);
+            H(S_MIN, b->i[i] < a->i[i] ? b->i[i] : a->i[i]);
+            H(S_MAX, b->i[i] > a->i[i] ? b->i[i] : a->i[i]);
             I(S_LT, a->i[i] < b->i[i]);
             I(S_LE, a->i[i] <= b->i[i]);
             I(S_EQ, a->i[i] == b->i[i]);
@@ -301,9 +336,9 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             I(S_BITS, __builtin_popcount((uint32_t)a->i[i]));
             I(S_TRUTH, a->i[i] != 0);
             I(S_FALSE, a->i[i] == 0);
-            F(S_FADD, a->f[i] + b->f[i]);
-            F(S_FSUB, a->f[i] - b->f[i]);
-            F(S_FMUL, a->f[i] * b->f[i]);
+            G(S_FADD, a->f[i] + b->f[i]);
+            G(S_FSUB, a->f[i] - b->f[i]);
+            G(S_FMUL, a->f[i] * b->f[i]);
             F(S_FDIV, a->f[i] / b->f[i]);
             F(S_FMIN, b->f[i] < a->f[i] ? b->f[i] : a->f[i]);
             F(S_FMAX, b->f[i] > a->f[i] ? b->f[i] : a->f[i]);
@@ -311,8 +346,8 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             I(S_FLE, a->f[i] <= b->f[i]);
             I(S_FEQ, a->f[i] == b->f[i]);
             I(S_FNE, a->f[i] != b->f[i]);
-            F(S_FADD_K, a->f[i] + kf);
-            F(S_FMUL_K, a->f[i] * kf);
+            G(S_FADD_K, a->f[i] + kf);
+            G(S_FMUL_K, a->f[i] * kf);
             F(S_FNEG, -a->f[i]);
             F(S_FABS, fabsf(a->f[i]));
             I(S_FTRUTH, a->f[i] != 0);
@@ -325,12 +360,12 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             EACH_LANE
             d->f[i] = s->fn2(a->f[i], b->f[i]);
             break;
-            F(S_FLOAT, (float)a->i[i]);
+            G(S_FLOAT, (float)a->i[i]);
             I(S_INT, whole(a->f[i]));
             I(S_ROUND, whole(roundf(a->f[i])));
         case S_SELECT: {
-            const int32_t *m       = regs[s->m].i;
-            EACH_LANE      d->i[i] = m[i] ? a->i[i] : b->i[i];
+            const int32_t *m = regs[s->m].i;
+            FOUR(d->i[i], m[i] ? a->i[i] : b->i[i])
             break;
         }
         }
@@ -338,6 +373,8 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
 #undef I
 #undef H
 #undef F
+#undef G
+#undef FOUR
     return true;
 }
 
@@ -1606,7 +1643,7 @@ static void *registers(run_t *run, const void **placed)
     (void)placed;
 #endif
     const uint32_t width = row_width(run->to);
-    const int      lanes = width < LANES ? (int)width : LANES;
+    const int      lanes = width < LANES ? ((int)width + 3) & ~3 : LANES;
     for (int c = 0; c < r->nconsts; c++)
         for (int i = 0; i < lanes; i++)
             consts[c].i[i] = run->consts[c];

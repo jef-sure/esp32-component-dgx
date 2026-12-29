@@ -1126,8 +1126,8 @@ DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r,
         if (!has) return fail_missing(x, out, "can't read \"", nm, r, false);
         /* a value that is no list, or no memory to make it one, is left for the command that reads it to report */
         /* a dictionary stays one: read as a list, it would lose its table of keys, and a copy is made when the command reads it;
-         * a structure would lose its fields, and an int64_t would be a number of 32 bits after it */
-        if (op == DGXT_VAR_LOAD_LIST && cell->kind != DGXT_DICT && cell->kind != DGXT_STRUCT && !DGXT_IS_WIDE(cell->kind))
+         * a structure would lose its fields, a vector its elements, and an int64_t would be a number of 32 bits after it */
+        if (op == DGXT_VAR_LOAD_LIST && cell->kind != DGXT_DICT && cell->kind != DGXT_STRUCT && cell->kind != DGXT_REF && !DGXT_IS_WIDE(cell->kind))
             dgxt_list_get(m, cell, NULL);
         if (!(flags & VAR_TAKE)) {
             *out = dgxt_ref(*cell);
@@ -2794,6 +2794,47 @@ static inline const dgx_tcl_vector_t *vector_in(const dgxt_ctx_t *x, const dgxt_
         cell = cell->link;
     }
     return elements_of(cell) && cell->ref->tcl == x->tcl ? cell->ref->ptr : NULL;
+}
+
+/*
+ * The first four bytes of a cell that is marked as a reference to a vector of the interpreter tcl. The mark, in aux8
+ * and aux16 of the cell, is the number of the life of tcl, so another interpreter does not take it for its own. The
+ * executor marks the cell of a variable when it first looks for an element there, and copies of the value keep the
+ * mark. It stays true as long as the value: an object that has elements keeps its type, and one destroyed has no ptr.
+ * Two interpreters alive at once would have the same mark if 2^24 others had been made between them.
+ */
+static inline uint32_t vector_word(const dgx_tcl_t *tcl)
+{
+    const dgxt_value_t marked = {.kind = DGXT_REF, .aux8 = (uint8_t)tcl->life, .aux16 = (uint16_t)(tcl->life >> 8)};
+    uint32_t           word;
+    __builtin_memcpy(&word, &marked, sizeof word);
+    return word;
+}
+
+static inline __attribute__((always_inline)) uint32_t first_word(const dgxt_value_t *cell)
+{
+    uint32_t word;
+    __builtin_memcpy(&word, __builtin_assume_aligned(cell, _Alignof(dgxt_value_t)), sizeof word);
+    return word;
+}
+
+/* the vector a cell with a reference refers to, the cell marked then, or NULL */
+static NOINLINE const dgx_tcl_vector_t *vector_mark(const dgxt_ctx_t *x, dgxt_value_t *cell, uint32_t word)
+{
+    const dgx_tcl_vector_t *v = vector_in(x, cell);
+    if (v) put_kind(cell, word);
+    return v;
+}
+
+/* vector_in() of a variable, short for a cell that is marked; word is vector_word() */
+static inline __attribute__((always_inline)) const dgx_tcl_vector_t *vector_var(const dgxt_ctx_t *x, dgxt_value_t *cell, uint32_t word)
+{
+    if (__builtin_expect(first_word(cell) != word, 0)) {
+        if (cell->kind == DGXT_ALIAS) cell = cell->link;
+        if (cell->kind != DGXT_REF) return NULL;
+        if (first_word(cell) != word) return vector_mark(x, cell, word);
+    }
+    return cell->ref->ptr;
 }
 
 /* element i of a vector of the types used less: uint16, those that share a byte, and colors as 0xRRGGBB */
@@ -10324,6 +10365,7 @@ typedef struct
     const uint8_t *code;
     dgxt_value_t  *locals;
     uint32_t       budget;
+    uint32_t       vector; /* vector_word() */
 } run_t;
 
 #if defined(__XTENSA__)
@@ -10345,7 +10387,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
     dgxt_value_t  *sp, ev, rv;
     const uint8_t *pc;
     uint32_t       n;
-    run_t          run = {.budget = *steps};
+    run_t          run = {.budget = *steps, .vector = vector_word(x->tcl)};
 #if DGXT_RUN_IN_MEMORY
     /* its address given where GCC cannot see what becomes of it: run lies in the frame */
     __asm__ volatile("" : : "r"(&run) : "memory");
@@ -10550,6 +10592,8 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         [DGXT_I_JUMP_CMP_SF]                        = &&l_jump_cmp_sf,
         [DGXT_I_JUMP_CMP_SL]                        = &&l_jump_cmp_sl,
         [DGXT_I_FOREACH_NEXT_LL]                    = &&l_foreach_next_ll,
+        [DGXT_I_INCR_JUMP_LK]                       = &&l_incr_jump_lk,
+        [DGXT_I_INCR_JUMP_LL]                       = &&l_incr_jump_ll,
     }};
 #pragma GCC diagnostic pop
 
@@ -10726,7 +10770,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
 #define ELEM_PLACE(e, two, outside)                                                     \
     do {                                                                                \
         const dgxt_value_t *at = &run.locals[pc[1]];                                    \
-        vec                    = vector_in(x, &run.locals[(e)[3]]);                     \
+        vec                    = vector_var(x, &run.locals[(e)[3]], run.vector);        \
         if (__builtin_expect(!vec || at->kind != DGXT_INT, 0)) goto rest;               \
         n = (uint32_t)at->i + (uint32_t)(int8_t)(e)[5];                                 \
         if (two) {                                                                      \
@@ -10767,11 +10811,11 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         JOINED_REST(l_load_l);              \
     } while (0)
 /* the place of vector get $v $i and vector set $v $i value */
-#define ELEM_CALLED                                                   \
-    vec                    = vector_in(x, &run.locals[pc[1]]);        \
-    const dgxt_value_t *at = &run.locals[pc[3]];                      \
-    if (__builtin_expect(!vec || at->kind != DGXT_INT, 0)) goto rest; \
-    n = (uint32_t)at->i;                                              \
+#define ELEM_CALLED                                                         \
+    vec                    = vector_var(x, &run.locals[pc[1]], run.vector); \
+    const dgxt_value_t *at = &run.locals[pc[3]];                            \
+    if (__builtin_expect(!vec || at->kind != DGXT_INT, 0)) goto rest;       \
+    n = (uint32_t)at->i;                                                    \
     if (__builtin_expect(n >= vec->count || vec->stride != vec->width, 0)) goto rest
 /* element n of vec in ir, or in fr */
 #define ELEM_READ(to_int, to_float)                                                       \
@@ -10819,6 +10863,23 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
     } while (0)
 /* the outcome of comparing integers or floats that are not NaN, for the cmp of a jump: 0 below, 1 equal, 2 above */
 #define OUTCOME(a, b) ((a) < (b) ? 0 : (a) == (b) ? 1 : 2)
+/* the jump, pc past it, of a counter now ir by comparing it with ib: as cmp_take, short for a loop that goes on while it is below */
+#define COUNT_JUMP                                      \
+    do {                                                \
+        if (__builtin_expect(ir >= ib, 0)) {            \
+            ia = ir;                                    \
+            goto cmp_ints;                              \
+        }                                               \
+        if (__builtin_expect(pc[-3] & 1, 1)) {          \
+            const uint8_t *to = run.code + U16(pc - 2); \
+            if (to < pc && !--run.budget) {             \
+                pc = to;                                \
+                goto out;                               \
+            }                                           \
+            pc = to;                                    \
+        }                                               \
+        NEXT();                                         \
+    } while (0)
 /* a jump by comparing two floats, in an instruction of len bytes with pop operands on the stack; NaN goes the general way */
 #define CMP_FLOATS(a, b, len, pop)      \
     do {                                \
@@ -11612,7 +11673,7 @@ elem_rest:
     goto l_load_l;
     /* v(3): the integer on the stack is the element of a vector, or a field of anything else */
 l_load_le:
-    vec = vector_in(x, &run.locals[pc[1]]);
+    vec = vector_var(x, &run.locals[pc[1]], run.vector);
     if (!vec) {
         if (sp[-1].kind != DGXT_INT) goto l_load_ge;
         n    = (uint32_t)sp[-1].i;
@@ -11626,7 +11687,7 @@ l_load_le:
 l_store_le:
 l_incr_le:
     /* the value it leaves is not used, as POP comes next */
-    vec = vector_in(x, &run.locals[pc[1]]);
+    vec = vector_var(x, &run.locals[pc[1]], run.vector);
     if (!vec && *pc == DGXT_I_STORE_LE) {
         if (pc[2] != DGXT_I_POP || sp[-2].kind != DGXT_INT) goto l_store_ge;
         n    = (uint32_t)sp[-2].i;
@@ -11671,7 +11732,7 @@ l_elem: {
     const uint32_t what = pc[1], shape = pc[2]; /* what << DGXT_ELEM_SHIFT when the variable is a local */
     _Static_assert(DGXT_ELEM_LOCAL == 0, "the form of a local adds nothing to what");
     if (pc[4] || (shape & 0xf)) goto elem_else;
-    vec = vector_in(x, &run.locals[pc[3]]);
+    vec = vector_var(x, &run.locals[pc[3]], run.vector);
     const bool          loads = what == DGXT_ELEM_LOAD << DGXT_ELEM_SHIFT || what == DGXT_ELEM_LOAD_ZERO << DGXT_ELEM_SHIFT;
     const dgxt_value_t *key   = sp - 1 - !loads;
     if (key->kind != DGXT_INT) goto elem_else;
@@ -11808,6 +11869,30 @@ l_foreach_next_ll: {
     pc += 8;
     NEXT();
     JOINED_REST(l_foreach_next_l);
+}
+/* the end of a loop with a counter: incr i, and the jump back while $i is below a constant or another local */
+l_incr_jump_lk: {
+    __label__ rest;
+    dgxt_value_t *cell = &run.locals[pc[1]];
+    if (__builtin_expect(cell->kind != DGXT_INT || __builtin_add_overflow(cell->i, (int8_t)pc[2], &ir), 0)) goto rest;
+    cell->i = ir;
+    ib      = I32(pc + 5);
+    pc += 12;
+    COUNT_JUMP;
+    JOINED_REST(l_incr_l_k);
+}
+l_incr_jump_ll: {
+    __label__ rest;
+    dgxt_value_t       *cell = &run.locals[pc[1]];
+    const dgxt_value_t *b    = JOINED_LINK(&run.locals[pc[5]]);
+    if (__builtin_expect(cell->kind != DGXT_INT || b->kind != DGXT_INT, 0)) goto rest;
+    if (__builtin_expect(__builtin_add_overflow(cell->i, (int8_t)pc[2], &ir), 0)) goto rest;
+    /* b is read after the write, as it may be the counter itself */
+    cell->i = ir;
+    ib      = b->i;
+    pc += 9;
+    COUNT_JUMP;
+    JOINED_REST(l_incr_l_k);
 }
 
     /* ---- Operators .K: a short way for an integer or a float, else the general one ---- */
@@ -13690,7 +13775,8 @@ dgx_tcl_status_t dgx_tcl_init(dgx_tcl_t *tcl, const dgx_tcl_config_t *config)
     memset(tcl, 0, sizeof *tcl);
     tcl->config = *config;
     /* never 0, that of a unit never loaded */
-    while (!(tcl->life = __atomic_add_fetch(&lives, 1u, __ATOMIC_RELAXED)))
+    /* the low 24 bits, which are not 0 either, mark the vectors of this life: vector_word() */
+    while (!((tcl->life = __atomic_add_fetch(&lives, 1u, __ATOMIC_RELAXED)) << 8))
         ;
 #if DGXT_COMPILER
     tcl->compiler = &dgxt_compiler;

@@ -24,11 +24,25 @@ Changed:
   a number in it is another one at every call, as the time in an animation or how
   far a row is scrolled, `$v($x+$t,$y)`. For a short vector the preparation is
   most of the call.
+- Tcl: `vector for` is faster over long vectors of floats, `$a($x) * 0.75 +
+  $b($x) * 0.25` for 1024 elements by a fifth on an ESP32-S3 and by a seventh on
+  an ESP32.
+- Tcl: loops that count and the elements of vectors in them are faster. A turn of
+  `for {set i 0} {$i < 500} {incr i} {incr s $v($i)}` takes 16 to 22 % less time
+  on an ESP32, ESP32-S3, ESP32-P4 and ESP32-S31, one that copies an element 19 to
+  26 % less. Any loop of a procedure that ends in `incr i` and goes on while
+  `$i < 500` or `$i < $n` gains, one over the elements of a list 8 to 14 %.
+- The format of compiled Tcl modules has a new number. A build compiles its
+  scripts again by itself, and a program built with this version runs the packs
+  made with 0.13.5. A pack made with this version needs a program built with it.
 
 Fixed:
 
 - Tcl: `vector for` and `vector reduce` used the numbers of an earlier call when
   the call before had ended in an error for a value that is no number.
+- Tcl: a variable that held a vector lost its elements once it had been read as a
+  list, by `llength $v` or `foreach e $v`: `$v(2)` was an error after it, and
+  `$v(0)` the name of the vector.
 
 ## 0.13.5 - 2026-12-29
 

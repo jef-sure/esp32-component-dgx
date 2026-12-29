@@ -292,3 +292,53 @@ proc f {x} {
 }
 f 1
 >>> 2 1 0 1 0 -1 0x10 4 1 0 007 3 1 -0 1.5 3 1001.0 1e3 0.10 4 3 +2 2.50 4 1 1 0 1 0 0 0 0 0 1 0 0 0x2 2. 7
+### joined-count: a counter with its comparison at the end of a loop, up and down, by every comparison
+proc f {from to} {
+    set r {}
+    for {set i $from; set n 0} {$i < 5} {incr i} { incr n }; lappend r $n $i
+    for {set i $from; set n 0} {$i <= $to} {incr i 2} { incr n }; lappend r $n $i
+    for {set i $to; set n 0} {$i > -3} {incr i -1} { incr n }; lappend r $n $i
+    for {set i $to; set n 0} {$i >= $from} {incr i -2} { incr n }; lappend r $n $i
+    for {set i $from; set n 0} {$i != 7} {incr i} { incr n }; lappend r $n $i
+    for {set i 4; set n 0} {$i == 4} {incr i 3} { incr n }; lappend r $n $i
+    for {set i $from; set n 0} {$i == $from} {incr i} { incr n }; lappend r $n $i
+    return $r
+}
+list [f 0 6] [f -4 -4] [f 7 9] [f 5 4]
+>>> {5 5 4 8 9 -3 4 -2 7 7 1 7 1 1} {9 5 1 -2 0 -4 1 -6 11 7 1 7 1 -3} {0 7 2 11 12 -3 2 5 0 7 1 7 1 8} {0 5 0 5 7 -3 0 4 2 7 1 7 1 6}
+### joined-count-forward: the same two outside a loop, and a counter compared with itself
+proc f {i n} {
+    set r {}
+    incr i; if {$i < 3} { lappend r a } else { lappend r b }
+    incr i -2; if {$i == $n} { lappend r c } else { lappend r d }
+    incr i; if {$i >= $i} { lappend r e } else { lappend r f }
+    incr i; if {$i < $i} { lappend r g } else { lappend r h }
+    lappend r $i
+}
+list [f 1 0] [f 2 0] [f 2 1]
+>>> {a c e h 2} {b d e h 3} {b c e h 3}
+### joined-count-kinds: a counter that is a text, bounds that are floats and texts, and a bound that changes in the loop
+proc f {i n} { set k 0; while {$i < $n} { incr k; incr i }; list $k $i }
+proc g {i n} { while {$i < $n} { incr n -1; incr i }; list $i $n }
+proc h {i} { set k 0; while {$i < 4} { incr k; set i " $i"; incr i }; list $k $i }
+list [f " 1" 4] [f 0x1 3.5] [f 1 " 4"] [catch {f 1.5 4} m] $m [g 0 9] [h 1]
+>>> {3 4} {3 4} {3 4} 1 {expected integer but got "1.5"} {5 4} {3 4}
+### joined-count-links: a counter and a bound of the caller, and a bound that has no value
+proc f {} { upvar 1 i i n n; set k 0; for {set i 0} {$i < $n} {incr i} { incr k }; for {} {$i < 20} {incr i 5} { incr k }; return $k }
+proc g {} { upvar 1 n b; set k 0; for {set i 0} {$i < $b} {incr i} { incr k; if {$k == 3} { set b 2 } }; list $k $i }
+proc u {} { set i 0; set n 5; while {$i < $n} { if {$i == 2} { unset n }; incr i } }
+set n 7
+list [f] $i [g] $n [catch u m] $m
+>>> 10 22 {3 3} 2 1 {can't read "n": no such variable}
+### joined-count-edge [dgx]: a counter past 32 bits does as incr by itself
+proc f {i} { set k 0; while {$i < 2147483647} { incr k; incr i 2 }; list $k $i }
+list [f 2147483643] [catch {f 2147483646} m] $m [f 2147483647]
+>>> {2 2147483647} 1 {integer overflow} {0 2147483647}
+### joined-count-continue: break and continue lead into the end of a loop
+proc f {n} {
+    set r {}
+    for {set i 0} {$i < $n} {incr i} { if {$i % 2} continue; if {$i > 6} break; lappend r $i }
+    lappend r $i
+}
+list [f 3] [f 6] [f 20]
+>>> {0 2 3} {0 2 4 6} {0 2 4 6 8}
