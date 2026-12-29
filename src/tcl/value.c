@@ -396,6 +396,7 @@ DGXT_HOT DGXT_NEAR void dgxt_drop(dgxt_mem_t *m, dgxt_value_t v)
     default:
         /* a reference is told apart here, not by a case of its own, which would add a comparison to the switch for the other kinds */
         if (v.kind == DGXT_REF) object_free(m, v.ref);
+        else dgxt_free(m, v.obj, sizeof(dgxt_wide_t));
         break;
     }
 }
@@ -446,6 +447,11 @@ DGXT_HOT DGXT_NEAR bool dgxt_text_peek(dgxt_value_t v, dgxt_text_t *t)
     default:
         /* a reference is told apart here, not by a case of its own, which would add a comparison to the switch for the other kinds */
         if (v.kind == DGXT_REF) return v.ref->text.kind != DGXT_NONE && dgxt_text_peek(v.ref->text, t);
+        if (DGXT_IS_WIDE(v.kind)) {
+            t->len   = dgxt_wide_ops.text(v, t->buf);
+            t->bytes = t->buf;
+            return true;
+        }
         t->bytes = "";
         t->len   = 0;
         return true;
@@ -550,6 +556,13 @@ DGXT_STEP static dgxt_num_kind_t scalar_num(dgxt_value_t v, dgxt_num_t *num)
         return scalar_num(v.list->text, num);
     case DGXT_DICT:
         return scalar_num(v.dict->text, num);
+    case DGXT_WIDE:
+    case DGXT_WIDEBOX: {
+        /* an int64_t where an integer of 32 bits is read: one that fits is that integer */
+        const int64_t i = dgxt_wide_get(v);
+        num->i          = (int32_t)i;
+        return num->kind = num->i == i ? DGXT_NUM_INT : DGXT_NUM_OVERFLOW;
+    }
     default:
         num->kind = DGXT_NUM_NONE;
         return DGXT_NUM_NONE;
@@ -589,7 +602,7 @@ DGXT_STEP dgxt_bool_t dgxt_bool_of(dgxt_value_t v)
     case DGXT_NUM_FLOAT:
         return num.f != num.f ? DGXT_BOOL_NAN : num.f != 0 ? DGXT_BOOL_TRUE : DGXT_BOOL_FALSE;
     case DGXT_NUM_OVERFLOW:
-        return DGXT_BOOL_OVERFLOW;
+        return DGXT_IS_WIDE(v.kind) ? DGXT_BOOL_TRUE : DGXT_BOOL_OVERFLOW;
     default:
         break;
     }

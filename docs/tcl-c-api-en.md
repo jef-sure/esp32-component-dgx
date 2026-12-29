@@ -1557,6 +1557,7 @@ What each kind of word gives the C function:
 | `phrase` | `int32_t` | the number of a phrase in the module: a text the call has written as it is, which a program shows in the language it is set to. -1 for the empty text and for a word left out; see [Phrases](#phrases) |
 | `int`, `float`, `bool` | `int32_t`, `float`, `bool` | the number, checked before the call; a literal word is checked at build time |
 | `uint32` | `uint32_t` | an integer from -2147483648 to 4294967295 taken as 32 bits, as the operands of `<<<` and `>>>` are: a register, a mask |
+| `int64` | `int64_t` | an integer of 64 bits: an `int64_t` of the script or any integer, see [Integers of 64 bits](tcl-reference-en.md#integers-of-64-bits) |
 | `enum a b c` | an `enum` generated from the description | the number of the word in its list. A literal word is checked at build time; a wrong word is `bad atten "db7": must be db0, db2_5, db6, or db12` |
 | `list` | `dgx_tcl_list_t` | a list, whose count and elements are read through calls, see [Values in C](#values-in-c). A literal word is parsed at build time, so `{a {b}c}` written in the script stops the build |
 | `var` | `dgx_tcl_var_t` | a variable or a field of the caller, read by `dgx_tcl_var_get()` and written by `dgx_tcl_var_set()`. A global one may be kept and watched, see [Watching a variable](#watching-a-variable) |
@@ -1819,7 +1820,7 @@ dgx_tcl_status_t tcl_adc_read(dgx_tcl_call_t *call, int32_t channel, int32_t sam
   the command, `NULL` otherwise, see
   [Light contexts](#light-contexts). The other
   members are for [Pauses and bodies](#pauses-and-bodies).
-- `dgx_tcl_return_int()`, `_float()`, `_bool()`, `_str()`, `_bytes()`
+- `dgx_tcl_return_int()`, `_int64()`, `_float()`, `_bool()`, `_str()`, `_bytes()`
   and `_value()` set the result, each replacing the result set before. A
   list is built element by element, see [Values in C](#values-in-c).
   Without a result, the result is the empty string. Each of these calls
@@ -2179,7 +2180,7 @@ see [Kinds of words](#kinds-of-words):
 
 | Kind | In the description file |
 | --- | --- |
-| `DGX_TCL_ANY`, `DGX_TCL_INT`, `DGX_TCL_FLOAT`, `DGX_TCL_BOOL`, `DGX_TCL_UINT32` | `any` or no kind, `int`, `float`, `bool` and a flag, `uint32` |
+| `DGX_TCL_ANY`, `DGX_TCL_INT`, `DGX_TCL_FLOAT`, `DGX_TCL_BOOL`, `DGX_TCL_UINT32`, `DGX_TCL_INT64` | `any` or no kind, `int`, `float`, `bool` and a flag, `uint32`, `int64` |
 | `DGX_TCL_ENUM`, `DGX_TCL_LIST`, `DGX_TCL_ARGS`, `DGX_TCL_VALUE`, `DGX_TCL_VAR` | `enum`, `list`, `args`, `value`, `var` |
 | `DGX_TCL_BODY`, `DGX_TCL_SCRIPT`, `DGX_TCL_EXPR`, `DGX_TCL_CALLBACK` | `body`, `script`, `expr`, `callback` |
 | `DGX_TCL_REF`, `DGX_TCL_NEW`, `DGX_TCL_SELF` | a type of the file, `new` and a class, the first word of a subcommand of a class |
@@ -2191,7 +2192,7 @@ written by hand, not for a program:
 
 | Call | Gives |
 | --- | --- |
-| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | the number of a word of the kind `int`, `uint32`, `float`, `bool` or a flag; `dgx_tcl_word_int(w)` also the number of a word of the kind `phrase` |
+| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_int64(w)`, `_float(w)`, `_bool(w)` | the number of a word of the kind `int`, `uint32`, `int64`, `float`, `bool` or a flag; `dgx_tcl_word_int(w)` also the number of a word of the kind `phrase` |
 | `dgx_tcl_word_enum(w)` | the number of the word of an enum in its list, an `int` |
 | `dgx_tcl_word_str(w)`, `dgx_tcl_word_path(w)` | the text of a word of the kind `any`; the path of the instance a word of the kind `new` makes, both `dgx_tcl_str_t` |
 | `dgx_tcl_word_bytes(w)` | a word of the kind `bytes`, `dgx_tcl_bytes_t` |
@@ -2213,18 +2214,18 @@ list as the result:
 | --- | --- |
 | `dgx_tcl_list_count(list)` | the number of elements; 0 for a value that is not a list |
 | `dgx_tcl_list_item(list, i)` | element `i` as a `dgx_tcl_value_t`, valid as long as the list; the empty string past the end |
-| `dgx_tcl_list_int(call, list, i, &n)`, `_float()`, `_bool()` | element `i` as a number; a text that is not one is `expected integer but got "x"`. A boolean is read as Tcl reads one: a number, `true`, `no`, `on` and the like |
-| `dgx_tcl_value_int(call, value, &n)`, `_float()`, `_bool()` | a value as a number, the same way as a word of that kind |
+| `dgx_tcl_list_int(call, list, i, &n)`, `_int64()`, `_float()`, `_bool()` | element `i` as a number; a text that is not one is `expected integer but got "x"`. A boolean is read as Tcl reads one: a number, `true`, `no`, `on` and the like |
+| `dgx_tcl_value_int(call, value, &n)`, `_int64()`, `_float()`, `_bool()` | a value as a number, the same way as a word of that kind |
 | `dgx_tcl_value_str(call, value, &str)` | the text of a value, as a `dgx_tcl_str_t` |
 | `dgx_tcl_value_bytes(call, value, &bytes)` | a value as bytes, as a word of the kind `bytes` gets it, see [Bytes from C](#bytes-from-c): bytes and a text of ASCII where they lie, bytes made of any other text valid until the entry ends; a character above U+00FF is an error |
 | `dgx_tcl_value_list(call, value, &list)` | a value as a list. A value that is a list already is read where it lies; a list made from text is valid until the entry ends. A text that is not a list is the error of Tcl, such as `unmatched open brace in list` |
 | `dgx_tcl_dict_get(call, value, key, &item)` | the value of a key of a dictionary, or of a field of a structure, which is read as one; a missing key is `key "x" not known in dictionary` |
-| `dgx_tcl_dict_int(call, value, key, &n)`, `_float()` | the same, as a number |
+| `dgx_tcl_dict_int(call, value, key, &n)`, `_int64()`, `_float()` | the same, as a number |
 | `dgx_tcl_dict_exists(call, value, key)` | whether the key is there; `false` for a value that is not a dictionary, with no error |
-| `dgx_tcl_append_int(call, n)`, `_float()`, `_str()`, `_bytes()`, `_value()` | adds an element to the result, which becomes a list. A result set before as a text that is not a list cannot take one: that is the error of Tcl |
+| `dgx_tcl_append_int(call, n)`, `_int64()`, `_float()`, `_str()`, `_bytes()`, `_value()` | adds an element to the result, which becomes a list. A result set before as a text that is not a list cannot take one: that is the error of Tcl |
 | `dgx_tcl_value_keep(tcl, value)`, `dgx_tcl_value_release(tcl, &value)` | keeps a value past the command, and releases it. Releasing leaves the empty string in its place, so releasing twice does nothing; when the value was the last to refer to an object, the object is released through its type. A body, a script and a callback are kept by their member `value` |
-| `dgx_tcl_var_get(call->tcl, var, &value)`, `dgx_tcl_var_int()`, `_float()`, `_bool()`, `_str()` | reads a variable of the caller, local or global, or a field, with the errors of Tcl's `set`: `can't read "x": no such variable` |
-| `dgx_tcl_var_set(call->tcl, var, value)`, `_set_int()`, `_set_float()`, `_set_str()` | writes it, with the errors of Tcl's `set`; a watch of it is told, and a linked variable checks the value |
+| `dgx_tcl_var_get(call->tcl, var, &value)`, `dgx_tcl_var_int()`, `_int64()`, `_float()`, `_bool()`, `_str()` | reads a variable of the caller, local or global, or a field, with the errors of Tcl's `set`: `can't read "x": no such variable` |
+| `dgx_tcl_var_set(call->tcl, var, value)`, `_set_int()`, `_set_int64()`, `_set_float()`, `_set_str()` | writes it, with the errors of Tcl's `set`; a watch of it is told, and a linked variable checks the value |
 | `dgx_tcl_var_keep(call, &var)`, `dgx_tcl_var_release(tcl, &var)` | keeps a global variable, or a field of one, past the command, and releases it; a local variable cannot be kept |
 
 - A call that takes `call` returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` with
@@ -2614,6 +2615,7 @@ The kinds of fields:
 | `int8`, `int16`, `int32` | `int8_t`, `int16_t`, `int32_t` |
 | `uint8`, `uint16` | `uint8_t`, `uint16_t` |
 | `uint32` | `uint32_t`, read as a 32-bit integer, as a word of the kind `uint32` is: 4294967295 reads as -1 |
+| `int64` | `int64_t`, read as an `int64_t` of the script |
 | `float` | `float` |
 | `bool` | `bool`, written as Tcl reads a boolean, `yes`, `off` or a number, and read as 0 or 1 |
 | `string n` | `char[n]`: up to n - 1 bytes of text and a NUL |
@@ -2622,6 +2624,9 @@ The kinds of fields:
   `int32_t` is a `long` and `uint32_t` an `unsigned long`, so a member
   declared `int` or `unsigned` does not pass as `int32` or `uint32`,
   though it has the same size; on a computer it may pass.
+- A chip reads and writes an `int64_t` in two halves: when a task or an
+  interrupt writes the member while a script reads it, the script may get
+  half of the old value and half of the new one.
 - A `float` field takes an integer of any size, as the float nearest
   to it.
 - A text with a NUL inside does not fit a `string` field. A string the
@@ -2697,7 +2702,7 @@ is asked before each write through the interpreter, once the value fits
 the field. It gets the owner of the light context or of the call from C
 that writes, `NULL` for any other script, and the value as the field
 takes it, a `dgx_tcl_field_value_t`: the integer or the float of a number
-field in `number`, the text of a string field in `text` and `len`. It
+field in `number`, the integer of an `int64` field in `int64`, the text of a string field in `text` and `len`. It
 returns:
 
 - `DGX_TCL_WRITE_IT` to have the field written;
@@ -3119,6 +3124,7 @@ A global variable of the scripts may live in a variable of the program:
 
 ```c
 dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory);
+dgx_tcl_status_t dgx_tcl_link_int64(dgx_tcl_t *tcl, const char *name, int64_t *memory);
 dgx_tcl_status_t dgx_tcl_link_float(dgx_tcl_t *tcl, const char *name, float *memory);
 dgx_tcl_status_t dgx_tcl_link_bool(dgx_tcl_t *tcl, const char *name, bool *memory);
 dgx_tcl_status_t dgx_tcl_link_str(dgx_tcl_t *tcl, const char *name, char *memory, size_t size);
@@ -3133,7 +3139,8 @@ dgx_tcl_link_str(&tcl, "name", name, sizeof name);
 
 A script reads and writes the memory of the program, with no copy:
 `incr volume` changes the `int32_t`, and what the program writes there is
-what `$volume` reads next. `dgx_tcl_link_float()` links a `float` and
+what `$volume` reads next. `dgx_tcl_link_int64()` links an `int64_t`,
+`dgx_tcl_link_float()` a `float` and
 `dgx_tcl_link_bool()` a `bool`. A `char` array of `size` bytes, 1 to
 65535, holds up to `size - 1` bytes of text and a NUL; the text itself may
 not contain a NUL.
@@ -3477,8 +3484,8 @@ holds an integer, a float, the empty string, no value, or a string or a
 list of the module of the procedure: a word or an element of a list
 written in it.
 
-- A value made while the script runs, a list of `[list $a $b]` or the text
-  of `[string repeat a 3]`, is not one of these, nor is a variable that
+- A value made while the script runs, a list of `[list $a $b]`, the text
+  of `[string repeat a 3]` or an `int64_t`, is not one of these, nor is a variable that
   stands for another, by `global` or `upvar`. The pause is then an error
   that names the variable. Such values belong in global variables,
   `$::name`, or in the owner, which its commands read and write, and in
@@ -3661,7 +3668,7 @@ or until `steps` steps have run.
 | Result | What happened | `*result` |
 | --- | --- | --- |
 | `DGX_TCL_CALLED_NUMBER` | it ended with a number | the integer or the float, `is_float` telling which |
-| `DGX_TCL_CALLED_DONE` | it ended with a value that is not a number: the empty string, a text, a list of more than one element | 0 |
+| `DGX_TCL_CALLED_DONE` | it ended with a value that is not a number: the empty string, a text, a list of more than one element, an integer that does not fit in 32 bits | 0 |
 | `DGX_TCL_CALLED_FAILED` | an error ended it, or the call was refused | 0 |
 | `DGX_TCL_CALLED_SPENT` | the steps ran out before it ended, which ended it | 0 |
 
@@ -4952,7 +4959,7 @@ puts [format "%.1f C" [tsens celsius &chip]]
   the name is the function; two are the subcommand and the function. The
   words of the function are written in braces.
 - A word of the command is written as for `command`: `int`, `float`,
-  `bool`, `uint32`; `any`, which the function gets as a `const char *`;
+  `bool`, `uint32`, `int64`; `any`, which the function gets as a `const char *`;
   `enum`, which it gets as the number of the word, an `int`; and a type
   described by a `type` line. Options and flags work as for `command`.
 - The number of a word of an `enum` is its place in the list, from 0, so
@@ -4962,8 +4969,8 @@ puts [format "%.1f C" [tsens celsius &chip]]
   `callback`, and `bytes`, which would be two arguments of the function.
 - `{t out float}` is a value the function writes through a pointer, and
   `{n return int}` is its return value. Their kinds are `int`, which is
-  `int` in C, `int8`, `int16`, `int32`, `uint8`, `uint16`, `uint32`,
-  `float`, `bool` and a type. The pointer must be of exactly the type the
+  `int` in C, `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`,
+  `uint32`, `float`, `bool` and a type. The pointer must be of exactly the type the
   function takes: on the ESP32 an `int32_t` is a `long`, so a function
   that writes an `int` takes `{n out int}`. A `uint32` above 2147483647
   reads as a negative integer with the same 32 bits, as a `uint32` field

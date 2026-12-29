@@ -294,12 +294,12 @@ static const char *const kind_names[DGX_TCL_KINDS + 1] = {
     [DGX_TCL_ENUM] = "enum",   [DGX_TCL_LIST] = "list",   [DGX_TCL_VAR] = "var",     [DGX_TCL_BODY] = "body",         [DGX_TCL_SCRIPT] = "script",
     [DGX_TCL_EXPR] = "expr",   [DGX_TCL_VALUE] = "value", [DGX_TCL_ARGS] = "args",   [DGX_TCL_CALLBACK] = "callback", [DGX_TCL_REF] = "reference",
     [DGX_TCL_NEW] = "new",     [DGX_TCL_SELF] = "self",   [DGX_TCL_GIVEN] = "given", [DGX_TCL_PROC] = "proc",         [DGX_TCL_METHOD] = "method",
-    [DGX_TCL_BYTES] = "bytes", [DGX_TCL_PHRASE] = "phrase",
+    [DGX_TCL_BYTES] = "bytes", [DGX_TCL_PHRASE] = "phrase", [DGX_TCL_INT64] = "int64",
 };
 
 #define KINDS_TEXT                                                                                                                             \
-    "\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, callback, new, given, proc, method, bytes, " \
-    "phrase, @ and a group of options, a type described before, or an enum of numbers described before"
+    "\": must be any, int, float, bool, uint32, int64, enum, list, var, body, script, expr, value, args, callback, new, given, proc, method, " \
+    "bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"
 
 /* a kind of its name, but a reference, which a type names, and the object of an instance, which no description names */
 static int kind_of(const char *text)
@@ -374,6 +374,17 @@ static bool check_default(reader_t *r, dgx_tcl_word_t *w)
         default:
             return fail(r, "expected integer but got \"", d, "\"", NULL);
         }
+    case DGX_TCL_INT64: {
+        int64_t i;
+        switch (dgxt_num_parse_64(d, len, &i, &num)) {
+        case DGXT_NUM_INT:
+            return true;
+        case DGXT_NUM_OVERFLOW:
+            return fail(r, dgxt_num_status_text(DGXT_NUM_ERR_OVERFLOW), NULL);
+        default:
+            return fail(r, "expected integer but got \"", d, "\"", NULL);
+        }
+    }
     case DGX_TCL_FLOAT:
         switch (dgxt_num_parse(d, len, &num)) {
         case DGXT_NUM_INT:
@@ -1118,9 +1129,10 @@ static bool line_include(reader_t *r, const dgxt_word_t *words, const char *cons
 static const uint8_t field_sizes[DGX_TCL_FIELD_KINDS] = {
     [DGX_TCL_FIELD_INT8] = 1,   [DGX_TCL_FIELD_INT16] = 2,  [DGX_TCL_FIELD_INT32] = 4, [DGX_TCL_FIELD_UINT8] = 1,
     [DGX_TCL_FIELD_UINT16] = 2, [DGX_TCL_FIELD_UINT32] = 4, [DGX_TCL_FIELD_FLOAT] = 4, [DGX_TCL_FIELD_BOOL] = 1,
+    [DGX_TCL_FIELD_INT64] = 8,
 };
 
-#define FIELD_KINDS_TEXT "\": must be int8, int16, int32, uint8, uint16, uint32, float, bool, or string"
+#define FIELD_KINDS_TEXT "\": must be int8, int16, int32, int64, uint8, uint16, uint32, float, bool, or string"
 
 /* reads a field of a structure, {name kind} or {name string n} */
 static bool read_field(reader_t *r, const char *spec, dgx_tcl_field_t *f)
@@ -1331,9 +1343,10 @@ static bool line_errors(reader_t *r, const dgxt_word_t *words, const char *const
 const char *const dgxt_out_kinds[DGXT_OUT_KINDS] = {
     [DGXT_OUT_INT] = "int",       [DGXT_OUT_INT8] = "int8",     [DGXT_OUT_INT16] = "int16", [DGXT_OUT_INT32] = "int32", [DGXT_OUT_UINT8] = "uint8",
     [DGXT_OUT_UINT16] = "uint16", [DGXT_OUT_UINT32] = "uint32", [DGXT_OUT_FLOAT] = "float", [DGXT_OUT_BOOL] = "bool",
+    [DGXT_OUT_INT64] = "int64",
 };
 
-#define OUT_KINDS_TEXT "\": must be int, int8, int16, int32, uint8, uint16, uint32, float, bool, or a type described before"
+#define OUT_KINDS_TEXT "\": must be int, int8, int16, int32, int64, uint8, uint16, uint32, float, bool, or a type described before"
 
 /* reads {name out kind} or {name return kind}, at place of the arguments of the function, DGXT_OUT_RETURN for the result */
 static bool read_out(reader_t *r, const char *const *e, uint32_t n, uint8_t at, dgxt_tcmd_out_t *o)
@@ -1401,7 +1414,7 @@ static bool line_bind(reader_t *r, const dgxt_word_t *words, const char *const *
     for (uint32_t i = 0; i < d->cmd.nwords; i++) {
         const dgx_tcl_word_t *w = &d->cmd.words[i];
         uint8_t               k = w->kind;
-        if (k != DGX_TCL_ANY && k != DGX_TCL_INT && k != DGX_TCL_FLOAT && k != DGX_TCL_BOOL && k != DGX_TCL_UINT32 && k != DGX_TCL_ENUM &&
+        if (k != DGX_TCL_ANY && k != DGX_TCL_INT && k != DGX_TCL_FLOAT && k != DGX_TCL_BOOL && k != DGX_TCL_UINT32 && k != DGX_TCL_INT64 && k != DGX_TCL_ENUM &&
             k != DGX_TCL_REF)
             return fail(r, "a bound function cannot take word \"", w->name, "\" of the kind ", kind_names[k],
                         ": a command with a function of its own can", NULL);

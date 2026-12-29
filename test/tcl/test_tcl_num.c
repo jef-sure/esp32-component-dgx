@@ -819,9 +819,59 @@ static void test_backslash(void)
     CHECK(dgxt_backslash("\\uD83D\\uDE00", 11, out, &used) == 3 && used == 6);
 }
 
+/* integers of 64 bits: their texts read and made */
+static void test_int64(void)
+{
+    static const struct
+    {
+        const char     *text;
+        dgxt_num_kind_t kind;
+        int64_t         i;
+    } reads[] = {
+        {"0",                      DGXT_NUM_INT,      0                 },
+        {" -5 ",                   DGXT_NUM_INT,      -5                },
+        {"+2147483648",            DGXT_NUM_INT,      2147483648        },
+        {"9223372036854775807",    DGXT_NUM_INT,      INT64_MAX         },
+        {"-9223372036854775808",   DGXT_NUM_INT,      INT64_MIN         },
+        {"9223372036854775808",    DGXT_NUM_OVERFLOW, 0                 },
+        {"-9223372036854775809",   DGXT_NUM_OVERFLOW, 0                 },
+        {"99999999999999999999999", DGXT_NUM_OVERFLOW, 0                },
+        {"0x7fffffffffffffff",     DGXT_NUM_INT,      INT64_MAX         },
+        {"-0x8000000000000000",    DGXT_NUM_INT,      INT64_MIN         },
+        {"0x8000000000000000",     DGXT_NUM_OVERFLOW, 0                 },
+        {"0b111111111111111111111111111111111", DGXT_NUM_INT, 0x1ffffffff},
+        {"0o777777777777",         DGXT_NUM_INT,      0777777777777     },
+        {"12x",                    DGXT_NUM_NONE,     0                 },
+        {"99999999999x",           DGXT_NUM_NONE,     0                 },
+        {"1.5",                    DGXT_NUM_FLOAT,    0                 },
+        {"99999999999.0",          DGXT_NUM_FLOAT,    0                 },
+        {"",                       DGXT_NUM_NONE,     0                 },
+    };
+    for (size_t k = 0; k < sizeof reads / sizeof reads[0]; k++) {
+        dgxt_num_t      num;
+        int64_t         i    = 0;
+        dgxt_num_kind_t kind = dgxt_num_parse_64(reads[k].text, strlen(reads[k].text), &i, &num);
+        bool            ok   = kind == reads[k].kind && num.kind == kind && (kind != DGXT_NUM_INT || i == reads[k].i);
+        if (!ok) fprintf(stderr, "int64 \"%s\": kind %d, %lld\n", reads[k].text, (int)kind, (long long)i);
+        CHECK(ok);
+    }
+    static const int64_t values[] = {0,         1,         -1,        999999999,     1000000000,           -1000000000,         2147483648, 5000000000,
+                                     INT64_MAX, INT64_MIN, 1LL << 55, -(1LL << 55),  1000000000000000000,  -999999999999999999, 1000000001000000000};
+    for (size_t k = 0; k < sizeof values / sizeof values[0]; k++) {
+        char       text[DGXT_NUM_TEXT_MAX], want[32];
+        int64_t    i;
+        dgxt_num_t num;
+        size_t     n = dgxt_num_int64_text(values[k], text);
+        snprintf(want, sizeof want, "%lld", (long long)values[k]);
+        CHECK(n == strlen(want) && !memcmp(text, want, n));
+        CHECK(dgxt_num_parse_64(text, n, &i, &num) == DGXT_NUM_INT && i == values[k]);
+    }
+}
+
 int main(void)
 {
     test_integers();
+    test_int64();
     test_float_parsing();
     test_float_text();
     test_booleans();

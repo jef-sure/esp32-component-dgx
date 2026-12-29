@@ -1556,6 +1556,7 @@ command gpio on   {pin int} {edge enum rising falling any} {handler callback}
 | `phrase` | `int32_t` | номер фразы в модуле: текста, который записан в вызове как есть и который программа показывает на выбранном языке. -1 — для пустого текста и для пропущенного слова; см. [Фразы](#фразы) |
 | `int`, `float`, `bool` | `int32_t`, `float`, `bool` | число, проверенное до вызова; слово, записанное как есть, проверяется при сборке |
 | `uint32` | `uint32_t` | целое от -2147483648 до 4294967295, взятое как 32 бита, как операнды `<<<` и `>>>`: регистр, маска |
+| `int64` | `int64_t` | целое в 64 бита: `int64_t` из скрипта или любое целое, см. [Целые в 64 бита](tcl-reference-ru.md#целые-в-64-бита) |
 | `enum a b c` | `enum`, сделанный по описанию | номер слова в списке. Слово, записанное как есть, проверяется при сборке; неверное слово — ошибка `bad atten "db7": must be db0, db2_5, db6, or db12` |
 | `list` | `dgx_tcl_list_t` | список; число элементов и сами элементы читаются вызовами, см. [Значения в C](#значения-в-c). Слово, записанное как есть, разбирается при сборке, так что `{a {b}c}` в скрипте останавливает сборку |
 | `var` | `dgx_tcl_var_t` | переменную или поле вызывающего: читает `dgx_tcl_var_get()`, пишет `dgx_tcl_var_set()`. Глобальную можно удержать и следить за ней, см. [Слежение за переменной](#слежение-за-переменной) |
@@ -1816,7 +1817,7 @@ dgx_tcl_status_t tcl_adc_read(dgx_tcl_call_t *call, int32_t channel, int32_t sam
   команду, иначе `NULL`, см.
   [Лёгкие контексты](#лёгкие-контексты). Остальные
   поля описаны в разделе [Паузы и тела](#паузы-и-тела).
-- Результат задают `dgx_tcl_return_int()`, `_float()`, `_bool()`,
+- Результат задают `dgx_tcl_return_int()`, `_int64()`, `_float()`, `_bool()`,
   `_str()`, `_bytes()` и `_value()`, каждый вместо результата, заданного
   раньше.
   Список собирается по элементу, см. [Значения в C](#значения-в-c). Без
@@ -2175,7 +2176,7 @@ adc.tcmd:4: the command "adc read" does not take the calls of modules compiled w
 
 | Вид | В файле описаний |
 | --- | --- |
-| `DGX_TCL_ANY`, `DGX_TCL_INT`, `DGX_TCL_FLOAT`, `DGX_TCL_BOOL`, `DGX_TCL_UINT32` | `any` или без вида, `int`, `float`, `bool` и флаг, `uint32` |
+| `DGX_TCL_ANY`, `DGX_TCL_INT`, `DGX_TCL_FLOAT`, `DGX_TCL_BOOL`, `DGX_TCL_UINT32`, `DGX_TCL_INT64` | `any` или без вида, `int`, `float`, `bool` и флаг, `uint32`, `int64` |
 | `DGX_TCL_ENUM`, `DGX_TCL_LIST`, `DGX_TCL_ARGS`, `DGX_TCL_VALUE`, `DGX_TCL_VAR` | `enum`, `list`, `args`, `value`, `var` |
 | `DGX_TCL_BODY`, `DGX_TCL_SCRIPT`, `DGX_TCL_EXPR`, `DGX_TCL_CALLBACK` | `body`, `script`, `expr`, `callback` |
 | `DGX_TCL_REF`, `DGX_TCL_NEW`, `DGX_TCL_SELF` | тип из файла, `new` с классом, первое слово подкоманды класса |
@@ -2187,7 +2188,7 @@ adc.tcmd:4: the command "adc read" does not take the calls of modules compiled w
 
 | Вызов | Что даёт |
 | --- | --- |
-| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_float(w)`, `_bool(w)` | число из слова вида `int`, `uint32`, `float`, `bool` или флага; `dgx_tcl_word_int(w)` — и номер из слова вида `phrase` |
+| `dgx_tcl_word_int(w)`, `_uint32(w)`, `_int64(w)`, `_float(w)`, `_bool(w)` | число из слова вида `int`, `uint32`, `int64`, `float`, `bool` или флага; `dgx_tcl_word_int(w)` — и номер из слова вида `phrase` |
 | `dgx_tcl_word_enum(w)` | номер слова перечисления в его списке, `int` |
 | `dgx_tcl_word_str(w)`, `dgx_tcl_word_path(w)` | текст слова вида `any`; путь экземпляра, который создаёт слово вида `new`, — оба `dgx_tcl_str_t` |
 | `dgx_tcl_word_bytes(w)` | слово вида `bytes`, `dgx_tcl_bytes_t` |
@@ -2209,18 +2210,18 @@ adc.tcmd:4: the command "adc read" does not take the calls of modules compiled w
 | --- | --- |
 | `dgx_tcl_list_count(list)` | число элементов; 0 у значения, которое не список |
 | `dgx_tcl_list_item(list, i)` | элемент `i` как `dgx_tcl_value_t`, жив, пока жив список; за концом списка — пустая строка |
-| `dgx_tcl_list_int(call, list, i, &n)`, `_float()`, `_bool()` | элемент `i` как число; текст, который не число, — ошибка `expected integer but got "x"`. Логическое значение читается, как его читает Tcl: число, `true`, `no`, `on` и подобные |
-| `dgx_tcl_value_int(call, value, &n)`, `_float()`, `_bool()` | значение как число, так же, как слово этого вида |
+| `dgx_tcl_list_int(call, list, i, &n)`, `_int64()`, `_float()`, `_bool()` | элемент `i` как число; текст, который не число, — ошибка `expected integer but got "x"`. Логическое значение читается, как его читает Tcl: число, `true`, `no`, `on` и подобные |
+| `dgx_tcl_value_int(call, value, &n)`, `_int64()`, `_float()`, `_bool()` | значение как число, так же, как слово этого вида |
 | `dgx_tcl_value_str(call, value, &str)` | текст значения как `dgx_tcl_str_t` |
 | `dgx_tcl_value_bytes(call, value, &bytes)` | значение как байты, так же, как их получает слово вида `bytes`, см. [Байты из C](#байты-из-c): байты и текст из ASCII — на месте, байты из любого другого текста живы до конца захода; символ выше U+00FF — ошибка |
 | `dgx_tcl_value_list(call, value, &list)` | значение как список. Значение, которое уже список, читается на месте; список, сделанный из текста, жив до конца захода. Текст, который не список, — ошибка Tcl, например `unmatched open brace in list` |
 | `dgx_tcl_dict_get(call, value, key, &item)` | значение ключа словаря или поля структуры — структура читается как словарь; ключа нет — ошибка `key "x" not known in dictionary` |
-| `dgx_tcl_dict_int(call, value, key, &n)`, `_float()` | то же как число |
+| `dgx_tcl_dict_int(call, value, key, &n)`, `_int64()`, `_float()` | то же как число |
 | `dgx_tcl_dict_exists(call, value, key)` | есть ли ключ; `false` у значения, которое не словарь, без ошибки |
-| `dgx_tcl_append_int(call, n)`, `_float()`, `_str()`, `_bytes()`, `_value()` | добавляет элемент к результату, и результат становится списком. Если раньше результатом задан текст, который не список, элемент к нему не добавить: это ошибка Tcl |
+| `dgx_tcl_append_int(call, n)`, `_int64()`, `_float()`, `_str()`, `_bytes()`, `_value()` | добавляет элемент к результату, и результат становится списком. Если раньше результатом задан текст, который не список, элемент к нему не добавить: это ошибка Tcl |
 | `dgx_tcl_value_keep(tcl, value)`, `dgx_tcl_value_release(tcl, &value)` | удерживает значение после команды и отпускает его. Отпущенное значение заменяется пустой строкой, так что второй раз отпустить можно без вреда; если это значение последним ссылалось на объект, объект отпускается функцией своего типа. Тело, скрипт и обработчик удерживаются по их полю `value` |
-| `dgx_tcl_var_get(call->tcl, var, &value)`, `dgx_tcl_var_int()`, `_float()`, `_bool()`, `_str()` | читает переменную вызывающего, локальную или глобальную, или поле, с ошибками `set` из Tcl: `can't read "x": no such variable` |
-| `dgx_tcl_var_set(call->tcl, var, value)`, `_set_int()`, `_set_float()`, `_set_str()` | пишет её с ошибками `set` из Tcl; слежение за ней об этом узнаёт, а связанная переменная проверяет значение |
+| `dgx_tcl_var_get(call->tcl, var, &value)`, `dgx_tcl_var_int()`, `_int64()`, `_float()`, `_bool()`, `_str()` | читает переменную вызывающего, локальную или глобальную, или поле, с ошибками `set` из Tcl: `can't read "x": no such variable` |
+| `dgx_tcl_var_set(call->tcl, var, value)`, `_set_int()`, `_set_int64()`, `_set_float()`, `_set_str()` | пишет её с ошибками `set` из Tcl; слежение за ней об этом узнаёт, а связанная переменная проверяет значение |
 | `dgx_tcl_var_keep(call, &var)`, `dgx_tcl_var_release(tcl, &var)` | удерживает глобальную переменную или её поле после команды и отпускает её; локальную удержать нельзя |
 
 - Вызов, которому дают `call`, возвращает `DGX_TCL_OK` или
@@ -2608,6 +2609,7 @@ struct settings settings_t {volume int8} {brightness uint8} {name string 16}
 | `int8`, `int16`, `int32` | `int8_t`, `int16_t`, `int32_t` |
 | `uint8`, `uint16` | `uint8_t`, `uint16_t` |
 | `uint32` | `uint32_t`; читается целым в 32 бита, как слово вида `uint32`: 4294967295 читается как -1 |
+| `int64` | `int64_t`; читается как `int64_t` скрипта |
 | `float` | `float` |
 | `bool` | `bool`; пишется любым логическим значением Tcl, `yes`, `off` или числом, читается как 0 или 1 |
 | `string n` | `char[n]`: до n - 1 байт текста и NUL |
@@ -2616,6 +2618,9 @@ struct settings settings_t {volume int8} {brightness uint8} {name string 16}
   ESP32 `int32_t` — это `long`, а `uint32_t` — `unsigned long`, поэтому
   член, объявленный как `int` или `unsigned`, за `int32` и `uint32` не
   проходит, хотя размер у него тот же; на компьютере может и пройти.
+- Чип читает и пишет `int64_t` двумя половинами: если задача или прерывание
+  пишет член структуры, пока его читает скрипт, скрипт может получить половину
+  старого значения и половину нового.
 - Поле `float` принимает целое любой длины — ближайшим к нему числом с
   плавающей точкой.
 - Текст с NUL внутри в строковое поле не входит. Строка, которую
@@ -2689,7 +2694,7 @@ static void settings_changed(void *ctx, int field)
 входит в поле. Ей передают владельца лёгкого контекста или вызова из C,
 который пишет (для любого другого скрипта — `NULL`), и значение в том
 виде, в каком его берёт поле, `dgx_tcl_field_value_t`: целое или число с
-плавающей точкой для числового поля — в `number`, текст строкового — в
+плавающей точкой для числового поля — в `number`, целое поля `int64` — в `int64`, текст строкового — в
 `text` и `len`. Она возвращает:
 
 - `DGX_TCL_WRITE_IT` — поле пишется;
@@ -3104,6 +3109,7 @@ dgx_tcl_status_t ui_row(dgx_tcl_call_t *call, dgx_tcl_str_t path, int32_t pad, i
 
 ```c
 dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory);
+dgx_tcl_status_t dgx_tcl_link_int64(dgx_tcl_t *tcl, const char *name, int64_t *memory);
 dgx_tcl_status_t dgx_tcl_link_float(dgx_tcl_t *tcl, const char *name, float *memory);
 dgx_tcl_status_t dgx_tcl_link_bool(dgx_tcl_t *tcl, const char *name, bool *memory);
 dgx_tcl_status_t dgx_tcl_link_str(dgx_tcl_t *tcl, const char *name, char *memory, size_t size);
@@ -3118,7 +3124,8 @@ dgx_tcl_link_str(&tcl, "name", name, sizeof name);
 
 Скрипт читает и пишет память программы, без копии: `incr volume` меняет
 сам `int32_t`, а что туда записала программа, то `$volume` и прочитает в
-следующий раз. `dgx_tcl_link_float()` связывает `float`, а
+следующий раз. `dgx_tcl_link_int64()` связывает `int64_t`,
+`dgx_tcl_link_float()` - `float`, а
 `dgx_tcl_link_bool()` — `bool`. Массив `char` на `size` байт, от 1 до
 65535, держит до `size - 1` байт текста и NUL, и сам текст NUL не
 содержит.
@@ -3466,7 +3473,7 @@ dgx_tcl_light_check() refused the record: it goes on at a place no pause leaves
 или элемент списка, написанные в ней.
 
 - Значение, сделанное по ходу работы скрипта, — список из `[list $a $b]`
-  или текст из `[string repeat a 3]`, — сюда не подходит, как и
+  текст из `[string repeat a 3]` или `int64_t`, — сюда не подходит, как и
   переменная, которая стоит за другой после `global` или `upvar`. Пауза
   тогда — ошибка, которая называет переменную. Таким значениям место в
   глобальных переменных, `$::name`, или у владельца, которого читают и
@@ -3648,7 +3655,7 @@ dgx_tcl_called_t dgx_tcl_proc_call(dgx_tcl_t *tcl, dgx_tcl_proc_t proc, void *ow
 | Результат | Что случилось | `*result` |
 | --- | --- | --- |
 | `DGX_TCL_CALLED_NUMBER` | процедура закончилась числом | целое или с плавающей точкой, какое — говорит `is_float` |
-| `DGX_TCL_CALLED_DONE` | закончилась значением, которое не число: пустой строкой, текстом, списком больше чем из одного элемента | 0 |
+| `DGX_TCL_CALLED_DONE` | закончилась значением, которое не число: пустой строкой, текстом, списком больше чем из одного элемента, целым, которое не помещается в 32 бита | 0 |
 | `DGX_TCL_CALLED_FAILED` | её закончила ошибка, или вызов отклонён | 0 |
 | `DGX_TCL_CALLED_SPENT` | шаги кончились раньше, чем она, и это её закончило | 0 |
 
@@ -4940,7 +4947,7 @@ puts [format "%.1f C" [tsens celsius &chip]]
   в её порядке. Одно слово без скобок после имени — функция, два —
   подкоманда и функция. Слова функции пишутся в фигурных скобках.
 - Слово команды пишется как у `command`: `int`, `float`, `bool`,
-  `uint32`; `any`, которое функция получает как `const char *`; `enum`,
+  `uint32`, `int64`; `any`, которое функция получает как `const char *`; `enum`,
   которое она получает номером слова, типа `int`; и тип из строки `type`.
   Опции и флаги работают как у `command`.
 - Номер слова `enum` — его место в списке, с 0, поэтому перечислению C,
@@ -4950,7 +4957,7 @@ puts [format "%.1f C" [tsens celsius &chip]]
   и виду `bytes`, которому нужны были бы два аргумента функции.
 - `{t out float}` — значение, которое функция пишет по указателю, а
   `{n return int}` — то, что она возвращает. Их виды: `int` (это `int` в
-  C), `int8`, `int16`, `int32`, `uint8`, `uint16`, `uint32`, `float`,
+  C), `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `float`,
   `bool` и тип. Указатель должен быть ровно того типа, который берёт
   функция: на ESP32 `int32_t` — это `long`, поэтому функции, которая
   пишет `int`, нужно `{n out int}`. `uint32` больше 2147483647 читается

@@ -256,6 +256,19 @@ static bool literal_int(dgxt_comp_t *c, const char *text, size_t len, bool u32, 
     }
 }
 
+static bool literal_int64(dgxt_comp_t *c, const char *text, size_t len, int64_t *v, uint32_t pos)
+{
+    dgxt_num_t num;
+    switch (dgxt_num_parse_64(text, len, v, &num)) {
+    case DGXT_NUM_INT:
+        return true;
+    case DGXT_NUM_OVERFLOW:
+        return dgxt_comp_fail(c, pos, "integer overflow", NULL);
+    default:
+        return dgxt_comp_fail(c, pos, "expected integer but got \"", text, "\"", NULL);
+    }
+}
+
 static bool literal_float(dgxt_comp_t *c, const char *text, size_t len, float *v, uint32_t pos)
 {
     dgxt_num_t num;
@@ -365,6 +378,7 @@ static bool literal_bytes(dgxt_comp_t *c, const char *text, size_t len, uint32_t
 static bool check_literal(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *text, size_t len, uint32_t pos)
 {
     int32_t  i;
+    int64_t  wide;
     float    f;
     bool     b;
     int      e;
@@ -373,6 +387,8 @@ static bool check_literal(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *t
     case DGX_TCL_INT:
     case DGX_TCL_UINT32:
         return literal_int(c, text, len, w->kind == DGX_TCL_UINT32, &i, pos);
+    case DGX_TCL_INT64:
+        return literal_int64(c, text, len, &wide, pos);
     case DGX_TCL_FLOAT:
         return literal_float(c, text, len, &f, pos);
     case DGX_TCL_BOOL:
@@ -422,6 +438,7 @@ static bool push_float(dgxt_comp_t *c, float v)
 static bool push_const(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *text, size_t len, bool enum_text, uint32_t pos)
 {
     int32_t  i;
+    int64_t  wide;
     float    f;
     bool     b;
     int      e;
@@ -430,6 +447,10 @@ static bool push_const(dgxt_comp_t *c, const dgx_tcl_word_t *w, const char *text
     case DGX_TCL_INT:
     case DGX_TCL_UINT32:
         return literal_int(c, text, len, w->kind == DGX_TCL_UINT32, &i, pos) && push_int(c, i);
+    case DGX_TCL_INT64:
+        /* one past 32 bits goes as its text, which the call reads */
+        if (!literal_int64(c, text, len, &wide, pos)) return false;
+        return wide == (int32_t)wide ? push_int(c, (int32_t)wide) : dgxt_comp_push_string(c, text, len);
     case DGX_TCL_FLOAT:
         return literal_float(c, text, len, &f, pos) && push_float(c, f);
     case DGX_TCL_BOOL:
@@ -481,6 +502,7 @@ static bool cell_of(const dgx_tcl_word_t *w, const char *text, size_t len, dgxt_
     switch (w->kind) {
     case DGX_TCL_INT:
     case DGX_TCL_UINT32:
+    case DGX_TCL_INT64:
         if (text && (w->kind == DGX_TCL_UINT32 ? dgxt_num_parse_u32(text, len, &num) : dgxt_num_parse(text, len, &num)) != DGXT_NUM_INT) return false;
         cell->bits = (uint32_t)num.i;
         return true;
@@ -555,6 +577,7 @@ static bool push_default(dgxt_comp_t *c, const dgx_tcl_word_t *w, uint32_t pos)
     case DGX_TCL_UINT32:
     case DGX_TCL_BOOL:
     case DGX_TCL_ENUM:
+    case DGX_TCL_INT64:
         return push_int(c, 0);
     case DGX_TCL_PHRASE:
         return push_int(c, -1);

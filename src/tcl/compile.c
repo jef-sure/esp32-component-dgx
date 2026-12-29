@@ -3089,7 +3089,7 @@ static bool exact_literal(const dgxt_comp_t *c, const dgxt_expr_t *e, int32_t *v
         *v = i;
         return true;
     }
-    if (e->kind != DGXT_EXPR_INT || e->op == DGXT_EXPR_U32 || !dgxt_comp_exact_int(c->p.src + e->start, e->len, &i)) return false;
+    if (e->kind != DGXT_EXPR_INT || e->op || !dgxt_comp_exact_int(c->p.src + e->start, e->len, &i)) return false;
     *v = i;
     return true;
 }
@@ -3504,7 +3504,10 @@ static bool compile_nodes(dgxt_comp_t *c, uint32_t nn, uint32_t root, uint32_t d
             if (e.kind == DGXT_EXPR_FLOAT && !(ok = order_operand(c, i))) break;
             if (e.parent != DGXT_PARSE_NONE && node_at(c, e.parent)->kind == DGXT_EXPR_ELSE && node_at(c, e.parent)->b == i && else_zero(c, i)) break;
             if (j != NONE && !(ok = const_truth(c, i, j, s, &done))) break;
-            if (!done) ok = push_literal(c, &e, &literal_raw);
+            /* one past 32 bits is the argument of int64_t(), which reads its text; of <<< and >>> it is their 32 bits */
+            if (!done && e.kind == DGXT_EXPR_INT && e.op && e.parent != DGXT_PARSE_NONE && node_at(c, e.parent)->kind == DGXT_EXPR_CALL)
+                ok = dgxt_comp_push_string(c, c->p.src + e.start, e.len);
+            else if (!done) ok = push_literal(c, &e, &literal_raw);
             break;
         case DGXT_EXPR_WORD: {
             const dgxt_expr_t *par  = e.parent == DGXT_PARSE_NONE ? NULL : node_at(c, e.parent);
@@ -3552,7 +3555,9 @@ static bool compile_nodes(dgxt_comp_t *c, uint32_t nn, uint32_t root, uint32_t d
                 ok = fail_quoting(c, e.start, "too many arguments for math function \"", dgxt_fns[e.op].name, strlen(dgxt_fns[e.op].name), "\"");
                 break;
             }
-            ok = dgxt_comp_emit8_8(c, DGXT_I_CALL_FN, e.op, (uint8_t)e.nargs);
+            /* int64_t() is the command, so that a build whose scripts have neither leaves the integers of 64 bits out */
+            ok = e.op == DGXT_FN_INT64 ? dgxt_comp_emit8_8(c, DGXT_I_INVOKE_CORE, DGXT_CORE_INT64, 1)
+                                       : dgxt_comp_emit8_8(c, DGXT_I_CALL_FN, e.op, (uint8_t)e.nargs);
             break;
         default:
             ok = internal(c, "bad node");
@@ -3928,6 +3933,8 @@ static bool for_refused(dgxt_comp_t *c, for_t *f, const dgxt_expr_t *e)
         return dgxt_comp_fail(c, e->start, "rand() has no value of its own for each element: use vector fill -random", NULL);
     if (e->kind == DGXT_EXPR_CALL && e->op == DGXT_FN_MULDIV)
         return dgxt_comp_fail(c, e->start, "muldiv() does not work on the elements of a vector", NULL);
+    if (e->kind == DGXT_EXPR_CALL && e->op == DGXT_FN_INT64)
+        return dgxt_comp_fail(c, e->start, "int64_t() does not work on the elements of a vector", NULL);
     if (e->kind == DGXT_EXPR_CALL && e->nargs > 32) return dgxt_comp_fail(c, e->start, "expression of \"", f->what, "\" is too long", NULL);
     if (e->kind != DGXT_EXPR_BINARY || e->op < DGXT_OP_STR_EQ || e->op > DGXT_OP_NI) return true;
     char name[FOR_NAME], op[4] = {0};

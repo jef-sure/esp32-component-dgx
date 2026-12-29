@@ -196,6 +196,29 @@ dgx_tcl_status_t tcmd_mask(dgx_tcl_call_t *call, uint32_t bits)
     return dgx_tcl_return_str(call, text, 10);
 }
 
+dgx_tcl_status_t tcmd_wide(dgx_tcl_call_t *call, int64_t n, int64_t by)
+{
+    return dgx_tcl_return_int64(call, (int64_t)((uint64_t)n + (uint64_t)by));
+}
+
+dgx_tcl_status_t tcmd_widelate(dgx_tcl_call_t *call, int64_t by, int64_t n)
+{
+    return tcmd_wide(call, n, by);
+}
+
+dgx_tcl_status_t tcmd_widesum(dgx_tcl_call_t *call, dgx_tcl_list_t xs, dgx_tcl_value_t d, dgx_tcl_var_t name)
+{
+    int64_t v[4];
+    if (dgx_tcl_list_int64(call, xs, 0, &v[0]) != DGX_TCL_OK || dgx_tcl_dict_int64(call, d, "n", &v[1]) != DGX_TCL_OK ||
+        dgx_tcl_var_int64(call->tcl, name, &v[2]) != DGX_TCL_OK)
+        return DGX_TCL_ERROR;
+    v[3] = (int64_t)((uint64_t)v[0] + (uint64_t)v[1] + (uint64_t)v[2]);
+    if (dgx_tcl_var_set_int64(call->tcl, name, v[3]) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    for (int i = 0; i < 4; i++)
+        if (dgx_tcl_append_int64(call, v[i]) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    return DGX_TCL_OK;
+}
+
 dgx_tcl_status_t tcmd_scale(dgx_tcl_call_t *call, float x, float factor)
 {
     return dgx_tcl_return_float(call, x * factor);

@@ -441,6 +441,20 @@ static int32_t int_word(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_ecode_t 
     }
 }
 
+/* the value at pos of the dictionary d, or 0 when it has none, plus by, one of the two an int64_t, put there by key */
+static __attribute__((noinline)) int32_t incr_wide(dgxt_ctx_t *x, dgxt_value_t *d, size_t pos, dgxt_value_t key, dgxt_value_t by, dgxt_value_t *out)
+{
+    dgxt_mem_t  *m   = mem_of(x);
+    dgxt_error_t err = {0};
+    dgxt_value_t total;
+    bool         second = false;
+    int32_t      c      = dgxt_wide_ops.incr(x, pos == DGXT_DICT_NONE ? dgxt_value_int(0) : dgxt_dict_value(*d, pos), by, &total, &second, out);
+    if (c) return c;
+    if (dgxt_dict_put(m, d, key, total, &err) != DGXT_OK) c = fail_dict(x, out, &err);
+    dgxt_drop(m, total);
+    return c;
+}
+
 /* dict incr dictVarName key ?increment?: a key that is not there starts from 0 */
 int32_t dgxt_cmd_dict_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
@@ -454,6 +468,11 @@ int32_t dgxt_cmd_dict_incr(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_valu
     size_t pos = DGXT_DICT_NONE;
     if (dgxt_dict_get(m, &d, &err) != DGXT_OK) return restore_fail(x, w[0], d, had, fail_dict(x, out, &err));
     if (dgxt_dict_find(m, d, w[1], &pos) != DGXT_OK) return restore_fail(x, w[0], d, had, dgxt_fail_nomem(out));
+    /* an int64_t there, or added, gives one */
+    if ((pos != DGXT_DICT_NONE && DGXT_IS_WIDE(d.dict->kv[2 * pos + 1].kind)) || (n == 3 && DGXT_IS_WIDE(w[2].kind))) {
+        c = incr_wide(x, &d, pos, w[1], n == 3 ? w[2] : dgxt_value_int(1), out);
+        return c ? restore_fail(x, w[0], d, had, c) : var_give(x, w[0], d, had, out);
+    }
     if (pos != DGXT_DICT_NONE && (c = int_word(x, dgxt_dict_value(d, pos), &cur, DGXT_EC_INTEGER, out))) return restore_fail(x, w[0], d, had, c);
     /* the value there is checked before the increment, as Tcl does, which reads an increment for a key not there as any number */
     if (n == 3 && (c = int_word(x, w[2], &add, pos == DGXT_DICT_NONE ? DGXT_EC_NUMBER : DGXT_EC_INTEGER, out)))

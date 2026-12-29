@@ -275,9 +275,9 @@ static void put_int_field(dgxt_sink_t *s, const spec_t *sp, const char *prefix, 
 }
 
 /* one integer conversion: d i u o x X b */
-static void put_integer(dgxt_sink_t *s, const spec_t *sp, char conv, int32_t value)
+static void put_integer(dgxt_sink_t *s, const spec_t *sp, char conv, int32_t value, const dgxt_value_t *wide)
 {
-    char     digits[34];
+    char     digits[66];
     char     prefix[3] = "";
     size_t   n = 0, np = 0;
     uint32_t u;
@@ -291,7 +291,28 @@ static void put_integer(dgxt_sink_t *s, const spec_t *sp, char conv, int32_t val
     } else {
         u = sp->is_short ? (uint16_t)value : (uint32_t)value;
     }
-    char tmp[34];
+    char tmp[66];
+    if (wide && !sp->is_short) {
+        /* an int64_t, in groups of digits that divide in 32 bits: 9 of base 10, 6 of 16 or 8, 24 of 2 */
+        const int64_t  v    = dgxt_wide_get(*wide);
+        const bool     neg  = base == 10 && conv != 'u' && v < 0;
+        const uint32_t part = base == 10 ? 1000000000u : base == 8 ? 1u << 18 : 1u << 24;
+        const size_t   each = base == 10 ? 9 : base == 2 ? 24 : 6;
+        uint64_t       rest = neg ? 0 - (uint64_t)v : (uint64_t)v;
+        if (base == 10 && conv != 'u') {
+            np = 0;
+            if (neg || sp->plus || sp->space) prefix[np++] = neg ? '-' : sp->plus ? '+' : ' ';
+        }
+        while (rest >= part) {
+            uint32_t low = (uint32_t)(rest % part);
+            rest /= part;
+            for (size_t i = 0; i < each; i++, low /= base) {
+                const unsigned dgt = low % base;
+                tmp[n++]           = (char)(dgt < 10 ? '0' + dgt : (conv == 'X' ? 'A' : 'a') + dgt - 10);
+            }
+        }
+        u = (uint32_t)rest;
+    }
     do {
         unsigned dgt = u % base;
         tmp[n++]     = (char)(dgt < 10 ? '0' + dgt : (conv == 'X' ? 'A' : 'a') + dgt - 10);
@@ -367,7 +388,9 @@ static int32_t get_float(dgxt_ctx_t *x, dgxt_value_t v, float *f, dgxt_value_t *
         *f = num.f;
         return DGX_TCL_OK;
     case DGXT_NUM_OVERFLOW:
-        return dgxt_fail_overflow(x, out);
+        if (!DGXT_IS_WIDE(v.kind)) return dgxt_fail_overflow(x, out);
+        *f = (float)dgxt_wide_get(v);
+        return DGX_TCL_OK;
     default:
         return dgxt_fail_quoted(x, out, "expected floating-point number but got \"", v, "\"", DGXT_EC_NUMBER, false);
     }
@@ -541,8 +564,10 @@ int32_t dgxt_cmd_format(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
         case 'd':
         case 'i': {
             int32_t v = 0;
-            if ((c = get_number(x, arg, &v, out))) goto fail;
-            put_integer(&s, &sp, conv, v);
+            const bool wide = DGXT_IS_WIDE(arg.kind);
+            if (wide) v = (int32_t)dgxt_wide_get(arg);
+            else if ((c = get_number(x, arg, &v, out))) goto fail;
+            put_integer(&s, &sp, conv, v, wide ? &arg : NULL);
             break;
         }
         case 'u':
@@ -551,8 +576,10 @@ int32_t dgxt_cmd_format(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
         case 'X':
         case 'b': {
             int32_t v = 0;
-            if ((c = get_bits(x, arg, &v, out))) goto fail;
-            put_integer(&s, &sp, conv, v);
+            const bool wide = DGXT_IS_WIDE(arg.kind);
+            if (wide) v = (int32_t)dgxt_wide_get(arg);
+            else if ((c = get_bits(x, arg, &v, out))) goto fail;
+            put_integer(&s, &sp, conv, v, wide ? &arg : NULL);
             break;
         }
         case 'c': {

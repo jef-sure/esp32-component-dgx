@@ -21,6 +21,7 @@ struct gen_rec
     int32_t  c;
     bool     h;
     uint8_t  d;
+    int64_t  j;
 };
 
 typedef struct

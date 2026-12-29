@@ -13,7 +13,8 @@ of src/tcl/code.h; the build lists those the module calls in dgx_tcl/<module>.us
 the fields of an owner, classes or objects, classes below classes in C or the methods C calls, and the firmware keeps nothing of them,
 nor of the ring of their messages; neither calls eval or uplevel, and the firmware keeps
 nothing of what runs a text or a list as they do; neither calls trace, and the firmware keeps nothing of what runs the
-traces of variables; neither calls binary, and the firmware keeps nothing of it.
+traces of variables; neither calls binary, and the firmware keeps nothing of it; neither
+makes an int64_t, and the firmware keeps nothing of the integers of 64 bits.
 
 A build with DGX_TCL_RELEASE makes the module without its tables of lines, the flag of that in its header, and writes
 the tables beside it, dgx_tcl/<module>.lines; any other build makes the module with them, and no such file. Every build
@@ -51,6 +52,8 @@ CALLS = ("dgxt_call_ops", "calls_take", "calls_drop", "calls_start", "method_sta
 EVAL = ("run_text", "run_up", "list_run")
 # what runs the traces of variables, which only trace add leads to (dgxt_trace_ops_t), and neither script calls trace
 TRACE = ("trace_written", "trace_go", "run_traces")
+# the integers of 64 bits, which only what makes one leads to (dgxt_wide_ops_t), and neither script makes one
+WIDE = ("wide_binary", "wide_make", "wide_fn", "dgxt_wide_ops")
 
 # the same of draw.tcl: the commands dgx it calls, and the functions of DGX that draw a line and read a picture
 DRAW_CALLED = {"dgx_tcl_draw_line", "dgx_draw_line", "dgx_tcl_draw_size", "dgx_tcl_image_image_size", "dgx_image_file_picture"}
@@ -127,7 +130,7 @@ def main(argv):
     with open(os.path.join(build, "dgx_tcl", "draw.used" if draw else "blink.used"), encoding="utf-8") as f:
         used = {line.split(None, 1)[1].strip() for line in f if line.startswith("core ")}
     # the list names a command the compiler writes with spaces, "dict get"; "dict for pairs" is DICT_PAIRS
-    spelt = {name: "dict for pairs" if name == "DICT_PAIRS" else name.lower().replace("_", " ") for name in core}
+    spelt = {name: {"DICT_PAIRS": "dict for pairs", "INT64": "int64_t"}.get(name, name.lower().replace("_", " ")) for name in core}
     # a command and those of its subcommands are kept together
     commands = {name.split()[0] for name in used}
     kept = {fn for name, fn in core.items() if spelt[name].split()[0] in commands}
@@ -160,6 +163,9 @@ def main(argv):
     for fn in TRACE:
         if fn in names:
             failed.append(f"{fn} is in the firmware, whose scripts do not call trace")
+    for fn in WIDE:
+        if fn in names:
+            failed.append(f"{fn} is in the firmware, whose scripts make no integer of 64 bits")
     if draw:
         # no font of DGX, which a table of fonts by name would bring, and nothing of text, JPEG or curves
         with os.scandir(os.path.join(DGX, "include", "fonts")) as entries:

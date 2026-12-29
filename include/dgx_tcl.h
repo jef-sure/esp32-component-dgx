@@ -975,6 +975,7 @@ typedef enum
     DGX_TCL_METHOD,   /**< dgx_tcl_proc_t: a method of the class of the object, {target method}, in a method only (Classes below) */
     DGX_TCL_BYTES,    /**< dgx_tcl_bytes_t: bytes, a character above U+00FF being an error */
     DGX_TCL_PHRASE,   /**< int32_t: the number of a phrase of the module, a text the call has written as it is; -1 for the empty one */
+    DGX_TCL_INT64,    /**< int64_t: an int64_t of the script, or any integer of 64 bits */
     DGX_TCL_KINDS
 } dgx_tcl_kind_t;
 
@@ -1187,6 +1188,8 @@ dgx_tcl_status_t dgx_tcl_add_commands(dgx_tcl_t *tcl, const dgx_tcl_commands_t *
 
 /** @brief Make an integer the result. */
 dgx_tcl_status_t dgx_tcl_return_int(dgx_tcl_call_t *call, int32_t value);
+/** @brief Make an integer of 64 bits the result: an int64_t of the script, whatever its size. */
+dgx_tcl_status_t dgx_tcl_return_int64(dgx_tcl_call_t *call, int64_t value);
 /** @brief Make a float the result. */
 dgx_tcl_status_t dgx_tcl_return_float(dgx_tcl_call_t *call, float value);
 /** @brief Make a boolean the result, 1 or 0. */
@@ -1206,6 +1209,8 @@ dgx_tcl_status_t dgx_tcl_return_bytes(dgx_tcl_call_t *call, const uint8_t *data,
  * list cannot take one: that is the error of Tcl, set in the call.
  */
 dgx_tcl_status_t dgx_tcl_append_int(dgx_tcl_call_t *call, int32_t value);
+/** @brief Add an int64_t to the result as an element, as dgx_tcl_append_int() does. */
+dgx_tcl_status_t dgx_tcl_append_int64(dgx_tcl_call_t *call, int64_t value);
 /** @brief Add a float to the result as an element, as dgx_tcl_append_int() does. */
 dgx_tcl_status_t dgx_tcl_append_float(dgx_tcl_call_t *call, float value);
 /** @brief Add a text to the result as an element, as dgx_tcl_append_int() does; copied, unless marked constant. */
@@ -1689,7 +1694,7 @@ dgx_tcl_status_t dgx_tcl_jump(dgx_tcl_call_t *call, dgx_tcl_proc_t proc);
 typedef enum
 {
     DGX_TCL_CALLED_NUMBER, /**< the procedure ended with a number: *result */
-    DGX_TCL_CALLED_DONE,   /**< it ended with a value that is no number, the empty string, a text, a longer list: *result is 0 */
+    DGX_TCL_CALLED_DONE,   /**< it ended with a value that is no number of 32 bits, the empty string, a text, a longer list: *result is 0 */
     DGX_TCL_CALLED_FAILED, /**< an error ended it, or the call was refused; the error function was told */
     DGX_TCL_CALLED_SPENT,  /**< the steps ran out before it ended, which ended it; the error function was told */
 } dgx_tcl_called_t;
@@ -1799,12 +1804,16 @@ size_t dgx_tcl_list_count(dgx_tcl_list_t list);
 dgx_tcl_value_t dgx_tcl_list_item(dgx_tcl_list_t list, size_t i);
 /** @brief Element @p i of a list read as an integer: a text that is no integer is the error `expected integer but got "x"`. */
 dgx_tcl_status_t dgx_tcl_list_int(dgx_tcl_call_t *call, dgx_tcl_list_t list, size_t i, int32_t *value);
+/** @brief Element @p i of a list read as an integer of 64 bits, as dgx_tcl_value_int64() reads a value. */
+dgx_tcl_status_t dgx_tcl_list_int64(dgx_tcl_call_t *call, dgx_tcl_list_t list, size_t i, int64_t *value);
 /** @brief Element @p i of a list read as a float, as dgx_tcl_list_int() reads an integer. */
 dgx_tcl_status_t dgx_tcl_list_float(dgx_tcl_call_t *call, dgx_tcl_list_t list, size_t i, float *value);
 /** @brief Element @p i of a list read as a boolean, as Tcl reads one: a number, true, no, on and the like. */
 dgx_tcl_status_t dgx_tcl_list_bool(dgx_tcl_call_t *call, dgx_tcl_list_t list, size_t i, bool *value);
 /** @brief A value read as an integer, as a word of the kind int is. */
 dgx_tcl_status_t dgx_tcl_value_int(dgx_tcl_call_t *call, dgx_tcl_value_t v, int32_t *value);
+/** @brief A value read as an integer of 64 bits, as a word of the kind int64 is: an int64_t, an int, or the text of either. */
+dgx_tcl_status_t dgx_tcl_value_int64(dgx_tcl_call_t *call, dgx_tcl_value_t v, int64_t *value);
 /** @brief A value read as a float, as a word of the kind float is. */
 dgx_tcl_status_t dgx_tcl_value_float(dgx_tcl_call_t *call, dgx_tcl_value_t v, float *value);
 /** @brief A value read as a boolean, as a word of the kind bool is. */
@@ -1833,6 +1842,8 @@ dgx_tcl_status_t dgx_tcl_value_list(dgx_tcl_call_t *call, dgx_tcl_value_t v, dgx
 dgx_tcl_status_t dgx_tcl_dict_get(dgx_tcl_call_t *call, dgx_tcl_value_t dict, const char *key, dgx_tcl_value_t *value);
 /** @brief The value of a key read as an integer, as dgx_tcl_dict_get() and dgx_tcl_value_int() read them. */
 dgx_tcl_status_t dgx_tcl_dict_int(dgx_tcl_call_t *call, dgx_tcl_value_t dict, const char *key, int32_t *value);
+/** @brief The value of a key read as an integer of 64 bits, as dgx_tcl_dict_get() and dgx_tcl_value_int64() read them. */
+dgx_tcl_status_t dgx_tcl_dict_int64(dgx_tcl_call_t *call, dgx_tcl_value_t dict, const char *key, int64_t *value);
 /** @brief The value of a key read as a float, as dgx_tcl_dict_get() and dgx_tcl_value_float() read them. */
 dgx_tcl_status_t dgx_tcl_dict_float(dgx_tcl_call_t *call, dgx_tcl_value_t dict, const char *key, float *value);
 /** @brief Whether the key is there; false too for a value that is no dictionary, which sets no error. */
@@ -1868,6 +1879,8 @@ void dgx_tcl_value_release(dgx_tcl_t *tcl, dgx_tcl_value_t *v);
 dgx_tcl_status_t dgx_tcl_var_get(dgx_tcl_t *tcl, dgx_tcl_var_t var, dgx_tcl_value_t *value);
 /** @brief The value of a variable read as an integer. */
 dgx_tcl_status_t dgx_tcl_var_int(dgx_tcl_t *tcl, dgx_tcl_var_t var, int32_t *value);
+/** @brief The value of a variable read as an integer of 64 bits. */
+dgx_tcl_status_t dgx_tcl_var_int64(dgx_tcl_t *tcl, dgx_tcl_var_t var, int64_t *value);
 /** @brief The value of a variable read as a float. */
 dgx_tcl_status_t dgx_tcl_var_float(dgx_tcl_t *tcl, dgx_tcl_var_t var, float *value);
 /** @brief The value of a variable read as a boolean. */
@@ -1878,6 +1891,8 @@ dgx_tcl_status_t dgx_tcl_var_str(dgx_tcl_t *tcl, dgx_tcl_var_t var, dgx_tcl_str_
 dgx_tcl_status_t dgx_tcl_var_set(dgx_tcl_t *tcl, dgx_tcl_var_t var, dgx_tcl_value_t value);
 /** @brief Write an integer to a variable. */
 dgx_tcl_status_t dgx_tcl_var_set_int(dgx_tcl_t *tcl, dgx_tcl_var_t var, int32_t value);
+/** @brief Write an int64_t to a variable. */
+dgx_tcl_status_t dgx_tcl_var_set_int64(dgx_tcl_t *tcl, dgx_tcl_var_t var, int64_t value);
 /** @brief Write a float to a variable. */
 dgx_tcl_status_t dgx_tcl_var_set_float(dgx_tcl_t *tcl, dgx_tcl_var_t var, float value);
 /** @brief Write a text to a variable: copied, unless its length is marked constant. */
@@ -2087,6 +2102,7 @@ typedef enum
     DGX_TCL_FIELD_FLOAT,  /**< float */
     DGX_TCL_FIELD_BOOL,   /**< bool: written as Tcl reads a boolean, read as 0 or 1 */
     DGX_TCL_FIELD_STRING, /**< char[size]: up to size - 1 bytes of text and a NUL */
+    DGX_TCL_FIELD_INT64,  /**< int64_t, read as an int64_t of the script; a chip reads and writes it in two halves */
     DGX_TCL_FIELD_KINDS
 } dgx_tcl_field_kind_t;
 
@@ -2149,6 +2165,7 @@ typedef struct
     dgx_tcl_number_t number; /**< A field of a number: the integer, 0 or 1 for a bool, the 32 bits of a uint32; or the float. */
     const char      *text;   /**< A string field: its text, @p len bytes and no NUL among them; NULL for a field of a number. */
     size_t           len;    /**< The bytes of @p text. */
+    int64_t          int64;  /**< An int64 field: the integer, @p number being 0. */
 } dgx_tcl_field_value_t;
 
 /**
@@ -2178,6 +2195,13 @@ dgx_tcl_status_t dgx_tcl_link_before(dgx_tcl_t *tcl, const char *name, dgx_tcl_b
 
 /** @brief Make the global variable name live in an int32_t of the program; returns as dgx_tcl_link_struct() does. */
 dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory);
+/**
+ * @brief Make the global variable name live in an int64_t of the program; returns as dgx_tcl_link_struct() does.
+ *
+ * A chip reads and writes 64 bits in two halves: a task or an interrupt that writes the memory while a script reads it
+ * may give the script a half of each value.
+ */
+dgx_tcl_status_t dgx_tcl_link_int64(dgx_tcl_t *tcl, const char *name, int64_t *memory);
 /** @brief Make the global variable name live in a float of the program; returns as dgx_tcl_link_struct() does. */
 dgx_tcl_status_t dgx_tcl_link_float(dgx_tcl_t *tcl, const char *name, float *memory);
 /** @brief Make the global variable name live in a bool of the program; returns as dgx_tcl_link_struct() does. */
@@ -2200,6 +2224,9 @@ static inline int32_t dgx_tcl_word_int(const dgx_tcl_value_t *w)
 {
     return w->i;
 }
+
+/** @brief A word of the kind int64. */
+int64_t dgx_tcl_word_int64(const dgx_tcl_value_t *w);
 
 /** @brief A word of the kind float. */
 static inline float dgx_tcl_word_float(const dgx_tcl_value_t *w)

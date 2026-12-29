@@ -65,6 +65,11 @@ static dgx_tcl_status_t nomem(dgx_tcl_call_t *call)
     return DGX_TCL_ERROR;
 }
 
+dgx_tcl_status_t dgxt_call_nomem(dgx_tcl_call_t *call)
+{
+    return nomem(call);
+}
+
 /* an error the interpreter made in v, set in the call, with the code it has set for it */
 static dgx_tcl_status_t failed(dgx_tcl_call_t *call, int32_t code, dgxt_value_t v)
 {
@@ -643,11 +648,17 @@ static bool is_default(dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgxt_value
     case DGX_TCL_FLOAT:
     case DGX_TCL_BOOL:
     case DGX_TCL_ENUM:
+    case DGX_TCL_INT64:
         d = dgxt_word_default(w);
         /* dgx_tclc checked the default of the description: its text is a word of its kind */
         if (dgxt_convert(call->x, w, &d, false, &r)) {
             dgxt_drop(mem_of(call), r);
             return false;
+        }
+        if (w->kind == DGX_TCL_INT64) {
+            const bool same = dgxt_wide_get(d) == dgxt_wide_get(v);
+            dgxt_drop(mem_of(call), d);
+            return same;
         }
         return w->kind == DGX_TCL_FLOAT ? d.f == v.f : d.i == v.i;
     default:
@@ -741,7 +752,7 @@ static __attribute__((noinline)) int32_t convert_own(dgx_tcl_t *tcl, const dgx_t
 }
 
 /* v read as a word of the kind of w, as a command gets one: the error set in call, or only returned when it is NULL */
-static dgx_tcl_status_t read_word(dgx_tcl_t *tcl, dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgx_tcl_value_t v, dgxt_value_t *as)
+dgx_tcl_status_t dgxt_read_word(dgx_tcl_t *tcl, dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgx_tcl_value_t v, dgxt_value_t *as)
 {
     dgxt_value_t r;
     *as       = dgxt_ref(v);
@@ -758,7 +769,7 @@ static const dgx_tcl_word_t int_word = {.kind = DGX_TCL_INT}, float_word = {.kin
 dgx_tcl_status_t dgx_tcl_value_int(dgx_tcl_call_t *call, dgx_tcl_value_t v, int32_t *value)
 {
     dgxt_value_t     a;
-    dgx_tcl_status_t st = read_word(call->tcl, call, &int_word, v, &a);
+    dgx_tcl_status_t st = dgxt_read_word(call->tcl, call, &int_word, v, &a);
     if (st == DGX_TCL_OK) *value = a.i;
     return st;
 }
@@ -766,7 +777,7 @@ dgx_tcl_status_t dgx_tcl_value_int(dgx_tcl_call_t *call, dgx_tcl_value_t v, int3
 dgx_tcl_status_t dgx_tcl_value_float(dgx_tcl_call_t *call, dgx_tcl_value_t v, float *value)
 {
     dgxt_value_t     a;
-    dgx_tcl_status_t st = read_word(call->tcl, call, &float_word, v, &a);
+    dgx_tcl_status_t st = dgxt_read_word(call->tcl, call, &float_word, v, &a);
     if (st == DGX_TCL_OK) *value = a.f;
     return st;
 }
@@ -774,7 +785,7 @@ dgx_tcl_status_t dgx_tcl_value_float(dgx_tcl_call_t *call, dgx_tcl_value_t v, fl
 dgx_tcl_status_t dgx_tcl_value_bool(dgx_tcl_call_t *call, dgx_tcl_value_t v, bool *value)
 {
     dgxt_value_t     a;
-    dgx_tcl_status_t st = read_word(call->tcl, call, &bool_word, v, &a);
+    dgx_tcl_status_t st = dgxt_read_word(call->tcl, call, &bool_word, v, &a);
     if (st == DGX_TCL_OK) *value = a.i;
     return st;
 }
@@ -807,7 +818,7 @@ dgx_tcl_status_t dgx_tcl_value_bytes(dgx_tcl_call_t *call, dgx_tcl_value_t v, dg
 {
     static const dgx_tcl_word_t bytes_word = {.kind = DGX_TCL_BYTES};
     dgxt_value_t                a;
-    if (read_word(call->tcl, call, &bytes_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dgxt_read_word(call->tcl, call, &bytes_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
     /* bytes made of the value are the call's */
     if (!keep_made(call, v, &a)) return read_nomem(call);
     *bytes = dgx_tcl_word_bytes(&a);
@@ -986,7 +997,7 @@ dgx_tcl_status_t dgx_tcl_var_int(dgx_tcl_t *tcl, dgx_tcl_var_t var, int32_t *val
 {
     dgx_tcl_value_t v;
     dgxt_value_t    a;
-    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || read_word(tcl, tcl->call, &int_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || dgxt_read_word(tcl, tcl->call, &int_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
     *value = a.i;
     return DGX_TCL_OK;
 }
@@ -995,7 +1006,7 @@ dgx_tcl_status_t dgx_tcl_var_float(dgx_tcl_t *tcl, dgx_tcl_var_t var, float *val
 {
     dgx_tcl_value_t v;
     dgxt_value_t    a;
-    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || read_word(tcl, tcl->call, &float_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || dgxt_read_word(tcl, tcl->call, &float_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
     *value = a.f;
     return DGX_TCL_OK;
 }
@@ -1004,7 +1015,7 @@ dgx_tcl_status_t dgx_tcl_var_bool(dgx_tcl_t *tcl, dgx_tcl_var_t var, bool *value
 {
     dgx_tcl_value_t v;
     dgxt_value_t    a;
-    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || read_word(tcl, tcl->call, &bool_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dgx_tcl_var_get(tcl, var, &v) != DGX_TCL_OK || dgxt_read_word(tcl, tcl->call, &bool_word, v, &a) != DGX_TCL_OK) return DGX_TCL_ERROR;
     *value = a.i;
     return DGX_TCL_OK;
 }

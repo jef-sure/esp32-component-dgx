@@ -33,6 +33,7 @@ static const struct
     [DGX_TCL_FIELD_UINT8]  = {0,         UINT8_MAX,  "0 to 255"                 },
     [DGX_TCL_FIELD_UINT16] = {0,         UINT16_MAX, "0 to 65535"               },
     [DGX_TCL_FIELD_UINT32] = {INT32_MIN, UINT32_MAX, "-2147483648 to 4294967295"},
+    [DGX_TCL_FIELD_INT64]  = {0,         0,          "-9223372036854775808 to 9223372036854775807"},
 };
 
 /*
@@ -56,6 +57,7 @@ dgxt_status_t dgxt_cfield_read(dgxt_mem_t *m, const uint8_t *mem, const dgx_tcl_
         uint8_t  u8;
         uint16_t u16;
         float    f;
+        int64_t  i64;
     } u;
     switch (f->kind) {
     case DGX_TCL_FIELD_INT8:
@@ -85,6 +87,9 @@ dgxt_status_t dgxt_cfield_read(dgxt_mem_t *m, const uint8_t *mem, const dgx_tcl_
     case DGX_TCL_FIELD_BOOL:
         *out = dgxt_value_int(mem[0] != 0);
         break;
+    case DGX_TCL_FIELD_INT64:
+        memcpy(&u.i64, mem, 8);
+        return dgxt_wide_ops.make(m, u.i64, out);
     default:
         return dgxt_str_new(m, (const char *)mem, text_len(mem, f->size), out);
     }
@@ -213,6 +218,7 @@ DGXT_STEP static bool number_fits(const dgx_tcl_field_t *f, dgxt_value_t v, dgxt
         fit->i        = b == DGXT_BOOL_TRUE;
         return b == DGXT_BOOL_TRUE || b == DGXT_BOOL_FALSE;
     }
+    if (f->kind == DGX_TCL_FIELD_INT64) return dgxt_wide_ops.read(v, &fit->wide, &num) == DGXT_NUM_INT;
     dgxt_num_kind_t k = dgxt_num_of(v, &num);
     if (f->kind == DGX_TCL_FIELD_FLOAT) {
         if (k == DGXT_NUM_INT) fit->f = (float)num.i;
@@ -253,6 +259,11 @@ DGXT_STEP dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_
             return DGXT_CFIT_OK;
         }
         break;
+    case DGX_TCL_FIELD_INT64: {
+        int64_t i;
+        k = dgxt_wide_ops.read(v, &i, &num);
+        break;
+    }
     default:
         k = dgxt_num_of(v, &num);
         break;
@@ -264,7 +275,7 @@ DGXT_STEP dgxt_cfit_status_t dgxt_cfield_fit(dgxt_mem_t *m, const dgx_tcl_field_
 
 DGXT_STEP bool dgxt_cfield_put(uint8_t *mem, const dgx_tcl_field_t *f, const dgxt_cfit_t *fit)
 {
-    uint8_t bytes[4];
+    uint8_t bytes[8];
     size_t  n;
     switch (f->kind) {
     case DGX_TCL_FIELD_INT8:
@@ -283,6 +294,10 @@ DGXT_STEP bool dgxt_cfield_put(uint8_t *mem, const dgx_tcl_field_t *f, const dgx
     case DGX_TCL_FIELD_FLOAT:
         memcpy(bytes, &fit->f, 4);
         n = 4;
+        break;
+    case DGX_TCL_FIELD_INT64:
+        memcpy(bytes, &fit->wide, 8);
+        n = 8;
         break;
     case DGX_TCL_FIELD_STRING: {
         const dgxt_text_t *t       = &fit->text;
@@ -346,6 +361,10 @@ dgx_tcl_status_t dgx_tcl_link_struct(dgx_tcl_t *tcl, const char *name, void *mem
         good                     = f->name && f->kind < DGX_TCL_FIELD_KINDS && (f->kind != DGX_TCL_FIELD_STRING || f->size);
     }
     if (!good) return refuse(tcl, name, "the description has no fields, more than 255, or a field of no kind");
+    /* the C file dgx_tclc makes of a description with such a field keeps them */
+    for (uint32_t i = 0; i < desc->count; i++)
+        if (desc->fields[i].kind == DGX_TCL_FIELD_INT64 && !&dgxt_wide_ops)
+            return refuse(tcl, name, "a field is int64, and the build leaves the integers of 64 bits out");
     return link_var(tcl, name, memory, desc, NULL, changed, ctx);
 }
 
@@ -361,7 +380,10 @@ static dgx_tcl_write_t before_ask(dgx_tcl_t *tcl, dgxt_clink_t *l, void *owner, 
     const dgx_tcl_field_t *f = dgxt_clink_field(l, field < 0 ? 0 : (uint32_t)field);
     dgx_tcl_field_value_t  v = {.number = dgx_tcl_number_int(fit->i)};
     if (l->asking) return DGX_TCL_WRITE_IT;
-    if (f->kind == DGX_TCL_FIELD_FLOAT) v.number = dgx_tcl_number_float(fit->f);
+    if (f->kind == DGX_TCL_FIELD_INT64) {
+        v.number = dgx_tcl_number_int(0);
+        v.int64  = fit->wide;
+    } else if (f->kind == DGX_TCL_FIELD_FLOAT) v.number = dgx_tcl_number_float(fit->f);
     else if (f->kind == DGX_TCL_FIELD_STRING) {
         v.number = dgx_tcl_number_int(0);
         v.text   = fit->text.bytes;
@@ -396,6 +418,12 @@ dgx_tcl_status_t dgx_tcl_link_before(dgx_tcl_t *tcl, const char *name, dgx_tcl_b
 dgx_tcl_status_t dgx_tcl_link_int(dgx_tcl_t *tcl, const char *name, int32_t *memory)
 {
     const dgx_tcl_field_t f = {.name = "", .size = 4, .kind = DGX_TCL_FIELD_INT32};
+    return link_var(tcl, name, memory, NULL, &f, NULL, NULL);
+}
+
+dgx_tcl_status_t dgxt_link_field(dgx_tcl_t *tcl, const char *name, void *memory, uint8_t kind, uint16_t size)
+{
+    const dgx_tcl_field_t f = {.name = "", .size = size, .kind = kind};
     return link_var(tcl, name, memory, NULL, &f, NULL, NULL);
 }
 

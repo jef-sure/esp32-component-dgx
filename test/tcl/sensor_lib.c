@@ -138,3 +138,15 @@ sensor_err_t sensor_calibrate(sensor_handle_t dev, int32_t points, bool verbose)
     (void)dev, (void)verbose;
     return points < 2 ? SENSOR_ERR_POINTS : SENSOR_OK;
 }
+
+int64_t sensor_clock(void)
+{
+    return 7000000001;
+}
+
+esp_err_t sensor_since(int64_t from, int64_t to, int64_t *us)
+{
+    if (from > to) return ESP_ERR_INVALID_ARG;
+    *us = to - from;
+    return ESP_OK;
+}

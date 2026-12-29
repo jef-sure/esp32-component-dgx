@@ -488,7 +488,7 @@ static const char *const kind_names[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "DGX_TCL_ARGS",     [DGX_TCL_CALLBACK] = "DGX_TCL_CALLBACK", [DGX_TCL_REF] = "DGX_TCL_REF",
     [DGX_TCL_NEW] = "DGX_TCL_NEW",       [DGX_TCL_SELF] = "DGX_TCL_SELF",   [DGX_TCL_GIVEN] = "DGX_TCL_GIVEN",
     [DGX_TCL_PROC] = "DGX_TCL_PROC",     [DGX_TCL_METHOD] = "DGX_TCL_METHOD", [DGX_TCL_BYTES] = "DGX_TCL_BYTES",
-    [DGX_TCL_PHRASE] = "DGX_TCL_PHRASE",
+    [DGX_TCL_PHRASE] = "DGX_TCL_PHRASE", [DGX_TCL_INT64] = "DGX_TCL_INT64",
 };
 
 /* the type in C of a word, and how its adapter reads it, by its kind */
@@ -500,7 +500,7 @@ static const char *const c_types[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "dgx_tcl_list_t",      [DGX_TCL_CALLBACK] = "dgx_tcl_callback_t", [DGX_TCL_REF] = NULL,
     [DGX_TCL_NEW] = "dgx_tcl_str_t",        [DGX_TCL_SELF] = NULL,               [DGX_TCL_GIVEN] = "uint32_t",
     [DGX_TCL_PROC] = "dgx_tcl_proc_t",      [DGX_TCL_METHOD] = "dgx_tcl_proc_t",     [DGX_TCL_BYTES] = "dgx_tcl_bytes_t",
-    [DGX_TCL_PHRASE] = "int32_t",
+    [DGX_TCL_PHRASE] = "int32_t",           [DGX_TCL_INT64] = "int64_t",
 };
 
 static const char *const c_reads[DGX_TCL_KINDS] = {
@@ -511,7 +511,7 @@ static const char *const c_reads[DGX_TCL_KINDS] = {
     [DGX_TCL_ARGS] = "dgx_tcl_word_list",      [DGX_TCL_CALLBACK] = "dgx_tcl_word_callback", [DGX_TCL_REF] = "dgx_tcl_word_ref",
     [DGX_TCL_NEW] = "dgx_tcl_word_path",       [DGX_TCL_SELF] = "dgx_tcl_word_ref",          [DGX_TCL_GIVEN] = "dgx_tcl_word_uint32",
     [DGX_TCL_PROC] = "dgx_tcl_word_proc",      [DGX_TCL_METHOD] = "dgx_tcl_word_proc",   [DGX_TCL_BYTES] = "dgx_tcl_word_bytes",
-    [DGX_TCL_PHRASE] = "dgx_tcl_word_int",
+    [DGX_TCL_PHRASE] = "dgx_tcl_word_int",     [DGX_TCL_INT64] = "dgx_tcl_word_int64",
 };
 
 /* the keywords of C and C++, which a parameter cannot be named; call is the first parameter of every function */
@@ -1168,6 +1168,7 @@ static const char *const member_types[DGX_TCL_FIELD_KINDS] = {
     [DGX_TCL_FIELD_INT8] = "int8_t",   [DGX_TCL_FIELD_INT16] = "int16_t",   [DGX_TCL_FIELD_INT32] = "int32_t",
     [DGX_TCL_FIELD_UINT8] = "uint8_t", [DGX_TCL_FIELD_UINT16] = "uint16_t", [DGX_TCL_FIELD_UINT32] = "uint32_t",
     [DGX_TCL_FIELD_FLOAT] = "float",   [DGX_TCL_FIELD_BOOL] = "bool",       [DGX_TCL_FIELD_STRING] = "char",
+    [DGX_TCL_FIELD_INT64] = "int64_t",
 };
 
 /*
@@ -1224,6 +1225,14 @@ static void write_structs(FILE *f, const dgxt_tcmd_t *set, const char *source)
             put_literal(f, why);
             fputs(");\n", f);
         }
+        for (uint32_t k = 0; k < st->desc.count; k++)
+            if (st->desc.fields[k].kind == DGX_TCL_FIELD_INT64) {
+                /* the linker has the integers of 64 bits once a file names a call that lies with them */
+                fprintf(f, "/* a field int64 needs the integers of 64 bits in the build */\n"
+                           "__attribute__((used)) static dgx_tcl_status_t (*const int64_of_%s)(dgx_tcl_t *, const char *, int64_t *) = dgx_tcl_link_int64;\n",
+                        st->desc.name);
+                break;
+            }
         struct_name(st, "_desc", false, &c);
         fprintf(f, "const dgx_tcl_struct_t %s = {\"%s\", fields_%s, %u};\n", c.s, st->desc.name, st->desc.name, (unsigned)st->desc.count);
     }
@@ -1278,6 +1287,7 @@ static const char *const out_types[DGXT_OUT_KINDS] = {
     [DGXT_OUT_INT] = "int",         [DGXT_OUT_INT8] = "int8_t",   [DGXT_OUT_INT16] = "int16_t",
     [DGXT_OUT_INT32] = "int32_t",   [DGXT_OUT_UINT8] = "uint8_t", [DGXT_OUT_UINT16] = "uint16_t",
     [DGXT_OUT_UINT32] = "uint32_t", [DGXT_OUT_FLOAT] = "float",   [DGXT_OUT_BOOL] = "bool",
+    [DGXT_OUT_INT64] = "int64_t",
 };
 
 static const char *out_type(const dgxt_tcmd_out_t *o)
@@ -1290,6 +1300,7 @@ static void put_result(FILE *f, const dgxt_tcmd_out_t *o, bool append)
 {
     const char *how = append ? "append" : "return";
     if (o->kind == DGXT_OUT_FLOAT) fprintf(f, "dgx_tcl_%s_float(call, out_%s)", how, o->name);
+    else if (o->kind == DGXT_OUT_INT64) fprintf(f, "dgx_tcl_%s_int64(call, out_%s)", how, o->name);
     else if (o->kind == DGXT_OUT_BOOL && !append) fprintf(f, "dgx_tcl_return_bool(call, out_%s)", o->name);
     else fprintf(f, "dgx_tcl_%s_int(call, (int32_t)out_%s)", how, o->name);
 }

@@ -132,6 +132,16 @@ dgxt_num_status_t dgxt_int_shr(int32_t a, int32_t b, int32_t *r);
 dgxt_num_status_t dgxt_int_neg(int32_t a, int32_t *r);
 dgxt_num_status_t dgxt_int_abs(int32_t a, int32_t *r);
 
+/*
+ * Reads a whole text as dgxt_num_parse() does, an integer in 64 bits, given
+ * in *i: DGXT_NUM_OVERFLOW only for one outside int64_t, and num is set for
+ * the other kinds.
+ */
+dgxt_num_kind_t dgxt_num_parse_64(const char *text, size_t len, int64_t *i, dgxt_num_t *num);
+
+/* The text of an integer of 64 bits, NUL-terminated; returns its length. */
+size_t dgxt_num_int64_text(int64_t value, char out[DGXT_NUM_TEXT_MAX]);
+
 /* Reads a whole text as dgxt_num_parse() does, an integer as 32 bits without a sign (DGXT_NUM_U32). */
 dgxt_num_kind_t dgxt_num_parse_u32(const char *text, size_t len, dgxt_num_t *num);
 
@@ -340,7 +350,7 @@ size_t dgxt_error_text(const dgxt_error_t *err, char out[DGXT_ERROR_TEXT_MAX]);
 
 /*
  * Kinds of values. A value is a cell holding a kind and one word: 8 bytes on
- * a chip, 16 on a computer. From DGXT_STR on, the word points to an object
+ * a chip, 16 on a computer. From DGXT_WIDEBOX on, the word points to an object
  * in the interpreter's memory that begins with a uint32_t reference count;
  * the other kinds own no memory.
  */
@@ -357,16 +367,26 @@ typedef enum
     DGXT_ULIST,  /* a module list, ulist */
     DGXT_CODE,   /* a block of code: the module in mod, the block in aux16 */
     DGXT_CTEXT,  /* a constant text of the program: ctext, its length in aux8 and aux16 (dgxt_ctext_len()) */
-    DGXT_FRAME,  /* not a value: a cell of the header of a frame on the stack of a context */
+    DGXT_WIDE,   /* an int64_t that fits 56 bits: the low 32 in i, the next 16 in aux16, the top 8 in aux8 (dgxt_wide_get()) */
+    DGXT_WIDEBOX, /* any other int64_t, wide */
     DGXT_STR,    /* a string, str */
     DGXT_BYTES,  /* bytes, each a character U+0000 to U+00FF, bytes */
-    DGXT_LIST,   /* a list, list */
+    DGXT_LIST = 16, /* a list, list: the processors of the ESP32 and the S3 compare with 16 in one instruction, and with 15 in two */
     DGXT_DICT,   /* a dictionary, dict */
     DGXT_STRUCT, /* a structure, strct */
     DGXT_REF,    /* a reference to an object of a library or of the program, ref its record (dgxt_object_t) */
 } dgxt_kind_t;
 
-#define DGXT_COUNTED(kind) ((kind) >= DGXT_STR)
+/* the kind of a cell of the header of a frame on the stack of a context, which holds no value */
+#define DGXT_FRAME DGXT_NONE
+
+#define DGXT_COUNTED_FROM  DGXT_WIDEBOX
+/* GCC tells a value that owns no memory by one instruction of the ESP32 and the S3 while there are at most 8 such kinds */
+_Static_assert(DGXT_COUNTED_FROM - DGXT_EMPTY == 8, "the kinds from DGXT_EMPTY that own no memory are eight");
+#define DGXT_COUNTED(kind) ((kind) >= DGXT_COUNTED_FROM)
+
+/* whether a kind is an int64_t */
+#define DGXT_IS_WIDE(kind) ((uint32_t)(kind) - DGXT_WIDE <= DGXT_WIDEBOX - DGXT_WIDE)
 
 /*
  * Links. A variable that global or upvar made stands for another one: its
@@ -462,6 +482,14 @@ static inline dgxt_value_t dgxt_value_ctext(const char *text, uint32_t len)
     return (dgxt_value_t){.kind = DGXT_CTEXT, .aux8 = (uint8_t)len, .aux16 = (uint16_t)(len >> 8), .ctext = text};
 }
 
+/* An int64_t that does not fit the cell of DGXT_WIDE. One that fits is never kept so: a number has one form. */
+typedef struct
+{
+    uint32_t refs;
+    uint32_t low;
+    int32_t  high;
+} dgxt_wide_t;
+
 /* A string in the interpreter's memory. It is modified in place only while it has a single reference. */
 typedef struct dgxt_str
 {
@@ -502,6 +530,18 @@ static inline dgxt_value_t dgxt_value_empty(void)
 static inline dgxt_value_t dgxt_value_int(int32_t i)
 {
     return (dgxt_value_t){.kind = DGXT_INT, .i = i};
+}
+
+/* the number of an integer: of DGXT_INT, DGXT_WIDE or DGXT_WIDEBOX */
+static inline int64_t dgxt_wide_get(dgxt_value_t v)
+{
+    if (v.kind == DGXT_INT) return v.i;
+    if (v.kind != DGXT_WIDE) {
+        const dgxt_wide_t *w = v.obj;
+        return (int64_t)((uint64_t)(uint32_t)w->high << 32 | w->low);
+    }
+    const int32_t high = (int32_t)((uint32_t)v.aux8 << 24 | (uint32_t)v.aux16 << 8) >> 8;
+    return (int64_t)((uint64_t)(uint32_t)high << 32 | (uint32_t)v.i);
 }
 
 static inline dgxt_value_t dgxt_value_float(float f)
@@ -1102,6 +1142,8 @@ typedef enum
  * sign has this in op, and the 32 bits in i: an operand of <<< or >>>.
  */
 #define DGXT_EXPR_U32 1
+/* That of any other literal which fits 64 bits: the argument of int64_t(), which reads its text. One of 32 bits without a sign may be too. */
+#define DGXT_EXPR_I64 2
 
 /* The math functions; a node of a call keeps the number in op. */
 typedef enum
@@ -1134,6 +1176,7 @@ typedef enum
     DGXT_FN_BITS,
     DGXT_FN_SMOOTHSTEP,
     DGXT_FN_MULDIV,
+    DGXT_FN_INT64, /* compiled as the command int64_t: no CALL_FN has it */
     DGXT_FN_COUNT
 } dgxt_fn_t;
 
@@ -1172,7 +1215,7 @@ typedef struct
         uint32_t word; /* DGXT_EXPR_WORD */
     };
     uint8_t  kind;  /* dgxt_expr_kind_t */
-    uint8_t  op;    /* UNARY, BINARY: dgxt_expr_op_t; CALL: dgxt_fn_t; INT: DGXT_EXPR_U32 or 0 */
+    uint8_t  op;    /* UNARY, BINARY: dgxt_expr_op_t; CALL: dgxt_fn_t; INT: DGXT_EXPR_U32, DGXT_EXPR_I64 or 0 */
     uint16_t nargs; /* CALL; more than 65535 arguments are too many for any function */
 } dgxt_expr_t;
 
@@ -2300,6 +2343,7 @@ typedef enum
     DGXT_OUT_UINT32,
     DGXT_OUT_FLOAT,
     DGXT_OUT_BOOL,
+    DGXT_OUT_INT64,
     DGXT_OUT_REF, /* a new reference without a name, to an object the interpreter holds */
     DGXT_OUT_KINDS
 } dgxt_out_kind_t;
@@ -4416,6 +4460,59 @@ typedef struct dgxt_handler
 /* after and uptime, at run time; after with a script written as it is, compiled (compile_after.c) */
 int32_t dgxt_cmd_after(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
 int32_t dgxt_cmd_uptime(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+int32_t dgxt_cmd_int64(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out);
+
+/*
+ * ---- Integers of 64 bits, wide.c -----------------------------------------
+ *
+ * A build has them only when something of it makes one: the command
+ * int64_t, or a call of dgx_tcl.h with int64 in its name, which the
+ * adapters of commands whose words, results or fields are int64 make. All
+ * of these lie in wide.c, and whatever else meets such a number goes
+ * through this table, whose symbol is weak: without them no value is an
+ * int64_t, nothing reads the table, and the linker leaves wide.c out.
+ */
+typedef struct
+{
+    /* an int64_t as a value: in the cell, or in a block of memory */
+    dgxt_status_t (*make)(dgxt_mem_t *m, int64_t i, dgxt_value_t *out);
+    /* the text of an integer; its length */
+    size_t (*text)(dgxt_value_t v, char out[DGXT_NUM_TEXT_MAX]);
+    /* any value read as a number: DGXT_NUM_INT with *i, DGXT_NUM_FLOAT with num, DGXT_NUM_OVERFLOW past 64 bits, or DGXT_NUM_NONE */
+    dgxt_num_kind_t (*read)(dgxt_value_t v, int64_t *i, dgxt_num_t *num);
+    /* the operators on numbers, one operand an int64_t; the comparisons have the two after them */
+    int32_t (*unary)(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t *r, dgxt_value_t *out);
+    int32_t (*binary)(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t b, dgxt_value_t *r, dgxt_value_t *out);
+    /* == and !=: *res as compare() of vm.c gives it, *numbers false when one is no number */
+    int32_t (*equal)(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, int *res, bool *numbers, dgxt_value_t *out);
+    /* < > <= >= of op */
+    int32_t (*order)(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t b, int *res, dgxt_value_t *out);
+    /* abs, int, round, min, max, bits and muldiv, one argument an int64_t */
+    int32_t (*fn)(dgxt_ctx_t *x, uint32_t fn, const dgxt_value_t *args, uint32_t n, dgxt_value_t *r, dgxt_value_t *out);
+    /* incr of a by b, one of them an int64_t; *second when the error is of b */
+    int32_t (*incr)(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, dgxt_value_t *r, bool *second, dgxt_value_t *out);
+    /* a word of the kind int64, neither an int nor an int64_t already, which *r becomes */
+    int32_t (*word)(dgxt_ctx_t *x, dgxt_value_t v, dgxt_value_t *r, dgxt_value_t *out);
+} dgxt_wide_ops_t;
+
+extern const dgxt_wide_ops_t dgxt_wide_ops;
+#pragma weak dgxt_wide_ops
+
+/* what wide.c takes of vm.c: the operands and the arguments read, with their errors, and the results */
+int32_t dgxt_wide_operand(dgxt_ctx_t *x, dgxt_value_t v, int op, dgxt_num_t *num, dgxt_value_t *out);
+int32_t dgxt_wide_no_float(dgxt_ctx_t *x, int op, dgxt_value_t *out);
+int32_t dgxt_wide_arg(dgxt_ctx_t *x, dgxt_value_t v, bool integer, bool floating, dgxt_num_t *num, dgxt_value_t *out);
+int32_t dgxt_wide_int_of(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_value_t *out);
+int32_t dgxt_wide_float(dgxt_ctx_t *x, float f, dgxt_value_t *r, dgxt_value_t *out);
+int32_t dgxt_wide_fail(dgxt_ctx_t *x, dgxt_value_t *out, dgxt_num_status_t st);
+int32_t dgxt_wide_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t b, dgxt_value_t *r, dgxt_value_t *out);
+
+/* what it takes of api.c: v read as a word of the kind of w, *as with a reference of its own; and no memory for a result or a variable */
+dgx_tcl_status_t dgxt_read_word(dgx_tcl_t *tcl, dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgx_tcl_value_t v, dgxt_value_t *as);
+dgx_tcl_status_t dgxt_call_nomem(dgx_tcl_call_t *call);
+
+/* and of link.c, dgx_tcl_link_int() of any kind of field but a string */
+dgx_tcl_status_t dgxt_link_field(dgx_tcl_t *tcl, const char *name, void *memory, uint8_t kind, uint16_t size);
 bool    dgxt_compile_after(dgxt_comp_t *c, const dgxt_ccmd_t *cmd);
 
 /*
@@ -4755,6 +4852,7 @@ typedef struct dgxt_cfit
     {
         int32_t i;
         float   f;
+        int64_t wide; /* of a field int64 */
     };
     dgxt_text_t text;
 } dgxt_cfit_t;

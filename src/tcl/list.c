@@ -428,7 +428,7 @@ DGXT_STEP dgxt_status_t dgxt_list_get(dgxt_mem_t *m, dgxt_value_t *v, dgxt_error
         *v = dgxt_value_empty();
         return DGXT_OK;
     }
-    if (v->kind == DGXT_INT || v->kind == DGXT_FLOAT || v->kind == DGXT_REF) {
+    if (v->kind == DGXT_INT || v->kind == DGXT_FLOAT || v->kind == DGXT_REF || DGXT_IS_WIDE(v->kind)) {
         /* the text of a number is a single element, the number itself; so is that of a reference, which then holds its object as an element */
         dgxt_list_t *l = list_alloc(m, 1);
         if (!l) return fail(err, DGXT_ERR_NOMEM, NULL, 0);

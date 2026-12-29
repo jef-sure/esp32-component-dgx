@@ -340,6 +340,7 @@ const char *const dgxt_field_kinds[DGX_TCL_FIELD_KINDS] = {
     [DGX_TCL_FIELD_INT8] = "int8",   [DGX_TCL_FIELD_INT16] = "int16",   [DGX_TCL_FIELD_INT32] = "int32",
     [DGX_TCL_FIELD_UINT8] = "uint8", [DGX_TCL_FIELD_UINT16] = "uint16", [DGX_TCL_FIELD_UINT32] = "uint32",
     [DGX_TCL_FIELD_FLOAT] = "float", [DGX_TCL_FIELD_BOOL] = "bool",     [DGX_TCL_FIELD_STRING] = "string",
+    [DGX_TCL_FIELD_INT64] = "int64",
 };
 
 size_t dgxt_cstruct_field_error(const dgx_tcl_struct_t *d, const char *name, size_t nlen, const char *text, size_t len, char *out, size_t cap)

@@ -409,6 +409,50 @@ dgxt_num_kind_t dgxt_num_parse_u32(const char *text, size_t len, dgxt_num_t *num
     return parse_whole(text, len, DGXT_NUM_SIGN | DGXT_NUM_U32, num);
 }
 
+dgxt_num_kind_t dgxt_num_parse_64(const char *text, size_t len, int64_t *i, dgxt_num_t *num)
+{
+    if (dgxt_num_parse(text, len, num) == DGXT_NUM_INT) *i = num->i;
+    if (num->kind != DGXT_NUM_OVERFLOW) return num->kind;
+    /* an integer, whose sign, prefix and digits the reading has checked */
+    const char *p = text, *end = text + len;
+    while (is_space((unsigned char)*p))
+        p++;
+    while (is_space((unsigned char)end[-1]))
+        end--;
+    bool neg = *p == '-';
+    p += *p == '-' || *p == '+';
+    int      c     = end - p > 2 && p[0] == '0' ? p[1] | 0x20 : 0;
+    unsigned base  = c == 'x' ? 16 : c == 'o' ? 8 : c == 'b' ? 2 : 10;
+    uint64_t limit = (uint64_t)INT64_MAX + neg, v = 0;
+    for (p += base == 10 ? 0 : 2; p < end; p++) {
+        unsigned d = *p <= '9' ? (unsigned)(*p - '0') : (unsigned)((*p | 0x20) - 'a' + 10);
+        if (__builtin_mul_overflow(v, (uint64_t)base, &v) || v > limit || d > limit - v) return DGXT_NUM_OVERFLOW;
+        v += d;
+    }
+    *i = neg ? (int64_t)(0 - v) : (int64_t)v;
+    return num->kind = DGXT_NUM_INT;
+}
+
+size_t dgxt_num_int64_text(int64_t value, char out[DGXT_NUM_TEXT_MAX])
+{
+    /* groups of nine digits, each of which divides in 32 bits */
+    uint64_t u  = value < 0 ? 0 - (uint64_t)value : (uint64_t)value;
+    char    *p  = out + DGXT_NUM_TEXT_MAX - 1;
+    size_t   n  = 0;
+    char    *at = p;
+    do {
+        uint32_t part = (uint32_t)(u % 1000000000u);
+        u /= 1000000000u;
+        for (int i = 0; u ? i < 9 : part || (!i && at == p); i++, part /= 10)
+            *--at = (char)('0' + part % 10);
+    } while (u);
+    if (value < 0) *--at = '-';
+    n = (size_t)(p - at);
+    memmove(out, at, n);
+    out[n] = 0;
+    return n;
+}
+
 bool dgxt_num_bad_octal(const char *text, size_t len)
 {
     size_t p = 0;

@@ -194,7 +194,7 @@ endif()
 # step, build_all.c.
 if(CONFIG_DGX_ENABLE_TCL)
 	list(APPEND srcs
-		"src/tcl/mem.c" "src/tcl/num.c" "src/tcl/text.c" "src/tcl/unicode.c" "src/tcl/value.c" "src/tcl/list.c"
+		"src/tcl/mem.c" "src/tcl/num.c" "src/tcl/wide.c" "src/tcl/text.c" "src/tcl/unicode.c" "src/tcl/value.c" "src/tcl/list.c"
 		"src/tcl/dict.c" "src/tcl/struct.c" "src/tcl/expr.c" "src/tcl/unit.c" "src/tcl/vm.c" "src/tcl/context.c" "src/tcl/light.c"
 		"src/tcl/cmd_core.c" "src/tcl/cmd_lists.c" "src/tcl/cmd_strings.c" "src/tcl/cmd_format.c" "src/tcl/cmd_binary.c"
 		"src/tcl/cmd_dict.c" "src/tcl/cmd_struct.c" "src/tcl/cmd_info.c" "src/tcl/cdesc.c" "src/tcl/api.c" "src/tcl/link.c"

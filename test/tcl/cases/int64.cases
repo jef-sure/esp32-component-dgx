@@ -1,0 +1,201 @@
+### int64-make [dgx]: an integer, a text of one, and a float toward zero
+list [int64_t 5] [int64_t -9223372036854775808] [int64_t 0x7fffffffffffffff] [int64_t " 12 "] [int64_t 3.9] [int64_t -3.9] [int64_t [int64_t 7]]
+>>> 5 -9223372036854775808 9223372036854775807 12 3 -3 7
+### int64-make-bad [dgx]: what is no number
+int64_t foo
+!!! expected number but got "foo"
+### int64-make-overflow [dgx]: beyond 64 bits
+list [catch {int64_t 9223372036854775808} m] $m [catch {int64_t 1e19} m] $m [catch {int64_t -1e19} m] $m [catch {int64_t Inf} m] $m
+>>> 1 {integer overflow} 1 {integer overflow} 1 {integer overflow} 1 {integer overflow}
+### int64-make-args [dgx]: one number
+int64_t 1 2
+!!c wrong # args: should be "int64_t number"
+### int64-fn [dgx]: the function of expr is the command
+set x 2147483647
+list [expr {int64_t($x) + 1}] [expr {int64_t("5000000000") / 2}] [expr {1 + int64_t(2.5) * 2}]
+>>> 2147483648 2500000000 5
+### int64-spread [dgx]: an operation with an int64_t is of 64 bits, with an integer on either side
+set a [int64_t 4294967296]
+set one 1
+list [expr {$a + $one}] [expr {$one + $a}] [expr {$one - $a}] [expr {$a * -3}] [expr {-$a}] [expr {+$a}] [expr {~$a}] [expr {$a + "5000000000"}]
+>>> 4294967297 4294967297 -4294967295 -12884901888 -4294967296 4294967296 -4294967297 9294967296
+### int64-stays [dgx]: a small result is an int64_t still, and does not overflow 32 bits later
+set a [expr {[int64_t 5000000000] - "4999999999"}]
+expr {$a + 2147483647}
+>>> 2147483648
+### int64-int [dgx]: int brings one back to 32 bits, when it fits them
+set a [int64_t 2147483647]
+list [catch {expr {int($a) + 1}} m] $m [catch {expr {int($a + 1)}} m] $m
+>>> 1 {integer overflow} 1 {integer overflow}
+### int64-edges [dgx]: the ends of 56 bits, up to which one lies in its cell, and of 64
+set a [int64_t 36028797018963967]
+set b [int64_t -36028797018963968]
+set c [int64_t 9223372036854775807]
+list [expr {$a + 1}] [expr {$b - 1}] [expr {$a + 1 - 1}] [expr {$c - 1}] [catch {expr {$c + 1}} m] $m [catch {expr {-($c * -1 - 1)}} m] $m
+>>> 36028797018963968 -36028797018963969 36028797018963967 9223372036854775806 1 {integer overflow} 1 {integer overflow}
+### int64-divide [dgx]: division down, the remainder with the sign of the divisor
+set a [int64_t 10000000001]
+list [expr {$a / 10}] [expr {-$a / 10}] [expr {$a / -10}] [expr {$a % 10}] [expr {-$a % 10}] [expr {$a % -10}]
+>>> 1000000000 -1000000001 -1000000001 1 9 -9
+### int64-divide-bad [dgx]: by zero, and the one quotient beyond 64 bits
+set m [int64_t -9223372036854775808]
+list [catch {expr {$m / 0}} e] $e [catch {expr {$m % 0}} e] $e [catch {expr {$m / -1}} e] $e [expr {$m % -1}]
+>>> 1 {divide by zero} 1 {divide by zero} 1 {integer overflow} 0
+### int64-power [dgx]: powers
+set t [int64_t 3]
+list [expr {$t ** 39}] [catch {expr {$t ** 40}} e] $e [expr {$t ** -1}] [expr {[int64_t -1] ** [int64_t 5000000001]}] [expr {2 ** [int64_t 62]}]
+>>> 4052555153018976267 1 {integer overflow} 0 -1 4611686018427387904
+### int64-shift [dgx]: a shift is of the bits of its left operand
+set one [int64_t 1]
+list [expr {$one << 40}] [catch {expr {$one << 63}} e] $e [expr {[int64_t -1099511627776] >> 38}] [expr {[int64_t -1] >>> 32}] [expr {$one <<< 63}] [expr {$one <<< 64}] [expr {-1 >>> $one}] [catch {expr {1 << [int64_t 40]}} e] $e
+>>> 1099511627776 1 {integer overflow} -4 4294967295 -9223372036854775808 0 2147483647 1 {integer overflow}
+### int64-shift-far [dgx]: a count beyond 32 bits shifts all the bits out
+set far [int64_t 5000000000]
+list [expr {1 >> $far}] [expr {-1 >> $far}] [expr {1 <<< $far}] [expr {[int64_t -1] >> $far}] [catch {expr {1 << $far}} e] $e [catch {expr {1 >> -$far}} e] $e
+>>> 0 -1 0 -1 1 {integer overflow} 1 {negative shift argument}
+### int64-bitwise [dgx]: a negative integer has its sign in all 64 bits
+set a [int64_t 0xff00000000]
+list [expr {$a & -1}] [expr {$a | 1}] [expr {$a ^ $a}] [expr {bits($a)}] [expr {bits([int64_t -1])}]
+>>> 1095216660480 1095216660481 0 8 64
+### int64-float [dgx]: with a float the result is a float
+set a [int64_t 6000000000]
+list [expr {$a * 0.5}] [expr {$a / 4.0}] [expr {float($a)}] [expr {sqrt([int64_t 1000000000000])}] [catch {expr {$a % 2.0}} e] $e
+>>> 3000000000.0 1500000000.0 6000000000.0 1000000.0 1 {can't use floating-point value as operand of "%"}
+### int64-compare [dgx]: comparisons, with integers, floats and texts
+set a [int64_t 5000000000]
+list [expr {$a > 5}] [expr {5 > $a}] [expr {$a == 5000000000.0}] [expr {$a < Inf}] [expr {$a == "5000000000"}] [expr {$a != "x"}] [expr {$a eq "5000000000"}] [expr {$a >= $a}] [expr {[int64_t 5] == 5}] [expr {[int64_t 9223372036854775807] < 9.2233720368547758e18}]
+>>> 1 0 1 1 1 1 1 1 1 1
+### int64-compare-bad [dgx]: an order needs numbers
+set x x
+list [catch {expr {[int64_t 5] < $x}} e] $e [catch {expr {$x >= [int64_t 5]}} e] $e
+>>> 1 {can't use non-numeric string as operand of "<"} 1 {can't use non-numeric string as operand of ">="}
+### int64-literal: a literal of an expression is of 32 bits
+expr {5000000000 + 1}
+!!c integer overflow
+### int64-literal-incr: and so is that of incr
+set x 1
+incr x 5000000000
+!!c integer overflow
+### int64-literal-fn [dgx]: a literal that is the argument of int64_t() is of 64 bits
+list [expr {int64_t(5000000000) + 1}] [expr {int64_t(-5000000000)}] [expr {int64_t(3000000000)}] [expr {int64_t(-3000000000)}] [expr {int64_t(-9223372036854775808)}] [expr {int64_t(0x7fffffffffffffff)}] [expr {int64_t(4294967295) >>> 1}]
+>>> 5000000001 -5000000000 3000000000 -3000000000 -9223372036854775808 9223372036854775807 2147483647
+### int64-literal-fn-overflow [dgx]: beyond 64 bits it is an error there too
+expr {int64_t(9223372036854775808)}
+!!c integer overflow
+### int64-literal-fn-inside [dgx]: only the argument itself, not a part of it
+expr {int64_t(5000000000 + 1)}
+!!c integer overflow
+### int64-list-of-one [dgx]: a list of one element stands for it, whether its text is made or not
+set w [int64_t 5000000000]
+set l [list $w]
+set t [list "5000000000"]
+set n [list [list $w]]
+list [expr {$l + $w}] [expr {$w + $t}] [expr {$w == $n}] [string length $l] [expr {$l + $w}] [int64_t $l]
+>>> 10000000000 10000000000 1 10 10000000000 5000000000
+### int64-operand-bad [dgx]: a word that is no number
+expr {[int64_t 5] + "x"}
+!!! can't use non-numeric string as operand of "+"
+### int64-truth [dgx]: true when it is not zero, whatever its low bits are
+set a [int64_t 4294967296]
+list [expr {$a ? 1 : 0}] [expr {!$a}] [expr {$a && 1}] [expr {[int64_t 9223372036854775807] || 0}] [if {[int64_t 0]} {set r y} else {set r n}]
+>>> 1 0 1 1 n
+### int64-functions [dgx]: functions of integers keep 64 bits
+set a [int64_t -5000000000]
+list [expr {abs($a)}] [expr {round($a)}] [expr {min(1, $a)}] [expr {max(1, $a)}] [expr {max($a, 2.5)}] [expr {muldiv([int64_t 1000000000000], 3, 7)}] [expr {muldiv(3, 1000000, [int64_t 5000000])}]
+>>> 5000000000 -5000000000 -5000000000 1 2.5 428571428571 0
+### int64-functions-bad [dgx]: beyond 64 bits, and a word that is no number
+set m [int64_t -9223372036854775808]
+list [catch {expr {abs($m)}} e] $e [catch {expr {muldiv($m, 2, 2)}} e] $e [catch {expr {muldiv($m, 2, 0)}} e] $e [catch {expr {min($m, "x")}} e] $e
+>>> 1 {integer overflow} 1 {integer overflow} 1 {divide by zero} 1 {expected floating-point number but got "x"}
+### int64-incr [dgx]: incr of a variable that holds one, or by one
+set t [int64_t 4999999999]
+incr t
+set x 1
+incr x [int64_t 4999999999]
+proc p {} {set l [int64_t 1]; incr l [int64_t 5000000000]; incr l; incr l -2; return $l}
+list $t $x [incr t [int64_t -5000000001]] [p]
+>>> 5000000000 5000000000 -1 5000000000
+### int64-incr-element [dgx]: incr of an element, and of a key of a dictionary
+set l [list a [int64_t 5000000000]]
+incr l(1)
+set d [dict create k [int64_t 5000000000]]
+dict incr d k
+dict incr d k 5
+dict incr d n [int64_t 5000000000]
+list $l $d
+>>> {a 5000000001} {k 5000000006 n 5000000000}
+### int64-incr-bad [dgx]: an increment that is no integer, and an integer of 32 bits by one of more
+set t [int64_t 1]
+set x 1
+list [catch {incr t 1.5} e] $e [catch {incr t x} e] $e [catch {incr x [string cat 5000000000]} e] $e [catch {incr t [int64_t 9223372036854775807]} e] $e $t $x
+>>> 1 {expected integer but got "1.5"} 1 {expected integer but got "x"} 1 {integer overflow} 1 {integer overflow} 1 1
+### int64-word [dgx]: where an integer of 32 bits is read, one that fits is that integer
+list [string repeat ab [int64_t 2]] [lindex {a b c} [int64_t 1]] [catch {string repeat a [int64_t 5000000000]} e] $e
+>>> abab b 1 {integer overflow}
+### int64-text [dgx]: its text, joined, measured, and read back
+set a [int64_t -5000000000]
+list "<$a>" [string length $a] [lindex [list x $a] 1] [int64_t "$a"] [llength $a] [expr {[lindex [list $a] 0] - 1}]
+>>> <-5000000000> 11 -5000000000 -5000000000 1 -5000000001
+### int64-path [dgx]: one read as a list of itself, by an index or by a command, is an int64_t still
+set t [int64_t 5000000000]
+set i 0
+set l [list $t]
+set r [list $t(0) $t(end) $t($i) [info exists t(0)] [catch {set t(1)}] $l(0.0) [lindex $t 0] [llength $t]]
+foreach x $t {}
+lappend r [expr {$t + 1}] [expr {$l(0) + 1}] [expr {$x + 1}]
+set t(0) 7
+list $r $t
+>>> {5000000000 5000000000 5000000000 1 1 5000000000 5000000000 1 5000000001 5000000001 5000000001} 7
+### int64-struct [dgx]: a field of a structure, an argument, a key, and a value of switch
+struct pt_t {x y}
+set p [pt_t [int64_t 5000000000] 2]
+incr p(x)
+proc add {a {b 1}} {return [expr {$a + $b}]}
+set d [dict create $p(x) a]
+switch $p(x) {5000000001 {set s yes} default {set s no}}
+list $p(x) [add $p(x)] [dict get $d 5000000001] $s [expr {$p(x) in {1 5000000001}}]
+>>> 5000000001 5000000002 a yes 1
+### int64-is [dgx]: string is
+list [string is integer [int64_t 5000000000]] [string is double [int64_t 5000000000]] [string is integer [int64_t 5]]
+>>> 0 1 1
+### int64-format [dgx]: format of one has all its bits
+set a [int64_t -5000000000]
+list [format %d $a] [format %15d|%-15d| $a $a] [format %015d $a] [format %x [int64_t 0x123456789abcdef]] [format %X [int64_t -1]] [format %u [int64_t -1]] [format %b [int64_t 0x100000001]] [format %+d [int64_t 5000000000]] [format %.1f $a] [format %hd [int64_t 65537]]
+>>> -5000000000 {    -5000000000|-5000000000    |} -00005000000000 123456789abcdef FFFFFFFFFFFFFFFF 18446744073709551615 100000000000000000000000000000001 +5000000000 -5000000000.0 1
+### int64-sort [dgx]: lsort and lsearch by integers, with those of 32 bits among them, and by reals
+set l [list [int64_t 5000000000] 3 [int64_t -5000000000] 2147483647 [int64_t 3]]
+list [lsort -integer $l] [lsort -integer -unique $l] [lsort -real [list {*}$l 2.5]] [lsearch -integer $l 5000000000] [lsearch -integer $l [int64_t 3]]
+>>> {-5000000000 3 3 2147483647 5000000000} {-5000000000 3 2147483647 5000000000} {-5000000000 2.5 3 3 2147483647 5000000000} 0 1
+### int64-command [dgx]: a word and a result of a command in C, the word a literal, a value, a text, or left out
+set x 1
+set t 6000000000
+list [wide 1] [wide $x -by 2] [wide 6000000000 -by -1] [wide $t] [wide [int64_t -5000000000]] [expr {[wide 1 -by 1] + 2147483647}]
+>>> 5000000001 3 5999999999 11000000000 0 2147483649
+### int64-command-left-out [dgx]: a word left out with no default is 0, before a word that is a literal or a value
+set x 7
+list [widelate 7] [widelate $x] [widelate -by 5000000000 $x]
+>>> 7 7 5000000007
+### int64-command-bad [dgx]: a word that is no integer, when it runs
+set x 1.5
+list [catch {wide $x} e] $e [catch {wide [string cat 9223372036854775808]} e] $e
+>>> 1 {expected integer but got "1.5"} 1 {integer overflow}
+### int64-command-literal-overflow: a literal beyond 64 bits
+wide 9223372036854775808
+!!c 1: integer overflow
+### int64-command-literal-bad: a literal that is no integer
+wide 1.5
+!!c 1: expected integer but got "1.5"
+### int64-values [dgx]: read by a command from a list, a dictionary and a variable, which it writes
+set v 1
+set r [widesum {5000000000 x} {n 7} v]
+list $r $v [expr {$v + 1}] [catch {widesum {x} {n 7} v} e] $e [catch {widesum 1 {m 7} v} e] $e [catch {widesum 1 {n 7} nov} e] $e
+>>> {5000000000 7 1 5000000008} 5000000008 5000000009 1 {expected integer but got "x"} 1 {key "n" not known in dictionary} 1 {can't read "nov": no such variable}
+### int64-global-loop [dgx]: added up in a loop past 32 bits
+set sum [int64_t 0]
+for {set i 0} {$i < 5} {incr i} {set sum [expr {$sum + 2000000000}]}
+set sum
+>>> 10000000000
+### int64-sort-low-bits [dgx]: an integer whose 32 bits are the low ones of an int64_t beside it is not taken for it
+set l [list 5 [int64_t 5000000000] -3 [int64_t -5000000000] 705032704]
+list [lsort -integer $l] [lsearch -integer $l [int64_t 5000000000]] [lsearch -integer $l 705032704] [lsearch -integer {1 705032704} [int64_t 5000000000]]
+>>> {-5000000000 -3 5 705032704 5000000000} 1 4 -1

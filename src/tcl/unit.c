@@ -27,7 +27,7 @@ const uint8_t dgxt_core_by_name[DGXT_CORE_COUNT] = {
     DGXT_CORE_AFTER, DGXT_CORE_APPEND, DGXT_CORE_BINARY, DGXT_CORE_BREAK, DGXT_CORE_CATCH, DGXT_CORE_CONCAT, DGXT_CORE_CONST, DGXT_CORE_CONTINUE,
     DGXT_CORE_DICT, DGXT_CORE_DICT_EXISTS, DGXT_CORE_DICT_PAIRS, DGXT_CORE_DICT_GET, DGXT_CORE_DICT_INCR, DGXT_CORE_DICT_SET, DGXT_CORE_ENUM,
     DGXT_CORE_ERROR, DGXT_CORE_EVAL, DGXT_CORE_EXPR, DGXT_CORE_FOR, DGXT_CORE_FOREACH, DGXT_CORE_FORMAT, DGXT_CORE_GLOBAL, DGXT_CORE_IF,
-    DGXT_CORE_INCR, DGXT_CORE_INFO, DGXT_CORE_JOIN, DGXT_CORE_LAPPEND, DGXT_CORE_LASSIGN, DGXT_CORE_LINDEX, DGXT_CORE_LINSERT, DGXT_CORE_LIST,
+    DGXT_CORE_INCR, DGXT_CORE_INFO, DGXT_CORE_INT64, DGXT_CORE_JOIN, DGXT_CORE_LAPPEND, DGXT_CORE_LASSIGN, DGXT_CORE_LINDEX, DGXT_CORE_LINSERT, DGXT_CORE_LIST,
     DGXT_CORE_LLENGTH, DGXT_CORE_LMAP, DGXT_CORE_LRANGE, DGXT_CORE_LREPEAT, DGXT_CORE_LREPLACE, DGXT_CORE_LREVERSE, DGXT_CORE_LSEARCH, DGXT_CORE_LSET,
     DGXT_CORE_LSORT, DGXT_CORE_PROC, DGXT_CORE_PUTS, DGXT_CORE_RENAME, DGXT_CORE_RETURN, DGXT_CORE_SCAN, DGXT_CORE_SET, DGXT_CORE_SPLIT,
     DGXT_CORE_STRING, DGXT_CORE_STRING_INDEX, DGXT_CORE_STRING_LENGTH, DGXT_CORE_STRING_RANGE, DGXT_CORE_STRUCT, DGXT_CORE_SWITCH,
@@ -52,7 +52,7 @@ int dgxt_core_find(const char *name, size_t len)
         while (len && *name == ':')
             name++, len--;
     }
-    /* by halving: a name no core command has is told in six comparisons, most of them ending at the first byte */
+    /* by halving: a name no core command has is told in seven comparisons at most, most of them ending at the first byte */
     uint32_t lo = 0, hi = DGXT_CORE_COUNT;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
@@ -1039,7 +1039,7 @@ static const char *check_operands(const dgxt_unit_t *u, uint32_t block, const dg
             if (!in->counts[j]) return "bad count";
         return NULL;
     case DGXT_I_CALL_FN:
-        if (in->a >= DGXT_FN_COUNT) return "bad function";
+        if (in->a >= DGXT_FN_COUNT || in->a == DGXT_FN_INT64) return "bad function";
         if (in->b < dgxt_fns[in->a].min || (dgxt_fns[in->a].max != DGXT_FN_ANY && in->b > dgxt_fns[in->a].max)) return "bad count";
         return NULL;
     case DGXT_I_TRY_MATCH: {
@@ -1725,6 +1725,7 @@ static bool good_cells(const dgx_tcl_command_t *d, uint32_t first, const dgxt_uc
         case DGX_TCL_UINT32:
         case DGX_TCL_GIVEN:
         case DGX_TCL_PHRASE:
+        case DGX_TCL_INT64:
             if (cell[j].kind != DGXT_CELL_INT) return false;
             break;
         case DGX_TCL_BOOL:

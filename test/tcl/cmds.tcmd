@@ -154,3 +154,10 @@ command phrase three {text phrase} {n int 5} {-t phrase} {last phrase {}}
 # a subcommand of the name of another, tone rest, under a prefix of its own
 prefix tcmd_drum_
 command drum rest
+
+# integers of 64 bits, under the prefix of the others: one with another added; and one of a list, one of a dictionary and
+# one of a variable, which gets their sum, given back as a list of the four
+prefix tcmd_
+command wide {n int64} {-by int64 5000000000}
+command widesum {xs list} {d value} {name var}
+command widelate {-by int64} {n int64}

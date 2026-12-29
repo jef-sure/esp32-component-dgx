@@ -45,6 +45,9 @@ sensor_handle_t sensor_open(int bus);
 int     sensor_mode(sensor_handle_t dev, int mode);
 uint8_t sensor_id(sensor_handle_t dev);
 void    sensor_reset(sensor_handle_t dev);
+/* microseconds: a time, and those between two times */
+int64_t   sensor_clock(void);
+esp_err_t sensor_since(int64_t from, int64_t to, int64_t *us);
 /* SENSOR_ERR_POINTS for fewer than 2 points */
 sensor_err_t sensor_calibrate(sensor_handle_t dev, int32_t points, bool verbose);
 

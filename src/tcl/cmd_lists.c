@@ -680,6 +680,7 @@ typedef struct
 {
     sortmode_t mode;
     bool       nocase, decreasing;
+    bool       wide; /* -integer: a key made is an int64_t, so that all are compared in 64 bits */
 } order_t;
 
 /* what an element is sorted or looked up by: its value, with the number when the order is by numbers, else the place of its text */
@@ -688,7 +689,7 @@ typedef struct
     dgxt_value_t v; /* a reference of ours */
     union
     {
-        int32_t    i; /* -integer */
+        int64_t    i; /* -integer: of 32 bits or of 64 */
         dgxt_num_t n; /* -real: an integer stays one, since a float holds no integer above 2^24 exactly */
         struct
         {
@@ -705,13 +706,20 @@ static uint32_t fold(uint32_t cp)
 }
 
 /* makes the key of a value, a reference taken; an error when the order is by numbers and the value is none */
-static int32_t key_make(dgxt_ctx_t *x, const order_t *o, dgxt_value_t v, skey_t *k, dgxt_value_t *out)
+static int32_t key_make(dgxt_ctx_t *x, order_t *o, dgxt_value_t v, skey_t *k, dgxt_value_t *out)
 {
     dgxt_num_t  num;
     dgxt_text_t t;
     k->v = dgxt_value_none();
     if (o->mode == SORT_INT || o->mode == SORT_REAL) {
         dgxt_num_kind_t kind = dgxt_num_of(v, &num);
+        if (DGXT_IS_WIDE(v.kind) && (kind == DGXT_NUM_OVERFLOW || o->mode == SORT_INT)) {
+            /* -real compares an int64_t past 32 bits as the float nearest to it */
+            if (o->mode == SORT_INT) k->i = dgxt_wide_get(v), o->wide = true;
+            else k->n = (dgxt_num_t){.kind = DGXT_NUM_FLOAT, .f = (float)dgxt_wide_get(v)};
+            k->v = dgxt_ref(v);
+            return DGX_TCL_OK;
+        }
         if (kind == DGXT_NUM_OVERFLOW && o->mode == SORT_INT) return dgxt_fail_overflow(x, out);
         if (kind == DGXT_NUM_NONE || kind == DGXT_NUM_OVERFLOW || (kind == DGXT_NUM_FLOAT && o->mode == SORT_INT))
             return fail_word(x, out, o->mode == SORT_INT ? "expected integer but got \"" : "expected floating-point number but got \"", v, "\"",
@@ -799,7 +807,8 @@ static int key_cmp(const order_t *o, const skey_t *a, const skey_t *b)
     dgxt_text_t ta, tb;
     switch (o->mode) {
     case SORT_INT:
-        return a->i < b->i ? -1 : a->i > b->i;
+        if (o->wide) return a->i < b->i ? -1 : a->i > b->i;
+        return (int32_t)a->i < (int32_t)b->i ? -1 : (int32_t)a->i > (int32_t)b->i;
     case SORT_REAL:
         return dgxt_num_cmp(&a->n, &b->n); /* never 2: a NaN makes no key */
     default:
@@ -928,7 +937,7 @@ int32_t dgxt_cmd_lsort(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t 
     static const char *const names[] = {"-ascii",   "-command", "-decreasing", "-dictionary", "-increasing", "-index", "-indices",
                                         "-integer", "-nocase",  "-real",       "-stride",     "-unique",     NULL};
     dgxt_mem_t              *m       = mem_of(x);
-    order_t                  ord     = {SORT_ASCII, false, false};
+    order_t                  ord     = {.mode = SORT_ASCII};
     bool                     unique = false, indices = false;
     dgxt_value_t             index_list = dgxt_value_empty();
     size_t                   stride     = 1;
@@ -1138,7 +1147,7 @@ static int32_t find_path(dgxt_ctx_t *x, const find_t *f, dgxt_value_t list, int6
 }
 
 /* the order of the part of an element against the pattern, with the direction: set in *order; an error when the element is none */
-static int32_t find_order(dgxt_ctx_t *x, const find_t *f, dgxt_value_t part, int *order, dgxt_value_t *out)
+static int32_t find_order(dgxt_ctx_t *x, find_t *f, dgxt_value_t part, int *order, dgxt_value_t *out)
 {
     skey_t  k;
     int32_t c = key_make(x, &f->ord, part, &k, out);
@@ -1150,7 +1159,7 @@ static int32_t find_order(dgxt_ctx_t *x, const find_t *f, dgxt_value_t part, int
 }
 
 /* whether the part of an element matches the pattern, before -not is applied */
-static int32_t find_match(dgxt_ctx_t *x, const find_t *f, dgxt_value_t part, bool *match, dgxt_value_t *out)
+static int32_t find_match(dgxt_ctx_t *x, find_t *f, dgxt_value_t part, bool *match, dgxt_value_t *out)
 {
     dgxt_text_t t;
     int         order;

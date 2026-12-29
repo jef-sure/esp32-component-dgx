@@ -129,6 +129,9 @@ CMD_SRCS += api.c
 # variables in the memory of the program, and variables a program holds and watches
 CMD_SRCS += link.c
 
+# integers of 64 bits
+CMD_SRCS += wide.c
+
 # references to objects of libraries and of the program
 CMD_SRCS += ref.c
 

@@ -284,6 +284,7 @@ static const char game_text[] =
     "proc r_list {} {list 1 2}\n"
     "proc r_one_list {} {list 6}\n"
     "proc r_wide {} {return 99999999999}\n"
+    "proc r_int64 {n} {return [expr {int64_t($n) * 1000}]}\n"
     "proc r_defaults {a {b 7} args} {expr {$a + $b + [llength $args]}}\n"
     /* errors, pauses and waits */
     "proc fails {} {\n"
@@ -445,6 +446,11 @@ static void test_results(void)
     CHECK(call_with("r_list", NULL, NULL, 0, &r) == DGX_TCL_CALLED_DONE);
     CHECK(gives_int("r_one_list", NULL, NULL, 0, 6));
     CHECK(call_with("r_wide", NULL, NULL, 0, &r) == DGX_TCL_CALLED_DONE);
+    /* an int64_t is a number when it fits in 32 bits, whether it lay in its cell or in a block */
+    dgx_tcl_number_t n = dgx_tcl_number_int(7);
+    CHECK(call_with("r_int64", NULL, &n, 1, &r) == DGX_TCL_CALLED_NUMBER && !r.is_float && r.i == 7000);
+    n = dgx_tcl_number_int(2000000000);
+    CHECK(call_with("r_int64", NULL, &n, 1, &r) == DGX_TCL_CALLED_DONE && r.i == 0);
     CHECK(call_with("r_one", NULL, NULL, 0, NULL) == DGX_TCL_CALLED_NUMBER);
     /* parameters left out take their defaults, and args the words past the others */
     const dgx_tcl_number_t five[5] = {dgx_tcl_number_int(1), dgx_tcl_number_int(2), dgx_tcl_number_int(3), dgx_tcl_number_int(4),

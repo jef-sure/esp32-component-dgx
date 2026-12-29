@@ -226,7 +226,7 @@ static void test_descriptions(void)
                    "functions, include, instance, options, owner, prefix, struct, subcommand, or type"));
     CHECK(reads_as(
         "command a {n integer}\n",
-        "1: bad kind \"integer\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, "
+        "1: bad kind \"integer\": must be any, int, float, bool, uint32, int64, enum, list, var, body, script, expr, value, args, "
         "callback, new, given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("command a {n int x}\n", "1: expected integer but got \"x\""));
     CHECK(reads_as("command a {n bool maybe}\n", "1: expected boolean value but got \"maybe\""));
@@ -271,7 +271,7 @@ static void test_descriptions(void)
     CHECK(reads_as("enum level\ntype level {x *}\n", "2: \"level\" names an enum of numbers described before"));
     CHECK(reads_as(
         "command a {n e}\nenum e\n",
-        "1: bad kind \"e\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, "
+        "1: bad kind \"e\": must be any, int, float, bool, uint32, int64, enum, list, var, body, script, expr, value, args, "
         "callback, new, given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("command a {n body x}\n", "1: word \"n\" of the kind body may have only the empty value, which runs nothing: {n body {}}"));
     CHECK(reads_as("command a {n script {}}\n", "1: word \"n\" of the kind script cannot have a value of its own"));

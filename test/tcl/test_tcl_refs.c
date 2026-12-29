@@ -180,7 +180,7 @@ static void test_descriptions(void)
     CHECK(reads_as("type a {x  *}\n", "1: the type \"x  *\" of type \"a\" is no type in C"));
     CHECK(reads_as("type a x f(\n", "1: the function \"f(\" of type \"a\" is no name in C"));
     CHECK(reads_as("command c {v a}\ntype a {x *}\n",
-                   "1: bad kind \"a\": must be any, int, float, bool, uint32, enum, list, var, body, script, expr, value, args, callback, new, "
+                   "1: bad kind \"a\": must be any, int, float, bool, uint32, int64, enum, list, var, body, script, expr, value, args, callback, new, "
                    "given, proc, method, bytes, phrase, @ and a group of options, a type described before, or an enum of numbers described before"));
     CHECK(reads_as("type a {x *}\ncommand c {v a hello}\n",
                    "2: bad name \"hello\" of word \"v\": a reference is named & and parts of letters, digits and _ joined by dots"));
@@ -204,7 +204,7 @@ static void test_descriptions(void)
     CHECK(reads_as("bind d f {args}\n", "1: a bound function cannot take word \"args\" of the kind args: a command with a function of its own can"));
     CHECK(reads_as("bind d f {v out}\n", "1: a word out has a name and a kind: {v out float}"));
     CHECK(reads_as("bind d f {v out double}\n",
-                   "1: bad kind \"double\" of word \"v\": must be int, int8, int16, int32, uint8, uint16, uint32, float, bool, or a type described "
+                   "1: bad kind \"double\" of word \"v\": must be int, int8, int16, int32, int64, uint8, uint16, uint32, float, bool, or a type described "
                    "before"));
     CHECK(reads_as("bind d f {a return int} {b return int}\n", "1: a function has one result, and two words return it"));
     CHECK(reads_as("bind d f {a out int} {a out int}\n", "1: two words are named \"a\""));
@@ -729,6 +729,7 @@ static void test_bind(void)
                     "set d [sensor open 2]; puts [sensor id $d][sensor count]\n"
                     "puts [sensor mode $d fast][sensor busy $d][sensor mode $d n][sensor busy $d]\n"
                     "sensor reset $d; puts [sensor temperature $d]\n"
+                    "puts [sensor since 1],[sensor since 1 -to [sensor clock]],[catch {sensor since [sensor clock] -to 5}]\n"
                     "puts [catch {sensor calibrate $d 1 -verbose} m o]$m|[dict get $o -errorcode]\n"
                     "puts \\{[sensor calibrate $d 3]\\}\n"
                     "set t [thing make 1]; puts [catch {sensor temperature $t} m][string map [list $t T] $m]\n"
@@ -742,7 +743,7 @@ static void test_bind(void)
                "1sensor_open gave no sensor\n"
                "2022\n"
                "0120\n"
-               "22.5\n"
+               "22.5\n8999999999,7000000000,1\n"
                "1too few points|SENSOR_ERR {too few points} 7\n"
                "{}\n"
                "1expected reference to sensor but \"T\" refers to thing\n"

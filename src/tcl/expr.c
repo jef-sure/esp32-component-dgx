@@ -43,6 +43,7 @@ const dgxt_fn_info_t dgxt_fns[DGXT_FN_COUNT] = {
     [DGXT_FN_BITS]       = {"bits",       1, 1},
     [DGXT_FN_SMOOTHSTEP] = {"smoothstep", 1, 1},
     [DGXT_FN_MULDIV]     = {"muldiv",     3, 3},
+    [DGXT_FN_INT64]      = {"int64_t",    1, 1},
 };
 // clang-format on
 
@@ -456,34 +457,42 @@ static bool stray_colon(expr_t *x, uint32_t closer)
 
 /*
  * A number literal; one outside int32_t is an error once the text has no
- * other. One that fits 32 bits without a sign is kept, marked, and checked
- * when the whole expression is read: it may be an operand of <<< or >>>.
+ * other. One that fits 32 bits without a sign, or 64 bits, is kept, marked,
+ * and checked when the whole expression is read: it may be an operand of <<<
+ * or >>>, or the argument of int64_t().
  */
 static bool number(expr_t *x, const dgxt_num_t *num, uint32_t start, uint32_t len, uint32_t *node)
 {
     dgxt_expr_kind_t kind = num->kind == DGXT_NUM_FLOAT ? DGXT_EXPR_FLOAT : DGXT_EXPR_INT;
     dgxt_num_t       bits = {.kind = DGXT_NUM_NONE};
-    if (num->kind == DGXT_NUM_OVERFLOW && (dgxt_num_scan(x->p->src + start, len, DGXT_NUM_U32, &bits) != len || bits.kind != DGXT_NUM_INT))
-        pend(x, DGXT_PERR_OVERFLOW, start, len, 0);
+    uint8_t          op   = 0;
+    if (num->kind == DGXT_NUM_OVERFLOW) {
+        int64_t    wide;
+        dgxt_num_t n;
+        if (dgxt_num_scan(x->p->src + start, len, DGXT_NUM_U32, &bits) == len && bits.kind == DGXT_NUM_INT) op = DGXT_EXPR_U32;
+        else if (dgxt_num_parse_64(x->p->src + start, len, &wide, &n) == DGXT_NUM_INT) op = DGXT_EXPR_I64;
+        else pend(x, DGXT_PERR_OVERFLOW, start, len, 0);
+    }
     if (!new_node(x, kind, start, len, node)) return false;
     if (kind == DGXT_EXPR_FLOAT) x->p->nodes[*node].f = num->f;
-    else x->p->nodes[*node].i = num->kind == DGXT_NUM_INT ? num->i : bits.kind == DGXT_NUM_INT ? bits.i : 0;
-    if (num->kind == DGXT_NUM_OVERFLOW && bits.kind == DGXT_NUM_INT) x->p->nodes[*node].op = DGXT_EXPR_U32;
+    else x->p->nodes[*node].i = num->kind == DGXT_NUM_INT ? num->i : op == DGXT_EXPR_U32 ? bits.i : 0;
+    if (op) x->p->nodes[*node].op = op;
     return true;
 }
 
 /*
  * A literal above 2^31 - 1 that fits 32 bits without a sign is allowed only
- * as an operand of <<< or >>>, which read their operands so; anywhere else
- * it overflows, reported as the first error Tcl would find when it runs.
+ * as an operand of <<< or >>>, which read their operands so, and it or a
+ * larger one as the argument of int64_t(); anywhere else it overflows, reported as the first error Tcl would find when it runs.
  */
 static void check_u32(dgxt_parse_t *p, uint32_t first, uint32_t root)
 {
     for (uint32_t n = first; n <= root; n++) {
         const dgxt_expr_t *e = &p->nodes[n];
-        if (e->kind != DGXT_EXPR_INT || e->op != DGXT_EXPR_U32) continue;
+        if (e->kind != DGXT_EXPR_INT || !e->op) continue;
         const dgxt_expr_t *par = e->parent == DGXT_PARSE_NONE ? NULL : &p->nodes[e->parent];
-        if (par && par->kind == DGXT_EXPR_BINARY && (par->op == DGXT_OP_SHLU || par->op == DGXT_OP_SHRU)) continue;
+        if (par && e->op == DGXT_EXPR_U32 && par->kind == DGXT_EXPR_BINARY && (par->op == DGXT_OP_SHLU || par->op == DGXT_OP_SHRU)) continue;
+        if (par && par->kind == DGXT_EXPR_CALL && par->op == DGXT_FN_INT64) continue;
         /* nodes are made in the order of reading: one made before the error kept was read before it */
         if (p->pend == DGXT_PERR_NONE || n < p->pend_node) {
             p->pend     = DGXT_PERR_OVERFLOW;
@@ -623,12 +632,15 @@ static bool unary(expr_t *x, uint32_t depth, uint32_t *node)
     take(x);
     x->prev = PREV_OP;
     if (!lex(x)) return false;
-    /* -2147483648: a minus right before a literal that overflows alone is read with it */
+    /* -2147483648: a minus right before a literal that overflows alone is read with it, when the two fit 32 bits, or 64 */
     const tok_t *n = &x->tok;
     if (op == DGXT_OP_NEG && n->kind == T_NUM && n->start == start + 1 && n->num.kind == DGXT_NUM_OVERFLOW) {
         dgxt_num_t num;
         size_t     used = dgxt_num_scan(x->p->src + start, x->to - start, DGXT_NUM_SIGN, &num);
-        if (num.kind == DGXT_NUM_INT && start + used == n->start + n->len) {
+        int64_t    wide;
+        dgxt_num_t all;
+        if (start + used == n->start + n->len &&
+            (num.kind == DGXT_NUM_INT || dgxt_num_parse_64(x->p->src + start, used, &wide, &all) == DGXT_NUM_INT)) {
             take(x);
             x->prev = PREV_OPERAND;
             return number(x, &num, start, (uint32_t)used, node);

@@ -727,7 +727,9 @@ typedef enum
     X(DICT_SET, "dict set", "dictVarName key ?key ...? value", 3, DGXT_CORE_ANY, DGXT_CORE_INNER, dgxt_cmd_dict_set)                  \
     X(STRING_INDEX, "string index", "string charIndex", 2, 2, DGXT_CORE_INNER, dgxt_cmd_string_index)                                 \
     X(STRING_LENGTH, "string length", "string", 1, 1, DGXT_CORE_INNER, dgxt_cmd_string_length)                                        \
-    X(STRING_RANGE, "string range", "string first last", 3, 3, DGXT_CORE_INNER, dgxt_cmd_string_range)
+    X(STRING_RANGE, "string range", "string first last", 3, 3, DGXT_CORE_INNER, dgxt_cmd_string_range)                                \
+    /* integers of 64 bits: wide.c; int64_t() of expr is compiled to it too */                                                        \
+    X(INT64, "int64_t", "number", 1, 1, 0, dgxt_cmd_int64)
 
 #define DGXT_CORE_NUMBER(core, ...) DGXT_CORE_##core,
 typedef enum

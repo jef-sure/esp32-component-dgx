@@ -214,8 +214,8 @@ seven
 - The functions are `abs`, `int`, `round`, `double`, `floor`, `ceil`,
   `sqrt`, `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`,
   `atan`, `atan2`, `pow`, `fmod`, `hypot`, `min`, `max`, `bool`, `rand`,
-  `srand`, and four of DGX's own: `float`, the same as
-  `double`, `bits`, `smoothstep` and `muldiv`.
+  `srand`, and five of DGX's own: `float`, the same as
+  `double`, `bits`, `smoothstep`, `muldiv` and `int64_t`.
 
 **The short form.** `$($x * 2 + 1)` is `[expr {$x * 2 + 1}]`, and works
 the same way and as fast. `tclsh` does not know it, so a script that is to
@@ -254,7 +254,10 @@ ESP32 chips compute in 32 bits and most of them have no hardware for
 
 - An integer has 32 bits, from -2147483648 to 2147483647. A result that
   does not fit is the error `integer overflow` and never wraps around.
-  `tclsh` 8.6 has integers of any size and prints 0 and 2147483648 here:
+  `tclsh` 8.6 has integers of any size and prints 0 and 2147483648 here.
+  For larger numbers, such as a time in microseconds, there are
+  [integers of 64 bits](tcl-reference-en.md#integers-of-64-bits),
+  `[int64_t $n]`:
 
   ```tcl
   set big 2147483647
@@ -1502,7 +1505,8 @@ In short, with the details in the [reference](tcl-reference-en.md):
 - Scripts are compiled before they run, and many mistakes are found then:
   an unknown command, a wrong number of words of a command written in C,
   an expression with a substitution and no braces, a name with `::`.
-- Integers have 32 bits, and overflow is an error; floats are 32-bit
+- Integers have 32 bits, 64 where a script asks for them by `int64_t`, and
+  overflow is an error; floats are 32-bit
   `float`; a leading zero does not make a number octal.
 - `<`, `>`, `<=` and `>=` compare numbers only; `lt`, `gt`, `le` and `ge`
   compare strings, as in Tcl 9; `<<<` and `>>>` shift 32 bits without a

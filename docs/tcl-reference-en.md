@@ -56,7 +56,7 @@ word means it may be repeated, and the other words name the arguments.
 - **e** [`enum`](#enum), [`error`](#error), [`esp_log debug`](#esp_log-info), [`esp_log error`](#esp_log-info), [`esp_log info`](#esp_log-info), [`esp_log level`](#esp_log-level), [`esp_log verbose`](#esp_log-info), [`esp_log warn`](#esp_log-info), [`eval`](#eval), [`export`](#export), [`expr`](#expr)
 - **f** [`for`](#for), [`foreach`](#foreach), [`format`](#format)
 - **g** [`global`](#global), [`gpio get`](#gpio-get), [`gpio mode`](#gpio-mode), [`gpio on`](#gpio-on), [`gpio set`](#gpio-set), [`gpio wait`](#gpio-wait)
-- **i** [`if`](#if), [`incr`](#incr), [`info`](#info), [`info exists`](#info-exists)
+- **i** [`if`](#if), [`incr`](#incr), [`info`](#info), [`info exists`](#info-exists), [`int64_t`](#integers-of-64-bits)
 - **j** [`join`](#join)
 - **l** [`lappend`](#lappend), [`lassign`](#lassign), [`lindex`](#lindex), [`linsert`](#linsert), [`list`](#list), [`llength`](#llength), [`lmap`](#lmap), [`lrange`](#lrange), [`lrepeat`](#lrepeat), [`lreplace`](#lreplace), [`lreverse`](#lreverse), [`lsearch`](#lsearch), [`lset`](#lset), [`lsort`](#lsort)
 - **m** [`method`](#method), [`my`](#my)
@@ -235,9 +235,10 @@ A result that does not fit is the error `integer overflow`; it never wraps
 around. This holds for `+ - * / ** <<`, unary minus, `abs()` and `int()`,
 `incr`, and a number outside the range read from a string. Each such error,
 whatever the command, has the error code
-`ARITH IOVERFLOW {integer overflow}`. `tclsh` 8.6 has integers of any size,
-and there the three expressions below give 2147483648, 4294967296 and
-100000000000:
+`ARITH IOVERFLOW {integer overflow}`. Where 32 bits are too few, a script
+takes [integers of 64 bits](#integers-of-64-bits). `tclsh` 8.6 has integers
+of any size, and there the three expressions below give 2147483648,
+4294967296 and 100000000000:
 
 ```tcl
 set big 2147483647
@@ -297,6 +298,69 @@ puts [expr {7 % -2}]
 1
 -1
 ```
+
+### Integers of 64 bits
+
+```
+int64_t number
+```
+
+Returns the number as an integer of 64 bits, from -9223372036854775808 to
+9223372036854775807: a time in microseconds, a counter of bytes. A float is
+rounded toward zero. `int64_t(x)` in an expression does the same. A command
+of the program returns such an integer too, see
+[Kinds of words](tcl-c-api-en.md#kinds-of-words). Any other integer has 32
+bits, and one becomes an integer of 64 bits only so.
+
+```tcl
+set us [int64_t 86400000000]
+puts [expr {$us * 365}]
+puts [expr {$us + 1}]
+puts [expr {int($us / 1000000)}]
+puts [expr {int64_t(3000000) * 1000 / 4096}]
+puts [catch {expr {[int64_t 9223372036854775807] + 1}} msg]
+puts $msg
+```
+
+```
+31536000000000
+86400000001
+86400
+732421
+1
+integer overflow
+```
+
+- An operation of `expr` with an `int64_t` and an integer gives an
+  `int64_t`, even when the result would fit in 32 bits; with a float it
+  gives a float. A result outside 64 bits is the error `integer overflow`.
+- `<<`, `>>`, `<<<` and `>>>` shift the bits of their left operand: 64 of an
+  `int64_t`, 32 of any other integer.
+- `abs`, `round`, `min`, `max` and `muldiv` of an `int64_t` give an
+  `int64_t`, and `bits` counts the ones of its 64 bits. `int(x)` gives an
+  integer of 32 bits, or `integer overflow`.
+- `incr` and `dict incr` add 64 bits when the value or the increment is an
+  `int64_t`. `format` writes all its bits, and `lsort -integer` and
+  `lsearch -integer` compare them.
+- A command that needs an integer, such as `after` or `string repeat`, takes
+  an `int64_t` that fits in 32 bits; a larger one is `integer overflow`, and
+  as an index, in `lindex` for one, `bad index`.
+- A number written in an expression, or as the amount of `incr`, has 32 bits:
+  a larger one is written `[int64_t 5000000000]`, or `int64_t(5000000000)`
+  in an expression.
+- The value is a number, and its text is only digits: once an `int64_t` has
+  become a part of a text, `int64_t` makes a number of it again. An
+  operation with another `int64_t` reads such a text by itself.
+- Up to 56 bits the number lies in the variable itself, as an integer does;
+  a larger one takes a small block of the heap.
+- An operation takes about ten times as long as with an integer: 1.7 to 2.7 µs
+  on an ESP32-S3-Zero at 240 MHz and 1.1 to 1.5 µs on an ESP32-P4-WIFI6-DB at
+  400 MHz for `+`, `*`, `<` and `incr`, against 0.1 to 0.3 µs. A number in a
+  block adds up to 0.9 µs.
+
+`tclsh` 8.6 has no such command, as its integers are of any size. A script
+for both uses the command, not the function, and in `tclsh` is read after a
+file with `proc int64_t {n} {expr {entier($n)}}`.
 
 ### Floats
 
@@ -1164,6 +1228,7 @@ it is a truth value as [Booleans](#booleans) says, of the logical ones:
 | `bits(n)` | the number of ones in the 32 bits of an integer, a negative one in two's complement |
 | `smoothstep(s)` | a float: 0 for `s` below 0, 1 above 1, and `3s² - 2s³` between them, a curve flat at both ends |
 | `muldiv(a, b, c)` | the integer `a * b / c` of three integers, rounded down as `/` does; the product may be beyond 32 bits, the result may not |
+| `int64_t(x)` | an integer of 64 bits, see [Integers of 64 bits](#integers-of-64-bits) |
 
 ```tcl
 puts [expr {abs(-3)}]
@@ -1198,7 +1263,7 @@ puts [expr {muldiv(3000000, 1000, 4096)}]
 `tclsh` prints 0.7853981633974483 for `atan2(1, 1)`, as it computes in
 `double`.
 
-`float`, `bits`, `smoothstep` and `muldiv` are functions of DGX; Tcl 8.6 has
+`float`, `bits`, `smoothstep`, `muldiv` and `int64_t` are functions of DGX; Tcl 8.6 has
 none of them, and a script for both writes `double`.
 `bits` of a float is an error, `expected integer but got "1.5"`, as for
 `srand`. `smoothstep(t / 0.5) * 80` moves a point 80 pixels in half a
@@ -3611,7 +3676,7 @@ Between `%` and the conversion may come, in this order:
   `%f` and `%e`, the significant digits for `%g`, the most characters of a
   string for `%s`;
 - `h`, which keeps only the low 16 bits of an integer, or `l` or `ll`,
-  which change nothing, as integers have 32 bits.
+  which change nothing: an integer is written with the bits it has.
 
 ```tcl
 puts [format "%5d|%-5s|%x" 42 ab 255]
@@ -3649,7 +3714,8 @@ Differences from Tcl 8.6 follow from the 32-bit numbers. A negative
 integer in `%u`, `%x`, `%X`, `%o` and `%b` is written with 32 bits:
 `format %x -1` is `ffffffff`, where Tcl 8.6 writes 64,
 `ffffffffffffffff`. These conversions take an integer from -2147483648 to
-4294967295, so `format %x 4294967295` is `ffffffff`. A float has the
+4294967295, so `format %x 4294967295` is `ffffffff`. An
+[int64_t](#integers-of-64-bits) is written with 64 bits. A float has the
 precision of a C `float`: `format %.10f 0.1` is `0.1000000015`, where Tcl
 8.6 gives `0.1000000000`.
 
@@ -7842,7 +7908,7 @@ vector for $wave i {round(sin($i * 0.0628) * 1000)}
   [The elements of a vector](#the-elements-of-a-vector), and an index may be an
   element itself, which looks a value up in a table.
 - The operators, `? :` and the functions are those of `expr`, without the ones
-  on strings, `rand()`, `srand()` and `muldiv()`. Integers have 32 bits, and a
+  on strings, `rand()`, `srand()`, `muldiv()` and `int64_t()`. Integers have 32 bits, and a
   result that does not fit keeps its low bits, where `expr` gives the error
   `integer overflow`. A division by 0 is an error only in an element that needs
   its result.
@@ -8061,11 +8127,11 @@ one gets an error, at build time or when it runs, never another result.
 | `package`, `source` | the scripts of a module are compiled together; a procedure of another file of the module, or of a library, is known at build time |
 | `encoding` | strings are UTF-8 only; data in bytes are byte strings, see [Byte strings](#byte-strings) and [binary](#binary) |
 | `clock` | the interpreter knows only the time since the start, and a `clock seconds` that gave it instead of the time since 1970 would mislead code written for Tcl. The time of day comes from an extension that knows it, such as the [`clock`](https://github.com/jef-sure/esp32-component-dgx-tcl-extra/blob/main/README.md#system-clock) of DGX Tcl Extra, set by SNTP |
-| integers wider than 32 bits, `double` | the ESP32 chips compute in 32 bits, and a `double` is done in software on most of them; `double()`, or `float()`, gives a `float` |
+| integers wider than 64 bits, `double` | integers have 32 bits, and 64 where the script asks for them, see [Integers of 64 bits](#integers-of-64-bits); a `double` is done in software on most of them; `double()`, or `float()`, gives a `float` |
 
 ## Differences from Tcl 8.6
 
-These twenty-three, and no others. What this reference leaves out is an error
+These twenty-four, and no others. What this reference leaves out is an error
 in DGX, never another result: a script that runs in DGX without an error
 gives the same result in `tclsh` 8.6.
 
@@ -8219,6 +8285,9 @@ gives the same result in `tclsh` 8.6.
     [$(expression)](#expression). In Tcl it reads an element of an array
     whose name is empty: `$(1 + 2)` is the error
     `can't read "(1 + 2)": no such variable`.
+24. The command and the function `int64_t` make an integer of 64 bits, see
+    [Integers of 64 bits](#integers-of-64-bits). Tcl has integers of any
+    size and needs neither.
 
 ## Errors found at build time
 

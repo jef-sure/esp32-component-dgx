@@ -1126,8 +1126,9 @@ DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r,
         if (!has) return fail_missing(x, out, "can't read \"", nm, r, false);
         /* a value that is no list, or no memory to make it one, is left for the command that reads it to report */
         /* a dictionary stays one: read as a list, it would lose its table of keys, and a copy is made when the command reads it;
-         * a structure would lose its fields */
-        if (op == DGXT_VAR_LOAD_LIST && cell->kind != DGXT_DICT && cell->kind != DGXT_STRUCT) dgxt_list_get(m, cell, NULL);
+         * a structure would lose its fields, and an int64_t would be a number of 32 bits after it */
+        if (op == DGXT_VAR_LOAD_LIST && cell->kind != DGXT_DICT && cell->kind != DGXT_STRUCT && !DGXT_IS_WIDE(cell->kind))
+            dgxt_list_get(m, cell, NULL);
         if (!(flags & VAR_TAKE)) {
             *out = dgxt_ref(*cell);
             return DGX_TCL_OK;
@@ -1143,6 +1144,19 @@ DGXT_STEP static int32_t var_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *r,
         return DGX_TCL_OK;
     case DGXT_VAR_INCR: {
         int32_t a = 0, b, sum;
+        if ((has && DGXT_IS_WIDE(cell->kind)) || DGXT_IS_WIDE(vals[0].kind)) {
+            bool         second = false;
+            dgxt_value_t sum64;
+            if ((c = dgxt_wide_ops.incr(x, has ? *cell : dgxt_value_int(0), vals[0], &sum64, &second, out))) {
+                if (second) dgxt_chain_begin(x, *out, "\n    (reading increment)");
+                return c;
+            }
+            dgxt_drop(m, *cell);
+            *cell = sum64;
+            *out  = dgxt_ref(sum64);
+            written(x, r, nm, DGXT_TRACE_WRITE, flags);
+            return DGX_TCL_OK;
+        }
         if (has && (c = int_of(x, *cell, &a, out))) return c;
         if ((c = int_of(x, vals[0], &b, out))) {
             /* as Tcl, a chain of its own that says which word it was */
@@ -1466,6 +1480,7 @@ static NOINLINE int32_t path_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *ba
         why = first ? "\": variable isn't array" : "\": a step is no field of a structure and no index of a list";
         if (cell->kind == DGXT_REF || (!p.num && !dgxt_index_parse(step, len, &ix))) goto fail;
         if (cell->kind == DGXT_DICT && !write) count = 2 * dgxt_dict_count(*cell);
+        else if (!write && DGXT_IS_WIDE(cell->kind)) count = 1; /* a list of itself, and an int64_t still after it is read */
         else {
             dgxt_status_t st = dgxt_list_get(m, cell, NULL);
             if (st == DGXT_ERR_NOMEM) goto nomem;
@@ -1490,7 +1505,7 @@ static NOINLINE int32_t path_op(dgxt_ctx_t *x, dgxt_var_op_t op, const ref_t *ba
             if (add) cell->list->items[cell->list->count++] = dgxt_value_none();
             cell = &cell->list->items[i];
         } else if (cell->kind == DGXT_LIST) cell = &cell->list->items[i];
-        else {
+        else if (!DGXT_IS_WIDE(cell->kind)) {
             /* an element with no cell of its own: of a constant list, or a key or a value of a dictionary */
             dgxt_value_t v = dgxt_ref(cell->kind != DGXT_DICT ? dgxt_list_item(*cell, i)
                                       : i & 1                 ? dgxt_dict_value(*cell, i / 2)
@@ -3249,7 +3264,14 @@ static NOINLINE bool elem_call(dgxt_ctx_t *x, dgxt_value_t *w, bool set)
 /* the value of local slot of the frame on top, with a reference of its own, as LOAD_L reads it */
 static int32_t read_local(dgxt_ctx_t *x, uint32_t slot, dgxt_value_t *v, dgxt_value_t *out)
 {
-    dgxt_value_t      *h  = frame_at(x, x->frame);
+    dgxt_value_t       *h    = frame_at(x, x->frame);
+    const dgxt_value_t *cell = &x->cells[f_locals(h) + slot];
+    if (cell->kind == DGXT_ALIAS) cell = cell->link;
+    /* neither none, a link that leads on, nor a variable in the memory of the program */
+    if (cell->kind > DGXT_CVAR) {
+        *v = dgxt_ref(*cell);
+        return DGX_TCL_OK;
+    }
     const dgxt_ustr_t *s  = local_name(f_mod(h), f_block(h), slot);
     vname_t            nm = {dgxt_ustr_bytes(s), s->len, dgxt_value_none()};
     ref_t              r;
@@ -3436,7 +3458,11 @@ DGXT_STEP static NOINLINE int32_t texts_equal(dgxt_ctx_t *x, dgxt_value_t a, dgx
 static int32_t compare(dgxt_ctx_t *x, dgxt_value_t a, dgxt_value_t b, int *res, dgxt_value_t *out)
 {
     dgxt_num_t na, nb;
-    if (dgxt_num_of(a, &na) != DGXT_NUM_NONE && dgxt_num_of(b, &nb) != DGXT_NUM_NONE) {
+    if (DGXT_IS_WIDE(a.kind) || DGXT_IS_WIDE(b.kind)) {
+        bool    numbers = true;
+        int32_t c       = dgxt_wide_ops.equal(x, a, b, res, &numbers, out);
+        if (c || numbers) return c;
+    } else if (dgxt_num_of(a, &na) != DGXT_NUM_NONE && dgxt_num_of(b, &nb) != DGXT_NUM_NONE) {
         /* an integer wider than 32 bits compares as a number in Tcl, which it cannot be here */
         if (na.kind == DGXT_NUM_OVERFLOW || nb.kind == DGXT_NUM_OVERFLOW) return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
         *res = num_cmp(&na, &nb);
@@ -3453,6 +3479,7 @@ static int32_t op_unary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t *r, 
 {
     dgxt_num_t num;
     int32_t    c, i;
+    if (DGXT_IS_WIDE(a.kind) && op != DGXT_OP_NOT) return dgxt_wide_ops.unary(x, op, a, r, out);
     switch (op) {
     case DGXT_OP_NEG:
     case DGXT_OP_PLUS:
@@ -3508,6 +3535,7 @@ static int32_t compare_order(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t
 {
     dgxt_num_t na, nb;
     int32_t    c;
+    if (DGXT_IS_WIDE(a.kind) || DGXT_IS_WIDE(b.kind)) return dgxt_wide_ops.order(x, op, a, b, res, out);
     if ((c = operand(x, a, op, &na, out)) || (c = operand(x, b, op, &nb, out))) return c;
     *res = num_cmp(&na, &nb);
     return DGX_TCL_OK;
@@ -3519,6 +3547,7 @@ DGXT_STEP static int32_t op_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_v
     dgxt_num_t        na, nb;
     int32_t           c, ia, ib, ir = 0;
     dgxt_num_status_t st = DGXT_NUM_OK;
+    if ((DGXT_IS_WIDE(a.kind) || DGXT_IS_WIDE(b->kind)) && (op < DGXT_OP_LT || op > DGXT_OP_NI)) return dgxt_wide_ops.binary(x, op, a, *b, r, out);
     switch (op) {
     case DGXT_OP_ADD:
     case DGXT_OP_SUB:
@@ -3671,7 +3700,11 @@ static int32_t fn_arg(dgxt_ctx_t *x, dgxt_value_t v, bool floating, dgxt_num_t *
     case DGXT_NUM_FLOAT:
         return num->f == num->f ? DGX_TCL_OK : fail_num(x, out, DGXT_NUM_ERR_NAN);
     case DGXT_NUM_OVERFLOW:
-        return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
+        if (!DGXT_IS_WIDE(v.kind)) return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
+        /* the functions on floats take an int64_t as the float nearest to it; those that give integers never come here with one */
+        num->kind = DGXT_NUM_FLOAT;
+        num->f    = (float)dgxt_wide_get(v);
+        return DGX_TCL_OK;
     default:
         return coded(x, fail_value(x, out, floating ? "expected floating-point number but got \"" : "expected number but got \"", v, true, "\""), out,
                      DGXT_EC_NUMBER);
@@ -3725,6 +3758,7 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
     case DGXT_FN_ABS:
     case DGXT_FN_INT:
     case DGXT_FN_ROUND:
+        if (DGXT_IS_WIDE(args[0].kind)) return dgxt_wide_ops.fn(x, fn, args, n, r, out);
         if ((c = fn_arg(x, args[0], false, &a, out))) return c;
         if (a.kind == DGXT_NUM_INT) {
             st = fn == DGXT_FN_ABS ? dgxt_int_abs(a.i, &i) : (i = a.i, DGXT_NUM_OK);
@@ -3746,6 +3780,8 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
                 return DGX_TCL_OK;
             }
         }
+        for (uint32_t k = 0; k < n; k++)
+            if (DGXT_IS_WIDE(args[k].kind)) return dgxt_wide_ops.fn(x, fn, args, n, r, out);
         for (uint32_t k = 0; k < n; k++) {
             /* Tcl's max and min give their errors no code */
             if ((c = fn_arg(x, args[k], true, &b, out))) return coded(x, c, out, DGXT_EC_NONE);
@@ -3766,6 +3802,8 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
     case DGXT_FN_MULDIV: {
         int32_t v[3];
         for (uint32_t k = 0; k < 3; k++)
+            if (DGXT_IS_WIDE(args[k].kind)) return dgxt_wide_ops.fn(x, fn, args, n, r, out);
+        for (uint32_t k = 0; k < 3; k++)
             if ((c = fn_int_arg(x, args[k], &v[k], out))) return c;
         if ((st = dgxt_int_muldiv(v[0], v[1], v[2], &i)) != DGXT_NUM_OK) return fail_num(x, out, st);
         *r = dgxt_value_int(i);
@@ -3773,6 +3811,7 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
     }
     case DGXT_FN_SRAND:
     case DGXT_FN_BITS:
+        if (fn == DGXT_FN_BITS && DGXT_IS_WIDE(args[0].kind)) return dgxt_wide_ops.fn(x, fn, args, n, r, out);
         if ((c = fn_int_arg(x, args[0], &i, out))) return c;
         if (fn == DGXT_FN_BITS) {
             /* the ones of the 32 bits, a negative number in two's complement */
@@ -3848,6 +3887,45 @@ static NOINLINE int32_t call_fn(dgxt_ctx_t *x, uint32_t fn, dgxt_value_t *args, 
         break;
     }
     return float_value(x, v, r, out);
+}
+
+/* ---- What the integers of 64 bits take, wide.c -------------------------- */
+
+int32_t dgxt_wide_operand(dgxt_ctx_t *x, dgxt_value_t v, int op, dgxt_num_t *num, dgxt_value_t *out)
+{
+    return operand(x, v, op, num, out);
+}
+
+int32_t dgxt_wide_no_float(dgxt_ctx_t *x, int op, dgxt_value_t *out)
+{
+    return fail_operand(x, out, "floating-point value", op);
+}
+
+int32_t dgxt_wide_arg(dgxt_ctx_t *x, dgxt_value_t v, bool integer, bool floating, dgxt_num_t *num, dgxt_value_t *out)
+{
+    if (!integer) return fn_arg(x, v, floating, num, out);
+    num->kind = DGXT_NUM_INT;
+    return fn_int_arg(x, v, &num->i, out);
+}
+
+int32_t dgxt_wide_int_of(dgxt_ctx_t *x, dgxt_value_t v, int32_t *i, dgxt_value_t *out)
+{
+    return int_of(x, v, i, out);
+}
+
+int32_t dgxt_wide_float(dgxt_ctx_t *x, float f, dgxt_value_t *r, dgxt_value_t *out)
+{
+    return float_value(x, f, r, out);
+}
+
+int32_t dgxt_wide_fail(dgxt_ctx_t *x, dgxt_value_t *out, dgxt_num_status_t st)
+{
+    return fail_num(x, out, st);
+}
+
+int32_t dgxt_wide_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t b, dgxt_value_t *r, dgxt_value_t *out)
+{
+    return op_binary(x, op, a, &b, r, out);
 }
 
 /* ---- Words -------------------------------------------------------------- */
@@ -5578,6 +5656,11 @@ DGXT_STEP NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, 
             return fail_word(x, out, "expected integer but got \"", *v, "\"", DGXT_EC_NUMBER);
         }
         break;
+    case DGX_TCL_INT64:
+        /* the adapter reads any of the three kinds, dgx_tcl_word_int64(), whose call keeps the table in the build */
+        if (v->kind == DGXT_INT || DGXT_IS_WIDE(v->kind)) return DGX_TCL_OK;
+        if ((c = dgxt_wide_ops.word(x, *v, &r, out))) return c;
+        break;
     case DGX_TCL_FLOAT:
         /* a float from C may be NaN, which no word takes */
         if (v->kind == DGXT_FLOAT && v->f == v->f) return DGX_TCL_OK;
@@ -5590,7 +5673,9 @@ DGXT_STEP NOINLINE int32_t dgxt_convert(dgxt_ctx_t *x, const dgx_tcl_word_t *w, 
             r = dgxt_value_float(num.f);
             break;
         case DGXT_NUM_OVERFLOW:
-            return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
+            if (!DGXT_IS_WIDE(v->kind)) return fail_num(x, out, DGXT_NUM_ERR_OVERFLOW);
+            r = dgxt_value_float((float)dgxt_wide_get(*v));
+            break;
         default:
             return fail_word(x, out, "expected floating-point number but got \"", *v, "\"", DGXT_EC_NUMBER);
         }
@@ -5825,7 +5910,8 @@ dgxt_value_t dgxt_word_default(const dgx_tcl_word_t *w)
 {
     if (w->def) return dgxt_value_ctext(w->def, (uint32_t)strlen(w->def));
     if (w->kind == DGX_TCL_FLOAT) return dgxt_value_float(0.0f);
-    if (w->kind == DGX_TCL_INT || w->kind == DGX_TCL_UINT32 || w->kind == DGX_TCL_BOOL) return dgxt_value_int(0);
+    if (w->kind == DGX_TCL_INT || w->kind == DGX_TCL_UINT32 || w->kind == DGX_TCL_BOOL || w->kind == DGX_TCL_INT64)
+        return dgxt_value_int(0);
     if (w->kind == DGX_TCL_ENUM) return dgxt_value_ctext(w->values, (uint32_t)strlen(w->values));
     return dgxt_value_empty();
 }
@@ -7208,6 +7294,9 @@ COLD dgx_tcl_status_t dgx_tcl_add_commands(dgx_tcl_t *tcl, const dgx_tcl_command
         /* nor an object of the scripts, which a call by its reference finds before any command (invoke_dyn()) */
         if (dgxt_build.objects && dgxt_build.objects->named(tcl, d->name, strlen(d->name)))
             return refuse_set(tcl, "", d, " is the name of an object");
+        /* the adapters dgx_tclc makes keep them for such a word */
+        for (uint32_t j = 0; !&dgxt_wide_ops && j < d->nwords; j++)
+            if (d->words[j].kind == DGX_TCL_INT64) return refuse_set(tcl, "", d, " has a word int64, and the build leaves the integers of 64 bits out");
         if (!words_of_set(set, d, 0)) return refuse_set(tcl, "", d, " has the object of an instance, or makes one of a class not of the set");
         sorted = sorted && (!i || command_order(&set->commands[i - 1], d) < 0);
     }
@@ -9872,6 +9961,7 @@ static NOINLINE int32_t insn_try_num(dgxt_ctx_t *x, dgxt_value_t *sp, dgxt_value
     dgxt_num_t   num;
     dgxt_value_t r;
     int32_t      c;
+    if (DGXT_IS_WIDE(sp[-1].kind)) return DGX_TCL_OK;
     switch (dgxt_num_of(sp[-1], &num)) {
     case DGXT_NUM_INT:
         r = dgxt_value_int(num.i);
@@ -10512,7 +10602,7 @@ DGXT_HOT DGXT_LOOP void dgxt_ctx_run(dgxt_ctx_t *x, uint32_t *steps)
         NEXT();                              \
     } while (0)
 /* whether kind is that of a value that owns no memory: neither a link nor none, nor one with a count of references */
-#define PLAIN(kind) ((uint32_t)(kind) - DGXT_EMPTY < DGXT_STR - DGXT_EMPTY)
+#define PLAIN(kind) ((uint32_t)(kind) - DGXT_EMPTY < DGXT_COUNTED_FROM - DGXT_EMPTY)
 /* whether the two values on top are of the kind k */
 #define BOTH(k) (sp[-2].kind == (k) && sp[-1].kind == (k))
 /* writes a number to a cell in two stores: a compound literal leaves copies of itself in the frame on Xtensa */

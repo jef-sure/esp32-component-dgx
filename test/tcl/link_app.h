@@ -23,3 +23,10 @@ typedef struct
     uint8_t  brightness;
     bool     on;
 } settings_t;
+
+typedef struct
+{
+    int32_t n;
+    int64_t last;
+    int64_t at;
+} stamps_t;

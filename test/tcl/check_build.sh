@@ -169,6 +169,14 @@ printf 'binary scan [binary format c 1] c x\n' >"$OUT/binary.tcl"
 "$TCLC" -u "$OUT/binary.used" "$OUT/binary.tcl" 2>"$OUT/binary.err" || fail "binary.tcl: $(cat "$OUT/binary.err")"
 printf 'core binary\n' | cmp -s - "$OUT/binary.used" || fail "binary.used: $(cat "$OUT/binary.used")"
 
+# int64_t: kept when a script calls the command, or the function of expr, and by no other expression
+printf 'puts [int64_t 5]\n' >"$OUT/wide1.tcl"
+printf 'set n 5\nset n [expr {int64_t($n) + 1}]\n' >"$OUT/wide2.tcl"
+printf 'set n 5\nset n [expr {int($n) + 1}]\n' >"$OUT/wide3.tcl"
+for i in 1 2 3; do "$TCLC" -u "$OUT/wide$i.used" "$OUT/wide$i.tcl" || fail "wide$i.tcl"; done
+grep -qx "core int64_t" "$OUT/wide1.used" && grep -qx "core int64_t" "$OUT/wide2.used" || fail "int64_t is not kept: $(cat "$OUT/wide2.used")"
+grep -q "int64_t" "$OUT/wide3.used" && fail "int64_t is kept for a script that does not call it: $(cat "$OUT/wide3.used")"
+
 # the table of -H holds the commands -u lists, every one with -k ALL, every one without -u
 "$TCLC" -c build.tcmd -u "$OUT/one.used" build.tcl
 "$TCLC" -H build.tcmd -u "$OUT/one.used" -o "$OUT/one_tcl"

@@ -15,6 +15,7 @@ bind sensor scaled sensor_read_scaled {dev sensor} {value out float} {scale int 
 bind sensor rate sensor_set_rate {dev sensor} {hz uint32}
 bind sensor fault sensor_break {dev sensor} {broken bool}
 bind sensor label sensor_set_label {dev sensor} {text any}
+bind sensor since sensor_since {from int64} {-to int64 9000000000} {us out int64}
 
 # the functions that return a value, or nothing
 errors none
@@ -25,6 +26,7 @@ bind sensor mode sensor_mode {dev sensor} {mode enum idle normal fast} {old retu
 bind sensor id sensor_id {dev sensor} {id return uint8}
 bind sensor hz sensor_rate {dev sensor} {hz return uint32}
 bind sensor reset sensor_reset {dev sensor}
+bind sensor clock sensor_clock {us return int64}
 
 # codes of the library's own kind
 errors sensor_err sensor_err_t SENSOR_OK sensor_err_text

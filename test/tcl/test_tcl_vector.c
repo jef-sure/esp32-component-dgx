@@ -919,6 +919,8 @@ static void test_for(void)
     WRONG("vector for $t {x y} {$x + $m}", "can't read \"m\": no such variable");
     WRONG("set m a; vector for $t {x y} {$x + $m}", "expected a number but got \"a\"");
     WRONG("vector for 5 {x y} {$x}", "expected reference to vector but got \"5\"");
+    /* an int64_t from outside is an integer of 32 bits there, when it fits in them */
+    WRONG("set m [int64_t 5000000000]; vector for $t {x y} {$x + $m}", "expected a number but got \"5000000000\"");
     /* refused where they are compiled */
 #define NOT_COMPILED(e, expected)                                                                   \
     do {                                                                                            \
@@ -926,6 +928,7 @@ static void test_for(void)
         if (strcmp(said, expected)) fprintf(stderr, "%s: \"%s\", not \"%s\"\n", e, said, expected); \
         CHECK(!strcmp(said, expected));                                                             \
     } while (0)
+    NOT_COMPILED("vector for $t {x y} {int64_t($x)}", "int64_t() does not work on the elements of a vector");
     NOT_COMPILED("vector for $t {x y}", "wrong # args: should be \"vector for vector names expression\"");
     NOT_COMPILED("vector for $t $n {1}", "names of \"vector for\" must be written there: one, or two for a vector of rows");
     NOT_COMPILED("vector for $t {x y z} {1}", "names of \"vector for\" must be written there: one, or two for a vector of rows");

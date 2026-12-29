@@ -404,7 +404,7 @@ bool dgxt_fold(dgxt_mem_t *m, const dgxt_parse_t *p, uint32_t first, uint32_t ro
         const dgxt_expr_t *e = &p->nodes[i];
         switch (e->kind) {
         case DGXT_EXPR_INT:
-            at[i] = e->op == DGXT_EXPR_U32 ? v_status(DGXT_NUM_ERR_OVERFLOW) : v_int(e->i);
+            at[i] = e->op ? v_status(DGXT_NUM_ERR_OVERFLOW) : v_int(e->i);
             break;
         case DGXT_EXPR_FLOAT:
             at[i] = (val_t){

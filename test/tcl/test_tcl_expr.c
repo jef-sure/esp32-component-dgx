@@ -603,7 +603,7 @@ static void test_dgx(void)
         /* [dgx] an integer literal outside int32_t is an error, once the expression has no other */
         {"2147483648",   "ERR: integer overflow @0"},
         {"0x80000000",   "ERR: integer overflow @0"},
-        {"-2147483649",  "ERR: integer overflow @1"},
+        {"-2147483649",  "ERR: integer overflow @0"},
         {"- 2147483648", "ERR: integer overflow @2"},
         {"-+2147483648", "ERR: integer overflow @2"},
         {"1-2147483648", "ERR: integer overflow @2"},
@@ -668,7 +668,7 @@ static void test_dgx(void)
             if (dgxt_parse_expr(&p, 0, p.len, 0, &root) == DGXT_PARSE_OK) CHECK(nodes[root].op == fn && nodes[root].nargs == n);
         }
     }
-    CHECK(DGXT_FN_COUNT == 28 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
+    CHECK(DGXT_FN_COUNT == 29 && dgxt_fns[DGXT_FN_ABS].min == 1 && dgxt_fns[DGXT_FN_SRAND].max == 1);
 }
 
 /* an expression inside a script keeps its offsets and lines; the quote of an error is the expression's own */

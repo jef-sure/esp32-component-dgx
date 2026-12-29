@@ -379,6 +379,41 @@ static void test_read_write(void)
 
 /* ---- Names refused ------------------------------------------------------ */
 
+/* integers of 64 bits in the memory of the program: a structure with them, and one alone */
+static dgx_tcl_write_t stamps_before(void *ctx, void *owner, int field, const dgx_tcl_field_value_t *value)
+{
+    (void)ctx, (void)owner;
+    CHECK(field != 0 || (value->number.i == 0 && !value->text));
+    return field == 0 && value->int64 < 0 ? DGX_TCL_WRITE_REFUSE : DGX_TCL_WRITE_IT;
+}
+
+static void test_int64(void)
+{
+    dgx_tcl_t tcl;
+    stamps_t  stamps = {.n = 3, .last = INT64_MIN, .at = 5};
+    int64_t   total  = INT64_MAX;
+    program_reset();
+    CHECK(setup(&tcl, &memory));
+    CHECK(dgx_tcl_link_struct(&tcl, "stamps", &stamps, &stamps_desc, NULL, NULL) == DGX_TCL_OK && dgx_tcl_link_int64(&tcl, "total", &total) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts $stamps; puts $total; puts [expr {$stamps(at) + 0x7fffffff}]"));
+    CHECK(said("at 5 n 3 last -9223372036854775808\n9223372036854775807\n2147483652\n"));
+    CHECK(run(&tcl, "set stamps(at) 86400000000; incr stamps(at); incr stamps(at) [int64_t 5000000000]; set stamps(last) -1; incr total -1"));
+    CHECK(stamps.at == 91400000001 && stamps.last == -1 && stamps.n == 3 && total == INT64_MAX - 1 && said("") && told(""));
+    CHECK(run(&tcl, "set q $stamps; set q(at) 7; set q(last) [int64_t 1000000000000]; set stamps $q; puts $stamps"));
+    CHECK(stamps.at == 7 && stamps.last == 1000000000000 && said("at 7 n 3 last 1000000000000\n"));
+    CHECK(run(&tcl, "puts [catch {set stamps(at) 9223372036854775808} e]$e; puts [catch {set stamps(at) 1.5} e]$e\n"
+                    "puts [catch {set stamps(n) $stamps(last)} e]$e; set stamps(n) [int64_t 9]; puts [catch {incr total 5} e]$e"));
+    CHECK(said("1can't set \"stamps(at)\": 9223372036854775808 is out of the range of int64, -9223372036854775808 to 9223372036854775807\n"
+               "1can't set \"stamps(at)\": expected integer but got \"1.5\"\n"
+               "1can't set \"stamps(n)\": 1000000000000 is out of the range of int32, -2147483648 to 2147483647\n1integer overflow\n"));
+    CHECK(stamps.at == 7 && stamps.n == 9 && total == INT64_MAX - 1);
+    /* the function called before a write has the integer of 64 bits */
+    CHECK(dgx_tcl_link_before(&tcl, "stamps", stamps_before) == DGX_TCL_OK);
+    CHECK(run(&tcl, "puts [catch {set stamps(at) -5000000000} e]$e; set stamps(at) 5000000000"));
+    CHECK(said("1can't set \"stamps(at)\": the program refuses the value\n") && stamps.at == 5000000000);
+    done(&tcl);
+}
+
 static void test_link_refused(void)
 {
     dgx_tcl_t tcl;
@@ -717,7 +752,7 @@ static void test_build(void)
     CHECK(reads_as("struct s t\n", "1: wrong # args: should be \"struct name type field ?field ...?\""));
     CHECK(reads_as("struct 1s t {a int8}\n", "1: the name of struct \"1s\" is no name in C"));
     CHECK(reads_as("struct s {t  x} {a int8}\n", "1: the type \"t  x\" of struct \"s\" is no type in C"));
-    CHECK(reads_as("struct s t {a int9}\n", "1: bad kind \"int9\": must be int8, int16, int32, uint8, uint16, uint32, float, bool, or string"));
+    CHECK(reads_as("struct s t {a int9}\n", "1: bad kind \"int9\": must be int8, int16, int32, int64, uint8, uint16, uint32, float, bool, or string"));
     CHECK(reads_as("struct s t {a}\n", "1: a field needs a name and a kind: \"a\""));
     CHECK(reads_as("struct s t {a-b int8}\n", "1: the name of field \"a-b\" is no name in C"));
     CHECK(reads_as("struct s t {a string}\n", "1: a field of the kind string needs its size in bytes: {a string 16}"));
@@ -812,6 +847,7 @@ int main(void)
     read_cmds();
     test_table();
     test_read_write();
+    test_int64();
     test_link_refused();
     test_watch();
     test_paths();
