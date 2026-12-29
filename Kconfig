@@ -163,10 +163,26 @@ config DGX_ENABLE_GC9B72
     help
         The 360x360 controller of round panels, on the bus of dgx_spi_init().
 
+config DGX_ENABLE_GC9107
+    bool "Enable GC9107 panel driver"
+    depends on DGX_ENABLE_SPI || DGX_ENABLE_P8
+    default n
+    help
+        The controller of small panels, with the 128x128 one of the M5Stack
+        AtomS3.
+
 config DGX_ENABLE_SPI_ILI_9341
     bool "Enable ILI9341 panel driver"
     depends on DGX_ENABLE_SPI || DGX_ENABLE_P8
     default n
+
+config DGX_ENABLE_ILI9342
+    bool "Enable ILI9342 panel driver"
+    depends on DGX_ENABLE_SPI || DGX_ENABLE_P8
+    default n
+    help
+        The ILI9342C and ILI9342E of 320x240 panels in landscape, those of
+        the M5Stack CoreS3 and CoreS3-SE among them.
 
 config DGX_ENABLE_SSD1351
     bool "Enable SSD1351 panel driver"

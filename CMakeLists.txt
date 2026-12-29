@@ -90,8 +90,16 @@ if(CONFIG_DGX_ENABLE_GC9B72)
 	list(APPEND srcs "src/drivers/gc9b72.c")
 endif()
 
+if(CONFIG_DGX_ENABLE_GC9107)
+	list(APPEND srcs "src/drivers/gc9107.c")
+endif()
+
 if(CONFIG_DGX_ENABLE_SPI_ILI_9341)
 	list(APPEND srcs "src/drivers/ili9341.c")
+endif()
+
+if(CONFIG_DGX_ENABLE_ILI9342)
+	list(APPEND srcs "src/drivers/ili9342.c")
 endif()
 
 if(CONFIG_DGX_ENABLE_NV3041A)

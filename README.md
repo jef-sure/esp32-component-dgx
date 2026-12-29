@@ -755,12 +755,11 @@ How it was measured, and the smallest heap each program runs with:
 
 ## What's in the box
 
-- Panel drivers for ST7735, ST7789, ST7796S, ILI9341, NV3041A, NV3007, ST77916,
-  GC9A01, GC9B72, SSD1351, SSD1306, SSD1309, SH1106, ST7565R, ST7920, SSD1322,
+- Panel drivers for ST7735, ST7789, ST7796S, ILI9341, ILI9342, NV3041A, NV3007,
+  ST77916, GC9A01, GC9107, GC9B72, SSD1351, SSD1306, SSD1309, SH1106, ST7565R, ST7920, SSD1322,
   JD9165, JD9365, ST7701S and AXS15231B, CO5300 for AMOLED displays, and
   SSD1680 for black, white and red e-paper and IT8951 for e-paper of 16 grays.
-  Parallel RGB panels are configured
-  by their timing.
+  Parallel RGB panels are configured by their timing.
 - SPI, QSPI, I2C, 8-bit parallel (I80), parallel RGB and MIPI-DSI buses, each
   on the chips that support it: see [Chips](#chips).
 - Color and 1-bit monochrome virtual screens in RAM. They can be used on their

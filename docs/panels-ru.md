@@ -19,6 +19,7 @@
 | ST7789 | цветной TFT | SPI, P8 | `dgx_st7789_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_SPI_ST7789` |
 | ST7796S | цветной TFT, 320x480 | SPI, P8 | `dgx_st7796s_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_SPI_ST7796S` |
 | ILI9341 | цветной TFT | SPI, P8 | `dgx_ili9341_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_ILI_9341` |
+| ILI9342C, ILI9342E | цветной TFT, 320x240, сам по себе альбомный | SPI, P8 | `dgx_ili9342c_init(bus, rst, backlight, color_bits, cbo)`, `dgx_ili9342e_init()` | `CONFIG_DGX_ENABLE_ILI9342` |
 | NV3041A | цветной TFT, 480x272 | QSPI | `dgx_nv3041a_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_NV3041A` |
 | NV3007 | цветной TFT, полоса 142x428 | SPI, P8 | `dgx_nv3007_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_NV3007` |
 | ST77916 | круглый цветной TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
@@ -26,6 +27,7 @@
 | CO5300 | цветной AMOLED, круглый 466x466; описаны 480x480, 368x448 и 280x456 | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)`, `dgx_co5300_init_with()` ещё и без копии экрана | `CONFIG_DGX_ENABLE_CO5300` |
 | AXS15231B | цветной IPS TFT, 320x480, контроллер касаний в том же чипе | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)`, `dgx_axs15231b_init_with()` ещё и без копии экрана | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | круглый цветной TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
+| GC9107 | маленький цветной TFT, 128x128 | SPI, P8 | `dgx_gc9107_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9107` |
 | SSD1351 | цветной OLED | SPI, P8 | `dgx_ssd1351_init(bus, rst, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SSD1351` |
 | SSD1322 | OLED, 16 оттенков серого, 256x64, 240x128, 128x64 | P8, SPI | `dgx_ssd1322_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1322` |
 | SSD1306 | монохромный OLED | SPI, I2C | `dgx_ssd1306_init(bus, rst, resolution, ext_vcc)` | `CONFIG_DGX_ENABLE_SSD1306` |
@@ -62,10 +64,10 @@
   [docs/18-bit-pixels-ru.md](18-bit-pixels-ru.md).
 - `cbo` — порядок каналов, `DgxScreenRGB` или `DgxScreenBGR`: тот, в
   котором цвета выходят на обычных модулях с этим контроллером. Обычные
-  модули ILI9341 показывают красный красным, когда бит BGR контроллера
-  установлен, поэтому там `DgxScreenRGB` ставит этот бит — наоборот по
-  сравнению с остальными драйверами. Если на модуле красный и синий
-  поменялись местами, передайте другое значение.
+  модули ILI9341, ILI9342 и GC9107 показывают красный красным, когда бит BGR
+  контроллера установлен, поэтому там `DgxScreenRGB` ставит этот бит —
+  наоборот по сравнению с остальными драйверами. Если на модуле красный и
+  синий поменялись местами, передайте другое значение.
 - `resolution` (ST7789) — панель: `DGX_ST7789_240X240`,
   `DGX_ST7789_240X320` или `DGX_ST7789_320X240` для панели 240x320 в
   альбомном положении; `DGX_ST7789_76X284` или `DGX_ST7789_284X76` для
@@ -221,6 +223,24 @@ ST77916 — контроллер круглых панелей 360x360, как �
 Таблица инициализации принадлежит своей панели: с таблицей от другой
 панели картинка выходит полосами, так что модулю с другой панелью нужна своя,
 см. [Панель своего модуля](#панель-своего-модуля).
+
+GC9107 — контроллер маленьких панелей с памятью на 128x160 точек. В драйвере
+описана панель 0,85" 128x128 из M5Stack AtomS3: она начинается со строки 32
+этой памяти. Таблица инициализации — из LovyanGFX. Линии AtomS3: MOSI 21,
+SCK 17, CS 15, D/C 33, сброс 34, подсветка 16. Эту плату выпускают и с
+ST7735S: на команду 0x04 он отвечает 7C 89 или 83 76, а GC9107 — 00 91 07.
+Панель с ним описывается копией `dgx_panel_st7735`, см.
+[Панель своего модуля](#панель-своего-модуля).
+
+ILI9342C и ILI9342E управляют панелями 320x240, которые сами по себе
+альбомные, например в M5Stack CoreS3 и CoreS3-SE. Рисуют они одними и теми же
+командами, а настраиваются разными, поэтому конструктор у каждого свой. Обе
+таблицы инициализации — из LovyanGFX. Цвета инвертирует команда INVON: панелям
+M5Stack это нужно. Линии CoreS3: MOSI 37, SCK 36, CS 3, D/C 35. Сброс панели
+там идёт через AW9523B, а подсветка — это одно из питаний AXP2101, оба на I2C:
+программа сначала настраивает их, а в `rst` и `backlight` передаёт
+`GPIO_NUM_NC`. GPIO 35 на этой плате — ещё и MISO карты SD, поэтому карта и
+дисплей пользуются им по очереди.
 
 GC9B72 — контроллер круглых панелей 360x360 на SPI, среди них модули 2,1".
 В драйвере таблица инициализации из компонента esp_lcd_gc9b72 от VIEWE, та
@@ -504,7 +524,9 @@ C1h записывается 33h, регистры закрываются сно
 | ST7789 | SPI, P8 | 12, 16, 18 | |
 | ST7796S | SPI, P8 | 16, 18 | 24, на 8-битной параллельной шине |
 | GC9A01 | SPI, P8 | 12, 16, 18 | |
+| GC9107 | SPI, P8 | 16, 18 | |
 | ILI9341 | SPI, P8 | 16, 18 | |
+| ILI9342C, ILI9342E | SPI, P8 | 16, 18 | |
 | ST77916 | QSPI, SPI | 16, 18 | |
 | GC9B72 | SPI | 16, 18 | |
 | CO5300 | QSPI | 16 | |
@@ -531,14 +553,15 @@ MIPI-DSI: ни у одной панели, которой DGX управляет
 
 ## Панель своего модуля
 
-ST7735, ST7789, ST7796S, ILI9341, GC9A01, GC9B72, NV3041A, NV3007 и ST77916 — это
-описания их панелей, `dgx_panel_t` из
+ST7735, ST7789, ST7796S, ILI9341, ILI9342, GC9A01, GC9107, GC9B72, NV3041A, NV3007 и
+ST77916 — это описания их панелей, `dgx_panel_t` из
 [include/drivers/dgx_panel.h](../include/drivers/dgx_panel.h), а их
 конструкторы делают по такому описанию экран через `dgx_panel_init()`. В их
 заголовках описания называются `dgx_panel_st7735`, `dgx_panel_st7735_80x160`,
 `dgx_panel_st7789_240x240`, `dgx_panel_st7789_240x320`,
 `dgx_panel_st7789_76x284`, `dgx_panel_st7789_135x240`, `dgx_panel_st7796s`,
-`dgx_panel_ili9341`, `dgx_panel_gc9a01`, `dgx_panel_gc9b72`, `dgx_panel_nv3041a`,
+`dgx_panel_ili9341`, `dgx_panel_ili9342c`, `dgx_panel_ili9342e`,
+`dgx_panel_gc9a01`, `dgx_panel_gc9107`, `dgx_panel_gc9b72`, `dgx_panel_nv3041a`,
 `dgx_panel_nv3007_142x428` и `dgx_panel_st77916`. Модуль с другой панелью —
 это копия одного из них, в которой изменено то, чем модуль отличается: размер
 панели и её место в памяти контроллера, таблица команд от производителя
@@ -584,6 +607,22 @@ dgx_screen_t *scr = dgx_panel_init(bus, rst, GPIO_NUM_NC, 16, DgxScreenBGR, &pan
 `colmod` не 0. Контроллер, у которого COLMOD для одной из принимаемых им
 глубин равен 0, как у NV3041A для RGB666, перечисляет настраиваемые глубины
 в `depths`: `DGX_PANEL_DEPTH_16 | DGX_PANEL_DEPTH_18`.
+
+У AtomS3 с ST7735S панель стоит вверх ногами в памяти 132x132, в 2 столбцах и
+3 строках от её угла, и цвета нужно инвертировать той же таблицей `invert`:
+
+```c
+panel               = dgx_panel_st7735;
+panel.height        = 128;
+panel.memory_width  = 132;
+panel.memory_height = 132;
+panel.x_offset      = 2;
+panel.y_offset      = 3;
+panel.madctl        = 0xC8; /* MY, MX и BGR */
+panel.flags        |= DGX_PANEL_CLEAR_FIRST;
+panel.on            = invert;
+dgx_screen_t *scr = dgx_panel_init(bus, GPIO_NUM_34, GPIO_NUM_16, 16, DgxScreenRGB, &panel);
+```
 
 Для SSD1306 размер выбирается из `dgx_ssd1306_resolution_t`:
 `DGX_SSD1306_128X32`, `DGX_SSD1306_128X64`, `DGX_SSD1306_96X16`,

@@ -1321,7 +1321,7 @@ The contrast is that of the ST7565R alone, 64 steps, and the refresh that of the
 
 | Display | Orientation | Backlight | Display on/off | Brightness |
 | --- | --- | --- | --- | --- |
-| ILI9341, ST7789, ST7796S, ST7735, GC9A01, GC9B72, NV3041A, NV3007, ST77916, a panel of `dgx_panel_init()` | by the controller | the line | DISPON / DISPOFF | - |
+| ILI9341, ILI9342, ST7789, ST7796S, ST7735, GC9A01, GC9107, GC9B72, NV3041A, NV3007, ST77916, a panel of `dgx_panel_init()` | by the controller | the line | DISPON / DISPOFF | - |
 | CO5300 | by the controller; the picture in memory is turned with it, nothing is sent; with `no_copy` the program draws the screen anew | - | DISPON / DISPOFF | the brightness of the panel, 256 steps |
 | AXS15231B | in the memory of the screen, laid onto the panel as it is sent; nothing is sent at a turn; with `no_copy` the program draws the screen anew | the line | DISPON / DISPOFF | - |
 | a window on the computer | as the panel | - | the window goes dark | - |
@@ -1749,8 +1749,10 @@ with its transport: see [Getting started](../README.md#getting-started).
 | `CONFIG_DGX_ENABLE_SPI_ST7789` | `drivers/st7789.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_SPI_ST7796S` | `drivers/st7796s.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_SPI_GC9A01` | `drivers/gc9a01.c` | needs SPI or P8 |
+| `CONFIG_DGX_ENABLE_GC9107` | `drivers/gc9107.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_GC9B72` | `drivers/gc9b72.c` | needs SPI |
 | `CONFIG_DGX_ENABLE_SPI_ILI_9341` | `drivers/ili9341.c` | needs SPI or P8 |
+| `CONFIG_DGX_ENABLE_ILI9342` | `drivers/ili9342.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_SSD1351` | `drivers/ssd1351.c` | needs SPI or P8 |
 | `CONFIG_DGX_ENABLE_SSD1322` | `drivers/ssd1322.c` | needs SPI or P8; selects `VSCREEN` |
 | `CONFIG_DGX_ENABLE_NV3041A` | `drivers/nv3041a.c` | needs SPI (its QSPI bus) |

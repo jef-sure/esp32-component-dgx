@@ -38,6 +38,7 @@ tags:
   - esp32-s3
   - esp32-p4
   - ili9341
+  - ili9342
   - st7789
   - st7796s
   - nv3007
@@ -45,6 +46,7 @@ tags:
   - images
   - st7735
   - gc9a01
+  - gc9107
   - gc9b72
   - ssd1351
   - nv3041a

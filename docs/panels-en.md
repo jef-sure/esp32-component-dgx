@@ -18,6 +18,7 @@ board does not wire.
 | ST7789 | color TFT | SPI, P8 | `dgx_st7789_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_SPI_ST7789` |
 | ST7796S | color TFT, 320x480 | SPI, P8 | `dgx_st7796s_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_SPI_ST7796S` |
 | ILI9341 | color TFT | SPI, P8 | `dgx_ili9341_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_ILI_9341` |
+| ILI9342C, ILI9342E | color TFT, 320x240, landscape by itself | SPI, P8 | `dgx_ili9342c_init(bus, rst, backlight, color_bits, cbo)`, `dgx_ili9342e_init()` | `CONFIG_DGX_ENABLE_ILI9342` |
 | NV3041A | color TFT, 480x272 | QSPI | `dgx_nv3041a_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_NV3041A` |
 | NV3007 | color TFT, a 142x428 bar | SPI, P8 | `dgx_nv3007_init(bus, rst, backlight, color_bits, cbo, resolution)` | `CONFIG_DGX_ENABLE_NV3007` |
 | ST77916 | round color TFT, 360x360 | QSPI, SPI | `dgx_st77916_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_ST77916` |
@@ -25,6 +26,7 @@ board does not wire.
 | CO5300 | color AMOLED, round 466x466; 480x480, 368x448 and 280x456 described | QSPI | `dgx_co5300_init(bus, rst, color_bits, cbo, resolution)`, `dgx_co5300_init_with()` also with no copy of the screen | `CONFIG_DGX_ENABLE_CO5300` |
 | AXS15231B | color IPS TFT, 320x480, the touch controller in the same chip | QSPI | `dgx_axs15231b_init(bus, rst, backlight, color_bits, cbo, resolution)`, `dgx_axs15231b_init_with()` also with no copy of the screen | `CONFIG_DGX_ENABLE_AXS15231B` |
 | GC9A01 | round color TFT | SPI, P8 | `dgx_gc9a01_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SPI_GC9A01` |
+| GC9107 | small color TFT, 128x128 | SPI, P8 | `dgx_gc9107_init(bus, rst, backlight, color_bits, cbo)` | `CONFIG_DGX_ENABLE_GC9107` |
 | SSD1351 | color OLED | SPI, P8 | `dgx_ssd1351_init(bus, rst, color_bits, cbo)` | `CONFIG_DGX_ENABLE_SSD1351` |
 | SSD1322 | 16-gray OLED, 256x64, 240x128, 128x64 | P8, SPI | `dgx_ssd1322_init(bus, rst, resolution)` | `CONFIG_DGX_ENABLE_SSD1322` |
 | SSD1306 | mono OLED | SPI, I2C | `dgx_ssd1306_init(bus, rst, resolution, ext_vcc)` | `CONFIG_DGX_ENABLE_SSD1306` |
@@ -60,9 +62,10 @@ Common parameters:
   [docs/18-bit-pixels-en.md](18-bit-pixels-en.md)
   ([Russian](18-bit-pixels-ru.md)).
 - `cbo` — channel order, `DgxScreenRGB` or `DgxScreenBGR`: the order colors
-  come out in on the usual modules of the controller. The usual ILI9341
-  modules show red as red with the BGR bit of the controller set, so there
-  `DgxScreenRGB` sets that bit, the other way round from the other drivers.
+  come out in on the usual modules of the controller. The usual modules of
+  the ILI9341, ILI9342 and GC9107 show red as red with the BGR bit of the
+  controller set, so there `DgxScreenRGB` sets that bit, the other way round
+  from the other drivers.
   If red and blue are exchanged on your module, pass the other value.
 - `resolution` (ST7789) — the panel: `DGX_ST7789_240X240`,
   `DGX_ST7789_240X320`, or `DGX_ST7789_320X240` for a 240x320
@@ -217,6 +220,24 @@ keeps the backlight off until the panel memory is black, as NV3041A does, and
 scrolls by its own hardware. An init table belongs to its panel: with the table of
 another one the picture comes out as stripes, so a module of another panel
 takes its own, see [A panel of your own module](#a-panel-of-your-own-module).
+
+GC9107 is the controller of small panels, with 128x160 pixels of memory. The
+driver describes the 0.85-inch 128x128 panel of the M5Stack AtomS3, which lies
+32 rows down in that memory, and has the init table of LovyanGFX. The lines of
+the AtomS3 are MOSI 21, SCK 17, CS 15, D/C 33, reset 34 and backlight 16. The
+board is also made with an ST7735S, which answers the command 0x04 with 7C 89
+or 83 76 where the GC9107 answers 00 91 07; its panel is a copy of
+`dgx_panel_st7735`, see [A panel of your own module](#a-panel-of-your-own-module).
+
+ILI9342C and ILI9342E drive 320x240 panels that are landscape by themselves,
+such as those of the M5Stack CoreS3 and CoreS3-SE. They draw by the same
+commands and are set up by different ones, so each has a constructor. Both init
+tables are those of LovyanGFX. Their colors are inverted by INVON, as the
+panels of M5Stack need. On the CoreS3 the lines are MOSI 37, SCK 36, CS 3 and
+D/C 35. Its reset is behind an AW9523B and its backlight is a supply of an
+AXP2101, both on I2C: the program sets these two up first and passes
+`GPIO_NUM_NC` for `rst` and `backlight`. GPIO 35 is also the MISO of the SD
+card there, so the card and the display take turns with it.
 
 GC9B72 is the controller of round 360x360 panels on SPI, 2.1-inch modules
 among them. The driver has the init table of VIEWE's esp_lcd_gc9b72
@@ -491,7 +512,9 @@ controller takes over that bus but DGX does not set up, where they are known:
 | ST7789 | SPI, P8 | 12, 16, 18 | |
 | ST7796S | SPI, P8 | 16, 18 | 24, on the 8-bit parallel bus |
 | GC9A01 | SPI, P8 | 12, 16, 18 | |
+| GC9107 | SPI, P8 | 16, 18 | |
 | ILI9341 | SPI, P8 | 16, 18 | |
+| ILI9342C, ILI9342E | SPI, P8 | 16, 18 | |
 | ST77916 | QSPI, SPI | 16, 18 | |
 | GC9B72 | SPI | 16, 18 | |
 | CO5300 | QSPI | 16 | |
@@ -517,11 +540,12 @@ on QSPI, and of the ST7796S and the GC9B72 on SPI have been seen on a panel; see
 
 ## A panel of your own module
 
-ST7735, ST7789, ST7796S, ILI9341, GC9A01, GC9B72, NV3041A, NV3007 and ST77916 are descriptions of
-their panels, `dgx_panel_t` of [include/drivers/dgx_panel.h](../include/drivers/dgx_panel.h),
+ST7735, ST7789, ST7796S, ILI9341, ILI9342, GC9A01, GC9107, GC9B72, NV3041A, NV3007 and ST77916 are
+descriptions of their panels, `dgx_panel_t` of [include/drivers/dgx_panel.h](../include/drivers/dgx_panel.h),
 and their constructors make a screen of one with `dgx_panel_init()`. Their
 headers have them under the names `dgx_panel_st7735`, `dgx_panel_st7735_80x160`, `dgx_panel_st7789_240x240`,
-`dgx_panel_st7789_240x320`, `dgx_panel_st7789_76x284`, `dgx_panel_st7789_135x240`, `dgx_panel_st7796s`, `dgx_panel_ili9341`, `dgx_panel_gc9a01`,
+`dgx_panel_st7789_240x320`, `dgx_panel_st7789_76x284`, `dgx_panel_st7789_135x240`, `dgx_panel_st7796s`, `dgx_panel_ili9341`, `dgx_panel_ili9342c`,
+`dgx_panel_ili9342e`, `dgx_panel_gc9a01`, `dgx_panel_gc9107`,
 `dgx_panel_gc9b72`, `dgx_panel_nv3041a`, `dgx_panel_nv3007_142x428` and `dgx_panel_st77916`. A module of another panel is a
 copy of one with what the module has otherwise: the size of its panel and
 where the panel lies in the memory of the controller, the table of commands
@@ -567,6 +591,23 @@ depth of the screen. A depth is set up where its COLMOD in `colmod` is not 0.
 A controller with a COLMOD of 0 for a depth it takes, as the NV3041A has for
 RGB666, names the depths set up in `depths` instead:
 `DGX_PANEL_DEPTH_16 | DGX_PANEL_DEPTH_18`.
+
+An AtomS3 with an ST7735S has the panel upside down in a memory of 132x132, 2
+columns and 3 rows from its corner, and needs its colors inverted, by the same
+table `invert`:
+
+```c
+panel               = dgx_panel_st7735;
+panel.height        = 128;
+panel.memory_width  = 132;
+panel.memory_height = 132;
+panel.x_offset      = 2;
+panel.y_offset      = 3;
+panel.madctl        = 0xC8; /* MY, MX and BGR */
+panel.flags        |= DGX_PANEL_CLEAR_FIRST;
+panel.on            = invert;
+dgx_screen_t *scr = dgx_panel_init(bus, GPIO_NUM_34, GPIO_NUM_16, 16, DgxScreenRGB, &panel);
+```
 
 For SSD1306, pick a geometry from `dgx_ssd1306_resolution_t`: `DGX_SSD1306_128X32`,
 `DGX_SSD1306_128X64`, `DGX_SSD1306_96X16`, `DGX_SSD1306_64X48` or `DGX_SSD1306_72X40`.

@@ -11,6 +11,10 @@ Added:
   in 0.15 s. Areas that do not overlap change at the same time. The size of the
   panel is read from the controller. See docs/panels-en.md and
   `examples/it8951_demo`.
+- **GC9107 and ILI9342 drivers**: `dgx_gc9107_init()` for the 128x128 panel of
+  the M5Stack AtomS3, and `dgx_ili9342c_init()` and `dgx_ili9342e_init()` for
+  320x240 panels such as those of the CoreS3 and CoreS3-SE. docs/panels-en.md
+  also has the panel of an AtomS3 made with an ST7735S.
 - The SPI bus reads: `exchange` of `dgx_bus_protocols_t`, for drivers of
   controllers that answer. Other displays go as before.
 
