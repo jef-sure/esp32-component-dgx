@@ -133,6 +133,7 @@ typedef struct
     uint8_t op, d, a, b, m; /* registers; m: S_SELECT, and of S_DIV and S_MOD where a divisor of 0 is an error, or NONE */
     uint8_t kind;           /* of the elements: dgx_tcl_vector_kind_t */
     bool    by_y;           /* S_LOAD: the row is the second variable + dy, else dy */
+    uint8_t tag;            /* names the step for a dgxt_patch_t while the steps are made; 0: none */
     int32_t dx, dy;
     union
     {
@@ -188,6 +189,26 @@ typedef struct
     int32_t k;
 } dgxt_sum_t;
 
+/*
+ * Where a number of the expression that changes from call to call lies in the steps, and how: its value, negated when
+ * negative is set, plus add, and the sum as a float when flt is set. A float lies there as it is.
+ */
+typedef enum
+{
+    P_CONST, /* constant at */
+    P_K,     /* k, dx or dy of step at */
+    P_DX,
+    P_DY,
+} dgxt_where_t;
+
+typedef struct
+{
+    uint16_t at;
+    uint8_t  value; /* of the values of the expression */
+    uint8_t  where : 2, negative : 1, flt : 1;
+    int32_t  add;
+} dgxt_patch_t;
+
 /* steps ready to run, and what else there is to know of them */
 typedef struct
 {
@@ -218,13 +239,19 @@ typedef struct dgxt_kept_t
     uint32_t                size;      /* of the entry */
     uint32_t                used, gap; /* the call that used it last, and how many calls after the one before */
     uint8_t                 ngiven, nvectors;
-    bool                    flt;   /* of vector reduce: the accumulator starts as a float */
-    bool                    again; /* this call has the values of the one before */
+    bool                    flt : 1;     /* of vector reduce: the accumulator starts as a float */
+    bool                    again : 1;   /* this call has the values of the one before */
+    bool                    follows : 1; /* it has them but for numbers, whose places in the steps are to be told */
+    bool                    fixed : 1;   /* the steps are not to follow its numbers, but made for them as they are */
+    bool                    slow : 1;    /* the steps kept follow numbers, and those for the numbers as they are would be faster */
+    uint8_t                 still;       /* the calls in a row with the values of the one before, while slow is set */
+    uint8_t                 npatches;
     /* the steps, once they are kept: NULL until then */
-    step_t      *steps;
-    int32_t     *consts;
-    const void  *placed; /* the registers the steps were placed for, dgxt_simd_place() */
-    dgxt_ready_t ready;
+    step_t       *steps;
+    int32_t      *consts;
+    dgxt_patch_t *patches; /* where the numbers that change lie in them */
+    const void   *placed;  /* the registers the steps were placed for, dgxt_simd_place() */
+    dgxt_ready_t  ready;
 } dgxt_kept_t;
 
 /*
@@ -233,8 +260,15 @@ typedef struct dgxt_kept_t
  */
 dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, const dgx_tcl_str_t *code, dgx_tcl_list_t given, bool flt);
 
-/* gives the entry of a call the steps made for it; the entry, which may have moved, or NULL when they are not kept */
-dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *kept, const dgxt_ready_t *ready, const step_t *steps, const int32_t *consts);
+/* whether value i of the expression is a number that was another one at an earlier call */
+bool dgxt_kept_varies(const dgxt_kept_t *kept, uint32_t i);
+
+/*
+ * Gives the entry of a call the steps made for it, npatches places in them that follow a number, and slow as the entry has
+ * it; the entry, which may have moved, or NULL when they are not kept.
+ */
+dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *kept, const dgxt_ready_t *ready, const step_t *steps, const int32_t *consts,
+                           const dgxt_patch_t *patches, int npatches, bool slow);
 
 #if DGXT_SIMD
 
@@ -267,6 +301,13 @@ typedef struct
 #define DGXT_SIMD_FROM 3000
 #endif
 #define DGXT_SIMD_ROW 32
+
+/* the same where they would be chosen anew at every call: on an ESP32-P4 that takes a few microseconds */
+#ifdef CONFIG_IDF_TARGET_ESP32P4
+#define DGXT_SIMD_ANEW DGXT_SIMD_FROM
+#else
+#define DGXT_SIMD_ANEW (4 * DGXT_SIMD_FROM)
+#endif
 
 /* the steps of whole numbers that have no instructions, a bit for each of op_t from S_ADD on */
 #define DGXT_BIT(op) (1u << ((op) - S_ADD))

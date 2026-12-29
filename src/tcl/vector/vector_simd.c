@@ -406,9 +406,9 @@ static int vectors(int n, int bits)
 /* a load whose portion lies past the edge for a part, or ends where the vector does */
 static __attribute__((noinline)) void load_some(const step_t *s, const at_t *at, int bits)
 {
-    const bool  add  = s->op == S_ADD_LOAD;
-    const int   size = (int)dgxt_element_size(s->v->kind), blocks = (at->n * size + 15) / 16;
-    int         from, to;
+    const bool   add  = s->op == S_ADD_LOAD;
+    const int    size = (int)dgxt_element_size(s->v->kind), blocks = (at->n * size + 15) / 16;
+    int          from, to;
     const size_t place = dgxt_load_from(s, at, &from, &to);
     if (from < to) {
         /* the instructions read by 16 bytes, which past the elements may be no memory */
@@ -444,7 +444,7 @@ void dgxt_simd_row(step_t *s, const step_t *end, int32_t y)
         const bool              rows = v->height && s->m != NONE;
         const uint32_t          at   = (uint32_t)(s->by_y ? y : 0) + (uint32_t)s->dy;
         s->length                    = at >= (rows ? v->height : 1u) ? 0 : rows ? v->width : v->count;
-        if (s->length) s->row = (const uint8_t *)v->data + (intptr_t)(((int32_t)(at * v->stride) + s->dx) * s->shift);
+        if (s->length) s->row = (const uint8_t *)v->data + (int32_t)((at * v->stride + (uint32_t)s->dx) * (uint32_t)s->shift);
     }
 }
 

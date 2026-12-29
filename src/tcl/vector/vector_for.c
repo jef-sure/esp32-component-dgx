@@ -109,9 +109,9 @@ static NOINLINE void load_run(int32_t *d, const void *data, uint32_t kind, int n
 /* S_LOAD and S_ADD_LOAD */
 static void load(const step_t *s, const at_t *at, int32_t *d, const int32_t *past)
 {
-    const bool        add = s->op == S_ADD_LOAD;
-    int               from, to;
-    const size_t      place = dgxt_load_from(s, at, &from, &to);
+    const bool   add = s->op == S_ADD_LOAD;
+    int          from, to;
+    const size_t place = dgxt_load_from(s, at, &from, &to);
     if (from == to) {
     } else if (dgxt_vector_small(s->kind)) dgxt_vector_small_load(d + from, s->v, place, to - from, add);
     else load_run(d + from, (const uint8_t *)s->v->data + place * dgxt_element_size(s->kind), s->kind, to - from, add);
@@ -465,6 +465,7 @@ static NOINLINE int32_t fold(fold_t f, bool flt, int32_t acc, const reg_t *r, in
 #define LEVELS 16
 #define CONSTS 128
 #define NCONST 64
+#define NPATCH 24
 #define FIRST  16
 
 typedef enum
@@ -480,8 +481,13 @@ typedef struct
     uint8_t what;
     bool    flt;
     uint8_t fold; /* fold_t: the entry is what the accumulator takes, and how */
+    uint8_t as;   /* what_t: what the entry would be if the steps followed no number */
     int32_t k;    /* of a float the bits */
-    int     load; /* the step that loaded it, S_LOAD or S_GATHER, with nothing worked out since; -1 for none */
+    /* k is value from - 1 of the expression, a number the steps follow, negated when negative is set, plus add; from is 0 when it is none */
+    uint16_t from;
+    bool     negative;
+    int32_t  add;
+    int      load; /* the step that loaded it, S_LOAD or S_GATHER, with nothing worked out since; -1 for none */
 } entry_t;
 
 typedef struct
@@ -500,6 +506,9 @@ typedef struct
     bool flt;      /* the accumulator is a float */
     bool whole;    /* two whole numbers became one for an accumulator that was taken for one */
     bool not_fold; /* the expression does more to the accumulator than a fold_t */
+    /* the steps are to follow the numbers that change from call to call, as this entry has them; NULL when they are for the numbers as they are */
+    const dgxt_kept_t *follow;
+    int                npatches; /* the places that follow one */
     /* from here on nothing is set at the start */
     struct
     {
@@ -507,9 +516,10 @@ typedef struct
         bool    other; /* where it is false */
         bool    made;  /* the register MASKS + level holds it, and that of the levels below */
     } masks[LEVELS];
-    entry_t stack[DEEP];
-    int32_t consts[NCONST];
-    step_t  first[]; /* FIRST of them, enough for most expressions */
+    entry_t      stack[DEEP];
+    int32_t      consts[NCONST];
+    dgxt_patch_t patches[NPATCH];
+    step_t       first[]; /* FIRST of them, enough for most expressions */
 } make_t;
 
 static bool too_long(make_t *p)
@@ -540,7 +550,7 @@ static step_t *step(make_t *p, op_t op, uint32_t d, uint32_t a)
 static bool push(make_t *p, what_t what, bool flt, int32_t k)
 {
     if (p->depth == DEEP) return too_long(p);
-    p->stack[p->depth++] = (entry_t){.what = (uint8_t)what, .flt = flt, .k = k, .load = -1};
+    p->stack[p->depth++] = (entry_t){.what = (uint8_t)what, .flt = flt, .as = (uint8_t)what, .k = k, .load = -1};
     if (p->depth > p->deepest) p->deepest = p->depth;
     return true;
 }
@@ -552,17 +562,54 @@ static int32_t bits_of_float(float f)
     return k;
 }
 
-/* the register that holds the number k in all its lanes; NONE with the error set */
-static uint32_t constant(make_t *p, int32_t k)
+/* what tells the number of e that lies at place at, as a float when flt is set */
+static dgxt_patch_t patch_of(const entry_t *e, dgxt_where_t where, uint32_t at, bool flt)
+{
+    return (dgxt_patch_t){.at = (uint16_t)at, .value = (uint8_t)(e->from - 1), .where = where, .negative = e->negative, .flt = flt, .add = e->add};
+}
+
+/* another place that follows a number; false when there are too many, and the steps are made for the numbers as they are */
+static bool patch(make_t *p, dgxt_patch_t new)
+{
+    if (p->npatches == NPATCH) return false;
+    p->patches[p->npatches++] = new;
+    return true;
+}
+
+/* k, dx or dy of step s, which entry e gives, follows its number where it is one */
+static bool follow(make_t *p, step_t *s, dgxt_where_t where, const entry_t *e, bool flt)
+{
+    if (!e->from) return true;
+    if (!s->tag) s->tag = (uint8_t)(p->npatches + 1);
+    return patch(p, patch_of(e, where, s->tag, flt));
+}
+
+/* the patch of constant c, or NULL */
+static const dgxt_patch_t *patch_at(const make_t *p, int c)
+{
+    for (const dgxt_patch_t *a = p->patches, *const end = a + p->npatches; a < end; a++)
+        if (a->where == P_CONST && a->at == c) return a;
+    return NULL;
+}
+
+/* the register that holds in all its lanes the number of e, an E_CONST; NONE with the error set, or when it cannot follow it */
+static uint32_t constant(make_t *p, const entry_t *e)
 {
     int c = 0;
-    while (c < p->nconsts && p->consts[c] != k)
-        c++;
+    for (; c < p->nconsts; c++) {
+        if (p->consts[c] != e->k) continue;
+        const dgxt_patch_t *const a = patch_at(p, c);
+        if (!a && !e->from) break;
+        if (a && a->value + 1 == e->from && a->negative == e->negative && a->flt == e->flt && a->add == e->add) break;
+    }
     if (c == NCONST) {
         too_long(p);
         return NONE;
     }
-    if (c == p->nconsts) p->consts[p->nconsts++] = k;
+    if (c == p->nconsts) {
+        if (e->from && !patch(p, patch_of(e, P_CONST, (uint32_t)c, e->flt))) return NONE;
+        p->consts[p->nconsts++] = e->k;
+    }
     return (uint32_t)(CONSTS + c);
 }
 
@@ -577,12 +624,14 @@ static uint32_t reg(make_t *p, int at, bool flt)
     }
     if (e->what == E_CONST) {
         if (flt && !e->flt) e->k = bits_of_float((float)e->k), e->flt = true;
-        return constant(p, e->k);
+        return constant(p, e);
     }
     if (e->what != E_REG) {
         if (!(s = step(p, e->what == E_X ? S_X : S_Y, (uint32_t)at, NONE))) return NONE;
-        s->k    = e->k;
-        e->what = E_REG;
+        s->k = e->k;
+        if (!follow(p, s, P_K, e, false)) return NONE;
+        e->what = e->as = E_REG;
+        e->from         = 0;
     }
     if (flt && !e->flt) {
         if (!step(p, S_FLOAT, (uint32_t)at, (uint32_t)at)) return NONE;
@@ -596,7 +645,7 @@ static uint32_t reg(make_t *p, int at, bool flt)
 static void leave(make_t *p, int n, bool flt)
 {
     p->depth -= n - 1;
-    p->stack[p->depth - 1] = (entry_t){.what = E_REG, .flt = flt, .load = -1};
+    p->stack[p->depth - 1] = (entry_t){.what = E_REG, .as = E_REG, .flt = flt, .load = -1};
 }
 
 /* a step of one operand on top */
@@ -621,13 +670,15 @@ static step_t *binary(make_t *p, op_t op, bool from_float, bool to_float)
     return s;
 }
 
-/* a step of the operand under the top and the constant k */
+/* a step of the operand under the top and the constant k, which is that of the top where it follows a number */
 static bool with_k(make_t *p, op_t op, bool flt, int32_t k)
 {
     p->depth--;
-    step_t *s = unary(p, op, flt, flt);
-    if (s) s->k = k;
-    return s != NULL;
+    const entry_t e = p->stack[p->depth];
+    step_t       *s = unary(p, op, flt, flt);
+    if (!s) return false;
+    s->k = k;
+    return follow(p, s, P_K, &e, flt);
 }
 
 /*
@@ -798,6 +849,8 @@ static bool make_binary(make_t *p, uint32_t op)
     const bool flt = a->flt || b->flt;
     if (flt && !ops[op].floats) return float_refused(p, ops[op].text);
     const bool compare = op >= DGXT_OP_LT && op <= DGXT_OP_NE;
+    /* a variable and a number is a variable, below; with two numbers the steps follow it is one only in name */
+    const uint8_t as = !flt && (op == DGXT_OP_ADD || op == DGXT_OP_SUB) && b->as == E_CONST ? a->as : (uint8_t)E_REG;
     /* a > b is b < a; a constant on the left of an operation that takes them either way goes to the right */
     const bool turn = op == DGXT_OP_GT || op == DGXT_OP_GE;
     if (a->what == E_CONST && b->what != E_CONST && (op == DGXT_OP_ADD || op == DGXT_OP_MUL || op == DGXT_OP_BITAND || op == DGXT_OP_BITOR)) {
@@ -805,28 +858,38 @@ static bool make_binary(make_t *p, uint32_t op)
         step_t        *s = r == NONE ? NULL : step(p, flt ? ops[op].floats_k : ops[op].k, at, r);
         if (!s) return false;
         s->k = flt && !a->flt ? bits_of_float((float)a->k) : a->k;
+        if (!follow(p, s, P_K, a, flt)) return false;
         leave(p, 2, flt);
+        p->stack[at].as = as;
         return true;
     }
     if (b->what == E_CONST && !flt) {
         const int32_t k = b->k;
         if (op == DGXT_OP_ADD || op == DGXT_OP_SUB) {
             const int32_t add = op == DGXT_OP_ADD ? k : (int32_t)(0u - (uint32_t)k);
+            if (op == DGXT_OP_SUB) b->negative = !b->negative, b->add = (int32_t)(0u - (uint32_t)b->add);
             /* a variable and a number is still a variable, whose elements lie in a row */
-            if (a->what != E_REG) {
+            if (a->what != E_REG && !(a->from && b->from)) {
                 a->k = (int32_t)((uint32_t)a->k + (uint32_t)add);
+                if (b->from) {
+                    b->add  = (int32_t)((uint32_t)b->add + (uint32_t)a->k - (uint32_t)add);
+                    a->from = b->from, a->negative = b->negative, a->add = b->add;
+                } else a->add = (int32_t)((uint32_t)a->add + (uint32_t)add);
                 p->depth--;
                 return true;
             }
-            return with_k(p, S_ADD_K, false, add);
+            if (!with_k(p, S_ADD_K, false, add)) return false;
+            p->stack[p->depth - 1].as = as;
+            return true;
         }
-        const int two = power_of_2(k);
+        /* the step does not depend on a number that will be another one: that divides or shifts from a register */
+        const int two = b->from ? -1 : power_of_2(k);
         if (op == DGXT_OP_DIV && two >= 0) return with_k(p, S_SHR_K, false, two);
         if (op == DGXT_OP_MOD && two >= 0) return with_k(p, S_AND_K, false, k - 1);
-        if ((op == DGXT_OP_SHL || op == DGXT_OP_SHLU) && (uint32_t)k < 32) return with_k(p, S_SHL_K, false, k);
+        if ((op == DGXT_OP_SHL || op == DGXT_OP_SHLU) && (uint32_t)k < 32 && !b->from) return with_k(p, S_SHL_K, false, k);
         if (op == DGXT_OP_MUL && two >= 0) return with_k(p, S_SHL_K, false, two);
-        if (op == DGXT_OP_SHR && (uint32_t)k < 32) return with_k(p, S_SHR_K, false, k);
-        if (ops[op].k && ((op != DGXT_OP_DIV && op != DGXT_OP_MOD) || k)) return with_k(p, ops[op].k, false, k);
+        if (op == DGXT_OP_SHR && (uint32_t)k < 32 && !b->from) return with_k(p, S_SHR_K, false, k);
+        if (ops[op].k && ((op != DGXT_OP_DIV && op != DGXT_OP_MOD) || (k && !b->from))) return with_k(p, ops[op].k, false, k);
     }
     if (b->what == E_CONST && flt && ops[op].floats_k) return with_k(p, ops[op].floats_k, true, b->flt ? b->k : bits_of_float((float)b->k));
     /* elements in a row added to a sum: in one step */
@@ -843,7 +906,8 @@ static bool make_binary(make_t *p, uint32_t op)
     if (!flt && (op == DGXT_OP_DIV || op == DGXT_OP_MOD) && !mask(p, &m)) return false;
     step_t *s = binary(p, flt ? ops[op].floats : ops[op].ints, flt, flt && !compare);
     if (!s) return false;
-    s->m = (uint8_t)m;
+    s->m                      = (uint8_t)m;
+    p->stack[p->depth - 1].as = as;
     if (turn) {
         const uint8_t r = s->a;
         s->a            = s->b;
@@ -903,12 +967,13 @@ static bool make_call(make_t *p, uint32_t fn, uint32_t n)
                 const uint32_t a = reg(p, first, false);
                 if (a == NONE || !(s = step(p, max ? S_MAX_K : S_MIN_K, (uint32_t)first, a))) return false;
                 s->k = e->k;
+                if (!follow(p, s, P_K, e, false)) return false;
             } else {
                 const uint32_t a = reg(p, first, any), b = a == NONE ? NONE : reg(p, i, any);
                 if (b == NONE || !(s = step(p, any ? (max ? S_FMAX : S_FMIN) : max ? S_MAX : S_MIN, (uint32_t)first, a))) return false;
                 s->b = (uint8_t)b;
             }
-            p->stack[first] = (entry_t){.what = E_REG, .flt = any, .load = -1};
+            p->stack[first] = (entry_t){.what = E_REG, .as = E_REG, .flt = any, .load = -1};
         }
         p->depth = first + 1;
         if (first > lowest && !move_down(p)) return false;
@@ -1039,10 +1104,15 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
         return false;
     }
     /* elements that follow one another as the first variable goes, in one row or in that of the second */
-    const bool    row = x->what == E_X && (!y || y->what == E_CONST || y->what == E_Y) && (y || dgxt_vector_together(v));
+    const bool    line = x->as == E_X && (!y || y->as == E_CONST || y->as == E_Y) && (y || dgxt_vector_together(v));
+    const bool    row  = x->what == E_X && (!y || y->what == E_CONST || y->what == E_Y) && (y || dgxt_vector_together(v));
     const int32_t dx = x->k, dy = y ? y->k : 0;
     const bool    by_y = y && y->what == E_Y;
+    /* read one by one, at places worked out for each, where the numbers as they are give a row */
+    if (line && !row) return false;
     if (!p->reduce && overlap(v, p->to)) {
+        /* whether that may be hangs on the numbers */
+        if (x->from || (y && y->from)) return false;
         /* the element that is written may be read: a portion is read before it is written */
         const bool begins = v->data == p->to->data && v->first == p->to->first && v->kind == p->to->kind && v->count == p->to->count;
         const bool same   = row && !dx && !dy && begins &&
@@ -1055,7 +1125,7 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
     }
     int32_t  k_past = 0;
     uint32_t r_past = NONE;
-    if (past && past->what == E_CONST) k_past = flt && !past->flt ? bits_of_float((float)past->k) : past->k;
+    if (past && past->what == E_CONST && !past->from) k_past = flt && !past->flt ? bits_of_float((float)past->k) : past->k;
     else if (past && (r_past = reg(p, p->depth - 1, flt)) == NONE) return false;
     step_t *s;
     if (row) {
@@ -1064,6 +1134,7 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
         s->dy   = dy;
         s->by_y = by_y;
         s->m    = y ? 0 : NONE; /* whether the vector is taken by its rows */
+        if (!follow(p, s, P_DX, x, false) || (y && !follow(p, s, P_DY, y, false))) return false;
     } else {
         const uint32_t a = reg(p, at, false), b = a != NONE && y ? reg(p, at + 1, false) : NONE;
         if (a == NONE || (y && b == NONE) || !(s = step(p, S_PLACE, (uint32_t)at, a))) return false;
@@ -1092,7 +1163,7 @@ static bool make_choice(make_t *p, uint32_t op)
             const bool     flt = p->stack[i].flt;
             const uint32_t r   = reg(p, i, flt);
             if (r == NONE || !step(p, flt ? S_FTRUTH : S_TRUTH, (uint32_t)i, r)) return false;
-            p->stack[i] = (entry_t){.what = E_REG, .load = -1};
+            p->stack[i] = (entry_t){.what = E_REG, .as = E_REG, .load = -1};
         }
         return binary(p, op == DGXT_FOR_AND ? S_AND : S_OR, false, false) != NULL;
     }
@@ -1117,20 +1188,25 @@ static int32_t i32_at(const uint8_t *c)
     return (int32_t)((uint32_t)c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | (uint32_t)c[3] << 24);
 }
 
-/* a number the call gives, which may be the text of a variable */
-static bool number(make_t *p, dgx_tcl_value_t v)
+/* a number the call gives, which may be the text of a variable; it is value i of the expression, or the start of vector reduce when i is -1 */
+static bool number(make_t *p, dgx_tcl_value_t v, int i)
 {
-    dgxt_num_t    num;
-    dgx_tcl_str_t text;
-    switch (dgxt_num_of(v, &num)) {
+    dgxt_num_t            num;
+    dgx_tcl_str_t         text;
+    const dgxt_num_kind_t kind = dgxt_num_of(v, &num);
+    switch (kind) {
     case DGXT_NUM_INT:
-        return push(p, E_CONST, false, num.i);
+        if (!push(p, E_CONST, false, num.i)) return false;
+        break;
     case DGXT_NUM_FLOAT:
-        return push(p, E_CONST, true, bits_of_float(num.f));
+        if (!push(p, E_CONST, true, bits_of_float(num.f))) return false;
+        break;
     default:
         if (dgx_tcl_value_str(p->call, v, &text) == DGX_TCL_OK) dgx_tcl_errorf(p->call, "expected a number but got \"%.255s\"", text.text);
         return false;
     }
+    if (i >= 0 && p->follow && dgxt_kept_varies(p->follow, (uint32_t)i)) p->stack[p->depth - 1].from = (uint16_t)(i + 1);
+    return true;
 }
 
 /* whether the instruction at c, of those before end, has its bytes, its k and its operands on the stack; then *size of it */
@@ -1167,7 +1243,7 @@ static bool make(make_t *p, const uint8_t *c, const uint8_t *end)
         if (!sound(p, c, end, &size)) break;
         switch (*c) {
         case DGXT_FOR_SCALAR:
-            ok = number(p, dgx_tcl_list_item(p->given, c[1]));
+            ok = number(p, dgx_tcl_list_item(p->given, c[1]), c[1]);
             break;
         case DGXT_FOR_AXIS:
             ok = push(p, c[1] ? E_Y : E_X, false, 0);
@@ -1222,10 +1298,10 @@ static bool last_value(make_t *p, bool flt)
     const uint32_t r = reg(p, 0, flt);
     if (r == NONE) return false;
     if (!r) return true;
-    /* a constant */
     step_t *s = step(p, S_SPLAT, 0, NONE);
-    if (s) s->k = p->stack[0].k;
-    return s != NULL;
+    if (!s) return false;
+    s->k = p->stack[0].k;
+    return follow(p, s, P_K, &p->stack[0], p->stack[0].flt);
 }
 
 /* the last value of vector for, of the kind of the elements of the vector; *kind is how they are stored */
@@ -1239,9 +1315,9 @@ static bool finish(make_t *p, uint32_t *kind)
         if (s->kind == DGX_TCL_VECTOR_RGB565 && s->b == NONE) {
             const uint32_t c = (uint32_t)s->past;
             /* the bits as they are: nothing is worked out */
-            s->kind          = DGX_TCL_VECTOR_UINT16;
-            s->past          = dgx_rgb_to_16((uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
-            *kind            = DGX_TCL_VECTOR_UINT16;
+            s->kind = DGX_TCL_VECTOR_UINT16;
+            s->past = dgx_rgb_to_16((uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
+            *kind   = DGX_TCL_VECTOR_UINT16;
         }
     }
     return last_value(p, flt || e->flt) && (flt || !e->flt || step(p, S_INT, 0, 0));
@@ -1255,7 +1331,7 @@ static bool finish(make_t *p, uint32_t *kind)
 static bool make_reduce(make_t *p, const uint8_t *c, const uint8_t *end, entry_t *acc, uint32_t *kind)
 {
     for (p->flt = acc->flt;;) {
-        p->nsteps = p->depth = p->deepest = p->nconsts = p->level = p->deepest_level = 0;
+        p->nsteps = p->depth = p->deepest = p->nconsts = p->npatches = p->level = p->deepest_level = 0;
         p->whole = p->not_fold = false;
         if (!make(p, c, end)) {
             if (!p->not_fold) return false;
@@ -1285,19 +1361,33 @@ static uint32_t row_width(const dgx_tcl_vector_t *v)
 #if DGXT_SIMD
 /*
  * Whether the vector instructions make up for the time it takes to choose them. Where the most of the steps have none, as
- * a table read at an index, the others gain too little; and where there are floats, hardly any step has.
+ * a table read at an index, the others gain too little; and where there are floats, hardly any step has. from is
+ * DGXT_SIMD_FROM, or DGXT_SIMD_ANEW when they would be chosen at every call.
  */
-static inline bool simd_pays(const make_t *p)
+static inline bool simd_pays(const make_t *p, uint32_t from)
 {
     const uint32_t count = p->to->count, n = (uint32_t)p->nsteps;
-    if (DGXT_SIMD_FROM && ((int64_t)((uint64_t)count * n) < DGXT_SIMD_FROM || row_width(p->to) < DGXT_SIMD_ROW)) return false;
+    if (from && ((uint64_t)count * n < from || row_width(p->to) < DGXT_SIMD_ROW)) return false;
     uint32_t have = 0;
     for (const step_t *s = p->steps, *const end = s + n; s < end; s++) {
+        /* divided or shifted by a number the steps follow, which may have an instruction where it is a constant */
+        if (p->npatches && s->b >= CONSTS && s->b != NONE && s->op < S_FADD) {
+            have++;
+            continue;
+        }
         if (s->op >= S_FADD && s->op != S_SELECT) return false;
         if (s->op >= S_ADD) have += s->op == S_SELECT || s->op > S_BITS || !(DGXT_NO_SIMD >> (s->op - S_ADD) & 1);
         else have += (s->op == S_LOAD || s->op == S_ADD_LOAD) && s->kind <= DGX_TCL_VECTOR_FLOAT && s->kind != DGX_TCL_VECTOR_UINT16;
     }
-    return !DGXT_SIMD_FROM || (2 * have >= n && (int64_t)((uint64_t)have * count) >= DGXT_SIMD_FROM);
+    return !from || (2 * have >= n && (uint64_t)have * count >= from);
+}
+
+/* whether the vector instructions may be chosen for steps that follow numbers: only which elements are read hangs on these */
+static inline bool only_moves(const make_t *p)
+{
+    for (int i = 0; i < p->npatches; i++)
+        if (p->patches[i].where < P_DX) return false;
+    return true;
 }
 
 /* the vector instructions for the steps; kind and sum are of dgxt_simd_t */
@@ -1440,9 +1530,18 @@ static bool settle(make_t *p, uint32_t how, dgxt_ready_t *r)
                                       .alone   = p->alone,
                                       .flt     = p->flt};
 #if DGXT_SIMD
-    if (!p->alone && simd_pays(p)) plan(p, r, p->reduce ? -1 : (int)how, p->reduce && !p->flt && (how == F_ADD || how == F_SUB));
+    if (!p->alone && only_moves(p) && simd_pays(p, DGXT_SIMD_FROM))
+        plan(p, r, p->reduce ? -1 : (int)how, p->reduce && !p->flt && (how == F_ADD || how == F_SUB));
 #endif
     r->nsteps = (uint16_t)p->nsteps;
+    /* the steps lie where they stay: their places for the tags */
+    for (dgxt_patch_t *a = p->patches, *const end = a + p->npatches; a < end; a++) {
+        if (a->where == P_CONST) continue;
+        uint16_t i = 0;
+        while (p->steps[i].tag != a->at)
+            i++;
+        a->at = i;
+    }
     return true;
 }
 
@@ -1508,10 +1607,10 @@ static bool run_for(run_t *run)
 {
     const dgx_tcl_vector_t *to    = run->to;
     const uint32_t          width = row_width(to), rows = to->height ? to->height : 1, kind = run->ready->how;
-    const size_t            size = dgx_tcl_vector_element(to->kind);
+    const size_t            size  = dgx_tcl_vector_element(to->kind);
     const bool              small = dgxt_vector_small(kind);
-    const step_t *const     end  = run->steps + run->ready->nsteps;
-    const int               bits = run->ready->bits;
+    const step_t *const     end   = run->steps + run->ready->nsteps;
+    const int               bits  = run->ready->bits;
     for (uint32_t y = 0; y < rows; y++) {
         uint8_t *d = (uint8_t *)to->data + (size_t)y * to->stride * size;
 #if DGXT_SIMD
@@ -1606,6 +1705,44 @@ static bool begin(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v, dgx_tcl_value
 }
 
 /*
+ * Whether the steps made to follow numbers are to be used, rather than some for the numbers as they are at every call; *slow
+ * when those would be faster once made. The vector instructions are chosen by how great the numbers get.
+ */
+static inline bool follows_well(const make_t *p, bool *slow)
+{
+    *slow = false;
+#if DGXT_SIMD
+    if (p->alone || only_moves(p)) return true;
+    *slow = simd_pays(p, DGXT_SIMD_FROM);
+    return !simd_pays(p, DGXT_SIMD_ANEW);
+#else
+    (void)p;
+    return true;
+#endif
+}
+
+/*
+ * Makes the steps for the call that p tells of, *how as dgxt_ready_t has it: to follow the numbers that change when follow
+ * is set. start, acc and flt as in make_and_run(). False with the error set.
+ */
+static bool make_steps(make_t *p, const uint8_t *c, const uint8_t *end, const dgxt_kept_t *follow, const dgx_tcl_value_t *start, uint32_t *how,
+                       int32_t *acc, bool *flt)
+{
+    p->steps  = p->first;
+    p->room   = FIRST;
+    p->follow = follow;
+    *how      = 0;
+    if (!start) return make(p, c, end) && finish(p, how);
+    if (!number(p, *start, -1)) return false;
+    /* the start is read as the numbers of the expression are */
+    entry_t    from = p->stack[0];
+    const bool made = make_reduce(p, c, end, &from, how);
+    *acc            = from.k;
+    *flt            = p->flt;
+    return made;
+}
+
+/*
  * Makes the steps and runs them, for a call that has none kept; kept is its entry, or NULL. start is what the accumulator
  * begins with and acc where it goes, *flt whether that is a float; NULL for vector for.
  */
@@ -1616,31 +1753,33 @@ static NOINLINE dgx_tcl_status_t make_and_run(dgx_tcl_call_t *call, dgx_tcl_vect
     const uint8_t *const c = (const uint8_t *)code->text, *const end = c + code->len;
     make_t *p = malloc(sizeof *p + FIRST * sizeof *p->first);
     if (!p) return dgx_tcl_errorf(call, "no memory for %s", name);
-    memset(p, 0, offsetof(make_t, masks));
-    p->steps              = p->first;
-    p->room               = FIRST;
-    p->call               = call;
-    p->name               = name;
-    p->to                 = v;
-    p->axes               = axes;
-    p->given              = given;
-    p->reduce             = start != NULL;
-    uint32_t         how  = 0;
-    bool             made = false;
-    dgxt_ready_t     ready;
     dgx_tcl_status_t st = DGX_TCL_ERROR;
-    if (!start) {
-        made = make(p, c, end) && finish(p, &how);
-    } else if (number(p, *start)) {
-        /* the start is read as the numbers of the expression are */
-        entry_t from = p->stack[0];
-        made         = make_reduce(p, c, end, &from, &how);
-        *acc         = from.k;
-        *flt         = p->flt;
+    dgxt_ready_t     ready;
+    uint32_t         how;
+    bool             made, slow = false, keep = kept && kept->again;
+    for (const dgxt_kept_t *follow = kept && kept->follows ? kept : NULL;; follow = NULL) {
+        memset(p, 0, offsetof(make_t, masks));
+        p->call   = call;
+        p->name   = name;
+        p->to     = v;
+        p->axes   = axes;
+        p->given  = given;
+        p->reduce = start != NULL;
+        made      = make_steps(p, c, end, follow, start, &how, acc, flt) && (!follow || follows_well(p, &slow)) && settle(p, how, &ready);
+        if (!follow) break;
+        if (made) {
+            keep = true;
+            break;
+        }
+        /* once more for the numbers as they are, which tells of an error, too, if there is one */
+        free(p->more);
+        dgx_tcl_return_str(call, "", 0);
+        kept->fixed = true;
+        slow        = false;
     }
-    if (made && settle(p, how, &ready)) {
+    if (made) {
         const void *placed = NULL;
-        if (kept && kept->again && (kept = dgxt_kept_put(call->tcl, kept, &ready, p->steps, p->consts))) {
+        if (keep && (kept = dgxt_kept_put(call->tcl, kept, &ready, p->steps, p->consts, p->patches, p->npatches, slow))) {
             free(p->more);
             free(p);
             return run_ready(call, v, &kept->ready, kept->steps, kept->consts, &kept->placed, acc);

@@ -18,6 +18,18 @@ Added:
 - The SPI bus reads: `exchange` of `dgx_bus_protocols_t`, for drivers of
   controllers that answer. Other displays go as before.
 
+Changed:
+
+- Tcl: `vector for` and `vector reduce` prepare their expression once, too, when
+  a number in it is another one at every call, as the time in an animation or how
+  far a row is scrolled, `$v($x+$t,$y)`. For a short vector the preparation is
+  most of the call.
+
+Fixed:
+
+- Tcl: `vector for` and `vector reduce` used the numbers of an earlier call when
+  the call before had ended in an error for a value that is no number.
+
 ## 0.13.5 - 2026-12-29
 
 QR codes, dithering for 16-bit screens, and faster pictures: a card in

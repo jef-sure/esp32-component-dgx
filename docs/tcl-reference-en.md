@@ -7947,9 +7947,12 @@ same lines again and again, so from the third call on with the same vectors and
 the same values `vector for` and `vector reduce` use what they prepared before:
 100 elements then take 0.09 ms instead of 0.28 ms on an ESP32-S3, and 0.07 ms
 instead of 0.13 ms on an ESP32. This takes 0.2 to 0.7 KB of RAM for a call and
-4 KB at most in an interpreter, and the memory is freed with the vectors. A value
-that is another one at every call, as `$t` in `sin($x + $t)`, has the expression
-prepared every time.
+4 KB at most in an interpreter, and the memory is freed with the vectors. A number
+that is another one at every call, as `$t` in `sin($x * 0.1 + $t)`, is only
+written into what is there. The expression is still prepared every time while such
+a number goes from a whole one to a fraction or back, and for whole numbers in a
+long vector where the vector instructions above do the work: these are chosen by
+how great the numbers get, and pay for that from some thousands of elements on.
 
 ### vector reduce
 

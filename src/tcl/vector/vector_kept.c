@@ -8,8 +8,12 @@
  *  An entry is of an expression of the script and of the vector it writes, or goes through. It remembers all that the
  *  steps were made of: the bytes of the expression, the numbers, and of each vector where its elements lie, how many
  *  and of what kind they are. Steps are used only when all of this is as it was, so nothing has to tell the entries of a
- *  change. They are kept from the second call with the same values on: an expression with a number that is another one at
- *  every call has an entry without steps.
+ *  change. They are kept from the second call with the same values on.
+ *
+ *  A number that is another one at every call, as the time in an animation, would have the steps made every time. So
+ *  once it has changed, the steps are made so that they are right for any value of it, and it is told where the number
+ *  lies in them, dgxt_patch_t: a later call only writes the new one there. Not every expression is made so,
+ *  dgxt_kept_t.fixed; it has an entry without steps while its numbers change.
  *
  *  The entries take DGXT_KEPT_MOST bytes at most. A frame is a loop, in which the entry used longest ago is the one
  *  needed next: giving up that one, a frame of one call more than there is room for would find none of its steps. So an
@@ -23,6 +27,12 @@
 #include <string.h>
 
 #include "vector_steps.h"
+
+/*
+ * After so many calls with the same numbers the steps that follow them give way to faster ones made for these numbers: it
+ * was a setting that changed, and not the time.
+ */
+#define STILL 16
 
 /* a vector as the steps were made for it */
 typedef struct
@@ -38,13 +48,14 @@ typedef struct
 /* a number the expression takes from the script */
 typedef struct
 {
-    dgxt_num_kind_t kind; /* DGXT_NUM_NONE: a vector */
-    int32_t         bits;
+    uint8_t kind;   /* dgxt_num_kind_t; DGXT_NUM_NONE: a vector */
+    bool    varies; /* it was another number of this kind at an earlier call */
+    int32_t bits;
 } given_t;
 
 /*
  * What lies behind an entry: a seen_t for the vector written and for each one read, a given_t for each value given, the
- * bytes of the expression, and once they are kept the steps and the constants.
+ * bytes of the expression, and once they are kept the steps, the constants and the places of numbers in both.
  */
 static seen_t *seen_of(dgxt_kept_t *k)
 {
@@ -58,6 +69,15 @@ static given_t *given_of(dgxt_kept_t *k)
 
 /* the calls an entry that has not come back yet is waited for */
 #define FIRST_WAIT 32u
+
+/* where the list has the entry */
+static dgxt_kept_t **link_of(dgxt_kept_all_t *all, const dgxt_kept_t *k)
+{
+    dgxt_kept_t **at = &all->first;
+    while (*at != k)
+        at = &(*at)->next;
+    return at;
+}
 
 /* takes the entry at *at out */
 static void drop_at(dgxt_kept_all_t *all, dgxt_kept_t **at)
@@ -121,7 +141,7 @@ static const dgx_tcl_vector_t *read(dgx_tcl_call_t *call, dgx_tcl_value_t value,
     void      *object;
     dgxt_num_t num;
     g->bits = 0;
-    g->kind = dgxt_num_of(value, &num);
+    g->kind = (uint8_t)dgxt_num_of(value, &num);
     if (g->kind == DGXT_NUM_INT) g->bits = num.i;
     else if (g->kind == DGXT_NUM_FLOAT) memcpy(&g->bits, &num.f, sizeof g->bits);
     else {
@@ -160,6 +180,41 @@ static __attribute__((noinline)) dgxt_kept_t *add(dgx_tcl_call_t *call, const dg
     return k;
 }
 
+bool dgxt_kept_varies(const dgxt_kept_t *k, uint32_t i)
+{
+    return i < k->ngiven && given_of((dgxt_kept_t *)(uintptr_t)k)[i].varies;
+}
+
+/* writes the numbers of this call where the steps kept have them */
+static void renew(dgxt_kept_t *k)
+{
+    for (const dgxt_patch_t *a = k->patches, *const end = a + k->npatches; a < end; a++) {
+        const given_t *const g = given_of(k) + a->value;
+        int32_t              n = g->bits;
+        if (g->kind == DGXT_NUM_INT) {
+            n = (int32_t)((a->negative ? 0u - (uint32_t)n : (uint32_t)n) + (uint32_t)a->add);
+            if (a->flt) {
+                const float f = (float)n;
+                memcpy(&n, &f, sizeof n);
+            }
+        }
+        switch ((dgxt_where_t)a->where) {
+        case P_CONST:
+            k->consts[a->at] = n;
+            break;
+        case P_K:
+            k->steps[a->at].k = n;
+            break;
+        case P_DX:
+            k->steps[a->at].dx = n;
+            break;
+        case P_DY:
+            k->steps[a->at].dy = n;
+            break;
+        }
+    }
+}
+
 dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, const dgx_tcl_str_t *code, dgx_tcl_list_t given, bool flt)
 {
     dgxt_kept_all_t *all = call->tcl->kept;
@@ -181,41 +236,66 @@ dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, co
     if (k) k->gap = all->calls - k->used, k->used = all->calls;
     else if (!(k = add(call, to, code, given, flt))) return NULL;
     seen_t *s = seen_of(k), *const end = s + k->nvectors;
-    bool same = see(s++, to);
+    /* same: the vectors; news: numbers that are others; known: the steps follow all of these */
+    bool same = see(s++, to), news = false, known = k->steps && k->npatches;
     for (uint32_t i = 0; i < n; i++) {
         given_t *const          was = given_of(k) + i;
         given_t                 g;
         const dgx_tcl_vector_t *v = read(call, dgx_tcl_list_item(given, i), &g);
-        /* what is neither a number nor a vector is an error when the steps are made */
-        if (v ? s == end : g.kind == DGXT_NUM_NONE) return NULL;
+        if (v ? s == end : g.kind == DGXT_NUM_NONE) {
+            /*
+             * What is neither a number nor a vector is an error when the steps are made. The entry has seen a part of the
+             * values already, which its steps know nothing of, so it goes.
+             */
+            drop_at(all, link_of(all, k));
+            return NULL;
+        }
         if (v) same = see(s++, v) && same;
-        if (was->kind != g.kind || was->bits != g.bits) *was = g, same = false;
+        if (was->kind != g.kind) {
+            /* where a vector was there is no number whose steps could be right */
+            was->kind = g.kind, was->bits = g.bits, same = false;
+        } else if (was->bits != g.bits) {
+            known       = known && was->varies;
+            was->varies = news = true;
+            was->bits          = g.bits;
+        }
     }
-    if (s != end) return NULL;
-    k->again = same;
-    if (!same && k->steps) {
+    if (s != end) {
+        drop_at(all, link_of(all, k));
+        return NULL;
+    }
+    if (!same) k->fixed = false;
+    k->again   = same && !news;
+    k->follows = same && !k->fixed;
+    k->still   = k->again && k->slow ? k->still + 1 : 0;
+    /* the steps for the numbers as they are take the place of those that follow them */
+    const bool settled = k->still == STILL;
+    if (settled) k->follows = k->slow = false, k->still = 0;
+    if (same && news && known) {
+        renew(k);
+    } else if ((!k->again || settled) && k->steps) {
         /* the steps lie last */
         k->steps            = NULL;
+        k->patches          = NULL;
+        k->npatches         = 0;
+        k->slow             = false;
         const uint32_t size = (uint32_t)((const uint8_t *)(given_of(k) + n) + k->length - (const uint8_t *)k);
         all->size -= k->size - size;
-        k->size                 = size;
-        dgxt_kept_t *const less = realloc(k, size);
-        for (at = &all->first; *at != k;)
-            at = &(*at)->next;
-        if (less) *at = k = less;
+        k->size                  = size;
+        dgxt_kept_t **const link = link_of(all, k), *const less = realloc(k, size);
+        if (less) *link = k = less;
     }
     return k;
 }
 
-dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *k, const dgxt_ready_t *ready, const step_t *steps, const int32_t *consts)
+dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *k, const dgxt_ready_t *ready, const step_t *steps, const int32_t *consts,
+                           const dgxt_patch_t *patches, int npatches, bool slow)
 {
     dgxt_kept_all_t *const all = tcl->kept;
     const size_t           at = (k->size + _Alignof(step_t) - 1) / _Alignof(step_t) * _Alignof(step_t), nsteps = ready->nsteps * sizeof *steps;
-    const size_t           size = at + nsteps + ready->nconsts * sizeof *consts;
+    const size_t           size = at + nsteps + ready->nconsts * sizeof *consts + (size_t)npatches * sizeof *patches;
     if (!room(all, size - k->size, k)) return NULL;
-    dgxt_kept_t **link = &all->first;
-    while (*link != k)
-        link = &(*link)->next;
+    dgxt_kept_t **const link = link_of(all, k);
     if (!(k = realloc(k, size))) return NULL;
     *link = k;
     all->size += (uint32_t)size - k->size;
@@ -226,5 +306,10 @@ dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *k, const dgxt_ready_t *r
     k->consts = (int32_t *)(void *)((uint8_t *)k->steps + nsteps);
     memcpy(k->steps, steps, nsteps);
     memcpy(k->consts, consts, ready->nconsts * sizeof *consts);
+    k->patches  = (dgxt_patch_t *)(void *)(k->consts + ready->nconsts);
+    k->npatches = (uint8_t)npatches;
+    k->slow     = slow;
+    k->still    = 0;
+    memcpy(k->patches, patches, (size_t)npatches * sizeof *patches);
     return k;
 }
