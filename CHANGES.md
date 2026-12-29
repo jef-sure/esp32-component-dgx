@@ -1,6 +1,18 @@
 # Changes
 
-## Unreleased
+## 0.13.5 - 2026-12-29
+
+QR codes, dithering for 16-bit screens, and faster pictures: a card in
+perspective takes less than half the time, and a DSI display with one frame
+buffer goes at up to 60 frames a second. Tcl can work on the pixels of a screen
+as a vector and write to the log of ESP-IDF.
+
+Programs in C need no change, and neither do scripts. A pack of files with
+scripts is made again with 0.13.5: `dgx line`, `dgx rect`, `dgx circle`,
+`dgx ellipse`, `dgx ring`, `dgx wedge`, `dgx polygon`, `dgx polyline`,
+`dgx quad`, `dgx vscreen copy`, `dgx lut new` and `dgx image lut` have a new
+option, and a firmware refuses a compiled script that calls one of them with
+its earlier description.
 
 Added:
 
@@ -27,6 +39,18 @@ Added:
 - Tcl: `dgx lut new -rgb888` and `dgx image lut -rgb888` make tables of exact
   colors, and `-dither` dithers `dgx vscreen copy`, `dgx quad` and the gradients
   of the shapes.
+- **Tcl: the pixels of a virtual screen as a vector.** `dgx vscreen pixels`
+  gives the memory of the screen itself, not a copy, so `vector for`,
+  `vector copy` and `vector reduce` work on the pixels directly.
+  `dgx vscreen update` then marks what has changed. Vectors have three new types
+  for this, `uint16`, `uint4` and `uint1`. See docs/tcl-reference-en.md,
+  "dgx vscreen pixels".
+- **Tcl: the log of ESP-IDF.** `esp_log error`, `warn`, `info`, `debug` and
+  `verbose` write a line with a tag, as `ESP_LOGE()` to `ESP_LOGV()` do, and
+  `esp_log level` sets the level of a tag. Only a firmware whose scripts call
+  these commands holds them.
+- Tcl: `muldiv(a, b, c)` in an expression is `a * b / c` with the product in 64
+  bits, so `muldiv(3000000, 1000, 4096)` does not overflow.
 
 Changed:
 
@@ -67,6 +91,8 @@ Changed:
 - Bilinear samples take the nearest of their 32 steps instead of the one
   below, so a texel right under a pixel is drawn as it is. A channel of a color
   may come out one or two steps different from before.
+- **Tcl: a field of a structure is read faster.** On an ESP32 the first of ten
+  fields takes 1.0 µs instead of 2.3, and the last one 1.2 instead of 3.6.
 - **Linear gradients straight down or straight across are faster:** a row of the
   first is painted in one color, and in a virtual screen a row of the second is
   copied from the one above. A rectangle of 148x62 with round corners on an
@@ -88,6 +114,11 @@ Fixed:
 - Pictures sent by bands with three buffers, on a CO5300 or an AXS15231B with
   `no_copy`: a frame that just fitted between two scans could be put off to the
   next one.
+
+Documentation:
+
+- The English README is rewritten in plainer English. Its links, numbers and
+  examples are the same.
 
 ## 0.13.4 - 2026-12-28
 

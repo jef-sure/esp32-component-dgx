@@ -112,14 +112,14 @@ supports. `menuconfig` offers only the buses that your chip has; see
 Add DGX to a project:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.13.4"
+idf.py add-dependency "jef-sure/dgx^0.13.5"
 ```
 
 or add it to `main/idf_component.yml` by hand:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.13.4"
+  jef-sure/dgx: "^0.13.5"
 ```
 
 Then enable the drivers you need in `menuconfig`, under the **DGX** menu. A
@@ -794,6 +794,8 @@ How it was measured, and the smallest heap each program runs with:
   `.dgxi` and PNG files on the computer by `tools/dgx_snapshot.py`.
 - Color tables for 8-bit virtual screens: palettes, gradients between two
   colors, fades and flashes, all without redrawing the frame.
+- Dithering on 16-bit screens, so that slow gradients, faded images and
+  textures show no color bands.
 - A two-head compositor (`vscreen_2h`) that presents two screens as one
   logical screen.
 - Drawing primitives: pixels, lines, polylines drawn with a pen, rectangles
