@@ -1361,44 +1361,57 @@ static uint32_t row_width(const dgx_tcl_vector_t *v)
 #if DGXT_SIMD
 /*
  * Whether the vector instructions make up for the time it takes to choose them. Where the most of the steps have none, as
- * a table read at an index, the others gain too little; and where there are floats, hardly any step has. from is
- * DGXT_SIMD_FROM, or DGXT_SIMD_ANEW when they would be chosen at every call.
+ * a table read at an index, the others gain too little; and where there are floats, hardly any step has. own tells of the
+ * steps for the numbers as they are: one that divides or shifts by a number it follows may have an instruction then.
  */
-static inline bool simd_pays(const make_t *p, uint32_t from)
+static inline bool simd_pays(const make_t *p, bool own)
 {
     const uint32_t count = p->to->count, n = (uint32_t)p->nsteps;
-    if (from && ((uint64_t)count * n < from || row_width(p->to) < DGXT_SIMD_ROW)) return false;
+    if (DGXT_SIMD_FROM && ((int64_t)((uint64_t)count * n) < DGXT_SIMD_FROM || row_width(p->to) < DGXT_SIMD_ROW)) return false;
     uint32_t have = 0;
     for (const step_t *s = p->steps, *const end = s + n; s < end; s++) {
-        /* divided or shifted by a number the steps follow, which may have an instruction where it is a constant */
-        if (p->npatches && s->b >= CONSTS && s->b != NONE && s->op < S_FADD) {
-            have++;
-            continue;
-        }
         if (s->op >= S_FADD && s->op != S_SELECT) return false;
-        if (s->op >= S_ADD) have += s->op == S_SELECT || s->op > S_BITS || !(DGXT_NO_SIMD >> (s->op - S_ADD) & 1);
+        if (own && (s->op == S_DIV || s->op == S_SHL || s->op == S_SHR)) have++;
+        else if (s->op >= S_ADD) have += s->op == S_SELECT || s->op > S_BITS || !(DGXT_NO_SIMD >> (s->op - S_ADD) & 1);
         else have += (s->op == S_LOAD || s->op == S_ADD_LOAD) && s->kind <= DGX_TCL_VECTOR_FLOAT && s->kind != DGX_TCL_VECTOR_UINT16;
     }
-    return !from || (2 * have >= n && (uint64_t)have * count >= from);
+    return !DGXT_SIMD_FROM || (2 * have >= n && (int64_t)((uint64_t)have * count) >= DGXT_SIMD_FROM);
 }
 
-/* whether the vector instructions may be chosen for steps that follow numbers: only which elements are read hangs on these */
-static inline bool only_moves(const make_t *p)
+/* whether steps for the numbers as they are may be faster than these, which follow some */
+static inline bool is_slow(const make_t *p)
 {
+    bool moves = true; /* only which elements are read hangs on the numbers */
     for (int i = 0; i < p->npatches; i++)
-        if (p->patches[i].where < P_DX) return false;
-    return true;
+        moves = moves && (p->patches[i].where == P_DX || p->patches[i].where == P_DY);
+    return !moves && !p->alone && simd_pays(p, true);
+}
+
+/* the ends of a number the steps follow, as it lies in them */
+static dgxt_ends_t ends_of(const make_t *p, const dgxt_patch_t *a)
+{
+    const dgxt_ends_t r  = dgxt_kept_ends(p->follow, a->value);
+    const int64_t     lo = (a->negative ? -(int64_t)r.hi : r.lo) + (int64_t)a->add, hi = (a->negative ? -(int64_t)r.lo : r.hi) + (int64_t)a->add;
+    /* out of 32 bits it wraps around, and the bits of a float are no number at all */
+    if (a->flt || lo < INT32_MIN || hi > INT32_MAX) return (dgxt_ends_t){INT32_MIN, INT32_MAX};
+    return (dgxt_ends_t){(int32_t)lo, (int32_t)hi};
 }
 
 /* the vector instructions for the steps; kind and sum are of dgxt_simd_t */
 static NOINLINE void plan(make_t *p, dgxt_ready_t *r, int kind, bool sum)
 {
+    dgxt_ends_t patch_ends[NPATCH];
+    for (int i = 0; i < p->npatches; i++)
+        patch_ends[i] = ends_of(p, &p->patches[i]);
     /* the stack has done its work */
     dgxt_simd_t simd = {.steps       = p->steps,
                         .nsteps      = p->nsteps,
                         .consts      = p->consts,
                         .nconsts     = p->nconsts,
                         .first_const = r->consts,
+                        .patches     = p->patches,
+                        .patch_ends  = patch_ends,
+                        .npatches    = p->npatches,
                         .x_last      = (int64_t)(p->axes > 1 ? p->to->width : p->to->count) - 1,
                         .y_last      = p->to->height ? p->to->height - 1 : 0,
                         .store       = kind,
@@ -1510,8 +1523,8 @@ static bool part_steps(make_t *p, int *first, int *more, uint8_t *so_far, uint8_
     return true;
 }
 
-/* what there is to know to run the steps made; how: dgxt_ready_t. False with the error set. */
-static bool settle(make_t *p, uint32_t how, dgxt_ready_t *r)
+/* what there is to know to run the steps made; how: dgxt_ready_t, slow: dgxt_kept_t. False with the error set. */
+static bool settle(make_t *p, uint32_t how, dgxt_ready_t *r, bool *slow)
 {
     int     first = p->nsteps, more = 0;
     uint8_t so_far = 0, last = 0;
@@ -1529,17 +1542,22 @@ static bool settle(make_t *p, uint32_t how, dgxt_ready_t *r)
                                       .reduce  = p->reduce,
                                       .alone   = p->alone,
                                       .flt     = p->flt};
+    *slow            = false;
 #if DGXT_SIMD
-    if (!p->alone && only_moves(p) && simd_pays(p, DGXT_SIMD_FROM))
-        plan(p, r, p->reduce ? -1 : (int)how, p->reduce && !p->flt && (how == F_ADD || how == F_SUB));
+    const bool other = is_slow(p);
+    if (!p->alone && simd_pays(p, false)) plan(p, r, p->reduce ? -1 : (int)how, p->reduce && !p->flt && (how == F_ADD || how == F_SUB));
+    /* in lanes of 16 bits every step has its instruction, and nothing is faster */
+    *slow = other && r->bits != 16;
 #endif
     r->nsteps = (uint16_t)p->nsteps;
     /* the steps lie where they stay: their places for the tags */
     for (dgxt_patch_t *a = p->patches, *const end = a + p->npatches; a < end; a++) {
         if (a->where == P_CONST) continue;
         uint16_t i = 0;
-        while (p->steps[i].tag != a->at)
+        while (i < p->nsteps && p->steps[i].tag != a->at)
             i++;
+        /* the vector instructions add up without the last product, whose k is that of the sum then */
+        if (i == p->nsteps) a->where = P_SUM;
         a->at = i;
     }
     return true;
@@ -1705,23 +1723,6 @@ static bool begin(dgx_tcl_call_t *call, const dgx_tcl_vector_t *v, dgx_tcl_value
 }
 
 /*
- * Whether the steps made to follow numbers are to be used, rather than some for the numbers as they are at every call; *slow
- * when those would be faster once made. The vector instructions are chosen by how great the numbers get.
- */
-static inline bool follows_well(const make_t *p, bool *slow)
-{
-    *slow = false;
-#if DGXT_SIMD
-    if (p->alone || only_moves(p)) return true;
-    *slow = simd_pays(p, DGXT_SIMD_FROM);
-    return !simd_pays(p, DGXT_SIMD_ANEW);
-#else
-    (void)p;
-    return true;
-#endif
-}
-
-/*
  * Makes the steps for the call that p tells of, *how as dgxt_ready_t has it: to follow the numbers that change when follow
  * is set. start, acc and flt as in make_and_run(). False with the error set.
  */
@@ -1765,7 +1766,7 @@ static NOINLINE dgx_tcl_status_t make_and_run(dgx_tcl_call_t *call, dgx_tcl_vect
         p->axes   = axes;
         p->given  = given;
         p->reduce = start != NULL;
-        made      = make_steps(p, c, end, follow, start, &how, acc, flt) && (!follow || follows_well(p, &slow)) && settle(p, how, &ready);
+        made      = make_steps(p, c, end, follow, start, &how, acc, flt) && settle(p, how, &ready, &slow);
         if (!follow) break;
         if (made) {
             keep = true;
@@ -1775,7 +1776,6 @@ static NOINLINE dgx_tcl_status_t make_and_run(dgx_tcl_call_t *call, dgx_tcl_vect
         free(p->more);
         dgx_tcl_return_str(call, "", 0);
         kept->fixed = true;
-        slow        = false;
     }
     if (made) {
         const void *placed = NULL;

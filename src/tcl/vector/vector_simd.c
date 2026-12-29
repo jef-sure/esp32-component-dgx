@@ -102,11 +102,6 @@ static bool in16(dgxt_ends_t r)
     return r.lo >= INT16_MIN && r.hi <= INT16_MAX;
 }
 
-static bool k16(int32_t k)
-{
-    return k >= INT16_MIN && k <= INT16_MAX;
-}
-
 /* the ends of a sum or of a product; false when some of it does not fit in 32 bits, and any number may come out */
 static bool ends(dgxt_ends_t *r, int64_t lo, int64_t hi)
 {
@@ -171,6 +166,13 @@ static dgxt_kernel_t *load_kernel(uint32_t kind, bool add, int bits)
     return kind < sizeof loads / sizeof *loads ? loads[kind][bits == 32][add] : NULL;
 }
 
+/* the range of the second operand of step s: of a register, or of k */
+static dgxt_ends_t second(const dgxt_simd_t *p, const step_t *s)
+{
+    if (s->b != NONE) return p->ranges[s->b];
+    return s->tag ? p->patch_ends[s->tag - 1] : (dgxt_ends_t){s->k, s->k};
+}
+
 /*
  * The range of what step s leaves in its register, and its instructions for lanes of 32 bits: none when its number may
  * not fit in these and wraps around.
@@ -178,7 +180,7 @@ static dgxt_kernel_t *load_kernel(uint32_t kind, bool add, int bits)
 static void plan_step(const dgxt_simd_t *p, step_t *s)
 {
     dgxt_ends_t *const r = p->ranges, *const d = &r[s->d];
-    const dgxt_ends_t a = s->a != NONE ? r[s->a] : any, b = s->b != NONE ? r[s->b] : (dgxt_ends_t){s->k, s->k};
+    const dgxt_ends_t a = s->a != NONE ? r[s->a] : any, b = second(p, s);
     bool              fits = true;
     s->vec                 = s->op < sizeof kernels / sizeof *kernels ? kernels[s->op][1] : NULL;
     s->shift               = 0;
@@ -187,10 +189,10 @@ static void plan_step(const dgxt_simd_t *p, step_t *s)
         *d = b;
         break;
     case S_X:
-        fits = ends(d, s->k, p->x_last + s->k);
+        fits = ends(d, b.lo, p->x_last + b.hi);
         break;
     case S_Y:
-        fits = ends(d, s->k, p->y_last + s->k);
+        fits = ends(d, b.lo, p->y_last + b.hi);
         break;
     case S_LOAD:
     case S_ADD_LOAD: {
@@ -313,7 +315,7 @@ static bool does_16(const dgxt_simd_t *p, step_t *s, dgxt_ends_t a, dgxt_ends_t 
     case S_SHL_K:
     case S_MUL_K:
     case S_MUL:
-        if (!in16(a) || (s->op == S_MUL ? !in16(b) : s->op == S_MUL_K ? !k16(s->k) : s->k > 14)) return false;
+        if (!in16(a) || (s->op == S_SHL_K ? s->k > 14 : !in16(b))) return false;
         if (fits) return true;
         if (!next) return p->sum;
         return *joined = next->op == S_SHR_K && next->a == s->d && next->d == s->d;
@@ -326,7 +328,7 @@ static bool does_16(const dgxt_simd_t *p, step_t *s, dgxt_ends_t a, dgxt_ends_t 
     case S_OR_K:
     case S_MIN_K:
     case S_MAX_K:
-        return fits && in16(a) && k16(s->k);
+        return fits && in16(a) && in16(b);
     default:
         return fits && s->op < sizeof kernels / sizeof *kernels && kernels[s->op][0] && in16(a) && (s->b == NONE || in16(b)) &&
                (s->op != S_SELECT || in16(p->ranges[s->m]));
@@ -374,9 +376,11 @@ int dgxt_simd_plan(dgxt_simd_t *p)
         p->ranges[i] = any;
     for (int i = 0; i < p->nconsts; i++)
         p->ranges[p->first_const + i] = (dgxt_ends_t){p->consts[i], p->consts[i]};
+    for (int i = 0; i < p->npatches; i++)
+        if (p->patches[i].where == P_CONST) p->ranges[p->first_const + p->patches[i].at] = p->patch_ends[i];
     for (int i = 0; i < p->nsteps; i++) {
         step_t *const     s = &p->steps[i];
-        const dgxt_ends_t a = s->a != NONE ? p->ranges[s->a] : any, b = s->b != NONE ? p->ranges[s->b] : any;
+        const dgxt_ends_t a = s->a != NONE ? p->ranges[s->a] : any, b = second(p, s);
         plan_step(p, s);
         narrow    = narrow && does_16(p, s, a, b, i + 1 < p->nsteps ? s + 1 : NULL, &joined);
         s->joined = joined;

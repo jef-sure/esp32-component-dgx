@@ -12,8 +12,10 @@
  *
  *  A number that is another one at every call, as the time in an animation, would have the steps made every time. So
  *  once it has changed, the steps are made so that they are right for any value of it, and it is told where the number
- *  lies in them, dgxt_patch_t: a later call only writes the new one there. Not every expression is made so,
- *  dgxt_kept_t.fixed; it has an entry without steps while its numbers change.
+ *  lies in them, dgxt_patch_t: a later call only writes the new one there. The vector instructions are chosen by how
+ *  great the numbers get, so there the steps are right for all that the number has been so far, and on to the next power
+ *  of 2, and made again when it leaves that: ten times until it has come to 1000. Not every expression is made to follow
+ *  its numbers, dgxt_kept_t.fixed; it has an entry without steps while they change.
  *
  *  The entries take DGXT_KEPT_MOST bytes at most. A frame is a loop, in which the entry used longest ago is the one
  *  needed next: giving up that one, a frame of one call more than there is room for would find none of its steps. So an
@@ -48,9 +50,10 @@ typedef struct
 /* a number the expression takes from the script */
 typedef struct
 {
-    uint8_t kind;   /* dgxt_num_kind_t; DGXT_NUM_NONE: a vector */
-    bool    varies; /* it was another number of this kind at an earlier call */
-    int32_t bits;
+    uint8_t     kind;   /* dgxt_num_kind_t; DGXT_NUM_NONE: a vector */
+    bool        varies; /* it was another number of this kind at an earlier call */
+    int32_t     bits;
+    dgxt_ends_t ends; /* of a whole number that varies: dgxt_kept_ends() */
 } given_t;
 
 /*
@@ -185,6 +188,23 @@ bool dgxt_kept_varies(const dgxt_kept_t *k, uint32_t i)
     return i < k->ngiven && given_of((dgxt_kept_t *)(uintptr_t)k)[i].varies;
 }
 
+dgxt_ends_t dgxt_kept_ends(const dgxt_kept_t *k, uint32_t i)
+{
+    return given_of((dgxt_kept_t *)(uintptr_t)k)[i].ends;
+}
+
+/* makes the ends wide enough for n and for more of its kind; false when they were */
+static bool widen(dgxt_ends_t *e, int32_t n)
+{
+    if (n >= e->lo && n <= e->hi) return false;
+    /* all bits up to the highest one of n, or of ~n when it is negative */
+    const uint32_t most = (uint32_t)(n < 0 ? ~n : n);
+    const int32_t  ones = most ? (int32_t)(UINT32_MAX >> __builtin_clz(most)) : 0;
+    if (n < 0) e->lo = ~ones;
+    else e->hi = ones;
+    return true;
+}
+
 /* writes the numbers of this call where the steps kept have them */
 static void renew(dgxt_kept_t *k)
 {
@@ -210,6 +230,9 @@ static void renew(dgxt_kept_t *k)
             break;
         case P_DY:
             k->steps[a->at].dy = n;
+            break;
+        case P_SUM:
+            k->ready.sum.k = n;
             break;
         }
     }
@@ -254,8 +277,15 @@ dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, co
         if (was->kind != g.kind) {
             /* where a vector was there is no number whose steps could be right */
             was->kind = g.kind, was->bits = g.bits, same = false;
+            was->ends = (dgxt_ends_t){0, 0};
+            if (g.kind == DGXT_NUM_INT) widen(&was->ends, g.bits);
         } else if (was->bits != g.bits) {
-            known       = known && was->varies;
+            known = known && was->varies;
+            if (g.kind == DGXT_NUM_INT) {
+                /* the vector instructions were chosen for the ends */
+                const bool wider = widen(&was->ends, was->bits), more = widen(&was->ends, g.bits);
+                if ((wider || more) && known && k->ready.bits) known = false;
+            }
             was->varies = news = true;
             was->bits          = g.bits;
         }

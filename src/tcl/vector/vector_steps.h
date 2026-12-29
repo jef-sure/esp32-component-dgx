@@ -199,13 +199,14 @@ typedef enum
     P_K,     /* k, dx or dy of step at */
     P_DX,
     P_DY,
+    P_SUM, /* k of the sum, dgxt_ready_t */
 } dgxt_where_t;
 
 typedef struct
 {
     uint16_t at;
     uint8_t  value; /* of the values of the expression */
-    uint8_t  where : 2, negative : 1, flt : 1;
+    uint8_t  where : 3, negative : 1, flt : 1;
     int32_t  add;
 } dgxt_patch_t;
 
@@ -229,6 +230,12 @@ typedef struct
 #ifndef DGXT_KEPT_MOST
 #define DGXT_KEPT_MOST 4096u
 #endif
+
+/* the least and the greatest of some whole numbers */
+typedef struct
+{
+    int32_t lo, hi;
+} dgxt_ends_t;
 
 typedef struct dgxt_kept_t
 {
@@ -264,6 +271,12 @@ dgxt_kept_t *dgxt_kept_find(dgx_tcl_call_t *call, const dgx_tcl_vector_t *to, co
 bool dgxt_kept_varies(const dgxt_kept_t *kept, uint32_t i);
 
 /*
+ * What value i of the expression may be while the steps with vector instructions stay as they are: from 0 to all it has
+ * been so far, and on to the next power of 2.
+ */
+dgxt_ends_t dgxt_kept_ends(const dgxt_kept_t *kept, uint32_t i);
+
+/*
  * Gives the entry of a call the steps made for it, npatches places in them that follow a number, and slow as the entry has
  * it; the entry, which may have moved, or NULL when they are not kept.
  */
@@ -272,12 +285,6 @@ dgxt_kept_t *dgxt_kept_put(dgx_tcl_t *tcl, dgxt_kept_t *kept, const dgxt_ready_t
 
 #if DGXT_SIMD
 
-/* the least and the greatest number a lane may hold */
-typedef struct
-{
-    int32_t lo, hi;
-} dgxt_ends_t;
-
 /* what the steps are worked out for */
 typedef struct
 {
@@ -285,12 +292,16 @@ typedef struct
     int            nsteps;
     const int32_t *consts; /* the numbers of the constant registers, nconsts of them from first_const on */
     int            nconsts, first_const;
-    int64_t        x_last, y_last; /* the greatest the variables get */
-    int            store;          /* the kind of the elements register 0 goes to; -1 for an accumulator */
-    bool           sum;            /* register 0 is only added up */
-    dgxt_ends_t   *ranges;         /* room for nranges registers */
-    int            nranges, nregs;
-    dgxt_sum_t     sum_of; /* the answer, where the sum was asked for */
+    /* the numbers the steps follow, and the ends of each as it lies there: step_t.tag - 1 is that of k of a step */
+    const dgxt_patch_t *patches;
+    const dgxt_ends_t  *patch_ends;
+    int                 npatches;
+    int64_t             x_last, y_last; /* the greatest the variables get */
+    int                 store;          /* the kind of the elements register 0 goes to; -1 for an accumulator */
+    bool                sum;            /* register 0 is only added up */
+    dgxt_ends_t        *ranges;         /* room for nranges registers */
+    int                 nranges, nregs;
+    dgxt_sum_t          sum_of; /* the answer, where the sum was asked for */
 } dgxt_simd_t;
 
 /*
@@ -301,13 +312,6 @@ typedef struct
 #define DGXT_SIMD_FROM 3000
 #endif
 #define DGXT_SIMD_ROW 32
-
-/* the same where they would be chosen anew at every call: on an ESP32-P4 that takes a few microseconds */
-#ifdef CONFIG_IDF_TARGET_ESP32P4
-#define DGXT_SIMD_ANEW DGXT_SIMD_FROM
-#else
-#define DGXT_SIMD_ANEW (4 * DGXT_SIMD_FROM)
-#endif
 
 /* the steps of whole numbers that have no instructions, a bit for each of op_t from S_ADD on */
 #define DGXT_BIT(op) (1u << ((op) - S_ADD))

@@ -1249,20 +1249,11 @@ static void keeps(int line, const char *script, const char *expected, int calls,
     ++check_failures;
 }
 
-/* where the vector instructions are always used, the steps of whole numbers are made for the very numbers */
+/* where the vector instructions are always used, the steps are made again when a number leaves the range it had */
 #if DGXT_SIMD && !DGXT_SIMD_FROM
 #define SIMD_ALWAYS true
 #else
 #define SIMD_ALWAYS false
-#endif
-
-/* of test_kept(), a number that changes and then stays: two makings of the steps more where the vector instructions pay */
-#if !DGXT_SIMD
-#define SETTLES 38
-#elif DGXT_SIMD_FROM
-#define SETTLES 36
-#else
-#define SETTLES 25
 #endif
 
 #define KEEPS(script, expected, calls, found) keeps(__LINE__, script, expected, calls, found)
@@ -1283,16 +1274,19 @@ static void test_kept(void)
     /* a number that changes: from the third call on it is put into the steps kept; a float where a whole number was has them made anew */
     KEEPS("set b [vector new int32 100]\nproc go {} {\nglobal b\nforeach k {1 2 2 2 2 5 5 5 1.5 1.5 1.5} {\n"
           "vector for $b i {$i * $k}\nputs -nonewline \"$b(10) \"\n}\n}\ngo\n",
-          "10 20 20 20 20 50 50 50 15 15 15 ", 11, SIMD_ALWAYS ? 4 : 7);
-    /* a number that no more changes: after 16 calls the steps are made for it as it is, where the vector instructions pay for that */
+          "10 20 20 20 20 50 50 50 15 15 15 ", 11, SIMD_ALWAYS ? 6 : 7);
+    /*
+     * A number that no more changes, by which is shifted: after 16 calls the steps are made for it as it is where there are
+     * vector instructions. Those are chosen again for 2 and for 4, too, which are out of what the number was before.
+     */
     KEEPS("set a [vector new uint8 2000]\nvector fill $a 0 -to 255\nset b [vector new uint8 2000]\nproc go {} {\nglobal a b\n"
-          "for {set f 0} {$f < 40} {incr f} {\nset k [expr {$f < 3 ? $f : $f < 30 ? 9 : $f}]\nvector for $b i {$a($i) * $k >> 4}\n"
-          "if {$b(1999) != ((255 * $k >> 4) & 255)} {puts -nonewline \"$f \"}\n}\n}\ngo\n",
-          "", 40, SETTLES);
+          "for {set f 0} {$f < 32} {incr f} {\nset k [expr {$f < 3 ? $f : $f < 30 ? 4 : $f - 25}]\nvector for $b i {$a($i) * 3 >> $k}\n"
+          "if {$b(1999) != ((765 >> $k) & 255)} {puts -nonewline \"$f \"}\n}\n}\ngo\n",
+          "", 32, DGXT_SIMD ? 26 : 30);
     /* a call that ends in an error has not used its numbers */
     KEEPS("set b [vector new int32 8]\nproc frame {t k} {\nglobal b\ncatch {vector for $b i {$i * $t + $k}}\nputs -nonewline \"$b(7) \"\n}\n"
           "proc go {} {\nforeach {t k} {1 0 1 0 1 0 4 abc 4 0 5 0 6 0 7 abc 7 0} {frame $t $k}\n}\ngo\n",
-          "7 7 7 7 28 35 42 42 49 ", 9, SIMD_ALWAYS ? 1 : 2);
+          "7 7 7 7 28 35 42 42 49 ", 9, 2);
     /* the start of vector reduce: another number is no other call, a float is */
     KEEPS("set a [vector new int16 100]\nvector fill $a 1\nproc go {} {\nglobal a\nforeach k {1 2 3 0.5 0.5 1.5 4} {\n"
           "puts -nonewline \"[vector reduce $a {n i} $k {$n + $a($i)}] \"\n}\n}\ngo\n",
@@ -1387,7 +1381,7 @@ static void test_kept_numbers(void)
             CHECK(run(script));
             /* the two that go through b and f have their steps from the third call on */
             const int found = ready - 2 * 12;
-            if (strcmp(plain, out) || (found != calls[i].found && !(SIMD_ALWAYS && !found) && !strstr(out, "can't"))) {
+            if (strcmp(plain, out) || ((SIMD_ALWAYS ? found > calls[i].found : found != calls[i].found) && !strstr(out, "can't"))) {
                 fprintf(stderr, "%s:%d: %s: %d calls with the steps ready, not %d\n%s\nand without what is kept\n%s\n", __FILE__, __LINE__,
                         calls[i].call, found, calls[i].found, out, plain);
                 ++check_failures;
@@ -1396,6 +1390,55 @@ static void test_kept_numbers(void)
         }
     }
 }
+
+#if DGXT_SIMD
+/*
+ * A number that changes in every call, and the vector instructions: chosen for all the numbers it has been so far, and
+ * again only when it leaves them. bits is of the lanes in the end, made how often the steps may be made on the way.
+ */
+static void follows_in_range(int line, const char *number, const char *call, int bits, int made)
+{
+    static char script[1000], plain[sizeof out];
+    snprintf(
+        script, sizeof script,
+        "set a [vector new uint8 2000]\nvector for $a i {$i * 7}\nset b [vector new int16 2000]\nset s 0\nproc go {} {\nglobal a b s\n"
+        "for {set f 0} {$f < 600} {incr f} {\nset t [expr {%s}]\nset r 0\n%s\nset s [expr {($s * 31 + $r + $b($(($f * 7) %% 2000))) & 0xffffff}]\n}\n"
+        "}\ngo\nputs $s\n",
+        number, call);
+    setup();
+    keep_none = true;
+    CHECK(run(script));
+    snprintf(plain, sizeof plain, "%s", out);
+    keep_none = false;
+    done();
+    setup();
+    asked = ready = 0;
+    CHECK(run(script));
+    const dgxt_kept_t *const k = tcl.kept ? tcl.kept->first : NULL;
+    if (strcmp(plain, out) || !k || !k->steps || k->ready.bits != bits || asked - ready > made) {
+        fprintf(stderr, "%s:%d: %s with %s: steps made %d times, not %d at most, for lanes of %d bits; %s, not %s", __FILE__, line, call, number,
+                asked - ready, made, k && k->steps ? k->ready.bits : -1, out, plain);
+        ++check_failures;
+    }
+    done();
+}
+
+static void test_kept_ranges(void)
+{
+    /* up to 255: the ranges 0-1, 0-3 and so on, and the two makings at the start */
+    follows_in_range(__LINE__, "$f & 255", "vector for $b i {$a($i) * $t >> 8}", 16, 11);
+    follows_in_range(__LINE__, "255 - ($f & 255)", "vector for $b i {$a($i) * $t >> 8}", 16, 4);
+    follows_in_range(__LINE__, "($f & 127) - 64", "vector for $b i {max($a($i) - $t, $t)}", 16, 11);
+    follows_in_range(__LINE__, "$f", "vector for $b i {5 - $t + $a($i)}", 16, 14);
+    follows_in_range(__LINE__, "$f & 255", "set r [vector reduce $a {n i} 0 {$n + $a($i) * $t}]", 16, 11);
+    follows_in_range(__LINE__, "$f & 255", "set r [vector reduce $a {n i} 0 {$n + ($a($i) < $t)}]", 16, 11);
+    /* whole numbers after a float, which begin their range anew: twice made at 20 and at 30 */
+    follows_in_range(__LINE__, "$f < 10 ? $f : $f < 20 ? 0.5 : $f < 30 ? 65536 : 65536 + ($f & 1)", "vector for $b i {min($a($i), $t)}", 32, 12);
+    /* out of 16 bits, and out of 32 */
+    follows_in_range(__LINE__, "$f * 100", "vector for $b i {$a($i) + $t & 1023}", 32, 19);
+    follows_in_range(__LINE__, "$f * 3579139", "vector for $b i {$a($i) + $t & 1023}", 32, 34);
+}
+#endif
 
 /* a vector made where one was before, with other elements */
 static void test_kept_gone(void)
@@ -1546,6 +1589,9 @@ int main(void)
 #endif
     test_kept();
     test_kept_numbers();
+#if DGXT_SIMD
+    test_kept_ranges();
+#endif
     test_kept_gone();
     test_kept_moved();
     test_kept_many();
