@@ -247,9 +247,10 @@ typedef struct dgxt_kept_t
     uint32_t                used, gap; /* the call that used it last, and how many calls after the one before */
     uint8_t                 ngiven, nvectors;
     bool                    flt : 1;     /* of vector reduce: the accumulator starts as a float */
-    bool                    again : 1;   /* this call has the values of the one before */
+    bool                    again : 1;   /* this call has the values of the one before, or is the first */
     bool                    follows : 1; /* it has them but for numbers, whose places in the steps are to be told */
     bool                    fixed : 1;   /* the steps are not to follow its numbers, but made for them as they are */
+    bool                    gone : 1;    /* a vector it was made for is no more, and none has come for it since */
     bool                    slow : 1;    /* the steps kept follow numbers, and those for the numbers as they are would be faster */
     uint8_t                 still;       /* the calls in a row with the values of the one before, while slow is set */
     uint8_t                 npatches;
@@ -260,6 +261,9 @@ typedef struct dgxt_kept_t
     const void   *placed;  /* the registers the steps were placed for, dgxt_simd_place() */
     dgxt_ready_t  ready;
 } dgxt_kept_t;
+
+/* whether the elements of two vectors lie in the same memory somewhere */
+bool dgxt_vector_overlap(const dgx_tcl_vector_t *a, const dgx_tcl_vector_t *b);
 
 /*
  * The entry of a call, whose steps are ready when it has any. to is the vector written or gone through, given the values

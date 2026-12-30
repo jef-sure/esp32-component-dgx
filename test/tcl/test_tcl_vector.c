@@ -1378,17 +1378,17 @@ static void keeps(int line, const char *script, const char *expected, int calls,
 
 static void test_kept(void)
 {
-    /* kept at the second call, ready from the third on; the elements are read anew */
+    /* kept at the first call, ready from the second on; the elements are read anew */
     KEEPS("set a [vector new int16 100]\nset b [vector new int32 100]\nproc go {} {\nglobal a b\nfor {set f 0} {$f < 6} {incr f} {\nset a(3) $f\n"
           "vector for $b i {$a($i) * 3 + 1}\nputs -nonewline \"$b(3) \"\n}\n}\ngo\n",
-          "1 4 7 10 13 16 ", 6, 4);
+          "1 4 7 10 13 16 ", 6, 5);
     KEEPS("set a [vector new int16 100]\nproc go {} {\nglobal a\nfor {set f 0} {$f < 5} {incr f} {\nset a(3) $f\n"
           "puts -nonewline \"[vector reduce $a {n i} 0 {$n + $a($i) * 2}] [vector reduce $a {n i} 0 {max($n, $a($i))}] \"\n}\n}\ngo\n",
-          "0 0 2 1 4 2 6 3 8 4 ", 10, 6);
+          "0 0 2 1 4 2 6 3 8 4 ", 10, 8);
     /* the accumulator worked out for one element at a time */
     KEEPS("set a [vector new int16 70]\nvector fill $a 1 -to 70\nproc go {} {\nglobal a\nfor {set f 0} {$f < 4} {incr f} {\n"
           "puts -nonewline \"[vector reduce $a {n i} 1 {($n * 3 + $a($i)) % 1009}] \"\n}\n}\ngo\n",
-          "1001 1001 1001 1001 ", 4, 2);
+          "1001 1001 1001 1001 ", 4, 3);
     /* a number that changes: from the third call on it is put into the steps kept; a float where a whole number was has them made anew */
     KEEPS("set b [vector new int32 100]\nproc go {} {\nglobal b\nforeach k {1 2 2 2 2 5 5 5 1.5 1.5 1.5} {\n"
           "vector for $b i {$i * $k}\nputs -nonewline \"$b(10) \"\n}\n}\ngo\n",
@@ -1404,24 +1404,28 @@ static void test_kept(void)
     /* a call that ends in an error has not used its numbers */
     KEEPS("set b [vector new int32 8]\nproc frame {t k} {\nglobal b\ncatch {vector for $b i {$i * $t + $k}}\nputs -nonewline \"$b(7) \"\n}\n"
           "proc go {} {\nforeach {t k} {1 0 1 0 1 0 4 abc 4 0 5 0 6 0 7 abc 7 0} {frame $t $k}\n}\ngo\n",
-          "7 7 7 7 28 35 42 42 49 ", 9, 2);
+          "7 7 7 7 28 35 42 42 49 ", 9, 3);
     /* the start of vector reduce: another number is no other call, a float is */
     KEEPS("set a [vector new int16 100]\nvector fill $a 1\nproc go {} {\nglobal a\nforeach k {1 2 3 0.5 0.5 1.5 4} {\n"
           "puts -nonewline \"[vector reduce $a {n i} $k {$n + $a($i)}] \"\n}\n}\ngo\n",
-          "101 102 103 100.5 100.5 101.5 104 ", 7, 3);
-    /* two vectors that take turns are two calls */
+          "101 102 103 100.5 100.5 101.5 104 ", 7, 5);
+    /* two vectors of one shape that take turns: the steps are copied for the other one */
     KEEPS("set a [vector new int32 100]\nset b [vector new int32 100]\nproc go {} {\nglobal a b\nfor {set f 0} {$f < 8} {incr f} {\n"
           "vector for $b i {$a($i) + $i}\nlassign [list $b $a] a b\n}\nputs $a(10)\n}\ngo\n",
-          "80\n", 8, 4);
-    /* a source that is another vector, of another type */
+          "80\n", 8, 7);
+    /* a source that is another vector, of another type: the steps are kept once it comes a second time */
     KEEPS(
         "set u [vector new uint8 100]\nset f [vector new float 100]\nvector fill $u 200\nvector fill $f 1.5\nset b [vector new int32 100]\n"
         "proc go {} {\nglobal u f b\nforeach v [list $u $u $u $f $f $f $u] {\nvector for $b i {$v($i) * 2}\nputs -nonewline \"$b(10) \"\n}\n}\ngo\n",
-        "400 400 400 3 3 3 400 ", 7, 2);
+        "400 400 400 3 3 3 400 ", 7, 3);
+    /* a source that is another vector of the same shape every time */
+    KEEPS("set a [vector new int32 100]\nset u [vector new int32 100]\nset w [vector new int32 100]\nvector fill $u 1\nvector fill $w 2\n"
+          "proc go {} {\nglobal a u w\nforeach v [list $u $w $u $w $u] {\nvector for $a i {$v($i) + 1}\nputs -nonewline \"$a(9) \"\n}\n}\ngo\n",
+          "2 3 2 3 2 ", 5, 4);
     /* a division by zero says so every time */
     KEEPS("set a [vector new int32 100]\nproc go {} {\nglobal a\nfor {set f 0} {$f < 4} {incr f} {\ncatch {vector for $a i {10 / ($i - 5)}} m\nputs "
           "$m\n}\n}\ngo\n",
-          "divide by zero\ndivide by zero\ndivide by zero\ndivide by zero\n", 4, 2);
+          "divide by zero\ndivide by zero\ndivide by zero\ndivide by zero\n", 4, 3);
 }
 
 /*
@@ -1497,8 +1501,8 @@ static void test_kept_numbers(void)
             setup();
             asked = ready = 0;
             CHECK(run(script));
-            /* the two that go through b and f have their steps from the third call on */
-            const int found = ready - 2 * 12;
+            /* the two that go through b and f have their steps from the second call on */
+            const int found = ready - 2 * 13;
             if (strcmp(plain, out) || ((SIMD_ALWAYS ? found > calls[i].found : found != calls[i].found) && !strstr(out, "can't"))) {
                 fprintf(stderr, "%s:%d: %s: %d calls with the steps ready, not %d\n%s\nand without what is kept\n%s\n", __FILE__, __LINE__,
                         calls[i].call, found, calls[i].found, out, plain);
@@ -1558,6 +1562,115 @@ static void test_kept_ranges(void)
 }
 #endif
 
+/* the steps of one vector used for another one of the same shape, which may not be the vector written where that one was not */
+static void test_kept_others(void)
+{
+    /* vectors made anew in every frame, the numbers going on from call to call */
+    KEEPS("proc frame {k} {\nset a [vector new uint8 {40 5}]\nset b [vector new int16 {40 5}]\nvector for $a {x y} {$x + $y}\n"
+          "vector for $b {x y} {$a($x,$y) * 2 + ($a($x+1,$y) ?? 7) + $k}\nputs -nonewline \"$b(39,4) [vector reduce $b {n i} 0 {$n + $b($i)}] \"\n}\n"
+          "frame 1\nframe 1\nframe 1\nframe 3\nframe 4\nframe 5\n",
+          "94 13125 94 13125 94 13125 96 13525 97 13725 98 13925 ", 18, SIMD_ALWAYS ? 13 : 14);
+    /* the same with a hole in the memory every time, so that the vectors lie elsewhere */
+    KEEPS("set holes {}\nproc frame {k} {\nglobal holes\nlappend holes [vector new uint8 [expr {$k * 24 + 8}]]\nset a [vector new int16 200]\n"
+          "vector for $a i {$i + 1}\nset b [vector new int32 200]\nvector for $b i {$a($i) * $a($i) - $a($i)}\nputs -nonewline \"$b(199) \"\n}\n"
+          "frame 1\nframe 2\nframe 3\nframe 4\n",
+          "39800 39800 39800 39800 ", 8, 6);
+    /* the vector written is read: at the same element that may be, at another one only from another vector */
+    KEEPS("set a [vector new int32 100]\nset b [vector new int32 100]\nset c [vector new int32 100]\nproc add {to from} {\n"
+          "if {[catch {vector for $to i {$from($i) + 1}} e]} {puts -nonewline $e}\nputs -nonewline \"$to(99) \"\n}\n"
+          "add $a $a\nadd $b $b\nadd $c $b\nadd $a $c\nadd $a $a\nadd $a $a\n",
+          "1 1 2 3 4 5 ", 6, 5);
+    KEEPS("set a [vector new int32 100]\nset b [vector new int32 100]\nvector for $a i {$i}\nproc move {to from} {\n"
+          "if {[catch {vector for $to i {$from($i+1) ?? 5}} e]} {puts -nonewline \"no \"} else {puts -nonewline \"$to(99),$to(0) \"}\n}\n"
+          "move $b $a\nmove $b $a\nmove $a $b\nmove $a $a\nmove $b $a\nmove $b $b\n",
+          "5,1 5,1 5,2 no 5,3 no ", 7, 3);
+    /* parts of one vector, side by side and one over the other */
+    KEEPS("set a [vector new int16 {64 40}]\nvector for $a {x y} {$y}\nproc copy {to from} {\nglobal a\nset t [vector part $a $to {64 10}]\n"
+          "set f [vector part $a $from {64 10}]\nif {[catch {vector for $t {x y} {$f($x,$y) + 100}} e]} {puts -nonewline \"no \"} else {puts "
+          "-nonewline "
+          "\"$t(63,9) \"}\n}\ncopy {0 0} {0 10}\ncopy {0 20} {0 10}\ncopy {0 20} {0 15}\ncopy {0 30} {0 20}\n",
+          "119 119 no 219 ", 5, 1);
+    /* one vector under two names, and then two of them */
+    KEEPS("set a [vector new int32 100]\nset b [vector new int32 100]\nset c [vector new int32 100]\nvector fill $a 1\nvector fill $b 10\n"
+          "proc sum {x y} {\nglobal c\nvector for $c i {$x($i) * 3 + $y($i)}\nputs -nonewline \"$c(5) \"\n}\n"
+          "sum $a $a\nsum $a $b\nsum $b $a\nsum $a $b\nsum $b $b\n",
+          "4 13 31 13 40 ", 5, 2);
+    /* two vectors read that change places */
+    KEEPS("set a [vector new int32 100]\nset b [vector new int32 100]\nset c [vector new int32 100]\nvector fill $a 1\nvector fill $b 10\n"
+          "proc sum {x y} {\nglobal c\nvector for $c i {$x($i) * 3 + $y($i)}\nputs -nonewline \"$c(5) \"\n}\n"
+          "sum $a $b\nsum $b $a\nsum $a $b\nsum $b $b\n",
+          "13 31 13 40 ", 4, 3);
+    /* the shape is another one every time */
+    KEEPS("proc go {n} {\nset a [vector new int32 $n]\nvector for $a i {$i * 2}\nputs -nonewline \"$a($n-1) \"\n}\n"
+          "go 100\ngo 101\ngo 102\ngo 102\n",
+          "198 200 202 202 ", 4, 1);
+    /* two vectors made in every frame, both there at once */
+    KEEPS("proc set2 {v k} {vector for $v i {$i * $k}}\nproc frame {} {\nset a [vector new int32 100]\nset b [vector new int32 100]\nset2 $a 3\n"
+          "set2 $b 3\nset2 $a 3\nputs -nonewline \"$a(9) $b(99) \"\n}\nframe\nframe\nframe\n",
+          "27 297 27 297 27 297 ", 9, 8);
+    /* two shapes that take turns, of vectors that stay */
+    KEEPS("set a [vector new int32 100]\nset b [vector new int16 80]\nproc go {v} {\nvector for $v i {$i * 2}\nputs -nonewline \"$v(70) \"\n}\n"
+          "go $a\ngo $b\ngo $a\ngo $b\n",
+          "140 140 140 140 ", 4, 2);
+}
+
+/*
+ * The same expressions over vectors that change from call to call: several shapes and kinds, parts of one another, made and
+ * destroyed on the way. What they write is what they write without anything kept.
+ */
+static void test_kept_mixed(void)
+{
+    static const char *const calls[] = {
+        "vector for $p {x y} {$q($x,$y) + $r($x,$y) * 3 + $k}",
+        "vector for $p {x y} {$p($x,$y) + ($q($x+1,$y) ?? 5)}",
+        "vector for $p i {$q($i) - $k}",
+        "vector for $p {x y} {($q($x,$y-1) ?? $r($x,$y)) + 1}",
+        "vector for $p i {$q($(($i * 7) & 31)) + $r($i)}",
+        "vector reduce $p {n i} $k {$n + $q($i) * $r($i)}",
+        "vector reduce $p {n x y} 0 {max($n, $p($x,$y) - $q($x,$y))}",
+    };
+    static char script[16000], plain[sizeof out];
+    int         most = 0;
+    srand(1);
+    for (int round = 0; round < 40; round++) {
+        size_t n = (size_t)snprintf(script, sizeof script,
+                                    "set big [vector new int16 {64 24}]\nvector for $big i {$i %% 91}\nset v {}\n"
+                                    "foreach at {{0 0} {0 6} {0 3} {16 0} {32 12} {40 0}} {lappend v [vector part $big $at {16 6}]}\n"
+                                    "foreach t {int16 int16 uint8 uint8 float uint4} {lappend v [vector new $t {16 6}]}\n"
+                                    "proc call {c p q r k} {\nif {[catch {\nswitch $c {\n");
+        for (size_t i = 0; i < sizeof calls / sizeof *calls; i++)
+            n += (size_t)snprintf(script + n, sizeof script - n, "%zu {set s [%s]}\n", i, calls[i]);
+        n += (size_t)snprintf(script + n, sizeof script - n,
+                              "}\n} e]} {set s no}\nputs -nonewline \"$s,[vector reduce $p {n i} 7 {($n * 31 + int($p($i))) %% 65521}] \"\n}\n");
+        /* a few expressions a round, so that each comes again */
+        const int first = rand() % 7, second = rand() % 7, from = rand() % 2 ? 6 : 0;
+        for (int i = 0; i < 60; i++) {
+            if (rand() % 8 == 0) n += (size_t)snprintf(script + n, sizeof script - n, "lset v %d [vector new int16 {16 6}]\n", 6 + rand() % 2);
+            n += (size_t)snprintf(script + n, sizeof script - n, "call %d [lindex $v %d] [lindex $v %d] [lindex $v %d] %d\n",
+                                  rand() % 2 ? first : second, from + rand() % 6, rand() % 3 ? from + rand() % 2 : rand() % 12,
+                                  rand() % 3 ? from + rand() % 2 : rand() % 12, rand() % 4 ? 3 : rand() % 300);
+        }
+        CHECK(n < sizeof script);
+        setup();
+        keep_none = true;
+        CHECK(run(script));
+        snprintf(plain, sizeof plain, "%s", out);
+        keep_none = false;
+        done();
+        setup();
+        asked = ready = 0;
+        CHECK(run(script));
+        if (strcmp(plain, out)) {
+            fprintf(stderr, "%s:%d: round %d\n%s\nand without what is kept\n%s\n", __FILE__, __LINE__, round, out, plain);
+            ++check_failures;
+        }
+        if (ready > most) most = ready;
+        done();
+    }
+    printf("up to %d of 121 calls over other vectors with the steps ready\n", most);
+    CHECK(most > 60);
+}
+
 /* a vector made where one was before, with other elements */
 static void test_kept_gone(void)
 {
@@ -1567,12 +1680,13 @@ static void test_kept_gone(void)
         "puts -nonewline \"$b(5) $b(30) \"\nunset a\n}\n}\ngo\n";
     setup();
     PUTS(script, "101 101 101 101 101 101 101 1 101 101 100 1 101 1 101 101 ");
-    /* the vectors have gone, and what was kept for them */
-    CHECK(tcl->kept && !tcl->kept->first && !tcl->kept->size);
+    /* the vectors have gone: of an expression the steps stay for the next ones of the last shape */
+    CHECK(tcl->kept && tcl->kept->first && !tcl->kept->first->next && tcl->kept->first->gone);
     PUTS("set b [vector new int32 40]\nproc one {} {\nglobal b\nvector for $b i {$i}\n}\none\none\none\n", "");
     CHECK(tcl->kept && tcl->kept->first && tcl->kept->first->steps && tcl->kept->size);
+    CHECK(!tcl->kept->first->gone);
     PUTS("vector destroy $b\n", "");
-    CHECK(tcl->kept && !tcl->kept->first && !tcl->kept->size);
+    CHECK(tcl->kept->first && tcl->kept->first->gone);
     done();
 }
 
@@ -1609,9 +1723,10 @@ static void test_kept_moved(void)
     AGAIN("0 0 0\n");
     v.count = 50, v.data = one;
     AGAIN("1 1 1\n");
-    CHECK(asked == 9 && ready == 3);
+    /* the elements that lie elsewhere have the steps as they were, others in number do not */
+    CHECK(asked == 9 && ready == 5);
     AGAIN("1 1 1\n");
-    CHECK(asked == 12 && ready == 6);
+    CHECK(asked == 12 && ready == 8);
     /* another expression where that one lay */
     PUTS("if {![info exists c]} {set c [vector new int32 50]}\nproc more {} {\nglobal c\nvector for $c i {$i + 7}\nreturn $c(40)\n}\n"
          "puts \"[more] [more] [more]\"\n",
@@ -1623,7 +1738,7 @@ static void test_kept_moved(void)
     if (seven) *seven = 9;
     asked = ready = 0;
     AGAIN("49 49 49\n");
-    CHECK(asked == 3 && ready == 1);
+    CHECK(asked == 3 && ready == 2);
     done();
 }
 
@@ -1673,7 +1788,7 @@ static void test_kept_none(void)
     static const char script[] = "set a [vector new int32 100]\nproc go {} {\nglobal a\nfor {set f 0} {$f < 5} {incr f} {\nvector for $a i {$i * 2}\n"
                                  "puts -nonewline \"[vector reduce $a {n i} 0 {$n + $a($i)}] \"\n}\n}\ngo\n";
     static const char sums[]   = "9900 9900 9900 9900 9900 ";
-    KEEPS(script, sums, 10, 6);
+    KEEPS(script, sums, 10, 8);
     keep_none = true;
     KEEPS(script, sums, 10, 0);
     keep_none     = false;
@@ -1708,6 +1823,8 @@ int main(void)
     test_instructions();
 #endif
     test_kept();
+    test_kept_others();
+    test_kept_mixed();
     test_kept_numbers();
 #if DGXT_SIMD
     test_kept_ranges();

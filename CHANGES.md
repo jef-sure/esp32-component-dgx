@@ -24,6 +24,11 @@ Changed:
   a number in it is another one at every call, as the time in an animation or how
   far a row is scrolled, `$v($x+$t,$y)`. For a short vector the preparation is
   most of the call.
+- Tcl: the second call of `vector for` or `vector reduce` already uses what the
+  first one prepared, where the third one was the first to do so. Calls with other
+  vectors of the same size and type use it, too, so a procedure that makes its
+  vectors anew in every frame gains as well. What is kept takes 4 KB of RAM at
+  most, as before, but is no longer freed when the vectors are destroyed.
 - Tcl: `vector for` is faster over long vectors of floats, `$a($x) * 0.75 +
   $b($x) * 0.25` for 1024 elements by a fifth on an ESP32-S3 and by a seventh on
   an ESP32.

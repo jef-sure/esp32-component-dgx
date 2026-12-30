@@ -7764,10 +7764,10 @@ puts [expr {$field($x,$y-9) ?? 255}]    ;# 255: there is no such row
 - `append`, `lappend` and `unset` do not work on an element.
 
 In a procedure, on an ESP32 at 240 MHz, `$v($i)`, `set v($i) 5` and `incr v($i)`
-take 0.4 µs each, as `[lindex $l $i]` does, and `$v($x-1,$y) ?? 0` 0.6 µs; a
+take 0.3 µs each, as `[lindex $l $i]` does, and `$v($x-1,$y) ?? 0` 0.5 µs; a
 color takes 0.2 to 0.3 µs more. The commands on
 a whole vector do without this cost: a thousand elements of `uint8` are copied
-to a vector of `int16` in 25 µs, [`vector for`](#vector-for) computes them,
+to a vector of `int16` in 22 µs, [`vector for`](#vector-for) computes them,
 and [`vector reduce`](#vector-reduce) adds them up.
 
 ### vector new
@@ -7824,7 +7824,7 @@ skip what lies between them. A piece that would run over such a gap is the error
 the elements as one array refuses such a rectangle:
 `the rows of the vector do not lie together`.
 
-Making a part takes longer than using it, 26 µs on an ESP32 at 240 MHz: a
+Making a part takes longer than using it, 0.1 ms on an ESP32 at 240 MHz: a
 script that needs the same one again and again keeps it in a variable.
 
 ### vector size
@@ -7925,8 +7925,8 @@ vector for $wave i {round(sin($i * 0.0628) * 1000)}
 - The names and the expression are written in the call itself, in braces, and
   compiled with the script.
 
-On an ESP32 at 240 MHz the line of the flame above takes 1.2 ms for a field of
-362 x 10 cells. The same by two loops of `for`, element by element, takes 15 ms.
+On an ESP32 at 240 MHz the line of the flame above takes 1.1 ms for a field of
+362 x 10 cells. The same by two loops of `for`, element by element, takes 13 ms.
 
 An ESP32-S3, an ESP32-P4 and an ESP32-S31 have vector instructions, which work
 on 4 or 8 elements at once. `vector for` and `vector reduce` use them by
@@ -7937,23 +7937,26 @@ in the line of the flame with its `uint8` cells, and four when it does not.
 Floats, `%`, a value looked up in a table, a sum of `int32` elements that might
 not fit in 32 bits, and a division other than that of small numbers by a
 constant are worked out one element at a time, as on the other chips. The line
-of the flame takes 0.38 ms instead of 1.1 ms on an ESP32-S3 at 240 MHz, 0.18 ms
-instead of 0.53 ms on an ESP32-P4 at 400 MHz, and 0.28 ms instead of 0.7 ms on
+of the flame takes 0.27 ms instead of 0.91 ms on an ESP32-S3 at 240 MHz, 0.16 ms
+instead of 0.46 ms on an ESP32-P4 at 400 MHz, and 0.24 ms instead of 0.64 ms on
 an ESP32-S31 at 320 MHz.
 
 Before the first element an expression has to be prepared, which for a short
 vector takes longer than the elements do. A script that draws frames calls the
-same lines again and again, so from the third call on with the same vectors and
-the same values `vector for` and `vector reduce` use what they prepared before:
-100 elements then take 0.09 ms instead of 0.28 ms on an ESP32-S3, and 0.07 ms
-instead of 0.13 ms on an ESP32. This takes 0.2 to 0.7 KB of RAM for a call and
-4 KB at most in an interpreter, and the memory is freed with the vectors. A number
-that is another one at every call, as `$t` in `sin($x * 0.1 + $t)`, is only
-written into what is there. The expression is still prepared anew when such a
-number goes from a whole one to a fraction or back. The vector instructions above
-are chosen by how great the whole numbers get, so with them it is also prepared
-anew when a number leaves the range it has had so far: for one that counts from 0
-to 1000 that is ten times in all.
+same lines again and again, so from the second call on `vector for` and
+`vector reduce` use what they prepared before: 100 elements then take 0.05 ms
+instead of 0.2 ms on an ESP32-S3, and 0.09 ms instead of 0.2 ms on an ESP32.
+The vectors may be others than before, as those a procedure makes for itself in
+every frame, as long as each has the size and the type of the one in its place:
+that takes 0.07 ms and 0.11 ms. This takes 0.2 to 0.9 KB of RAM for an
+expression and 4 KB at most in an interpreter. The memory stays in use when the
+vectors are destroyed, for others to come, until another expression needs it or
+the interpreter ends. A number that is another one at every call, as `$t` in
+`sin($x * 0.1 + $t)`, is only written into what is there. The expression is
+still prepared anew when such a number goes from a whole one to a fraction or
+back. The vector instructions above are chosen by how great the whole numbers
+get, so with them it is also prepared anew when a number leaves the range it
+has had so far: for one that counts from 0 to 1000 that is ten times in all.
 
 ### vector reduce
 
@@ -7992,11 +7995,11 @@ set lit   [vector reduce $field {n x y} 0 {$n + ($field($x,$y) != 0)}]
 
 An expression that adds one thing to the accumulator, subtracts it, multiplies
 by it, or takes `&`, `|`, `^`, `min()` or `max()` of both is the quickest: a
-sum of 1000 elements takes 0.17 ms on an ESP32 at 240 MHz, and a loop of `for`
-0.93 ms. Any other one is worked out element by element: the line with `smooth`
-takes 0.85 ms for 1000 elements, its loop 1.5 ms, and the line with `where` 1.5
-ms, as long as its loop. A call takes some 0.05 ms besides, so for a few
-elements a loop does as well.
+sum of 1000 elements takes 0.12 ms on an ESP32 at 240 MHz, and a loop of `for`
+0.9 ms. Any other one is worked out element by element: the line with `smooth`
+takes 0.77 ms for 1000 elements, its loop 1.3 ms. The line with `where` takes 1.4
+ms, and its loop is faster, 1.15 ms. A call takes some 0.05 ms besides, so for a
+few elements a loop does as well.
 
 ### vector copy
 

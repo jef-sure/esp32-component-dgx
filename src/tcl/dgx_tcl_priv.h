@@ -774,7 +774,7 @@ typedef struct dgxt_elements
 /* The steps of vector for and vector reduce kept from call to call (vector/vector_kept.c), dgx_tcl_t::kept. */
 typedef struct dgxt_kept_all_t
 {
-    /* those of a vector the interpreter lets go of; with NULL all of them, and this */
+    /* told of a vector the interpreter lets go of; with NULL frees all of them, and this */
     void (*drop)(dgx_tcl_t *tcl, const void *vector);
     struct dgxt_kept_t *first;
     uint32_t            size, calls; /* the bytes they take, and the calls of both commands so far */

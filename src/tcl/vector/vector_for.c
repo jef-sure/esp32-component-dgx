@@ -1090,8 +1090,7 @@ static bool make_call(make_t *p, uint32_t fn, uint32_t n)
     return s != NULL;
 }
 
-/* whether the elements of two vectors lie in the same memory somewhere */
-static bool overlap(const dgx_tcl_vector_t *a, const dgx_tcl_vector_t *b)
+bool dgxt_vector_overlap(const dgx_tcl_vector_t *a, const dgx_tcl_vector_t *b)
 {
     const uintptr_t x = (uintptr_t)a->data, y = (uintptr_t)b->data;
     if (x + dgxt_vector_span(a) <= y || y + dgxt_vector_span(b) <= x) return false;
@@ -1147,7 +1146,7 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
     const bool    by_y = y && y->what == E_Y;
     /* read one by one, at places worked out for each, where the numbers as they are give a row */
     if (line && !row) return false;
-    if (!p->reduce && overlap(v, p->to)) {
+    if (!p->reduce && dgxt_vector_overlap(v, p->to)) {
         /* whether that may be hangs on the numbers */
         if (x->from || (y && y->from)) return false;
         /* the element that is written may be read: a portion is read before it is written */
