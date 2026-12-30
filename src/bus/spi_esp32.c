@@ -362,6 +362,8 @@ DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const ui
  * loses its last byte on an ESP32, and taking the bus anew does not help.
  * The delay of MISO is that of the last transfer of the driver, of another
  * device perhaps, whose slower clock has it half a clock later: none here.
+ * From IDF 6.3 the driver leaves the host half duplex after a transfer that
+ * only sends: the answer would be read after the bytes sent, not with them.
  * What a transfer of dgx_spi_dev_direct_start() needs is set back after it.
  */
 static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len, bool more)
@@ -378,6 +380,7 @@ static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *ou
     dc.user = set_dc_pin(bus->dcio, 1);
     bus->set_dc(&dc);
     spi_ll_dma_rx_enable(hw, false);
+    spi_ll_set_half_duplex(hw, false);
     spi_ll_set_miso_delay(hw, 0, 0);
     spi_ll_enable_miso(hw, 1);
     while (len) {
