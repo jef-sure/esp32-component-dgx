@@ -131,6 +131,7 @@ files:
     - "docs/arduino-??.md"
     - "docs/benchmarks-??.md"
     - "docs/changes-1.0-en.md"
+    - "docs/co5300-??.md"
     - "docs/cookbook-??.md"
     - "docs/cookbook-*-??.md"
     - "docs/dsi-display-??.md"

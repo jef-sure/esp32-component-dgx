@@ -1496,7 +1496,7 @@ its screen was made:
 
 | Screen | What the bands give |
 | --- | --- |
-| CO5300 or AXS15231B with `no_copy` | no copy of the screen in memory; with `tear_free` and the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [Supported panels](panels-en.md) |
+| CO5300 or AXS15231B with `no_copy` | no copy of the screen in memory; with `tear_free` and the TE line no torn frames, as long as a frame is drawn and sent between two scans: see [CO5300](co5300-en.md#without-a-copy-of-the-screen) and [Supported panels](panels-en.md) |
 | DSI or RGB with two frame buffers | no torn frames, however long the drawing takes; it is done in internal memory |
 | DSI or RGB with one frame buffer, RGB not on an ESP32-S31 | no torn frames, as long as a frame is drawn and copied in less than two scans, and no second frame buffer: see [One buffer and a picture sent by bands](dsi-usage-en.md#one-buffer-and-a-picture-sent-by-bands) for DSI and [One frame buffer and no tearing](rgb-display-en.md#one-frame-buffer-and-no-tearing) for RGB |
 | SPI, QSPI | no flicker; the pieces go out as they are ready, and a moving picture may tear |

@@ -285,155 +285,18 @@ or stripes with the driver's table takes that one, see
 [examples/nv3007_demo](../examples/nv3007_demo), behind `DEMO_TABLE_MAIN`.
 
 CO5300 is the controller of AMOLED panels on QSPI, round ones among them,
-with the same commands and pixels on that bus as NV3041A. It does not draw
-every window right: a window one column wide or one row high draws nothing,
-and in one whose first and last columns are both odd the rows slip. The
-code of its vendors sends only windows from an even column and row to odd
-ones, and so does DGX. The screen of `dgx_co5300_init()` keeps its picture in
-a 16-bit virtual screen, 434 KB for 466x466, from PSRAM on a board that has
-it, and sends what a drawing call has changed widened to whole pairs of
-columns and rows, as the monochrome displays send whole pages. A pixel can
-be read back, and soft text mixes with what lies under it. What is drawn in
-a batch (`dgx_screen_batch_begin()`) goes out once, at its end. A fill on
-pairs of columns and rows goes to the panel by its color: on the Waveshare
-ESP32-S3-Touch-AMOLED-1.32 at 40 MHz a fill of the whole 466x466 takes
-22.3 ms, as long as the pixels take on the wire, and the whole picture sent
-from PSRAM takes 22.9 ms. The panel turns the picture by MADCTL in all eight
-orientations. A turn sends nothing: the picture in memory is turned with the
-screen, so the panel keeps what it shows, as on a panel without memory of
-its own. There is no backlight; `dgx_screen_brightness()` sets the
-brightness of the panel, 0 to 255. On that board:
-
-```c
-dgx_bus_protocols_t *bus = dgx_qspi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
-                                         GPIO_NUM_15, GPIO_NUM_11 /* sclk */, GPIO_NUM_10 /* cs */, 40 * 1000 * 1000);
-dgx_screen_t *scr = dgx_co5300_init(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466);
-```
-
-The panel of that board drew right at 80 MHz too, its set-up and commands
-included: the whole picture goes in 11.7 ms then, and with `tear_free` the
-whole screen at 60 frames a second. 40 MHz is what the code of its vendor
-uses; to keep the set-up at it and send the rest at 80, see `init_hz` in
-[Bus backends](api-en.md#bus-backends).
-
-With Wi-Fi traffic the DMA kept up with the wire: not one of 42,000 pieces of
-pixels was late in 12 s. Yet a program that sent much over Wi-Fi drew slower,
-though the drawing ran on core 1 and Wi-Fi on core 0. The flash and the
-octal PSRAM of an ESP32-S3 share one bus, so the code of Wi-Fi fetched from
-flash makes the picture in PSRAM wait. Settings of ESP-IDF mend it; another
-core or a higher priority does not.
-
-The whole screen frame after frame at 80 MHz with `tear_free`, on the
-ESP32-S3-Touch-AMOLED-1.32 (ESP32-S3 revision 0.2 at 240 MHz, octal PSRAM at
-80 MHz) with ESP-IDF 6.1, the board an access point that sends UDP at 12 to
-26 Mbit/s and receives 1 to 4 meanwhile, in the default configuration and with one
-setting changed. Without Wi-Fi it is 60 frames a second with each of them.
-
-| Setting | Draws a frame | Sends it | Frames a second |
-| --- | --- | --- | --- |
-| default: flash in DIO mode, 16 KB of instruction cache, 32 KB of data cache | 4.6 ms | 26.7 ms | 30 |
-| the TCP/IP task on core 0 (`CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0`) | 4.5 ms | 25.4 ms | 30 |
-| flash in QIO mode (`CONFIG_ESPTOOLPY_FLASHMODE_QIO`) | 3.0 to 3.3 ms | 17 to 18 ms | 46 to 49 |
-| `CONFIG_SPIRAM_XIP_FROM_PSRAM` | 2.3 ms | 13.6 ms | 60 |
-| `CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB` and `CONFIG_ESP32S3_DATA_CACHE_64KB` | 1.6 ms | 13.5 ms | 60 |
-| QIO, XIP and the caches together | 1.4 ms | 12.8 ms | 60 |
-
-The caches take 48 KB more of internal memory; XIP takes PSRAM instead, as
-much as the program has code and constants.
-
-`CONFIG_ESP32S3_DATA_CACHE_LINE_64B`, a data cache of lines of 64 bytes
-instead of 32, takes no memory and draws faster in PSRAM, most of all what
-touches few pixels of a row.
-
-A frame of the whole screen on that board at 80 MHz with `tear_free`, without
-Wi-Fi, with the two lines of cache: 14 bars that move by 2 pixels a frame.
-
-| What is drawn | 32 bytes, the default | 64 bytes |
-| --- | --- | --- |
-| everything anew, upright bars | 22.8 ms, 28 frames a second | 20.6 ms, 30 |
-| only what changed, upright bars | 11.6 ms, 40 | 9.1 ms, 45 |
-| only what changed, bars lying down | 1.1 ms, 60 | 0.8 ms, 60 |
-
-64 KB of data cache, for 32 KB of internal memory, add little to that: 45
-frames a second on the second row and 30 on the first.
-
-Sent as they are, frames can tear. The panel shows its memory 60 times a
-second, scanning its rows, and a frame written while the scan crosses it
-shows partly old and partly new. `dgx_co5300_init_with()` with `tear_free`
-set listens to the TE line of the panel, which marks the start of each scan,
-and sends every rectangle in the order of the scan, after the scan has
-passed it and before the next one comes to it. The 466x466 panel of that
-board scans from its bottom edge up, against the rows of the upright screen,
-so they are sent from the last. A drawing call waits for that time, up to
-one scan: on that board a 340x340 rectangle sent frame after frame keeps its
-40 frames a second, and the whole screen goes at 20 instead of 21. With the
-axes swapped the rows of the screen lie across the scan, and the screen is
-sent as without the line. The rows go through three buffers of 8 KB of DMA
-memory. On that board the TE line is GPIO 9:
-
-```c
-const dgx_co5300_options_t options = {.tear_free = true, .te = GPIO_NUM_9};
-dgx_screen_t *scr = dgx_co5300_init_with(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466, &options);
-```
-
-With `no_copy` the screen keeps no picture and takes no PSRAM. The program
-marks what has changed and draws it anew in pieces 16 rows high, each into a
-small buffer in internal memory:
-
-```c
-const dgx_co5300_options_t options = {.tear_free = true, .te = GPIO_NUM_9, .no_copy = true};
-dgx_screen_t *scr = dgx_co5300_init_with(bus, GPIO_NUM_8, 16, DgxScreenRGB, DGX_CO5300_466X466, &options);
-dgx_bands_start(scr);
-
-/* for every place that has changed, once a frame */
-dgx_bands_mark(scr, x, y, w, h);
-if (dgx_bands_begin(scr)) {
-    dgx_band_t band;
-    while (dgx_bands_next(scr, &band)) draw_picture(&band);
-}
-```
-
-How to write `draw_picture()` is in
-[A picture sent by bands](api-en.md#a-picture-sent-by-bands). This way suits a
-program that can draw any part of its picture at any time, from a tree of
-widgets or a list of figures. A program that draws over what is already on
-the screen needs the screen with a copy.
-
-There are three buffers: one is on the wire, one is ready behind it, one is
-being drawn. For 466x466 each is 15 KB. As many as fit lie in the buffer of
-the bus: at 80 MHz two of the three, and the screen takes 18 KB more.
-
-With `tear_free` one scan of the panel shows the whole frame, as long as the
-frame can be drawn and sent between two scans. For the whole screen at 60 Hz
-that is a little under 1 ms of drawing a band. A slower frame is sent as its
-pieces are ready, and tears. If the drawing takes longer than that, mark less
-of the screen, or use the screen with a copy. How long a frame will take is
-told by the frames before, so a single frame may tear too when the drawing
-suddenly gets much slower.
-
-Table 1. The whole screen sent by bands frame after frame: a
-Waveshare ESP32-S3-Touch-AMOLED-1.32, QSPI at 80 MHz, ESP-IDF 5.5.4, 30 bands
-a frame, 4 s a row. Torn scans are counted from the times of the transfers
-and of the TE line.
-
-| Drawing a band takes | Frames a second | Torn scans |
-| --- | --- | --- |
-| 300 µs, without the TE line | 80 | 239 of 241 |
-| 300 µs | 60 | none |
-| 450 µs | 60 | none |
-| 700 µs | 40 | none |
-| 850 µs | 30 | none |
-| 1200 µs | 26 | 143 of 240 |
-
-With the axes swapped the pieces are 16 columns wide instead of 16 rows high,
-so that they lie along the scan, and the frames are timed the same way.
-
-The memory of the controller has 480 columns whatever the panel, and the
-rows of the panel. The 466x466 panel of that board lies at column 6 the way
-its vendor's examples turn it upright, and at column 8 with the columns
-counted the other way; both were measured. The other panels take the
-offsets and the upright MADCTL from the code Waveshare and Arduino_GFX have
-for their boards.
+with the same commands and pixels on that bus as NV3041A. It takes only
+windows from an even column and row to odd ones. The screen of
+`dgx_co5300_init()` therefore keeps its picture in a 16-bit virtual screen,
+434 KB for 466x466, from PSRAM on a board that has it, and sends what a
+drawing call has changed widened to whole pairs of columns and rows. A pixel
+can be read back, and soft text mixes with what lies under it.
+`dgx_co5300_init_with()` can send in step with the scan of the panel, so that
+no frame is torn (`tear_free`), and can do without the copy (`no_copy`). There
+is no backlight; `dgx_screen_brightness()` sets the brightness of the panel, 0
+to 255. The boards and their pins, a complete program, how the panel takes
+pixels and how fast it is, with Wi-Fi too:
+[docs/co5300-en.md](co5300-en.md) ([Russian](co5300-ru.md)).
 
 AXS15231B is the controller of the 320x480 IPS panel of the Guition
 JC3248W535, with the touch controller in the same chip, on QSPI with the same
@@ -470,7 +333,7 @@ dgx_screen_t *scr = dgx_axs15231b_init(bus, GPIO_NUM_NC, GPIO_NUM_1, 16, DgxScre
 
 With `no_copy` in `dgx_axs15231b_init_with()` the screen keeps no picture and
 takes no PSRAM. The program marks what has changed and draws it anew in
-pieces, as on the CO5300 above. With `tear_free` the pieces go out in step
+pieces, as on the [CO5300](co5300-en.md#without-a-copy-of-the-screen). With `tear_free` the pieces go out in step
 with the scan of the panel, told by its TE line, GPIO 38 on that board:
 
 ```c

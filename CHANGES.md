@@ -17,6 +17,8 @@ Added:
   also has the panel of an AtomS3 made with an ST7735S.
 - The SPI bus reads: `exchange` of `dgx_bus_protocols_t`, for drivers of
   controllers that answer. Other displays go as before.
+- A page about AMOLED panels with the CO5300, docs/co5300-en.md: the boards and
+  their pins, a complete program, how the panel takes pixels, and its speed.
 
 Changed:
 
