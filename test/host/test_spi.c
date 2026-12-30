@@ -266,7 +266,8 @@ static long direct_transfers, acquires; /* transfers by the registers of the hos
 static long queued_while_held;          /* pixels queued for DMA by a device that holds the bus */
 static spi_device_handle_t model_other; /* a device of the program on the host, not the display: what it sends goes elsewhere */
 static long                other_transfers;
-static long                reads; /* transfers that took what the display sent */
+static bool                reading;                   /* an exchange is asked for: transfers by the registers take what the display sends */
+static long                reads, kept_parts, cs_low; /* such transfers; those begun with chip select still active; whether it is active now */
 static long queue_calls, refused_call; /* the queued transfer of that number is refused, as when the driver has no memory to copy it */
 static long queued_short;              /* transfers of 4 bytes at most that were queued, not polled */
 #ifdef SPI_TRANS_DMA_USE_PSRAM
@@ -427,6 +428,7 @@ static void model_driver_sets(spi_device_handle_t dev, const spi_transaction_t *
     hw->dummy                = dev->cfg.dummy_bits;
     hw->mosi                 = true;
     hw->miso                 = false;
+    hw->miso_delay           = 2; /* as for a slow device */
     hw->dma_tx               = true;
 }
 
@@ -449,12 +451,8 @@ static void model_wire(spi_device_handle_t dev, spi_transaction_t *t, bool late)
     }
     ++transfers;
     if ((long)n > longest_transfer) longest_transfer = (long)n;
-    if (t->rx_buffer) {
-        /* what the display answers: every byte turned over */
-        CHECK(t->rx_buffer != t->tx_buffer && dev->queued == 0);
-        for (size_t i = 0; i < n; ++i) ((uint8_t *)t->rx_buffer)[i] = (uint8_t)~bytes[i];
-        ++reads;
-    }
+    CHECK(!t->rx_buffer); /* DGX reads by the registers */
+    model_spi_hw[dev->host].dma_rx = model_spi_hw[dev->host].dma_tx = true;
     if (dev->cfg.command_bits) {
         /* QSPI: the command of the panel in the middle byte of the address */
         const uint8_t command = (uint8_t)(t->addr >> 8);
@@ -508,7 +506,7 @@ esp_err_t spi_device_acquire_bus(spi_device_handle_t device, TickType_t wait)
 void spi_device_release_bus(spi_device_handle_t dev)
 {
     CHECK(model_hosts[dev->host].holder == dev);
-    CHECK(!model_spi_hw[dev->host].running);
+    CHECK(!model_spi_hw[dev->host].running && !cs_low);
     model_hosts[dev->host].holder = NULL;
 }
 
@@ -521,7 +519,10 @@ void spi_ll_user_start(spi_dev_t *hw)
     CHECK(!hw->running);              /* the one before is done */
     CHECK(hw->applied);               /* the setting reached the host */
     CHECK(holder == NULL || holder->queued == 0);
-    CHECK(!hw->miso && !hw->dma_tx && hw->dummy == 0);
+    CHECK(hw->miso == reading && !hw->dma_tx && hw->dummy == 0);
+    if (reading) CHECK(!hw->dma_rx && !hw->miso_delay && hw->mosi && hw->miso_bitlen == hw->bitlen && holder && !holder->cfg.command_bits);
+    kept_parts += cs_low;
+    cs_low = hw->keep_cs;
     CHECK(hw->lines.cmd_lines == 1 && hw->lines.addr_lines == 1);
     const int      data_lines = hw->user.fwrite_quad ? 4 : 1; /* what the host writes by: the field, whatever was set by the line mode */
     const uint8_t *bytes = (const uint8_t *)hw->data_buf;
@@ -555,6 +556,11 @@ void spi_ll_user_start(spi_dev_t *hw)
     }
     ++direct_transfers;
     if ((long)n > longest_transfer) longest_transfer = (long)n;
+    if (reading) {
+        /* every bit of what was sent the other way round, and nothing of use after the last byte */
+        for (size_t i = 0; i < sizeof(hw->data_buf); ++i) ((uint8_t *)hw->data_buf)[i] = i < n ? (uint8_t)~bytes[i] : 0x5A;
+        ++reads;
+    }
     hw->applied = false;
     hw->running = true;
 }
@@ -620,7 +626,7 @@ esp_err_t spi_device_get_trans_result(spi_device_handle_t handle, spi_transactio
 esp_err_t spi_device_polling_transmit(spi_device_handle_t handle, spi_transaction_t *trans_desc)
 {
     model_not_held_off(handle);
-    CHECK(handle->queued == 0); /* the transfers queued before go first */
+    CHECK(handle->queued == 0 && !cs_low); /* the transfers queued before go first */
     esp_err_t rc = model_check(handle, trans_desc);
     if (rc != ESP_OK) return rc;
     const bool late = model_late(trans_desc);
@@ -1401,13 +1407,28 @@ static void test_two_clocks(bool qspi, bool programs_host, bool always, int apb)
 }
 
 /*
- * Bytes read while others are sent: one transfer, at the clock of pixels, after everything sent before it, on a bus that
- * is let go of or kept, with one clock or two. QSPI does not read.
+ * Bytes read while others are sent, at the clock of pixels, after everything sent before them, on a bus that is let go of
+ * or kept, with one clock or two: whole or in parts, chip select active from the first byte to the last. QSPI does not read.
  */
+static bool exchange(dgx_bus_protocols_t *bus, int bytes, bool more)
+{
+    uint8_t out[200], in[201];
+    for (int i = 0; i < bytes; ++i) out[i] = (uint8_t)rnd(0, 255);
+    memset(in, 0xEE, sizeof(in));
+    const long r0 = reads, k0 = kept_parts, low = cs_low;
+    reading       = true;
+    const bool ok = bus->exchange(bus, out, in, (uint32_t)bytes * 8u, more);
+    reading       = false;
+    int wrong     = in[bytes] != 0xEE;
+    for (int i = 0; i < bytes; ++i) wrong += in[i] != (uint8_t)~out[i];
+    const long pieces = (bytes + SOC_SPI_MAXIMUM_BUFFER_SIZE - 1) / SOC_SPI_MAXIMUM_BUFFER_SIZE;
+    CHECK(wrong == 0 && reads == r0 + pieces && kept_parts == k0 + pieces - 1 + low && cs_low == more);
+    return ok;
+}
+
 static void test_exchange(bool programs_host, bool two_clocks)
 {
-    static uint8_t frame[PW * PH * 2], in[40];
-    uint8_t        out[40];
+    static uint8_t frame[PW * PH * 2];
     panel_reset(2);
     dc_pin                           = 2;
     const dgx_spi_options_t  options = {.init_hz = two_clocks ? 10 * 1000 * 1000 : 0};
@@ -1436,13 +1457,14 @@ static void test_exchange(bool programs_host, bool two_clocks)
         const uint8_t madctl = 0x48;
         if (!(round & 2)) bus->write_command(bus, 0x36), bus->write_data(bus, &madctl, 8);
         panel_command        = 0x36; /* takes any parameters */
-        const int  bytes     = rnd(1, (int)sizeof(out));
-        const long r0        = reads, t0 = transfers;
-        for (int i = 0; i < bytes; ++i) out[i] = (uint8_t)rnd(0, 255);
-        CHECK(bus->exchange(bus, out, in, (uint32_t)bytes * 8u));
-        int wrong = 0;
-        for (int i = 0; i < bytes; ++i) wrong += in[i] != (uint8_t)~out[i];
-        CHECK(wrong == 0 && reads == r0 + 1 && transfers == t0 + 1);
+        const long t0        = transfers;
+        CHECK(exchange(bus, rnd(1, 200), false));
+        /* between two parts a driver waits, and asks whether all is sent */
+        for (int part = rnd(1, 4); part--;) {
+            CHECK(exchange(bus, rnd(1, 80), part));
+            bus->sync_write(bus);
+        }
+        CHECK(transfers == t0 && (model_hosts[SPI2_HOST].holder == NULL) == programs_host);
         if (two_clocks) bus->init_clock(bus, false);
     }
     CHECK(panel_wrong(model) == 0 && stray_bytes == 0 && unknown_commands == 0);

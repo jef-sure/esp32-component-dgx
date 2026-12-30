@@ -35,8 +35,10 @@ typedef struct spi_dev_t {
     int             command_bits, addr_bits, dummy;
     uint16_t        command; /* the opcode of a command phase, as given */
     uint64_t        address; /* the address of an address phase, as given */
-    bool            miso, mosi, dma_tx;
-    size_t          bitlen;
+    bool            miso, mosi, dma_tx, dma_rx;
+    bool            keep_cs; /* chip select stays active after a transfer */
+    int             miso_delay;
+    size_t          bitlen, miso_bitlen;
     uint32_t        data_buf[SOC_SPI_MAXIMUM_BUFFER_SIZE / 4];
     bool            applied; /* spi_ll_apply_config() since the last start */
     bool            running; /* a transfer is under way */
@@ -116,6 +118,26 @@ static inline void spi_ll_dma_tx_enable(spi_dev_t *hw, bool enable)
     hw->dma_tx = enable;
 }
 
+static inline void spi_ll_dma_rx_enable(spi_dev_t *hw, bool enable)
+{
+    hw->dma_rx = enable;
+}
+
+static inline void spi_ll_master_keep_cs(spi_dev_t *hw, int keep_active)
+{
+    hw->keep_cs = keep_active;
+}
+
+static inline void spi_ll_set_miso_delay(spi_dev_t *hw, int delay_mode, int delay_num)
+{
+    hw->miso_delay = delay_mode || delay_num;
+}
+
+static inline void spi_ll_set_miso_bitlen(spi_dev_t *hw, size_t bitlen)
+{
+    hw->miso_bitlen = bitlen;
+}
+
 static inline void spi_ll_set_mosi_bitlen(spi_dev_t *hw, size_t bitlen)
 {
     hw->bitlen = bitlen;
@@ -125,6 +147,12 @@ static inline void spi_ll_set_mosi_bitlen(spi_dev_t *hw, size_t bitlen)
 static inline void spi_ll_write_buffer(spi_dev_t *hw, const uint8_t *buffer_to_send, size_t bitlen)
 {
     for (size_t x = 0; x < bitlen; x += 32) memcpy(&hw->data_buf[x / 32], &buffer_to_send[x / 8], 4);
+}
+
+/* as the driver's: of the last word only the bytes that bitlen reaches */
+static inline void spi_ll_read_buffer(spi_dev_t *hw, uint8_t *buffer_to_rcv, size_t bitlen)
+{
+    for (size_t x = 0; x < bitlen; x += 32) memcpy(&buffer_to_rcv[x / 8], &hw->data_buf[x / 32], bitlen - x < 32 ? (bitlen - x + 7) / 8 : 4);
 }
 
 static inline void spi_ll_apply_config(spi_dev_t *hw)

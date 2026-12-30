@@ -95,6 +95,7 @@ typedef struct dgx_spi_bus_t
     dgx_spi_dev_t    dev;
     gpio_num_t       dcio;   /* the D/C line of the display */
     transaction_cb_t set_dc; /* what sets it before a transfer: dgx_spi_set_dc(), dgx_spi_set_dc_high() or, without one, dgx_spi_no_dc() */
+    bool             exchanging; /* between two parts of an exchange: the bus is held for it, chip select active */
 } dgx_spi_bus_t;
 
 static inline void *set_dc_pin(gpio_num_t dc, uint8_t val)
@@ -354,21 +355,46 @@ DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const ui
     }
 }
 
-/* data both ways: a controller with no D/C line may answer, as an IT8951 does. At the clock of pixels */
-static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len)
+/*
+ * Data both ways: a controller with no D/C line may answer, as an IT8951
+ * does. At the clock of pixels, by the registers of the host on a held bus:
+ * after a transfer by them, a read of the driver of IDF, which goes by DMA,
+ * loses its last byte on an ESP32, and taking the bus anew does not help.
+ * The delay of MISO is that of the last transfer of the driver, of another
+ * device perhaps, whose slower clock has it half a clock later: none here.
+ * What a transfer of dgx_spi_dev_direct_start() needs is set back after it.
+ */
+static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len, bool more)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
-    if (len == 0) return true;
-    dgx_spi_dev_ready(&bus->dev);
-    spi_transaction_t *trans = &bus->dev.trans_sync;
-    memset(trans, 0, sizeof(*trans));
-    trans->length    = len;
-    trans->tx_buffer = out;
-    trans->rx_buffer = in;
-    trans->user      = set_dc_pin(bus->dcio, 1);
-    const esp_err_t rc = spi_device_polling_transmit(bus->dev.spi, trans);
-    if (rc != ESP_OK) ESP_LOGE(TAG, "reading %u bits failed: %s", (unsigned)len, esp_err_to_name(rc));
-    return rc == ESP_OK;
+    /* between two parts nothing was sent, and the bus is not let go of, as dgx_spi_dev_ready() would do */
+    if (!bus->exchanging) {
+        dgx_spi_dev_ready(&bus->dev);
+        dgx_spi_dev_hold(_bus);
+        if (!bus->dev.held) return false;
+    }
+    spi_dev_t        *hw = (spi_dev_t *)dgx_spi_dev_direct_begin(&bus->dev);
+    spi_transaction_t dc;
+    dc.user = set_dc_pin(bus->dcio, 1);
+    bus->set_dc(&dc);
+    spi_ll_dma_rx_enable(hw, false);
+    spi_ll_set_miso_delay(hw, 0, 0);
+    spi_ll_enable_miso(hw, 1);
+    while (len) {
+        const uint32_t piece = len < DGX_SPI_DIRECT_BYTES * 8u ? len : DGX_SPI_DIRECT_BYTES * 8u;
+        uint32_t       words[DGX_SPI_DIRECT_BYTES / 4];
+        spi_ll_master_keep_cs(hw, more || piece < len);
+        spi_ll_set_miso_bitlen(hw, piece);
+        dgx_spi_dev_direct_start(&bus->dev, out, piece);
+        dgx_spi_direct_wait(&bus->dev);
+        spi_ll_read_buffer(hw, (uint8_t *)words, piece);
+        memcpy(in, words, piece / 8u);
+        out += piece / 8u, in += piece / 8u, len -= piece;
+    }
+    spi_ll_enable_miso(hw, 0);
+    bus->exchanging = more;
+    if (!more) dgx_spi_dev_release(_bus);
+    return true;
 }
 
 /* the next of trans_data made a transfer of pixels with the head of its bus; the transfers before it no longer use it */

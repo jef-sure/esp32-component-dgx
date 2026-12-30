@@ -225,9 +225,11 @@ GC9107 is the controller of small panels, with 128x160 pixels of memory. The
 driver describes the 0.85-inch 128x128 panel of the M5Stack AtomS3, which lies
 32 rows down in that memory, and has the init table of LovyanGFX. The lines of
 the AtomS3 are MOSI 21, SCK 17, CS 15, D/C 33, reset 34 and backlight 16. The
-board is also made with an ST7735S, which answers the command 0x04 with 7C 89
-or 83 76 where the GC9107 answers 00 91 07; its panel is a copy of
-`dgx_panel_st7735`, see [A panel of your own module](#a-panel-of-your-own-module).
+AtomS3 drew right at 40 and 80 MHz, at both depths and in all eight
+orientations; a fill of the whole screen took 6.7 ms at 40 MHz and 3.4 ms at
+80 MHz, both at 16 bits. The board is also made with an ST7735S, which answers
+the command 0x04 with 7C 89 or 83 76 where the GC9107 answers 00 91 07; its
+panel is a copy of `dgx_panel_st7735`, see [A panel of your own module](#a-panel-of-your-own-module).
 
 ILI9342C and ILI9342E drive 320x240 panels that are landscape by themselves,
 such as those of the M5Stack CoreS3 and CoreS3-SE. They draw by the same
@@ -237,7 +239,11 @@ panels of M5Stack need. On the CoreS3 the lines are MOSI 37, SCK 36, CS 3 and
 D/C 35. Its reset is behind an AW9523B and its backlight is a supply of an
 AXP2101, both on I2C: the program sets these two up first and passes
 `GPIO_NUM_NC` for `rst` and `backlight`. GPIO 35 is also the MISO of the SD
-card there, so the card and the display take turns with it.
+card there, so the card and the display take turns with it. A CoreS3-SE, which
+has the ILI9342C, drew right at 40 MHz, at both depths and in all eight
+orientations, and every pixel read back from the memory of its panel was right;
+a fill of the whole screen took 31.4 ms at 16 bits and 47.1 ms at 18 bits. At 80
+MHz its screen stays black.
 
 GC9B72 is the controller of round 360x360 panels on SPI, 2.1-inch modules
 among them. The driver has the init table of VIEWE's esp_lcd_gc9b72

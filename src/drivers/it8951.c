@@ -151,17 +151,25 @@ static void it8951_command(dgx_it8951_t *scr, uint16_t cmd, const uint16_t *args
     for (int i = 0; i < count; ++i) it8951_word(scr, IT8951_DATA, args[i]);
 }
 
-/* the words the command before has the controller send, 20 at most */
+/*
+ * The words the command before has the controller send, 20 at most. HRDY is
+ * looked at after the first word of the transfer and after the word of
+ * nothing that comes back next: read without a pause, the controller of an
+ * M5Paper sends its first word three times, and the others late.
+ */
 static bool it8951_read(dgx_it8951_t *scr, uint16_t *words, int count)
 {
-    /* the first word, one of nothing, and theirs; `in` on a word of memory for DMA */
-    const uint32_t bytes = (uint32_t)(count + 2) * 2u;
-    uint8_t       *out = scr->bus->buffer, *in = out + 64;
-    it8951_ready(scr);
-    memset(out, 0, bytes);
+    uint8_t *out = scr->bus->buffer, *in = out + 64; /* on a word of memory, for DMA */
+    memset(out, 0, 64);
     out[0] = IT8951_READ >> 8;
-    if (!scr->bus->exchange(scr->bus, out, in, bytes * 8u)) return false;
-    for (int i = 0; i < count; ++i) words[i] = (uint16_t)(in[4 + 2 * i] << 8 | in[5 + 2 * i]);
+    it8951_ready(scr);
+    if (!scr->bus->exchange(scr->bus, out, in, 16, true)) return false;
+    out[0] = 0;
+    it8951_ready(scr);
+    if (!scr->bus->exchange(scr->bus, out, in, 16, true)) return false;
+    it8951_ready(scr);
+    if (!scr->bus->exchange(scr->bus, out, in, (uint32_t)count * 16u, false)) return false;
+    for (int i = 0; i < count; ++i) words[i] = (uint16_t)(in[2 * i] << 8 | in[2 * i + 1]);
     return true;
 }
 

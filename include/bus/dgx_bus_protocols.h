@@ -46,16 +46,20 @@ typedef void (*dgx_bus_hold_func)(struct dgx_bus_protocols_t *bus);
 typedef void (*dgx_bus_init_clock_func)(struct dgx_bus_protocols_t *bus, bool on);
 
 /**
- * @brief Send bytes to the display and take the ones it sends at the same time, in one transfer with one chip select around it.
+ * @brief Send bytes to the display and take the ones it sends at the same time.
  *
- * What was sent before has gone first, and this has come when the call returns.
+ * What was sent before has gone first, and this has come when the call returns. A controller that takes its time before
+ * it answers is read in parts, with chip select active from the first to the last of them: between two parts the driver
+ * waits for the controller and sends nothing.
  *
  * @param out     The bytes to send, as data.
  * @param in      Where those of the display go, as many; not the memory of `out`.
- * @param lenbits The length of either in bits, whole bytes, no more than the buffer of the bus holds.
- * @return false when the transfer failed; `in` holds nothing of use then.
+ * @param lenbits The length of either in bits, whole bytes, 8 at least.
+ * @param more    Another part comes next: chip select stays active, and the bus is kept for the display. The next call of
+ *                the bus that sends anything has to be that part.
+ * @return false when the bus cannot be had; `in` holds nothing of use then, and no part is to follow.
  */
-typedef bool (*dgx_bus_exchange_func)(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t lenbits);
+typedef bool (*dgx_bus_exchange_func)(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t lenbits, bool more);
 
 /*
  * Special protocol functions

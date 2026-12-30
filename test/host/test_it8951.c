@@ -2,7 +2,8 @@
  * The IT8951 driver against a model of the controller, as one with a panel
  * of 960x540 behaves: transfers of 16-bit words that begin with 6000h (a
  * command), 0000h (data) or 1000h (a read); HRDY low for a while after any
- * of them, and nothing taken then; the picture a byte a pixel in its memory,
+ * of them, and nothing taken then; a read that goes on without a pause after
+ * its first two words answered late; the picture a byte a pixel in its memory,
  * turned while it is loaded, a row of a load beginning at a multiple of a
  * word; a refresh of a bit a pixel by a register the whole panel shares;
  * grays that a mode does not have left on the glass as they were. What the
@@ -281,30 +282,54 @@ static void take_data(uint16_t v)
     }
 }
 
-/* a transfer, whole: chip select went low before it and high after it */
-static void transfer(const uint8_t *bytes, uint32_t n, uint8_t *in)
+static int read_words; /* chip select is low, and so many words of a read have gone */
+
+/* a part of a read: two words of nothing, then the answer. Without a look at HRDY before the word of nothing and the
+   first of the answer, the first word of the answer comes again in place of those that are not ready */
+static void read_part(const uint8_t *bytes, uint32_t n, uint8_t *in, bool more)
+{
+    static int late;
+    if (!read_words) late = 0;
+    for (uint32_t i = 0; i + 1 < n; i += 2, ++read_words) {
+        if (!read_words && (bytes[0] << 8 | bytes[1]) != 0x1000) VIOLATION("a read of kind %02x%02x", bytes[0], bytes[1]);
+        if (i && read_words < 3) {
+            VIOLATION("word %d of a read without a look at HRDY", read_words);
+            ++late;
+        }
+        uint16_t v = 0xA5A5;
+        if (read_words > 1) {
+            const int at = read_words - 2 > late ? read_words - 2 - late : 0;
+            if (read_words - 2 >= answers) VIOLATION("nothing to read");
+            v = mute ? 0xffff : at < answers ? answer[at] : 0;
+        }
+        in[i] = (uint8_t)(v >> 8), in[i + 1] = (uint8_t)v;
+    }
+    if (!more) {
+        if (read_words < 3) VIOLATION("a read of %d words", read_words);
+        read_words = 0;
+    }
+}
+
+/* a transfer, whole: chip select went low before it and high after it; a read may come in parts, chip select low between them */
+static void transfer(const uint8_t *bytes, uint32_t n, uint8_t *in, bool more)
 {
     ++transfers;
     if ((long)n > longest) longest = (long)n;
     if (low_left || !looked) VIOLATION("a transfer with HRDY low, or not looked at");
     looked = false, low_left = rnd(0, 3) ? 0 : rnd(1, 130);
-    if (n < 4 || n % 2) VIOLATION("a transfer of %u bytes", (unsigned)n);
+    if (n < (in ? 2 : 4) || n % 2) VIOLATION("a transfer of %u bytes", (unsigned)n);
+    if (in) {
+        read_part(bytes, n, in, more);
+        return;
+    }
+    if (read_words) VIOLATION("a read not finished");
     const unsigned kind = (unsigned)(bytes[0] << 8 | bytes[1]);
     if (kind == 0x6000) {
-        if (n != 4 || in) VIOLATION("a command of %u bytes", (unsigned)n);
+        if (n != 4) VIOLATION("a command of %u bytes", (unsigned)n);
         take_command((uint16_t)(bytes[2] << 8 | bytes[3]));
-    } else if (kind == 0x0000 && !in) {
+    } else if (kind == 0x0000) {
         if (loading) pixel_bytes += n - 2;
         for (uint32_t i = 2; i + 1 < n; i += 2) take_data((uint16_t)(bytes[i] << 8 | bytes[i + 1]));
-    } else if (kind == 0x1000 && in) {
-        /* two words of nothing, as whatever was on the line, then the answer */
-        memset(in, 0xA5, n);
-        for (uint32_t i = 4; i + 1 < n; i += 2) {
-            const int at = (int)i / 2 - 2;
-            if (at >= answers) VIOLATION("nothing to read");
-            const uint16_t v = mute ? 0xffff : at < answers ? answer[at] : 0;
-            in[i] = (uint8_t)(v >> 8), in[i + 1] = (uint8_t)v;
-        }
     } else {
         VIOLATION("a transfer of kind %04x", kind);
     }
@@ -320,7 +345,7 @@ static void queue_out(void)
     if (!queued) return;
     const uint8_t *bytes = queued;
     queued               = NULL;
-    transfer(bytes, queued_bytes, NULL);
+    transfer(bytes, queued_bytes, NULL, false);
 }
 
 static void line_sync_write(struct dgx_bus_protocols_t *bus)
@@ -333,7 +358,7 @@ static void line_write_data(struct dgx_bus_protocols_t *bus, const uint8_t *data
 {
     CHECK(bits % 8 == 0 && bits / 8 <= bus->buffer_len);
     queue_out();
-    transfer(data, bits / 8, NULL);
+    transfer(data, bits / 8, NULL, false);
 }
 
 static void line_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t bits)
@@ -346,14 +371,14 @@ static void line_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t
 
 static bool exchange_fails;
 
-static bool line_exchange(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t bits)
+static bool line_exchange(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t bits, bool more)
 {
     CHECK(bits / 8 <= bus->buffer_len);
     CHECK(in >= out + bits / 8 || out >= in + bits / 8);
     CHECK(((uintptr_t)out | (uintptr_t)in) % 4 == 0);
     queue_out();
     if (exchange_fails) return false;
-    transfer(out, bits / 8, in);
+    transfer(out, bits / 8, in, more);
     return true;
 }
 
