@@ -711,7 +711,7 @@ times as long, in `queens` on the ESP32, 1.2 times, and in `balls`, by 5 to 13%.
 
 Lua uses less flash: 141 KB on the ESP32 with its compiler and four libraries,
 compared with about 300 KB for Tcl with the commands these programs use, both
-built with `-O2`. The `vector` commands account for 42 KB of that, and firmware
+built with `-O2`. The `vector` commands account for 41 KB of that, and firmware
 that doesn't use vectors doesn't include them. On a chip with 4 MB of flash
 and some 300 KB of free RAM, a kilobyte of flash usually matters less than a
 kilobyte of RAM.

@@ -1059,6 +1059,41 @@ of the time of Lua. The figures of the ESP32-S3 are the means of as many
 builds, those of the ESP32-P4 are of one, or of three for the Tcl programs
 without vectors.
 
+### The ESP32-S3 with a cache of 32 KB
+
+`CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB` gives the ESP32-S3 an instruction cache
+of 32 KB, for which it takes 16 KB of RAM. The same programs on the same
+ESP32-S3-Zero, in milliseconds, with 16 KB as above and with 32 KB, where the
+figures are the means of five builds:
+
+| Task | Tcl, 16 KB | Tcl, 32 KB | Lua, 16 KB | Lua, 32 KB |
+| --- | ---: | ---: | ---: | ---: |
+| `balls` | 6.0 | 5.2 | 5.4 | 5.0 |
+| `circles` | 2.3 | 2.1 | 2.7 | 2.5 |
+| `fire` | 30.6 | 25.3 | 185.2 | 184.8 |
+| `heapsort` | 9.7 | 9.5 | 7.5 | 7.1 |
+| `levenshtein` | 9.7 | 9.3 | 19.0 | 18.0 |
+| `life` | 6.9 | 5.4 | 19.7 | 19.3 |
+| `mandelbrot` | 10.2 | 10.0 | 12.6 | 12.4 |
+| `maze` | 9.8 | 7.3 | 6.5 | 5.4 |
+| `nmea` | 27.5 | 13.9 | 29.7 | 14.8 |
+| `queens` | 6.6 | 6.2 | 6.7 | 6.5 |
+| `sieve` | 3.4 | 3.1 | 4.3 | 3.9 |
+| `sound` | 5.6 | 3.9 | 17.7 | 17.3 |
+| `words` | 11.3 | 7.8 | 10.4 | 6.9 |
+
+By the geometric mean, Tcl takes 19% less time with the larger cache and Lua
+12% less, so Tcl takes 66% of the time of Lua instead of 71%.
+
+- Programs that call many different functions gain most: `nmea` takes half the
+  time in both languages, `words` a third less.
+- In `sound`, `life` and `fire` the code that prepares an expression for a
+  vector fits in the cache together with the rest of the program. Tcl is 4.5,
+  3.6 and 7.3 times as fast as Lua there. Lua itself gains 2% at most, as its
+  loops are short.
+- The layout of the code hardly matters: the slowest build of a program takes
+  5% more time than the fastest at most, and 16% in `nmea`.
+
 ### RAM and flash
 
 An interpreter with no program loaded takes 0.3 KB of the heap in Tcl, and
@@ -1079,7 +1114,7 @@ that kilobyte is in the figures of Tcl.
 
 Flash on the ESP32, built with `-O2`, without the programs themselves: 141 KB
 for Lua with its compiler and the four libraries, 300 KB for Tcl with the
-commands these programs call. Of that 42 KB are the `vector` commands, which a
+commands these programs call. Of that 41 KB are the `vector` commands, which a
 firmware without vectors does not hold, and 15 KB the copies of a table told
 of in
 [Speed and the instruction cache](tcl-c-api-en.md#speed-and-the-instruction-cache).
