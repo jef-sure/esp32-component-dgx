@@ -7692,7 +7692,9 @@ list takes 8 bytes an element, a vector of `uint8` one, and a command works on
 all its elements at once. A firmware gets the set when its scripts call one of
 its commands, and holds nothing of it otherwise; how a program lends an array
 of its own and takes a vector in a command in C is in
-[C API: The vector set](tcl-c-api-en.md#the-vector-set).
+[C API: The vector set](tcl-c-api-en.md#the-vector-set). When a vector is the
+right choice, and how to write fast expressions for it, is told in
+[Vectors in Tcl](tcl-vectors-en.md).
 
 ```tcl
 set cells [vector new uint8 1000]

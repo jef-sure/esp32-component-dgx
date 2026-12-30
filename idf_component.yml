@@ -154,6 +154,7 @@ files:
     - "docs/tcl-c-api-??.md"
     - "docs/tcl-reference-??.md"
     - "docs/tcl-start-??.md"
+    - "docs/tcl-vectors-??.md"
     # one level each, so that nothing comes from the build directories of the examples
     - "examples/*/CMakeLists.txt"
     # the build of an example for the window on the computer

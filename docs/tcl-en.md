@@ -30,6 +30,8 @@ what else is needed.
   the board, a first firmware and what its C part does, a command of your
   own written in C.
 - [Tcl basics](tcl-basics-en.md): the language lesson by lesson.
+- [Vectors in Tcl](tcl-vectors-en.md): what arrays of numbers are for and how to
+  use them so that they run fast.
 - [Tcl reference](tcl-reference-en.md): every command and rule of the
   language, the differences from Tcl 8.6, the errors found at build time.
 - [C API](tcl-c-api-en.md): the interpreter, modules, running scripts,
