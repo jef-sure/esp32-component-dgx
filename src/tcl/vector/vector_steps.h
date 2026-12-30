@@ -59,7 +59,8 @@ typedef enum
     S_X,
     S_Y,
     S_ACC, /* the accumulator: part_steps() takes it out for a register that holds it */
-    /* elements: k past the edge, or register b */
+    /* elements: past the edge the number past, or register b */
+    S_SAME,     /* the one at dx,dy, or at dx, in all */
     S_LOAD,     /* of a row, at the first variable + dx */
     S_ADD_LOAD, /* the same, added to d; 0 past the edge */
     S_PLACE,    /* where the elements of the indices a and b lie, or -1 */
@@ -132,7 +133,8 @@ typedef struct
 {
     uint8_t op, d, a, b, m; /* registers; m: S_SELECT, and of S_DIV and S_MOD where a divisor of 0 is an error, or NONE */
     uint8_t kind;           /* of the elements: dgx_tcl_vector_kind_t */
-    bool    by_y;           /* S_LOAD: the row is the second variable + dy, else dy */
+    bool    by_y : 1;       /* S_LOAD, S_SAME: the row is the second variable + dy, else dy */
+    bool    x_by_y : 1;     /* S_SAME: the place in the row, or the only index, is the second variable + dx, else dx */
     uint8_t tag;            /* names the step for a dgxt_patch_t while the steps are made; 0: none */
     int32_t dx, dy;
     union
@@ -143,7 +145,7 @@ typedef struct
         float (*fn2)(float, float);
         const dgx_tcl_vector_t *v;
     };
-    int32_t past; /* S_LOAD, S_GATHER: past the edge when b is NONE */
+    int32_t past; /* S_SAME, S_LOAD, S_GATHER: past the edge when b is NONE */
 #if DGXT_SIMD
     dgxt_kernel_t *vec;    /* does the step by the vector instructions; NULL when the loops of C do it */
     int32_t        shift;  /* of vec: the bits its products lose */
@@ -152,7 +154,8 @@ typedef struct
     const void    *x, *y;
     uintptr_t      more;
     const uint8_t *row;    /* a load: its element for the first variable 0 in the row at hand, dgxt_simd_row() */
-    uint32_t       length; /* the elements of the row, 0 when all of it lies past the edge */
+    uint32_t       length; /* the elements of the row, 0 when all of it lies past the edge; of S_SAME 1, and k_row is its element */
+    int32_t        k_row;
 #endif
 } step_t;
 
@@ -181,6 +184,12 @@ static inline size_t dgxt_load_from(const step_t *s, const at_t *at, int *from, 
     if (*to > (int32_t)width - x) *to = (int32_t)width - x;
     return (uint32_t)y * v->stride + (uint32_t)(x + *from);
 }
+
+/* whether the element of S_SAME is there when the second variable is y, and what it is: of a float the bits */
+bool dgxt_same_at(const step_t *s, int32_t y, int32_t *k);
+
+/* n numbers to as many elements of any type but UINT1 and UINT4 from data on; a whole number loses its high bits, as in C */
+void dgxt_vector_store(const reg_t *r, void *data, uint32_t kind, int n);
 
 /* the sum of register 0 where the steps leave it out: that of the products of registers a and b, or of register a times k when b is NONE */
 typedef struct

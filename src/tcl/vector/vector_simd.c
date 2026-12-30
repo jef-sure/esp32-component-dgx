@@ -30,6 +30,7 @@ dgxt_kernel_t dgxt_v_store16_8, dgxt_v_store32_16, dgxt_v_store32_8, dgxt_v_dot1
 
 /* of 16 and of 32 bits; none for the steps that are not here, and of these some have more to ask, see plan_step() */
 static dgxt_kernel_t *const kernels[][2] = {
+    [S_SAME]   = {BOTH(splat)},
     [S_ADD]    = {BOTH(add)},
     [S_SUB]    = {BOTH(sub)},
     [S_MUL]    = {dgxt_v_mul16, dgxt_v_mul32},
@@ -202,6 +203,7 @@ static void plan_step(const dgxt_simd_t *p, step_t *s)
         else fits = ends(d, (int64_t)d->lo + e.lo, (int64_t)d->hi + e.hi);
         break;
     }
+    case S_SAME:
     case S_GATHER:
         *d = either(of_kind(s->kind), s->b != NONE ? r[s->b] : (dgxt_ends_t){s->past, s->past});
         break;
@@ -308,6 +310,7 @@ static bool does_16(const dgxt_simd_t *p, step_t *s, dgxt_ends_t a, dgxt_ends_t 
     case S_SPLAT:
     case S_X:
     case S_Y:
+    case S_SAME:
         return fits;
     case S_LOAD:
     case S_ADD_LOAD:
@@ -443,7 +446,9 @@ static inline void load(const step_t *s, const at_t *at, int bits)
 void dgxt_simd_row(step_t *s, const step_t *end, int32_t y)
 {
     for (; s < end; s++) {
-        if ((s->op != S_LOAD && s->op != S_ADD_LOAD) || !s->vec) continue;
+        if (!s->vec) continue;
+        if (s->op == S_SAME) s->length = dgxt_same_at(s, y, &s->k_row);
+        if (s->op != S_LOAD && s->op != S_ADD_LOAD) continue;
         const dgx_tcl_vector_t *v    = s->v;
         const bool              rows = v->height && s->m != NONE;
         const uint32_t          at   = (uint32_t)(s->by_y ? y : 0) + (uint32_t)s->dy;
@@ -461,7 +466,7 @@ void dgxt_simd_place(step_t *s, const step_t *end, reg_t *regs)
         const bool load = s->op == S_LOAD || s->op == S_ADD_LOAD;
         s->to           = &regs[s->d];
         s->x            = s->op == S_X ? (const void *)count : s->a == NONE ? NULL : &regs[s->a];
-        s->y            = s->b != NONE ? (const void *)&regs[s->b] : load ? NULL : &s->k;
+        s->y            = s->b != NONE ? (const void *)&regs[s->b] : load ? NULL : s->op == S_SAME ? &s->past : &s->k;
         s->more         = s->op == S_SELECT ? (uintptr_t)&regs[s->m] : (uintptr_t)s->shift;
         if (!load || !s->vec) continue;
         /* the size of an element, and where the last one ends */
@@ -478,6 +483,9 @@ const step_t *dgxt_simd_steps(const step_t *s, const step_t *end, const at_t *at
             s->vec(s->to, s->x, s->y, n, s->more);
         } else if (s->op >= S_LOAD) {
             load(s, at, bits);
+        } else if (s->op == S_SAME) {
+            if (s->length || s->b == NONE) s->vec(s->to, NULL, s->length ? &s->k_row : s->y, n, 0);
+            else dgxt_v_copy(s->to, s->y, NULL, n, 0);
         } else {
             const int32_t k = (int32_t)((uint32_t)s->k + (uint32_t)(s->op == S_X ? at->x : s->op == S_Y ? at->y : 0));
             s->vec(s->to, s->x, &k, n, 0);

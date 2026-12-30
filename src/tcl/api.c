@@ -188,6 +188,24 @@ dgx_tcl_status_t dgx_tcl_append_value(dgx_tcl_call_t *call, dgx_tcl_value_t valu
     return failed(call, dgxt_fail_status(call->x, &r, &err), r);
 }
 
+dgxt_value_t *dgxt_append_room(dgx_tcl_call_t *call, size_t n)
+{
+    dgxt_error_t err = {0};
+    past_failure(call);
+    dgxt_value_t r         = call->out.kind == DGXT_NONE ? dgxt_value_empty() : call->out;
+    call->out              = dgxt_value_none();
+    const dgxt_status_t st = dgxt_list_unique(mem_of(call), &r, n, &err);
+    if (st == DGXT_OK) {
+        dgxt_value_t *const items = r.list->items + r.list->count;
+        r.list->count += (uint32_t)n;
+        call->out = r;
+        return items;
+    }
+    dgxt_drop(mem_of(call), r);
+    failed(call, dgxt_fail_status(call->x, &r, &err), r);
+    return NULL;
+}
+
 dgx_tcl_status_t dgx_tcl_append_int(dgx_tcl_call_t *call, int32_t value)
 {
     return dgx_tcl_append_value(call, dgxt_value_int(value));

@@ -129,7 +129,25 @@ static void load(const step_t *s, const at_t *at, int32_t *d, const int32_t *pas
     }
 }
 
+bool dgxt_same_at(const step_t *s, int32_t y, int32_t *k)
+{
+    const dgx_tcl_vector_t *v = s->v;
+    const uint32_t          a = (uint32_t)(s->x_by_y ? y : 0) + (uint32_t)s->dx, b = (uint32_t)(s->by_y ? y : 0) + (uint32_t)s->dy;
+    const bool              rows = s->m != NONE;
+    if (rows ? a >= v->width || b >= v->height : a >= v->count) return false;
+    *k = dgxt_vector_int_at(v, rows ? (size_t)b * v->stride + a : dgxt_vector_place(v, a));
+    return true;
+}
+
 #define INLINE static inline __attribute__((always_inline))
+
+/* S_SAME */
+static NOINLINE void same(const step_t *s, int32_t y, int32_t *d, const int32_t *past, int n)
+{
+    int32_t k = s->past;
+    if (!dgxt_same_at(s, y, &k) && past) memcpy(d, past, (size_t)n * sizeof *d);
+    else EACH_FOUR d[i] = k;
+}
 
 /* S_PLACE */
 INLINE void places(const step_t *s, int32_t *d, const int32_t *a, const int32_t *b, int n)
@@ -176,8 +194,7 @@ INLINE void gather(const step_t *g, int32_t *d, const int32_t *past, int n)
 #undef GATHER
 }
 
-/* a register to n elements from data on; a whole number loses its high bits, as in C */
-static NOINLINE void store(const reg_t *r, void *data, uint32_t kind, int n)
+NOINLINE void dgxt_vector_store(const reg_t *r, void *data, uint32_t kind, int n)
 {
     switch (kind) {
     case DGX_TCL_VECTOR_INT8:
@@ -273,6 +290,9 @@ INLINE bool steps_of(const step_t *s, const step_t *end, reg_t *regs, const at_t
             I(S_X, (uint32_t)at->x + (uint32_t)k + (uint32_t)i);
             I(S_Y, (uint32_t)at->y + (uint32_t)k);
         case S_ACC:
+            break;
+        case S_SAME:
+            same(s, at->y, d->i + from, b ? b->i + from : NULL, one ? 1 : n);
             break;
         case S_LOAD:
         case S_ADD_LOAD:
@@ -524,7 +544,7 @@ typedef struct
     uint16_t from;
     bool     negative;
     int32_t  add;
-    int      load; /* the step that loaded it, S_LOAD or S_GATHER, with nothing worked out since; -1 for none */
+    int      load; /* the step that loaded it, S_SAME, S_LOAD or S_GATHER, with nothing worked out since; -1 for none */
 } entry_t;
 
 typedef struct
@@ -1144,6 +1164,8 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
     const bool    row  = x->what == E_X && (!y || y->what == E_CONST || y->what == E_Y) && (y || dgxt_vector_together(v));
     const int32_t dx = x->k, dy = y ? y->k : 0;
     const bool    by_y = y && y->what == E_Y;
+    /* one element for a whole row */
+    const bool still = (x->what == E_Y || x->what == E_CONST) && (!y || y->what == E_CONST || by_y);
     /* read one by one, at places worked out for each, where the numbers as they are give a row */
     if (line && !row) return false;
     if (!p->reduce && dgxt_vector_overlap(v, p->to)) {
@@ -1164,12 +1186,13 @@ static bool make_elem(make_t *p, uint32_t k, uint32_t n, bool other)
     if (past && past->what == E_CONST && !past->from) k_past = flt && !past->flt ? bits_of_float((float)past->k) : past->k;
     else if (past && (r_past = reg(p, p->depth - 1, flt)) == NONE) return false;
     step_t *s;
-    if (row) {
-        if (!(s = step(p, S_LOAD, (uint32_t)at, NONE))) return false;
-        s->dx   = dx;
-        s->dy   = dy;
-        s->by_y = by_y;
-        s->m    = y ? 0 : NONE; /* whether the vector is taken by its rows */
+    if (row || still) {
+        if (!(s = step(p, row ? S_LOAD : S_SAME, (uint32_t)at, NONE))) return false;
+        s->dx     = dx;
+        s->dy     = dy;
+        s->by_y   = by_y;
+        s->x_by_y = x->what == E_Y;
+        s->m      = y ? 0 : NONE; /* whether the vector is taken by its rows */
         if (!follow(p, s, P_DX, x, false) || (y && !follow(p, s, P_DY, y, false))) return false;
     } else {
         const uint32_t a = reg(p, at, false), b = a != NONE && y ? reg(p, at + 1, false) : NONE;
@@ -1409,6 +1432,7 @@ static inline bool simd_pays(const make_t *p, bool own)
         if (s->op >= S_FADD && s->op != S_SELECT) return false;
         if (own && (s->op == S_DIV || s->op == S_SHL || s->op == S_SHR)) have++;
         else if (s->op >= S_ADD) have += s->op == S_SELECT || s->op > S_BITS || !(DGXT_NO_SIMD >> (s->op - S_ADD) & 1);
+        else if (s->op == S_SAME) have++;
         else have += (s->op == S_LOAD || s->op == S_ADD_LOAD) && s->kind <= DGX_TCL_VECTOR_FLOAT && s->kind != DGX_TCL_VECTOR_UINT16;
     }
     return !DGXT_SIMD_FROM || (2 * have >= n && (int64_t)((uint64_t)have * count) >= DGXT_SIMD_FROM);
@@ -1677,7 +1701,7 @@ static bool run_for(run_t *run)
             if (bits && dgxt_simd_store(run->regs, d + x * size, kind, at.n, bits)) continue;
 #endif
             if (small) dgxt_vector_small_store(run->regs->i, to, (size_t)y * to->stride + x, at.n);
-            else store(run->regs, d + x * size, kind, at.n);
+            else dgxt_vector_store(run->regs, d + x * size, kind, at.n);
         }
     }
     return true;

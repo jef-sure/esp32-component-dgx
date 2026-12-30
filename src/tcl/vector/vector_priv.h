@@ -68,6 +68,9 @@ static inline size_t dgxt_vector_span(const dgx_tcl_vector_t *v)
     return dgx_tcl_vector_bytes((dgx_tcl_vector_kind_t)v->kind, dgxt_vector_place(v, v->count - 1) + 1 + v->first);
 }
 
+/* an element of any type as a number, a float by its bits; i is its place, dgxt_vector_place() */
+int32_t dgxt_vector_int_at(const dgx_tcl_vector_t *v, size_t i);
+
 /* 0xRRGGBB of RGB565, the high bits of a channel repeated below, as dgx pixel get gives one */
 static inline uint32_t dgxt_vector_rgb16(uint16_t color)
 {

@@ -176,6 +176,16 @@ static void test_get_set(void)
     FAILS("vector set $v 0 {}", "no elements to set");
     FAILS("vector set $v 0 1.5", "expected integer but got \"1.5\"");
     FAILS("vector set $v 0 {1 2 \\{}", "expected integer but got \"{\"");
+    /* a long list of whole numbers, of fractions and of both, and of texts, from an index on, into every type and into rows apart */
+    ALONE("proc put {type at l} {\nset v [vector part [vector new $type {9 12}] {1 1} {7 11}]\nvector set $v $at $l\nset i 0\n"
+          "foreach g [vector get $v] {\nset n [expr {$i >= $at && $i < $at + [llength $l] ? [lindex $l [expr {$i - $at}]] : 0}]\n"
+          "set e [vector new $type 1]\nset e(0) $n\nif {$g != $e(0)} {puts \"$type $at $i: $g, not $e(0)\"}\nincr i\n}\n}\n"
+          "set l {}\nset f {}\nfor {set i 0} {$i < 70} {incr i} {lappend l [expr {$i * 7919 % 65536}]; lappend f [expr {$i / 4.0 - 3}]}\n"
+          "foreach t {int8 uint8 int16 uint16 int32 uint1 uint4 rgb565 rgb888 float} {foreach a {0 5} {put $t $a $l; put $t $a [lrange $l 3 60]}}\n"
+          "put float 2 $f\nput float 3 [lreplace $f 40 41 5 6]\nput int16 1 [lreplace $l 33 33 [string range x-5 1 end]]\n"
+          "set v [vector new int16 70]\ncatch {vector set $v 0 [lreplace $l 69 69 1.5]} m\nputs $m\nputs [vector reduce $v {n i} 0 {$n + $v($i)}]\n"
+          "set v [vector new rgb888 70]\ncatch {vector set $v 0 [lreplace $l 69 69 -1]} m\nputs $m\nputs [vector reduce $v {n i} 0 {$n + $v($i)}]\n",
+          "expected integer but got \"1.5\"\n0\nbad color -1: must be 0xRRGGBB, from 0 to 0xffffff\n0\n");
     /* a list with a word that is no number changes nothing */
     FAILS("vector set $v 0 {1 2 x}; vector get $v", "expected integer but got \"x\"");
     ALONE("set v [vector new uint8 3]\ncatch {vector set $v 0 {1 2 x}}\nputs [vector get $v]\n", "0 0 0\n");
@@ -834,7 +844,7 @@ static void test_for(void)
         "vector for $i k {$k * 100}\nputs [vector get $i]\n",
         "-1.0 -0.5 0.0 0.5\n-3 -1 0 1\n0.0 0.0 1.0 1.0\n0.0 1.0 3.0 4.0\n0 100 -56 44\n");
     /* the same expression by elements gives the same: all operators and functions, on rows longer than a portion */
-    ALONE("proc same {type size expr} {\n    global a b f n g\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
+    ALONE("proc same {type size expr} {\n    global a b f n g row p16 p24\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
           "    set n 3\n    set g 0.75\n    set w [lindex $size 0]\n    set h [lindex $size 1]\n"
           "    switch -- $expr {\n"
 #define SAME(e)                                                                                       \
@@ -880,20 +890,31 @@ static void test_for(void)
     M("tan($g * $y) + asin($g) + acos($g) + atan($x) + log10($x + 1)") \
     M("($b($x,$y) << 3) - ($x << $n) + $b($x,$y) * 16 - 32 * $x") \
     M("($b($x,$y) >> 3) | 5 | $x << 20") \
-    M("($x << 16 | $y * 25 << 8 | 128) + (6 | $b($x,$y))")
+    M("($x << 16 | $y * 25 << 8 | 128) + (6 | $b($x,$y))") \
+    /* an element that is the same for a whole row */ \
+    M("$row($y) + $x") \
+    M("$a($x,$y) - $row($y)") \
+    M("$f(7,$y) * $g + ($f($y,9) ?? $g) + $f(5)") \
+    M("($f($x,$y) + $f(1,$y)) * $f(2,$y) - ($f($n,$y-1) ?? $x)") \
+    M("$row($y) ? $row($y+1) ?? $x : $b($y,$y)") \
+    M("$p16($y) - $p24($($y + 4)) + $a(3)") \
+    M("($row($row($y)) ?? 1) + ($row($($y * $n)) ?? 2) + ($row($a($x,$y)) ?? 3)")
           /* clang-format on */
           EACH_SAME(SAME) "        default {return \"no $expr\"}\n    }\n    foreach p [vector get $t] q [vector get $u] {if {abs($p - $q) > 1e-6 * "
                           "abs($p)} {return \"$expr: $p not $q\"}}\n"
                           "    return {}\n}\n"
                           "set a [vector new uint8 {200 4}]\nset b [vector new int32 {200 4}]\nset f [vector new float {200 4}]\n"
                           "vector fill $a 0 -random 255\nvector fill $b -1000 -random 1000\nvector for $f {x y} {($x - 90) / 16.0 + $y}\n"
+                          "set row [vector new int32 4]\nvector set $row 0 {3 0 -100000 70000}\nset p16 [vector new rgb565 4]\n"
+                          "vector fill $p16 0x102030 -to 0xf0e0d0\nset p24 [vector new rgb888 8]\nvector fill $p24 0x102030 -to 0xf0e0d0\n"
 #define RUN_SAME(e) "foreach t {int32 float} {foreach s {{200 4} {1 1} {65 3}} {set r [same $t $s {" e "}]; if {$r ne {}} {puts $r; break}}}\n"
           EACH_SAME(RUN_SAME) "puts done\n",
           "done\n");
     /* small numbers, whose steps may go by lanes of 16 bits: at the ends of what fits there and past them, into every type */
-    ALONE("proc same {type size expr} {\n    global a c s m u16 u4 u1\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
-          "    set n 3\n    set w [lindex $size 0]\n    set h [lindex $size 1]\n"
-          "    switch -- $expr {\n"
+    ALONE(
+        "proc same {type size expr} {\n    global a c s m u16 u4 u1 r8 r16\n    set t [vector new $type $size]\n    set u [vector new $type $size]\n"
+        "    set n 3\n    set w [lindex $size 0]\n    set h [lindex $size 1]\n"
+        "    switch -- $expr {\n"
 #define SAME_SMALL(e)                                              \
     "        {" e "} {\n            vector for $t {x y} {" e "}\n" \
     "            for {set y 0} {$y < $h} {incr y} {for {set x 0} {$x < $w} {incr x} {set u($x,$y) [expr {" e "}]}}\n        }\n"
@@ -952,23 +973,40 @@ static void test_for(void)
     M("$u16($x,$y) >> 8 | ($u16($x,$y) & 255) << 8") \
     M("$u4($x,$y) * 16 + ($u4($x+1,$y) ?? 7)") \
     M("$u1($x,$y) ? $a($x,$y) : $u4($x,$y)") \
-    M("($u1($x-1,$y) ?? 0) + ($u1($x+1,$y) ?? 0) + ($u1($x,$y-1) ?? 0) + ($u1($x,$y+1) ?? 0) == 3 || $u1($x,$y)")
-          /* clang-format on */
-          EACH_SMALL(SAME_SMALL) "        default {return \"no $expr\"}\n    }\n    foreach p [vector get $t] q [vector get $u] {if {$p != $q} "
-                                 "{return \"$type $size $expr: $p not $q\"}}\n    return {}\n}\n"
-                                 "set a [vector new uint8 {203 6}]\nset c [vector part [vector new int8 {205 7}] {1 1} {203 6}]\n"
-                                 "set s [vector new int16 {203 6}]\nset m [vector new int16 {203 6}]\nset u16 [vector new uint16 {203 6}]\n"
-                                 "set u4 [vector part [vector new uint4 {205 7}] {1 1} {203 6}]\nset u1 [vector part [vector new uint1 {205 7}] {1 "
-                                 "1} {203 6}]\n"
-                                 "vector fill $u16 0 -random 65535\nvector fill $u4 0 -random 15\nvector fill $u1 0 -random 1\n"
-                                 "vector fill $a 0 -random 255\nvector fill $c -128 -random 127\nvector fill $s -32768 -random 32767\n"
-                                 "vector fill $m -3 -random 3\nset a(1,0) 255\nset a(2,0) 255\nset a(3,0) 0\nset c(1,0) -128\nset c(2,0) 127\n"
-                                 "set s(1,0) -32768\nset s(2,0) 32767\nset s(3,0) -32768\n"
+    M("($u1($x-1,$y) ?? 0) + ($u1($x+1,$y) ?? 0) + ($u1($x,$y-1) ?? 0) + ($u1($x,$y+1) ?? 0) == 3 || $u1($x,$y)") \
+    /* an element that is the same for a whole row */ \
+    M("$c($x,$y) + $r8($y)") \
+    M("$r8($y) + $c($x,$y)") \
+    M("$r8($y) * $a($x,$y) >> 8") \
+    M("$s(1,$y) - $a($x,$y)") \
+    M("($r8($y+2) ?? 9) - ($r8($y-1) ?? $x) + $c($x,$y)") \
+    M("($r8($y+2) ?? $s($x,$y)) - ($r8($y-1) ?? -40000)") \
+    M("($r8($y+3) ?? 0) + ($r8($y-4) ?? 1) + $a($x,$y) + 1") \
+    M("$r8($y) + $r8($y) * ($r8($y+1) ?? 3) + $r8(2)") \
+    M("$r16($y) - ($r16($y+1) ?? $x)") \
+    M("$a($y,2) + $a($y,$y) - $a(0,0) + ($c($y,$x) ?? 5)") \
+    M("$u4(2,$y) + $u1($y,1) * 40 + $u4($y) * $u1(204)") \
+    M("$c(204) + $c($y) - $u16(3,$y) + $u16(5)") \
+    M("$m($x,$y) > 0 ? $r8($y) : $r16($y)") \
+    M("$r8($($r8($y) & 3)) + $r8($($x & 3)) - $x")
+        /* clang-format on */
+        EACH_SMALL(SAME_SMALL) "        default {return \"no $expr\"}\n    }\n    foreach p [vector get $t] q [vector get $u] {if {$p != $q} "
+                               "{return \"$type $size $expr: $p not $q\"}}\n    return {}\n}\n"
+                               "set a [vector new uint8 {203 6}]\nset c [vector part [vector new int8 {205 7}] {1 1} {203 6}]\n"
+                               "set s [vector new int16 {203 6}]\nset m [vector new int16 {203 6}]\nset u16 [vector new uint16 {203 6}]\n"
+                               "set u4 [vector part [vector new uint4 {205 7}] {1 1} {203 6}]\nset u1 [vector part [vector new uint1 {205 7}] {1 "
+                               "1} {203 6}]\n"
+                               "vector fill $u16 0 -random 65535\nvector fill $u4 0 -random 15\nvector fill $u1 0 -random 1\n"
+                               "vector fill $a 0 -random 255\nvector fill $c -128 -random 127\nvector fill $s -32768 -random 32767\n"
+                               "vector fill $m -3 -random 3\nset a(1,0) 255\nset a(2,0) 255\nset a(3,0) 0\nset c(1,0) -128\nset c(2,0) 127\n"
+                               "set s(1,0) -32768\nset s(2,0) 32767\nset s(3,0) -32768\n"
+                               "set r8 [vector new uint8 4]\nvector set $r8 0 {255 0 128 7}\nset r16 [vector new int16 4]\n"
+                               "vector set $r16 0 {-32768 32767 -1 300}\n"
 #define RUN_SMALL(e)                                                                                                        \
     "foreach t {uint8 int8 int16 uint16 int32 uint4 uint1} {foreach z {{200 4} {64 1} {65 3} {7 2}} {set r [same $t $z {" e \
     "}]; if {$r ne {}} {puts $r; break}}}\n"
-          EACH_SMALL(RUN_SMALL) "puts done\n",
-          "done\n");
+        EACH_SMALL(RUN_SMALL) "puts done\n",
+        "done\n");
     /* rows of a part, whose elements do not lie together, read and written */
     ALONE(FIELD "set q [vector part $c {1 1} {3 2}]\nvector for $q {x y} {$q($x,$y) + 1}\nputs [vector get $c]\nvector for $q i {$i}\nputs [vector "
                 "get $c 5 10]\n"
@@ -1157,6 +1195,11 @@ static void test_reduce(void)
     M("$s % 9 * ($v($x,$y) + 1) + $a($x,$y) * $a($x,$y) - $s % ($v($x,$y) * 2 + 1)") \
     M("($x * $y + $v($x,$y)) * ($s % 3) + ($a($x,$y) * 3 + $x) * ($s % 5) + ($v($x,$y) - $x * 2)") \
     M("$x > 3 ? ($s % 4 ? $v($x,$y) / ($s % 4) : $a($x,$y) * 5) : ($v($x,$y) ? $a($x,$y) / $v($x,$y) + $s % 6 : 8)") \
+    M("$s + $v($x,$y) * $a(3,$y)") \
+    M("$s + $a($y)") \
+    M("max($s, $a(5), $v($y,$y))") \
+    M("($s + $a(2,$y) * $v($x,$y)) % 1009") \
+    M("$s % 7 + $a(2,$y) + ($b($y,9) ?? $s % 3) - ($b($y,1) ?? $s)") \
     M("($a($x,$y) ? 100 / $a($x,$y) : 2) + ($s % 2 ? $v($x,$y) % ($s % 2 + $x + 1) : ($x ? $v($x,$y) / $x : 3))")
 #define EACH_FLOATED(M) \
     M("$s + $f($x,$y)") \
@@ -1169,6 +1212,8 @@ static void test_reduce(void)
     M("$s * ($f($x,$y) * 0.001 + 1)") \
     M("$s * 1.001 * 0.999") \
     M("min($s, $f($x,$y))") \
+    M("$s + $f(4,$y) * $v($x,$y)") \
+    M("$s * 0.5 + $f($y,$y) + ($f($x,9) ?? $f(1))") \
     M("max($f($x,$y), $s, $x)") \
     M("$s + sqrt($v($x,$y))") \
     M("sqrt($s * $s + $v($x,$y))") \
@@ -1313,16 +1358,20 @@ static void test_instructions(void)
         {"$s($x) + $u($x) * 300",                                     1, 0, true },
         {"max($i($x), $s($x)) & 4095",                                1, 0, true },
         {"$u($x) * 0.5",                                              0, 0, false},
+        {"$u($x) + $u($y)",                                           1, 1, false},
+        {"$u($y+1) * $u($x) >> 8",                                    1, 1, false},
+        {"max($s($x), $i($y)) & 4095",                                1, 0, true },
+        {"$s($x) + $c($y)",                                           1, 0, true },
     };
     for (size_t i = 0; i < sizeof each / sizeof *each; i++) {
         char text[400];
         snprintf(text, sizeof text,
-                 "set u [vector new uint8 1000]\nset s [vector new int16 1000]\nset i [vector new int32 1000]\n"
-                 "proc run {} {\n    global u s i\n    set t [vector new int32 1000]\n    vector for $t x {%s}\n    return [vector size $t]\n}\nputs "
-                 "[run]\n",
-                 each[i].expr);
+                 "set u [vector new uint8 1000]\nset s [vector new int16 1000]\nset i [vector new int32 1000]\nset c [vector new rgb565 9]\n"
+                 "proc run {} {\n    global u s i c\n    set t [vector new int32 {500 2}]\n    vector for $t %s {%s}\n    return [vector size "
+                 "$t]\n}\nputs [run]\n",
+                 strstr(each[i].expr, "$y") ? "{x y}" : "x", each[i].expr);
         plans = plans_16 = steps_32 = steps_32_vec = 0;
-        ALONE(text, "1000\n");
+        ALONE(text, "500 2\n");
         if (plans != each[i].plans || plans_16 != each[i].of_16 || (each[i].all && (!steps_32 || steps_32 != steps_32_vec)))
             printf("%s: %d plans, %d of 16 bits, %d of %d steps of 32\n", each[i].expr, plans, plans_16, steps_32_vec, steps_32);
         CHECK(plans == each[i].plans && plans_16 == each[i].of_16);
@@ -1467,6 +1516,12 @@ static void test_kept_numbers(void)
         {"vector for $b {x y} {$a($x+$k,$($j + 1)) - $a($($x - $j + 2),$y) * $k}",            11},
         {"vector for $b {x y} {$a($($x + $k - $j),$y) ?? 1}",                                 6 },
         {"puts -nonewline [vector reduce $a {n x y} 0 {($n + $a($x+$k,$y)) % 1009}]",         12},
+        /* an element at the number for all, or for a whole row */
+        {"vector for $b {x y} {$t($k) + $x}",                                                 12},
+        {"vector for $b {x y} {$a($k,$y) * $a($x,$y)}",                                       12},
+        {"vector for $b {x y} {($a($j,$y+$k) ?? $k) - $x}",                                   11},
+        {"vector for $b {x y} {($t($y+$k) ?? $x) + $k}",                                      12},
+        {"puts -nonewline [vector reduce $a {n x y} 1 {($n * 31 + $a($k,$y)) % 1009}]",       12},
         /* the vector written, at the same place when k is 0 */
         {"vector for $b {x y} {$b($x+$k,$y) + 1}",                                            0 },
         {"puts -nonewline [vector reduce $a {n x y} 0 {$n + $a($x,$y) * $k}]",                12},

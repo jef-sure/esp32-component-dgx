@@ -4514,6 +4514,12 @@ int32_t dgxt_wide_float(dgxt_ctx_t *x, float f, dgxt_value_t *r, dgxt_value_t *o
 int32_t dgxt_wide_fail(dgxt_ctx_t *x, dgxt_value_t *out, dgxt_num_status_t st);
 int32_t dgxt_wide_binary(dgxt_ctx_t *x, int op, dgxt_value_t a, dgxt_value_t b, dgxt_value_t *r, dgxt_value_t *out);
 
+/*
+ * n more elements of the list that is the result of a command, all at once: the caller writes each of them, a number or
+ * another value with a reference of its own, before anything else is done. NULL with the error set.
+ */
+dgxt_value_t *dgxt_append_room(dgx_tcl_call_t *call, size_t n);
+
 /* what it takes of api.c: v read as a word of the kind of w, *as with a reference of its own; and no memory for a result or a variable */
 dgx_tcl_status_t dgxt_read_word(dgx_tcl_t *tcl, dgx_tcl_call_t *call, const dgx_tcl_word_t *w, dgx_tcl_value_t v, dgxt_value_t *as);
 dgx_tcl_status_t dgxt_call_nomem(dgx_tcl_call_t *call);

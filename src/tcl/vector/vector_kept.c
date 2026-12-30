@@ -249,7 +249,7 @@ static bool take(dgx_tcl_call_t *call, dgxt_kept_t *k, const dgx_tcl_vector_t *t
     const given_t *const g   = given_of(k);
     step_t *const        end = k->steps ? k->steps + k->ready.nsteps : NULL;
     for (step_t *a = k->steps; a < end; a++) {
-        if (a->op < S_LOAD || a->op > S_GATHER) continue;
+        if (a->op < S_SAME || a->op > S_GATHER) continue;
         int32_t i = 1;
         while (first[i].v != a->v)
             i++;
@@ -265,7 +265,7 @@ static bool take(dgx_tcl_call_t *call, dgxt_kept_t *k, const dgx_tcl_vector_t *t
         *s++ = sight(v);
     }
     for (step_t *a = k->steps; a < end; a++)
-        if (a->op >= S_LOAD && a->op <= S_GATHER) a->v = first[a->k].v;
+        if (a->op >= S_SAME && a->op <= S_GATHER) a->v = first[a->k].v;
     k->placed = NULL;
     return true;
 }

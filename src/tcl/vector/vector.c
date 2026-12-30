@@ -16,6 +16,7 @@
 
 #include "dgx_vector_tcl.h"
 #include "vector_priv.h"
+#include "vector_steps.h"
 
 #if defined(ESP_PLATFORM) && !defined(CONFIG_IDF_TARGET_LINUX)
 #include "esp_random.h"
@@ -311,8 +312,8 @@ static void put(const dgx_tcl_vector_t *v, size_t i, uint32_t bits)
     }
 }
 
-/* an element of any type but float as a number */
-static int32_t int_at(const dgx_tcl_vector_t *v, size_t i)
+/* an element of any type as a number, a float by its bits */
+int32_t dgxt_vector_int_at(const dgx_tcl_vector_t *v, size_t i)
 {
     switch (v->kind) {
     case DGX_TCL_VECTOR_INT8:
@@ -330,15 +331,18 @@ static int32_t int_at(const dgx_tcl_vector_t *v, size_t i)
         return (int32_t)dgxt_vector_rgb16(((const uint16_t *)v->data)[i]);
     case DGX_TCL_VECTOR_RGB888:
         return (int32_t)dgxt_vector_rgb24((const uint8_t *)v->data + 3 * i);
-    default:
-        return ((const int32_t *)v->data)[i];
+    default: {
+        int32_t k;
+        memcpy(&k, (const uint8_t *)v->data + i * sizeof k, sizeof k);
+        return k;
+    }
     }
 }
 
 /* an element of any type as a value */
 static dgxt_value_t value_at(const dgx_tcl_vector_t *v, size_t i)
 {
-    return v->kind == DGX_TCL_VECTOR_FLOAT ? dgxt_value_float(((const float *)v->data)[i]) : dgxt_value_int(int_at(v, i));
+    return v->kind == DGX_TCL_VECTOR_FLOAT ? dgxt_value_float(((const float *)v->data)[i]) : dgxt_value_int(dgxt_vector_int_at(v, i));
 }
 
 /* the float a value holds */
@@ -505,17 +509,32 @@ dgx_tcl_status_t dgx_tcl_vector_get(dgx_tcl_call_t *call, dgx_tcl_vector_t *v, i
         return DGX_TCL_ERROR;
     } else if (n == INT32_MIN) {
         if (v->kind == DGX_TCL_VECTOR_FLOAT) return dgx_tcl_return_float(call, ((const float *)v->data)[dgxt_vector_place(v, (size_t)from)]);
-        return dgx_tcl_return_int(call, int_at(v, dgxt_vector_place(v, (size_t)from)));
+        return dgx_tcl_return_int(call, dgxt_vector_int_at(v, dgxt_vector_place(v, (size_t)from)));
     } else if (!count_ok(call, n) || !span_ok(call, v, from, (size_t)n)) {
         return DGX_TCL_ERROR;
     }
-    for (size_t i = (size_t)from, end = i + (size_t)n; i < end; i++) {
-        const size_t           at = dgxt_vector_place(v, i);
-        const dgx_tcl_status_t st =
-            v->kind == DGX_TCL_VECTOR_FLOAT ? dgx_tcl_append_float(call, ((const float *)v->data)[at]) : dgx_tcl_append_int(call, int_at(v, at));
-        if (st != DGX_TCL_OK) return st;
-    }
+    dgxt_value_t *const items = dgxt_append_room(call, (size_t)n);
+    if (!items) return DGX_TCL_ERROR;
+    for (int32_t i = 0; i < n; i++)
+        items[i] = value_at(v, dgxt_vector_place(v, (size_t)from + (size_t)i));
     return DGX_TCL_OK;
+}
+
+/* item i of a list, which has it */
+static inline dgxt_value_t item(dgxt_value_t list, size_t i)
+{
+    return list.kind == DGXT_LIST ? list.list->items[i] : dgxt_ulist_value(list.ulist, i);
+}
+
+/* number_of() for a word that holds a number of the type as it is; false for any other one */
+static inline bool quick(uint32_t kind, dgxt_value_t word, number_t *n)
+{
+    if (kind == DGX_TCL_VECTOR_FLOAT) {
+        n->f = word.f;
+        return word.kind == DGXT_FLOAT;
+    }
+    n->i = word.i;
+    return word.kind == DGXT_INT && (!dgxt_vector_color(kind) || (n->i >= 0 && n->i <= 0xffffff));
 }
 
 dgx_tcl_status_t dgx_tcl_vector_set(dgx_tcl_call_t *call, dgx_tcl_vector_t *v, int32_t index, dgx_tcl_value_t values)
@@ -533,11 +552,28 @@ dgx_tcl_status_t dgx_tcl_vector_set(dgx_tcl_call_t *call, dgx_tcl_vector_t *v, i
     if (!n) return dgx_tcl_error(call, DGX_TCL_LIT("no elements to set"));
     if (!span_ok(call, v, index, n)) return DGX_TCL_ERROR;
     /* first all are read, then written: a word that is no number leaves the vector as it was */
-    for (size_t i = 0; i < n; i++)
-        if (!number_of(call, v->kind, dgx_tcl_list_item(list, i), &x)) return DGX_TCL_ERROR;
+    const uint32_t kind = v->kind;
     for (size_t i = 0; i < n; i++) {
-        number_of(call, v->kind, dgx_tcl_list_item(list, i), &x);
-        put(v, dgxt_vector_place(v, (size_t)index + i), bits_of(v->kind, x));
+        const dgxt_value_t word = item(list.value, i);
+        if (!quick(kind, word, &x) && !number_of(call, kind, word, &x)) return DGX_TCL_ERROR;
+    }
+    const uint32_t row = run_length(v);
+    reg_t          some;
+    for (size_t i = 0, at = (size_t)index; i < n;) {
+        /* no further than the elements lie together */
+        size_t count = row - at % row;
+        if (count > LANES) count = LANES;
+        if (count > n - i) count = n - i;
+        for (size_t k = 0; k < count; k++) {
+            const dgxt_value_t word = item(list.value, i + k);
+            if (!quick(kind, word, &x)) number_of(call, kind, word, &x);
+            some.i[k] = x.i;
+        }
+        const size_t place = dgxt_vector_place(v, at);
+        if (dgxt_vector_small(kind)) dgxt_vector_small_store(some.i, v, place, (int)count);
+        else dgxt_vector_store(&some, (uint8_t *)v->data + place * dgx_tcl_vector_element(v->kind), kind, (int)count);
+        i += count;
+        at += count;
     }
     return DGX_TCL_OK;
 }
@@ -743,7 +779,7 @@ static void copy_small(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to, ui
                 some[k] = ((const uint8_t *)s->data)[i + k];
         else
             for (uint32_t k = 0; k < n; k++)
-                some[k] = s->kind == DGX_TCL_VECTOR_FLOAT ? (int32_t)((const float *)s->data)[i + k] : int_at(s, i + k);
+                some[k] = s->kind == DGX_TCL_VECTOR_FLOAT ? (int32_t)((const float *)s->data)[i + k] : dgxt_vector_int_at(s, i + k);
         if (dgxt_vector_small(to->kind)) dgxt_vector_small_store(some, to, i, (int)n);
         else if (to->kind == DGX_TCL_VECTOR_UINT8)
             for (uint32_t k = 0; k < n; k++)
@@ -797,7 +833,7 @@ static void copy_run(const dgx_tcl_vector_t *s, const dgx_tcl_vector_t *to)
         break;
     default:
         for (uint32_t i = 0; i < n; i++)
-            put(to, i, bits_of(to->kind, (number_t){.i = int_at(s, i)}));
+            put(to, i, bits_of(to->kind, (number_t){.i = dgxt_vector_int_at(s, i)}));
     }
 }
 
