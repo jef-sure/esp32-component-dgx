@@ -46,19 +46,128 @@ uptime s {sec 0 us 0}
 >>> 0
 ### uptime-bad-option [dgx]: another word
 uptime foo
-!!! bad option "foo": must be since
+!!! bad option "foo": must be add, diff, or since
 ### uptime-bad-option-code [dgx]: its code, as Tcl gives a bad option
 list [catch {uptime foo} m o] $m [dict get $o -errorcode]
->>> 1 {bad option "foo": must be since} {TCL LOOKUP INDEX option foo}
+>>> 1 {bad option "foo": must be add, diff, or since} {TCL LOOKUP INDEX option foo}
 ### uptime-bad-option-empty [dgx]: the empty word too
 list [catch {uptime "" {sec 0 us 0}} m o] $m [dict get $o -errorcode]
->>> 1 {bad option "": must be since} {TCL LOOKUP INDEX option {}}
+>>> 1 {bad option "": must be add, diff, or since} {TCL LOOKUP INDEX option {}}
 ### uptime-args [dgx]: since takes a mark
 uptime since
-!!! wrong # args: should be "uptime ?since mark?"
-### uptime-too-many [dgx]: and no more
-uptime since a b
-!!c wrong # args: should be "uptime ?since mark?"
+!!! wrong # args: should be "uptime since ?unit? mark"
+### uptime-since-many [dgx]: and a unit before it, no more
+uptime since ms {sec 0 us 0} 1
+!!! wrong # args: should be "uptime since ?unit? mark"
+### uptime-too-many [dgx]: no option takes more than three words
+uptime add {sec 0 us 0} 1 ms 2
+!!c wrong # args: should be "uptime ?option arg ...?"
+### uptime-since-unit [dgx]: the time since a mark in a unit: us an integer, ms and s a float
+set t [uptime]
+after 2500
+list [uptime since us $t] [uptime since ms $t] [uptime since s $t]
+>>> 2500000 2500.0 2.5
+### uptime-since-unit-far [dgx]: past 24.8 days, and microseconds past 32 bits
+list [uptime since s {sec -3000000 us 0}] [uptime since us {sec -3000000 us 0}]
+>>> 3000000.0 3000000000000
+### uptime-diff [dgx]: the first mark less the second, in each unit
+set a {sec 1 us 999999}
+set b {sec 3 us 234566}
+list [uptime diff us $b $a] [uptime diff ms $b $a] [uptime diff s $b $a] [uptime diff us $a $b]
+>>> 1234567 1234.567 1.234567 -1234567
+### uptime-diff-marks [dgx]: of two marks
+set a [uptime]
+after 40
+set b [uptime]
+after 100
+list [uptime diff ms $b $a] [uptime diff ms $a $b] [uptime d ms $a $a]
+>>> 40.0 -40.0 0.0
+### uptime-diff-int64 [dgx]: microseconds are an int64_t, whose sum does not overflow
+expr {[uptime diff us {sec 2000 us 0} {sec 0 us 0}] + 2000000000}
+>>> 4000000000
+### uptime-diff-longest [dgx]: the longest interval of two marks
+uptime diff us {sec 2147483647 us 999999} {sec -2147483648 us 0}
+>>> 4294967295999999
+### uptime-diff-variable [dgx]: the unit from a variable, and the words from a list
+set u us
+set words {diff ms {sec 2 us 0} {sec 1 us 0}}
+list [uptime diff $u {sec 2 us 0} {sec 1 us 0}] [uptime {*}$words]
+>>> 1000000 1000.0
+### uptime-diff-args [dgx]: diff takes a unit and two marks
+uptime diff {sec 2 us 0} {sec 1 us 0}
+!!! wrong # args: should be "uptime diff unit mark earlier"
+### uptime-diff-unit [dgx]: another unit
+list [catch {uptime diff min {sec 2 us 0} {sec 1 us 0}} m o] $m [dict get $o -errorcode]
+>>> 1 {bad unit "min": must be us, ms, or s} {TCL LOOKUP INDEX argument min}
+### uptime-diff-unit-whole [dgx]: a unit is a whole word
+uptime diff m {sec 2 us 0} {sec 1 us 0}
+!!! bad unit "m": must be us, ms, or s
+### uptime-diff-bad [dgx]: a mark that is no time, the second too
+uptime diff ms {sec 2 us 0} foo
+!!! expected a time uptime gave but got "foo"
+### uptime-add [dgx]: a mark later by an interval, in each unit
+set t {sec 1 us 900000}
+list [uptime add $t 250 ms] [uptime add $t 40 us] [uptime add $t 3 s] [uptime add $t 1.5 s]
+>>> {sec 2 us 150000} {sec 1 us 900040} {sec 4 us 900000} {sec 3 us 400000}
+### uptime-add-word [dgx]: the number and the unit in one word, spaces between them allowed
+set t {sec 1 us 900000}
+set pause "250 ms"
+list [uptime add $t 250ms] [uptime add $t 40us] [uptime add $t -1.5s] [uptime add $t 1e3ms] [uptime add $t $pause]
+>>> {sec 2 us 150000} {sec 1 us 900040} {sec 0 us 400000} {sec 2 us 900000} {sec 2 us 150000}
+### uptime-add-fields [dgx]: the mark it gives is a structure as uptime gives
+set t [uptime add [uptime] 1250ms]
+list $t(sec) $t(us)
+>>> 1 250000
+### uptime-add-before [dgx]: a time before the start: the microseconds stay from 0
+set t [uptime add {sec 0 us 250000} -500 ms]
+list $t [uptime diff ms {sec 0 us 0} $t]
+>>> {sec -1 us 750000} 250.0
+### uptime-add-deadline [dgx]: a deadline, and the time left to it
+set until [uptime add [uptime] 250ms]
+after 100
+uptime diff ms $until [uptime]
+>>> 150.0
+### uptime-add-back [dgx]: diff takes off what add put on
+set t [uptime]
+uptime diff ms [uptime add $t 16.7 ms] $t
+>>> 16.7
+### uptime-add-long [dgx]: a count past 32 bits, as a word and as an int64_t
+set t {sec 0 us 0}
+list [uptime add $t 3000000000us] [uptime add $t [int64_t 3000000000] us]
+>>> {sec 3000 us 0} {sec 3000 us 0}
+### uptime-add-overflow [dgx]: a time past 68 years does not fit
+uptime add {sec 2147483647 us 0} 1 s
+!!! integer overflow
+### uptime-add-overflow-count [dgx]: nor does a count past 64 bits
+uptime add {sec 0 us 0} 99999999999999999999us
+!!! integer overflow
+### uptime-add-overflow-unit [dgx]: nor one that passes them in microseconds
+uptime add {sec 0 us 0} 9999999999999999 s
+!!! integer overflow
+### uptime-add-inf [dgx]: nor an infinite one
+uptime add {sec 0 us 0} Inf s
+!!! integer overflow
+### uptime-add-nan [dgx]: NaN is no interval
+uptime add {sec 0 us 0} NaN s
+!!! expected floating-point number but got "NaN"
+### uptime-add-args [dgx]: add takes an interval
+uptime add {sec 0 us 0}
+!!! wrong # args: should be "uptime add mark count unit"
+### uptime-add-no-unit [dgx]: a number without a unit is none
+list [catch {uptime add {sec 0 us 0} 250} m o] $m [dict get $o -errorcode]
+>>> 1 {expected an interval such as 250ms but got "250"} {TCL VALUE INTERVAL}
+### uptime-add-word-bad [dgx]: nor is a word with another unit, or without a number
+list [catch {uptime add {sec 0 us 0} 5min} m] $m [catch {uptime add {sec 0 us 0} ms} m] $m [catch {uptime add {sec 0 us 0} ""} m] $m
+>>> 1 {expected an interval such as 250ms but got "5min"} 1 {expected an interval such as 250ms but got "ms"} 1 {expected an interval such as 250ms but got ""}
+### uptime-add-count [dgx]: a count that is no number
+uptime add {sec 0 us 0} x ms
+!!! expected floating-point number but got "x"
+### uptime-add-unit [dgx]: a unit that is none
+uptime add {sec 0 us 0} 5 min
+!!! bad unit "min": must be us, ms, or s
+### uptime-add-bad [dgx]: a mark that is no time
+uptime add foo 5 ms
+!!! expected a time uptime gave but got "foo"
 ### uptime-in-after [dgx]: the time of a script of after
 set t [uptime]
 after 40 {puts [uptime since $t]}

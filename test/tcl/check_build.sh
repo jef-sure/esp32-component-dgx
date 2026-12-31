@@ -177,6 +177,14 @@ for i in 1 2 3; do "$TCLC" -u "$OUT/wide$i.used" "$OUT/wide$i.tcl" || fail "wide
 grep -qx "core int64_t" "$OUT/wide1.used" && grep -qx "core int64_t" "$OUT/wide2.used" || fail "int64_t is not kept: $(cat "$OUT/wide2.used")"
 grep -q "int64_t" "$OUT/wide3.used" && fail "int64_t is kept for a script that does not call it: $(cat "$OUT/wide3.used")"
 
+# and when a script calls uptime with a unit, which may give one
+printf 'set t [uptime]\nputs [uptime diff us [uptime] $t]\n' >"$OUT/wide4.tcl"
+printf 'set l {since us}\nputs [uptime {*}$l [uptime]]\n' >"$OUT/wide5.tcl"
+printf 'set t [uptime]\nputs [uptime since $t]\n' >"$OUT/wide6.tcl"
+for i in 4 5 6; do "$TCLC" -u "$OUT/wide$i.used" "$OUT/wide$i.tcl" || fail "wide$i.tcl"; done
+grep -qx "core int64_t" "$OUT/wide4.used" && grep -qx "core int64_t" "$OUT/wide5.used" || fail "int64_t is not kept for uptime with a unit: $(cat "$OUT/wide4.used" "$OUT/wide5.used")"
+grep -q "int64_t" "$OUT/wide6.used" && fail "int64_t is kept for uptime without a unit: $(cat "$OUT/wide6.used")"
+
 # the table of -H holds the commands -u lists, every one with -k ALL, every one without -u
 "$TCLC" -c build.tcmd -u "$OUT/one.used" build.tcl
 "$TCLC" -H build.tcmd -u "$OUT/one.used" -o "$OUT/one_tcl"

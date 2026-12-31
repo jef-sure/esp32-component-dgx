@@ -2641,7 +2641,9 @@ script made while a script runs must be a list, run as one command`.
 
 ```
 uptime
-uptime since mark
+uptime since ?unit? mark
+uptime diff unit mark earlier
+uptime add mark count unit
 ```
 
 `uptime` — команда DGX, в Tcl её нет. Она возвращает время от запуска так,
@@ -2655,6 +2657,39 @@ uptime since mark
 отметки `mark`, значения `uptime`, и скрипт сравнивает его, не разбирая
 полей. Промежуток длиннее 24,8 дня в 32 бита не входит и даёт
 `integer overflow`.
+
+С единицей результат получается в ней, и длинный промежуток тоже входит:
+
+| Единица | Результат |
+| --- | --- |
+| `us` | микросекунды, `int64_t`, точно для любого промежутка |
+| `ms` | миллисекунды с дробной частью, число `float` |
+| `s` | секунды с дробной частью, число `float` |
+
+В числе `float` около семи цифр: когда у длинного промежутка нужны точные
+цифры, берут `us`.
+
+- `uptime since unit mark` — время от `mark` до текущего момента.
+- `uptime diff unit mark earlier` — время от `earlier` до `mark`, то есть
+  `mark` минус `earlier`; меньше нуля, если раньше была `mark`.
+- `uptime add mark count unit` возвращает новую отметку, позже `mark` на
+  этот промежуток или раньше, если `count` меньше нуля. `count` — целое
+  или дробное. Число и единицу можно писать и слитно: `250ms`, `1.5s`,
+  `40us`.
+
+```tcl
+set mark {sec 10 us 900000}
+set later [uptime add $mark 250ms]
+puts $later
+puts "[uptime diff ms $later $mark] ms, [uptime diff us $later $mark] us"
+puts [uptime diff s $mark [uptime add $mark 1.5 s]]
+```
+
+```
+sec 11 us 150000
+250.0 ms, 250000 us
+-1.5
+```
 
 ```tcl
 set start [uptime]
@@ -2674,8 +2709,10 @@ expected a time uptime gave but got "bogus"
 ```
 
 Код этой ошибки — `TCL VALUE UPTIME`: так Tcl обозначает значение не того
-вида. Другое слово вместо `since` — ошибка
-`bad option "bogus": must be since` с кодом
+вида. У слова, которое промежутком не является, `250` или `5min`, код
+`TCL VALUE INTERVAL`. Другая единица — ошибка
+`bad unit "min": must be us, ms, or s`, а другое слово после `uptime` —
+`bad option "bogus": must be add, diff, or since` с кодом
 `TCL LOOKUP INDEX option bogus`, как в Tcl.
 
 Календаря и `clock` у интерпретатора нет. Время суток, от SNTP или от часов

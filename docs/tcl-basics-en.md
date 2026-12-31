@@ -1249,7 +1249,8 @@ fast 5
 
 `uptime`, a command of DGX, gives the time since the start: a structure of
 whole seconds `sec` and microseconds `us`. `uptime since $t` gives the
-milliseconds since `$t`.
+milliseconds since `$t`; `uptime diff ms $b $a` gives those between two
+times, and `uptime add $t 250ms` a time later than `$t`.
 It measures intervals; it is not the time of day. DGX has no `clock`: the
 time of day, from SNTP or a real-time clock, comes from a command the
 program adds.

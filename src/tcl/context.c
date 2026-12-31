@@ -11,6 +11,7 @@
  *      Author: Anton Petrusevich
  */
 
+#include <math.h>
 #include <string.h>
 
 #include "dgx_tcl_build.h"
@@ -1013,7 +1014,13 @@ static const struct
 
 #undef USTR
 
-static const char *const uptime_subs[] = {"since", NULL};
+enum
+{
+    UPTIME_ADD,
+    UPTIME_DIFF,
+    UPTIME_SINCE,
+};
+static const char *const uptime_subs[] = {"add", "diff", "since", NULL};
 
 /* the field key of a value read as a dictionary, as an integer, *found telling whether it has one; the code is out of memory or none */
 static int32_t field_int(dgxt_ctx_t *x, dgxt_value_t d, const char *key, int32_t *v, bool *found, dgxt_value_t *out)
@@ -1049,26 +1056,109 @@ static int32_t mark_of(dgxt_ctx_t *x, dgxt_value_t v, int64_t *us, dgxt_value_t 
     return DGX_TCL_OK;
 }
 
+/* the structure of a time: whole seconds and the microseconds of the second, from 0 before the start too */
+static int32_t mark_new(dgxt_ctx_t *x, int64_t us, dgxt_value_t *out)
+{
+    int32_t part = (int32_t)(us % 1000000);
+    int64_t sec  = us / 1000000;
+    if (part < 0) part += 1000000, sec--;
+    if (sec != (int32_t)sec) return dgxt_fail_overflow(x, out);
+    dgxt_value_t f[2] = {dgxt_value_int((int32_t)sec), dgxt_value_int(part)};
+    return dgxt_struct_new(mem_of(x->tcl), &uptime_type.list, f, 2, out) == DGXT_OK ? DGX_TCL_OK : dgxt_fail_nomem(out);
+}
+
+/* the microseconds of a unit, us, ms or s; 0 for any other text */
+static int32_t unit_of(const char *text, size_t len)
+{
+    if (len == 1 && text[0] == 's') return 1000000;
+    if (len != 2 || text[1] != 's') return 0;
+    return text[0] == 'm' ? 1000 : text[0] == 'u' ? 1 : 0;
+}
+
+static int32_t unit_word(dgxt_ctx_t *x, dgxt_value_t v, int32_t *unit, dgxt_value_t *out)
+{
+    dgxt_text_t t;
+    int32_t     c = text_of(x, v, &t, out);
+    if (c) return c;
+    if ((*unit = unit_of(t.bytes, t.len))) return DGX_TCL_OK;
+    return dgxt_fail_quoted(x, out, "bad unit \"", v, "\": must be us, ms, or s", DGXT_EC_BAD_ARGUMENT, true);
+}
+
+/* an interval in microseconds: a number and its unit, 250 ms, or both in one word, 250ms */
+static int32_t interval_of(dgxt_ctx_t *x, const dgxt_value_t *w, uint32_t n, int64_t *us, dgxt_value_t *out)
+{
+    dgxt_text_t t;
+    dgxt_num_t  num;
+    int64_t     i    = 0;
+    int32_t     unit = 0, c;
+    if (n == 2 && (c = unit_word(x, w[1], &unit, out))) return c;
+    if ((c = text_of(x, w[0], &t, out))) return c;
+    size_t len = t.len;
+    if (n == 1) {
+        size_t at = len = dgxt_num_scan(t.bytes, t.len, DGXT_NUM_SIGN, &num);
+        while (at < t.len && t.bytes[at] == ' ')
+            at++;
+        unit = unit_of(t.bytes + at, t.len - at);
+    }
+    dgxt_num_kind_t kind = unit ? dgxt_num_parse_64(t.bytes, len, &i, &num) : DGXT_NUM_NONE;
+    if (kind == DGXT_NUM_NONE || (kind == DGXT_NUM_FLOAT && num.f != num.f)) {
+        if (n == 2) return dgxt_fail_quoted(x, out, "expected floating-point number but got \"", w[0], "\"", DGXT_EC_NUMBER, false);
+        c = dgxt_fail_quoted(x, out, "expected an interval such as 250ms but got \"", w[0], "\"", DGXT_EC_NONE, false);
+        DGXT_ERROR_CODE_TEXT(x, out, "TCL VALUE INTERVAL");
+        return c;
+    }
+    if (kind == DGXT_NUM_FLOAT) {
+        const float f = roundf(num.f * (float)unit);
+        if (!(f > -9e18f && f < 9e18f)) return dgxt_fail_overflow(x, out);
+        *us = (int64_t)f;
+        return DGX_TCL_OK;
+    }
+    return kind == DGXT_NUM_OVERFLOW || __builtin_mul_overflow(i, (int64_t)unit, us) ? dgxt_fail_overflow(x, out) : DGX_TCL_OK;
+}
+
+/*
+ * An interval in a unit: microseconds as an int64_t, others as a float. A build whose scripts call uptime with a unit
+ * keeps these integers (module_calls() of dgx_tclc.c); one that finds it only by a name made at run time may have none,
+ * and there an integer of 32 bits serves.
+ */
+static int32_t interval_value(dgxt_ctx_t *x, int64_t us, int32_t unit, dgxt_value_t *out)
+{
+    if (unit != 1) *out = dgxt_value_float((float)us / (float)unit);
+    else if (&dgxt_wide_ops) return dgxt_wide_ops.make(mem_of(x->tcl), us, out) == DGXT_OK ? DGX_TCL_OK : dgxt_fail_nomem(out);
+    else if (us != (int32_t)us) return dgxt_fail_overflow(x, out);
+    else *out = dgxt_value_int((int32_t)us);
+    return DGX_TCL_OK;
+}
+
 int32_t dgxt_cmd_uptime(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
-    int64_t     now = dgxt_uptime_us(x->tcl), mark = 0;
+    int64_t     now = dgxt_uptime_us(x->tcl), mark = 0, us = 0;
     dgxt_text_t t;
-    int32_t     c;
-    if (!n) {
-        /* seconds and the microseconds of the second: neither overflows for 68 years */
-        dgxt_value_t f[2] = {dgxt_value_int((int32_t)(now / 1000000)), dgxt_value_int((int32_t)(now % 1000000))};
-        return dgxt_struct_new(mem_of(x->tcl), &uptime_type.list, f, 2, out) == DGXT_OK ? DGX_TCL_OK : dgxt_fail_nomem(out);
-    }
+    int32_t     c, unit;
+    if (!n) return mark_new(x, now, out);
     if ((c = text_of(x, w[0], &t, out))) return c;
-    if (dgxt_lookup_prefix(uptime_subs, t.bytes, t.len) < 0)
-        return dgxt_fail_quoted(x, out, "bad option \"", w[0], "\": must be since", DGXT_EC_OPTION, true);
-    if (n != 2) return dgxt_wrong_args(x, out, "uptime ?since mark?");
-    if ((c = mark_of(x, w[1], &mark, out))) return c;
-    /* the milliseconds since the mark: past 24.8 days they do not fit */
-    int64_t ms = (now - mark) / 1000;
-    if (ms > INT32_MAX || ms < INT32_MIN) {
-        return dgxt_fail_overflow(x, out);
+    switch (dgxt_lookup_prefix(uptime_subs, t.bytes, t.len)) {
+    case UPTIME_ADD:
+        if (n < 3) return dgxt_wrong_args(x, out, "uptime add mark count unit");
+        if ((c = mark_of(x, w[1], &mark, out)) || (c = interval_of(x, w + 2, n - 2, &us, out))) return c;
+        return __builtin_add_overflow(mark, us, &mark) ? dgxt_fail_overflow(x, out) : mark_new(x, mark, out);
+    case UPTIME_DIFF:
+        if (n != 4) return dgxt_wrong_args(x, out, "uptime diff unit mark earlier");
+        if ((c = unit_word(x, w[1], &unit, out)) || (c = mark_of(x, w[2], &now, out)) || (c = mark_of(x, w[3], &mark, out))) return c;
+        return interval_value(x, now - mark, unit, out);
+    case UPTIME_SINCE:
+        if (n != 2 && n != 3) return dgxt_wrong_args(x, out, "uptime since ?unit? mark");
+        if (n == 3) {
+            if ((c = unit_word(x, w[1], &unit, out)) || (c = mark_of(x, w[2], &mark, out))) return c;
+            return interval_value(x, now - mark, unit, out);
+        }
+        if ((c = mark_of(x, w[1], &mark, out))) return c;
+        /* without a unit whole milliseconds: past 24.8 days they do not fit */
+        us = (now - mark) / 1000;
+        if (us != (int32_t)us) return dgxt_fail_overflow(x, out);
+        *out = dgxt_value_int((int32_t)us);
+        return DGX_TCL_OK;
+    default:
+        return dgxt_fail_quoted(x, out, "bad option \"", w[0], "\": must be add, diff, or since", DGXT_EC_OPTION, true);
     }
-    *out = dgxt_value_int((int32_t)ms);
-    return DGX_TCL_OK;
 }

@@ -2622,7 +2622,9 @@ made while a script runs must be a list, run as one command`.
 
 ```
 uptime
-uptime since mark
+uptime since ?unit? mark
+uptime diff unit mark earlier
+uptime add mark count unit
 ```
 
 `uptime` is a command of DGX; Tcl has none. It returns the time since the
@@ -2637,6 +2639,39 @@ structure is a dictionary, `sec 3725 us 120400`.
 `mark`, a value of `uptime`, as an integer, which a script compares
 without taking the fields apart. An interval longer than 24.8 days does not
 fit in 32 bits and is an `integer overflow`.
+
+With a unit the result is in that unit, and a long interval fits too:
+
+| Unit | Result |
+| --- | --- |
+| `us` | microseconds, an `int64_t`, exact for any interval |
+| `ms` | milliseconds with a fraction, a float |
+| `s` | seconds with a fraction, a float |
+
+A float holds about seven digits: for exact figures of a long interval
+take `us`.
+
+- `uptime since unit mark` is the time from `mark` to now.
+- `uptime diff unit mark earlier` is the time from `earlier` to `mark`,
+  `mark` less `earlier`, below 0 when `mark` is the earlier one.
+- `uptime add mark count unit` returns a new mark, later than `mark` by
+  the interval, or earlier when `count` is below 0. `count` is an integer
+  or a float. The number and the unit may be one word too: `250ms`,
+  `1.5s`, `40us`.
+
+```tcl
+set mark {sec 10 us 900000}
+set later [uptime add $mark 250ms]
+puts $later
+puts "[uptime diff ms $later $mark] ms, [uptime diff us $later $mark] us"
+puts [uptime diff s $mark [uptime add $mark 1.5 s]]
+```
+
+```
+sec 11 us 150000
+250.0 ms, 250000 us
+-1.5
+```
 
 ```tcl
 set start [uptime]
@@ -2656,8 +2691,10 @@ expected a time uptime gave but got "bogus"
 ```
 
 That error has the error code `TCL VALUE UPTIME`, as Tcl codes a value of
-the wrong kind. A word other than `since` is the error
-`bad option "bogus": must be since`, with the code
+the wrong kind; that of an interval in one word that is none, `250` or
+`5min`, is `TCL VALUE INTERVAL`. Another unit is the error
+`bad unit "min": must be us, ms, or s`, and another word after `uptime`
+`bad option "bogus": must be add, diff, or since`, with the code
 `TCL LOOKUP INDEX option bogus`, as in Tcl.
 
 The interpreter has no calendar and no `clock`. The time of day, from SNTP
