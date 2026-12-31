@@ -1,5 +1,20 @@
 # Changes
 
+## 0.13.7 - 2026-12-31
+
+Arithmetic of times in Tcl, and structures as results of commands in C.
+
+Added:
+
+- Tcl: **`uptime diff unit mark earlier`** gives the time between two values of
+  `uptime`, in `us`, `ms` or `s`: microseconds as an `int64_t`, milliseconds and
+  seconds as a float. `uptime since` takes a unit too, `uptime since us $t`;
+  without one it gives whole milliseconds, as before.
+- Tcl: **`uptime add mark count unit`** gives a time later or earlier by an
+  interval, `uptime add $t 250 ms` or `uptime add $t 250ms`, for deadlines.
+- In C `dgx_tcl_return_struct()` makes a structure the result of a command. The
+  script reads its fields as `$t(hour)`. See docs/tcl-c-api-en.md.
+
 ## 0.13.6 - 2026-12-31
 
 E-paper of 16 grays with the IT8951, the displays of the M5Stack AtomS3 and
