@@ -1820,8 +1820,8 @@ dgx_tcl_status_t tcl_adc_read(dgx_tcl_call_t *call, int32_t channel, int32_t sam
   the command, `NULL` otherwise, see
   [Light contexts](#light-contexts). The other
   members are for [Pauses and bodies](#pauses-and-bodies).
-- `dgx_tcl_return_int()`, `_int64()`, `_float()`, `_bool()`, `_str()`, `_bytes()`
-  and `_value()` set the result, each replacing the result set before. A
+- `dgx_tcl_return_int()`, `_int64()`, `_float()`, `_bool()`, `_str()`, `_bytes()`,
+  `_value()` and `_struct()` set the result, each replacing the result set before. A
   list is built element by element, see [Values in C](#values-in-c).
   Without a result, the result is the empty string. Each of these calls
   returns `DGX_TCL_OK`, or `DGX_TCL_ERROR` with the error `out of memory`
@@ -2757,6 +2757,41 @@ it is read, and its text is a dictionary,
   `can't unset "settings": the variable lives in the memory of the program`.
 - `incr`, `append`, `lappend`, the commands of `dict`, `upvar` and
   `global` work on it and on its fields as on those of any structure.
+
+### A structure as a result
+
+`dgx_tcl_return_struct(call, &memory, &desc)` makes a structure in C the
+result of a command. The script gets a structure with the values the
+fields held at that moment, as `set copy $settings` gives, and the memory
+may be a local variable of the command:
+
+```c
+#define TM_FIELD(name) {#name, offsetof(struct tm, tm_##name), sizeof(int32_t), DGX_TCL_FIELD_INT32}
+static const dgx_tcl_field_t  tm_fields[] = {TM_FIELD(hour), TM_FIELD(min), TM_FIELD(sec)};
+static const dgx_tcl_struct_t tm_desc     = {"tm", tm_fields, 3};
+
+dgx_tcl_status_t app_daytime(dgx_tcl_call_t *call)
+{
+    time_t    now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    return dgx_tcl_return_struct(call, &tm, &tm_desc);
+}
+```
+
+```tcl
+set t [daytime]
+puts "$t(hour):$t(min)"
+```
+
+- The description is the one a line `struct` makes, `settings_desc` for
+  example, or a table written by hand as here. A line `struct` also tells
+  the compiler that the variable of its name has these fields alone; a
+  table written by hand names no variable. `name` is then of no use to
+  scripts.
+- The table must stay where it is as long as the interpreter lives, for
+  the structures made with it refer to it: make it `static const`.
+- A `string` field and an `int64` one are copied as the others are.
 
 ## References to objects
 

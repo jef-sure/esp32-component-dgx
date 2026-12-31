@@ -112,6 +112,17 @@ dgxt_status_t dgxt_clink_read(dgxt_mem_t *m, const dgxt_clink_t *l, dgxt_value_t
     return DGXT_OK;
 }
 
+dgx_tcl_status_t dgx_tcl_return_struct(dgx_tcl_call_t *call, const void *memory, const dgx_tcl_struct_t *desc)
+{
+    dgxt_mem_t        *m = call->tcl->config.memory;
+    const dgxt_clink_t l = {.mem = (uint8_t *)(uintptr_t)memory, .desc = desc}; /* only read */
+    dgxt_value_t       v;
+    if (dgxt_clink_read(m, &l, &v) != DGXT_OK) return dgxt_call_nomem(call);
+    dgx_tcl_status_t st = dgx_tcl_return_value(call, v);
+    dgxt_drop(m, v);
+    return st;
+}
+
 /* why a value does not fit: the end of a message that begins with the name of the variable, a text quoted in it cut as Tcl cuts it */
 static dgxt_cfit_status_t bad(char *why, const char *before, const char *text, size_t len, const char *after)
 {

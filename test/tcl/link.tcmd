@@ -10,6 +10,9 @@ struct settings settings_t {volume int8} {brightness uint8} {name string 16} {ga
 # a structure with integers of 64 bits
 struct stamps stamps_t {at int64} {n int32} {last int64}
 
+# returns a structure of its own memory
+command stamp {at int64} {n int 0}
+
 # keeps a global variable, or a field of one, and watches it
 command bind {name var}
 # writes a variable, as a command in C writes one it is given

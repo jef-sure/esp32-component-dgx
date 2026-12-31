@@ -1818,7 +1818,7 @@ dgx_tcl_status_t tcl_adc_read(dgx_tcl_call_t *call, int32_t channel, int32_t sam
   [Лёгкие контексты](#лёгкие-контексты). Остальные
   поля описаны в разделе [Паузы и тела](#паузы-и-тела).
 - Результат задают `dgx_tcl_return_int()`, `_int64()`, `_float()`, `_bool()`,
-  `_str()`, `_bytes()` и `_value()`, каждый вместо результата, заданного
+  `_str()`, `_bytes()`, `_value()` и `_struct()`, каждый вместо результата, заданного
   раньше.
   Список собирается по элементу, см. [Значения в C](#значения-в-c). Без
   результата команда возвращает пустую строку. Каждый из этих вызовов
@@ -2749,6 +2749,41 @@ static dgx_tcl_write_t settings_before(void *ctx, void *owner, int field, const 
   `can't unset "settings": the variable lives in the memory of the program`.
 - `incr`, `append`, `lappend`, команды `dict`, `upvar` и `global`
   работают с ней и её полями так же, как с полями любой структуры.
+
+### Структура как результат
+
+`dgx_tcl_return_struct(call, &memory, &desc)` делает структуру в C
+результатом команды. Скрипт получает структуру со значениями, которые были
+в полях в этот момент, как от `set copy $settings`, поэтому память может
+быть и локальной переменной команды:
+
+```c
+#define TM_FIELD(name) {#name, offsetof(struct tm, tm_##name), sizeof(int32_t), DGX_TCL_FIELD_INT32}
+static const dgx_tcl_field_t  tm_fields[] = {TM_FIELD(hour), TM_FIELD(min), TM_FIELD(sec)};
+static const dgx_tcl_struct_t tm_desc     = {"tm", tm_fields, 3};
+
+dgx_tcl_status_t app_daytime(dgx_tcl_call_t *call)
+{
+    time_t    now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    return dgx_tcl_return_struct(call, &tm, &tm_desc);
+}
+```
+
+```tcl
+set t [daytime]
+puts "$t(hour):$t(min)"
+```
+
+- Описание — то, что делает строка `struct`, например `settings_desc`, или
+  таблица, написанная вручную, как здесь. Строка `struct` ещё и сообщает
+  компилятору, что у переменной с её именем есть только эти поля; таблица,
+  написанная вручную, никакой переменной не называет, и `name` в ней для
+  скриптов ничего не значит.
+- Таблица должна оставаться на месте, пока живёт интерпретатор: на неё
+  ссылаются структуры, которые по ней сделаны. Поэтому она `static const`.
+- Поля `string` и `int64` копируются так же, как остальные.
 
 ## Ссылки на объекты
 

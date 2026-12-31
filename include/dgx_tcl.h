@@ -2148,6 +2148,16 @@ typedef void (*dgx_tcl_changed_func_t)(void *ctx, int field);
 dgx_tcl_status_t dgx_tcl_link_struct(dgx_tcl_t *tcl, const char *name, void *memory, const dgx_tcl_struct_t *desc, dgx_tcl_changed_func_t changed,
                                      void *ctx);
 
+/**
+ * @brief Make a structure the result of a command, as dgx_tcl_return_int() makes an integer: a structure of the script
+ * with the values the fields of @p memory hold now, which has nothing to do with that memory afterwards.
+ *
+ * @param memory The structure in C, on the stack of the command too.
+ * @param desc   Its description, made by dgx_tclc -H or written by hand; it must stay where it is.
+ * @return DGX_TCL_OK, or DGX_TCL_ERROR with the error out of memory set.
+ */
+dgx_tcl_status_t dgx_tcl_return_struct(dgx_tcl_call_t *call, const void *memory, const dgx_tcl_struct_t *desc);
+
 /** @brief What the function before a write of a variable in the memory of the program decides. */
 typedef enum
 {

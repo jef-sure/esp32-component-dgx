@@ -181,6 +181,14 @@ dgx_tcl_status_t tlink_poke(dgx_tcl_call_t *call, dgx_tcl_var_t name, dgx_tcl_va
     return dgx_tcl_return_int(call, 0);
 }
 
+dgx_tcl_status_t tlink_stamp(dgx_tcl_call_t *call, int64_t at, int32_t n)
+{
+    stamps_t         stamps = {.n = n, .last = -at, .at = at};
+    dgx_tcl_status_t st     = dgx_tcl_return_struct(call, &stamps, &stamps_desc);
+    memset(&stamps, 0xff, sizeof stamps); /* the result has values of its own */
+    return st;
+}
+
 static bool saw(int i, const char *text)
 {
     size_t n    = strlen(bound[i].log);
@@ -412,6 +420,23 @@ static void test_int64(void)
     CHECK(run(&tcl, "puts [catch {set stamps(at) -5000000000} e]$e; set stamps(at) 5000000000"));
     CHECK(said("1can't set \"stamps(at)\": the program refuses the value\n") && stamps.at == 5000000000);
     done(&tcl);
+}
+
+/* a structure a command returns: a value of the script, from memory that is gone */
+static void test_return_struct(void)
+{
+    dgx_tcl_t tcl;
+    program_reset();
+    CHECK(setup(&tcl, &memory));
+    CHECK(run(&tcl, "set a [stamp 5000000000 7]; set b $a; set b(n) text; puts $a; puts $b\n"
+                    "puts [dict get $a last],[llength $a]\n"
+                    "proc sum {s} {expr {$s(at) + $s(n)}}; puts [sum [stamp 2147483647 1]]; puts [catch {puts $a(none)} e]$e\n"
+                    "set l [list $a [stamp 1]]; puts $l(1.last)"));
+    CHECK(said("at 5000000000 n 7 last -5000000000\nat 5000000000 n text last -5000000000\n-5000000000,6\n2147483648\n"
+               "1can't read \"a(none)\": no such field in struct\n-1\n") &&
+          told(""));
+    done(&tcl);
+    CHECK(memory.used == 0);
 }
 
 static void test_link_refused(void)
@@ -813,6 +838,7 @@ static void test_oom(void)
                                 "catch {set settings {a b}} m\n"
                                 "set settings(name.0) xy\n"
                                 "append settings(name.0) z\n"
+                                "set r [stamp 4611686018427387904 1]\n"
                                 "puts \"$settings(name) $settings(volume) [catch {set settings(name) 0123456789abcdef} e] $e $title\"\n";
     dgxt_compile_error_t err;
     size_t               size;
@@ -848,6 +874,7 @@ int main(void)
     test_table();
     test_read_write();
     test_int64();
+    test_return_struct();
     test_link_refused();
     test_watch();
     test_paths();
