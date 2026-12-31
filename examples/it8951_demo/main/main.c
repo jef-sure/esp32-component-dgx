@@ -92,8 +92,8 @@ static void count(dgx_screen_t *scr)
     while (dgx_it8951_busy(scr)) vTaskDelay(1);
     ESP_LOGI(TAG, "A2: %d numbers, %d ms each", TIMES, (int)((esp_timer_get_time() - t0) / 1000 / TIMES));
     hold(3);
-    /* the last number in GC16 clears what is left of those before it */
-    dgx_it8951_refresh_area(scr, 0, 0, scr->width, scr->height, DGX_IT8951_GC16);
+    /* the last number in GC16, twice, clears what is left of those before it */
+    for (int i = 0; i < 2; ++i) dgx_it8951_refresh_area(scr, 0, 0, scr->width, scr->height, DGX_IT8951_GC16);
     hold(3);
 }
 

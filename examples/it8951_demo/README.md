@@ -27,8 +27,8 @@ The demo shows:
 - the 16 grays, and figures with hard and with soft edges;
 - the same strip of grays in every mode: GC16 and GL16 have 16 of them, DU4
   four, DU and A2 black and white;
-- a counter in A2, the fastest mode, then the last number again in GC16, which
-  clears what is left of those before it;
+- a counter in A2, the fastest mode, then the last number again in GC16,
+  twice, which clears what is left of those before it;
 - the eight ways the screen can lie on the panel, each with its axes, the
   letter F and its name; four of them are seen in a mirror;
 - the first picture again, which stays: the panel keeps it with no power.

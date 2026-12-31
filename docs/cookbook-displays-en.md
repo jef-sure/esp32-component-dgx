@@ -114,11 +114,11 @@ dgx_it8951_refresh(paper, DGX_IT8951_DU);            // sends this rectangle onl
 ```
 
 `DGX_IT8951_GC16` is for pictures, `DGX_IT8951_DU` and the faster
-`DGX_IT8951_A2` show black and white. They leave traces of the picture
-before: a refresh of the whole screen in GC16 now and then clears them. The
-call returns once the picture is sent, and `dgx_it8951_busy()` tells when
-the panel has changed. All the modes and their times: [Supported
-panels](panels-en.md).
+`DGX_IT8951_A2` show black and white. Traces of the
+picture before are left on the panel: now and then show the whole screen in
+GC16 twice, one after the other, which clears them. The call returns once the
+picture is sent, and `dgx_it8951_busy()` tells when the panel has changed. All
+the modes and their times: [Supported panels](panels-en.md).
 
 ## A MIPI-DSI display without tearing
 

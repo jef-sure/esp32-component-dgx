@@ -581,8 +581,19 @@ every line or paragraph, each waited for, takes that time again and again.
 A mode of fewer grays shows those of the picture rounded to its own. The
 picture keeps them, and the next `dgx_it8951_refresh()` in a mode of 16
 grays shows them. A2 takes the panel only from black and white: show the
-area by DU or GC16 in black and white before the first A2. After a number of
-fast refreshes, one of the whole screen in GC16 clears the traces.
+area by DU or GC16 in black and white before the first A2.
+
+Faint traces of the picture before stay on the panel, black text on grays
+above all, and one refresh in GC16 does not remove them. Two of the whole
+screen, one after the other, do, in 1.3 s on an M5Paper, and so does
+`dgx_it8951_clear()` before the picture, in 1.9 s together with it. A program
+that shows pages of text needs that once in a few pages, not for each:
+
+```c
+// the page is drawn: shown twice, it leaves nothing of the pages before
+dgx_it8951_refresh(paper, DGX_IT8951_GC16);
+dgx_it8951_refresh_area(paper, 0, 0, paper->width, paper->height, DGX_IT8951_GC16);
+```
 
 Sending comes before the change: 112 ms for all of 960x540 at 20 MHz, less
 for a part. DU and A2 are sent at a bit a pixel, in 60 ms, when x of the
@@ -601,6 +612,7 @@ the same as `dgx_it8951_busy()`.
 `dgx_it8951_clear()` makes the panel white whatever it shows, in 1.4 s: call
 it when the power of the panel has been off, for the controller does not
 know then what is on it. `dgx_it8951_sleep()` puts the controller to sleep;
-the next refresh wakes it, in 30 to 40 ms. The voltage VCOM of the panel is
-left as the controller has it.
+the next refresh wakes it, in 20 to 40 ms. The voltage VCOM of the panel is
+left as the controller has it: an M5Paper with -2.80 V there showed traces at
+-2.30 V too.
 [examples/it8951_demo](../examples/it8951_demo) is a working program.

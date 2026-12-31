@@ -58,7 +58,8 @@ void dgx_it8951_refresh(dgx_screen_t *scr, dgx_it8951_mode_t mode);
  *
  * As dgx_it8951_refresh(), for a rectangle of the program's choice, cut by
  * the screen. What was drawn outside it waits for the next refresh. The
- * whole screen in DGX_IT8951_GC16 clears what faster modes have left behind.
+ * whole screen in DGX_IT8951_GC16, twice in a row, clears the traces of the
+ * pictures before; once leaves some of them.
  *
  * @param scr  Screen created by dgx_it8951_init().
  * @param x,y  The top-left corner.
@@ -93,7 +94,7 @@ void dgx_it8951_clear(dgx_screen_t *scr);
  * @brief Put the controller to sleep once the panel has finished.
  *
  * The panel keeps its picture and the controller its memory. The next
- * refresh wakes the controller by itself, in 30 to 40 ms.
+ * refresh wakes the controller by itself, in 20 to 40 ms.
  *
  * @param scr Screen created by dgx_it8951_init().
  */

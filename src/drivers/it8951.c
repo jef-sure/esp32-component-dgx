@@ -390,7 +390,12 @@ static bool it8951_load_grays(dgx_it8951_t *scr, const it8951_rect_t *r, int mod
     return lost != 0;
 }
 
-/* a bit a pixel can be sent: the rows of the panel are those of the screen, from left to right, and begin at whole bytes */
+/*
+ * A bit a pixel can be sent: the rows of the panel are those of the screen,
+ * from left to right, and the ends are multiples of 32. With the left end at
+ * a multiple of 16 alone the memory of the controller is right, but an
+ * M5Paper shows the first 16 pixels wrong.
+ */
 static bool it8951_bits_fit(const dgx_it8951_t *scr, const it8951_rect_t *area)
 {
     const dgx_screen_t *s = &scr->base.base;

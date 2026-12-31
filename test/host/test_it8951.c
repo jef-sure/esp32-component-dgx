@@ -188,7 +188,7 @@ static void show_area(int x, int y, int w, int h, int mode)
         return;
     }
     if (busy + 1 > most_engines) most_engines = busy + 1;
-    if (one_bit && ((x | w) & 15)) VIOLATION("a bit a pixel for %d,%d %dx%d", x, y, w, h);
+    if (one_bit && ((x & 31) || ((x + w) & (x + w == pw ? 15 : 31)))) VIOLATION("a bit a pixel for %d,%d %dx%d", x, y, w, h);
     engine[slot].x = x, engine[slot].y = y, engine[slot].w = w, engine[slot].h = h, engine[slot].left = rnd(3, 40);
     ++refreshes, bit_refreshes += one_bit, last_mode = mode;
     for (int j = y; j < y + h; ++j) {
@@ -534,10 +534,10 @@ static void test_panel(int w, int h, uint32_t buffer_len, gpio_num_t rst, int ro
             for (int k = rnd(1, 4); k > 0; --k) draw_something(scr);
             if (rnd(0, 9) == 0) dgx_it8951_sleep(scr);
             if (rnd(0, 2)) {
-                /* a rectangle; on the panel at multiples of 32 pixels now and then */
+                /* a rectangle; on the panel at multiples of 16 pixels now and then, one of 32 or not */
                 int x = rnd(-9, scr->width), y = rnd(-9, scr->height), aw = rnd(-1, scr->width), ah = rnd(-1, scr->height / 2);
-                if (rnd(0, 1) && !scr->swap_xy) x = x / 32 * 32, aw = aw / 32 * 32;
-                if (rnd(0, 1) && scr->swap_xy) y = y / 32 * 32, ah = ah / 32 * 32;
+                if (rnd(0, 1) && !scr->swap_xy) x = x / 16 * 16, aw = aw / 16 * 16;
+                if (rnd(0, 1) && scr->swap_xy) y = y / 16 * 16, ah = ah / 16 * 16;
                 dgx_it8951_refresh_area(scr, x, y, aw, ah, mode);
                 expect(scr, x, y, aw, ah, mode);
             } else {
