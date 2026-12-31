@@ -114,6 +114,7 @@ static bool     dgx_spi_keeps(dgx_spi_dev_t *dev);
 static void     dgx_spi_let_go(dgx_spi_dev_t *dev);
 static void     dgx_spi_two_clocks(dgx_spi_dev_t *dev, const dgx_spi_options_t *options);
 static void     dgx_spi_set_clock(dgx_spi_dev_t *dev, bool slow);
+static int      dgx_spi_reckon_clock(dgx_spi_dev_t *dev, int hz, int *khz, spi_ll_clock_val_t *clock);
 static unsigned dgx_spi_psram_align(void);
 static bool     dgx_spi_dma_reaches(spi_host_device_t host_id, const void *pixels);
 static void     dgx_spi_check_result(dgx_spi_dev_t *dev, esp_err_t rc, const spi_transaction_t *trans, const char *what);
@@ -357,8 +358,8 @@ DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const ui
 
 /*
  * Data both ways: a controller with no D/C line may answer, as an IT8951
- * does. At the clock of pixels, by the registers of the host on a held bus:
- * after a transfer by them, a read of the driver of IDF, which goes by DMA,
+ * does. At the clock of pixels or a slower one, by the registers of the
+ * host on a held bus: after a transfer by them, a read of the driver of IDF, which goes by DMA,
  * loses its last byte on an ESP32, and taking the bus anew does not help.
  * The delay of MISO is that of the last transfer of the driver, of another
  * device perhaps, whose slower clock has it half a clock later: none here.
@@ -366,7 +367,7 @@ DGX_HOT static void dgx_spi_send_data(struct dgx_bus_protocols_t *_bus, const ui
  * only sends: the answer would be read after the bytes sent, not with them.
  * What a transfer of dgx_spi_dev_direct_start() needs is set back after it.
  */
-static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len, bool more)
+static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *out, uint8_t *in, uint32_t len, int most_hz, bool more)
 {
     dgx_spi_bus_t *bus = (dgx_spi_bus_t *)_bus;
     /* between two parts nothing was sent, and the bus is not let go of, as dgx_spi_dev_ready() would do */
@@ -383,6 +384,17 @@ static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *ou
     spi_ll_set_half_duplex(hw, false);
     spi_ll_set_miso_delay(hw, 0, 0);
     spi_ll_enable_miso(hw, 1);
+    /* the clock is that of the device now: dgx_spi_dev_ready() sees to it, and a part before this one has set it back */
+    const spi_ll_clock_val_t own = hw->clock.val;
+    int                      khz = 0, got = 0;
+    spi_ll_clock_val_t       slow;
+    /* IDF gives the nearest clock there is, a faster one perhaps: less is asked for then */
+    for (int hz = most_hz; hz > 0; hz -= hz / 16 + 1) {
+        got = dgx_spi_reckon_clock(&bus->dev, hz, &khz, &slow);
+        if (got <= most_hz) break;
+    }
+    const bool slower = got > 0 && got <= most_hz && most_hz / 1000 < khz;
+    if (slower) spi_ll_master_set_clock_by_reg(hw, &slow);
     while (len) {
         const uint32_t piece = len < DGX_SPI_DIRECT_BYTES * 8u ? len : DGX_SPI_DIRECT_BYTES * 8u;
         uint32_t       words[DGX_SPI_DIRECT_BYTES / 4];
@@ -394,6 +406,7 @@ static bool dgx_spi_exchange(struct dgx_bus_protocols_t *_bus, const uint8_t *ou
         memcpy(in, words, piece / 8u);
         out += piece / 8u, in += piece / 8u, len -= piece;
     }
+    if (slower) spi_ll_master_set_clock_by_reg(hw, &own);
     spi_ll_enable_miso(hw, 0);
     bus->exchanging = more;
     if (!more) dgx_spi_dev_release(_bus);
@@ -794,20 +807,27 @@ dgx_bus_protocols_t *dgx_spi_dev_attach(dgx_spi_dev_t *dev, spi_host_device_t ho
  */
 
 /*
- * The clock register for init_hz is reckoned from the one the driver has set
- * for the device and the clock the device has got: their product is what the
- * host divides, behind the dividers of its source some chips have, so those
- * stay as they are.
+ * The clock register for another clock is reckoned from the one the driver has
+ * set for the device and the clock the device has got: their product is what
+ * the host divides, behind the dividers of its source some chips have, so
+ * those stay as they are. Returns the clock it comes to, 0 when that of the
+ * device, `khz`, is not known.
  */
-static void dgx_spi_learn_clocks(dgx_spi_dev_t *dev)
+static int dgx_spi_reckon_clock(dgx_spi_dev_t *dev, int hz, int *khz, spi_ll_clock_val_t *clock)
 {
     spi_dev_t     *hw    = (spi_dev_t *)dev->hw;
     const uint32_t pre   = hw->clock.clkdiv_pre, n = hw->clock.clkcnt_n;
     const uint32_t ratio = hw->clock.clk_equ_sysclk ? 1u : (pre + 1u) * (n + 1u);
-    int            khz   = 0;
-    if (spi_device_get_actual_freq(dev->spi, &khz) != ESP_OK) khz = 0;
+    if (spi_device_get_actual_freq(dev->spi, khz) != ESP_OK) *khz = 0;
+    return *khz ? spi_ll_master_cal_clock((int)((uint32_t)*khz * 1000u * ratio), hz, 128, clock) : 0;
+}
+
+static void dgx_spi_learn_clocks(dgx_spi_dev_t *dev)
+{
+    spi_dev_t         *hw   = (spi_dev_t *)dev->hw;
+    int                khz  = 0;
     spi_ll_clock_val_t slow = 0;
-    const int          hz   = spi_ll_master_cal_clock((int)((uint32_t)khz * 1000u * ratio), dev->init_hz, 128, &slow);
+    const int          hz   = dgx_spi_reckon_clock(dev, dev->init_hz, &khz, &slow);
     (void)hz; /* for a log that is off */
     dev->clock_fast = hw->clock.val;
     dev->clock_slow = (uint32_t)slow;

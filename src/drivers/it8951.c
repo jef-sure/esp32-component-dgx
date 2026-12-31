@@ -14,8 +14,8 @@
  * takes it: a load has one of four turns, and the four mirrored ways of a
  * screen are those with the rows sent from right to left.
  *
- * A large area of black and white goes at a bit a pixel, in a quarter of
- * the time. The controller has no such load: the bits go as a picture of 8
+ * A large area of black and white goes at a bit a pixel, in half the
+ * time. The controller has no such load: the bits go as a picture of 8
  * bits an eighth as wide, and a register has the refresh take every byte
  * for eight pixels. The register holds for the whole panel, so it is
  * changed only while nothing is being refreshed.
@@ -62,6 +62,10 @@
 #define IT8951_LOAD_8BPP       0x0030
 
 #define IT8951_MODE_INIT 0 ///< to white from anything
+
+#define IT8951_FALL_US    10        ///< until HRDY tells of what has just been sent
+#define IT8951_INFO_HZ    1000000   ///< what the controller tells of itself comes right at
+#define IT8951_INFO_TRIES 50        ///< 7 ms each
 
 #define IT8951_AREAS     16 ///< the engines of the controller: as many areas at once
 #define IT8951_BIT_ALIGN 32 ///< an area of a bit a pixel begins and ends at a multiple of it, or ends with the panel
@@ -126,14 +130,14 @@ static inline bool it8951_overlap(const it8951_rect_t *a, const it8951_rect_t *b
 static void it8951_ready(dgx_it8951_t *scr)
 {
     scr->bus->sync_write(scr->bus);
-    /* mostly it is ready at once or within some microseconds */
+    /* mostly it is ready at once or within some microseconds, and after a few commands within some milliseconds */
     for (int i = 0; i < 100; ++i) {
         if (dgx_gpio_get_level(scr->hrdy)) return;
         dgx_delay_us(1);
     }
     for (uint32_t polls = 1; !dgx_gpio_get_level(scr->hrdy); ++polls) {
-        dgx_delay(10);
-        if (polls % 6000u == 0) ESP_LOGE(TAG, "HRDY (GPIO %d) has been low for %u min at least: is the panel powered?", (int)scr->hrdy, (unsigned)(polls / 6000u));
+        dgx_delay(polls < 100u ? 1 : 10);
+        if (polls % 6100u == 0) ESP_LOGE(TAG, "HRDY (GPIO %d) has been low for %u min at least: is the panel powered?", (int)scr->hrdy, (unsigned)(polls / 6100u));
     }
 }
 
@@ -152,23 +156,24 @@ static void it8951_command(dgx_it8951_t *scr, uint16_t cmd, const uint16_t *args
 }
 
 /*
- * The words the command before has the controller send, 20 at most. HRDY is
- * looked at after the first word of the transfer and after the word of
- * nothing that comes back next: read without a pause, the controller of an
- * M5Paper sends its first word three times, and the others late.
+ * The words the command before has the controller send, at the clock given or
+ * that of the bus, 0. HRDY is looked at before the word of nothing and before
+ * the answer, and not at once after what went before, the command as well: it
+ * takes a moment to fall.
  */
-static bool it8951_read(dgx_it8951_t *scr, uint16_t *words, int count)
+static bool it8951_read(dgx_it8951_t *scr, uint16_t *words, int count, int hz)
 {
     uint8_t *out = scr->bus->buffer, *in = out + 64; /* on a word of memory, for DMA */
     memset(out, 0, 64);
     out[0] = IT8951_READ >> 8;
-    it8951_ready(scr);
-    if (!scr->bus->exchange(scr->bus, out, in, 16, true)) return false;
-    out[0] = 0;
-    it8951_ready(scr);
-    if (!scr->bus->exchange(scr->bus, out, in, 16, true)) return false;
-    it8951_ready(scr);
-    if (!scr->bus->exchange(scr->bus, out, in, (uint32_t)count * 16u, false)) return false;
+    scr->bus->sync_write(scr->bus);
+    /* what comes back with the first word of the transfer and with the next, a word of nothing, is no part of the answer */
+    for (int part = 0; part < 3; ++part) {
+        dgx_delay_us(IT8951_FALL_US);
+        it8951_ready(scr);
+        if (!scr->bus->exchange(scr->bus, out, in, part < 2 ? 16u : (uint32_t)count * 16u, hz, part < 2)) return false;
+        out[0] = 0;
+    }
     for (int i = 0; i < count; ++i) words[i] = (uint16_t)(in[2 * i] << 8 | in[2 * i + 1]);
     return true;
 }
@@ -182,7 +187,36 @@ static uint16_t it8951_reg_read(dgx_it8951_t *scr, uint16_t reg)
 {
     uint16_t value = 0xffff;
     it8951_command(scr, IT8951_CMD_REG_READ, &reg, 1);
-    return it8951_read(scr, &value, 1) ? value : 0xffff;
+    return it8951_read(scr, &value, 1, 0) ? value : 0xffff;
+}
+
+/*
+ * What the controller tells of itself: 20 words, the first four the size of
+ * the panel and the place of the picture. The controller has every word
+ * ready in its own time, and one read before that is the word before it once
+ * more, or a mixture of both. An M5Paper answered wrong in half of the reads
+ * or more at 20 MHz, HRDY looked at before every word, in 6 of 100 at 2 MHz
+ * and in none of 300 at 1. The programming guide of ITE (v2.7, 3.5) has a
+ * slower clock here as well. To be safe an answer with two neighbours alike
+ * among the four is passed over, and one is taken when it is the same as the
+ * last that was not. The panels are not square, and none has the picture where
+ * its neighbours would be alike.
+ */
+static bool it8951_device_info(dgx_it8951_t *scr, uint16_t about[4])
+{
+    uint16_t info[20], last[4] = {0};
+    for (int i = 0; i < IT8951_INFO_TRIES; ++i) {
+        it8951_command(scr, IT8951_CMD_DEVICE_INFO, NULL, 0);
+        if (!it8951_read(scr, info, 20, IT8951_INFO_HZ)) return false;
+        memcpy(about, info, sizeof(last));
+        if (info[0] == info[1] || info[1] == info[2] || info[2] == info[3]) continue;
+        if (info[0] < 32 || info[1] < 32 || info[0] > 4096 || info[1] > 4096) continue;
+        if (memcmp(info, last, sizeof(last)) == 0) return true;
+        memcpy(last, info, sizeof(last));
+    }
+    ESP_LOGE(TAG, "the controller answers with a panel of %ux%u, the picture at %04x%04x: is MISO wired, is the SPI clock no faster than 20 MHz?", about[0], about[1],
+             about[3], about[2]);
+    return false;
 }
 
 /* ---- the panel at work ---- */
@@ -356,62 +390,42 @@ static bool it8951_load_grays(dgx_it8951_t *scr, const it8951_rect_t *r, int mod
     return lost != 0;
 }
 
+/* a bit a pixel can be sent: the rows of the panel are those of the screen, from left to right, and begin at whole bytes */
+static bool it8951_bits_fit(const dgx_it8951_t *scr, const it8951_rect_t *area)
+{
+    const dgx_screen_t *s = &scr->base.base;
+    if (s->swap_xy || s->dir_x == DgxScreenRightLeft || (s->width & 1)) return false;
+    return !(area->left % IT8951_BIT_ALIGN) && (!(area->right % IT8951_BIT_ALIGN) || (area->right == scr->pw && !(scr->pw % 16)));
+}
+
 /*
- * The rectangle of the panel at a bit a pixel, its left and right multiples
- * of 16 at least. In a word the byte of pixels 8 to 15 comes first, and the lowest bit
- * of a byte is its left pixel. The controller would turn whole bytes, so
- * the picture is turned here, as many rows of the panel at a time as a half
- * of the buffer takes: each reads short runs of the virtual screen along
- * its rows, which the cache of PSRAM keeps up with. True when a gray was rounded.
+ * The rectangle of the panel at a bit a pixel, where it8951_bits_fit(). In a
+ * word the byte of pixels 8 to 15 comes first, and the lowest bit of a byte is
+ * its left pixel. The controller would turn whole bytes, so a screen turned any
+ * other way goes at four bits a pixel: turning the bits here took longer than
+ * sending those, 123 to 174 ms for the panel of an M5Paper in place of 112.
+ * True when a gray was rounded.
  */
 static bool it8951_load_bits(dgx_it8951_t *scr, const it8951_rect_t *r)
 {
     const dgx_screen_t *s     = &scr->base.base;
-    const bool          rl    = s->dir_x == DgxScreenRightLeft, bt = s->dir_y == DgxScreenBottomTop;
+    const bool          bt    = s->dir_y == DgxScreenBottomTop;
     const int           bytes = (r->right - r->left) / 8;
     uint8_t             lost  = 0;
     it8951_out_t        out;
     it8951_load_begin(scr, &out, IT8951_LOAD_8BPP, r->left / 8, r->top, bytes, r->bottom - r->top);
-    const int most = (int)(out.room / (size_t)bytes);
-    for (int top = r->top, rows; top < r->bottom; top += rows) {
-        rows        = r->bottom - top < most ? r->bottom - top : most;
-        uint8_t *to = it8951_load_room(scr, &out, (size_t)bytes * (size_t)rows);
-        memset(to, 0, (size_t)bytes * (size_t)rows);
-        if (!s->swap_xy && !rl && !(s->width & 1)) {
-            for (int i = 0; i < rows; ++i) {
-                const int      y   = bt ? scr->ph - 1 - top - i : top + i;
-                const uint8_t *src = scr->base.v_array + ((size_t)y * (size_t)s->width + (size_t)r->left) / 2u;
-                for (int b = 0; b < bytes; ++b, src += 4) {
-                    uint8_t bits = 0;
-                    for (int k = 0; k < 4; ++k) {
-                        const uint8_t two = src[k], ink = (uint8_t)~two;
-                        bits |= (uint8_t)((ink >> 7 | (ink >> 2 & 2)) << (2 * k));
-                        lost |= two ^ (uint8_t)((two >> 7) * 0xf0u | (two >> 3 & 1u) * 0x0fu);
-                    }
-                    to[i * bytes + (b ^ 1)] = bits;
-                }
+    for (int row = r->top; row < r->bottom; ++row) {
+        uint8_t       *to  = it8951_load_room(scr, &out, (size_t)bytes);
+        const int      y   = bt ? scr->ph - 1 - row : row;
+        const uint8_t *src = scr->base.v_array + ((size_t)y * (size_t)s->width + (size_t)r->left) / 2u;
+        for (int b = 0; b < bytes; ++b, src += 4) {
+            uint8_t bits = 0;
+            for (int k = 0; k < 4; ++k) {
+                const uint8_t two = src[k], ink = (uint8_t)~two;
+                bits |= (uint8_t)((ink >> 7 | (ink >> 2 & 2)) << (2 * k));
+                lost |= two ^ (uint8_t)((two >> 7) * 0xf0u | (two >> 3 & 1u) * 0x0fu);
             }
-            continue;
-        }
-        /* the same rows on the screen, walked along its own rows */
-        int sl, sr, st, sb;
-        dgx_soft_turn_pixel(s, scr->pw, scr->ph, r->left, top, &sl, &st);
-        dgx_soft_turn_pixel(s, scr->pw, scr->ph, r->right - 1, top + rows - 1, &sr, &sb);
-        if (sl > sr) DGX_INT_SWAP(sl, sr);
-        if (st > sb) DGX_INT_SWAP(st, sb);
-        for (int sy = st; sy <= sb; ++sy) {
-            uint32_t p = (uint32_t)sy * (uint32_t)s->width + (uint32_t)sl;
-            for (int sx = sl; sx <= sr; ++sx, ++p) {
-                const uint8_t byte = scr->base.v_array[p / 2u], gray = p & 1u ? byte & 15 : byte >> 4;
-                if (gray & 8) {
-                    lost |= gray ^ 15;
-                    continue;
-                }
-                lost |= gray;
-                const int ax = s->swap_xy ? sy : sx, ay = s->swap_xy ? sx : sy;
-                const int px = (rl ? scr->pw - 1 - ax : ax) - r->left, py = (bt ? scr->ph - 1 - ay : ay) - top;
-                to[py * bytes + (px >> 3 ^ 1)] |= (uint8_t)(1u << (px & 7));
-            }
+            to[b ^ 1] = bits;
         }
     }
     it8951_load_end(scr, &out);
@@ -453,8 +467,7 @@ static void it8951_refresh_rect(dgx_it8951_t *scr, const it8951_rect_t *r, dgx_i
      * A bit a pixel where the ends allow it. Not when that would have to wait
      * for grays under way elsewhere: four bits go at once.
      */
-    const bool fits = !(area.left % IT8951_BIT_ALIGN) && (!(area.right % IT8951_BIT_ALIGN) || (area.right == scr->pw && !(scr->pw % 16)));
-    const bool one_bit = (mode == DGX_IT8951_DU || mode == DGX_IT8951_A2) && fits && (scr->one_bit || !it8951_showing(scr));
+    const bool one_bit = (mode == DGX_IT8951_DU || mode == DGX_IT8951_A2) && it8951_bits_fit(scr, &area) && (scr->one_bit || !it8951_showing(scr));
     it8951_set_bits(scr, one_bit);
     const bool lost = one_bit ? it8951_load_bits(scr, &area) : it8951_load_grays(scr, r, mode);
     it8951_show(scr, &area, mode);
@@ -566,14 +579,9 @@ static bool it8951_start(dgx_it8951_t *scr, gpio_num_t rst)
     }
     it8951_command(scr, IT8951_CMD_SYS_RUN, NULL, 0);
     it8951_reg_write(scr, IT8951_REG_I80CPCR, 1);
-    uint16_t info[20];
-    it8951_command(scr, IT8951_CMD_DEVICE_INFO, NULL, 0);
-    if (!it8951_read(scr, info, 20)) return false;
+    uint16_t info[4];
+    if (!it8951_device_info(scr, info)) return false;
     scr->pw = info[0], scr->ph = info[1];
-    if (scr->pw < 32 || scr->ph < 32 || scr->pw > 4096 || scr->ph > 4096) {
-        ESP_LOGE(TAG, "the controller answers with a panel of %dx%d: is MISO wired, is the SPI clock no faster than 20 MHz?", scr->pw, scr->ph);
-        return false;
-    }
     scr->picture = info[2] | (uint32_t)info[3] << 16;
     it8951_reg_write(scr, IT8951_REG_LISAR + 2, info[3]);
     it8951_reg_write(scr, IT8951_REG_LISAR, info[2]);

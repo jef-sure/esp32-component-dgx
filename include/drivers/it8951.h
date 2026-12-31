@@ -32,7 +32,7 @@ typedef enum dgx_it8951_mode_t {
 /**
  * @brief Show what has been drawn since the last refresh.
  *
- * The rectangle around everything drawn is sent to the controller, 105 ms
+ * The rectangle around everything drawn is sent to the controller, 112 ms
  * for the whole of 960x540 at 20 MHz, and the panel starts changing it.
  * The call returns then; dgx_it8951_busy() tells when the panel has
  * finished. With nothing drawn it does nothing.
@@ -93,7 +93,7 @@ void dgx_it8951_clear(dgx_screen_t *scr);
  * @brief Put the controller to sleep once the panel has finished.
  *
  * The panel keeps its picture and the controller its memory. The next
- * refresh wakes the controller by itself, in 5 ms.
+ * refresh wakes the controller by itself, in 30 to 40 ms.
  *
  * @param scr Screen created by dgx_it8951_init().
  */

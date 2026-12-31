@@ -5,6 +5,7 @@
  * start of a transfer and whether one is under way are the model's, in the
  * tests that build the SPI bus.
  */
+#include <stdlib.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -36,6 +37,7 @@ typedef struct spi_dev_t {
     uint16_t        command; /* the opcode of a command phase, as given */
     uint64_t        address; /* the address of an address phase, as given */
     bool            miso, mosi, dma_tx, dma_rx;
+    bool            half_duplex; /* what is read comes after what is sent, not with it */
     bool            keep_cs; /* chip select stays active after a transfer */
     int             miso_delay;
     size_t          bitlen, miso_bitlen;
@@ -55,16 +57,21 @@ static inline int spi_ll_model_clock(const spi_dev_t *hw, int fapb)
     return hw->clock.clk_equ_sysclk ? fapb : fapb / (int)((hw->clock.clkdiv_pre + 1u) * (hw->clock.clkcnt_n + 1u));
 }
 
-/* the register for the clock asked for or the next lower one, by the two dividers where one does not reach */
+/* the register for the clock nearest to the one asked for, a faster one perhaps, as IDF has it */
 static inline int spi_ll_master_cal_clock(int fapb, int hz, int duty_cycle, spi_ll_clock_val_t *out_reg)
 {
     (void)duty_cycle;
     spi_dev_t d = {0};
-    if (hz >= fapb) d.clock.clk_equ_sysclk = 1;
-    else {
-        uint32_t ratio = ((uint32_t)fapb + (uint32_t)hz - 1u) / (uint32_t)hz, pre = (ratio + 63u) / 64u;
-        d.clock.clkdiv_pre = pre - 1u;
-        d.clock.clkcnt_n   = (ratio + pre - 1u) / pre - 1u;
+    if (hz > fapb / 4 * 3) {
+        d.clock.clk_equ_sysclk = 1;
+    } else {
+        int least = -1;
+        for (int n = 2; n <= 64; ++n) {
+            int pre = (fapb / n + hz / 2) / hz;
+            pre     = pre < 1 ? 1 : pre > 8192 ? 8192 : pre;
+            const int off = abs(fapb / (pre * n) - hz);
+            if (least < 0 || off <= least) least = off, d.clock.clkdiv_pre = (uint32_t)pre - 1u, d.clock.clkcnt_n = (uint32_t)n - 1u;
+        }
     }
     *out_reg = d.clock.val;
     return spi_ll_model_clock(&d, fapb);
@@ -121,6 +128,11 @@ static inline void spi_ll_dma_tx_enable(spi_dev_t *hw, bool enable)
 static inline void spi_ll_dma_rx_enable(spi_dev_t *hw, bool enable)
 {
     hw->dma_rx = enable;
+}
+
+static inline void spi_ll_set_half_duplex(spi_dev_t *hw, bool half_duplex)
+{
+    hw->half_duplex = half_duplex;
 }
 
 static inline void spi_ll_master_keep_cs(spi_dev_t *hw, int keep_active)

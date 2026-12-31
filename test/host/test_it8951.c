@@ -2,8 +2,9 @@
  * The IT8951 driver against a model of the controller, as one with a panel
  * of 960x540 behaves: transfers of 16-bit words that begin with 6000h (a
  * command), 0000h (data) or 1000h (a read); HRDY low for a while after any
- * of them, and nothing taken then; a read that goes on without a pause after
- * its first two words answered late; the picture a byte a pixel in its memory,
+ * of them, and nothing taken then; the words of a long answer now and then
+ * late, and then the word before once more, a violation when they are read
+ * faster than at 1 MHz; the picture a byte a pixel in its memory,
  * turned while it is loaded, a row of a load beginning at a multiple of a
  * word; a refresh of a bit a pixel by a register the whole panel shares;
  * grays that a mode does not have left on the glass as they were. What the
@@ -45,6 +46,9 @@ static esp_err_t pin_set_direction(gpio_num_t pin, gpio_mode_t mode)
 #define dgx_gpio_set_level(pin, level)    pin_set_level(pin, level)
 #define dgx_gpio_set_direction(pin, mode) pin_set_direction(pin, mode)
 #define dgx_gpio_get_level(pin)           hrdy_level(pin)
+
+static uint32_t paused_us; /* since the last transfer */
+#define dgx_delay_us(us) ((void)(paused_us += (us)))
 
 static bool no_memory;
 
@@ -214,6 +218,8 @@ static void show_area(int x, int y, int w, int h, int mode)
     }
 }
 
+static int  infos, info_bad; /* how often the controller was asked of itself, and which answer has a wrong size, the first is 1 */
+
 static void take_command(uint16_t c)
 {
     if (asleep && c != 0x0001) VIOLATION("command %04x in sleep", c);
@@ -240,6 +246,7 @@ static void take_command(uint16_t c)
     case 0x0302:
         memset(answer, 0, sizeof(answer));
         answer[0] = (uint16_t)pw, answer[1] = (uint16_t)ph, answer[2] = (uint16_t)PICTURE, answer[3] = (uint16_t)(PICTURE >> 16);
+        if (++infos == info_bad) answer[1] = answer[0];
         answers = 20;
         break;
     default:
@@ -268,7 +275,7 @@ static void take_data(uint16_t v)
         answers = 1;
     } else if (cmd == 0x0011 && nargs == 2) {
         if ((args[0] == 0x113A || args[0] == 0x1250) && engines_at_work()) VIOLATION("register %04x changed under a refresh", args[0]);
-        regs[args[0] & 0x1fff] = v;
+        regs[args[0] & 0x1fff] = args[0] == 0x020A ? v & 0x3ff : v; /* the high part of an address of 26 bits */
     } else if (cmd == 0x0021 && nargs == 5) {
         load.big = args[0] >> 8 & 1, load.bpp = args[0] >> 4 & 3, load.turn = args[0] & 3;
         load.x = args[1], load.y = args[2], load.w = args[3], load.h = args[4], load.row = load.word = 0;
@@ -282,19 +289,29 @@ static void take_data(uint16_t v)
     }
 }
 
-static int read_words; /* chip select is low, and so many words of a read have gone */
+static int  read_hz; /* what a read is not to go faster than, 0 for the clock of the bus */
+static int  late_words = 12; /* of a hundred in a long answer */
+static long late_seen;
+static int  read_words; /* chip select is low, and so many words of a read have gone */
 
-/* a part of a read: two words of nothing, then the answer. Without a look at HRDY before the word of nothing and the
-   first of the answer, the first word of the answer comes again in place of those that are not ready */
+/* a part of a read: two words of nothing, then the answer, HRDY looked at before each of the three, and not at once: it
+   falls a moment after what went before. In an answer of many words one may be late, which nothing tells of: it is the one
+   before it once more, and those after it are that much later, until the controller has caught up. A register comes in time */
 static void read_part(const uint8_t *bytes, uint32_t n, uint8_t *in, bool more)
 {
     static int late;
     if (!read_words) late = 0;
+    if (paused_us < 5) VIOLATION("word %d of a read at once", read_words);
     for (uint32_t i = 0; i + 1 < n; i += 2, ++read_words) {
         if (!read_words && (bytes[0] << 8 | bytes[1]) != 0x1000) VIOLATION("a read of kind %02x%02x", bytes[0], bytes[1]);
         if (i && read_words < 3) {
             VIOLATION("word %d of a read without a look at HRDY", read_words);
             ++late;
+        }
+        if (read_words >= 2 && !i && answers > 1 && (!read_hz || read_hz > 1000000)) VIOLATION("a long answer read at %d Hz", read_hz);
+        if (read_words > 2 && answers > 1) {
+            if (rnd(0, 99) < late_words) ++late, ++late_seen;
+            else if (late && rnd(0, 1)) late = 0;
         }
         uint16_t v = 0xA5A5;
         if (read_words > 1) {
@@ -320,8 +337,10 @@ static void transfer(const uint8_t *bytes, uint32_t n, uint8_t *in, bool more)
     if (n < (in ? 2 : 4) || n % 2) VIOLATION("a transfer of %u bytes", (unsigned)n);
     if (in) {
         read_part(bytes, n, in, more);
+        paused_us = 0;
         return;
     }
+    paused_us = 0;
     if (read_words) VIOLATION("a read not finished");
     const unsigned kind = (unsigned)(bytes[0] << 8 | bytes[1]);
     if (kind == 0x6000) {
@@ -371,8 +390,9 @@ static void line_write_data_async(struct dgx_bus_protocols_t *bus, const uint8_t
 
 static bool exchange_fails;
 
-static bool line_exchange(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t bits, bool more)
+static bool line_exchange(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t bits, int most_hz, bool more)
 {
+    read_hz = most_hz;
     CHECK(bits / 8 <= bus->buffer_len);
     CHECK(in >= out + bits / 8 || out >= in + bits / 8);
     CHECK(((uintptr_t)out | (uintptr_t)in) % 4 == 0);
@@ -498,7 +518,7 @@ static void test_panel(int w, int h, uint32_t buffer_len, gpio_num_t rst, int ro
         /* the whole picture in every mode, from noise, and how many bytes it took */
         fill_noise(scr);
         for (unsigned m = 0; m < sizeof(modes) / sizeof(modes[0]); ++m) {
-            const bool bits = (modes[m] == DGX_IT8951_DU || modes[m] == DGX_IT8951_A2) && pw % 16 == 0;
+            const bool bits = (modes[m] == DGX_IT8951_DU || modes[m] == DGX_IT8951_A2) && pw % 16 == 0 && !(turn & 5);
             const long p0 = pixel_bytes, b0 = bit_refreshes;
             dgx_it8951_refresh_area(scr, 0, 0, scr->width, scr->height, modes[m]);
             expect(scr, 0, 0, scr->width, scr->height, modes[m]);
@@ -681,14 +701,51 @@ static void test_refused(void)
     exchange_fails = true;
     CHECK(!dgx_it8951_init(a_bus(4000), GPIO_NUM_NC, PIN_HRDY));
     exchange_fails = false;
-    no_memory      = true;
+    late_words     = 100; /* no answer is right */
+    CHECK(!dgx_it8951_init(a_bus(4000), GPIO_NUM_NC, PIN_HRDY));
+    late_words = 12;
+    no_memory  = true;
     CHECK(!dgx_it8951_init(a_bus(4000), GPIO_NUM_NC, PIN_HRDY));
     no_memory = false;
     CHECK(violations == 0);
 }
 
+/* one answer is never enough, and one that cannot be right is passed over */
+static void test_info_twice(void)
+{
+    static const int asked[] = {2, 3, 3, 2};
+    late_words = 0;
+    for (int bad = 0; bad < 4; ++bad) {
+        power_on(960, 540);
+        infos = 0, info_bad = bad;
+        dgx_screen_t *scr = dgx_it8951_init(a_bus(4000), GPIO_NUM_NC, PIN_HRDY);
+        CHECK(scr && scr->width == 960 && scr->height == 540 && infos == asked[bad]);
+        if (scr) dgx_screen_destroy(&scr);
+    }
+    info_bad = 0, late_words = 12;
+}
+
+/* the size and the place of the picture are those of the panel however often words of the answer are late */
+static void test_late_words(void)
+{
+    const long before = late_seen;
+    for (int i = 0; i < 3000; ++i) {
+        late_words = i % 30;
+        power_on(960, 540);
+        dgx_screen_t *scr = dgx_it8951_init(a_bus(4000), GPIO_NUM_NC, PIN_HRDY);
+        CHECK(scr && scr->width == 960 && scr->height == 540 && ((dgx_it8951_t *)scr)->picture == PICTURE);
+        CHECK((regs[0x0208] | (uint32_t)regs[0x020A] << 16) == PICTURE);
+        if (scr) dgx_screen_destroy(&scr);
+    }
+    late_words = 12;
+    CHECK(late_seen - before > 10000);
+    CHECK(violations == 0);
+}
+
 int main(void)
 {
+    test_info_twice();
+    test_late_words();
     test_refused();
     test_drawn();
     test_panel(960, 540, 4000, GPIO_NUM_NC, 10); /* the M5Paper */

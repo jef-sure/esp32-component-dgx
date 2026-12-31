@@ -351,6 +351,7 @@ esp_err_t spi_device_get_actual_freq(spi_device_handle_t handle, int *freq_khz)
 static int model_apb = 80 * 1000 * 1000;
 static int expected_command_hz; /* what commands and parameters go at, 0 for the clock of the device */
 static long at_expected_hz;
+static int  expected_most_hz; /* what an exchange is not to go faster than, nor much slower */
 
 /* the host goes over to a device: only then the driver sets its clock */
 static void model_touch(spi_device_handle_t dev)
@@ -366,7 +367,9 @@ static void model_touch(spi_device_handle_t dev)
 static void model_clock(spi_device_handle_t dev, bool pixels)
 {
     const int hz = spi_ll_model_clock(&model_spi_hw[dev->host], model_apb);
-    if (pixels || dev == model_other || !expected_command_hz) {
+    if (expected_most_hz && dev != model_other) {
+        CHECK(hz <= expected_most_hz && hz > expected_most_hz / 5 * 4);
+    } else if (pixels || dev == model_other || !expected_command_hz) {
         uint32_t own;
         CHECK(hz == spi_ll_master_cal_clock(model_apb, dev->cfg.clock_speed_hz, 128, &own));
     } else {
@@ -429,6 +432,7 @@ static void model_driver_sets(spi_device_handle_t dev, const spi_transaction_t *
     hw->mosi                 = true;
     hw->miso                 = false;
     hw->miso_delay           = 2; /* as for a slow device */
+    hw->half_duplex          = true; /* as IDF 6.3 leaves it after a transfer that only sends */
     hw->dma_tx               = true;
 }
 
@@ -520,7 +524,7 @@ void spi_ll_user_start(spi_dev_t *hw)
     CHECK(hw->applied);               /* the setting reached the host */
     CHECK(holder == NULL || holder->queued == 0);
     CHECK(hw->miso == reading && !hw->dma_tx && hw->dummy == 0);
-    if (reading) CHECK(!hw->dma_rx && !hw->miso_delay && hw->mosi && hw->miso_bitlen == hw->bitlen && holder && !holder->cfg.command_bits);
+    if (reading) CHECK(!hw->dma_rx && !hw->miso_delay && !hw->half_duplex && hw->mosi && hw->miso_bitlen == hw->bitlen && holder && !holder->cfg.command_bits);
     kept_parts += cs_low;
     cs_low = hw->keep_cs;
     CHECK(hw->lines.cmd_lines == 1 && hw->lines.addr_lines == 1);
@@ -1407,8 +1411,8 @@ static void test_two_clocks(bool qspi, bool programs_host, bool always, int apb)
 }
 
 /*
- * Bytes read while others are sent, at the clock of pixels, after everything sent before them, on a bus that is let go of
- * or kept, with one clock or two: whole or in parts, chip select active from the first byte to the last. QSPI does not read.
+ * Bytes read while others are sent, at the clock of pixels or a slower one, after everything sent before them, on a bus
+ * that is let go of or kept, with one clock or two: whole or in parts, chip select active from the first byte to the last. QSPI does not read.
  */
 static bool exchange(dgx_bus_protocols_t *bus, int bytes, bool more)
 {
@@ -1417,8 +1421,16 @@ static bool exchange(dgx_bus_protocols_t *bus, int bytes, bool more)
     memset(in, 0xEE, sizeof(in));
     const long r0 = reads, k0 = kept_parts, low = cs_low;
     reading       = true;
-    const bool ok = bus->exchange(bus, out, in, (uint32_t)bytes * 8u, more);
-    reading       = false;
+    /* the clock asked for when it is slower than the 40 MHz of the display, and that of the display again after it */
+    static const int clocks[] = {0, 1000 * 1000, 3 * 1000 * 1000, 12 * 1000 * 1000, 13 * 1000 * 1000, 30 * 1000 * 1000, 40 * 1000 * 1000, 80 * 1000 * 1000};
+    const int        most = clocks[rnd(0, 7)], before = expected_command_hz;
+    expected_command_hz = 0;
+    expected_most_hz    = most < 40 * 1000 * 1000 ? most : 0;
+    const bool ok       = bus->exchange(bus, out, in, (uint32_t)bytes * 8u, most, more);
+    expected_command_hz = before;
+    expected_most_hz    = 0;
+    reading             = false;
+    CHECK(spi_ll_model_clock(&model_spi_hw[SPI2_HOST], model_apb) == 40 * 1000 * 1000);
     int wrong     = in[bytes] != 0xEE;
     for (int i = 0; i < bytes; ++i) wrong += in[i] != (uint8_t)~out[i];
     const long pieces = (bytes + SOC_SPI_MAXIMUM_BUFFER_SIZE - 1) / SOC_SPI_MAXIMUM_BUFFER_SIZE;

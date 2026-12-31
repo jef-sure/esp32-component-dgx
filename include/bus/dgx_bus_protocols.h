@@ -55,11 +55,13 @@ typedef void (*dgx_bus_init_clock_func)(struct dgx_bus_protocols_t *bus, bool on
  * @param out     The bytes to send, as data.
  * @param in      Where those of the display go, as many; not the memory of `out`.
  * @param lenbits The length of either in bits, whole bytes, 8 at least.
+ * @param most_hz A clock these bytes are not to go faster than, for a controller that answers slower than it takes
+ *                pixels; 0 for the clock of the bus.
  * @param more    Another part comes next: chip select stays active, and the bus is kept for the display. The next call of
  *                the bus that sends anything has to be that part.
  * @return false when the bus cannot be had; `in` holds nothing of use then, and no part is to follow.
  */
-typedef bool (*dgx_bus_exchange_func)(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t lenbits, bool more);
+typedef bool (*dgx_bus_exchange_func)(struct dgx_bus_protocols_t *bus, const uint8_t *out, uint8_t *in, uint32_t lenbits, int most_hz, bool more);
 
 /*
  * Special protocol functions
