@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.13.6 - 2026-12-31
+
+E-paper of 16 grays with the IT8951, the displays of the M5Stack AtomS3 and
+CoreS3, and in Tcl integers of 64 bits, faster loops and faster vectors.
 
 Added:
 
@@ -15,10 +18,17 @@ Added:
   the M5Stack AtomS3, and `dgx_ili9342c_init()` and `dgx_ili9342e_init()` for
   320x240 panels such as those of the CoreS3 and CoreS3-SE. docs/panels-en.md
   also has the panel of an AtomS3 made with an ST7735S.
+- Tcl: **integers of 64 bits**, made by the command `int64_t` and by the
+  function `int64_t()` of `expr`, for times in microseconds and counters that
+  32 bits do not hold. An operation of one with an integer stays in 64 bits.
+  Other integers keep their 32 bits. In C there is the kind `int64` for the
+  words of commands, `bind` and the fields of structures. See
+  docs/tcl-reference-en.md.
 - The SPI bus reads: `exchange` of `dgx_bus_protocols_t`, for drivers of
   controllers that answer. Other displays go as before.
 - A page about AMOLED panels with the CO5300, docs/co5300-en.md: the boards and
   their pins, a complete program, how the panel takes pixels, and its speed.
+- A page about vectors in Tcl, docs/tcl-vectors-en.md.
 
 Changed:
 
