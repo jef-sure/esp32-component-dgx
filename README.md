@@ -112,14 +112,14 @@ supports. `menuconfig` offers only the buses that your chip has; see
 Add DGX to a project:
 
 ```sh
-idf.py add-dependency "jef-sure/dgx^0.13.8"
+idf.py add-dependency "jef-sure/dgx^0.13.9"
 ```
 
 or add it to `main/idf_component.yml` by hand:
 
 ```yaml
 dependencies:
-  jef-sure/dgx: "^0.13.8"
+  jef-sure/dgx: "^0.13.9"
 ```
 
 Then enable the drivers you need in `menuconfig`, under the **DGX** menu. A

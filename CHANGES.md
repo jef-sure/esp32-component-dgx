@@ -1,5 +1,17 @@
 # Changes
 
+## 0.13.9 - 2027-01-01
+
+A fix for scripts in Tcl that index variables outside procedures. Versions
+0.13.6 to 0.13.8 have the fault.
+
+Fixed:
+
+- Tcl: `$x($i)` **at the top level of a script**, outside procedures, could crash
+  the program, reading or writing an element of a vector, a list or a structure.
+  It happened by chance, depending on what the memory held before. Procedures
+  were not affected.
+
 ## 0.13.8 - 2027-01-01
 
 Exact pauses in Tcl, and more of the command `uptime`.
