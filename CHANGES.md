@@ -1,5 +1,29 @@
 # Changes
 
+## 0.13.8 - 2027-01-01
+
+Exact pauses in Tcl, and more of the command `uptime`.
+
+Added:
+
+- Tcl: **`uptime us`** gives the microseconds since the start as one number, an
+  `int64_t`.
+- Tcl: **`uptime max mark ?mark ...?`** and **`uptime min mark ?mark ...?`** give
+  the latest and the earliest of several times, such as the nearest of the
+  deadlines a script has.
+
+Changed:
+
+- Tcl: **pauses do not depend on the tick of FreeRTOS**. In a program that waits
+  in `dgx_tcl_step_wait()` a timer of `esp_timer` wakes the scripts: on an
+  ESP32-S3 at 240 MHz `after 1` takes 1.05 ms and `after 20` 20.05 ms with a
+  tick of 1 ms and of 10 ms alike. This takes 60 bytes of RAM with an event
+  queue, 156 without one.
+
+Fixed:
+
+- Tcl: `after` no longer ends up to a millisecond early.
+
 ## 0.13.7 - 2026-12-31
 
 Arithmetic of times in Tcl, and structures as results of commands in C.
