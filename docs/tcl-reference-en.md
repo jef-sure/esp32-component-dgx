@@ -2595,6 +2595,14 @@ a script run 200 ms later
 - A negative `ms` is 0. Several words of a script are joined as `concat`
   joins them. `after cancel` of an id or a script that is not waiting
   does nothing.
+- A pause is never shorter than `ms`, as in Tcl. On an ESP32-S3 at 240 MHz
+  `after 1` takes 1.05 ms and `after 20` 20.05 ms, whatever the tick of
+  FreeRTOS is, when the program waits in `dgx_tcl_step_wait()`; other tasks
+  and other scripts at work may make a pause longer.
+- A wait of microseconds, as the controller of a character display needs
+  after a command, is a loop. It keeps the processor busy, so it is for
+  short waits only:
+  `set t [uptime us]; while {[uptime us] - $t < 40} {}`.
 - `after next ms` keeps a loop at an even step, and a script that is late
   catches up. The first time, and after a wait for an event, it counts from
   now. Tcl has no such form. An example with numbers is in
@@ -2622,6 +2630,7 @@ made while a script runs must be a list, run as one command`.
 
 ```
 uptime
+uptime us
 uptime since ?unit? mark
 uptime diff unit mark earlier
 uptime add mark count unit
@@ -2635,18 +2644,25 @@ day. The value is a structure of two fields: `sec`, whole seconds, and
 microseconds stay below a second, so neither overflows. The text of the
 structure is a dictionary, `sec 3725 us 120400`.
 
-`uptime since mark` returns the milliseconds that have passed since
-`mark`, a value of `uptime`, as an integer, which a script compares
-without taking the fields apart. An interval longer than 24.8 days does not
-fit in 32 bits and is an `integer overflow`.
+`uptime us` returns the same time as one number, the **microseconds** since
+the start, an `int64_t`. Times taken so are subtracted and compared as any
+numbers: `expr {[uptime us] - $start}`.
 
-With a unit the result is in that unit, and a long interval fits too:
+`uptime since mark`, without a unit, returns the **milliseconds** that have
+passed since `mark`, a value of `uptime`, as an integer, which a script
+compares without taking the fields apart. An interval longer than 24.8 days
+does not fit in 32 bits and is an `integer overflow`. Microseconds are
+`uptime since us mark`. `mark` is the structure `uptime` gives: the number
+of `uptime us` is no mark, and is an error here.
 
-| Unit | Result |
-| --- | --- |
-| `us` | microseconds, an `int64_t`, exact for any interval |
-| `ms` | milliseconds with a fraction, a float |
-| `s` | seconds with a fraction, a float |
+With a unit the result is in that unit, and a long interval fits too. 250
+milliseconds after `mark`, `uptime since mark` gives `250`, and with a unit:
+
+| Unit | Result | After 250 ms |
+| --- | --- | --- |
+| `us` | microseconds, an `int64_t`, exact for any interval | `250000` |
+| `ms` | milliseconds with a fraction, a float | `250.0` |
+| `s` | seconds with a fraction, a float | `0.25` |
 
 A float holds about seven digits: for exact figures of a long interval
 take `us`.
@@ -2694,7 +2710,7 @@ That error has the error code `TCL VALUE UPTIME`, as Tcl codes a value of
 the wrong kind; that of an interval in one word that is none, `250` or
 `5min`, is `TCL VALUE INTERVAL`. Another unit is the error
 `bad unit "min": must be us, ms, or s`, and another word after `uptime`
-`bad option "bogus": must be add, diff, or since`, with the code
+`bad option "bogus": must be add, diff, since, or us`, with the code
 `TCL LOOKUP INDEX option bogus`, as in Tcl.
 
 The interpreter has no calendar and no `clock`. The time of day, from SNTP

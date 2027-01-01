@@ -5202,17 +5202,15 @@ DGXT_HOT static int32_t native_ask(dgxt_ctx_t *x, dgxt_call_t *call)
     }
     /* a body asked for before another request of the same entry is not wanted */
     dgxt_drop(mem_of(x), call->asked);
-    /* a time waited for counts from now, as the time of the clock of the step is (dgxt_now()) */
-    uint32_t due = x->tcl->now;
+    /* a time waited for counts from now, by the clock of the step (dgxt_deadline()) */
+    dgxt_time_t due = {x->tcl->now, x->tcl->now_us};
     if (call->ask == DGXT_ASK_TIME || (call->ask == DGXT_ASK_EVENT && call->ms >= 0)) {
-        due = dgxt_now(x->tcl) + (uint32_t)(call->ms > 0 ? call->ms : 0);
+        due = dgxt_deadline(x->tcl, call->ms);
         dgxt_now_paused(x);
     }
     if (call->ask == DGXT_ASK_TIME) {
         /* a pause for a time is the deadline after next counts from, as that of after is */
-        dgxt_ctx_wait(x, DGXT_WAIT_TIME, due, 0);
-        x->last_due = due;
-        x->timed    = true;
+        dgxt_ctx_wait_time(x, due);
     } else if (call->ask == DGXT_ASK_EVENT) {
         /* an event comes when it comes: after next counts from now again, as the first time */
         dgxt_ctx_wait(x, DGXT_WAIT_EVENT | (call->ms >= 0 ? DGXT_WAIT_TIME : 0), due, call->event);
@@ -13927,6 +13925,9 @@ DGXT_RARE void dgx_tcl_deinit(dgx_tcl_t *tcl)
     dgxt_mem_t *m = tcl->config.memory;
     uint32_t    nheld;
     if (dgxt_refused_running(tcl, "dgx_tcl_deinit()")) return;
+    /* what dgx_tcl_step_wait() wakes its task with */
+    if (tcl->waker) tcl->waker->free(tcl->waker);
+    tcl->waker = NULL;
     /* the messages of the ring no method took, for objects about to go */
     if (dgxt_build.calls) dgxt_build.calls->drop(tcl);
     /* every object stays until all else has gone, for them to go the last made first */

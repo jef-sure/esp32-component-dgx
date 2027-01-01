@@ -23,25 +23,44 @@ static dgxt_mem_t *mem_of(const dgx_tcl_t *tcl)
 }
 
 /* whether a time has come: times are compared by their difference, so they may pass through 0 */
-static bool has_come(uint32_t due, uint32_t now)
+static bool has_come(dgxt_time_t due, const dgx_tcl_t *tcl)
 {
-    return (int32_t)(now - due) >= 0;
+    const int32_t ms = (int32_t)(tcl->now - due.ms);
+    return ms > 0 || (!ms && tcl->now_us >= due.us);
 }
 
 /* whether time a comes before time b, or with it: both are measured from now, since a timer waits up to
  * 2^31 - 1 ms and one already due lies behind now, so two times may be more than 2^31 apart */
-static bool not_after(uint32_t a, uint32_t b, uint32_t now)
+static bool not_after(dgxt_time_t a, dgxt_time_t b, uint32_t now)
 {
-    return (int32_t)(a - now) <= (int32_t)(b - now);
+    const int32_t from_a = (int32_t)(a.ms - now), from_b = (int32_t)(b.ms - now);
+    return from_a < from_b || (from_a == from_b && a.us <= b.us);
+}
+
+/* the wait until a time in ms, rounded up, and the microseconds that added, when it is shorter than *best, or the first */
+static void nearer(dgxt_time_t due, dgxt_time_t now, int32_t *best, uint16_t *over)
+{
+    int32_t  ms   = (int32_t)(due.ms - now.ms);
+    uint16_t more = 0;
+    if (ms < 0 || (!ms && due.us <= now.us)) ms = 0;
+    else if (due.us < now.us) more = now.us - due.us;
+    else if (due.us > now.us) {
+        ms++;
+        more = 1000 - (due.us - now.us);
+    }
+    if (*best >= 0 && (ms > *best || (ms == *best && more <= *over))) return;
+    *best = ms;
+    *over = more;
 }
 
 /* ---- Waits -------------------------------------------------------------- */
 
-void dgxt_ctx_wait(dgxt_ctx_t *x, uint8_t wait, uint32_t due, uint32_t event)
+void dgxt_ctx_wait(dgxt_ctx_t *x, uint8_t wait, dgxt_time_t due, uint32_t event)
 {
     x->state   = DGXT_CTX_WAIT;
     x->wait    = wait;
-    x->due     = due;
+    x->due     = due.ms;
+    x->due_us  = due.us;
     x->event   = event;
     x->value   = 0;
     x->expired = false;
@@ -278,7 +297,7 @@ static void start_handler(dgx_tcl_t *tcl, dgxt_handler_t *h)
 /* whether a script of after whose time has come may start: the one started before it has paused or ended */
 static bool after_may_start(const dgx_tcl_t *tcl)
 {
-    return tcl->timers && has_come(tcl->timers->due, tcl->now) && !(tcl->after && tcl->after->state == DGXT_CTX_READY);
+    return tcl->timers && has_come((dgxt_time_t){tcl->timers->due, tcl->timers->due_us}, tcl) && !(tcl->after && tcl->after->state == DGXT_CTX_READY);
 }
 
 /*
@@ -290,7 +309,7 @@ static bool after_may_start(const dgx_tcl_t *tcl)
 static void start_due(dgx_tcl_t *tcl)
 {
     for (dgxt_ctx_t *x = tcl->contexts; x; x = x->next)
-        if (x->state == DGXT_CTX_WAIT && (x->wait & DGXT_WAIT_TIME) && has_come(x->due, tcl->now)) wake(x, false, 0);
+        if (x->state == DGXT_CTX_WAIT && (x->wait & DGXT_WAIT_TIME) && has_come((dgxt_time_t){x->due, x->due_us}, tcl)) wake(x, false, 0);
     while (after_may_start(tcl)) {
         dgxt_timer_t *t = tcl->timers;
         tcl->timers     = t->next;
@@ -315,60 +334,115 @@ static void reap(dgx_tcl_t *tcl, dgxt_ctx_t **at)
     dgxt_ctx_free(x);
 }
 
-/* the milliseconds until the nearest of the times waited for, 0 when one has come; -1 when none is */
-static int32_t nearest(const dgx_tcl_t *tcl)
+/*
+ * The milliseconds until the nearest of the times waited for, rounded up, 0
+ * when one has come; -1 when none is. How many microseconds the rounding
+ * added is left in tcl->over_us, for dgx_tcl_step_wait(), which wakes by
+ * the microsecond.
+ */
+static int32_t nearest(dgx_tcl_t *tcl)
 {
-    int64_t best = -1;
+    const dgxt_time_t now  = {tcl->now, tcl->now_us};
+    int32_t           best = -1;
+    uint16_t          over = 0;
     for (const dgxt_ctx_t *x = tcl->contexts; x; x = x->next) {
-        if (x->state == DGXT_CTX_READY) return 0;
-        if (x->state == DGXT_CTX_WAIT && (x->wait & DGXT_WAIT_TIME)) {
-            int32_t d = (int32_t)(x->due - tcl->now);
-            if (best < 0 || d < best) best = d < 0 ? 0 : d;
-        }
+        if (x->state == DGXT_CTX_READY) best = 0, over = 0;
+        else if (x->state == DGXT_CTX_WAIT && (x->wait & DGXT_WAIT_TIME)) nearer((dgxt_time_t){x->due, x->due_us}, now, &best, &over);
+        if (!best) break;
     }
-    for (const dgxt_handler_t *h = tcl->handlers; h; h = h->next)
-        if (h->pending && !serving(tcl, h->event)) return 0;
-    if (tcl->timers) {
-        int32_t d = (int32_t)(tcl->timers->due - tcl->now);
-        if (best < 0 || d < best) best = d < 0 ? 0 : d;
-    }
-    return (int32_t)best;
+    for (const dgxt_handler_t *h = tcl->handlers; h && best; h = h->next)
+        if (h->pending && !serving(tcl, h->event)) best = 0, over = 0;
+    if (tcl->timers && best) nearer((dgxt_time_t){tcl->timers->due, tcl->timers->due_us}, now, &best, &over);
+    tcl->over_us = over;
+    return best;
+}
+
+/* the time moves on to the time at of uptime_us, inside a step */
+static void move_on(dgx_tcl_t *tcl, int64_t at)
+{
+    int64_t us = at - tcl->step_us;
+    if (us < 0) us = 0;
+    /* divided in 32 bits, as a step shorter than 71 minutes is: a division of 64 bits is a call of the library on Xtensa */
+    const uint32_t ms = us <= UINT32_MAX ? (uint32_t)us / 1000u : (uint32_t)(us / 1000);
+    tcl->now          = tcl->step_ms + ms;
+    tcl->now_us       = (uint16_t)((uint32_t)us - ms * 1000u);
 }
 
 uint32_t dgxt_now(dgx_tcl_t *tcl)
 {
-    if (tcl->stepping) {
-        int64_t us = tcl->config.uptime_us() - tcl->step_us;
-        /* divided in 32 bits, as a step shorter than 71 minutes is: a division of 64 bits is a call of the library on Xtensa */
-        tcl->now = tcl->step_ms + (us <= 0 ? 0u : us <= UINT32_MAX ? (uint32_t)us / 1000u : (uint32_t)(us / 1000));
-    }
+    if (tcl->stepping) move_on(tcl, tcl->config.uptime_us());
     return tcl->now;
 }
 
-DGXT_HOT int32_t dgx_tcl_step(dgx_tcl_t *tcl, uint32_t now_ms, uint32_t steps)
+dgxt_time_t dgxt_deadline(dgx_tcl_t *tcl, int32_t ms)
 {
-    if ((tcl->notifying || tcl->telling || tcl->call) && dgxt_refused_running(tcl, "dgx_tcl_step()")) return -1;
-    /* the values the program read since the last step, outside a command, are let go */
+    dgxt_time_t due = {dgxt_now(tcl), tcl->now_us};
+    if (ms <= 0) return due;
+    uint32_t wait = (uint32_t)ms;
+    if (tcl->other_clock) {
+        /* the part of a millisecond now_ms left out is not known: one more is added for it, and the wakes come at whole ones */
+        wait += due.us ? 2u : 1u;
+        if (wait > INT32_MAX) wait = INT32_MAX;
+        due.us = 0;
+    }
+    due.ms += wait;
+    return due;
+}
+
+/*
+ * The clock of a step that begins at the time at of uptime_us. When now_ms
+ * is that time in whole milliseconds, read just before it, the interpreter
+ * knows its time to the microsecond; else the program gives its time by
+ * another clock, and uptime_us only tells how much of it passes in the step.
+ */
+static void step_clock(dgx_tcl_t *tcl, uint32_t now_ms, int64_t at)
+{
+    const uint64_t whole = (uint64_t)at / 1000;
+    tcl->other_clock     = (uint32_t)whole - now_ms > 1;
+    tcl->now_us          = tcl->other_clock ? 0 : (uint16_t)((uint64_t)at - whole * 1000);
+    tcl->now = tcl->step_ms = tcl->other_clock ? now_ms : (uint32_t)whole;
+    tcl->step_us            = at - tcl->now_us;
+    tcl->stepping           = true;
+}
+
+/* dgx_tcl_step() once its clock is set */
+static int32_t step_run(dgx_tcl_t *tcl, uint32_t steps);
+
+/* whether a step may begin now; it lets go of the values the program read since the last one, outside a command */
+static bool step_begins(dgx_tcl_t *tcl)
+{
+    if ((tcl->notifying || tcl->telling || tcl->call) && dgxt_refused_running(tcl, "dgx_tcl_step()")) return false;
     if (tcl->held.kind != DGXT_NONE) {
         dgxt_drop(mem_of(tcl), tcl->held);
         tcl->held = dgxt_value_none();
     }
-    tcl->now  = now_ms;
+    return true;
+}
+
+int32_t dgx_tcl_step(dgx_tcl_t *tcl, uint32_t now_ms, uint32_t steps)
+{
+    if (!step_begins(tcl)) return -1;
+    if (tcl->config.uptime_us) step_clock(tcl, now_ms, tcl->config.uptime_us());
+    else tcl->now = now_ms;
+    return step_run(tcl, steps);
+}
+
+int32_t dgxt_step_at(dgx_tcl_t *tcl, int64_t at, uint32_t steps)
+{
+    if (!step_begins(tcl)) return -1;
+    step_clock(tcl, (uint32_t)((uint64_t)at / 1000), at);
+    return step_run(tcl, steps);
+}
+
+DGXT_HOT static int32_t step_run(dgx_tcl_t *tcl, uint32_t steps)
+{
+    /* a step that runs no script need not read the clock again at its end */
+    tcl->clock_paused = true;
     for (;;) {
         start_due(tcl);
         uint32_t ready = 0, count = 0;
         for (dgxt_ctx_t *x = tcl->contexts; x; x = x->next, count++)
             ready += x->state == DGXT_CTX_READY;
-        /*
-         * The clock of the step, read once, before its first script runs:
-         * a pause a script makes counts from the time it is made, not from
-         * the start of the step (dgxt_now()).
-         */
-        if (ready && !tcl->stepping && tcl->config.uptime_us) {
-            tcl->step_us  = tcl->config.uptime_us();
-            tcl->step_ms  = now_ms;
-            tcl->stepping = true;
-        }
         /*
          * A turn: each context that is ready runs its share of the steps, and
          * those that end go. One that is still ready when its share is spent
@@ -782,7 +856,7 @@ static size_t uint_text(uint32_t v, char *out)
  * after ms script: the script waits for its time; the id after#N, or out of
  * memory. A script compiled with the module comes as its block and its text.
  */
-static int32_t schedule(dgxt_ctx_t *x, uint32_t now, uint32_t due, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
+static int32_t schedule(dgxt_ctx_t *x, uint32_t now, dgxt_time_t due, dgxt_value_t *w, uint32_t n, dgxt_value_t *out)
 {
     dgx_tcl_t         *tcl = x->tcl;
     dgxt_mem_t        *m   = mem_of(tcl);
@@ -804,12 +878,12 @@ static int32_t schedule(dgxt_ctx_t *x, uint32_t now, uint32_t due, dgxt_value_t 
         dgxt_drop(m, script);
         return dgxt_fail_nomem(out);
     }
-    *t = (dgxt_timer_t){.next = NULL, .id = tcl->after_id++, .due = due, .script = script, .text = code_text};
+    *t = (dgxt_timer_t){.next = NULL, .id = tcl->after_id++, .due = due.ms, .due_us = due.us, .script = script, .text = code_text};
     /* the module of its code is held while the timer waits */
     if (script.kind == DGXT_CODE) dgxt_hold(script.mod);
     /* after those of the same time, which keep the order they were made in */
     dgxt_timer_t **at = &tcl->timers;
-    while (*at && not_after((*at)->due, due, now))
+    while (*at && not_after((dgxt_time_t){(*at)->due, (*at)->due_us}, due, now))
         at = &(*at)->next;
     t->next = *at;
     *at     = t;
@@ -897,11 +971,11 @@ static int32_t cancel(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t *
     return c;
 }
 
-/* the context pauses until due, the deadline after next counts from */
-static void pause_until(dgxt_ctx_t *x, uint32_t due)
+void dgxt_ctx_wait_time(dgxt_ctx_t *x, dgxt_time_t due)
 {
     dgxt_ctx_wait(x, DGXT_WAIT_TIME, due, 0);
-    x->last_due = due;
+    x->last_due = due.ms;
+    x->last_us  = due.us;
     x->timed    = true;
 }
 
@@ -913,8 +987,9 @@ DGXT_HOT void dgxt_ctx_pause(dgxt_ctx_t *x, bool next, int32_t ms)
      * an event, and when the deadline is so far behind that a difference of
      * times would no longer tell which comes first.
      */
-    uint32_t now = dgxt_now(x->tcl), from = next && x->timed && now - x->last_due < 1u << 30 ? x->last_due : now;
-    pause_until(x, from + (uint32_t)(ms > 0 ? ms : 0));
+    dgxt_time_t due = dgxt_deadline(x->tcl, ms);
+    if (next && x->timed && x->tcl->now - x->last_due < 1u << 30) due = (dgxt_time_t){x->last_due + (uint32_t)(ms > 0 ? ms : 0), x->last_us};
+    dgxt_ctx_wait_time(x, due);
     dgxt_now_paused(x);
 }
 
@@ -934,8 +1009,8 @@ DGXT_STEP int32_t dgxt_cmd_after(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgx
         /* a time below 0 is now, as in Tcl */
         ms = num.i > 0 ? num.i : 0;
         if (n > 1) {
-            uint32_t now = dgxt_now(x->tcl);
-            return schedule(x, now, now + (uint32_t)ms, w + 1, n - 1, out);
+            const dgxt_time_t due = dgxt_deadline(x->tcl, ms);
+            return schedule(x, x->tcl->now, due, w + 1, n - 1, out);
         }
         if (x->light) return no_wait(x, out);
         dgxt_ctx_pause(x, false, ms);
@@ -1019,8 +1094,9 @@ enum
     UPTIME_ADD,
     UPTIME_DIFF,
     UPTIME_SINCE,
+    UPTIME_US,
 };
-static const char *const uptime_subs[] = {"add", "diff", "since", NULL};
+static const char *const uptime_subs[] = {"add", "diff", "since", "us", NULL};
 
 /* the field key of a value read as a dictionary, as an integer, *found telling whether it has one; the code is out of memory or none */
 static int32_t field_int(dgxt_ctx_t *x, dgxt_value_t d, const char *key, int32_t *v, bool *found, dgxt_value_t *out)
@@ -1158,7 +1234,10 @@ int32_t dgxt_cmd_uptime(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
         if (us != (int32_t)us) return dgxt_fail_overflow(x, out);
         *out = dgxt_value_int((int32_t)us);
         return DGX_TCL_OK;
+    case UPTIME_US:
+        if (n != 1) return dgxt_wrong_args(x, out, "uptime us");
+        return interval_value(x, now, 1, out);
     default:
-        return dgxt_fail_quoted(x, out, "bad option \"", w[0], "\": must be add, diff, or since", DGXT_EC_OPTION, true);
+        return dgxt_fail_quoted(x, out, "bad option \"", w[0], "\": must be add, diff, since, or us", DGXT_EC_OPTION, true);
     }
 }

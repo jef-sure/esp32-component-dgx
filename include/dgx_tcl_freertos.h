@@ -121,9 +121,11 @@ void dgx_tcl_ring_deinit(dgx_tcl_ring_t *ring);
  * Calls dgx_tcl_step() with the time of esp_timer, then waits on the ready-made queue of the configuration until
  * an event comes or the nearest paused script is due, but no longer than @p max_ms, and hands the events that came
  * to dgx_tcl_post(). The wait counts from the end of the step when the configuration has uptime_us, so a script
- * wakes on time however long the step ran (dgx_tcl_step()). A script still ready is not waited for. With no
- * ready-made queue it only waits for the time, and for a tick when nothing limits the wait, so that the loop of the
- * program can post its events.
+ * wakes on time however long the step ran (dgx_tcl_step()). A timer of esp_timer, which the interpreter makes at its
+ * first wait and dgx_tcl_deinit() deletes, wakes the task when a script is due, whatever the tick of FreeRTOS is; a wait
+ * that @p max_ms ends takes whole ticks, and so does every wait on the linux target. A script still ready is not waited
+ * for. With no ready-made queue it only waits for the time, and for a tick when nothing limits the wait, so that the
+ * loop of the program can post its events.
  *
  * @param steps  The most steps dgx_tcl_step() runs.
  * @param max_ms The longest wait, 0 for none; a negative one sets no limit.

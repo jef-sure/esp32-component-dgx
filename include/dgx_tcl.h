@@ -497,11 +497,15 @@ typedef struct dgx_tcl_t
     struct dgxt_tvar            *traces;
     struct dgxt_fire            *trace_fire;  /* writes whose traces run when the command that wrote has ended, the last first */
     struct dgxt_trace_run       *trace_later; /* the traces of writes the program made outside a script, which a context of their own runs */
-    /* the clock of the dgx_tcl_step() that runs scripts: uptime_us and now_ms when its first script ran, which time in it is counted from */
+    /* the clock of the dgx_tcl_step() that runs: a time of uptime_us and the time in ms it stands for, which time in the step is counted from */
     int64_t  step_us;
     uint32_t step_ms;
+    uint16_t now_us;      /* the microseconds of now, below 1000 */
+    uint16_t over_us;     /* how much longer the wait the last step returned is than the exact one */
     bool     stepping;
+    bool     other_clock; /* now_ms is not uptime_us in milliseconds, so its part of a millisecond is not known */
     bool     clock_paused; /* the context that ran last paused at once after it read the clock, which the step need not read again */
+    struct dgxt_waker *waker; /* what wakes the task that waits in dgx_tcl_step_wait(), NULL before its first wait for a time */
     /* the number of this life of the interpreter, which dgx_tcl_init() gives and the units loaded keep; never 0 */
     uint32_t life;
     /* the steps of vector for and vector reduce kept from call to call; NULL until the first one */
@@ -703,7 +707,9 @@ void dgx_tcl_console_deinit(dgx_tcl_console_t *console);
  * next when the one before has paused or ended. Values the program read outside a command are let go first.
  *
  * Time passes while the step runs. With dgx_tcl_config_t::uptime_us a pause counts from the moment it is made: the
- * step reads that clock before its first script, at each pause and at its end, and adds the time passed to @p now_ms.
+ * step reads that clock at its start, at each pause and at its end, and adds the time passed to @p now_ms.
+ * A pause is never shorter than asked: the time it ends at is kept to the microsecond, and the wait returned is rounded
+ * up. With a @p now_ms that is not uptime_us divided by 1000 a pause is up to two milliseconds longer.
  * The wait it returns counts from its end, so a program that sleeps it after the step wakes when the script is due.
  * Without uptime_us the time of the step stands at @p now_ms, and a script wakes late by the time the step took.
  *

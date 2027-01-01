@@ -10,6 +10,33 @@ list $t(sec) $t(us)
 after 3725
 dict get [uptime] sec
 >>> 3
+### uptime-us [dgx]: the microseconds since the start, one integer
+after 2500
+uptime us
+>>> 2500000
+### uptime-us-int64 [dgx]: an int64_t, whose sum does not overflow
+after 2000000
+expr {[uptime us] + 2000000000}
+>>> 4000000000
+### uptime-us-far [dgx]: past 32 bits
+after 3000000
+uptime us
+>>> 3000000000
+### uptime-us-since [dgx]: what since gives from the start
+after 40
+expr {[uptime us] - [uptime since us {sec 0 us 0}]}
+>>> 0
+### uptime-us-variable [dgx]: the word from a variable
+set u us
+after 3
+uptime $u
+>>> 3000
+### uptime-us-args [dgx]: no word after it
+uptime us {sec 0 us 0}
+!!! wrong # args: should be "uptime us"
+### uptime-ms [dgx]: no other unit alone
+uptime ms
+!!! bad option "ms": must be add, diff, since, or us
 ### uptime-since [dgx]: the milliseconds since a mark
 set t [uptime]
 after 2500
@@ -46,13 +73,13 @@ uptime s {sec 0 us 0}
 >>> 0
 ### uptime-bad-option [dgx]: another word
 uptime foo
-!!! bad option "foo": must be add, diff, or since
+!!! bad option "foo": must be add, diff, since, or us
 ### uptime-bad-option-code [dgx]: its code, as Tcl gives a bad option
 list [catch {uptime foo} m o] $m [dict get $o -errorcode]
->>> 1 {bad option "foo": must be add, diff, or since} {TCL LOOKUP INDEX option foo}
+>>> 1 {bad option "foo": must be add, diff, since, or us} {TCL LOOKUP INDEX option foo}
 ### uptime-bad-option-empty [dgx]: the empty word too
 list [catch {uptime "" {sec 0 us 0}} m o] $m [dict get $o -errorcode]
->>> 1 {bad option "": must be add, diff, or since} {TCL LOOKUP INDEX option {}}
+>>> 1 {bad option "": must be add, diff, since, or us} {TCL LOOKUP INDEX option {}}
 ### uptime-args [dgx]: since takes a mark
 uptime since
 !!! wrong # args: should be "uptime since ?unit? mark"
@@ -174,3 +201,6 @@ after 40 {puts [uptime since $t]}
 >>> after#0
 ---
 40
+### uptime-since-number [dgx]: the number of uptime us is no mark
+uptime since 2500000
+!!! expected a time uptime gave but got "2500000"

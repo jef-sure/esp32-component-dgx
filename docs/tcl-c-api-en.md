@@ -1181,13 +1181,17 @@ Runs the contexts that are ready until each of them pauses or ends, or
 Time passes while a step runs: a script may work 30 ms before it pauses,
 or pause while another works 30 ms after it. With `uptime_us` in the
 configuration a pause counts from the moment it is made: the step reads
-that clock when its first script runs, then at each pause and at its end,
+that clock at its start, then at each pause and at its end,
 and adds the time passed to `now_ms`. The wait it returns counts from the
 end of the step, so a program that sleeps it after the step, as
 `dgx_tcl_step_wait()` does, wakes when the script is due: `after 200` made
 after 30 ms of work wakes 200 ms after it was made, and `after next` keeps
-its even step whatever each turn took. `uptime_us` is read only then, not
-at each command. Without `uptime_us` the time of a step stands at `now_ms`:
+its even step whatever each turn took. A pause is never shorter than asked:
+the time it ends at is kept to the microsecond, and the wait returned is
+rounded up. For that `now_ms` must be `uptime_us` divided by 1000, as
+in the loop below; with `now_ms` of another clock a pause is up to two
+milliseconds longer. `uptime_us` is read only then, not at each command.
+Without `uptime_us` the time of a step stands at `now_ms`:
 a pause counts from it, and so does the wait returned, so a script wakes
 late by the time the step took.
 
@@ -1244,6 +1248,10 @@ that came to `dgx_tcl_post()`. It returns what `dgx_tcl_step()` returned.
   `uptime_us`, so a script wakes on time however long the step ran;
   without it, late by the time the step took, see
   [dgx_tcl_step](#dgx_tcl_step).
+- A timer of `esp_timer` wakes the task when a script is due, so a pause does
+  not depend on the tick of FreeRTOS. The interpreter makes the timer at its
+  first wait and deletes it in `dgx_tcl_deinit()`. A wait that `max_ms` ends
+  takes whole ticks, and so does every wait on the `linux` target.
 - A script still ready is not waited for.
 - Without the ready-made queue it only waits for the time, and for one
   tick when nothing limits the wait, so that the loop of the program can

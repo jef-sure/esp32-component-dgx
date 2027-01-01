@@ -2332,8 +2332,8 @@ static void module_calls(const dgxt_unit_t *u, calls_t *k)
             if (dgxt_op_core(in.op, in.a) != DGXT_CORE_COUNT) {
                 snprintf(text, sizeof text, "core %s", dgxt_core[dgxt_op_core(in.op, in.a)].name);
                 texts_add(&k->calls, text);
-                /* uptime with a unit may give an int64_t, which int64_t keeps in the build */
-                if (in.a == DGXT_CORE_UPTIME && (in.op == DGXT_I_INVOKE_CORE_X || (in.op == DGXT_I_INVOKE_CORE && in.b > 2)))
+                /* uptime with a unit, in one word or in three, may give an int64_t, which int64_t keeps in the build */
+                if (in.a == DGXT_CORE_UPTIME && (in.op == DGXT_I_INVOKE_CORE_X || (in.op == DGXT_I_INVOKE_CORE && in.b && in.b != 2)))
                     texts_add(&k->calls, "core int64_t");
             }
     }

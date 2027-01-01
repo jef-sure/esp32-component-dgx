@@ -16,6 +16,7 @@
 
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -23,6 +24,7 @@
 #include "freertos/task.h"
 
 #include "dgx_tcl_freertos.h"
+#include "dgx_tcl_priv.h"
 
 /* the text of puts, on the standard output */
 static void config_output(void *arg, const char *text, size_t len)
@@ -84,28 +86,129 @@ static TickType_t ticks_of(int32_t ms)
     return (TickType_t)(((uint32_t)ms + portTICK_PERIOD_MS - 1) / portTICK_PERIOD_MS);
 }
 
+/* waits for an event of the queue and hands those that came to the interpreter */
+static void take_events(dgx_tcl_t *tcl, QueueHandle_t queue, TickType_t ticks)
+{
+    pair_t p;
+    if (xQueueReceive(queue, &p, ticks) != pdTRUE) return;
+    /* event 0 is none: a message of the ring, or the timer, woke the task, which dgx_tcl_step() serves */
+    do
+        if (p.event) dgx_tcl_post(tcl, p.event, p.value);
+    while (xQueueReceive(queue, &p, 0) == pdTRUE);
+}
+
+/* the linux target of ESP-IDF has no one-shot timers of esp_timer: there a wait ends at a tick */
+#if !CONFIG_IDF_TARGET_LINUX
+
+/*
+ * What wakes the task at the time a script is due: a timer of esp_timer,
+ * which counts microseconds, where a wait of FreeRTOS ends at a tick, 1 or
+ * 10 ms apart. It puts event 0 into the queue the task waits on, the
+ * ready-made one, or a queue of one item of its own.
+ */
+typedef struct
+{
+    dgxt_waker_t       base;
+    esp_timer_handle_t timer;
+    QueueHandle_t      queue, own; /* the one it puts into; its own, NULL with the ready-made one */
+    volatile bool      armed;      /* from the start of the timer until its function has ended, or the timer is stopped */
+} waker_t;
+
+static void waker_fire(void *arg)
+{
+    waker_t     *w = arg;
+    const pair_t p = {0, 0};
+    /* a full queue has woken the task already */
+    xQueueSend(w->queue, &p, 0);
+    w->armed = false;
+}
+
+/*
+ * Stops the timer; when its function runs already, waits for it to end, as
+ * it uses the queue. On the other core it ends within microseconds, which
+ * are waited here: a tick would make the pause of a script 10 ms longer. A
+ * task above that of esp_timer on its core has to let it run.
+ */
+static void waker_stop(waker_t *w)
+{
+    if (!w->armed) return;
+    if (esp_timer_stop(w->timer) == ESP_OK) w->armed = false;
+    for (int i = 0; w->armed && i < 100; i++)
+        esp_rom_delay_us(1);
+    while (w->armed)
+        vTaskDelay(1);
+}
+
+static void waker_free(dgxt_waker_t *base)
+{
+    waker_t *w = (waker_t *)base;
+    waker_stop(w);
+    if (w->timer) esp_timer_delete(w->timer);
+    if (w->own) vQueueDelete(w->own);
+    free(w);
+}
+
+/* the waker of an interpreter, made at its first wait for a time; NULL without memory for it */
+static waker_t *waker_of(dgx_tcl_t *tcl, QueueHandle_t queue)
+{
+    if (tcl->waker) return (waker_t *)tcl->waker;
+    waker_t *w = calloc(1, sizeof *w);
+    if (!w) return NULL;
+    w->base.free = waker_free;
+    w->own       = queue ? NULL : xQueueCreate(1, sizeof(pair_t));
+    w->queue     = queue ? queue : w->own;
+
+    const esp_timer_create_args_t args = {.callback = waker_fire, .arg = w, .name = "dgx_tcl"};
+    if (!w->queue || esp_timer_create(&args, &w->timer) != ESP_OK) {
+        waker_free(&w->base);
+        return NULL;
+    }
+    tcl->waker = &w->base;
+    return w;
+}
+
+/* waits us microseconds, or for an event of the queue, NULL for none; false when nothing can wake the task then */
+static bool wait_until_due(dgx_tcl_t *tcl, QueueHandle_t queue, int64_t us)
+{
+    waker_t *w = waker_of(tcl, queue);
+    if (!w) return false;
+    w->armed = true;
+    if (esp_timer_start_once(w->timer, (uint64_t)us) != ESP_OK) {
+        w->armed = false;
+        return false;
+    }
+    take_events(tcl, w->queue, portMAX_DELAY);
+    waker_stop(w);
+    return true;
+}
+
+#else
+
+static bool wait_until_due(dgx_tcl_t *tcl, QueueHandle_t queue, int64_t us)
+{
+    return false;
+}
+
+#endif
+
 int32_t dgx_tcl_step_wait(dgx_tcl_t *tcl, uint32_t steps, int32_t max_ms)
 {
-    int32_t wait = dgx_tcl_step(tcl, (uint32_t)(esp_timer_get_time() / 1000), steps), sleep = wait;
-    if (sleep < 0 || (max_ms >= 0 && sleep > max_ms)) sleep = max_ms;
-    const dgx_tcl_queue_t *q = tcl->config.queue;
-    if (!q || q->put != queue_put) {
-        /*
-         * No queue to wait on: events come from the loop of the program,
-         * which gets its turn after a tick when nothing limits the wait, so
-         * that the task never spins while the scripts wait.
-         */
-        if (sleep < 0) vTaskDelay(1);
-        else if (sleep > 0) vTaskDelay(ticks_of(sleep));
-        return wait;
-    }
-    pair_t p;
-    if (xQueueReceive((QueueHandle_t)q->arg, &p, ticks_of(sleep)) == pdTRUE) {
-        /* event 0 is none: a message of the ring woke the task, which dgx_tcl_step() takes */
-        do
-            if (p.event) dgx_tcl_post(tcl, p.event, p.value);
-        while (xQueueReceive((QueueHandle_t)q->arg, &p, 0) == pdTRUE);
-    }
+    const int64_t at   = esp_timer_get_time();
+    const bool    same = tcl->config.uptime_us == esp_timer_get_time;
+    int32_t       wait = same ? dgxt_step_at(tcl, at, steps) : dgx_tcl_step(tcl, (uint32_t)((uint64_t)at / 1000), steps);
+
+    const dgx_tcl_queue_t *q     = tcl->config.queue;
+    const QueueHandle_t    queue = q && q->put == queue_put ? (QueueHandle_t)q->arg : NULL;
+    if (wait > 0 && (max_ms < 0 || wait <= max_ms) && wait_until_due(tcl, queue, (int64_t)wait * 1000 - tcl->over_us)) return wait;
+    int32_t sleep = wait < 0 || (max_ms >= 0 && wait > max_ms) ? max_ms : wait;
+    if (queue) take_events(tcl, queue, ticks_of(sleep));
+    /*
+     * No queue to wait on: events come from the loop of the program,
+     * which gets its turn after a tick when nothing limits the wait, so
+     * that the task never spins while the scripts wait.
+     */
+    else if (sleep < 0) vTaskDelay(1);
+    else if (sleep > 0) vTaskDelay(ticks_of(sleep));
     return wait;
 }
 

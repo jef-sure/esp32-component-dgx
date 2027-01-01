@@ -913,6 +913,74 @@ static void test_step_clock(void)
     dgxt_free(&cmem, module, size);
 }
 
+/*
+ * A pause is never shorter than asked. uptime_us tells the part of a millisecond now_ms leaves out: a pause made
+ * 900 us into one ends 20 ms after that, not 20 ms after the start of that millisecond.
+ */
+static void test_pause_whole(void)
+{
+    static const struct
+    {
+        const char *script, *said;
+    } runs[] = {
+        {"after 20\nputs on\n",                     "on\n"     },
+        {"after 20 {puts on}\n",                    "on\n"     },
+        {"after next 20\nputs on\n",                "on\n"     },
+        {"puts [waitev 1 20]\n",                    "expired\n"},
+    };
+    /* the time of the program: that of uptime_us, or another, whose part of a millisecond nobody knows */
+    static const uint32_t others[] = {0, 5000, UINT32_MAX - 10};
+    for (size_t i = 0; i < sizeof runs / sizeof runs[0]; i++)
+        for (size_t k = 0; k < sizeof others / sizeof others[0]; k++) {
+            dgx_tcl_t      tcl;
+            uint8_t       *module;
+            size_t         size;
+            const uint32_t from = others[k];
+            const int32_t  wait = from ? 21 : 20;
+            CHECK(setup(&tcl, &memory, NULL) && run(&tcl, runs[i].script, &module, &size));
+            clock_base = 900;
+            CHECK(dgx_tcl_step(&tcl, from, 1000) == wait);
+            clock_base = 0;
+            now_ms     = 20;
+            CHECK(dgx_tcl_step(&tcl, from + now_ms, 1000) == 1 && said(""));
+            now_ms++;
+            CHECK(dgx_tcl_step(&tcl, from + now_ms, 1000) == -1 && said(runs[i].said));
+            dgx_tcl_deinit(&tcl);
+            CHECK(memory.used == 0 && nerrors == 0);
+            dgxt_free(&cmem, module, size);
+        }
+    /* the deadline is kept to the microsecond, and over_us makes the wait returned exact */
+    {
+        dgx_tcl_t tcl;
+        uint8_t  *module;
+        size_t    size;
+        CHECK(setup(&tcl, &memory, NULL) && run(&tcl, "after 20\nputs on\n", &module, &size));
+        clock_base = 900;
+        CHECK(step(&tcl, 0) == 20 && tcl.over_us == 0);
+        clock_base = 250;
+        CHECK(step(&tcl, 10) == 11 && tcl.over_us == 350);
+        clock_base = 899;
+        CHECK(step(&tcl, 20) == 1 && tcl.over_us == 999 && said(""));
+        clock_base = 900;
+        CHECK(step(&tcl, 20) == -1 && said("on\n"));
+        clock_base = 0;
+        dgx_tcl_deinit(&tcl);
+        CHECK(memory.used == 0 && nerrors == 0);
+        dgxt_free(&cmem, module, size);
+    }
+    /* after 0 waits for nothing, and after next keeps its step of whole milliseconds from the first deadline on */
+    dgx_tcl_t tcl;
+    uint8_t  *module;
+    size_t    size;
+    CHECK(setup(&tcl, &memory, NULL) && run(&tcl, "after 0\nputs a\nafter next 20\nputs b\nafter next 20\nputs c\n", &module, &size));
+    clock_base = 900;
+    CHECK(step(&tcl, 0) == 20 && said("a\n") && step(&tcl, 20) == 20 && said("b\n") && step(&tcl, 40) == -1 && said("c\n"));
+    clock_base = 0;
+    dgx_tcl_deinit(&tcl);
+    CHECK(memory.used == 0 && nerrors == 0);
+    dgxt_free(&cmem, module, size);
+}
+
 /* ---- Memory ------------------------------------------------------------- */
 
 /* once every script has ended, the memory held is what it was: contexts, timers and their values all come back */
@@ -1079,6 +1147,7 @@ int main(void)
     test_uptime();
     test_no_clock();
     test_step_clock();
+    test_pause_whole();
     test_memory_back();
     test_object_pause_end();
     test_runner();

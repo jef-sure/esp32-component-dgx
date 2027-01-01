@@ -3517,6 +3517,13 @@ typedef enum
     DGXT_CTX_TRACE,  /* an instruction or a core command wrote a variable with traces, which run when it has ended (trace_ops) */
 } dgxt_ctx_state_t;
 
+/* A time of the interpreter: milliseconds, compared by their difference, and the microseconds past them, below 1000. */
+typedef struct
+{
+    uint32_t ms;
+    uint16_t us;
+} dgxt_time_t;
+
 /* What a context waits for, DGXT_CTX_WAIT: bits of dgxt_ctx_t::wait. */
 #define DGXT_WAIT_TIME  1u /* the time due */
 #define DGXT_WAIT_EVENT 2u /* the event `event` */
@@ -3566,6 +3573,7 @@ typedef struct dgxt_ctx
     /* the wait: until due, for event; when it ends, the value of the event, 0 when the time ran out */
     uint32_t due, last_due, event;
     int32_t  value;
+    uint16_t due_us, last_us; /* the microseconds of due and of last_due */
 
     /* DGXT_ORIGIN_HANDLER: the event it serves, which starts no other context while this one runs */
     uint32_t serves;
@@ -4445,6 +4453,7 @@ typedef struct dgxt_timer
     struct dgxt_timer *next; /* the timers by their time, the earliest first */
     uint32_t           id;   /* after#id */
     uint32_t           due;
+    uint16_t           due_us; /* the microseconds of due */
     dgxt_value_t       script; /* DGXT_CODE, or a list */
     const dgxt_ustr_t *text;   /* DGXT_CODE: the text of the script, NULL when not known */
 } dgxt_timer_t;
@@ -4774,7 +4783,10 @@ dgx_tcl_status_t dgxt_callback_start(dgx_tcl_t *tcl, dgxt_value_t callback, dgxt
 int32_t dgxt_script_list(dgxt_ctx_t *x, dgxt_value_t v, dgxt_value_t *script, dgxt_value_t *out);
 
 /* The context waits until it is woken, for what wait says (DGXT_WAIT_*), from now on. */
-void dgxt_ctx_wait(dgxt_ctx_t *x, uint8_t wait, uint32_t due, uint32_t event);
+void dgxt_ctx_wait(dgxt_ctx_t *x, uint8_t wait, dgxt_time_t due, uint32_t event);
+
+/* The context waits for a time, the deadline its next after next counts from. */
+void dgxt_ctx_wait_time(dgxt_ctx_t *x, dgxt_time_t due);
 
 /* The context pauses for ms milliseconds, none below 0, from now, or as after next does from its last deadline. */
 void dgxt_ctx_pause(dgxt_ctx_t *x, bool next, int32_t ms);
@@ -4803,15 +4815,35 @@ void dgxt_ctx_pause(dgxt_ctx_t *x, bool next, int32_t ms);
 int64_t dgxt_uptime_us(const dgx_tcl_t *tcl);
 
 /*
- * The time in ms a pause is counted from: in a dgx_tcl_step() that runs
- * scripts, its now_ms moved on by dgx_tcl_config_t::uptime_us since its
- * first script ran, which the interpreter keeps as its time from then on;
- * otherwise, and without uptime_us, the time of the last dgx_tcl_step().
+ * The time of the interpreter in ms: in a dgx_tcl_step(), its now_ms moved
+ * on by dgx_tcl_config_t::uptime_us, which the interpreter keeps as its time
+ * from then on, its microseconds in now_us; otherwise, and without
+ * uptime_us, the time of the last dgx_tcl_step().
  */
 uint32_t dgxt_now(dgx_tcl_t *tcl);
 
 /*
- * Context x pauses, at once after it read the clock with dgxt_now(): the
+ * The time a pause of ms made now ends at, never before ms have passed; for
+ * 0 and below, now. It reads the clock as dgxt_now() does. Inside a step
+ * whose program has no uptime_us, and outside a step, the pause counts from
+ * the time of the last dgx_tcl_step().
+ */
+dgxt_time_t dgxt_deadline(dgx_tcl_t *tcl, int32_t ms);
+
+/*
+ * dgx_tcl_step() of a program whose clock is uptime_us, which has just given
+ * at. What it returns less dgx_tcl_t::over_us microseconds is the wait.
+ */
+int32_t dgxt_step_at(dgx_tcl_t *tcl, int64_t at, uint32_t steps);
+
+/* What dgx_tcl_step_wait() wakes its task with, dgx_tcl_t::waker: dgx_tcl_deinit() frees it. */
+typedef struct dgxt_waker
+{
+    void (*free)(struct dgxt_waker *waker);
+} dgxt_waker_t;
+
+/*
+ * Context x pauses, at once after it read the clock with dgxt_deadline(): the
  * step that ran it need not read the clock at its end, when x ran last.
  */
 static inline void dgxt_now_paused(dgxt_ctx_t *x)

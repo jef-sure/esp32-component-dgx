@@ -278,8 +278,9 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 - The interpreter is off by default. `DGX_ENABLE_TCL` is "Enable the Tcl
   interpreter" in the DGX menu of `menuconfig`.
 - The flash and the clock of the CYD: 4 MB, 240 MHz.
-- A FreeRTOS tick of 1 ms. With the default 100 Hz a pause is rounded up
-  to whole ticks of 10 ms.
+- A FreeRTOS tick of 1 ms. With the default 100 Hz what waits by ticks,
+  `vTaskDelay()` in C among it, waits in steps of 10 ms. The pauses of
+  scripts do not depend on the tick.
 - 8 KB of stack for `app_main`, which runs the scripts, as every DGX
   example gives the task that works with DGX.
 
