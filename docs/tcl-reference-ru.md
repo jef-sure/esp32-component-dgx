@@ -2653,6 +2653,8 @@ uptime us
 uptime since ?unit? mark
 uptime diff unit mark earlier
 uptime add mark count unit
+uptime max mark ?mark ...?
+uptime min mark ?mark ...?
 ```
 
 `uptime` — команда DGX, в Tcl её нет. Она возвращает время от запуска так,
@@ -2693,6 +2695,8 @@ uptime add mark count unit
   этот промежуток или раньше, если `count` меньше нуля. `count` — целое
   или дробное. Число и единицу можно писать и слитно: `250ms`, `1.5s`,
   `40us`.
+- `uptime max mark ?mark ...?` возвращает самую позднюю из отметок, а
+  `uptime min mark ?mark ...?` — самую раннюю.
 
 ```tcl
 set mark {sec 10 us 900000}
@@ -2706,6 +2710,22 @@ puts [uptime diff s $mark [uptime add $mark 1.5 s]]
 sec 11 us 150000
 250.0 ms, 250000 us
 -1.5
+```
+
+Через `min` скрипт, у которого несколько сроков, находит ближайший:
+
+```tcl
+set start {sec 10 us 0}
+set blink [uptime add $start 250ms]
+set sleep [uptime add $start 30s]
+set next [uptime min $blink $sleep]
+puts "$next, in [uptime diff ms $next $start] ms"
+puts [uptime max $start $blink $sleep]
+```
+
+```
+sec 10 us 250000, in 250.0 ms
+sec 40 us 0
 ```
 
 ```tcl
@@ -2729,7 +2749,7 @@ expected a time uptime gave but got "bogus"
 вида. У слова, которое промежутком не является, `250` или `5min`, код
 `TCL VALUE INTERVAL`. Другая единица — ошибка
 `bad unit "min": must be us, ms, or s`, а другое слово после `uptime` —
-`bad option "bogus": must be add, diff, since, or us` с кодом
+`bad option "bogus": must be add, diff, max, min, since, or us` с кодом
 `TCL LOOKUP INDEX option bogus`, как в Tcl.
 
 Календаря и `clock` у интерпретатора нет. Время суток, от SNTP или от часов

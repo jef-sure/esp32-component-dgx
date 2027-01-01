@@ -704,7 +704,7 @@ typedef enum
     X(SWITCH_OPTION, "switch option", "string mode count pattern body", 5, 5, DGXT_CORE_INNER, dgxt_cmd_switch_option)                \
     /* time: context.c, compile_after.c */                                                                                            \
     X(AFTER, "after", "option ?arg ...?", 1, DGXT_CORE_ANY, 0, dgxt_cmd_after)                                                        \
-    X(UPTIME, "uptime", "?option arg ...?", 0, 4, 0, dgxt_cmd_uptime)                                                                 \
+    X(UPTIME, "uptime", "?option arg ...?", 0, DGXT_CORE_ANY, 0, dgxt_cmd_uptime)                                                     \
     /* text run as a script: compile_flow.c, and eval.c when the compiler runs on the chip */                                         \
     X(EVAL, "eval", "arg ?arg ...?", 1, DGXT_CORE_ANY, DGXT_CORE_COMPILED, dgxt_core_eval)                                            \
     /* a command called in place of the procedure: compile.c, vm.c */                                                                 \

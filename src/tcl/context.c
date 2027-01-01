@@ -1093,10 +1093,12 @@ enum
 {
     UPTIME_ADD,
     UPTIME_DIFF,
+    UPTIME_MAX,
+    UPTIME_MIN,
     UPTIME_SINCE,
     UPTIME_US,
 };
-static const char *const uptime_subs[] = {"add", "diff", "since", "us", NULL};
+static const char *const uptime_subs[] = {"add", "diff", "max", "min", "since", "us", NULL};
 
 /* the field key of a value read as a dictionary, as an integer, *found telling whether it has one; the code is out of memory or none */
 static int32_t field_int(dgxt_ctx_t *x, dgxt_value_t d, const char *key, int32_t *v, bool *found, dgxt_value_t *out)
@@ -1210,18 +1212,27 @@ int32_t dgxt_cmd_uptime(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
 {
     int64_t     now = dgxt_uptime_us(x->tcl), mark = 0, us = 0;
     dgxt_text_t t;
-    int32_t     c, unit;
+    int32_t     c, unit, sub;
     if (!n) return mark_new(x, now, out);
     if ((c = text_of(x, w[0], &t, out))) return c;
-    switch (dgxt_lookup_prefix(uptime_subs, t.bytes, t.len)) {
+    switch (sub = dgxt_lookup_prefix(uptime_subs, t.bytes, t.len)) {
     case UPTIME_ADD:
-        if (n < 3) return dgxt_wrong_args(x, out, "uptime add mark count unit");
+        if (n != 3 && n != 4) return dgxt_wrong_args(x, out, "uptime add mark count unit");
         if ((c = mark_of(x, w[1], &mark, out)) || (c = interval_of(x, w + 2, n - 2, &us, out))) return c;
         return __builtin_add_overflow(mark, us, &mark) ? dgxt_fail_overflow(x, out) : mark_new(x, mark, out);
     case UPTIME_DIFF:
         if (n != 4) return dgxt_wrong_args(x, out, "uptime diff unit mark earlier");
         if ((c = unit_word(x, w[1], &unit, out)) || (c = mark_of(x, w[2], &now, out)) || (c = mark_of(x, w[3], &mark, out))) return c;
         return interval_value(x, now - mark, unit, out);
+    case UPTIME_MAX:
+    case UPTIME_MIN:
+        if (n < 2) return dgxt_wrong_args(x, out, sub == UPTIME_MAX ? "uptime max mark ?mark ...?" : "uptime min mark ?mark ...?");
+        if ((c = mark_of(x, w[1], &mark, out))) return c;
+        for (uint32_t i = 2; i < n; i++) {
+            if ((c = mark_of(x, w[i], &us, out))) return c;
+            if (sub == UPTIME_MAX ? us > mark : us < mark) mark = us;
+        }
+        return mark_new(x, mark, out);
     case UPTIME_SINCE:
         if (n != 2 && n != 3) return dgxt_wrong_args(x, out, "uptime since ?unit? mark");
         if (n == 3) {
@@ -1238,6 +1249,7 @@ int32_t dgxt_cmd_uptime(dgxt_ctx_t *x, dgxt_value_t *w, uint32_t n, dgxt_value_t
         if (n != 1) return dgxt_wrong_args(x, out, "uptime us");
         return interval_value(x, now, 1, out);
     default:
-        return dgxt_fail_quoted(x, out, "bad option \"", w[0], "\": must be add, diff, since, or us", DGXT_EC_OPTION, true);
+        return dgxt_fail_quoted(x, out, sub == -2 ? "ambiguous option \"" : "bad option \"", w[0], "\": must be add, diff, max, min, since, or us",
+                                DGXT_EC_OPTION, true);
     }
 }

@@ -2634,6 +2634,8 @@ uptime us
 uptime since ?unit? mark
 uptime diff unit mark earlier
 uptime add mark count unit
+uptime max mark ?mark ...?
+uptime min mark ?mark ...?
 ```
 
 `uptime` is a command of DGX; Tcl has none. It returns the time since the
@@ -2674,6 +2676,8 @@ take `us`.
   the interval, or earlier when `count` is below 0. `count` is an integer
   or a float. The number and the unit may be one word too: `250ms`,
   `1.5s`, `40us`.
+- `uptime max mark ?mark ...?` returns the latest of the marks, and
+  `uptime min mark ?mark ...?` the earliest.
 
 ```tcl
 set mark {sec 10 us 900000}
@@ -2687,6 +2691,22 @@ puts [uptime diff s $mark [uptime add $mark 1.5 s]]
 sec 11 us 150000
 250.0 ms, 250000 us
 -1.5
+```
+
+With `min` a script that has several deadlines finds the nearest one:
+
+```tcl
+set start {sec 10 us 0}
+set blink [uptime add $start 250ms]
+set sleep [uptime add $start 30s]
+set next [uptime min $blink $sleep]
+puts "$next, in [uptime diff ms $next $start] ms"
+puts [uptime max $start $blink $sleep]
+```
+
+```
+sec 10 us 250000, in 250.0 ms
+sec 40 us 0
 ```
 
 ```tcl
@@ -2710,7 +2730,7 @@ That error has the error code `TCL VALUE UPTIME`, as Tcl codes a value of
 the wrong kind; that of an interval in one word that is none, `250` or
 `5min`, is `TCL VALUE INTERVAL`. Another unit is the error
 `bad unit "min": must be us, ms, or s`, and another word after `uptime`
-`bad option "bogus": must be add, diff, since, or us`, with the code
+`bad option "bogus": must be add, diff, max, min, since, or us`, with the code
 `TCL LOOKUP INDEX option bogus`, as in Tcl.
 
 The interpreter has no calendar and no `clock`. The time of day, from SNTP
