@@ -11729,7 +11729,8 @@ l_elem: {
     /* the integers of the index on the stack, and with a constant at most added to each; the rest in elem_quick() */
     const uint32_t what = pc[1], shape = pc[2]; /* what << DGXT_ELEM_SHIFT when the variable is a local */
     _Static_assert(DGXT_ELEM_LOCAL == 0, "the form of a local adds nothing to what");
-    if (pc[4] || (shape & 0xf)) goto elem_else;
+    /* the number of a global is no local: a cell there may lie past the stack in use, and holds anything */
+    if ((what & DGXT_ELEM_FORM) | pc[4] | (shape & 0xf)) goto elem_else;
     vec = vector_var(x, &run.locals[pc[3]], run.vector);
     const bool          loads = what == DGXT_ELEM_LOAD << DGXT_ELEM_SHIFT || what == DGXT_ELEM_LOAD_ZERO << DGXT_ELEM_SHIFT;
     const dgxt_value_t *key   = sp - 1 - !loads;

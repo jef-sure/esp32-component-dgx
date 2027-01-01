@@ -26,7 +26,11 @@ BUILD := build
 .DEFAULT_GOAL := all
 
 # a test that runs away with memory is stopped by ASan at 2 GB, before it can starve the machine
-export ASAN_OPTIONS ?= hard_rss_limit_mb=2048
+export ASAN_OPTIONS ?= hard_rss_limit_mb=2048:malloc_fill_byte=1:max_malloc_fill_size=65536
+# New memory is filled with bytes of 1, in ASAN_OPTIONS and by the C library in a build without ASan, which fills with
+# the complement of the number: a cell of the stack that holds them is a link to nowhere, and reading one that no
+# script has written stops the test.
+export MALLOC_PERTURB_ ?= 254
 
 # Small pieces cut from pages, src/tcl/mem.c, a choice of the build that is on by default; here the tests are built
 # without them, each piece its own allocation that the sanitizer watches. PAGES=1 builds with them; all runs the tests
