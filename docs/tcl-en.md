@@ -41,6 +41,7 @@ what else is needed.
 The examples: [tcl_host](../examples/tcl_host) on the computer;
 [tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw),
 [tcl_chart](../examples/tcl_chart),
+[tcl_flip_clock](../examples/tcl_flip_clock),
 [tcl_console](../examples/tcl_console),
 [romfs_demo](../examples/romfs_demo), whose script lies in a partition of its
 own, and [tcl_panel](../examples/tcl_panel), which takes new scripts from an SD

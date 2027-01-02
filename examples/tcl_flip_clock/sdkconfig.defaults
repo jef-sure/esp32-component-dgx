@@ -1,0 +1,40 @@
+# The display of the CYD, an ILI9341 on SPI; screens in memory, which the cards are drawn in; and the Tcl interpreter
+# of DGX, with the commands clock of dgx-tcl-extra
+CONFIG_DGX_ENABLE_SPI=y
+CONFIG_DGX_ENABLE_SPI_ILI_9341=y
+CONFIG_DGX_ENABLE_VSCREEN=y
+CONFIG_DGX_ENABLE_TCL=y
+CONFIG_DGX_TCL_PAGES=y
+CONFIG_DGX_TCL_EXTRA_CLOCK=y
+# the drawing pushes the interpreter out of the instruction cache in every frame: in IRAM a frame takes a tenth less
+# time. It takes 50 KB, which fits because the firmware has no Bluetooth
+CONFIG_DGX_TCL_IN_IRAM=y
+
+# CYD: 4 MB flash, the CPU at full speed
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# the flash at its fastest: the code of Tcl and of the drawing runs from it, and a frame takes a quarter less time
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+
+# Wi-Fi and Tcl take about 1400 KB, close to the 1500 KB of the large table of ESP-IDF: a table of its own, 3 MB for the
+# program
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# the network is chosen in the browser of a phone on an access point of the clock: the firmware has no Bluetooth, which
+# saves 300 KB of flash and keeps the heap in larger blocks
+CONFIG_BOARD_SETUP_BY_AP=y
+# what the page of the access point needs: with fewer the build stops
+CONFIG_LWIP_MAX_SOCKETS=16
+# the hot paths of Wi-Fi stay in flash, a little slower, which a clock does not feel
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+# 6 receive buffers of Wi-Fi, not 10: 6 KB more for the images of the flaps, 9 KB each
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+
+# app_main runs the script, which draws: 8 KB of stack leaves room for the deepest calls of DGX, as every example
+# gives the task that works with DGX
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

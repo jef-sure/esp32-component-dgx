@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flip clock</title>
+<style>
+    body { font-family: sans-serif; background: #16171a; color: #e6e6e6; max-width: 24em; margin: 2em auto; padding: 0 1em; }
+    label { display: block; margin: 1.2em 0 0.4em; }
+    select, button { font-size: 1em; padding: 0.4em; }
+    select { width: 100%; }
+    button { margin: 1.5em 0.5em 0 0; }
+</style>
+</head>
+<body>
+<h1>Flip clock</h1>
+<form method="post">
+    <label for="timezone">Time zone</label>
+    <select id="timezone" name="timezone">
+        <option value="UTC0">UTC</option>
+        <option value="GMT0BST,M3.5.0/1,M10.5.0">London</option>
+        <option value="CET-1CEST,M3.5.0,M10.5.0/3" selected>Berlin, Paris, Rome</option>
+        <option value="EET-2EEST,M3.5.0/3,M10.5.0/4">Kyiv, Helsinki, Athens</option>
+        <option value="MSK-3">Moscow</option>
+        <option value="&lt;+04&gt;-4">Dubai</option>
+        <option value="IST-5:30">Delhi</option>
+        <option value="CST-8">Beijing</option>
+        <option value="JST-9">Tokyo</option>
+        <option value="AEST-10AEDT,M10.1.0,M4.1.0/3">Sydney</option>
+        <option value="&lt;-03&gt;3">São Paulo</option>
+        <option value="EST5EDT,M3.2.0,M11.1.0">New York</option>
+        <option value="CST6CDT,M3.2.0,M11.1.0">Chicago</option>
+        <option value="MST7MDT,M3.2.0,M11.1.0">Denver</option>
+        <option value="PST8PDT,M3.2.0,M11.1.0">Los Angeles</option>
+    </select>
+    <button type="submit">Save</button>
+    <button type="submit" name="cancel" value="1">Cancel</button>
+</form>
+</body>
+</html>

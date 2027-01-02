@@ -1,0 +1,5 @@
+# Name,   Type, SubType, Offset,  Size
+# The offsets of nvs and phy_init are those of the tables of ESP-IDF, so the settings kept on a device stay.
+nvs,      data, nvs,     0x9000,  24K,
+phy_init, data, phy,     0xf000,  4K,
+factory,  app,  factory, 0x10000, 3M,

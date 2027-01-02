@@ -40,6 +40,7 @@ idf.py flash monitor
 Примеры: [tcl_host](../examples/tcl_host) — на компьютере;
 [tcl_hello](../examples/tcl_hello), [tcl_draw](../examples/tcl_draw),
 [tcl_chart](../examples/tcl_chart),
+[tcl_flip_clock](../examples/tcl_flip_clock),
 [tcl_console](../examples/tcl_console),
 [romfs_demo](../examples/romfs_demo), скрипт которого лежит в отдельном
 разделе flash, и [tcl_panel](../examples/tcl_panel), который берёт новые скрипты

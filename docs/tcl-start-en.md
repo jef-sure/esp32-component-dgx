@@ -513,6 +513,8 @@ described in the [C API](tcl-c-api-en.md).
     CYD, with `gpio`, `after next`, a pin handler and `uptime`;
   - [tcl_draw](../examples/tcl_draw): a script that draws on the display
     of the CYD with the commands `dgx`;
+  - [tcl_flip_clock](../examples/tcl_flip_clock): a whole device in a
+    script, a flip clock with Wi-Fi and a settings page, on the CYD;
   - [tcl_console](../examples/tcl_console): the compiler on the chip and a
     console on the serial port of the CYD;
   - [tcl_host](../examples/tcl_host): on the computer, a C program that

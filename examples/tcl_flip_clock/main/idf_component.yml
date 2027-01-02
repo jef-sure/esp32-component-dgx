@@ -1,0 +1,9 @@
+dependencies:
+  idf:
+    version: ">=5.5"
+  # Wi-Fi provisioning from a phone, SNTP time and the settings page, with the commands board_setup of the script
+  jef-sure/board-setup: "^0.2.1"
+  # the commands clock of the script
+  jef-sure/dgx-tcl-extra: "^0.2.3"
+  # DGX from the ESP Component Registry: the two components above look it up by its registry name
+  jef-sure/dgx: "^0.13.9"

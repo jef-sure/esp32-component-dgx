@@ -513,6 +513,8 @@ puts "hello from Tcl, [heap] bytes of heap free"
     `gpio`, `after next`, обработчик вывода и `uptime`;
   - [tcl_draw](../examples/tcl_draw): скрипт рисует на дисплее CYD
     командами `dgx`;
+  - [tcl_flip_clock](../examples/tcl_flip_clock): целое устройство в
+    скрипте, перекидные часы с Wi-Fi и страницей настроек, на CYD;
   - [tcl_console](../examples/tcl_console): компилятор на плате и консоль в
     последовательном порту CYD;
   - [tcl_host](../examples/tcl_host): на компьютере программа на C
