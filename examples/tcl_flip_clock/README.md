@@ -31,7 +31,7 @@ How the clock works:
 - A card is drawn in a screen in memory, with its flaps and the shadow they cast, and `dgx vscreen copy` sends it to the display whole, so nothing flickers. A card that stands still is not drawn again.
 - The layout is designed for 320x240 and scaled to the screen it runs on, as are the fonts, by `dgx_fonts_scale()` in `main/CMakeLists.txt`.
 
-On the CYD a frame with one falling flap takes 25 ms, which gives 37 frames a second.
+On the CYD a frame with one falling flap takes 25 ms, which gives 38 frames a second.
 
 ## Build and flash
 

@@ -160,12 +160,14 @@ proc draw_still_card {card_index {req_text "default"} {top_light 1.0} {bottom_li
     set half $($layout(card_h) / 2)
     set card_l $cards($card_index.x)
     dgx fill $cards_frame $background
-    # draw the top half of the card
-    dgx rect $cards_frame $card_l $layout(card_y) $layout(card_w) $half [lit_gray $LEVEL_TOP $top_light] -fill -radius $layout(card_radius) \
+    # each half is cut out of a whole rounded card: its corners at the slit are square
+    dgx clip $cards_frame $card_l $layout(card_y) $layout(card_w) $half
+    dgx rect $cards_frame $card_l $layout(card_y) $layout(card_w) $layout(card_h) [lit_gray $LEVEL_TOP $top_light] -fill -radius $layout(card_radius) \
         -soft -dither -linear [list $card_l $($layout(card_y) - 0.5) $card_l $($layout(card_y) + $half - 0.5) [lit_gray $LEVEL_MIDDLE $top_light]]
-    # draw the bottom half of the card
-    dgx rect $cards_frame $card_l $($layout(card_y) + $half) $layout(card_w) $half [lit_gray $LEVEL_LOW $bottom_light] -fill -radius $layout(card_radius) \
+    dgx clip $cards_frame $card_l $($layout(card_y) + $half) $layout(card_w) $half
+    dgx rect $cards_frame $card_l $layout(card_y) $layout(card_w) $layout(card_h) [lit_gray $LEVEL_LOW $bottom_light] -fill -radius $layout(card_radius) \
         -soft -dither -linear [list $card_l $($layout(card_y) - 0.5 + $half) $card_l $($layout(card_y) + $layout(card_h) - 0.5) [lit_gray $LEVEL_BOTTOM $bottom_light]]
+    dgx unclip $cards_frame
     set text_bottom $cards($card_index.text_shown)
     if {$req_text eq "default"} {
         set text $text_bottom
@@ -227,8 +229,10 @@ proc draw_flying_flap {card_index flap_index now light} {
         dgx fill $cards($card_index.flaps.$flap_index.image) 0
         lassign [dgx text size $text -font &font_digits] width top height
         set text_base_y $(($layout(card_h) - $height) / 2 - $top - ($angle >= 90) * $half)
-        dgx rect $cards($card_index.flaps.$flap_index.image) 0 0 $layout(card_w) $half $fill_color -fill -radius $layout(card_radius) \
-            -soft -linear $gradient
+        # a whole card, of which the image holds a half: the corners at the slit are square. No -soft: the image has no
+        # background to mix the corners with, and they would get a dark edge
+        dgx rect $cards($card_index.flaps.$flap_index.image) 0 $($angle < 90 ? 0 : -$half) $layout(card_w) $layout(card_h) $fill_color \
+            -fill -radius $layout(card_radius) -linear $gradient
         dgx text draw $cards($card_index.flaps.$flap_index.image) $(($layout(card_w) - $width) / 2) $text_base_y \
                 $text -font &font_digits -color [gray $LEVEL_INK]
     }
